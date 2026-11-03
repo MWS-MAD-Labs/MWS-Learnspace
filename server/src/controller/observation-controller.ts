@@ -64,6 +64,11 @@ export class ObservationController {
     return c.json({ data: await FedcObservationService.complete(params.id, request, c.get("principal")) });
   }
 
+  static async supportTeachers(c: Ctx) {
+    const params = Validation.validate(ObservationValidation.PARAMS, c.req.param());
+    return c.json({ data: await ObservationAssignmentService.supportTeachers(params.id, c.get("principal")) });
+  }
+
   static async history(c: Ctx) {
     const params = Validation.validate(ObservationValidation.PARAMS, c.req.param());
     return c.json({ data: await ObservationAssignmentService.history(params.id, c.get("principal")) });

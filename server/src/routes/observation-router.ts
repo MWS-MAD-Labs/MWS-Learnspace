@@ -26,4 +26,5 @@ observationRouter.post("/observation-assignments/:id/cancel", writeLimiterMiddle
 observationRouter.put("/observation-assignments/:id/fedc", writeLimiterMiddleware, ...canRecord, (c) => ObservationController.saveDraft(c));
 observationRouter.post("/observation-assignments/:id/fedc/complete", writeLimiterMiddleware, ...canRecord, (c) => ObservationController.complete(c));
 
+observationRouter.get("/students/:id/support-teachers", readLimiterMiddleware, ...canManage, (c) => ObservationController.supportTeachers(c));
 observationRouter.get("/students/:id/fedc-observations", readLimiterMiddleware, ...canRead, (c) => ObservationController.history(c));

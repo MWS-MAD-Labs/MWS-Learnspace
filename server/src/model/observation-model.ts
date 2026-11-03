@@ -49,6 +49,8 @@ export type AssignmentResponse = {
 export type AssignmentDetailResponse = AssignmentResponse & {
   definition: AssignmentResponse["definition"] & { body: FedcDefinitionBody };
   fedc: FedcObservationResponse | null;
+  // The user is the teacher it was assigned to, may record, and it is still open.
+  can_record: boolean;
 };
 
 export type ObservationHistoryItem = {
@@ -57,6 +59,8 @@ export type ObservationHistoryItem = {
   assigned_to: AssignmentResponse["assigned_to"];
   fedc: FedcObservationResponse;
 };
+
+export type SupportTeacherResponse = { person_id: string; name: string; email: string };
 
 export type ObservationChangeResponse = { action: ObservationAction; changed_by: string; created_at: string };
 

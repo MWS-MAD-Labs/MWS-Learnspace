@@ -263,6 +263,8 @@ describe("observations", () => {
       const detail = (await call<AssignmentDetailResponse>("GET", `/api/observation-assignments/${assignmentId}`, cookie)).body.data!;
       expect([detail.status, detail.fedc?.version]).toEqual([ObservationStatus.IN_PROGRESS, 1]);
       expect(detail.definition.body.milestones).toHaveLength(2);
+      expect(detail.can_record).toBe(true);
+      expect((await call<AssignmentDetailResponse>("GET", `/api/observation-assignments/${assignmentId}`, await signIn(coordinator, MANAGE))).body.data!.can_record).toBe(false);
     });
 
     it("refuses points sent by the client", async () => {
@@ -394,6 +396,14 @@ describe("observations", () => {
       expect((await call("GET", `/api/students/${studentId}/fedc-observations`, await signIn(seTeacher, RECORD_ONLY))).status).toBe(403);
       expect((await call("GET", `/api/students/${studentId}/fedc-observations`, await signIn(seTeacher, SE))).status).toBe(200);
       expect((await call("GET", `/api/students/${centralId("none")}/fedc-observations`, await signIn(coordinator, MANAGE))).status).toBe(400);
+    });
+
+    it("lists the teachers who support a student, for managers of the unit only", async () => {
+      const url = `/api/students/${studentId}/support-teachers`;
+      const ok = await call<{ person_id: string; name: string; email: string }[]>("GET", url, await signIn(coordinator, MANAGE));
+      expect(ok.body.data!.map((teacher) => teacher.person_id)).toEqual([seTeacher.sub]);
+      expect((await call("GET", url, await signIn(secondaryHead, MANAGE, SECONDARY))).status).toBe(403);
+      expect((await call("GET", url, await signIn(seTeacher, SE))).status).toBe(403);
     });
 
     it("filters by status and pages", async () => {

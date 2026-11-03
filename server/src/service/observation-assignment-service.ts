@@ -13,8 +13,10 @@ import {
   type AssignmentListResponse,
   type AssignmentResponse,
   type ObservationHistoryItem,
+  type SupportTeacherResponse,
 } from "../model/observation-model";
 import { parseIsoDate } from "../utils/date";
+import { Permission } from "../permissions";
 import type { AssignRequest, CancelRequest, ObservationListQuery } from "../validation/observation-validation";
 import { ObservationAccessService } from "./observation-access-service";
 
@@ -117,6 +119,7 @@ export class ObservationAssignmentService {
       ...toAssignmentResponse({ ...row, definition: row.definition }),
       definition: { id: definition.id, key: definition.key, version: definition.version, type: definition.type, title: definition.title, body: definition.body },
       fedc: showAnswers && row.fedc ? toFedcResponse(row.fedc) : null,
+      can_record: mine && OPEN.includes(row.status) && principal.user.permissions.includes(Permission.OBSERVATION_RECORD),
     };
   }
 
@@ -134,6 +137,22 @@ export class ObservationAssignmentService {
       await logChange(tx, id, ObservationAction.CANCELLED, principal);
       return toAssignmentResponse(await tx.observationAssignment.findUniqueOrThrow({ where: { id }, include: ASSIGNMENT_INCLUDE }));
     });
+  }
+
+  // Teachers who support the student, so a manager can pick one. Only for students in the manager's unit.
+  static async supportTeachers(studentId: string, principal: AuthPrincipal): Promise<SupportTeacherResponse[]> {
+    const student = await prismaClient.student.findUnique({ where: { id: studentId }, select: { id: true } });
+    if (!student) throw new ResponseError(404, ObservationErrorMessage.STUDENT_NOT_FOUND);
+    if (!(await ObservationAccessService.canManageStudent(studentId, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    const rows = await prismaClient.studentSupport.findMany({
+      where: { student_id: studentId },
+      select: { member_person_id: true, member_name: true, member_email: true },
+      orderBy: [{ member_name: "asc" }, { member_person_id: "asc" }],
+    });
+    const seen = new Set<string>();
+    return rows
+      .filter((row) => (seen.has(row.member_person_id) ? false : (seen.add(row.member_person_id), true)))
+      .map((row) => ({ person_id: row.member_person_id, name: row.member_name, email: row.member_email }));
   }
 
   // Completed observations of a student, newest first.
