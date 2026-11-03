@@ -16,6 +16,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { parseIsoDate } from "../utils/date";
 import type { AttendanceHistoryQuery, AttendanceSaveRequest } from "../validation/attendance-validation";
 import { activeYearCovering } from "./attendance-year";
+import { ClassRosterService } from "./class-roster-service";
 import { HolidayService } from "./holiday-service";
 import { ClassAccessService, inScope, type AttendanceAccess } from "./class-access-service";
 
@@ -47,7 +48,8 @@ export class AttendanceService {
 
     const visibleIds = access.visible.all ? undefined : { in: [...access.visible.ids] };
     const [students, records] = await Promise.all([
-      prismaClient.student.findMany({ where: { class_id: classId, is_active: true, id: visibleIds }, orderBy: { full_name: "asc" } }),
+      // Who was in the class that day, not who is in it now.
+      ClassRosterService.studentsOn(prismaClient, classId, isoDate, visibleIds),
       // Every record of the day counts for the version, so saves by different teachers guard each other.
       prismaClient.attendanceRecord.findMany({ where: { class_id: classId, date }, include: { _count: { select: { changes: true } } } }),
     ]);
@@ -89,8 +91,8 @@ export class AttendanceService {
           }
 
           const studentIds = request.records.map((record) => record.student_id);
-          const activeInClass = await tx.student.count({ where: { id: { in: studentIds }, class_id: classId, is_active: true } });
-          if (activeInClass !== studentIds.length) throw new ResponseError(400, AttendanceErrorMessage.STUDENT_NOT_IN_CLASS);
+          const inClass = await tx.student.count({ where: { id: { in: studentIds }, ...ClassRosterService.whereOn(classId, request.date) } });
+          if (inClass !== studentIds.length) throw new ResponseError(400, AttendanceErrorMessage.STUDENT_NOT_IN_CLASS);
           if (!studentIds.every((studentId) => inScope(editable, studentId))) {
             throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
           }

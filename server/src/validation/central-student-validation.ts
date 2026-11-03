@@ -23,6 +23,8 @@ export const centralStudentSchema = z.object({
   status: z.enum(CentralStudentStatus),
   current_grade_id: centralId(),
   current_class_id: centralId().nullable(),
+  // When the current enrollment began. Absent from a Central that does not send it yet, which is not an error.
+  enrollment_start_date: z.iso.datetime({ offset: true }).nullish(),
 });
 
 export type CentralStudent = z.infer<typeof centralStudentSchema>;

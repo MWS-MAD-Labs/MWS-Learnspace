@@ -1,9 +1,11 @@
+import type { AttendanceStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { NOT_RECORDED, type AttendanceTotals } from "../model/attendance-recap-model";
 import type { AttendanceOverviewResponse } from "../model/attendance-overview-model";
-import { parseIsoDate, schoolDaysBetween } from "../utils/date";
+import { schoolDaysBetween } from "../utils/date";
 import type { AttendanceRecapQuery } from "../validation/attendance-validation";
 import { activeYearCovering } from "./attendance-year";
+import { ClassRosterService } from "./class-roster-service";
 import { HolidayService } from "./holiday-service";
 import { attendanceRate, emptyTotals } from "./attendance-totals";
 
@@ -12,7 +14,8 @@ import { attendanceRate, emptyTotals } from "./attendance-totals";
 export class AttendanceOverviewService {
   static async overview(query: AttendanceRecapQuery): Promise<AttendanceOverviewResponse> {
     await activeYearCovering(query.from, query.to);
-    const schoolDays = schoolDaysBetween(query.from, query.to, await HolidayService.rangesBetween(query.from, query.to)).length;
+    const schoolDays = schoolDaysBetween(query.from, query.to, await HolidayService.rangesBetween(query.from, query.to));
+    const schoolDaySet = new Set(schoolDays);
 
     const classes = await prismaClient.class.findMany({
       where: { is_active: true, academic_year: { is_active: true } },
@@ -20,29 +23,23 @@ export class AttendanceOverviewService {
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
     const classIds = classes.map((klass) => klass.id);
-    const [studentCounts, records] = await Promise.all([
-      prismaClient.student.groupBy({ by: ["class_id"], where: { class_id: { in: classIds }, is_active: true }, _count: { _all: true } }),
-      prismaClient.attendanceRecord.findMany({
-        where: {
-          class_id: { in: classIds },
-          date: { gte: parseIsoDate(query.from), lte: parseIsoDate(query.to) },
-          student: { is_active: true },
-        },
-        select: { class_id: true, status: true, student: { select: { class_id: true } } },
-      }),
-    ]);
-    const studentsOf = new Map(studentCounts.map((row) => [row.class_id, row._count._all]));
-    // Same as the class page: a student who moved to another class is not counted in the old one.
-    const current = records.filter((record) => record.class_id === record.student.class_id);
+    // A student counts in a class for the days they were in it, so one who moved is in both, each for its days.
+    const roster = await ClassRosterService.daysInClasses(prismaClient, classIds, schoolDays, query.from, query.to);
+    const recordsOf = new Map<string, AttendanceStatus[]>(classIds.map((id) => [id, []]));
+    for (const record of roster.records) {
+      if (schoolDaySet.has(record.date.toISOString().slice(0, 10))) recordsOf.get(record.class_id)?.push(record.status);
+    }
 
     const summaryTotals = emptyTotals();
     let summaryStudents = 0;
     const rows = classes.map((klass) => {
-      const studentCount = studentsOf.get(klass.id) ?? 0;
+      const students = roster.days.get(klass.id)!;
+      let expected = 0;
+      for (const inClass of students.values()) expected += [...inClass].filter((day) => schoolDaySet.has(day)).length;
+      const studentCount = students.size;
       const totals: AttendanceTotals = emptyTotals();
-      for (const record of current) if (record.class_id === klass.id) totals[record.status] += 1;
-      const recorded = Object.values(totals).reduce((sum, count) => sum + count, 0);
-      const expected = studentCount * schoolDays;
+      for (const status of recordsOf.get(klass.id)!) totals[status] += 1;
+      const recorded = recordsOf.get(klass.id)!.length;
       totals[NOT_RECORDED] = expected - recorded;
       for (const key of Object.keys(totals) as (keyof AttendanceTotals)[]) summaryTotals[key] += totals[key];
       summaryStudents += studentCount;
@@ -58,7 +55,7 @@ export class AttendanceOverviewService {
     return {
       from: query.from,
       to: query.to,
-      school_days: schoolDays,
+      school_days: schoolDays.length,
       classes: rows,
       summary: {
         student_count: summaryStudents,
