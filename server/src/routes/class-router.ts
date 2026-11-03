@@ -1,0 +1,25 @@
+import { Hono } from "hono";
+import { AttendanceController } from "../controller/attendance-controller";
+import { ClassController } from "../controller/class-controller";
+import { authMiddleware } from "../middleware/auth-middleware";
+import { requirePermission } from "../middleware/permission-middleware";
+import { readLimiterMiddleware, writeLimiterMiddleware } from "../middleware/rate-limiter";
+import { Permission } from "../permissions";
+import type { AuthVariables } from "../type/hono-context";
+
+export const classRouter = new Hono<{ Variables: AuthVariables }>();
+
+// Limiter per route, because reads and writes use different buckets.
+const canUse = [authMiddleware, requirePermission(Permission.USE)] as const;
+
+classRouter.get("/", readLimiterMiddleware, ...canUse, (c) => ClassController.list(c));
+
+classRouter.get("/:id/students", readLimiterMiddleware, ...canUse, (c) => ClassController.listStudents(c));
+
+classRouter.get("/:id/attendance", readLimiterMiddleware, ...canUse, (c) => AttendanceController.getDay(c));
+
+classRouter.put("/:id/attendance", writeLimiterMiddleware, ...canUse, (c) => AttendanceController.save(c));
+
+classRouter.get("/:id/attendance/history", readLimiterMiddleware, ...canUse, (c) => AttendanceController.history(c));
+
+classRouter.get("/:id/attendance/recap", readLimiterMiddleware, ...canUse, (c) => AttendanceController.recap(c));

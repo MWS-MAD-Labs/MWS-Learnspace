@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { LIMITS } from "../constants/limits";
+import { TeacherRole, WorkforceMemberType } from "../generated/prisma/client";
+import { centralId } from "./central-academic-validation";
+
+const label = (max: number) => z.string().trim().min(1).max(max);
+
+// One item of Central's /classes list. Fields Learnspace does not use are dropped.
+export const centralClassSchema = z
+  .object({
+    class_id: centralId(),
+    class_name: label(LIMITS.CLASS_NAME_MAX),
+    grade_id: centralId(),
+    grade_name: label(LIMITS.GRADE_NAME_MAX),
+    additional_grade_ids: z.array(centralId()).max(LIMITS.ADDITIONAL_GRADES_MAX),
+    additional_grade_names: z.array(label(LIMITS.GRADE_NAME_MAX)).max(LIMITS.ADDITIONAL_GRADES_MAX),
+    unit_id: centralId().nullable(),
+    unit_name: label(LIMITS.UNIT_NAME_MAX).nullable(),
+    academic_year_id: centralId(),
+  })
+  .refine(
+    (item) => item.additional_grade_ids.length === item.additional_grade_names.length,
+    "Additional grade ids and names do not match",
+  )
+  .refine((item) => (item.unit_id === null) === (item.unit_name === null), "Unit id and name must come together");
+
+// One item of Central's /class-teacher-assignments list.
+export const centralAssignmentSchema = z.object({
+  class_id: centralId(),
+  role: z.enum(TeacherRole),
+  subject: label(LIMITS.SUBJECT_NAME_MAX).nullable(),
+  workforce_member: z.object({
+    type: z.enum(WorkforceMemberType),
+    id: centralId(),
+    person_id: centralId(),
+    email: z
+      .email()
+      .max(LIMITS.EMAIL_MAX)
+      .transform((email) => email.toLowerCase()),
+    full_name: label(LIMITS.MEMBER_NAME_MAX),
+  }),
+});
+
+export type CentralClass = z.infer<typeof centralClassSchema>;
+export type CentralAssignment = z.infer<typeof centralAssignmentSchema>;

@@ -1,0 +1,82 @@
+import { CentralPath } from "../constants/central";
+import { CacheKey, cacheKey } from "../constants/cache";
+import { SyncJob, SYNC_LOCK_TTL_SECONDS, SYNC_TRANSACTION_TIMEOUT_MS, SyncStatus } from "../constants/sync";
+import { Cache } from "../lib/cache";
+import { withLock } from "../lib/lock";
+import { logger } from "../lib/logger";
+import { prismaClient } from "../lib/prisma";
+import type { StudentSyncResult, StudentSyncSummary } from "../model/academic-sync-model";
+import { unique } from "../validation/central-academic-validation";
+import { centralStudentSchema, type CentralStudent } from "../validation/central-student-validation";
+import { AcademicSyncValidationError, fetchAllPages } from "./central-sync-fetch";
+import { STUDENT_ROSTER_PREFIX } from "./student-service";
+import { hasStudentChanges, planStudentSync, toStudentRow, type StudentRow } from "./student-sync-plan";
+
+// Central id to Learnspace id for the classes and grades the students point at.
+async function resolveIds(students: CentralStudent[]) {
+  const classCentralIds = students.flatMap((student) => (student.current_class_id ? [student.current_class_id] : []));
+  const gradeCentralIds = students.map((student) => student.current_grade_id);
+  const [classes, grades] = await Promise.all([
+    prismaClient.class.findMany({ where: { central_id: { in: [...new Set(classCentralIds)] } }, select: { id: true, central_id: true } }),
+    prismaClient.grade.findMany({ where: { central_id: { in: [...new Set(gradeCentralIds)] } }, select: { id: true, central_id: true } }),
+  ]);
+  return {
+    classIds: new Map(classes.map((row) => [row.central_id, row.id])),
+    gradeIds: new Map(grades.map((row) => [row.central_id, row.id])),
+  };
+}
+
+async function writeStudents(rows: StudentRow[], syncedAt: Date) {
+  await prismaClient.$transaction(
+    async (tx) => {
+      for (const row of rows) {
+        const data = { ...row, is_active: true, synced_at: syncedAt };
+        await tx.student.upsert({ where: { central_id: row.central_id }, create: data, update: data });
+      }
+      // Students who left stay for history; only the flag changes.
+      await tx.student.updateMany({
+        where: { is_active: true, central_id: { notIn: rows.map((row) => row.central_id) } },
+        data: { is_active: false },
+      });
+    },
+    { timeout: SYNC_TRANSACTION_TIMEOUT_MS },
+  );
+}
+
+async function run(dryRun: boolean): Promise<StudentSyncSummary> {
+  const students = await fetchAllPages(CentralPath.STUDENTS, centralStudentSchema);
+  // A repeat means a row moved between pages and another may be missing.
+  if (!unique(students.map((student) => student.id))) {
+    throw new AcademicSyncValidationError("Central students changed during sync");
+  }
+
+  const { classIds, gradeIds } = await resolveIds(students);
+  const rows = students.map((student) => toStudentRow(student, classIds, gradeIds));
+  const centralIds = rows.map((row) => row.central_id);
+  const [existing, activeElsewhere] = await Promise.all([
+    prismaClient.student.findMany({ where: { central_id: { in: centralIds } } }),
+    prismaClient.student.count({ where: { is_active: true, central_id: { notIn: centralIds } } }),
+  ]);
+  const summary = planStudentSync(existing, rows, activeElsewhere);
+  if (dryRun || !hasStudentChanges(summary)) return summary;
+
+  await writeStudents(rows, new Date());
+  await Cache.delByPrefix(STUDENT_ROSTER_PREFIX);
+  return summary;
+}
+
+export class StudentSyncService {
+  static async syncStudents({ dryRun = false }: { dryRun?: boolean } = {}): Promise<StudentSyncResult> {
+    const lock = await withLock(cacheKey(CacheKey.SYNC_LOCK, SyncJob.STUDENTS), SYNC_LOCK_TTL_SECONDS, () => run(dryRun));
+    if (!lock.acquired) {
+      logger.info("Student sync skipped, another run holds the lock");
+      return { status: SyncStatus.SKIPPED };
+    }
+
+    if (lock.value.students_without_class > 0) {
+      logger.warn("Students point at classes Learnspace has not synced", { count: lock.value.students_without_class });
+    }
+    logger.info("Student sync finished", { dryRun, ...lock.value });
+    return { status: SyncStatus.COMPLETED, dry_run: dryRun, summary: lock.value };
+  }
+}
