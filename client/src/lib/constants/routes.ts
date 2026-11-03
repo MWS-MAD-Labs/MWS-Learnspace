@@ -5,7 +5,13 @@ export enum Route {
   CLASSES_ANALYTICS = "/classes/analytics",
   AUDIT = "/audit",
   HOLIDAYS = "/holidays",
+  OBSERVATIONS = "/observations",
+  OBSERVATION_INSTRUMENTS = "/observations/instruments",
 }
+
+export const observationRoute = (assignmentId: string) => `${Route.OBSERVATIONS}/${encodeURIComponent(assignmentId)}`;
+
+export const studentObservationsRoute = (studentId: string) => `${Route.OBSERVATIONS}/students/${encodeURIComponent(studentId)}`;
 
 export const classRoute = (classId: string) => `${Route.CLASSES}/${encodeURIComponent(classId)}`;
 

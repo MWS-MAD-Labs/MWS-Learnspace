@@ -6,4 +6,8 @@ export enum Permission {
   ATTENDANCE_RECORD = "learnspace.attendance.record",
   ATTENDANCE_MANAGE = "learnspace.attendance.manage",
   AUDIT_READ = "learnspace.audit.read",
+  OBSERVATION_READ = "learnspace.observation.read",
+  OBSERVATION_RECORD = "learnspace.observation.record",
+  OBSERVATION_MANAGE = "learnspace.observation.manage",
+  SCOPE_ORGANIZATION = "learnspace.scope.organization",
 }

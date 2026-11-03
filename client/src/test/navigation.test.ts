@@ -29,6 +29,16 @@ describe("visibleNavSections", () => {
     expect(sectionOf([Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE])).toBe(NavSectionId.ADMIN);
   });
 
+  it("shows Observations to anyone who may read or record them, and not to a manager alone", () => {
+    const has = (permissions: Permission[]) =>
+      visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.OBSERVATIONS));
+
+    expect(has([Permission.USE])).toBe(false);
+    expect(has([Permission.USE, Permission.OBSERVATION_MANAGE])).toBe(false);
+    expect(has([Permission.USE, Permission.OBSERVATION_READ])).toBe(true);
+    expect(has([Permission.USE, Permission.OBSERVATION_RECORD])).toBe(true);
+  });
+
   it("shows Audit Log, under Administration, only to someone holding the audit permission", () => {
     const sectionOf = (permissions: Permission[]) =>
       visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.AUDIT_LOG))?.id;

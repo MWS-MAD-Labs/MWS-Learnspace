@@ -28,6 +28,7 @@ export enum NavLabel {
   CLASSES = "Classes",
   AUDIT_LOG = "Audit Log",
   HOLIDAYS = "School Holidays",
+  OBSERVATIONS = "Observations",
 }
 
 export enum NavSectionLabel {
@@ -52,6 +53,11 @@ export enum ErrorText {
   NOT_FOUND_MESSAGE = "This page does not exist.",
   GENERIC_TITLE = "Something went wrong",
   GENERIC_MESSAGE = "Please try again later.",
+}
+
+export enum ErrorStateText {
+  LOAD_TITLE = "Could not load this page",
+  LOAD_MESSAGE = "Check your connection and try again.",
 }
 
 export enum ToastMessage {
@@ -470,4 +476,155 @@ export enum DashboardColumnLabel {
   SUBMITTED = "Submitted",
   REMAINING = "Remaining",
   ACTIONS = "Actions",
+}
+
+export enum ObservationText {
+  TITLE = "Observations",
+  SUBTITLE = "Special education observations assigned to teachers.",
+  LOADING = "Loading observations...",
+  CAPTION = "Observations",
+  EMPTY = "No observations to show.",
+  FAILED_TITLE = "Could not load observations",
+  ASSIGN = "Assign Observation",
+  ASSIGN_TITLE = "Assign Observation",
+  ASSIGN_SAVE = "Assign",
+  ASSIGNED = "Observation assigned.",
+  CANCELLED = "Observation cancelled.",
+  CANCEL_TITLE = "Cancel Observation",
+  CANCEL_CONFIRM = "Cancel Observation",
+  KEEP = "Keep",
+  REASON_LABEL = "Reason",
+  REASON_REQUIRED = "A reason is required.",
+  STATUS_LABEL = "Status",
+  ALL_STATUSES = "All Statuses",
+  ROW_ACTIONS = "Observation Actions",
+  OPEN = "Open",
+  CANCEL_ACTION = "Cancel",
+  HISTORY = "Student History",
+  CLASS_LABEL = "Class",
+  STUDENT_LABEL = "Student",
+  TEACHER_LABEL = "Teacher",
+  INSTRUMENT_LABEL = "Instrument",
+  DUE_LABEL = "Due Date",
+  NOTES_LABEL = "Notes",
+  PICK_CLASS = "Select Class",
+  PICK_STUDENT = "Select Student",
+  PICK_TEACHER = "Select Teacher",
+  PICK_INSTRUMENT = "Select Instrument",
+  NO_TEACHERS = "This student has no support teacher in Central.",
+  NO_INSTRUMENTS = "There is no published instrument yet.",
+  PAST_DUE = "The due date can not be in the past.",
+  PICK_ALL = "Fill in every field.",
+  FORBIDDEN_TITLE = "No access to observations",
+  FORBIDDEN_MESSAGE = "You do not have access to this page.",
+  NOT_FOUND_TITLE = "Observation not found",
+  NOT_FOUND_MESSAGE = "It does not exist or you can not see it.",
+  BACK = "Back to Observations",
+}
+
+export enum ObservationTabLabel {
+  ASSIGNMENTS = "Assignments",
+  INSTRUMENTS = "Instruments",
+  NAVIGATION = "Observation sections",
+}
+
+export enum ObservationColumnLabel {
+  STUDENT = "Student",
+  NIS = "NIS",
+  INSTRUMENT = "Instrument",
+  TEACHER = "Teacher",
+  DUE = "Due Date",
+  STATUS = "Status",
+  ACTIONS = "Actions",
+}
+
+export enum ObservationStatusLabel {
+  PENDING = "Pending",
+  IN_PROGRESS = "In Progress",
+  COMPLETED = "Completed",
+  CANCELLED = "Cancelled",
+}
+
+export enum FedcRatingLabel {
+  ALWAYS = "Always",
+  SOMETIMES = "Sometimes",
+  NEVER = "Never",
+  WITH_ASSISTANCE = "With Assistance",
+}
+
+export enum FedcFormText {
+  LOADING = "Loading observation...",
+  DATE_LABEL = "Observation Date",
+  NOTES_LABEL = "Notes",
+  PROGRESS = "answered",
+  SAVE_DRAFT = "Save Draft",
+  COMPLETE = "Complete Observation",
+  COMPLETE_TITLE = "Complete Observation?",
+  COMPLETE_MESSAGE = "A completed observation can not be changed.",
+  COMPLETE_CONFIRM = "Complete",
+  DRAFT_SAVED = "Draft saved.",
+  COMPLETED = "Observation completed.",
+  CONFLICT = "This observation was changed elsewhere. Reload and try again.",
+  RELOAD = "Reload",
+  LOCKED = "This observation is completed and can not be changed.",
+  CANCELLED = "This observation was cancelled.",
+  VIEW_ONLY = "You can view this observation but not fill it in.",
+  INCOMPLETE = "Answer every question to complete.",
+  DATE_REQUIRED = "Pick the observation date.",
+  FUTURE_DATE = "The observation date can not be in the future.",
+  RESULT = "Result",
+  SCORE = "Score",
+  TOTAL = "Total",
+  MILESTONE = "Milestone",
+}
+
+export enum InstrumentText {
+  TITLE = "Instruments",
+  LOADING = "Loading instruments...",
+  CAPTION = "Instruments",
+  EMPTY = "No instruments yet.",
+  FAILED_TITLE = "Could not load instruments",
+  NEW = "New Instrument",
+  NEW_TITLE = "New Instrument",
+  SAVE = "Create",
+  CREATED = "Instrument created.",
+  PUBLISHED_TOAST = "Instrument published.",
+  PUBLISH = "Publish",
+  PUBLISH_TITLE = "Publish Instrument?",
+  PUBLISH_MESSAGE = "A published version can not be changed. Changes need a new version.",
+  PUBLISH_CONFIRM = "Publish",
+  ROW_ACTIONS = "Instrument Actions",
+  KEY_LABEL = "Key",
+  TITLE_LABEL = "Title",
+  BODY_LABEL = "Questions (JSON)",
+  KEY_HINT = "Use the same key to add a new version of an instrument.",
+  KEY_REQUIRED = "Give the instrument a key.",
+  TITLE_REQUIRED = "Give the instrument a title.",
+  BODY_INVALID = "The questions are not valid JSON.",
+  BODY_SHAPE = "The questions do not match the expected format.",
+  BODY_TOO_LONG = "The questions are too long.",
+  PUBLISHED = "Published",
+  DRAFT = "Draft",
+}
+
+export enum InstrumentColumnLabel {
+  TITLE = "Title",
+  KEY = "Key",
+  VERSION = "Version",
+  QUESTIONS = "Questions",
+  STATUS = "Status",
+  ACTIONS = "Actions",
+}
+
+export enum StudentHistoryText {
+  TITLE = "Student Observations",
+  LOADING = "Loading history...",
+  EMPTY = "No completed observations for this student yet.",
+  FAILED_TITLE = "Could not load the history",
+  DATE = "Observation Date",
+  TEACHER = "Teacher",
+  INSTRUMENT = "Instrument",
+  TOTAL = "Total Score",
+  CAPTION = "Completed observations",
+  DETAILS = "Details",
 }

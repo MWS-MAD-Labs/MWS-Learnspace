@@ -1,10 +1,13 @@
-import { NAV_SECTIONS, type NavSection } from "#lib/constants/navigation.ts";
+import { NAV_SECTIONS, type NavItem, type NavSection } from "#lib/constants/navigation.ts";
 import { Route } from "#lib/constants/routes.ts";
+
+const mayOpen = (granted: readonly string[], needed: NavItem["permission"]) =>
+  typeof needed === "string" ? granted.includes(needed) : needed.some((permission) => granted.includes(permission));
 
 // Drops items the user may not open, then sections left empty.
 export function visibleNavSections(permissions: readonly string[], sections: readonly NavSection[] = NAV_SECTIONS) {
   return sections
-    .map((section) => ({ ...section, items: section.items.filter((item) => permissions.includes(item.permission)) }))
+    .map((section) => ({ ...section, items: section.items.filter((item) => mayOpen(permissions, item.permission)) }))
     .filter((section) => section.items.length > 0);
 }
 

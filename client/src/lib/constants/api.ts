@@ -8,6 +8,8 @@ export enum ApiPath {
   ATTENDANCE_OVERVIEW = "/api/attendance/overview",
   ATTENDANCE_AUDIT = "/api/attendance/audit",
   SCHOOL_HOLIDAYS = "/api/school-holidays",
+  OBSERVATION_DEFINITIONS = "/api/observation-definitions",
+  OBSERVATION_ASSIGNMENTS = "/api/observation-assignments",
 }
 
 export type ClassStudentsPath = `${ApiPath.CLASSES}/${string}/students`;
@@ -66,7 +68,42 @@ export type HolidayPath = `${ApiPath.SCHOOL_HOLIDAYS}/${string}`;
 
 export const holidayPath = (id: string): HolidayPath => `${ApiPath.SCHOOL_HOLIDAYS}/${encodeURIComponent(id)}`;
 
-export type ApiUrl = ApiPath | ClassesPath | ClassStudentsPath | ClassAttendancePath | AttendanceOverviewPath | AttendanceAuditPath | HolidayPath;
+export type ObservationPath =
+  | `${ApiPath.OBSERVATION_DEFINITIONS}/${string}`
+  | `${ApiPath.OBSERVATION_ASSIGNMENTS}/${string}`
+  | `${ApiPath.OBSERVATION_ASSIGNMENTS}?${string}`
+  | `/api/students/${string}`;
+
+const segment = encodeURIComponent;
+
+export const observationDefinitionPath = (id: string): ObservationPath => `${ApiPath.OBSERVATION_DEFINITIONS}/${segment(id)}`;
+export const observationPublishPath = (id: string): ObservationPath => `${ApiPath.OBSERVATION_DEFINITIONS}/${segment(id)}/publish`;
+export const observationAssignmentPath = (id: string): ObservationPath => `${ApiPath.OBSERVATION_ASSIGNMENTS}/${segment(id)}`;
+export const observationCancelPath = (id: string): ObservationPath => `${ApiPath.OBSERVATION_ASSIGNMENTS}/${segment(id)}/cancel`;
+export const observationDraftPath = (id: string): ObservationPath => `${ApiPath.OBSERVATION_ASSIGNMENTS}/${segment(id)}/fedc`;
+export const observationCompletePath = (id: string): ObservationPath => `${ApiPath.OBSERVATION_ASSIGNMENTS}/${segment(id)}/fedc/complete`;
+export const studentSupportTeachersPath = (studentId: string): ObservationPath => `/api/students/${segment(studentId)}/support-teachers`;
+export const studentFedcHistoryPath = (studentId: string): ObservationPath => `/api/students/${segment(studentId)}/fedc-observations`;
+
+export enum ObservationQuery {
+  STATUS = "status",
+  PAGE = "page",
+  SIZE = "size",
+}
+
+// Empty filters are left out, so the server sees only what the user chose.
+export const observationListPath = (params: Partial<Record<ObservationQuery, string>>): ObservationPath =>
+  `${ApiPath.OBSERVATION_ASSIGNMENTS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
+
+export type ApiUrl =
+  | ApiPath
+  | ClassesPath
+  | ClassStudentsPath
+  | ClassAttendancePath
+  | AttendanceOverviewPath
+  | AttendanceAuditPath
+  | HolidayPath
+  | ObservationPath;
 
 export enum SsoQuery {
   RETURN_TO = "returnTo",

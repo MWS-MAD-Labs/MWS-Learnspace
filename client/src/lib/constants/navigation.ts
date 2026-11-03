@@ -1,4 +1,4 @@
-import { CalendarOff, History, LayoutDashboard, School } from "@lucide/svelte";
+import { CalendarOff, ClipboardList, History, LayoutDashboard, School } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { NavLabel, NavSectionLabel } from "./copy.ts";
 import { Permission } from "./permissions.ts";
@@ -14,7 +14,8 @@ export type NavItem = {
   label: NavLabel;
   href: Route;
   icon: Component;
-  permission: Permission;
+  // One permission, or a list where any one is enough.
+  permission: Permission | readonly Permission[];
 };
 
 // A section with a label can be collapsed. Without a label it is always open.
@@ -33,7 +34,15 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   {
     id: NavSectionId.LEARNING,
     label: NavSectionLabel.LEARNING,
-    items: [{ label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE }],
+    items: [
+      { label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE },
+      {
+        label: NavLabel.OBSERVATIONS,
+        href: Route.OBSERVATIONS,
+        icon: ClipboardList,
+        permission: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD],
+      },
+    ],
   },
   {
     id: NavSectionId.ADMIN,
