@@ -35,6 +35,7 @@ export enum AttendanceErrorMessage {
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",
   INVALID_KIND = "Type must be ALL, SUBMITTED or CORRECTED",
   INVALID_CLASS_ID = "Invalid class id",
+  HOLIDAY = "That day is a school holiday",
 }
 
 // These statuses need a note saying why.

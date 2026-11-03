@@ -51,6 +51,7 @@ model User {
   last_login_at       DateTime
   attendance_records  AttendanceRecord[]
   attendance_changes  AttendanceChange[]
+  school_holidays     SchoolHoliday[]
   created_at          DateTime           @default(now())
   updated_at          DateTime           @updatedAt
 
@@ -284,4 +285,20 @@ model AttendanceChange {
   @@index([record_id])
   @@index([created_at])
   @@map("attendance_changes")
+}
+
+// A school holiday, one day or a run of days. The days count as no school day: attendance is refused
+// on them and the recap leaves them out. Weekends inside the range do not matter, they are never school days.
+model SchoolHoliday {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @db.VarChar(100)
+  start_date    DateTime @db.Date
+  end_date      DateTime @db.Date
+  created_by_id String   @db.Uuid
+  created_by    User     @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@index([start_date, end_date])
+  @@map("school_holidays")
 }

@@ -78,6 +78,9 @@ export const findTestAssignments = () =>
   });
 
 // Children first, because grades, subjects and years are restricted while referenced.
+// Holidays belong to the user who made them, so they go before the users do. Only the ones a test named with its run id.
+export const deleteTestHolidays = () => prismaClient.schoolHoliday.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
+
 export async function deleteTestClassData() {
   await prismaClient.attendanceRecord.deleteMany({ where: { class: ownCentralId } });
   await prismaClient.student.deleteMany({ where: ownCentralId });
@@ -89,6 +92,7 @@ export async function deleteTestClassData() {
 }
 
 export async function deleteAllTestData() {
+  await deleteTestHolidays();
   await deleteTestClassData();
   await deleteTestYears();
 }

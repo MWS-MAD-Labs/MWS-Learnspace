@@ -32,12 +32,12 @@ export function addCalendarMonthsClamped(isoDate: string, months: number): strin
 
 export const isWithinCalendarMonths = (from: string, to: string, months: number) => to <= addCalendarMonthsClamped(from, months);
 
-// Every Monday to Friday from "from" to "to", both included.
-export function schoolDaysBetween(from: string, to: string): string[] {
+// Every Monday to Friday from "from" to "to", both included, leaving out the days of any holiday given.
+export function schoolDaysBetween(from: string, to: string, holidays: readonly { start_date: string; end_date: string }[] = []): string[] {
   const days: string[] = [];
   for (let time = parseIsoDate(from).getTime(); time <= parseIsoDate(to).getTime(); time += MS_PER_DAY) {
     const date = formatIsoDate(new Date(time));
-    if (isWeekday(date)) days.push(date);
+    if (isWeekday(date) && !holidays.some((holiday) => holiday.start_date <= date && date <= holiday.end_date)) days.push(date);
   }
   return days;
 }

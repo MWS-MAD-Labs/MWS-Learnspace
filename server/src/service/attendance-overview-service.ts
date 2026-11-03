@@ -4,6 +4,7 @@ import type { AttendanceOverviewResponse } from "../model/attendance-overview-mo
 import { parseIsoDate, schoolDaysBetween } from "../utils/date";
 import type { AttendanceRecapQuery } from "../validation/attendance-validation";
 import { activeYearCovering } from "./attendance-year";
+import { HolidayService } from "./holiday-service";
 import { attendanceRate, emptyTotals } from "./attendance-totals";
 
 // A period across every class of the active year, for people allowed to see all attendance.
@@ -11,7 +12,7 @@ import { attendanceRate, emptyTotals } from "./attendance-totals";
 export class AttendanceOverviewService {
   static async overview(query: AttendanceRecapQuery): Promise<AttendanceOverviewResponse> {
     await activeYearCovering(query.from, query.to);
-    const schoolDays = schoolDaysBetween(query.from, query.to).length;
+    const schoolDays = schoolDaysBetween(query.from, query.to, await HolidayService.rangesBetween(query.from, query.to)).length;
 
     const classes = await prismaClient.class.findMany({
       where: { is_active: true, academic_year: { is_active: true } },
