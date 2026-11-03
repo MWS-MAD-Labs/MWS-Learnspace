@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+server/src/generated/
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# AI tooling
+graphify-out/
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.cursor/
+.codex/
+
+# Docs
+docs/
