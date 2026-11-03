@@ -9,6 +9,7 @@ import type { AttendanceRecapResponse } from "../model/attendance-recap-model";
 import { NOT_RECORDED } from "../model/attendance-recap-model";
 import type { AttendanceDayResponse } from "../model/attendance-model";
 import { Permission } from "../permissions";
+import { AcademicSyncValidationError } from "../service/central-sync-fetch";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { addDays, formatIsoDate, parseIsoDate } from "../utils/date";
@@ -378,3 +379,110 @@ describe("keeping the days of each student", () => {
     expect(await all("zed")).toHaveLength(1);
   });
 });
+
+describe("Central's start date", () => {
+  const first = (student: string) => prismaClient.studentClassPeriod.findMany({ where: { student_id: studentIds[student] }, orderBy: [{ created_at: "asc" }] });
+  const startOf = async (student: string) => {
+    const [period] = await first(student);
+    return period?.from_date ? formatIsoDate(period.from_date) : null;
+  };
+  const withStart = (start: string | null | undefined, class_: "a" | "b" = "a") => [
+    centralStudent("ana", { current_class_id: centralId(class_), current_class: `Class ${class_}`, ...(start === undefined ? {} : { enrollment_start_date: start }) }),
+    centralStudent("zed"),
+  ];
+  const syncWith = async (students: unknown[]) => {
+    FakeCentral.students(students);
+    await StudentSyncService.syncStudents();
+  };
+  const reload = async () => {
+    studentIds = Object.fromEntries((await prismaClient.student.findMany({ where: { central_id: { in: ["ana", "zed"].map(centralId) } } })).map((student) => [student.nick_name, student.id]));
+  };
+
+  beforeAll(async () => {
+    await deleteAllTestData();
+    await syncYearAroundToday();
+    FakeCentral.classes([centralClass("a"), centralClass("b")]);
+    await ClassSyncService.syncClasses();
+    classIds = Object.fromEntries((await findTestClasses()).map((klass) => [klass.name.slice(-1), klass.id]));
+  });
+
+  beforeEach(async () => {
+    await prismaClient.student.deleteMany({ where: { central_id: { in: ["ana", "zed"].map(centralId) } } });
+  });
+
+  afterAll(async () => {
+    FakeCentral.resetStudents();
+    FakeCentral.resetClasses();
+    await deleteAllTestData();
+  });
+
+  it("dates the first period of a new student", async () => {
+    await syncWith(withStart("2026-08-03T00:00:00.000Z"));
+    await reload();
+
+    expect(await startOf("ana")).toBe("2026-08-03");
+    expect(await startOf("zed")).toBeNull();
+  });
+
+  it("reads the instant as a day in the school's time zone", async () => {
+    await syncWith(withStart("2026-08-02T18:00:00.000Z"));
+    await reload();
+
+    expect(await startOf("ana")).toBe("2026-08-03");
+  });
+
+  it("dates a student who was already there, even when nothing else about them changed", async () => {
+    await syncWith(withStart(undefined));
+    await reload();
+    expect(await startOf("ana")).toBeNull();
+
+    await syncWith(withStart("2026-09-07T00:00:00.000Z"));
+
+    expect(await startOf("ana")).toBe("2026-09-07");
+    expect(await first("ana")).toHaveLength(1);
+  });
+
+  it("follows a date Central changes, clears one it drops, and keeps one it does not mention", async () => {
+    await syncWith(withStart("2026-09-07T00:00:00.000Z"));
+    await reload();
+
+    await syncWith(withStart("2026-09-14T00:00:00.000Z"));
+    expect(await startOf("ana")).toBe("2026-09-14");
+
+    await syncWith(withStart(undefined));
+    expect(await startOf("ana")).toBe("2026-09-14");
+
+    await syncWith(withStart(null));
+    expect(await startOf("ana")).toBeNull();
+  });
+
+  it("leaves a student alone who has been in more than one class", async () => {
+    await syncWith(withStart("2026-08-03T00:00:00.000Z"));
+    await reload();
+    await syncWith(withStart("2026-08-03T00:00:00.000Z", "b"));
+    const before = (await first("ana")).map((period) => [period.from_date?.getTime() ?? null, period.to_date?.getTime() ?? null]);
+
+    await syncWith(withStart("2026-10-05T00:00:00.000Z", "b"));
+
+    expect((await first("ana")).map((period) => [period.from_date?.getTime() ?? null, period.to_date?.getTime() ?? null])).toEqual(before);
+  });
+
+  it("refuses a start date that is not a date, without writing anything", async () => {
+    await syncWith(withStart("2026-08-03T00:00:00.000Z"));
+    FakeCentral.students(withStart("soon"));
+
+    await expect(StudentSyncService.syncStudents()).rejects.toBeInstanceOf(AcademicSyncValidationError);
+    await reload();
+    expect(await startOf("ana")).toBe("2026-08-03");
+  });
+
+  it("keeps a student off the list of the days before they began", async () => {
+    await syncWith(withStart(`${day(2)}T00:00:00.000Z`));
+    await reload();
+
+    expect(await names("a", day(1))).not.toContain("ana");
+    expect(await names("a", day(2))).toContain("ana");
+    expect(await names("a", day(1))).toContain("zed");
+  });
+});
+

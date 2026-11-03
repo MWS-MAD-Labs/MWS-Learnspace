@@ -65,10 +65,26 @@ async function run(dryRun: boolean): Promise<StudentSyncSummary> {
     prismaClient.student.count({ where: { is_active: true, central_id: { notIn: centralIds } } }),
   ]);
   const summary = planStudentSync(existing, rows, activeElsewhere);
-  if (dryRun || !hasStudentChanges(summary)) return summary;
+  if (dryRun) return summary;
 
-  await writeStudents(rows, new Date());
-  await Cache.delByPrefix(STUDENT_ROSTER_PREFIX);
+  // Central dates are instants; a school day is the date in the school's time zone.
+  const starts = new Map(
+    students.flatMap((student): [string, string | null][] =>
+      student.enrollment_start_date === undefined
+        ? []
+        : [[student.id, student.enrollment_start_date === null ? null : todayIn(SCHOOL_TIME_ZONE, new Date(student.enrollment_start_date))]],
+    ),
+  );
+  if (hasStudentChanges(summary)) {
+    await writeStudents(rows, new Date());
+    await Cache.delByPrefix(STUDENT_ROSTER_PREFIX);
+  }
+  // A start date can change with nothing else about the student changing.
+  const ids = new Map((await prismaClient.student.findMany({ where: { central_id: { in: centralIds } }, select: { id: true, central_id: true } })).map((row) => [row.central_id, row.id]));
+  await StudentPeriodService.applyStarts(
+    prismaClient,
+    new Map([...starts].flatMap(([centralStudentId, start]): [string, string | null][] => (ids.has(centralStudentId) ? [[ids.get(centralStudentId)!, start]] : []))),
+  );
   return summary;
 }
 
