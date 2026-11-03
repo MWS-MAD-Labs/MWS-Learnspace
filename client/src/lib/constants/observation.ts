@@ -6,6 +6,17 @@ export enum ObservationStatus {
   CANCELLED = "CANCELLED",
 }
 
+export enum ObservationAction {
+  ASSIGNED = "ASSIGNED",
+  DRAFT_SAVED = "DRAFT_SAVED",
+  COMPLETED = "COMPLETED",
+  CANCELLED = "CANCELLED",
+  VIEWED = "VIEWED",
+}
+
+// Every action, in the filter of the observation log. Same as the server.
+export const OBSERVATION_AUDIT_ALL = "ALL";
+
 export enum ObservationType {
   FEDC = "FEDC",
 }

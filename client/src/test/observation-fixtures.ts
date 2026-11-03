@@ -1,8 +1,9 @@
-import { FedcRating, ObservationStatus, ObservationType } from "#lib/constants/observation.ts";
+import { FedcRating, ObservationAction, ObservationStatus, ObservationType } from "#lib/constants/observation.ts";
 import type {
   FedcBody,
   FedcResult,
   ObservationAssignment,
+  ObservationAuditItem,
   ObservationDefinition,
   ObservationDetail,
   ObservationHistoryItem,
@@ -79,4 +80,19 @@ export const historyItem = (overrides: Partial<ObservationHistoryItem> = {}): Ob
   assigned_to: { person_id: TEACHER_PERSON_ID, name: "Rina Teacher", email: "rina@millennia21.id" },
   fedc: fedcResult({ total_score: 6, observation_date: "2026-11-03", completed_at: "2026-11-03T02:00:00.000Z" }),
   ...overrides,
+});
+
+export const auditItem = (overrides: Partial<ObservationAuditItem> = {}): ObservationAuditItem => ({
+  changed_at: "2026-11-03T02:30:00.000Z",
+  changed_by: "rina@millennia21.id",
+  action: ObservationAction.COMPLETED,
+  assignment_id: ASSIGNMENT_ID,
+  student: { id: STUDENT_ID, nis: "2400001", full_name: "Alya Putri" },
+  definition: { title: "FEDC Sample", version: 1 },
+  ...overrides,
+});
+
+export const auditOf = (items: ObservationAuditItem[], paging: Partial<{ page: number; size: number; total: number; total_pages: number }> = {}) => ({
+  items,
+  paging: { page: 1, size: 10, total: items.length, total_pages: 1, ...paging },
 });

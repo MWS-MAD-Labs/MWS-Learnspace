@@ -60,6 +60,20 @@ export type ObservationHistoryItem = {
   fedc: FedcObservationResponse;
 };
 
+export type ObservationAuditItem = {
+  changed_at: string;
+  changed_by: string;
+  action: ObservationAction;
+  assignment_id: string;
+  student: { id: string; nis: string | null; full_name: string };
+  definition: { title: string; version: number };
+};
+
+export type ObservationAuditResponse = {
+  items: ObservationAuditItem[];
+  paging: { page: number; size: number; total: number; total_pages: number };
+};
+
 export type SupportTeacherResponse = { person_id: string; name: string; email: string };
 
 export type ObservationChangeResponse = { action: ObservationAction; changed_by: string; created_at: string };

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FedcRating, ObservationStatus, ObservationType } from "#lib/constants/observation.ts";
+import { FedcRating, ObservationAction, ObservationStatus, ObservationType } from "#lib/constants/observation.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-observations.md.
@@ -98,8 +98,23 @@ export const historyItemSchema = z.object({
   fedc: fedcResultSchema,
 });
 
+export const auditItemSchema = z.object({
+  changed_at: z.string(),
+  changed_by: z.string().max(LIMITS.EMAIL_MAX),
+  action: z.enum(ObservationAction),
+  assignment_id: z.uuid(),
+  student: studentRefSchema,
+  definition: z.object({ title: z.string().max(LIMITS.OBSERVATION_TITLE_MAX), version: z.number().int() }),
+});
+
+export const auditSchema = z.object({
+  items: z.array(auditItemSchema).max(LIMITS.OBSERVATION_PAGE_SIZE_MAX),
+  paging: z.object({ page: z.number().int(), size: z.number().int(), total: z.number().int(), total_pages: z.number().int() }),
+});
+
 export const supportTeacherSchema = assigneeSchema;
 
+export const auditResponseSchema = z.object({ data: auditSchema });
 export const definitionsResponseSchema = z.object({ data: z.array(definitionSchema) });
 export const definitionResponseSchema = z.object({ data: definitionSchema });
 export const assignmentResponseSchema = z.object({ data: assignmentSchema });
@@ -117,6 +132,8 @@ export type ObservationAssignment = z.infer<typeof assignmentSchema>;
 export type ObservationDetail = z.infer<typeof assignmentDetailSchema>;
 export type ObservationList = z.infer<typeof assignmentListSchema>;
 export type ObservationHistoryItem = z.infer<typeof historyItemSchema>;
+export type ObservationAuditItem = z.infer<typeof auditItemSchema>;
+export type ObservationAudit = z.infer<typeof auditSchema>;
 export type SupportTeacher = z.infer<typeof supportTeacherSchema>;
 
 export type AssignBody = { student_id: string; definition_id: string; assigned_to_person_id: string; due_date: string; notes: string | null };

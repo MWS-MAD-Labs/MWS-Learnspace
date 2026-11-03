@@ -29,6 +29,7 @@ export enum NavLabel {
   AUDIT_LOG = "Audit Log",
   HOLIDAYS = "School Holidays",
   OBSERVATIONS = "Observations",
+  OBSERVATION_LOG = "Observation Log",
 }
 
 export enum NavSectionLabel {
@@ -627,4 +628,39 @@ export enum StudentHistoryText {
   TOTAL = "Total Score",
   CAPTION = "Completed observations",
   DETAILS = "Details",
+}
+
+export enum ObservationAuditText {
+  TITLE = "Observation Log",
+  SUBTITLE = "Every step of an observation and every time someone else read the answers.",
+  LOADING = "Loading observation log...",
+  CAPTION = "Observation changes",
+  FROM_LABEL = "From",
+  TO_LABEL = "To",
+  ACTION_LABEL = "Action",
+  CHANGED_BY_LABEL = "Changed by",
+  CHANGED_BY_PLACEHOLDER = "Part of an email",
+  APPLY = "Apply",
+  RESET = "Reset Filters",
+  NO_ENTRIES = "No entries match these filters.",
+  PICK_RANGE = "Pick a start and an end date.",
+  FAILED_TITLE = "Could not load the observation log",
+}
+
+export enum ObservationActionLabel {
+  ALL = "All",
+  ASSIGNED = "Assigned",
+  DRAFT_SAVED = "Draft Saved",
+  COMPLETED = "Completed",
+  CANCELLED = "Cancelled",
+  VIEWED = "Viewed",
+}
+
+export enum ObservationAuditColumnLabel {
+  WHEN = "When",
+  BY = "Changed By",
+  ACTION = "Action",
+  STUDENT = "Student",
+  NIS = "NIS",
+  INSTRUMENT = "Instrument",
 }

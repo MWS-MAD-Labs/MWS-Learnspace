@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { LIMITS } from "../constants/limits";
-import { ObservationErrorMessage } from "../constants/observation";
+import { OBSERVATION_AUDIT_ALL, ObservationErrorMessage } from "../constants/observation";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { FedcRating, ObservationStatus, ObservationType } from "../generated/prisma/client";
-import { todayIn } from "../utils/date";
+import { FedcRating, ObservationAction, ObservationStatus, ObservationType } from "../generated/prisma/client";
+import { isWithinCalendarMonths, todayIn } from "../utils/date";
 import { isoDate } from "./date-validation";
 
 const id = () => z.uuid(ObservationErrorMessage.INVALID_ID);
@@ -91,6 +91,20 @@ export class ObservationValidation {
 
   static readonly ANSWERS = answersBody;
 
+  // Days are school days in Jakarta, and no academic year is needed: the log spans years.
+  static readonly AUDIT_QUERY = z
+    .object({
+      from: isoDate(),
+      to: isoDate(),
+      action: z.enum([OBSERVATION_AUDIT_ALL, ...Object.values(ObservationAction)], { error: ObservationErrorMessage.INVALID_ACTION }).default(OBSERVATION_AUDIT_ALL),
+      changed_by: z.string().trim().min(1).max(LIMITS.EMAIL_MAX).optional(),
+      page: wholeNumber(ObservationErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
+      size: wholeNumber(ObservationErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.OBSERVATION_PAGE_SIZE_MAX).default(LIMITS.OBSERVATION_PAGE_SIZE_DEFAULT),
+    })
+    .strict()
+    .refine((range) => range.from <= range.to, ObservationErrorMessage.RANGE_ORDER)
+    .refine((range) => isWithinCalendarMonths(range.from, range.to, LIMITS.AUDIT_MONTHS_MAX), ObservationErrorMessage.RANGE_TOO_LONG);
+
   static readonly LIST_QUERY = z
     .object({
       status: z.enum(ObservationStatus, { error: ObservationErrorMessage.INVALID_STATUS }).optional(),
@@ -108,4 +122,5 @@ export type DefinitionChangeRequest = z.infer<typeof ObservationValidation.DEFIN
 export type AssignRequest = z.infer<typeof ObservationValidation.ASSIGN>;
 export type CancelRequest = z.infer<typeof ObservationValidation.CANCEL>;
 export type AnswersRequest = z.infer<typeof ObservationValidation.ANSWERS>;
+export type ObservationAuditQuery = z.infer<typeof ObservationValidation.AUDIT_QUERY>;
 export type ObservationListQuery = z.infer<typeof ObservationValidation.LIST_QUERY>;

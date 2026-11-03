@@ -6,11 +6,13 @@ import {
   observationCancelPath,
   observationCompletePath,
   observationDraftPath,
+  observationAuditPath,
   observationListPath,
   observationPublishPath,
   studentFedcHistoryPath,
   studentSupportTeachersPath,
   type ApiUrl,
+  type ObservationAuditQuery,
   type ObservationQuery,
 } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
@@ -18,6 +20,7 @@ import {
   assignmentDetailResponseSchema,
   assignmentListResponseSchema,
   assignmentResponseSchema,
+  auditResponseSchema,
   definitionResponseSchema,
   definitionsResponseSchema,
   fedcResultResponseSchema,
@@ -28,6 +31,7 @@ import {
   type DefinitionBody,
   type FedcResult,
   type ObservationAssignment,
+  type ObservationAudit,
   type ObservationDefinition,
   type ObservationDetail,
   type ObservationHistoryItem,
@@ -56,6 +60,9 @@ export const fetchObservationDefinitions = (): Promise<ApiResult<ObservationDefi
 
 export const fetchObservations = (params: Partial<Record<ObservationQuery, string>>): Promise<ApiResult<ObservationList>> =>
   read(observationListPath(params), assignmentListResponseSchema);
+
+export const fetchObservationAudit = (params: Partial<Record<ObservationAuditQuery, string>>): Promise<ApiResult<ObservationAudit>> =>
+  read(observationAuditPath(params), auditResponseSchema);
 
 export const fetchObservation = (id: string): Promise<ApiResult<ObservationDetail>> => read(observationAssignmentPath(id), assignmentDetailResponseSchema);
 

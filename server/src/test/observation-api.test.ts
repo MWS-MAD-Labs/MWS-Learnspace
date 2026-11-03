@@ -322,7 +322,8 @@ describe("observations", () => {
 
     it("records every step", async () => {
       const changes = await prismaClient.observationChange.findMany({ where: { assignment_id: assignmentId }, orderBy: { created_at: "asc" } });
-      expect(changes.map((change) => change.action)).toEqual(["ASSIGNED", "DRAFT_SAVED", "DRAFT_SAVED", "COMPLETED"]);
+      // The coordinator read the finished answers (history and detail), logged once within the dedupe window.
+      expect(changes.map((change) => change.action)).toEqual(["ASSIGNED", "DRAFT_SAVED", "DRAFT_SAVED", "COMPLETED", "VIEWED"]);
     });
 
     it("lets a stale first save lose to the one that came first", async () => {

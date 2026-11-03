@@ -13,7 +13,16 @@ export const FEDC_MAX_POINTS_PER_ITEM = 3;
 // Version of an observation that was never saved.
 export const EMPTY_OBSERVATION_VERSION = 0;
 
+// Every action, in the filter of the observation audit log.
+export const OBSERVATION_AUDIT_ALL = "ALL";
+
+// A reader who opens the same answers again within this time is logged once.
+export const OBSERVATION_VIEW_DEDUPE_MINUTES = 10;
+
 export enum ObservationErrorMessage {
+  INVALID_ACTION = "Action must be ALL, ASSIGNED, DRAFT_SAVED, COMPLETED, CANCELLED or VIEWED",
+  RANGE_ORDER = "The start date must not be after the end date",
+  RANGE_TOO_LONG = "The range can be at most 3 months",
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a positive whole number",
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",

@@ -29,6 +29,15 @@ describe("visibleNavSections", () => {
     expect(sectionOf([Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE])).toBe(NavSectionId.ADMIN);
   });
 
+  it("shows the Observation Log, under Administration, next to the Audit Log and for the same permission", () => {
+    const sectionOf = (permissions: Permission[]) =>
+      visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.OBSERVATION_LOG))?.id;
+
+    expect(sectionOf([Permission.USE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.AUDIT_READ])).toBe(NavSectionId.ADMIN);
+  });
+
   it("shows Observations to anyone who may read or record them, and not to a manager alone", () => {
     const has = (permissions: Permission[]) =>
       visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.OBSERVATIONS));

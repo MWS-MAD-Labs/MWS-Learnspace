@@ -1,4 +1,4 @@
-import { CalendarOff, ClipboardList, History, LayoutDashboard, School } from "@lucide/svelte";
+import { CalendarOff, ClipboardList, ClipboardClock, History, LayoutDashboard, School } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { NavLabel, NavSectionLabel } from "./copy.ts";
 import { Permission } from "./permissions.ts";
@@ -50,6 +50,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     items: [
       { label: NavLabel.HOLIDAYS, href: Route.HOLIDAYS, icon: CalendarOff, permission: Permission.ATTENDANCE_MANAGE },
       { label: NavLabel.AUDIT_LOG, href: Route.AUDIT, icon: History, permission: Permission.AUDIT_READ },
+      { label: NavLabel.OBSERVATION_LOG, href: Route.OBSERVATION_AUDIT, icon: ClipboardClock, permission: Permission.AUDIT_READ },
     ],
   },
 ];

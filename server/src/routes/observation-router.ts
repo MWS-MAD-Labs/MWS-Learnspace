@@ -26,5 +26,7 @@ observationRouter.post("/observation-assignments/:id/cancel", writeLimiterMiddle
 observationRouter.put("/observation-assignments/:id/fedc", writeLimiterMiddleware, ...canRecord, (c) => ObservationController.saveDraft(c));
 observationRouter.post("/observation-assignments/:id/fedc/complete", writeLimiterMiddleware, ...canRecord, (c) => ObservationController.complete(c));
 
+// The audit permission is separate from the observation ones, so an auditor needs no right to read answers.
+observationRouter.get("/observation-audit", readLimiterMiddleware, authMiddleware, requirePermission(Permission.USE, Permission.AUDIT_READ), (c) => ObservationController.audit(c));
 observationRouter.get("/students/:id/support-teachers", readLimiterMiddleware, ...canManage, (c) => ObservationController.supportTeachers(c));
 observationRouter.get("/students/:id/fedc-observations", readLimiterMiddleware, ...canRead, (c) => ObservationController.history(c));

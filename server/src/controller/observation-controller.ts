@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { FedcObservationService } from "../service/fedc-observation-service";
+import { ObservationAuditService } from "../service/observation-audit-service";
 import { ObservationAssignmentService } from "../service/observation-assignment-service";
 import { ObservationDefinitionService } from "../service/observation-definition-service";
 import type { AuthVariables } from "../type/hono-context";
@@ -67,6 +68,11 @@ export class ObservationController {
   static async supportTeachers(c: Ctx) {
     const params = Validation.validate(ObservationValidation.PARAMS, c.req.param());
     return c.json({ data: await ObservationAssignmentService.supportTeachers(params.id, c.get("principal")) });
+  }
+
+  static async audit(c: Ctx) {
+    const query = Validation.validate(ObservationValidation.AUDIT_QUERY, c.req.query());
+    return c.json({ data: await ObservationAuditService.list(query, c.get("principal")) });
   }
 
   static async history(c: Ctx) {

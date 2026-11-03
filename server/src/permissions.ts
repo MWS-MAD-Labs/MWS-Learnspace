@@ -29,7 +29,7 @@ export const permissions = definePermissions({
       description: "Record attendance for every class",
       requires: [Permission.ATTENDANCE_READ],
     },
-    { key: Permission.AUDIT_READ, description: "Read the attendance audit log" },
+    { key: Permission.AUDIT_READ, description: "Read the audit logs of attendance and observations" },
     { key: Permission.OBSERVATION_READ, description: "See special education observations of students in your reach" },
     { key: Permission.OBSERVATION_RECORD, description: "Fill in observations assigned to you" },
     {

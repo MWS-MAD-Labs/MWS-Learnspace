@@ -1,5 +1,5 @@
 import { AuthErrorMessage } from "../constants/auth";
-import { ObservationErrorMessage } from "../constants/observation";
+import { OBSERVATION_VIEW_DEDUPE_MINUTES, ObservationErrorMessage } from "../constants/observation";
 import { ResponseError } from "../error/response-error";
 import { ObservationAction, ObservationStatus, Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -37,6 +37,25 @@ export async function serializable<T>(work: (tx: Prisma.TransactionClient) => Pr
 
 export const logChange = (tx: Prisma.TransactionClient, assignmentId: string, action: ObservationAction, principal: AuthPrincipal) =>
   tx.observationChange.create({ data: { assignment_id: assignmentId, action, changed_by_id: principal.user.id } });
+
+const MS_PER_MINUTE = 60_000;
+
+// Reading someone else's answers is part of the audit trail. A reader who opens the same ones
+// again within a few minutes is logged once, so refreshing a page does not fill the log.
+async function logViews(assignmentIds: readonly string[], principal: AuthPrincipal) {
+  if (assignmentIds.length === 0) return;
+  const since = new Date(Date.now() - OBSERVATION_VIEW_DEDUPE_MINUTES * MS_PER_MINUTE);
+  const recent = await prismaClient.observationChange.findMany({
+    where: { assignment_id: { in: [...assignmentIds] }, action: ObservationAction.VIEWED, changed_by_id: principal.user.id, created_at: { gte: since } },
+    select: { assignment_id: true },
+  });
+  const seen = new Set(recent.map((change) => change.assignment_id));
+  const fresh = assignmentIds.filter((id) => !seen.has(id));
+  if (fresh.length === 0) return;
+  await prismaClient.observationChange.createMany({
+    data: fresh.map((assignment_id) => ({ assignment_id, action: ObservationAction.VIEWED, changed_by_id: principal.user.id })),
+  });
+}
 
 export class ObservationAssignmentService {
   static async assign(request: AssignRequest, principal: AuthPrincipal): Promise<AssignmentResponse> {
@@ -115,6 +134,7 @@ export class ObservationAssignmentService {
     const mine = row.assigned_to_person_id === principal.claims.sub;
     const showAnswers = row.fedc && (mine || row.status === ObservationStatus.COMPLETED);
     const definition = toDefinitionResponse(row.definition);
+    if (showAnswers && !mine) await logViews([row.id], principal);
     return {
       ...toAssignmentResponse({ ...row, definition: row.definition }),
       definition: { id: definition.id, key: definition.key, version: definition.version, type: definition.type, title: definition.title, body: definition.body },
@@ -163,6 +183,10 @@ export class ObservationAssignmentService {
       include: { ...ASSIGNMENT_INCLUDE, fedc: true },
       orderBy: [{ completed_at: "desc" }, { id: "desc" }],
     });
+    await logViews(
+      rows.filter((row) => row.assigned_to_person_id !== principal.claims.sub).map((row) => row.id),
+      principal,
+    );
     return rows.map((row) => {
       const assignment = toAssignmentResponse(row);
       return { assignment_id: row.id, definition: assignment.definition, assigned_to: assignment.assigned_to, fedc: toFedcResponse(row.fedc!) };
