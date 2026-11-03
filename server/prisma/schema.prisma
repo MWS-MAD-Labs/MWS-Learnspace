@@ -32,6 +32,32 @@ enum SupportRole {
   SPECIAL_ED
 }
 
+enum ObservationType {
+  FEDC
+}
+
+enum ObservationStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// What a teacher saw for one FEDC item. The points are fixed in the server (fedc-scoring.ts).
+enum FedcRating {
+  ALWAYS
+  SOMETIMES
+  NEVER
+  WITH_ASSISTANCE
+}
+
+enum ObservationAction {
+  ASSIGNED
+  DRAFT_SAVED
+  COMPLETED
+  CANCELLED
+}
+
 enum AttendanceStatus {
   PRESENT
   LATE
@@ -41,21 +67,26 @@ enum AttendanceStatus {
 }
 
 model User {
-  id                  String             @id @default(uuid()) @db.Uuid
-  central_person_id   String             @unique @db.VarChar(64)
-  email               String             @db.VarChar(100)
-  role                String             @db.VarChar(128)
-  permissions         String[]
-  status              UserStatus         @default(ACTIVE)
-  entitlement_version Int
+  id                        String                  @id @default(uuid()) @db.Uuid
+  central_person_id         String                  @unique @db.VarChar(64)
+  email                     String                  @db.VarChar(100)
+  role                      String                  @db.VarChar(128)
+  permissions               String[]
+  status                    UserStatus              @default(ACTIVE)
+  entitlement_version       Int
   // The unit on the person's Central employee profile. Limits what they see without scope.organization.
-  unit_central_id     String?            @db.VarChar(64)
-  last_login_at       DateTime
-  attendance_records  AttendanceRecord[]
-  attendance_changes  AttendanceChange[]
-  school_holidays     SchoolHoliday[]
-  created_at          DateTime           @default(now())
-  updated_at          DateTime           @updatedAt
+  unit_central_id           String?                 @db.VarChar(64)
+  last_login_at             DateTime
+  attendance_records        AttendanceRecord[]
+  attendance_changes        AttendanceChange[]
+  school_holidays           SchoolHoliday[]
+  observation_definitions   ObservationDefinition[]
+  observation_assignments   ObservationAssignment[] @relation("AssignedBy")
+  observation_cancellations ObservationAssignment[] @relation("CancelledBy")
+  observation_changes       ObservationChange[]
+  fedc_observations         FedcObservation[]
+  created_at                DateTime                @default(now())
+  updated_at                DateTime                @updatedAt
 
   @@map("users")
 }
@@ -198,27 +229,28 @@ model TeachingAssignment {
 
 // Active students from the student sync. Students who leave stay with is_active = false.
 model Student {
-  id                String             @id @default(uuid()) @db.Uuid
-  central_id        String             @unique @db.VarChar(64)
-  central_person_id String             @unique @db.VarChar(64)
-  nis               String?            @db.VarChar(30)
-  full_name         String             @db.VarChar(150)
-  nick_name         String             @db.VarChar(50)
+  id                      String                  @id @default(uuid()) @db.Uuid
+  central_id              String                  @unique @db.VarChar(64)
+  central_person_id       String                  @unique @db.VarChar(64)
+  nis                     String?                 @db.VarChar(30)
+  full_name               String                  @db.VarChar(150)
+  nick_name               String                  @db.VarChar(50)
   // Lowercase, as Central sends it.
-  email             String             @db.VarChar(100)
-  gender            Gender
+  email                   String                  @db.VarChar(100)
+  gender                  Gender
   // Null when Central points at a class or grade Learnspace has not synced.
-  class_id          String?            @db.Uuid
-  class             Class?             @relation(fields: [class_id], references: [id], onDelete: SetNull)
-  grade_id          String?            @db.Uuid
-  grade             Grade?             @relation(fields: [grade_id], references: [id], onDelete: SetNull)
-  is_active         Boolean            @default(true)
-  supports          StudentSupport[]
-  attendance        AttendanceRecord[]
-  class_periods     StudentClassPeriod[]
-  synced_at         DateTime
-  created_at        DateTime           @default(now())
-  updated_at        DateTime           @updatedAt
+  class_id                String?                 @db.Uuid
+  class                   Class?                  @relation(fields: [class_id], references: [id], onDelete: SetNull)
+  grade_id                String?                 @db.Uuid
+  grade                   Grade?                  @relation(fields: [grade_id], references: [id], onDelete: SetNull)
+  is_active               Boolean                 @default(true)
+  supports                StudentSupport[]
+  attendance              AttendanceRecord[]
+  class_periods           StudentClassPeriod[]
+  observation_assignments ObservationAssignment[]
+  synced_at               DateTime
+  created_at              DateTime                @default(now())
+  updated_at              DateTime                @updatedAt
 
   @@index([class_id, is_active])
   @@map("students")
@@ -323,4 +355,94 @@ model StudentClassPeriod {
   @@index([class_id, from_date, to_date])
   @@index([student_id])
   @@map("student_class_periods")
+}
+
+// An instrument such as FEDC. A version is edited until it is published, then never again;
+// a change means a new version. Assignments keep the version they were made with.
+model ObservationDefinition {
+  id            String                  @id @default(uuid()) @db.Uuid
+  key           String                  @db.VarChar(64)
+  version       Int
+  type          ObservationType
+  title         String                  @db.VarChar(150)
+  body          Json
+  published_at  DateTime?
+  created_by_id String                  @db.Uuid
+  created_by    User                    @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  assignments   ObservationAssignment[]
+  created_at    DateTime                @default(now())
+  updated_at    DateTime                @updatedAt
+
+  @@unique([key, version])
+  @@map("observation_definitions")
+}
+
+// A coordinator asks a special education teacher to observe one student with one instrument.
+model ObservationAssignment {
+  id                    String                @id @default(uuid()) @db.Uuid
+  student_id            String                @db.Uuid
+  student               Student               @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  definition_id         String                @db.Uuid
+  definition            ObservationDefinition @relation(fields: [definition_id], references: [id], onDelete: Restrict)
+  // Central person id of the teacher, the same as users.central_person_id.
+  assigned_to_person_id String                @db.VarChar(64)
+  assigned_to_name      String                @db.VarChar(150)
+  assigned_to_email     String                @db.VarChar(100)
+  assigned_by_id        String                @db.Uuid
+  assigned_by           User                  @relation("AssignedBy", fields: [assigned_by_id], references: [id], onDelete: Restrict)
+  due_date              DateTime              @db.Date
+  notes                 String?               @db.VarChar(500)
+  status                ObservationStatus     @default(PENDING)
+  completed_at          DateTime?
+  cancelled_at          DateTime?
+  cancelled_by_id       String?               @db.Uuid
+  cancelled_by          User?                 @relation("CancelledBy", fields: [cancelled_by_id], references: [id], onDelete: Restrict)
+  cancellation_reason   String?               @db.VarChar(300)
+  fedc                  FedcObservation?
+  changes               ObservationChange[]
+  created_at            DateTime              @default(now())
+  updated_at            DateTime              @updatedAt
+
+  @@index([assigned_to_person_id, status])
+  @@index([student_id])
+  @@index([status, due_date])
+  @@map("observation_assignments")
+}
+
+// The answers of one FEDC assignment. Scores are worked out by the server, never taken from a client.
+model FedcObservation {
+  id               String                @id @default(uuid()) @db.Uuid
+  assignment_id    String                @unique @db.Uuid
+  assignment       ObservationAssignment @relation(fields: [assignment_id], references: [id], onDelete: Restrict)
+  observation_date DateTime              @db.Date
+  // { [item_id]: { rating, score } }
+  responses        Json
+  // { [milestone_id]: points }
+  milestone_scores Json
+  total_score      Int
+  max_score        Int
+  notes            String?               @db.VarChar(2000)
+  observer_id      String                @db.Uuid
+  observer         User                  @relation(fields: [observer_id], references: [id], onDelete: Restrict)
+  // Grows with every save, so two saves of the same draft never both win.
+  version          Int                   @default(1)
+  completed_at     DateTime?
+  created_at       DateTime              @default(now())
+  updated_at       DateTime              @updatedAt
+
+  @@map("fedc_observations")
+}
+
+// Every step of an assignment, newest last. For the audit trail of sensitive data.
+model ObservationChange {
+  id            String                @id @default(uuid()) @db.Uuid
+  assignment_id String                @db.Uuid
+  assignment    ObservationAssignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+  action        ObservationAction
+  changed_by_id String                @db.Uuid
+  changed_by    User                  @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
+  created_at    DateTime              @default(now())
+
+  @@index([assignment_id, created_at])
+  @@map("observation_changes")
 }

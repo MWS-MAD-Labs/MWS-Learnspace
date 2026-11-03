@@ -8,6 +8,9 @@ export enum Permission {
   ATTENDANCE_RECORD = "learnspace.attendance.record",
   ATTENDANCE_MANAGE = "learnspace.attendance.manage",
   AUDIT_READ = "learnspace.audit.read",
+  OBSERVATION_READ = "learnspace.observation.read",
+  OBSERVATION_RECORD = "learnspace.observation.record",
+  OBSERVATION_MANAGE = "learnspace.observation.manage",
   SCOPE_ORGANIZATION = "learnspace.scope.organization",
 }
 
@@ -27,6 +30,13 @@ export const permissions = definePermissions({
       requires: [Permission.ATTENDANCE_READ],
     },
     { key: Permission.AUDIT_READ, description: "Read the attendance audit log" },
+    { key: Permission.OBSERVATION_READ, description: "See special education observations of students in your reach" },
+    { key: Permission.OBSERVATION_RECORD, description: "Fill in observations assigned to you" },
+    {
+      key: Permission.OBSERVATION_MANAGE,
+      description: "Create instruments, assign observations and cancel them",
+      requires: [Permission.OBSERVATION_READ],
+    },
     { key: Permission.SCOPE_ORGANIZATION, description: "See every unit, not only your own" },
   ],
 });

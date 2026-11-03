@@ -81,6 +81,13 @@ export const findTestAssignments = () =>
 // Holidays belong to the user who made them, so they go before the users do. Only the ones a test named with its run id.
 export const deleteTestHolidays = () => prismaClient.schoolHoliday.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
 
+// Observations hold users and students, so they go first. Only the instruments named with this run id.
+export async function deleteTestObservationData() {
+  await prismaClient.fedcObservation.deleteMany({ where: { assignment: { student: ownCentralId } } });
+  await prismaClient.observationAssignment.deleteMany({ where: { student: ownCentralId } });
+  await prismaClient.observationDefinition.deleteMany({ where: { key: { startsWith: TEST_RUN_ID } } });
+}
+
 export async function deleteTestClassData() {
   await prismaClient.attendanceRecord.deleteMany({ where: { class: ownCentralId } });
   await prismaClient.student.deleteMany({ where: ownCentralId });
@@ -92,6 +99,7 @@ export async function deleteTestClassData() {
 }
 
 export async function deleteAllTestData() {
+  await deleteTestObservationData();
   await deleteTestHolidays();
   await deleteTestClassData();
   await deleteTestYears();
