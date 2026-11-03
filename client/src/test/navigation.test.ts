@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { NavLabel } from "#lib/constants/copy.ts";
+import { NavSectionId } from "#lib/constants/navigation.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { initials, isActivePath, visibleNavSections } from "#lib/utils/navigation.ts";
+import { OTHER_PERMISSION, testSections } from "./nav-fixtures.ts";
+
+describe("visibleNavSections", () => {
+  it("shows Dashboard and Classes to anyone with access", () => {
+    const sections = visibleNavSections([Permission.USE]);
+    expect(sections.flatMap((section) => section.items.map((item) => item.label))).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES]);
+  });
+
+  it("has no separate Attendance menu, since attendance is part of Classes", () => {
+    const labels = visibleNavSections([Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]).flatMap((section) =>
+      section.items.map((item) => item.label),
+    );
+
+    expect(labels).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES]);
+  });
+
+  it("shows Audit Log, under Administration, only to someone holding the audit permission", () => {
+    const sectionOf = (permissions: Permission[]) =>
+      visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.AUDIT_LOG))?.id;
+
+    expect(sectionOf([Permission.USE])).toBeUndefined();
+    // Correcting attendance everywhere does not open the log.
+    expect(sectionOf([Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.AUDIT_READ])).toBe(NavSectionId.ADMIN);
+  });
+
+  it("drops items without permission and sections left empty", () => {
+    expect(visibleNavSections([Permission.USE], testSections).map((section) => section.id)).toEqual([NavSectionId.MAIN]);
+  });
+
+  it("keeps every section the user may open", () => {
+    expect(visibleNavSections([Permission.USE, OTHER_PERMISSION], testSections)).toHaveLength(2);
+  });
+
+  it("shows nothing without permissions", () => {
+    expect(visibleNavSections([], testSections)).toEqual([]);
+  });
+});
+
+describe("isActivePath", () => {
+  it.each([
+    ["/", "/", true],
+    ["/journeys", "/", false],
+    ["/journeys", "/journeys", true],
+    ["/journeys/new", "/journeys", true],
+    ["/journeys-old", "/journeys", false],
+  ])("isActivePath(%s, %s) is %s", (current, href, expected) => {
+    expect(isActivePath(current, href)).toBe(expected);
+  });
+});
+
+describe("initials", () => {
+  it.each([
+    ["dummystaff@millennia21.id", "DU"],
+    ["ana.putri@millennia21.id", "AP"],
+    ["budi_santoso-wijaya@millennia21.id", "BS"],
+    ["a@millennia21.id", "A"],
+  ])("initials(%s) is %s", (email, expected) => {
+    expect(initials(email)).toBe(expected);
+  });
+});

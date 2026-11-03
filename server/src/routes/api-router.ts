@@ -1,0 +1,20 @@
+import { Hono } from "hono";
+import { academicYearRouter } from "./academic-year-router";
+import { attendanceRouter } from "./attendance-router";
+import { authRouter } from "./auth-router";
+import { classRouter } from "./class-router";
+import { healthRouter } from "./health-router";
+import { subjectRouter } from "./subject-router";
+import { supportStudentRouter } from "./support-student-router";
+import { teachingAssignmentRouter } from "./teaching-assignment-router";
+
+export const apiRouter = new Hono();
+
+apiRouter.route("/health", healthRouter);
+apiRouter.route("/auth", authRouter);
+apiRouter.route("/academic-years", academicYearRouter);
+apiRouter.route("/classes", classRouter);
+apiRouter.route("/subjects", subjectRouter);
+apiRouter.route("/teaching-assignments", teachingAssignmentRouter);
+apiRouter.route("/support-students", supportStudentRouter);
+apiRouter.route("/attendance", attendanceRouter);

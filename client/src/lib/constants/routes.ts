@@ -1,0 +1,19 @@
+export enum Route {
+  HOME = "/",
+  AUTH_SSO = "/auth/sso",
+  CLASSES = "/classes",
+  CLASSES_ANALYTICS = "/classes/analytics",
+  AUDIT = "/audit",
+}
+
+export const classRoute = (classId: string) => `${Route.CLASSES}/${encodeURIComponent(classId)}`;
+
+export enum ClassTab {
+  ATTENDANCE = "attendance",
+  RECAP = "recap",
+}
+
+export const classAttendanceRoute = (classId: string, date?: string) =>
+  `${classRoute(classId)}/${ClassTab.ATTENDANCE}${date ? `?${new URLSearchParams({ date })}` : ""}`;
+
+export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;

@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+// docs/client/design.md: what a component may not do. Only <style> blocks are read.
+const sources = import.meta.glob("/src/**/*.svelte", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+// Round shapes that are meant to be round: avatars, spinners, and the dot of a toast.
+const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/components/ui/Spinner.svelte", "/src/lib/components/ui/Toaster.svelte"];
+
+type Rule = { name: string; pattern: RegExp; allowedIn?: string[] };
+
+const RULES: Rule[] = [
+  { name: "a hex color (use a variable from _tokens.scss)", pattern: /#[0-9a-fA-F]{3,8}\b/ },
+  { name: "upper case text", pattern: /text-transform:\s*uppercase/ },
+  { name: "letter spacing", pattern: /letter-spacing:/ },
+  { name: "a heavy font weight (800 or 900)", pattern: /font-weight:\s*(800|900)/ },
+  { name: "the gold brand color (it is not for hover or focus)", pattern: /var\(--color-secondary/ },
+  { name: "a fully round shape", pattern: /var\(--radius-full\)|border-radius:\s*999px/, allowedIn: ROUND_ALLOWED },
+];
+
+const styleOf = (source: string) => source.match(/<style[\s\S]*?<\/style>/)?.[0] ?? "";
+
+export function violations(files: Record<string, string>): string[] {
+  return Object.entries(files).flatMap(([path, source]) =>
+    RULES.filter((rule) => !rule.allowedIn?.includes(path) && rule.pattern.test(styleOf(source))).map((rule) => `${path}: ${rule.name}`),
+  );
+}
+
+describe("component style rules", () => {
+  it("finds the components to check", () => {
+    expect(Object.keys(sources).length).toBeGreaterThan(30);
+  });
+
+  it("holds for every component", () => {
+    expect(violations(sources)).toEqual([]);
+  });
+
+  describe("the check itself", () => {
+    const style = (css: string, path = "/src/lib/components/ui/Demo.svelte") => violations({ [path]: `<p>#fff</p>\n<style lang="scss">\n${css}\n</style>` });
+
+    it.each([
+      ["color: #7e1518;", "a hex color"],
+      ["background: #fff;", "a hex color"],
+      ["text-transform: uppercase;", "upper case text"],
+      ["letter-spacing: 0.04em;", "letter spacing"],
+      ["font-weight: 800;", "a heavy font weight"],
+      ["color: var(--color-secondary);", "the gold brand color"],
+      ["border-radius: var(--radius-full);", "a fully round shape"],
+      ["border-radius: 999px;", "a fully round shape"],
+    ])("catches %s", (css, rule) => {
+      expect(style(css).join()).toContain(rule);
+    });
+
+    it("lets round shapes stay round where they belong", () => {
+      expect(style("border-radius: var(--radius-full);", "/src/lib/components/ui/Avatar.svelte")).toEqual([]);
+    });
+
+    it("reads only the style block, so markup and imports are not flagged", () => {
+      expect(style("color: var(--color-text);")).toEqual([]);
+    });
+
+    it("accepts the normal tokens", () => {
+      expect(style("border-radius: var(--radius-md); font-weight: 600; box-shadow: var(--shadow-xs);")).toEqual([]);
+    });
+  });
+});

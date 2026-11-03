@@ -1,0 +1,26 @@
+import { AcademicSyncService } from "../src/service/academic-sync-service";
+import { ClassSyncService } from "../src/service/class-sync-service";
+import { StudentSyncService } from "../src/service/student-sync-service";
+import { SupportSyncService } from "../src/service/support-sync-service";
+import { prismaClient } from "../src/lib/prisma";
+import { redis } from "../src/lib/redis";
+
+const DRY_RUN_FLAG = "--dry-run";
+
+// Years, classes, students, then support teachers: each refers to the one before.
+let exitCode = 0;
+try {
+  const dryRun = process.argv.includes(DRY_RUN_FLAG);
+  const academicYears = await AcademicSyncService.syncAcademicYears({ dryRun });
+  const classes = await ClassSyncService.syncClasses({ dryRun });
+  const students = await StudentSyncService.syncStudents({ dryRun });
+  const supports = await SupportSyncService.syncSupports({ dryRun });
+  console.log(JSON.stringify({ academic_years: academicYears, classes, students, supports }, null, 2));
+} catch (error) {
+  console.error(`Academic sync failed: ${String(error)}`);
+  exitCode = 1;
+} finally {
+  await prismaClient.$disconnect();
+  redis.disconnect();
+}
+process.exit(exitCode);

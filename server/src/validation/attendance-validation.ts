@@ -1,0 +1,96 @@
+import { z } from "zod";
+import { AttendanceChangeKind, AttendanceErrorMessage, SCHOOL_TIME_ZONE, STATUSES_NEEDING_NOTES } from "../constants/attendance";
+import { LIMITS } from "../constants/limits";
+import { AttendanceStatus } from "../generated/prisma/client";
+import { isWeekday, isWithinCalendarMonths, todayIn } from "../utils/date";
+import { isoDate } from "./date-validation";
+
+// The active academic year is checked in the service, since it needs the database.
+const schoolDate = () =>
+  isoDate()
+    .refine(isWeekday, { error: AttendanceErrorMessage.WEEKEND, abort: true })
+    .refine((date) => date <= todayIn(SCHOOL_TIME_ZONE), AttendanceErrorMessage.FUTURE_DATE);
+
+const recordSchema = z
+  .object({
+    student_id: z.uuid(AttendanceErrorMessage.INVALID_STUDENT_ID),
+    status: z.enum(AttendanceStatus),
+    minutes_late: z.number().int().min(LIMITS.MINUTES_LATE_MIN).max(LIMITS.MINUTES_LATE_MAX).nullable().optional(),
+    notes: z
+      .string()
+      .trim()
+      .max(LIMITS.ATTENDANCE_NOTES_MAX)
+      .nullable()
+      .optional()
+      .transform((notes) => notes || null),
+  })
+  .strict()
+  .refine(
+    (record) => record.status === AttendanceStatus.LATE || record.minutes_late == null,
+    AttendanceErrorMessage.MINUTES_LATE_ONLY_FOR_LATE,
+  )
+  .refine((record) => !STATUSES_NEEDING_NOTES.includes(record.status) || record.notes !== null, AttendanceErrorMessage.NOTES_REQUIRED);
+
+// Query strings are text, so a whole number is read from digits only.
+const wholeNumber = (message: string, min: number, max: number) =>
+  z
+    .string()
+    .regex(/^\d{1,9}$/, message)
+    .transform(Number)
+    .refine((value) => value >= min && value <= max, message);
+
+export class AttendanceValidation {
+  static readonly QUERY = z.object({ date: schoolDate() }).strict();
+
+  static readonly HISTORY_QUERY = z
+    .object({ date: schoolDate(), student_id: z.uuid(AttendanceErrorMessage.INVALID_STUDENT_ID) })
+    .strict();
+
+  // The active academic year is checked in the service.
+  static readonly RECAP_QUERY = z
+    .object({ from: isoDate(), to: isoDate().refine((date) => date <= todayIn(SCHOOL_TIME_ZONE), AttendanceErrorMessage.FUTURE_DATE) })
+    .strict()
+    .refine((range) => range.from <= range.to, AttendanceErrorMessage.RANGE_ORDER)
+    .refine(
+      (range) => isWithinCalendarMonths(range.from, range.to, LIMITS.RECAP_MONTHS_MAX),
+      AttendanceErrorMessage.RANGE_TOO_LONG,
+    );
+
+  // Days are school days in Jakarta, and no academic year is needed: the log spans years.
+  static readonly AUDIT_QUERY = z
+    .object({
+      from: isoDate(),
+      to: isoDate(),
+      class_id: z.uuid(AttendanceErrorMessage.INVALID_CLASS_ID).optional(),
+      changed_by: z.string().trim().min(1).max(LIMITS.EMAIL_MAX).optional(),
+      kind: z.enum(AttendanceChangeKind, { error: AttendanceErrorMessage.INVALID_KIND }).default(AttendanceChangeKind.ALL),
+      page: wholeNumber(AttendanceErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
+      size: wholeNumber(AttendanceErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.AUDIT_PAGE_SIZE_MAX).default(LIMITS.AUDIT_PAGE_SIZE_DEFAULT),
+    })
+    .strict()
+    .refine((range) => range.from <= range.to, AttendanceErrorMessage.RANGE_ORDER)
+    .refine(
+      (range) => isWithinCalendarMonths(range.from, range.to, LIMITS.AUDIT_MONTHS_MAX),
+      AttendanceErrorMessage.RANGE_TOO_LONG,
+    );
+
+  static readonly SAVE = z
+    .object({
+      date: schoolDate(),
+      expected_version: z.string().min(1).max(LIMITS.VERSION_MAX),
+      records: z.array(recordSchema).min(1).max(LIMITS.ATTENDANCE_RECORDS_MAX),
+      // Needed only when a submitted record is corrected.
+      reason: z.string().trim().min(1, AttendanceErrorMessage.REASON_REQUIRED).max(LIMITS.CORRECTION_REASON_MAX).optional(),
+    })
+    .strict()
+    .refine(
+      (body) => new Set(body.records.map((record) => record.student_id)).size === body.records.length,
+      AttendanceErrorMessage.DUPLICATE_STUDENT,
+    );
+}
+
+export type AttendanceQuery = z.infer<typeof AttendanceValidation.QUERY>;
+export type AttendanceHistoryQuery = z.infer<typeof AttendanceValidation.HISTORY_QUERY>;
+export type AttendanceRecapQuery = z.infer<typeof AttendanceValidation.RECAP_QUERY>;
+export type AttendanceAuditQuery = z.infer<typeof AttendanceValidation.AUDIT_QUERY>;
+export type AttendanceSaveRequest = z.infer<typeof AttendanceValidation.SAVE>;

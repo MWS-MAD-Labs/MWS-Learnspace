@@ -1,0 +1,192 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { CacheKey, cacheKey } from "../constants/cache";
+import { SyncJob, SyncStatus } from "../constants/sync";
+import { Cache } from "../lib/cache";
+import { CentralUnavailableError } from "../lib/central-http";
+import { redis } from "../lib/redis";
+import { AcademicSyncValidationError } from "../service/central-sync-fetch";
+import { ClassSyncService } from "../service/class-sync-service";
+import { StudentSyncService } from "../service/student-sync-service";
+import { centralId } from "./academic-fixtures";
+import { centralClass, deleteAllTestData, deleteTestClassData, syncTestYear } from "./class-fixtures";
+import { FakeCentral } from "./fake-hub";
+import { centralStudent, findTestStudents } from "./student-fixtures";
+
+const sync = (dryRun = false) => StudentSyncService.syncStudents({ dryRun });
+
+async function syncWith(students: unknown[]) {
+  FakeCentral.students(students);
+  return sync();
+}
+
+const rosterKey = (classId: string) => cacheKey(CacheKey.ACADEMIC_STUDENTS, classId);
+
+describe("StudentSyncService.syncStudents", () => {
+  beforeEach(async () => {
+    await deleteTestClassData();
+    await syncTestYear();
+    FakeCentral.classes([centralClass("a"), centralClass("b")]);
+    await ClassSyncService.syncClasses();
+  });
+
+  afterEach(async () => {
+    FakeCentral.resetStudents();
+    FakeCentral.resetClasses();
+  });
+
+  afterAll(async () => {
+    await deleteAllTestData();
+  });
+
+  it("creates students linked to their class and grade", async () => {
+    const result = await syncWith([centralStudent("ana"), centralStudent("budi", { current_class_id: centralId("b"), nis: null })]);
+
+    expect(result).toMatchObject({ status: SyncStatus.COMPLETED, summary: { students_created: 2, students_without_class: 0 } });
+    const students = await findTestStudents();
+    expect(students.map((student) => [student.full_name, student.class?.name, student.grade?.name, student.nis])).toEqual([
+      ["Student ana", "Class a", "Grade 1", "2400001"],
+      ["Student budi", "Class b", "Grade 1", null],
+    ]);
+  });
+
+  it("keeps a lowercase email and the gender, but not the NISN", async () => {
+    await syncWith([centralStudent("contact", { email: "Contact.Me@Millennia21.id", gender: "MALE" })]);
+
+    const [student] = await findTestStudents();
+    expect(student).toMatchObject({ email: "contact.me@millennia21.id", gender: "MALE" });
+    expect(student).not.toHaveProperty("nisn");
+    expect(JSON.stringify(student)).not.toContain("0012345678");
+  });
+
+  it("counts a changed email or gender as an update", async () => {
+    await syncWith([centralStudent("mail"), centralStudent("sex")]);
+
+    const result = await syncWith([centralStudent("mail", { email: "new@millennia21.id" }), centralStudent("sex", { gender: "MALE" })]);
+
+    expect(result).toMatchObject({ summary: { students_updated: 2 } });
+  });
+
+  it("reads every page of a long list", async () => {
+    const students = Array.from({ length: 120 }, (_, index) => centralStudent(`p${index}`));
+
+    expect(await syncWith(students)).toMatchObject({ summary: { students_created: 120 } });
+    expect(await findTestStudents()).toHaveLength(120);
+  });
+
+  it("reports nothing when Central has not changed", async () => {
+    await syncWith([centralStudent("same")]);
+
+    expect(await syncWith([centralStudent("same")])).toMatchObject({
+      summary: { students_created: 0, students_updated: 0, students_deactivated: 0 },
+    });
+  });
+
+  it("updates names, NIS and class", async () => {
+    await syncWith([centralStudent("move")]);
+
+    const result = await syncWith([
+      centralStudent("move", { full_name: "Renamed", nick_name: "Ren", nis: "2400999", current_class_id: centralId("b") }),
+    ]);
+
+    expect(result).toMatchObject({ summary: { students_updated: 1 } });
+    expect((await findTestStudents())[0]).toMatchObject({ full_name: "Renamed", nick_name: "Ren", nis: "2400999", class: { name: "Class b" } });
+  });
+
+  it("deactivates students who left and reactivates them when they return", async () => {
+    await syncWith([centralStudent("stay"), centralStudent("left")]);
+
+    expect(await syncWith([centralStudent("stay")])).toMatchObject({ summary: { students_deactivated: 1 } });
+    expect((await findTestStudents()).map((student) => [student.nick_name, student.is_active])).toEqual([
+      ["left", false],
+      ["stay", true],
+    ]);
+
+    expect(await syncWith([centralStudent("stay"), centralStudent("left")])).toMatchObject({ summary: { students_updated: 1 } });
+    expect((await findTestStudents()).every((student) => student.is_active)).toBe(true);
+  });
+
+  it("keeps a student without a class when the class is not synced, and links it later", async () => {
+    const student = centralStudent("new-class", { current_class_id: centralId("c"), current_grade_id: centralId("grade-9") });
+
+    expect(await syncWith([student])).toMatchObject({ status: SyncStatus.COMPLETED, summary: { students_created: 1, students_without_class: 1 } });
+    expect((await findTestStudents())[0]).toMatchObject({ class_id: null, grade_id: null });
+
+    FakeCentral.classes([centralClass("a"), centralClass("b"), centralClass("c", { grade_id: centralId("grade-9"), grade_name: "Grade 9" })]);
+    await ClassSyncService.syncClasses();
+
+    expect(await syncWith([student])).toMatchObject({ summary: { students_updated: 1, students_without_class: 0 } });
+    expect((await findTestStudents())[0]).toMatchObject({ class: { name: "Class c" }, grade: { name: "Grade 9" } });
+  });
+
+  it("keeps a student without a class when Central has none", async () => {
+    expect(await syncWith([centralStudent("unplaced", { current_class_id: null })])).toMatchObject({
+      summary: { students_without_class: 1 },
+    });
+  });
+
+  it("rejects a repeated student and changes nothing", async () => {
+    FakeCentral.students([centralStudent("dup"), centralStudent("dup")]);
+
+    await expect(sync()).rejects.toBeInstanceOf(AcademicSyncValidationError);
+    expect(await findTestStudents()).toEqual([]);
+  });
+
+  describe("invalid Central data", () => {
+    it.each([
+      ["a status other than ACTIVE", { status: "GRADUATED" }],
+      ["an empty full name", { full_name: " " }],
+      ["a full name over 150 chars", { full_name: "N".repeat(151) }],
+      ["a nick name over 50 chars", { nick_name: "N".repeat(51) }],
+      ["a NIS over 30 chars", { nis: "1".repeat(31) }],
+      ["a missing person id", { person_id: undefined }],
+      ["a central id over 64 chars", { id: "x".repeat(65) }],
+      ["a missing grade id", { current_grade_id: undefined }],
+      ["an invalid email", { email: "not-an-email" }],
+      ["an email over 100 chars", { email: `${"a".repeat(90)}@millennia21.id` }],
+      ["an unknown gender", { gender: "OTHER" }],
+    ])("rejects %s and changes nothing", async (_, overrides) => {
+      FakeCentral.students([centralStudent("bad", overrides)]);
+
+      await expect(sync()).rejects.toBeInstanceOf(AcademicSyncValidationError);
+      expect(await findTestStudents()).toEqual([]);
+    });
+
+    it("rejects a list that changed between pages", async () => {
+      FakeCentral.students([centralStudent("moved")], { totalItem: 2 });
+      await expect(sync()).rejects.toBeInstanceOf(AcademicSyncValidationError);
+    });
+  });
+
+  it.each([500, 401, 403])("fails on %d and changes nothing", async (status) => {
+    FakeCentral.studentsRaw({ status, body: { errors: "x" } });
+
+    await expect(sync()).rejects.toBeInstanceOf(CentralUnavailableError);
+    expect(await findTestStudents()).toEqual([]);
+  });
+
+  it("skips a second run while the first holds the lock", async () => {
+    FakeCentral.students([centralStudent("lock")], { delayMs: 200 });
+
+    const [first, second] = await Promise.all([sync(), sync()]);
+
+    expect([first.status, second.status].sort()).toEqual([SyncStatus.COMPLETED, SyncStatus.SKIPPED]);
+    expect(await redis.exists(cacheKey(CacheKey.SYNC_LOCK, SyncJob.STUDENTS))).toBe(0);
+  });
+
+  it("counts changes without writing on a dry run", async () => {
+    FakeCentral.students([centralStudent("dry")]);
+
+    expect(await sync(true)).toMatchObject({ dry_run: true, summary: { students_created: 1 } });
+    expect(await findTestStudents()).toEqual([]);
+  });
+
+  it("clears every cached class roster after a change", async () => {
+    await Cache.set(rosterKey("one"), [], 60);
+    await Cache.set(rosterKey("two"), [], 60);
+
+    await syncWith([centralStudent("cache")]);
+
+    expect(await Cache.get(rosterKey("one"))).toBeNull();
+    expect(await Cache.get(rosterKey("two"))).toBeNull();
+  });
+});

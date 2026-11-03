@@ -1,0 +1,287 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum TeacherRole {
+  HOMEROOM
+  SUPPORTING_HOMEROOM
+  SUBJECT_TEACHER
+}
+
+enum WorkforceMemberType {
+  EMPLOYEE
+  INTERN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum SupportRole {
+  SPECIAL_ED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  SICK
+  EXCUSED_ABSENCE
+  UNEXCUSED_ABSENCE
+}
+
+model User {
+  id                  String             @id @default(uuid()) @db.Uuid
+  central_person_id   String             @unique @db.VarChar(64)
+  email               String             @db.VarChar(100)
+  role                String             @db.VarChar(128)
+  permissions         String[]
+  status              UserStatus         @default(ACTIVE)
+  entitlement_version Int
+  last_login_at       DateTime
+  attendance_records  AttendanceRecord[]
+  attendance_changes  AttendanceChange[]
+  created_at          DateTime           @default(now())
+  updated_at          DateTime           @updatedAt
+
+  @@map("users")
+}
+
+// Copied from Central by the academic sync. Learnspace only reads it.
+model AcademicYear {
+  id         String     @id @default(uuid()) @db.Uuid
+  central_id String     @unique @db.VarChar(64)
+  name       String     @db.VarChar(20)
+  start_date DateTime   @db.Date
+  end_date   DateTime?  @db.Date
+  is_active  Boolean    @default(false)
+  synced_at  DateTime
+  semesters  Semester[]
+  classes    Class[]
+  created_at DateTime   @default(now())
+  updated_at DateTime   @updatedAt
+
+  @@index([is_active])
+  @@map("academic_years")
+}
+
+model Semester {
+  id               String       @id @default(uuid()) @db.Uuid
+  central_id       String       @unique @db.VarChar(64)
+  academic_year_id String       @db.Uuid
+  academic_year    AcademicYear @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  name             String       @db.VarChar(50)
+  position         Int
+  start_date       DateTime     @db.Date
+  end_date         DateTime     @db.Date
+  // Last day of the first half; null until Central sends it.
+  half_end_date    DateTime?    @db.Date
+  synced_at        DateTime
+  created_at       DateTime     @default(now())
+  updated_at       DateTime     @updatedAt
+
+  @@unique([academic_year_id, position])
+  @@map("semesters")
+}
+
+// Units, grades, classes, subjects and teaching assignments come from the
+// class sync. Units, grades and subjects are never deleted.
+model Unit {
+  id         String   @id @default(uuid()) @db.Uuid
+  central_id String   @unique @db.VarChar(64)
+  name       String   @db.VarChar(100)
+  grades     Grade[]
+  synced_at  DateTime
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("units")
+}
+
+model Grade {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  central_id         String                 @unique @db.VarChar(64)
+  name               String                 @db.VarChar(30)
+  // Null until a class brings the unit; additional grades come without one.
+  unit_id            String?                @db.Uuid
+  unit               Unit?                  @relation(fields: [unit_id], references: [id], onDelete: SetNull)
+  classes            Class[]
+  additional_classes ClassAdditionalGrade[]
+  students           Student[]
+  synced_at          DateTime
+  created_at         DateTime               @default(now())
+  updated_at         DateTime               @updatedAt
+
+  @@map("grades")
+}
+
+model Class {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  central_id           String                 @unique @db.VarChar(64)
+  name                 String                 @db.VarChar(30)
+  grade_id             String                 @db.Uuid
+  grade                Grade                  @relation(fields: [grade_id], references: [id], onDelete: Restrict)
+  academic_year_id     String                 @db.Uuid
+  academic_year        AcademicYear           @relation(fields: [academic_year_id], references: [id], onDelete: Restrict)
+  is_active            Boolean                @default(true)
+  additional_grades    ClassAdditionalGrade[]
+  teaching_assignments TeachingAssignment[]
+  students             Student[]
+  attendance_records   AttendanceRecord[]
+  synced_at            DateTime
+  created_at           DateTime               @default(now())
+  updated_at           DateTime               @updatedAt
+
+  @@index([is_active])
+  @@map("classes")
+}
+
+model ClassAdditionalGrade {
+  class_id String @db.Uuid
+  class    Class  @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  grade_id String @db.Uuid
+  grade    Grade  @relation(fields: [grade_id], references: [id], onDelete: Restrict)
+
+  @@id([class_id, grade_id])
+  @@map("class_additional_grades")
+}
+
+model Subject {
+  id                   String               @id @default(uuid()) @db.Uuid
+  // Central sends subjects as free text; the key ignores case and extra spaces.
+  name_key             String               @unique @db.VarChar(100)
+  name                 String               @db.VarChar(100)
+  teaching_assignments TeachingAssignment[]
+  synced_at            DateTime
+  created_at           DateTime             @default(now())
+  updated_at           DateTime             @updatedAt
+
+  @@map("subjects")
+}
+
+// Central has no assignment id, so rows are matched by class, role, subject and member.
+model TeachingAssignment {
+  id                String              @id @default(uuid()) @db.Uuid
+  class_id          String              @db.Uuid
+  class             Class               @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  role              TeacherRole
+  subject_id        String?             @db.Uuid
+  subject           Subject?            @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  member_type       WorkforceMemberType
+  member_central_id String              @db.VarChar(64)
+  // Central person id, the same as users.central_person_id. Teachers are matched by it.
+  member_person_id  String              @db.VarChar(64)
+  member_email      String              @db.VarChar(100)
+  member_name       String              @db.VarChar(150)
+  synced_at         DateTime
+  created_at        DateTime            @default(now())
+  updated_at        DateTime            @updatedAt
+
+  @@index([member_person_id])
+  @@index([class_id])
+  @@map("teaching_assignments")
+}
+
+// Active students from the student sync. Students who leave stay with is_active = false.
+model Student {
+  id                String             @id @default(uuid()) @db.Uuid
+  central_id        String             @unique @db.VarChar(64)
+  central_person_id String             @unique @db.VarChar(64)
+  nis               String?            @db.VarChar(30)
+  full_name         String             @db.VarChar(150)
+  nick_name         String             @db.VarChar(50)
+  // Lowercase, as Central sends it.
+  email             String             @db.VarChar(100)
+  gender            Gender
+  // Null when Central points at a class or grade Learnspace has not synced.
+  class_id          String?            @db.Uuid
+  class             Class?             @relation(fields: [class_id], references: [id], onDelete: SetNull)
+  grade_id          String?            @db.Uuid
+  grade             Grade?             @relation(fields: [grade_id], references: [id], onDelete: SetNull)
+  is_active         Boolean            @default(true)
+  supports          StudentSupport[]
+  attendance        AttendanceRecord[]
+  synced_at         DateTime
+  created_at        DateTime           @default(now())
+  updated_at        DateTime           @updatedAt
+
+  @@index([class_id, is_active])
+  @@map("students")
+}
+
+// Special education teachers from the support sync. Central has no id for it, so rows
+// are matched by student, role and member.
+model StudentSupport {
+  id                String              @id @default(uuid()) @db.Uuid
+  student_id        String              @db.Uuid
+  student           Student             @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  role              SupportRole
+  member_type       WorkforceMemberType
+  member_central_id String              @db.VarChar(64)
+  // Central person id, the same as users.central_person_id.
+  member_person_id  String              @db.VarChar(64)
+  member_email      String              @db.VarChar(100)
+  member_name       String              @db.VarChar(150)
+  synced_at         DateTime
+  created_at        DateTime            @default(now())
+  updated_at        DateTime            @updatedAt
+
+  @@index([member_person_id])
+  @@index([student_id])
+  @@map("student_supports")
+}
+
+// Owned by Learnspace: one row per student, class and school day. A row is submitted
+// attendance; only an attendance manager may change it afterwards, with a reason.
+model AttendanceRecord {
+  id             String             @id @default(uuid()) @db.Uuid
+  student_id     String             @db.Uuid
+  student        Student            @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  class_id       String             @db.Uuid
+  class          Class              @relation(fields: [class_id], references: [id], onDelete: Restrict)
+  date           DateTime           @db.Date
+  status         AttendanceStatus
+  // Only for LATE.
+  minutes_late   Int?
+  notes          String?            @db.VarChar(500)
+  recorded_by_id String             @db.Uuid
+  recorded_by    User               @relation(fields: [recorded_by_id], references: [id], onDelete: Restrict)
+  changes        AttendanceChange[]
+  created_at     DateTime           @default(now())
+  updated_at     DateTime           @updatedAt
+
+  @@unique([student_id, class_id, date])
+  @@index([class_id, date])
+  @@map("attendance_records")
+}
+
+// Every submit and correction of an attendance record. The first row has no previous values.
+model AttendanceChange {
+  id                    String            @id @default(uuid()) @db.Uuid
+  record_id             String            @db.Uuid
+  record                AttendanceRecord  @relation(fields: [record_id], references: [id], onDelete: Cascade)
+  changed_by_id         String            @db.Uuid
+  changed_by            User              @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
+  previous_status       AttendanceStatus?
+  previous_minutes_late Int?
+  previous_notes        String?           @db.VarChar(500)
+  status                AttendanceStatus
+  minutes_late          Int?
+  notes                 String?           @db.VarChar(500)
+  reason                String?           @db.VarChar(300)
+  created_at            DateTime          @default(now())
+
+  @@index([record_id])
+  @@index([created_at])
+  @@map("attendance_changes")
+}

@@ -1,0 +1,34 @@
+{
+  "name": "mws-learnspace-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "cd node_modules/mws-central-auth && (test -d dist || (bun install --ignore-scripts && bun run build))",
+    "dev": "bun run --hot src/index.ts",
+    "start": "bun run src/index.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:test": "NODE_ENV=test bun --env-file=.env.test run prisma migrate deploy",
+    "test": "NODE_ENV=test bun test",
+    "typecheck": "tsc --noEmit",
+    "permissions:sync": "bun run scripts/permissions.ts sync",
+    "permissions:check": "bun run scripts/permissions.ts check",
+    "sync:academic": "bun run scripts/sync-academic.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^17.4.2",
+    "hono": "^4.13.13",
+    "ioredis": "^5.11.1",
+    "mws-central-auth": "github:MWS-MAD-Labs/mws-central-auth#v0.14.2",
+    "rate-limiter-flexible": "^11.2.3",
+    "winston": "^3.19.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "prisma": "^7.10.1",
+    "typescript": "^7.0.2"
+  }
+}

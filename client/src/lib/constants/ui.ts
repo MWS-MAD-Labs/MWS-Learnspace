@@ -1,0 +1,83 @@
+export enum ButtonVariant {
+  DEFAULT = "default",
+  OUTLINE = "outline",
+  GHOST = "ghost",
+}
+
+export enum ButtonType {
+  BUTTON = "button",
+  SUBMIT = "submit",
+}
+
+export enum SpinnerSize {
+  SM = "sm",
+  MD = "md",
+}
+
+export enum ToastType {
+  SUCCESS = "success",
+  ERROR = "error",
+  INFO = "info",
+}
+
+export const TOAST_DURATION_MS: Record<ToastType, number> = {
+  [ToastType.SUCCESS]: 4000,
+  [ToastType.ERROR]: 4000,
+  [ToastType.INFO]: 6000,
+};
+
+export const TOAST_MAX_VISIBLE = 3;
+
+// Mobile is below TABLET. Keep in sync with styles/_breakpoints.scss.
+export enum Breakpoint {
+  TABLET = 768,
+  DESKTOP = 1024,
+}
+
+export enum KeyboardKey {
+  ARROW_DOWN = "ArrowDown",
+  ARROW_UP = "ArrowUp",
+  ENTER = "Enter",
+  SPACE = " ",
+  ESCAPE = "Escape",
+  HOME = "Home",
+  END = "End",
+}
+
+export type TableColumn = { key: string; label: string; sortable?: boolean };
+
+export enum InputType {
+  TEXT = "text",
+  SEARCH = "search",
+  DATE = "date",
+  NUMBER = "number",
+}
+
+export enum SortDirection {
+  ASC = "ascending",
+  DESC = "descending",
+}
+
+// Strings, because Select works with string values.
+export enum PageSize {
+  SMALL = "10",
+  MEDIUM = "30",
+  LARGE = "50",
+  EXTRA_LARGE = "100",
+}
+
+export const DEFAULT_PAGE_SIZE = PageSize.SMALL;
+
+export enum HttpMethod {
+  GET = "GET",
+  PUT = "PUT",
+}
+
+export enum HttpStatus {
+  OK = 200,
+  UNAUTHORIZED = 401,
+  FORBIDDEN = 403,
+  NOT_FOUND = 404,
+  BAD_REQUEST = 400,
+  CONFLICT = 409,
+}
