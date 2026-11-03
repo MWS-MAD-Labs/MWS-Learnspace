@@ -9,11 +9,11 @@ import { redis } from "../lib/redis";
 import { NOT_RECORDED } from "../model/attendance-recap-model";
 import type { AttendanceOverviewResponse } from "../model/attendance-overview-model";
 import { Permission } from "../permissions";
-import { addCalendarMonthsClamped } from "../utils/date";
+import { addCalendarMonthsClamped, schoolDaysBetween } from "../utils/date";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { centralId } from "./academic-fixtures";
-import { addDays, beforeYear, lastSchoolDay, nextSchoolDay, previousSchoolDay, syncYearAroundToday } from "./attendance-fixtures";
+import { addDays, beforeYear, lastSchoolDay, nextSchoolDay, previousSchoolDay, syncYearAroundToday, today } from "./attendance-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralStudent } from "./student-fixtures";
@@ -156,7 +156,7 @@ describe("GET /api/attendance/overview", () => {
   });
 
   // Last, because it moves a student for the rest of the file.
-  it("does not count a student who moved to another class in the old class", async () => {
+  it("counts a student who moved in each class for the days spent there, and keeps the record where it was made", async () => {
     FakeCentral.students([
       centralStudent("ana"),
       centralStudent("zed", { current_class_id: centralId("b"), current_class: "Class b" }),
@@ -167,8 +167,14 @@ describe("GET /api/attendance/overview", () => {
 
     const data = (await overview(range(), await signIn(reader, READ))).body.data!;
 
+    // Zed was in class a up to yesterday, and in class b from today. The record made in a stays in a.
+    const days = schoolDaysBetween(addDays(lastSchoolDay(), -6), lastSchoolDay());
+    const yesterday = addDays(today(), -1);
+    const zedInA = new Set([...days.filter((day) => day <= yesterday), lastSchoolDay()]).size;
+    const zedInB = days.includes(today()) ? 1 : 0;
     const [a, b] = [rowOf(data, "a"), rowOf(data, "b")];
-    expect([a.student_count, a.totals[AttendanceStatus.SICK], a.totals[NOT_RECORDED]]).toEqual([2, 0, 8]);
-    expect([b.student_count, b.totals[NOT_RECORDED]]).toEqual([2, 10]);
+    expect([a.student_count, a.totals[AttendanceStatus.SICK]]).toEqual([3, 1]);
+    expect(a.totals[NOT_RECORDED]).toBe(days.length * 2 + zedInA - 3);
+    expect([b.student_count, b.totals[NOT_RECORDED]]).toEqual([2, days.length + zedInB]);
   });
 });

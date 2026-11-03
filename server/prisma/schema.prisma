@@ -139,6 +139,7 @@ model Class {
   teaching_assignments TeachingAssignment[]
   students             Student[]
   attendance_records   AttendanceRecord[]
+  student_periods      StudentClassPeriod[]
   synced_at            DateTime
   created_at           DateTime               @default(now())
   updated_at           DateTime               @updatedAt
@@ -212,6 +213,7 @@ model Student {
   is_active         Boolean            @default(true)
   supports          StudentSupport[]
   attendance        AttendanceRecord[]
+  class_periods     StudentClassPeriod[]
   synced_at         DateTime
   created_at        DateTime           @default(now())
   updated_at        DateTime           @updatedAt
@@ -301,4 +303,22 @@ model SchoolHoliday {
 
   @@index([start_date, end_date])
   @@map("school_holidays")
+}
+
+// The days a student was in a class. Central keeps only the class a student is in now, so Learnspace notes each
+// move as the sync sees it. A null start means since before Learnspace kept track, a null end means still there.
+model StudentClassPeriod {
+  id         String    @id @default(uuid()) @db.Uuid
+  student_id String    @db.Uuid
+  student    Student   @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  class_id   String    @db.Uuid
+  class      Class     @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  from_date  DateTime? @db.Date
+  to_date    DateTime? @db.Date
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+
+  @@index([class_id, from_date, to_date])
+  @@index([student_id])
+  @@map("student_class_periods")
 }

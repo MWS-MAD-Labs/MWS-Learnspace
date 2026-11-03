@@ -6,10 +6,13 @@ import { withLock } from "../lib/lock";
 import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
 import type { StudentSyncResult, StudentSyncSummary } from "../model/academic-sync-model";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { todayIn } from "../utils/date";
 import { unique } from "../validation/central-academic-validation";
 import { centralStudentSchema, type CentralStudent } from "../validation/central-student-validation";
 import { AcademicSyncValidationError, fetchAllPages } from "./central-sync-fetch";
 import { STUDENT_ROSTER_PREFIX } from "./student-service";
+import { StudentPeriodService } from "./student-period-service";
 import { hasStudentChanges, planStudentSync, toStudentRow, type StudentRow } from "./student-sync-plan";
 
 // Central id to Learnspace id for the classes and grades the students point at.
@@ -27,17 +30,21 @@ async function resolveIds(students: CentralStudent[]) {
 }
 
 async function writeStudents(rows: StudentRow[], syncedAt: Date) {
+  const today = todayIn(SCHOOL_TIME_ZONE, syncedAt);
   await prismaClient.$transaction(
     async (tx) => {
       for (const row of rows) {
         const data = { ...row, is_active: true, synced_at: syncedAt };
-        await tx.student.upsert({ where: { central_id: row.central_id }, create: data, update: data });
+        const student = await tx.student.upsert({ where: { central_id: row.central_id }, create: data, update: data });
+        await StudentPeriodService.reconcile(tx, student.id, row.class_id, today);
       }
-      // Students who left stay for history; only the flag changes.
-      await tx.student.updateMany({
+      // Students who left stay for history; only the flag changes, and the class they were in is closed.
+      const left = await tx.student.findMany({
         where: { is_active: true, central_id: { notIn: rows.map((row) => row.central_id) } },
-        data: { is_active: false },
+        select: { id: true },
       });
+      await tx.student.updateMany({ where: { id: { in: left.map((student) => student.id) } }, data: { is_active: false } });
+      for (const student of left) await StudentPeriodService.reconcile(tx, student.id, null, today);
     },
     { timeout: SYNC_TRANSACTION_TIMEOUT_MS },
   );
