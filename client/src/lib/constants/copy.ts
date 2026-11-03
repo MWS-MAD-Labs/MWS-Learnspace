@@ -1,0 +1,396 @@
+// Every text shown in the UI. Keep messages short.
+export enum AppText {
+  NAME = "MWS Learnspace",
+  TAGLINE = "Learning space for Millennia World School.",
+}
+
+export enum ButtonLabel {
+  BACK_HOME = "Back to Home",
+  CONFIRM = "Confirm",
+  CANCEL = "Cancel",
+  TRY_AGAIN = "Try Again",
+  BACK_TO_HUB = "Back to MWS Hub",
+}
+
+export enum AuthText {
+  CHECKING = "Checking your access...",
+  SIGNING_IN = "Signing you in...",
+  DENIED_TITLE = "No access",
+  DENIED_MESSAGE = "Your account does not have access to Learnspace.",
+  UNAVAILABLE_TITLE = "Access check failed",
+  UNAVAILABLE_MESSAGE = "Please try again in a moment.",
+  WELCOME = "Welcome",
+  ROLE = "Role",
+}
+
+export enum NavLabel {
+  DASHBOARD = "Dashboard",
+  CLASSES = "Classes",
+  AUDIT_LOG = "Audit Log",
+}
+
+export enum NavSectionLabel {
+  LEARNING = "Learning",
+  ADMIN = "Administration",
+}
+
+export enum ShellText {
+  BRAND = "Learnspace",
+  BRAND_MARK = "L",
+  OPEN_MENU = "Menu",
+  NAVIGATION = "Main navigation",
+  CLOSE_MENU = "Close menu",
+}
+
+export enum PageText {
+  DASHBOARD_TITLE = "Dashboard",
+}
+
+export enum ErrorText {
+  NOT_FOUND_TITLE = "Page not found",
+  NOT_FOUND_MESSAGE = "This page does not exist.",
+  GENERIC_TITLE = "Something went wrong",
+  GENERIC_MESSAGE = "Please try again later.",
+}
+
+export enum ToastMessage {
+  SAVED = "Saved.",
+  DELETED = "Deleted.",
+  FAILED = "Something went wrong.",
+}
+
+export enum ClassText {
+  TITLE = "Classes",
+  MY_CLASSES = "My classes",
+  ALL_CLASSES = "All classes",
+  NOTHING_TO_SHOW = "No classes to show.",
+  NO_CLASSES = "There are no active classes yet.",
+  NO_UNIT = "No unit",
+  LOADING = "Loading classes...",
+  FAILED_TITLE = "Could not load classes",
+  FAILED_MESSAGE = "Please try again in a moment.",
+  BACK = "Back to Classes",
+  CLEAR_STUDENT_SEARCH = "Clear Student Search",
+  STUDENTS_LOADING = "Loading students...",
+  NO_STUDENTS = "No students in this class yet.",
+  FORBIDDEN_TITLE = "No access to this class",
+  FORBIDDEN_MESSAGE = "You do not teach this class.",
+  NOT_FOUND_TITLE = "Class not found",
+  NOT_FOUND_MESSAGE = "This class does not exist or is no longer active.",
+  STUDENT_COUNT_ONE = "student",
+  STUDENT_COUNT_MANY = "students",
+  EMPTY_VALUE = "-",
+  META_SEPARATOR = " · ",
+  MY_STUDENTS = "My students",
+  MY_STUDENTS_HINT = "Students you support as a special education teacher.",
+  NOT_ASSIGNED = "Not assigned",
+  SEARCH_LABEL = "Search students",
+  SEARCH_PLACEHOLDER = "Search by name or NIS",
+  NO_MATCH = "No students match your search.",
+  NO_CLASS = "No class",
+}
+
+export enum ClassesTabLabel {
+  CLASSES = "Classes",
+  ANALYTICS = "Analytics",
+  NAVIGATION = "Class overview sections",
+}
+
+export enum ClassAnalyticsText {
+  LOADING = "Loading class analytics...",
+  FAILED_TITLE = "Could not load class analytics",
+  FAILED_MESSAGE = "Please try again in a moment.",
+  NO_DATA = "No classes match these filters.",
+  SEARCH_LABEL = "Search analytics classes",
+  SEARCH_PLACEHOLDER = "Search Classes",
+  CLEAR_SEARCH = "Clear Analytics Search",
+  SUMMARY = "Attendance Summary",
+  TABLE = "Class attendance analytics",
+  ATTENDANCE_RATE = "Attendance Rate",
+  RECORDING_COVERAGE = "Recording Coverage",
+  STUDENTS = "Students",
+  NOT_RECORDED = "Not Recorded",
+}
+
+export enum ClassTableText {
+  SEARCH_LABEL = "Search classes",
+  SEARCH_PLACEHOLDER = "Search Classes",
+  CLEAR_SEARCH = "Clear Class Search",
+  NO_MATCH = "No classes match your search.",
+  ACADEMIC_YEAR = "Academic Year",
+  GRADE = "Grade",
+  UNIT = "Unit",
+  ALL_GRADES = "All Grades",
+  ALL_UNITS = "All Units",
+  RESET_FILTERS = "Reset Filters",
+  ATTENDANCE_FAILED = "Could not load attendance for this day.",
+}
+
+export enum ClassTabLabel {
+  STUDENTS = "Students",
+  ATTENDANCE = "Attendance",
+  RECAP = "Recap",
+  NAVIGATION = "Class sections",
+}
+
+export enum AttendanceText {
+  LOADING = "Loading attendance...",
+  DATE_LABEL = "Date",
+  PREVIOUS_DAY = "Previous School Day",
+  NEXT_DAY = "Next School Day",
+  STATUS_LABEL = "Attendance status",
+  STATUS_PLACEHOLDER = "Select Status",
+  MINUTES_LABEL = "Minutes late",
+  MINUTES_UNIT = "min",
+  NOTES_LABEL = "Notes",
+  REASON_LABEL = "Reason",
+  NOT_RECORDED = "Not recorded",
+  SELECT_ALL = "Select All Students on This Page",
+  SELECT_STUDENT = "Select Student",
+  SELECTED = "Selected",
+  RELOADED_KEPT = "Reloaded. Your picks on open students were kept.",
+  CLEAR_SELECTION = "Clear Selection",
+  SET_STATUS = "Set Status",
+  BULK_TITLE = "Set Attendance Status",
+  APPLY_STATUS = "Apply Status",
+  ROW_ACTIONS = "Attendance Actions",
+  DETAILS = "Details",
+  DETAILS_TITLE = "Attendance Details",
+  SUBMISSION_LABEL = "Submission",
+  SUBMITTED_LABEL = "Submitted",
+  OPEN_LABEL = "Open",
+  REVISION_LABEL = "Revision",
+  NOT_CORRECTED = "Not Corrected",
+  SUBMIT = "Submit Attendance",
+  SUBMIT_TITLE = "Submit Attendance?",
+  SUBMIT_CONFIRM = "Submit",
+  SUBMIT_FOR = "Submit attendance for",
+  LOCKED_NOTE = "Submitted attendance can not be changed.",
+  RELOAD = "Reload",
+  SUBMITTED = "Attendance submitted.",
+  CORRECTION_SAVED = "Correction saved.",
+  CONFLICT = "Attendance was changed by someone else. Reload and try again.",
+  VIEW_ONLY = "You can view this day but not record it.",
+  ALL_SUBMITTED = "Attendance for this day has been submitted.",
+  PROGRESS_NOT_STARTED = "Attendance Not Started",
+  PROGRESS_IN_PROGRESS = "Attendance In Progress",
+  PROGRESS_COMPLETE = "Attendance Complete",
+  PROGRESS_INCOMPLETE = "Attendance Incomplete",
+  NO_STUDENTS = "No students to show for this day.",
+  DISCARD_TITLE = "Discard Changes?",
+  DISCARD_MESSAGE = "Your unsaved attendance for this day will be lost.",
+  DISCARD_CONFIRM = "Discard",
+  FUTURE_DATE = "Attendance can not be in the future",
+  WEEKEND = "Attendance is only for Monday to Friday",
+  INVALID_DATE = "Date must be YYYY-MM-DD",
+  BEFORE_YEAR = "Date is before the active academic year",
+  NO_ACTIVE_YEAR = "There is no active academic year.",
+  MINUTES_RANGE = "Minutes late must be 1 to 240",
+  NOTES_TOO_LONG = "Notes can have up to 500 characters",
+  NOTES_REQUIRED = "Notes are required for Late, Sick and Excused",
+  REASON_REQUIRED = "A reason is required",
+  REASON_TOO_LONG = "Reason can have up to 300 characters",
+  CORRECTED = "Corrected",
+  HISTORY = "History",
+  CORRECT = "Correct",
+  CORRECT_TITLE = "Correct Attendance",
+  SAVE_CORRECTION = "Save Correction",
+  RESTORE = "Restore This Version",
+  CHANGED_TO = "to",
+  CHANGED_BY = "by",
+  NO_HISTORY = "No history yet.",
+  HISTORY_LOADING = "Loading history...",
+  HISTORY_FAILED = "Could not load the history.",
+  CLOSE = "Close",
+}
+
+export const attendanceSelectionCopy = {
+  selectAll: (count: number) => `Select All ${count} ${count === 1 ? "Student" : "Students"}`,
+} as const;
+
+export const attendanceProgressCopy = {
+  complete: (total: number) => `All ${total} available students have been submitted.`,
+  notStarted: (unsubmitted: number, ready: number) => {
+    const readyText = ready > 0 ? `${ready} ${ready === 1 ? "student is" : "students are"} ready to submit. ` : "";
+    return `${readyText}${unsubmitted} ${unsubmitted === 1 ? "student remains" : "students remain"} unsubmitted.`;
+  },
+  incomplete: (submitted: number, total: number, unsubmitted: number) =>
+    `${submitted} of ${total} students have been submitted. You can view this day but cannot record the remaining ${unsubmitted}.`,
+  inProgress: (submitted: number, total: number, unsubmitted: number, editable: number) => {
+    const editableText = editable === unsubmitted ? "" : ` You can edit ${editable} of them.`;
+    return `${submitted} of ${total} students have been submitted. ${unsubmitted} remain unsubmitted.${editableText}`;
+  },
+} as const;
+
+
+export enum AttendanceColumnLabel {
+  SELECT = "Select",
+  NUMBER = "No.",
+  NIS = "NIS",
+  STUDENT = "Student",
+  STATUS = "Status",
+  MINUTES = "Minutes Late",
+  NOTES = "Notes",
+  REVISION = "Revision",
+  ACTIONS = "Actions",
+}
+
+export enum RecapText {
+  LOADING = "Loading recap...",
+  PERIOD_LABEL = "Period",
+  FROM_LABEL = "From",
+  TO_LABEL = "To",
+  PREVIOUS = "Previous Period",
+  NEXT = "Next Period",
+  DAY = "Day",
+  WEEK = "Week",
+  MONTH = "Month",
+  CUSTOM = "Custom Range",
+  ACADEMIC_YEAR = "Academic Year",
+  SEMESTER = "Semester",
+  MID_SEMESTER = "Mid Semester",
+  AFTER_MID_SEMESTER = "After Mid Semester",
+  NOT_STARTED = "This period has not started yet.",
+  NO_YEAR = "There is no active academic year.",
+  NO_STUDENTS = "No students to show for this period.",
+  LEGEND = "P Present, L Late, S Sick, E Excused, U Unexcused, - Not recorded",
+  RANGE_ORDER = "The start date must not be after the end date",
+  RANGE_TOO_LONG = "The range can be at most 3 months",
+  TRUNCATED = "Showing the first 3 months of this period. Use Custom Range for other dates.",
+  PICK_RANGE = "Pick a start and an end date.",
+  RATE = "Attendance Rate",
+  EXPORT = "Export CSV",
+  EXPORT_RATE = "Attendance Rate (%)",
+  NOT_RECORDED = "Not Recorded",
+  SCHOOL_DAYS = "school days",
+}
+
+export enum AttendanceStatusText {
+  PRESENT = "Present",
+  LATE = "Late",
+  SICK = "Sick",
+  EXCUSED_ABSENCE = "Excused",
+  UNEXCUSED_ABSENCE = "Unexcused",
+}
+
+// In the order of Date.getUTCDay(), so the day number is the position.
+export enum WeekdayName {
+  SUNDAY = "Sunday",
+  MONDAY = "Monday",
+  TUESDAY = "Tuesday",
+  WEDNESDAY = "Wednesday",
+  THURSDAY = "Thursday",
+  FRIDAY = "Friday",
+  SATURDAY = "Saturday",
+}
+
+export enum PaginationText {
+  NAVIGATION = "Pagination",
+  PREVIOUS = "Previous",
+  NEXT = "Next",
+  PAGE_SIZE = "Rows Per Page",
+  OF = "of",
+}
+
+export enum GenderText {
+  MALE = "Male",
+  FEMALE = "Female",
+}
+
+export enum StudentColumnLabel {
+  NUMBER = "No.",
+  STUDENT = "Student",
+  NICK_NAME = "Nick Name",
+  NIS = "NIS",
+  GRADE = "Grade",
+  GENDER = "Gender",
+  EMAIL = "Email",
+  SE_TEACHER = "SE Teacher",
+  CLASS = "Class",
+}
+
+export enum TeacherRoleText {
+  HOMEROOM = "Homeroom",
+  SUPPORTING_HOMEROOM = "Supporting Homeroom",
+  SUBJECT_TEACHER = "Subject Teacher",
+}
+
+export enum SelectText {
+  PLACEHOLDER = "Select an option",
+}
+
+export enum ClassAnalyticsColumnLabel {
+  CLASS = "Class",
+  GRADE = "Grade",
+  UNIT = "Unit",
+  STUDENTS = "Students",
+  PRESENT = "Present",
+  LATE = "Late",
+  SICK = "Sick",
+  EXCUSED = "Excused",
+  UNEXCUSED = "Unexcused",
+  NOT_RECORDED = "Not Recorded",
+  RATE = "Rate",
+}
+
+export enum AuditText {
+  TITLE = "Audit Log",
+  SUBTITLE = "Every attendance submit and correction.",
+  LOADING = "Loading audit log...",
+  CAPTION = "Attendance changes",
+  FROM_LABEL = "From",
+  TO_LABEL = "To",
+  CLASS_LABEL = "Class",
+  ALL_CLASSES = "All Classes",
+  KIND_LABEL = "Type",
+  CHANGED_BY_LABEL = "Changed by",
+  CHANGED_BY_PLACEHOLDER = "Part of an email",
+  APPLY = "Apply",
+  RESET = "Reset Filters",
+  NO_ENTRIES = "No changes match these filters.",
+  ROW_ACTIONS = "Audit Actions",
+  DETAILS_TITLE = "Change Details",
+  PICK_RANGE = "Pick a start and an end date.",
+  CLASS_FIELD = "Class",
+  STUDENT_FIELD = "Student",
+  DATE_FIELD = "Attendance date",
+  WHEN_FIELD = "Changed",
+  BY_FIELD = "Changed by",
+  CHANGE_FIELD = "Change",
+  MINUTES_FIELD = "Minutes late",
+  NOTES_FIELD = "Notes",
+  REASON_FIELD = "Reason",
+}
+
+export enum AuditKindLabel {
+  ALL = "All",
+  SUBMITTED = "Submitted",
+  CORRECTED = "Corrected",
+}
+
+export enum AuditColumnLabel {
+  WHEN = "When",
+  BY = "Changed By",
+  KIND = "Type",
+  CLASS = "Class",
+  STUDENT = "Student",
+  DATE = "Attendance Date",
+  FROM = "From",
+  TO = "To",
+  ACTIONS = "Actions",
+}
+
+export enum ChartText {
+  TREND_TITLE = "Daily Attendance Rate",
+  COMPOSITION_TITLE = "Daily Status Breakdown",
+  COMPARISON_TITLE = "Recording Coverage by Class",
+  NO_DATA = "Nothing recorded in this period yet.",
+  LOWEST = "lowest",
+  HIGHEST = "highest",
+  RATE = "Attendance rate",
+  RECORDED = "Students recorded",
+  LEGEND = "Status",
+  CLASSES_HIDDEN = "more classes are not shown.",
+  FAILED = "Could not load the comparison.",
+  COMPARISON_HINT = "Classes with the least completed attendance first.",
+}

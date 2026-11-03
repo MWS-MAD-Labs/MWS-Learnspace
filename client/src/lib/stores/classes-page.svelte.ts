@@ -1,0 +1,135 @@
+import { fetchAcademicYears, fetchClasses, fetchMyAssignments, fetchMySupportStudents, type ApiResult } from "#lib/api/academic-api.ts";
+import { ClassColumn, ClassFilterValue, LoadStatus, StudentColumn } from "#lib/constants/academic.ts";
+import { SortDirection } from "#lib/constants/ui.ts";
+import {
+  groupAssignmentsByClass,
+  classSearchTexts,
+  classSortValue,
+  studentSearchTexts,
+  studentSortValue,
+  toAssignedClassRow,
+  toClassTableRow,
+  toSupportedStudentRow,
+  type StudentTableRow,
+  type ClassTableRow,
+} from "#lib/utils/academic.ts";
+import { TableViewState } from "./table-view.svelte.ts";
+import type { AcademicYear } from "#lib/validation/academic.ts";
+
+// The first failure wins, but a redirect beats everything else.
+export function combinedStatus(results: ApiResult<unknown>[]): LoadStatus {
+  const failed = results.filter((result) => result.status !== LoadStatus.OK);
+  if (failed.some((result) => result.status === LoadStatus.REDIRECTING)) return LoadStatus.REDIRECTING;
+  return failed[0]?.status ?? LoadStatus.OK;
+}
+
+// State of the /classes page. All classes are loaded only for users who may see them.
+export class ClassesPageState {
+  status = $state<LoadStatus>(LoadStatus.LOADING);
+  mine = $state<ClassTableRow[]>([]);
+  all = $state<ClassTableRow[]>([]);
+  academicYears = $state<AcademicYear[]>([]);
+  academicYearId = $state("");
+  grade = $state<ClassFilterValue | string>(ClassFilterValue.ALL);
+  unit = $state<ClassFilterValue | string>(ClassFilterValue.ALL);
+  supported = $state<StudentTableRow[]>([]);
+  readonly showAll: boolean;
+  readonly supportedView = new TableViewState<StudentTableRow>({
+    rows: () => this.supported,
+    searchTexts: studentSearchTexts,
+    sortValue: studentSortValue,
+    initialSort: { key: StudentColumn.STUDENT, direction: SortDirection.ASC },
+  });
+  readonly mineView = new TableViewState<ClassTableRow>({
+    rows: () => this.mine,
+    searchTexts: classSearchTexts,
+    sortValue: classSortValue,
+    initialSort: { key: ClassColumn.NAME, direction: SortDirection.ASC },
+  });
+  readonly allView = new TableViewState<ClassTableRow>({
+    rows: () => this.filteredAll,
+    searchTexts: classSearchTexts,
+    sortValue: classSortValue,
+    initialSort: { key: ClassColumn.NAME, direction: SortDirection.ASC },
+  });
+
+  constructor(showAll: boolean) {
+    this.showAll = showAll;
+  }
+
+  // A section appears only when there is something for this user to put in it.
+  readonly hasMine = $derived(this.mine.length > 0);
+  readonly hasSupported = $derived(this.supported.length > 0);
+  readonly isEmpty = $derived.by(() => !this.hasMine && !this.hasSupported && !this.showAll);
+  readonly filteredAll = $derived.by(() =>
+    this.all.filter(
+      (row) =>
+        (this.grade === ClassFilterValue.ALL || row.grade === this.grade) &&
+        (this.unit === ClassFilterValue.ALL || (row.unit ?? "") === this.unit),
+    ),
+  );
+  readonly gradeOptions = $derived([...new Set(this.all.map((row) => row.grade))].sort());
+  readonly unitOptions = $derived([...new Set(this.all.map((row) => row.unit).filter((unit): unit is string => unit !== null))].sort());
+
+  async load() {
+    this.status = LoadStatus.LOADING;
+    const [mine, supported, years, all] = await Promise.all([
+      fetchMyAssignments(),
+      fetchMySupportStudents(),
+      fetchAcademicYears(),
+      this.showAll ? fetchClasses() : null,
+    ]);
+    const status = combinedStatus(all ? [mine, supported, years, all] : [mine, supported, years]);
+    if (status !== LoadStatus.OK) {
+      this.status = status;
+      return;
+    }
+    const activeYear = years.status === LoadStatus.OK ? (years.data.find((year) => year.is_active) ?? null) : null;
+    if (years.status === LoadStatus.OK) {
+      this.academicYears = years.data;
+      this.academicYearId = activeYear?.id ?? years.data[0]?.id ?? "";
+    }
+    if (mine.status === LoadStatus.OK) {
+      this.mine = groupAssignmentsByClass(mine.data).map((entry) => ({
+        ...toAssignedClassRow(entry),
+        academicYearId: activeYear?.id ?? null,
+        academicYear: activeYear?.name ?? null,
+      }));
+    }
+    if (supported.status === LoadStatus.OK) this.supported = supported.data.map(toSupportedStudentRow);
+    if (all?.status === LoadStatus.OK) this.all = all.data.map((klass) => toClassTableRow(klass, activeYear?.name ?? null));
+    this.status = LoadStatus.OK;
+  }
+
+  async setAcademicYear(academicYearId: string) {
+    if (!this.showAll || academicYearId === this.academicYearId) return;
+    this.status = LoadStatus.LOADING;
+    const result = await fetchClasses(academicYearId);
+    if (result.status !== LoadStatus.OK) {
+      this.status = result.status;
+      return;
+    }
+    const year = this.academicYears.find((item) => item.id === academicYearId) ?? null;
+    this.academicYearId = academicYearId;
+    this.all = result.data.map((klass) => toClassTableRow(klass, year?.name ?? null));
+    this.resetClassFilters(false);
+    this.status = LoadStatus.OK;
+  }
+
+  setGrade(value: string) {
+    this.grade = value;
+    this.allView.goTo(1);
+  }
+
+  setUnit(value: string) {
+    this.unit = value;
+    this.allView.goTo(1);
+  }
+
+  resetClassFilters(resetSearch = true) {
+    this.grade = ClassFilterValue.ALL;
+    this.unit = ClassFilterValue.ALL;
+    if (resetSearch) this.allView.setSearch("");
+    else this.allView.goTo(1);
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "mws-learnspace-client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "cd node_modules/mws-central-auth && (test -d dist || (bun install --ignore-scripts && bun run build))",
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource/nunito-sans": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "@lucide/svelte": "^1.64.0",
+    "mws-central-auth": "github:MWS-MAD-Labs/mws-central-auth#v0.14.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.1.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/svelte": "^5.4.2",
+    "@testing-library/user-event": "^14.6.8",
+    "@types/node": "^26.6.6",
+    "jsdom": "^30.1.3",
+    "sass-embedded": "^1.107.0",
+    "svelte": "^5.57.3",
+    "svelte-check": "^4.7.7",
+    "typescript": "^6",
+    "vite": "^8.3.5",
+    "vitest": "^5.0.5"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

@@ -1,0 +1,76 @@
+import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { createRawSnippet } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ButtonLabel, NavLabel, ShellText } from "#lib/constants/copy.ts";
+import { layout } from "#lib/stores/layout.svelte.ts";
+import { validMe } from "./auth-fixtures.ts";
+
+const { page } = vi.hoisted(() => ({ page: { url: new URL("http://app.test/") } }));
+vi.mock("$app/state", () => ({ page }));
+vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
+vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
+
+const { default: AppShell } = await import("#lib/components/layout/AppShell.svelte");
+
+const children = createRawSnippet(() => ({ render: () => "<p>Page content</p>" }));
+const renderShell = (user = validMe()) => render(AppShell, { user, children });
+
+describe("AppShell", () => {
+  afterEach(() => {
+    layout.closeMenu();
+    vi.unstubAllGlobals();
+  });
+
+  it("renders the page inside the shell", () => {
+    renderShell();
+    expect(screen.getByRole("main")).toHaveTextContent("Page content");
+  });
+
+  it("marks the current nav item", () => {
+    renderShell();
+    const nav = screen.getByRole("navigation", { name: ShellText.NAVIGATION });
+    expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent(NavLabel.DASHBOARD);
+  });
+
+  it("shows an icon next to each nav item", () => {
+    renderShell();
+    expect(screen.getByRole("link", { name: NavLabel.DASHBOARD }).querySelector("svg")).not.toBeNull();
+  });
+
+  it("hides nav items without permission", () => {
+    renderShell(validMe({ permissions: [] }));
+    expect(screen.queryByRole("link", { name: NavLabel.DASHBOARD })).toBeNull();
+  });
+
+  it("shows the user initials, email and role", () => {
+    renderShell(validMe({ email: "ana.putri@millennia21.id" }));
+    expect(screen.getByText("AP")).toBeInTheDocument();
+    expect(screen.getByText("ana.putri@millennia21.id")).toBeInTheDocument();
+    expect(screen.getByText(validMe().role)).toBeInTheDocument();
+  });
+
+  it("links back to the Hub home from the user's session", () => {
+    renderShell(validMe({ hub: { home_url: "http://hub.test/home", refresh_url: "http://hub.test/auth/refresh" } }));
+    expect(screen.getByRole("link", { name: ButtonLabel.BACK_TO_HUB })).toHaveAttribute("href", "http://hub.test/home");
+  });
+
+  it("opens the menu and closes it with the backdrop", async () => {
+    renderShell();
+    const toggle = screen.getByRole("button", { name: ShellText.OPEN_MENU });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await userEvent.click(screen.getByRole("button", { name: ShellText.CLOSE_MENU }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes the menu with Escape", async () => {
+    renderShell();
+    await userEvent.click(screen.getByRole("button", { name: ShellText.OPEN_MENU }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: ShellText.CLOSE_MENU })).toBeNull();
+  });
+});

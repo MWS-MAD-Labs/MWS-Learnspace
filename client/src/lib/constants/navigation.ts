@@ -1,0 +1,43 @@
+import { History, LayoutDashboard, School } from "@lucide/svelte";
+import type { Component } from "svelte";
+import { NavLabel, NavSectionLabel } from "./copy.ts";
+import { Permission } from "./permissions.ts";
+import { Route } from "./routes.ts";
+
+export enum NavSectionId {
+  MAIN = "main",
+  LEARNING = "learning",
+  ADMIN = "admin",
+}
+
+export type NavItem = {
+  label: NavLabel;
+  href: Route;
+  icon: Component;
+  permission: Permission;
+};
+
+// A section with a label can be collapsed. Without a label it is always open.
+export type NavSection = {
+  id: NavSectionId;
+  label?: NavSectionLabel;
+  items: readonly NavItem[];
+};
+
+// Add an item when its feature ships, not before. Empty sections are not shown.
+export const NAV_SECTIONS: readonly NavSection[] = [
+  {
+    id: NavSectionId.MAIN,
+    items: [{ label: NavLabel.DASHBOARD, href: Route.HOME, icon: LayoutDashboard, permission: Permission.USE }],
+  },
+  {
+    id: NavSectionId.LEARNING,
+    label: NavSectionLabel.LEARNING,
+    items: [{ label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE }],
+  },
+  {
+    id: NavSectionId.ADMIN,
+    label: NavSectionLabel.ADMIN,
+    items: [{ label: NavLabel.AUDIT_LOG, href: Route.AUDIT, icon: History, permission: Permission.AUDIT_READ }],
+  },
+];

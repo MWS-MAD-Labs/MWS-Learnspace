@@ -1,0 +1,191 @@
+<script lang="ts" generics="T extends string">
+  import { Check, ChevronDown } from "@lucide/svelte";
+  import { SelectText } from "#lib/constants/copy.ts";
+  import { optionLabel, type SelectOption } from "#lib/utils/select.ts";
+  import { SelectState } from "#lib/utils/select-state.svelte.ts";
+  import { floating } from "#lib/utils/floating.ts";
+
+  type Props = {
+    id: string;
+    label: string;
+    options: SelectOption<T>[];
+    value?: T;
+    placeholder?: string;
+    disabled?: boolean;
+    error?: string;
+    // Keeps the label for screen readers only, for a select inside a table row.
+    hideLabel?: boolean;
+    onchange?: (value: T) => void;
+  };
+
+  let {
+    id,
+    label,
+    options,
+    value = $bindable(),
+    placeholder = SelectText.PLACEHOLDER,
+    disabled = false,
+    error,
+    hideLabel = false,
+    onchange,
+  }: Props = $props();
+
+  let root = $state<HTMLElement>();
+  let trigger = $state<HTMLButtonElement>();
+
+  const select = new SelectState<T>({
+    options: () => options,
+    value: () => value,
+    onChoose: (next) => {
+      value = next;
+      onchange?.(next);
+    },
+  });
+
+  const selectedLabel = $derived(optionLabel(options, value));
+</script>
+
+<svelte:window onclick={(event) => select.onWindowClick(event, root)} />
+
+<div class="field" bind:this={root}>
+  <span class="label" class:hidden={hideLabel} id="{id}-label">{label}</span>
+  <button
+    bind:this={trigger}
+    {id}
+    type="button"
+    class="trigger"
+    class:invalid={error}
+    {disabled}
+    aria-haspopup="listbox"
+    aria-expanded={select.open}
+    aria-labelledby="{id}-label {id}"
+    aria-controls="{id}-listbox"
+    onclick={() => select.toggle()}
+    onkeydown={(event) => select.onKeydown(event)}
+  >
+    <span class="value" class:placeholder={!selectedLabel}>{selectedLabel ?? placeholder}</span>
+    <ChevronDown size={16} aria-hidden="true" />
+  </button>
+
+  {#if select.open}
+    <ul use:floating={{ trigger: () => trigger, matchWidth: true }} class="listbox" id="{id}-listbox" role="listbox" aria-labelledby="{id}-label">
+      {#each options as option, index (option.value)}
+        <li
+          role="option"
+          class="option"
+          class:active={index === select.activeIndex}
+          aria-selected={option.value === value}
+          onclick={() => select.choose(index)}
+          onkeydown={(event) => select.onKeydown(event)}
+        >
+          <span>{option.label}</span>
+          {#if option.value === value}
+            <Check size={16} aria-hidden="true" />
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if error}
+    <span class="error">{error}</span>
+  {/if}
+</div>
+
+<style lang="scss">
+  .field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .label {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1;
+
+    &.hidden {
+      @include visually-hidden;
+    }
+  }
+
+  .trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: var(--control-height);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    text-align: left;
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    @include transition(border-color, box-shadow);
+
+    &:focus-visible {
+      @include field-focus;
+    }
+
+    &:disabled {
+      background: var(--color-disabled);
+      color: var(--color-disabled-text);
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    &.invalid {
+      border-color: var(--color-danger);
+    }
+  }
+
+  .value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .placeholder {
+    color: var(--color-text-placeholder);
+  }
+
+  .listbox {
+    z-index: 20;
+    margin: 0;
+    padding: var(--space-1);
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    box-shadow: var(--shadow-md);
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    cursor: pointer;
+
+    &.active {
+      background: var(--color-accent);
+    }
+
+    &[aria-selected="true"] {
+      font-weight: 500;
+    }
+  }
+
+  .error {
+    color: var(--color-danger);
+    font-size: var(--text-xs);
+  }
+</style>

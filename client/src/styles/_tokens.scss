@@ -1,0 +1,78 @@
+// Brand colors and fonts come from MWS-UI-Kit (src/styles/global.css, v0.2.0).
+// Neutrals and the shape of components follow shadcn/ui (zinc), as a reference and not a dependency.
+// Components use these variables only, never hex values. See docs/client/design.md.
+:root {
+  --color-primary: #7e1518;
+  --color-primary-hover: #681114;
+  --color-primary-soft: #f5e7e8;
+  --color-secondary: #d6a13a;
+  --color-secondary-hover: #c28e28;
+  --color-secondary-soft: #fbf2df;
+
+  --color-text: #09090b;
+  --color-text-muted: #71717a;
+  --color-text-subtle: #71717a;
+  --color-text-placeholder: #a1a1aa;
+  --color-text-inverse: #ffffff;
+
+  --color-surface: #ffffff;
+  --color-surface-card: #ffffff;
+  --color-surface-sunken: #f4f4f5;
+  // Hover rows, active menu items and the track behind tabs.
+  --color-accent: #f4f4f5;
+  --color-sidebar: #fafafa;
+
+  --color-border-subtle: #e4e4e7;
+  --color-border: #d4d4d8;
+  --color-border-strong: #a1a1aa;
+  --color-focus: rgb(126 21 24 / 35%);
+
+  --color-success: #486142;
+  --color-success-soft: #edf3eb;
+  --color-warning: #7a5311;
+  --color-warning-soft: #fbf2df;
+  --color-danger: #8f2f33;
+  --color-danger-strong: #b94a4e;
+  --color-danger-soft: #f8eaeb;
+  --color-info: #25638e;
+  --color-info-soft: #eff8fe;
+
+  --color-disabled: #f4f4f5;
+  --color-disabled-text: #a1a1aa;
+  --color-backdrop: rgb(0 0 0 / 50%);
+
+  --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Nunito Sans", system-ui, sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  // Buttons, inputs and selects share one height.
+  --control-height: 2.25rem;
+
+  // Controls and buttons md, badges sm, cards and dialogs lg. Full is for avatars and spinners only.
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 999px;
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 5%);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 10%), 0 1px 2px rgb(0 0 0 / 6%);
+  // Only for things that float: dialogs, dropdown lists, toasts.
+  --shadow-md: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
+
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+}

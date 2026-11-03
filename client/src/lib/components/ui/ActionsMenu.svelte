@@ -1,0 +1,134 @@
+<script lang="ts">
+  import { MoreHorizontal } from "@lucide/svelte";
+  import { onMount } from "svelte";
+  import { ButtonVariant, KeyboardKey } from "#lib/constants/ui.ts";
+  import { FloatingAlign, floating } from "#lib/utils/floating.ts";
+  import IconButton from "./IconButton.svelte";
+
+  export type ActionMenuItem = { label: string; disabled?: boolean; action: () => void };
+
+  let { id, label, items }: { id: string; label: string; items: readonly ActionMenuItem[] } = $props();
+  let open = $state(false);
+  let trigger = $state<HTMLButtonElement>();
+  let menu = $state<HTMLDivElement>();
+
+  const enabledItems = () => Array.from(menu?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+  const close = (restoreFocus = false) => {
+    open = false;
+    if (restoreFocus) queueMicrotask(() => trigger?.focus());
+  };
+  const openMenu = (anchor?: HTMLButtonElement) => {
+    if (anchor) trigger = anchor;
+    open = true;
+    queueMicrotask(() => enabledItems()[0]?.focus());
+  };
+  const move = (event: KeyboardEvent) => {
+    const buttons = enabledItems();
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === KeyboardKey.ESCAPE) {
+      event.preventDefault();
+      close(true);
+    } else if (event.key === KeyboardKey.ARROW_DOWN || event.key === KeyboardKey.ARROW_UP) {
+      event.preventDefault();
+      const step = event.key === KeyboardKey.ARROW_DOWN ? 1 : -1;
+      buttons[(current + step + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === KeyboardKey.HOME || event.key === KeyboardKey.END) {
+      event.preventDefault();
+      buttons[event.key === KeyboardKey.HOME ? 0 : buttons.length - 1]?.focus();
+    }
+  };
+
+  onMount(() => {
+    const outside = (event: MouseEvent) => {
+      const path = event.composedPath();
+      if (open && !path.includes(menu as EventTarget) && !path.includes(trigger as EventTarget)) close();
+    };
+    document.addEventListener("mousedown", outside);
+    return () => document.removeEventListener("mousedown", outside);
+  });
+</script>
+
+<div class="actions-menu">
+  <IconButton
+    bind:element={trigger}
+    {label}
+    icon={MoreHorizontal}
+    variant={ButtonVariant.GHOST}
+    haspopup="menu"
+    expanded={open}
+    controls={id}
+    onclick={(event) => (open ? close() : openMenu(event.currentTarget as HTMLButtonElement))}
+    onkeydown={(event) => {
+      if (!open && (event.key === KeyboardKey.ARROW_DOWN || event.key === KeyboardKey.ENTER || event.key === KeyboardKey.SPACE)) {
+        event.preventDefault();
+        openMenu(event.currentTarget as HTMLButtonElement);
+      }
+    }}
+  />
+  {#if open}
+    <div
+      use:floating={{ trigger: () => trigger, align: FloatingAlign.END }}
+      bind:this={menu}
+      {id}
+      class="menu"
+      role="menu"
+      tabindex="-1"
+      onmousedown={(event) => event.stopPropagation()}
+      onclick={(event) => event.stopPropagation()}
+      onkeydown={move}
+    >
+      {#each items as item (item.label)}
+        <button
+          type="button"
+          role="menuitem"
+          disabled={item.disabled}
+          onclick={() => {
+            item.action();
+            close(true);
+          }}>{item.label}</button
+        >
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style lang="scss">
+  .actions-menu {
+    display: inline-flex;
+  }
+
+  .menu {
+    z-index: 1000;
+    min-width: 10rem;
+    overflow-y: auto;
+    pointer-events: auto;
+    padding: var(--space-1);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    box-shadow: var(--shadow-md);
+  }
+
+  .menu button {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--color-accent);
+      outline: none;
+    }
+
+    &:disabled {
+      color: var(--color-disabled-text);
+      cursor: not-allowed;
+    }
+  }
+</style>

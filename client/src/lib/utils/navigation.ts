@@ -1,0 +1,24 @@
+import { NAV_SECTIONS, type NavSection } from "#lib/constants/navigation.ts";
+import { Route } from "#lib/constants/routes.ts";
+
+// Drops items the user may not open, then sections left empty.
+export function visibleNavSections(permissions: readonly string[], sections: readonly NavSection[] = NAV_SECTIONS) {
+  return sections
+    .map((section) => ({ ...section, items: section.items.filter((item) => permissions.includes(item.permission)) }))
+    .filter((section) => section.items.length > 0);
+}
+
+// Home is active only on itself; other items also cover their sub pages.
+export function isActivePath(current: string, href: string) {
+  if (href === Route.HOME) return current === Route.HOME;
+  return current === href || current.startsWith(`${href}/`);
+}
+
+const INITIALS_LENGTH = 2;
+
+// "ana.putri@x" -> "AP", "dummystaff@x" -> "DU".
+export function initials(email: string) {
+  const parts = (email.split("@")[0] ?? "").split(/[._-]+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts.map((part) => part[0]).join("") : (parts[0] ?? "");
+  return letters.slice(0, INITIALS_LENGTH).toUpperCase();
+}

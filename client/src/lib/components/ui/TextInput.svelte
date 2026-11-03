@@ -1,0 +1,138 @@
+<script lang="ts">
+  import { InputType } from "#lib/constants/ui.ts";
+
+  type Props = {
+    id: string;
+    label: string;
+    value?: string;
+    type?: InputType;
+    placeholder?: string;
+    maxlength?: number;
+    // For DATE and NUMBER fields.
+    min?: string | number;
+    max?: string | number;
+    disabled?: boolean;
+    // The label stays for screen readers when the field explains itself.
+    hideLabel?: boolean;
+    // Shows "n/max" under the field. Needs maxlength.
+    showCount?: boolean;
+    error?: string;
+    simpleFocus?: boolean;
+    element?: HTMLInputElement;
+    oninput?: (value: string) => void;
+  };
+
+  let {
+    id,
+    label,
+    value = $bindable(""),
+    type = InputType.TEXT,
+    placeholder,
+    maxlength,
+    min,
+    max,
+    disabled = false,
+    hideLabel = false,
+    showCount = false,
+    error,
+    simpleFocus = false,
+    element = $bindable(),
+    oninput,
+  }: Props = $props();
+</script>
+
+<div class="field">
+  <label for={id} class:hidden={hideLabel}>{label}</label>
+  <input
+    bind:this={element}
+    {id}
+    {type}
+    {placeholder}
+    {maxlength}
+    {min}
+    {max}
+    {disabled}
+    bind:value
+    class:invalid={error}
+    class:simple-focus={simpleFocus}
+    aria-invalid={error ? true : undefined}
+    aria-describedby={[showCount ? `${id}-count` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
+    oninput={(event) => oninput?.(event.currentTarget.value)}
+  />
+  {#if showCount && maxlength !== undefined}
+    <p class="count" id="{id}-count">{value.length}/{maxlength}</p>
+  {/if}
+  {#if error}
+    <p class="error" id="{id}-error">{error}</p>
+  {/if}
+</div>
+
+<style lang="scss">
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  label {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1;
+
+    &.hidden {
+      @include visually-hidden;
+    }
+  }
+
+  input {
+    min-height: var(--control-height);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    box-shadow: var(--shadow-xs);
+    @include transition(border-color, box-shadow);
+
+    &::placeholder {
+      color: var(--color-text-placeholder);
+    }
+
+    &:focus-visible {
+      @include field-focus;
+    }
+
+    &.simple-focus:focus-visible {
+      border-color: var(--color-primary);
+      box-shadow: var(--shadow-xs);
+      outline: none;
+    }
+
+    &[type="search"]::-webkit-search-cancel-button {
+      appearance: none;
+    }
+
+    &.invalid {
+      border-color: var(--color-danger);
+    }
+
+    &:disabled {
+      background: var(--color-disabled);
+      color: var(--color-disabled-text);
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+  }
+
+  .count {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    text-align: right;
+  }
+
+  .error {
+    color: var(--color-danger);
+    font-size: var(--text-xs);
+  }
+</style>
