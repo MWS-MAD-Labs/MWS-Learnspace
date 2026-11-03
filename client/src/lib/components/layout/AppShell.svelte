@@ -5,6 +5,7 @@
   import { Button } from "#lib/components/ui/index.ts";
   import { ShellText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { holidays } from "#lib/stores/holidays.svelte.ts";
   import { layout } from "#lib/stores/layout.svelte.ts";
   import type { Me } from "#lib/validation/auth.ts";
   import Sidebar from "./Sidebar.svelte";
@@ -14,6 +15,11 @@
   const SIDEBAR_ID = "app-sidebar";
 
   $effect(() => layout.onNavigate(page.url.pathname));
+
+  // Every page that picks a day needs the holidays, so they load once, as soon as the user is in.
+  $effect(() => {
+    void holidays.ensureLoaded();
+  });
 </script>
 
 <svelte:window onkeydown={(event) => layout.onKeydown(event)} />

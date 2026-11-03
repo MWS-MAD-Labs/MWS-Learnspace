@@ -31,13 +31,14 @@ import {
 import { lastSchoolDay, todayIn } from "#lib/utils/school-date.ts";
 import { AttendanceDetailsState } from "./attendance-details.svelte.ts";
 import { AttendanceSelectionState } from "./attendance-selection.svelte.ts";
+import { holidays } from "./holidays.svelte.ts";
 import { TableViewState } from "./table-view.svelte.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { AttendanceDay, AttendanceRecord, AttendanceSaveRecord } from "#lib/validation/attendance.ts";
 
 export const schoolToday = () => todayIn(SCHOOL_TIME_ZONE);
 
-export const defaultAttendanceDate = () => lastSchoolDay(schoolToday());
+export const defaultAttendanceDate = () => lastSchoolDay(schoolToday(), holidays.isHoliday);
 
 type Correction = { record: AttendanceRecord; row: DraftRow; reason: string; reasonTouched: boolean };
 
@@ -145,7 +146,7 @@ export class AttendanceDayState {
       this.status = LoadStatus.INVALID;
       return;
     }
-    this.dateError = attendanceDateProblem(date, { today: schoolToday(), yearStart: this.year.start_date });
+    this.dateError = attendanceDateProblem(date, { today: schoolToday(), yearStart: this.year.start_date, holidayName: holidays.nameOn });
     if (this.dateError) {
       this.status = LoadStatus.INVALID;
       return;

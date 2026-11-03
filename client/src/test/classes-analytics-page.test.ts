@@ -7,12 +7,14 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { CLASS_ID, OTHER_CLASS_ID, mockApi, ok, validAcademicYear, validClass } from "./academic-fixtures.ts";
 import { attendanceOverview, overviewClass, overviewTotals } from "./attendance-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
+import { holidayItem } from "./holiday-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: AnalyticsPage } = await import("../routes/(app)/classes/(overview)/analytics/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
+const { holidays } = await import("#lib/stores/holidays.svelte.ts");
 
 const TODAY = "2026-11-02";
 const DAY = attendanceOverviewPath(TODAY, TODAY);
@@ -59,6 +61,7 @@ describe("/classes/analytics", () => {
   });
 
   afterEach(() => {
+    holidays.reset();
     session.user = null;
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -83,6 +86,23 @@ describe("/classes/analytics", () => {
     await vi.waitFor(() =>
       expect(within(table()).getAllByRole("row").slice(1).every((row) => row.classList.contains("needs-attendance"))).toBe(true),
     );
+  });
+
+  it("starts on the last school day when today is a holiday, and steps over the holiday with the arrows", async () => {
+    holidays.set([holidayItem({ start_date: TODAY, end_date: TODAY })]);
+    const friday = attendanceOverviewPath("2026-10-30", "2026-10-30");
+    const thursday = attendanceOverviewPath("2026-10-29", "2026-10-29");
+    const fetch = mockApi(routes({ [friday]: [ok(attendanceOverview([alpha]))], [thursday]: [ok(attendanceOverview([beta]))] }));
+    renderAllowed();
+
+    await screen.findByRole("table", { name: ClassAnalyticsText.TABLE });
+    const asked = () => fetch.mock.calls.map(([input]) => String(input)).filter((url) => url.includes("/overview"));
+    expect(asked()).toEqual([friday]);
+    expect(screen.getByRole("button", { name: RecapText.NEXT })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: RecapText.PREVIOUS }));
+
+    await vi.waitFor(() => expect(asked().at(-1)).toBe(thursday));
   });
 
   it("filters unit and updates table, chart and summary together", async () => {

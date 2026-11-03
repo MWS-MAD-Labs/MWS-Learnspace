@@ -1,7 +1,7 @@
 import { AttendanceText, RecapText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
-import { addCalendarMonthsClamped, addDays, isWithinCalendarMonths, maxDate, minDate, monthRange, shiftMonth, shiftSchoolDay, weekRange, type DateRange } from "./school-date.ts";
+import { addCalendarMonthsClamped, addDays, isWithinCalendarMonths, maxDate, minDate, monthRange, shiftMonth, shiftSchoolDay, weekRange, type DateRange, type HolidayCheck } from "./school-date.ts";
 
 // Choices that are not tied to a semester.
 export enum RecapChoice {
@@ -59,15 +59,21 @@ export function anchoredRange(choice: RecapChoice.DAY | RecapChoice.WEEK | Recap
   return choice === RecapChoice.WEEK ? weekRange(anchor) : monthRange(anchor);
 }
 
-export function shiftAnchor(choice: RecapChoice.DAY | RecapChoice.WEEK | RecapChoice.MONTH, anchor: string, step: 1 | -1): string {
+export function shiftAnchor(choice: RecapChoice.DAY | RecapChoice.WEEK | RecapChoice.MONTH, anchor: string, step: 1 | -1, isHoliday?: HolidayCheck): string {
   const week = 7;
-  if (choice === RecapChoice.DAY) return shiftSchoolDay(anchor, step);
+  if (choice === RecapChoice.DAY) return shiftSchoolDay(anchor, step, isHoliday);
   return choice === RecapChoice.WEEK ? addDays(weekRange(anchor).from, step * week) : shiftMonth(anchor, step);
 }
 
 // The arrows stop at the first period of the year and at the current one.
-export function canShiftAnchor(choice: RecapChoice.DAY | RecapChoice.WEEK | RecapChoice.MONTH, anchor: string, step: 1 | -1, bounds: RecapBounds): boolean {
-  const next = anchoredRange(choice, shiftAnchor(choice, anchor, step));
+export function canShiftAnchor(
+  choice: RecapChoice.DAY | RecapChoice.WEEK | RecapChoice.MONTH,
+  anchor: string,
+  step: 1 | -1,
+  bounds: RecapBounds,
+  isHoliday?: HolidayCheck,
+): boolean {
+  const next = anchoredRange(choice, shiftAnchor(choice, anchor, step, isHoliday));
   return step === -1 ? next.to >= bounds.yearStart : next.from <= bounds.today;
 }
 

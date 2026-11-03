@@ -32,15 +32,26 @@ export function addCalendarMonthsClamped(isoDate: string, months: number): strin
 
 export const isWithinCalendarMonths = (from: string, to: string, months: number) => to <= addCalendarMonthsClamped(from, months);
 
-// The next or previous Monday to Friday, skipping weekends.
-export function shiftSchoolDay(isoDate: string, step: 1 | -1) {
+export type HolidayCheck = (isoDate: string) => boolean;
+
+// Holidays cannot overlap and are at most 120 days each, but several can follow one another. The search for the
+// next school day stops after this many days, so a list that covers everything can never hang the page.
+const MAX_SKIPPED_DAYS = 800;
+
+const noHoliday: HolidayCheck = () => false;
+
+export const isSchoolDay = (isoDate: string, isHoliday: HolidayCheck = noHoliday) => isWeekday(isoDate) && !isHoliday(isoDate);
+
+// The next or previous school day: Monday to Friday, and not a holiday.
+export function shiftSchoolDay(isoDate: string, step: 1 | -1, isHoliday: HolidayCheck = noHoliday) {
   let date = addDays(isoDate, step);
-  while (!isWeekday(date)) date = addDays(date, step);
+  for (let skipped = 0; !isSchoolDay(date, isHoliday) && skipped < MAX_SKIPPED_DAYS; skipped += 1) date = addDays(date, step);
   return date;
 }
 
-// Today if it is a school day, otherwise the Friday before.
-export const lastSchoolDay = (today: string) => (isWeekday(today) ? today : shiftSchoolDay(today, -1));
+// The date itself if it is a school day, otherwise the school day before it.
+export const lastSchoolDay = (date: string, isHoliday: HolidayCheck = noHoliday) =>
+  isSchoolDay(date, isHoliday) ? date : shiftSchoolDay(date, -1, isHoliday);
 
 const FRIDAY_OFFSET = 4;
 const DAYS_PER_WEEK = 7;

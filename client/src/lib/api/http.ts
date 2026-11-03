@@ -36,3 +36,7 @@ export const getJson = (path: ApiUrl) => sendJson(path, HttpMethod.GET);
 export const getJsonWithRefresh = (path: ApiUrl) => withRefresh(() => getJson(path));
 
 export const putJsonWithRefresh = (path: ApiUrl, body: unknown) => withRefresh(() => sendJson(path, HttpMethod.PUT, body));
+
+export const postJsonWithRefresh = (path: ApiUrl, body: unknown) => withRefresh(() => sendJson(path, HttpMethod.POST, body));
+
+export const deleteJsonWithRefresh = (path: ApiUrl) => withRefresh(() => sendJson(path, HttpMethod.DELETE));

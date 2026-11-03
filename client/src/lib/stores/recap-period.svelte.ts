@@ -12,7 +12,9 @@ import {
   type ResolvedPeriod,
 } from "#lib/utils/recap-period.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
+import { lastSchoolDay } from "#lib/utils/school-date.ts";
 import { defaultAttendanceDate, schoolToday } from "./attendance-day.svelte.ts";
+import { holidays } from "./holidays.svelte.ts";
 
 // Which period is picked on a Recap page. The page reloads its data through onchange.
 export class RecapPeriodState {
@@ -31,16 +33,18 @@ export class RecapPeriodState {
   readonly options = $derived(this.year ? recapOptions(this.year) : []);
   readonly bounds = $derived<RecapBounds | null>(this.year ? { yearStart: this.year.start_date, today: schoolToday() } : null);
   readonly anchored = $derived(isAnchored(this.choice));
+  // A single day is always a school day: a weekend or a holiday gives way to the school day before it.
+  readonly day = $derived(this.choice === RecapChoice.DAY ? lastSchoolDay(this.anchor, holidays.isHoliday) : this.anchor);
   readonly periodLabel = $derived.by(() => {
     if (!this.bounds || !isAnchored(this.choice)) return "";
-    const range = anchoredRange(this.choice, this.anchor);
+    const range = anchoredRange(this.choice, this.day);
     return `${range.from} - ${range.to}`;
   });
   readonly canGoBack = $derived(
-    this.bounds !== null && isAnchored(this.choice) && canShiftAnchor(this.choice, this.anchor, -1, this.bounds),
+    this.bounds !== null && isAnchored(this.choice) && canShiftAnchor(this.choice, this.day, -1, this.bounds, holidays.isHoliday),
   );
   readonly canGoForward = $derived(
-    this.bounds !== null && isAnchored(this.choice) && canShiftAnchor(this.choice, this.anchor, 1, this.bounds),
+    this.bounds !== null && isAnchored(this.choice) && canShiftAnchor(this.choice, this.day, 1, this.bounds, holidays.isHoliday),
   );
 
   // The active year is fetched once; it decides which periods exist.
@@ -57,7 +61,7 @@ export class RecapPeriodState {
     if (!this.bounds) return null;
     return resolveRecapPeriod({
       choice: this.choice,
-      anchor: this.anchor,
+      anchor: this.day,
       customFrom: this.customFrom,
       customTo: this.customTo,
       options: this.options,
@@ -72,7 +76,7 @@ export class RecapPeriodState {
 
   shift(step: 1 | -1) {
     if (!isAnchored(this.choice)) return Promise.resolve();
-    this.anchor = shiftAnchor(this.choice, this.anchor, step);
+    this.anchor = shiftAnchor(this.choice, this.day, step, holidays.isHoliday);
     return this.#onchange();
   }
 

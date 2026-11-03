@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ButtonLabel, NavLabel, ShellText } from "#lib/constants/copy.ts";
+import { ApiPath } from "#lib/constants/api.ts";
+import { holidays } from "#lib/stores/holidays.svelte.ts";
 import { layout } from "#lib/stores/layout.svelte.ts";
+import { mockApi, ok } from "./academic-fixtures.ts";
+import { holidayItem } from "./holiday-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
 const { page } = vi.hoisted(() => ({ page: { url: new URL("http://app.test/") } }));
@@ -18,8 +22,19 @@ const renderShell = (user = validMe()) => render(AppShell, { user, children });
 
 describe("AppShell", () => {
   afterEach(() => {
+    holidays.reset();
     layout.closeMenu();
     vi.unstubAllGlobals();
+  });
+
+  it("loads the school holidays once for every page", async () => {
+    const fetch = mockApi({ [ApiPath.SCHOOL_HOLIDAYS]: [ok([holidayItem()])] });
+
+    renderShell();
+    renderShell();
+
+    await vi.waitFor(() => expect(holidays.items).toHaveLength(1));
+    expect(fetch.mock.calls.filter(([input]) => String(input).endsWith(ApiPath.SCHOOL_HOLIDAYS))).toHaveLength(1);
   });
 
   it("renders the page inside the shell", () => {

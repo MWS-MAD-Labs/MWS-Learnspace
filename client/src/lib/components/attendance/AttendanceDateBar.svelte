@@ -3,6 +3,7 @@
   import { IconButton, TextInput } from "#lib/components/ui/index.ts";
   import { AttendanceText } from "#lib/constants/copy.ts";
   import { InputType } from "#lib/constants/ui.ts";
+  import { holidays } from "#lib/stores/holidays.svelte.ts";
   import { isIsoDate, shiftSchoolDay } from "#lib/utils/school-date.ts";
 
   // min is the first day of the active academic year, once it is known.
@@ -12,8 +13,9 @@
 
   // A date from the address can be anything; the arrows only work from a real day.
   const valid = $derived(isIsoDate(date));
-  const previous = $derived(valid ? shiftSchoolDay(date, -1) : date);
-  const next = $derived(valid ? shiftSchoolDay(date, 1) : date);
+  // The arrows skip weekends and holidays.
+  const previous = $derived(valid ? shiftSchoolDay(date, -1, holidays.isHoliday) : date);
+  const next = $derived(valid ? shiftSchoolDay(date, 1, holidays.isHoliday) : date);
 </script>
 
 <div class="date-bar">

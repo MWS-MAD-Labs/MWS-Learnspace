@@ -116,6 +116,30 @@ describe("reasonError", () => {
   });
 });
 
+describe("attendanceDateProblem and holidays", () => {
+  const bounds = {
+    today: "2026-11-02",
+    yearStart: "2026-07-01",
+    holidayName: (date: string) => (date === "2026-10-29" ? "Idul Fitri" : null),
+  };
+
+  it("names the holiday a day falls in", () => {
+    expect(attendanceDateProblem("2026-10-29", bounds)).toBe(`${AttendanceText.HOLIDAY}: Idul Fitri`);
+  });
+
+  it("leaves another school day alone", () => {
+    expect(attendanceDateProblem("2026-10-30", bounds)).toBeNull();
+  });
+
+  it("says the weekend, the future, and the year first, since those are not about the calendar", () => {
+    const always = { ...bounds, holidayName: () => "Idul Fitri" };
+
+    expect(attendanceDateProblem("2026-10-31", always)).toBe(AttendanceText.WEEKEND);
+    expect(attendanceDateProblem("2026-11-03", always)).toBe(AttendanceText.FUTURE_DATE);
+    expect(attendanceDateProblem("2026-06-30", always)).toBe(AttendanceText.BEFORE_YEAR);
+  });
+});
+
 describe("attendanceDateProblem", () => {
   const bounds = { today: "2026-11-02", yearStart: "2026-07-01" };
 

@@ -27,6 +27,7 @@ export enum NavLabel {
   DASHBOARD = "Dashboard",
   CLASSES = "Classes",
   AUDIT_LOG = "Audit Log",
+  HOLIDAYS = "School Holidays",
 }
 
 export enum NavSectionLabel {
@@ -136,6 +137,7 @@ export enum ClassTabLabel {
 export enum AttendanceText {
   LOADING = "Loading attendance...",
   DATE_LABEL = "Date",
+  HOLIDAY = "That day is a school holiday",
   PREVIOUS_DAY = "Previous School Day",
   NEXT_DAY = "Next School Day",
   STATUS_LABEL = "Attendance status",
@@ -393,4 +395,44 @@ export enum ChartText {
   CLASSES_HIDDEN = "more classes are not shown.",
   FAILED = "Could not load the comparison.",
   COMPARISON_HINT = "Classes with the least completed attendance first.",
+}
+
+export enum HolidayText {
+  TITLE = "School Holidays",
+  SUBTITLE = "Days with no school. Attendance is closed on them and they are left out of every recap.",
+  LOADING = "Loading holidays...",
+  CAPTION = "School holidays",
+  ADD = "Add Holiday",
+  EDIT = "Edit",
+  DELETE = "Delete",
+  ROW_ACTIONS = "Holiday Actions",
+  ADD_TITLE = "Add Holiday",
+  EDIT_TITLE = "Edit Holiday",
+  NAME_LABEL = "Name",
+  NAME_PLACEHOLDER = "Idul Fitri",
+  START_LABEL = "From",
+  END_LABEL = "To",
+  SAVE = "Save",
+  EMPTY = "No holidays in this academic year.",
+  NO_YEAR = "There is no active academic year.",
+  NAME_REQUIRED = "Give the holiday a name.",
+  PICK_DATES = "Pick a start and an end date.",
+  TOO_LONG = "A holiday can be at most 120 days.",
+  NO_SCHOOL_DAY = "A holiday must include a school day, Monday to Friday.",
+  OUTSIDE_YEAR = "Both dates must be inside the active academic year.",
+  DELETE_TITLE = "Delete Holiday?",
+  DELETE_MESSAGE = "These days become school days again.",
+  DELETE_CONFIRM = "Delete",
+  SAVED = "Holiday saved.",
+  DELETED = "Holiday deleted.",
+  FAILED_TITLE = "Could not load holidays",
+  FAILED_MESSAGE = "Please try again in a moment.",
+}
+
+export enum HolidayColumnLabel {
+  NAME = "Name",
+  FROM = "From",
+  TO = "To",
+  DAYS = "School Days",
+  ACTIONS = "Actions",
 }

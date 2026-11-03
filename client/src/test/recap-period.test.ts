@@ -144,3 +144,24 @@ describe("resolveRecapPeriod", () => {
     });
   });
 });
+
+describe("arrows and holidays", () => {
+  // The week of 26 to 30 October is a holiday.
+  const holiday = (date: string) => date >= "2026-10-26" && date <= "2026-10-30";
+
+  it("move a day over a holiday", () => {
+    expect(shiftAnchor(RecapChoice.DAY, "2026-11-02", -1, holiday)).toBe("2026-10-23");
+    expect(shiftAnchor(RecapChoice.DAY, "2026-10-23", 1, holiday)).toBe("2026-11-02");
+  });
+
+  it("stop going back when the days before the holiday are before the year", () => {
+    const wholeYearStart = (date: string) => date >= "2026-07-01" && date <= "2026-10-30";
+
+    expect(canShiftAnchor(RecapChoice.DAY, "2026-11-02", -1, bounds, wholeYearStart)).toBe(false);
+    expect(canShiftAnchor(RecapChoice.DAY, "2026-11-02", -1, bounds, holiday)).toBe(true);
+  });
+
+  it("leave weeks and months alone, since the server drops holiday days from them", () => {
+    expect(shiftAnchor(RecapChoice.WEEK, "2026-11-02", -1, holiday)).toBe("2026-10-26");
+  });
+});
