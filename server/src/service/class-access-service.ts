@@ -5,6 +5,7 @@ import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { Permission } from "../permissions";
+import { UnitScopeService } from "./unit-scope-service";
 
 const HOMEROOM_ROLES: readonly TeacherRole[] = [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM];
 
@@ -27,9 +28,19 @@ export class ClassAccessService {
     if (!klass?.is_active) throw new ResponseError(404, AcademicErrorMessage.CLASS_NOT_FOUND);
   }
 
-  // Any teacher of the class, or anyone allowed to see every class.
+  // The class is in a unit the user sees through the see-all permissions.
+  private static async inUnitScope(classId: string, principal: AuthPrincipal) {
+    return UnitScopeService.classInScope(await UnitScopeService.of(principal), classId);
+  }
+
+  // Any teacher of the class, or anyone allowed to see every class of its unit.
   static async assertCanSee(classId: string, principal: AuthPrincipal) {
-    if (principal.user.permissions.includes(Permission.STUDENTS_READ_ALL)) return;
+    if (
+      principal.user.permissions.includes(Permission.STUDENTS_READ_ALL) &&
+      (await ClassAccessService.inUnitScope(classId, principal))
+    ) {
+      return;
+    }
     const assignments = await prismaClient.teachingAssignment.count({
       where: { class_id: classId, member_person_id: principal.claims.sub },
     });
@@ -40,7 +51,11 @@ export class ClassAccessService {
   // but records only that student.
   static async attendanceAccess(classId: string, principal: AuthPrincipal): Promise<AttendanceAccess> {
     const { permissions } = principal.user;
-    if (permissions.includes(Permission.ATTENDANCE_MANAGE)) {
+    const wide = [Permission.ATTENDANCE_MANAGE, Permission.ATTENDANCE_READ, Permission.STUDENTS_READ_ALL].some((key) =>
+      permissions.includes(key),
+    );
+    const inUnit = wide && (await ClassAccessService.inUnitScope(classId, principal));
+    if (inUnit && permissions.includes(Permission.ATTENDANCE_MANAGE)) {
       return { visible: ALL_STUDENTS, editable: ALL_STUDENTS, canCorrect: true };
     }
 
@@ -54,7 +69,8 @@ export class ClassAccessService {
     ]);
     const supportedScope: StudentScope | null =
       supported.length > 0 ? { all: false, ids: new Set(supported.map((student) => student.id)) } : null;
-    const seesEveryClass = [Permission.ATTENDANCE_READ, Permission.STUDENTS_READ_ALL].some((key) => permissions.includes(key));
+    const seesEveryClass =
+      inUnit && [Permission.ATTENDANCE_READ, Permission.STUDENTS_READ_ALL].some((key) => permissions.includes(key));
     const seesClass = assignments.length > 0 || seesEveryClass;
     const isHomeroom = assignments.some((assignment) => HOMEROOM_ROLES.includes(assignment.role));
     const canRecord = permissions.includes(Permission.ATTENDANCE_RECORD);

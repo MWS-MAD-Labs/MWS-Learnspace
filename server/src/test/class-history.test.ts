@@ -22,7 +22,7 @@ import { createPersonTracker } from "./test-utils";
 
 const people = createPersonTracker();
 const manager = people.create("history-manager");
-const MANAGE = [Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE];
+const MANAGE = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE];
 
 // A Monday a month back, well inside the active year, so these days have no holiday and no other test's records.
 function mondayOnOrAfter(isoDate: string) {

@@ -6,9 +6,9 @@ import { ClassValidation } from "../validation/class-validation";
 import { Validation } from "../validation/validation";
 
 export class ClassController {
-  static async list(c: Context) {
+  static async list(c: Context<{ Variables: AuthVariables }>) {
     const query = Validation.validate(ClassValidation.CLASS_QUERY, c.req.query());
-    return c.json({ data: await ClassService.list(query.academic_year_id) });
+    return c.json({ data: await ClassService.list(c.get("principal"), query.academic_year_id) });
   }
 
   static async listStudents(c: Context<{ Variables: AuthVariables }>) {

@@ -3,28 +3,30 @@ import type { Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AttendanceAuditResponse } from "../model/attendance-audit-model";
 import { toAttendanceChangeResponse } from "../model/attendance-model";
+import type { AuthPrincipal } from "../model/auth-model";
 import { addDays, formatIsoDate } from "../utils/date";
 import type { AttendanceAuditQuery } from "../validation/attendance-validation";
+import { UnitScopeService, type UnitScope } from "./unit-scope-service";
 
 // The start of a school day, as a moment in time.
 const startOfSchoolDay = (isoDate: string) => new Date(`${isoDate}T00:00:00${SCHOOL_UTC_OFFSET}`);
 
-function whereOf(query: AttendanceAuditQuery): Prisma.AttendanceChangeWhereInput {
+function whereOf(query: AttendanceAuditQuery, scope: UnitScope): Prisma.AttendanceChangeWhereInput {
   return {
+    record: { class: { ...UnitScopeService.classWhere(scope), ...(query.class_id ? { id: query.class_id } : {}) } },
     // from is the first school day and to the last, so the end is the start of the day after.
     created_at: { gte: startOfSchoolDay(query.from), lt: startOfSchoolDay(addDays(query.to, 1)) },
     ...(query.kind === AttendanceChangeKind.SUBMITTED ? { previous_status: null } : {}),
     ...(query.kind === AttendanceChangeKind.CORRECTED ? { previous_status: { not: null } } : {}),
     ...(query.changed_by ? { changed_by: { email: { contains: query.changed_by, mode: "insensitive" } } } : {}),
-    ...(query.class_id ? { record: { class_id: query.class_id } } : {}),
   };
 }
 
-// Every submit and correction across classes, newest first. Only for attendance managers;
-// the route checks the permission, so there is no per-class access to resolve here.
+// Every submit and correction across the classes in the unit scope of the user, newest first.
+// The route checks the permission.
 export class AttendanceAuditService {
-  static async list(query: AttendanceAuditQuery): Promise<AttendanceAuditResponse> {
-    const where = whereOf(query);
+  static async list(query: AttendanceAuditQuery, principal: AuthPrincipal): Promise<AttendanceAuditResponse> {
+    const where = whereOf(query, await UnitScopeService.of(principal));
     const [total, changes] = await Promise.all([
       prismaClient.attendanceChange.count({ where }),
       prismaClient.attendanceChange.findMany({

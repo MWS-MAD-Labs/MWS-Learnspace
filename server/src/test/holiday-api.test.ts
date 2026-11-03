@@ -27,7 +27,7 @@ const reader = people.create("holiday-reader");
 const teacher = people.create("holiday-teacher");
 
 const ORIGIN = (process.env.CORS_ORIGINS ?? "http://localhost:5181").split(",")[0]!.trim();
-const MANAGE = [Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE];
+const MANAGE = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE];
 let classId = "";
 let studentId = "";
 

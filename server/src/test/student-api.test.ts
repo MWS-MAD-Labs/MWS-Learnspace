@@ -90,7 +90,7 @@ describe("GET /api/classes/:id/students", () => {
     ["an unknown class", () => randomUUID()],
     ["an inactive class", () => classIds.gone!],
   ])("returns 404 for %s", async (_, classId) => {
-    expect(await get(studentsUrl(classId()), await signIn(coordinator, [Permission.USE, Permission.STUDENTS_READ_ALL]))).toEqual({
+    expect(await get(studentsUrl(classId()), await signIn(coordinator, [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.STUDENTS_READ_ALL]))).toEqual({
       status: 404,
       body: { errors: AcademicErrorMessage.CLASS_NOT_FOUND },
     });
@@ -135,7 +135,7 @@ describe("GET /api/classes/:id/students", () => {
   });
 
   it("lets read-all see any class", async () => {
-    const res = await get(studentsUrl(classIds.b!), await signIn(coordinator, [Permission.USE, Permission.STUDENTS_READ_ALL]));
+    const res = await get(studentsUrl(classIds.b!), await signIn(coordinator, [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.STUDENTS_READ_ALL]));
 
     expect(res.body.data!.map((student) => student.nick_name)).toEqual(["budi"]);
   });

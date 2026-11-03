@@ -5,20 +5,22 @@ import type { AttendanceOverviewResponse } from "../model/attendance-overview-mo
 import { schoolDaysBetween } from "../utils/date";
 import type { AttendanceRecapQuery } from "../validation/attendance-validation";
 import { activeYearCovering } from "./attendance-year";
+import type { AuthPrincipal } from "../model/auth-model";
 import { ClassRosterService } from "./class-roster-service";
 import { HolidayService } from "./holiday-service";
 import { attendanceRate, emptyTotals } from "./attendance-totals";
+import { UnitScopeService } from "./unit-scope-service";
 
 // A period across every class of the active year, for people allowed to see all attendance.
-// Permission is checked by the route; there is no per-class access to resolve here.
+// The route checks the permission; classes are limited to the unit scope of the user.
 export class AttendanceOverviewService {
-  static async overview(query: AttendanceRecapQuery): Promise<AttendanceOverviewResponse> {
+  static async overview(query: AttendanceRecapQuery, principal: AuthPrincipal): Promise<AttendanceOverviewResponse> {
     await activeYearCovering(query.from, query.to);
     const schoolDays = schoolDaysBetween(query.from, query.to, await HolidayService.rangesBetween(query.from, query.to));
     const schoolDaySet = new Set(schoolDays);
 
     const classes = await prismaClient.class.findMany({
-      where: { is_active: true, academic_year: { is_active: true } },
+      where: { is_active: true, academic_year: { is_active: true }, ...UnitScopeService.classWhere(await UnitScopeService.of(principal)) },
       select: { id: true, name: true, grade: { select: { name: true } } },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });

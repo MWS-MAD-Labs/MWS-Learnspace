@@ -48,6 +48,8 @@ model User {
   permissions         String[]
   status              UserStatus         @default(ACTIVE)
   entitlement_version Int
+  // The unit on the person's Central employee profile. Limits what they see without scope.organization.
+  unit_central_id     String?            @db.VarChar(64)
   last_login_at       DateTime
   attendance_records  AttendanceRecord[]
   attendance_changes  AttendanceChange[]

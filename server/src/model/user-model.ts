@@ -6,6 +6,7 @@ export type UserResponse = {
   role: string;
   permissions: string[];
   status: UserStatus;
+  unit_central_id: string | null;
 };
 
 export function toUserResponse(user: User): UserResponse {
@@ -15,5 +16,6 @@ export function toUserResponse(user: User): UserResponse {
     role: user.role,
     permissions: user.permissions,
     status: user.status,
+    unit_central_id: user.unit_central_id,
   };
 }

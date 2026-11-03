@@ -8,6 +8,8 @@ type HubUserInput = {
   role: string;
   permissions: string[];
   entitlementVersion: number;
+  // undefined: not known right now, so the stored unit stays. null: the person has no unit.
+  unitCentralId?: string | null;
 };
 
 export class UserService {
@@ -19,6 +21,7 @@ export class UserService {
       status: UserStatus.ACTIVE,
       entitlement_version: input.entitlementVersion,
       last_login_at: new Date(),
+      ...(input.unitCentralId !== undefined ? { unit_central_id: input.unitCentralId } : {}),
     };
 
     const user = await prismaClient.user.upsert({

@@ -62,10 +62,13 @@ const entitlementResponses = new Map<string, FakeResponse>();
 let academicYearsResponse: FakeResponse = EMPTY_LIST;
 let academicYearsDelayMs = 0;
 const entitlementHits = new Map<string, number>();
+const employeeResponses = new Map<string, FakeResponse>();
+const employeeHits = new Map<string, number>();
 
 const port = Number(new URL(env.HUB_BASE_URL).port);
 // CentralDataClient adds /api/internal to CENTRAL_API_BASE_URL.
 const ENTITLEMENT_LOOKUP_PATH = "/api/internal/application-entitlements/lookup";
+const EMPLOYEE_LOOKUP_PATH = "/api/internal/employees/lookup";
 
 Bun.serve({
   port,
@@ -83,6 +86,16 @@ Bun.serve({
       const personId = url.searchParams.get("person_id") ?? "";
       entitlementHits.set(personId, (entitlementHits.get(personId) ?? 0) + 1);
       const response = entitlementResponses.get(personId) ?? { status: 404, body: { errors: "Not found" } };
+      return Response.json(response.body ?? {}, { status: response.status });
+    }
+
+    if (url.pathname === EMPLOYEE_LOOKUP_PATH) {
+      if (request.headers.get("authorization") !== `Bearer ${env.CENTRAL_API_TOKEN}`) {
+        return Response.json({ errors: "Unauthorized" }, { status: 401 });
+      }
+      const personId = url.searchParams.get("person_id") ?? "";
+      employeeHits.set(personId, (employeeHits.get(personId) ?? 0) + 1);
+      const response = employeeResponses.get(personId) ?? { status: 404, body: { errors: "Not found" } };
       return Response.json(response.body ?? {}, { status: response.status });
     }
 
@@ -171,6 +184,16 @@ export const FakeCentral = {
   grant(personId: string, overrides: Record<string, unknown> = {}) {
     entitlementResponses.set(personId, { status: 200, body: { data: entitlementFor(personId, overrides) } });
   },
+  // The unit on the person's employee profile in Central. Without this call there is no employee.
+  employeeUnit(personId: string, unitId: string) {
+    employeeResponses.set(personId, { status: 200, body: { success: true, data: { person_id: personId, unit_id: unitId } } });
+  },
+  employeeFails(personId: string, status = 500) {
+    employeeResponses.set(personId, { status, body: { errors: "Failed" } });
+  },
+  employeeHits(personId: string) {
+    return employeeHits.get(personId) ?? 0;
+  },
   hits(personId: string) {
     return entitlementHits.get(personId) ?? 0;
   },
@@ -223,5 +246,7 @@ export const FakeCentral = {
   forget(personId: string) {
     entitlementResponses.delete(personId);
     entitlementHits.delete(personId);
+    employeeResponses.delete(personId);
+    employeeHits.delete(personId);
   },
 };

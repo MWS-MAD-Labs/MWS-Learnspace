@@ -24,8 +24,8 @@ const reader = people.create("audit-reader");
 const manager = people.create("audit-manager");
 const auditor = people.create("audit-auditor");
 
-const MANAGE = [Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE];
-const AUDIT = [Permission.USE, Permission.AUDIT_READ];
+const MANAGE = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE];
+const AUDIT = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.AUDIT_READ];
 let classIds: Record<string, string> = {};
 let studentIds: Record<string, string> = {};
 

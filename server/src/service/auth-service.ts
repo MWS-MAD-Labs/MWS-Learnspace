@@ -23,6 +23,8 @@ import type {
 } from "../model/auth-model";
 import type { UserResponse } from "../model/user-model";
 import { resolveReturnTo, type SsoQuery } from "../validation/auth-validation";
+import { Permission } from "../permissions";
+import { EmployeeUnitService } from "./employee-unit-service";
 import { EntitlementService } from "./entitlement-service";
 import { UserService } from "./user-service";
 
@@ -55,12 +57,17 @@ async function resolveUser(claims: HubSessionClaims): Promise<UserResponse> {
     deny(claims.sub, access.reason);
   }
 
+  // Who sees every unit needs no unit, so Central is not asked.
+  const unitCentralId = access.permissions.includes(Permission.SCOPE_ORGANIZATION)
+    ? undefined
+    : await EmployeeUnitService.unitOf(claims.sub);
   const user = await UserService.upsertFromHub({
     personId: claims.sub,
     email: claims.email.toLowerCase().slice(0, LIMITS.EMAIL_MAX),
     role: access.role,
     permissions: access.permissions,
     entitlementVersion: access.version,
+    unitCentralId,
   });
   await Cache.set(
     key,
@@ -112,8 +119,9 @@ export class AuthService {
   }
 
   static toMeResponse(principal: AuthPrincipal): MeResponse {
+    const { unit_central_id: _unit, ...user } = principal.user;
     return {
-      ...principal.user,
+      ...user,
       hub: {
         home_url: hubSession.homeUrl(),
         refresh_url: hubSession.refreshUrl(),

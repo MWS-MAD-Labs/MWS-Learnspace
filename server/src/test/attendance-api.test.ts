@@ -164,8 +164,8 @@ describe("attendance", () => {
     it.each([
       ["a supporting homeroom teacher", () => supporting, TEACHER, true],
       ["a homeroom teacher without the record permission", () => homeroom, VIEW_ONLY, false],
-      ["read-all", () => coordinator, [Permission.USE, Permission.STUDENTS_READ_ALL], false],
-      ["the attendance read permission", () => coordinator, [Permission.USE, Permission.ATTENDANCE_READ], false],
+      ["read-all", () => coordinator, [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.STUDENTS_READ_ALL], false],
+      ["the attendance read permission", () => coordinator, [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ], false],
     ])("lets %s see the day with the right can_edit", async (_, person, permissions, canEdit) => {
       const res = await getDay(classIds.a!, lastSchoolDay(), await signIn(person(), permissions));
       expect(res.status).toBe(200);
@@ -266,7 +266,7 @@ describe("attendance", () => {
     it.each([
       ["a subject teacher for a student they do not support", () => subjectTeacher, TEACHER],
       ["a homeroom teacher without the record permission", () => homeroom, VIEW_ONLY],
-      ["read-all", () => coordinator, [Permission.USE, Permission.STUDENTS_READ_ALL]],
+      ["read-all", () => coordinator, [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.STUDENTS_READ_ALL]],
     ])("refuses %s", async (_, person, permissions) => {
       const res = await save(
         classIds.a!,
@@ -409,7 +409,7 @@ describe("attendance", () => {
     });
 
     it("lets the manage permission record any class without an assignment", async () => {
-      const cookie = await signIn(manager, [Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]);
+      const cookie = await signIn(manager, [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]);
 
       const res = await getDay(classIds.b!, day(), cookie);
       expect(names(res.body)).toEqual([["Student cici", true]]);
@@ -418,7 +418,7 @@ describe("attendance", () => {
   });
 
   describe("corrections and history", () => {
-    const manageCookie = () => signIn(manager, [Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]);
+    const manageCookie = () => signIn(manager, [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]);
     const historyUrl = (classId: string, date: string, studentId: string) =>
       `/api/classes/${classId}/attendance/history?date=${date}&student_id=${studentId}`;
 

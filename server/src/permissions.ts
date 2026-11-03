@@ -8,6 +8,7 @@ export enum Permission {
   ATTENDANCE_RECORD = "learnspace.attendance.record",
   ATTENDANCE_MANAGE = "learnspace.attendance.manage",
   AUDIT_READ = "learnspace.audit.read",
+  SCOPE_ORGANIZATION = "learnspace.scope.organization",
 }
 
 export const permissions = definePermissions({
@@ -26,5 +27,6 @@ export const permissions = definePermissions({
       requires: [Permission.ATTENDANCE_READ],
     },
     { key: Permission.AUDIT_READ, description: "Read the attendance audit log" },
+    { key: Permission.SCOPE_ORGANIZATION, description: "See every unit, not only your own" },
   ],
 });

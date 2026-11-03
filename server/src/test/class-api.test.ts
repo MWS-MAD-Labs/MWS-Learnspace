@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { Permission } from "../permissions";
 import { web } from "../application/web";
 import { AuthErrorMessage } from "../constants/auth";
 import { TeacherRole, WorkforceMemberType } from "../generated/prisma/client";
@@ -35,7 +36,7 @@ async function get<T>(url: string, cookie?: string) {
 }
 
 async function signIn(person: TestPerson) {
-  FakeCentral.grant(person.sub);
+  FakeCentral.grant(person.sub, { permissions: [Permission.USE, Permission.SCOPE_ORGANIZATION] });
   return hubCookie(person);
 }
 

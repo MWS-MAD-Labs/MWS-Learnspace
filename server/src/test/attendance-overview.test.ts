@@ -38,7 +38,7 @@ async function overview(query: string, cookie?: string) {
 }
 
 const range = () => `from=${addDays(lastSchoolDay(), -6)}&to=${lastSchoolDay()}`;
-const READ = [Permission.USE, Permission.ATTENDANCE_READ];
+const READ = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ];
 
 describe("GET /api/attendance/overview", () => {
   beforeAll(async () => {

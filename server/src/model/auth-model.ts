@@ -21,7 +21,7 @@ export type AuthPrincipal = {
   claims: HubSessionClaims;
 };
 
-export type MeResponse = UserResponse & {
+export type MeResponse = Omit<UserResponse, "unit_central_id"> & {
   hub: { home_url: string; refresh_url: string };
   expires_in: number;
 };
