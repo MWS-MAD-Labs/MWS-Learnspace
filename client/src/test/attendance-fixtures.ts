@@ -83,7 +83,9 @@ export const attendanceOverview = (classes: OverviewClass[] = [overviewClass()],
   classes,
   summary: {
     student_count: classes.reduce((sum, row) => sum + row.student_count, 0),
-    totals: totals({ PRESENT: classes.reduce((sum, row) => sum + row.totals.PRESENT, 0) }),
+    totals: totals(
+      Object.fromEntries(Object.keys(totals()).map((key) => [key, classes.reduce((sum, row) => sum + row.totals[key as keyof typeof row.totals], 0)])),
+    ),
     attendance_rate: 66.7,
   },
   ...overrides,
