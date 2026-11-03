@@ -7,6 +7,7 @@ export enum ApiPath {
   ACADEMIC_YEARS = "/api/academic-years",
   ATTENDANCE_OVERVIEW = "/api/attendance/overview",
   ATTENDANCE_AUDIT = "/api/attendance/audit",
+  SCHOOL_HOLIDAYS = "/api/school-holidays",
 }
 
 export type ClassStudentsPath = `${ApiPath.CLASSES}/${string}/students`;
@@ -61,7 +62,11 @@ export type AttendanceAuditPath = `${ApiPath.ATTENDANCE_AUDIT}?${string}`;
 export const attendanceAuditPath = (params: Partial<Record<AttendanceQuery, string>>): AttendanceAuditPath =>
   `${ApiPath.ATTENDANCE_AUDIT}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 
-export type ApiUrl = ApiPath | ClassesPath | ClassStudentsPath | ClassAttendancePath | AttendanceOverviewPath | AttendanceAuditPath;
+export type HolidayPath = `${ApiPath.SCHOOL_HOLIDAYS}/${string}`;
+
+export const holidayPath = (id: string): HolidayPath => `${ApiPath.SCHOOL_HOLIDAYS}/${encodeURIComponent(id)}`;
+
+export type ApiUrl = ApiPath | ClassesPath | ClassStudentsPath | ClassAttendancePath | AttendanceOverviewPath | AttendanceAuditPath | HolidayPath;
 
 export enum SsoQuery {
   RETURN_TO = "returnTo",

@@ -8,6 +8,7 @@ import type { AttendanceRecapQuery } from "../validation/attendance-validation";
 import { activeYearCovering } from "./attendance-year";
 import { attendanceRate, emptyTotals } from "./attendance-totals";
 import { ClassAccessService } from "./class-access-service";
+import { HolidayService } from "./holiday-service";
 
 export class AttendanceRecapService {
   static async recap(classId: string, query: AttendanceRecapQuery, principal: AuthPrincipal): Promise<AttendanceRecapResponse> {
@@ -16,7 +17,7 @@ export class AttendanceRecapService {
     if (!access.visible) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     await activeYearCovering(query.from, query.to);
 
-    const schoolDays = schoolDaysBetween(query.from, query.to);
+    const schoolDays = schoolDaysBetween(query.from, query.to, await HolidayService.rangesBetween(query.from, query.to));
     const visibleIds = access.visible.all ? undefined : { in: [...access.visible.ids] };
     const students = await prismaClient.student.findMany({
       where: { class_id: classId, is_active: true, id: visibleIds },

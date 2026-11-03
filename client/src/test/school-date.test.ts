@@ -5,6 +5,7 @@ import {
   formatSchoolDateTime,
   isIsoDate,
   isWeekday,
+  isSchoolDay,
   lastSchoolDay,
   maxDate,
   minDate,
@@ -79,5 +80,45 @@ describe("ranges", () => {
 
   it("writes a moment in the school's time zone", () => {
     expect(formatSchoolDateTime("2026-10-30T01:05:00.000Z", "Asia/Jakarta")).toBe("30 Oct 2026, 08:05");
+  });
+});
+
+describe("holidays", () => {
+  const holiday = (date: string) => date >= "2026-11-02" && date <= "2026-11-04";
+
+  it("skips holidays as well as weekends when shifting a day", () => {
+    expect(shiftSchoolDay("2026-10-30", 1, holiday)).toBe("2026-11-05");
+    expect(shiftSchoolDay("2026-11-05", -1, holiday)).toBe("2026-10-30");
+  });
+
+  it("walks past a holiday that touches a weekend", () => {
+    const longWeekend = (date: string) => date >= "2026-10-30" && date <= "2026-11-02";
+    expect(shiftSchoolDay("2026-10-29", 1, longWeekend)).toBe("2026-11-03");
+  });
+
+  it("gives the school day before a date that is a holiday or a weekend", () => {
+    expect(lastSchoolDay("2026-11-03", holiday)).toBe("2026-10-30");
+    expect(lastSchoolDay("2026-11-01", holiday)).toBe("2026-10-30");
+    expect(lastSchoolDay("2026-11-05", holiday)).toBe("2026-11-05");
+  });
+
+  it("still works without a holiday check", () => {
+    expect(shiftSchoolDay("2026-10-30", 1)).toBe("2026-11-02");
+    expect(lastSchoolDay("2026-11-01")).toBe("2026-10-30");
+  });
+
+  it("tells a school day from a holiday and a weekend", () => {
+    expect(isSchoolDay("2026-11-05", holiday)).toBe(true);
+    expect(isSchoolDay("2026-11-03", holiday)).toBe(false);
+    expect(isSchoolDay("2026-11-01", holiday)).toBe(false);
+  });
+});
+
+describe("a list of holidays that covers everything", () => {
+  it("gives up after a while instead of searching forever", () => {
+    const always = () => true;
+
+    expect(() => shiftSchoolDay("2026-11-02", -1, always)).not.toThrow();
+    expect(shiftSchoolDay("2026-11-02", -1, always) < "2026-11-02").toBe(true);
   });
 });

@@ -25,6 +25,10 @@ export const LIMITS = {
   RECAP_MONTHS_MAX: 3,
   OVERVIEW_CLASSES_MAX: 500,
   CLASS_STUDENTS_MAX: 1000,
+  HOLIDAY_NAME_MAX: 100,
+  HOLIDAY_DAYS_MAX: 120,
+  // Client only: holidays cannot overlap, so a year never holds more than this.
+  HOLIDAYS_MAX: 500,
   AUDIT_MONTHS_MAX: 3,
   AUDIT_PAGE_SIZE_DEFAULT: 25,
   AUDIT_PAGE_SIZE_MAX: 100,

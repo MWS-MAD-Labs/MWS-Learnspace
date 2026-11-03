@@ -16,7 +16,17 @@ describe("visibleNavSections", () => {
       section.items.map((item) => item.label),
     );
 
-    expect(labels).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES]);
+    expect(labels).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES, NavLabel.HOLIDAYS]);
+  });
+
+  it("shows School Holidays, under Administration, only to someone who manages attendance", () => {
+    const sectionOf = (permissions: Permission[]) =>
+      visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.HOLIDAYS))?.id;
+
+    expect(sectionOf([Permission.USE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.ATTENDANCE_READ])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.AUDIT_READ])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE])).toBe(NavSectionId.ADMIN);
   });
 
   it("shows Audit Log, under Administration, only to someone holding the audit permission", () => {

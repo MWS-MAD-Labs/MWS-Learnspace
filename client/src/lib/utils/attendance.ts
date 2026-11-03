@@ -91,7 +91,8 @@ export function summarize(statuses: (AttendanceStatus | null)[]): AttendanceTota
 // Empty or not a number means "no minutes given".
 export const parseMinutes = (value: string): number | null => (value.trim() === "" ? null : Number(value));
 
-export type DateBounds = { today: string; yearStart: string };
+// holidayName tells whether a day is a school holiday, and which.
+export type DateBounds = { today: string; yearStart: string; holidayName?: (date: string) => string | null };
 
 // Same rules as the server; checked first so a bad link never calls the API.
 export function attendanceDateProblem(date: string, bounds: DateBounds): string | null {
@@ -99,5 +100,7 @@ export function attendanceDateProblem(date: string, bounds: DateBounds): string 
   if (!isWeekday(date)) return AttendanceText.WEEKEND;
   if (date > bounds.today) return AttendanceText.FUTURE_DATE;
   if (date < bounds.yearStart) return AttendanceText.BEFORE_YEAR;
+  const holiday = bounds.holidayName?.(date);
+  if (holiday) return `${AttendanceText.HOLIDAY}: ${holiday}`;
   return null;
 }

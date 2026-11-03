@@ -14,6 +14,8 @@
     // For buttons that open something, such as the mobile menu.
     expanded?: boolean;
     controls?: string;
+    // The id of a form the button submits, for a button outside it such as one in a dialog footer.
+    form?: string;
     onclick?: (event: MouseEvent) => void;
   };
 
@@ -26,6 +28,7 @@
     disabled = false,
     expanded,
     controls,
+    form,
     onclick,
   }: Props = $props();
 </script>
@@ -39,6 +42,7 @@
   aria-label={Icon ? label : undefined}
   aria-expanded={expanded}
   aria-controls={controls}
+  {form}
   {onclick}
 >
   <span class="label" class:hidden={loading}>{label}</span>

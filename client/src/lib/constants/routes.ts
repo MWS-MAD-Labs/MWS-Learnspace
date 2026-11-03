@@ -4,6 +4,7 @@ export enum Route {
   CLASSES = "/classes",
   CLASSES_ANALYTICS = "/classes/analytics",
   AUDIT = "/audit",
+  HOLIDAYS = "/holidays",
 }
 
 export const classRoute = (classId: string) => `${Route.CLASSES}/${encodeURIComponent(classId)}`;

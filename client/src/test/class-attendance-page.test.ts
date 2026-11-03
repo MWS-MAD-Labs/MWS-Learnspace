@@ -7,8 +7,10 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { AttendanceText, ButtonLabel, ClassText, PaginationText, attendanceSelectionCopy } from "#lib/constants/copy.ts";
 import { DEFAULT_PAGE_SIZE } from "#lib/constants/ui.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
+import { holidays } from "#lib/stores/holidays.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { CLASS_ID, YEAR_START, mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
+import { holidayItem } from "./holiday-fixtures.ts";
 import { ANA_ID, SATURDAY, SCHOOL_DAY, ZED_ID, attendanceDay, record, recorded, zed } from "./attendance-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -59,6 +61,7 @@ describe("attendance tab", () => {
   });
 
   afterEach(() => {
+    holidays.reset();
     toast.clear();
     confirm.answer(false);
     vi.useRealTimers();
@@ -557,6 +560,51 @@ describe("attendance tab", () => {
 
     expect(fetch.mock.calls.filter(([input]) => String(input) === DAY_PATH)).toHaveLength(1);
     expect(fetch.mock.calls.filter(([input]) => String(input) === ApiPath.ACADEMIC_YEARS)).toHaveLength(1);
+  });
+
+  describe("holidays", () => {
+    // Thursday 29 October is a holiday; the day shown is Friday 30 October.
+    const HOLIDAY_DAY = "2026-10-29";
+    const holiday = () => holidays.set([holidayItem({ name: "Idul Fitri", start_date: HOLIDAY_DAY, end_date: HOLIDAY_DAY })]);
+
+    it("skips a holiday with the arrows", async () => {
+      holiday();
+      mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay([record()]))] });
+      openDay();
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
+
+      await userEvent.click(button(AttendanceText.PREVIOUS_DAY));
+
+      expect(goto).toHaveBeenCalledWith(expect.stringContaining("date=2026-10-28"));
+    });
+
+    it("names the holiday when its day is opened from the address, and does not ask the server for it", async () => {
+      holiday();
+      const fetch = mockApi({ ...YEARS });
+      openDay(HOLIDAY_DAY);
+
+      expect(await screen.findByText(`${AttendanceText.HOLIDAY}: Idul Fitri`)).toBeInTheDocument();
+      expect(fetch.mock.calls.some(([input]) => String(input).includes("/attendance?"))).toBe(false);
+    });
+
+    it("opens the school day before a holiday when no day is given", async () => {
+      holidays.set([holidayItem({ start_date: TODAY, end_date: TODAY })]);
+      const fetch = mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay([record()]))] });
+      pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/attendance`);
+      render(AttendancePage);
+
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
+
+      expect(fetch.mock.calls.map(([input]) => String(input))).toContain(DAY_PATH);
+    });
+
+    it("still opens an ordinary day", async () => {
+      holiday();
+      mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay([record()]))] });
+      openDay();
+
+      expect(await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) })).toBeInTheDocument();
+    });
   });
 
   describe("dates", () => {

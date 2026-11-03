@@ -16,6 +16,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { parseIsoDate } from "../utils/date";
 import type { AttendanceHistoryQuery, AttendanceSaveRequest } from "../validation/attendance-validation";
 import { activeYearCovering } from "./attendance-year";
+import { HolidayService } from "./holiday-service";
 import { ClassAccessService, inScope, type AttendanceAccess } from "./class-access-service";
 
 const SERIALIZATION_FAILURE = "P2034";
@@ -41,6 +42,7 @@ export class AttendanceService {
   static async getDay(classId: string, isoDate: string, principal: AuthPrincipal): Promise<AttendanceDayResponse> {
     const access = await visibleAccess(classId, principal);
     const year = await activeYearCovering(isoDate);
+    await HolidayService.assertSchoolDay(isoDate);
     const date = parseIsoDate(isoDate);
 
     const visibleIds = access.visible.all ? undefined : { in: [...access.visible.ids] };
@@ -79,6 +81,8 @@ export class AttendanceService {
     try {
       const version = await prismaClient.$transaction(
         async (tx) => {
+          // Inside the transaction, so a holiday added at the same moment makes one of the two fail.
+          await HolidayService.assertSchoolDay(request.date, tx);
           const existing = await tx.attendanceRecord.findMany({ where: { class_id: classId, date } });
           if (attendanceVersion(existing) !== request.expected_version) {
             throw new ResponseError(409, AttendanceErrorMessage.VERSION_CONFLICT);

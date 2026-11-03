@@ -70,7 +70,9 @@ export const DEFAULT_PAGE_SIZE = PageSize.SMALL;
 
 export enum HttpMethod {
   GET = "GET",
+  POST = "POST",
   PUT = "PUT",
+  DELETE = "DELETE",
 }
 
 export enum HttpStatus {
@@ -80,4 +82,5 @@ export enum HttpStatus {
   NOT_FOUND = 404,
   BAD_REQUEST = 400,
   CONFLICT = 409,
+  CREATED = 201,
 }
