@@ -436,3 +436,38 @@ export enum HolidayColumnLabel {
   DAYS = "School Days",
   ACTIONS = "Actions",
 }
+
+export enum DashboardText {
+  SUBTITLE = "What needs attention today.",
+  LOADING = "Loading your day...",
+  NOTHING = "Nothing to do today.",
+  MY_CLASSES = "My Classes",
+  MY_CLASSES_CAPTION = "My classes on the day shown",
+  SCHOOL = "School Today",
+  SUPPORT_DUTY = "Special Education",
+  NO_SCHOOL_WEEKEND = "No school today, it is the weekend.",
+  NO_SCHOOL_HOLIDAY = "No school today:",
+  SHOWING = "Showing",
+  NOT_OPEN = "Attendance is not open for this day.",
+  NO_YEAR = "There is no active academic year.",
+  CLASS_FAILED = "Could not load",
+  FAILED = "Could not load the dashboard.",
+  TAKE_ATTENDANCE = "Take Attendance",
+  VIEW = "View",
+  ALL_SUBMITTED = "Every student you can record has been submitted.",
+  CLASSES_COMPLETE = "Classes Complete",
+  OF = "of",
+  STILL_TO_SUBMIT = "Still to submit",
+  EVERY_CLASS_DONE = "Every class has submitted.",
+  MORE = "more classes are not shown.",
+  VIEW_ALL = "View All Classes",
+}
+
+export enum DashboardColumnLabel {
+  CLASS = "Class",
+  DUTIES = "Duties",
+  STUDENTS = "Students",
+  SUBMITTED = "Submitted",
+  REMAINING = "Remaining",
+  ACTIONS = "Actions",
+}
