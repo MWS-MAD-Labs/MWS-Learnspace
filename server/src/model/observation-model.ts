@@ -133,6 +133,9 @@ export type ObservationSummaryTeacher = {
   completed: number;
 };
 
+// A week runs Monday to Sunday; week_start is its Monday.
+export type ObservationWeekCount = { week_start: string; completed: number };
+
 export type ObservationSummaryResponse = {
   by_status: Record<ObservationStatus, number>;
   // Open (waiting or in progress) with a due date before today.
@@ -144,4 +147,6 @@ export type ObservationSummaryResponse = {
   teachers: ObservationSummaryTeacher[];
   // More teachers than fit: the rest are left out, the busiest come first.
   truncated: boolean;
+  // Observations completed in each of the last weeks, oldest first, empty weeks as zero.
+  completed_per_week: ObservationWeekCount[];
 };

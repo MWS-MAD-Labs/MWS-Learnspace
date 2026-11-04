@@ -39,7 +39,7 @@ export enum ObservationErrorMessage {
   ASSIGNMENT_NOT_FOUND = "Observation not found",
   STUDENT_NOT_FOUND = "Student not found",
   NOT_SUPPORTED_BY_TEACHER = "The teacher does not support this student",
-  ALREADY_ASSIGNED = "This student already has an open observation with this instrument",
+  ALREADY_ASSIGNED = "This student already has an open observation with this instrument. Finish or cancel it first.",
   NOT_OPEN = "This observation is already completed or cancelled",
   NOT_YOURS = "Only the teacher it was assigned to can fill in this observation",
   VERSION_CONFLICT = "The observation was changed by someone else. Reload and try again.",

@@ -41,3 +41,6 @@ export function schoolDaysBetween(from: string, to: string, holidays: readonly {
   }
   return days;
 }
+
+// The Monday of the week a date is in. Weeks run Monday to Sunday.
+export const weekStartOf = (isoDate: string) => addDays(isoDate, -((parseIsoDate(isoDate).getUTCDay() + 6) % 7));

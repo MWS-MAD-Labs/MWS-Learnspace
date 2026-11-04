@@ -1,10 +1,10 @@
 import { LIMITS } from "../constants/limits";
-import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { ObservationStatus, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ObservationSummaryResponse, ObservationSummaryTeacher } from "../model/observation-model";
-import { addDays, parseIsoDate, todayIn } from "../utils/date";
+import type { ObservationSummaryResponse, ObservationSummaryTeacher, ObservationWeekCount } from "../model/observation-model";
+import { SCHOOL_TIME_ZONE, SCHOOL_UTC_OFFSET } from "../constants/attendance";
+import { addDays, parseIsoDate, todayIn, weekStartOf } from "../utils/date";
 import { ObservationAccessService } from "./observation-access-service";
 
 const OPEN: ObservationStatus[] = [ObservationStatus.PENDING, ObservationStatus.IN_PROGRESS];
@@ -16,6 +16,18 @@ const emptyByStatus = (): Record<ObservationStatus, number> => ({
   [ObservationStatus.CANCELLED]: 0,
 });
 
+// The weeks of the trend, oldest first, and how many observations were completed in each (Jakarta days, Monday to Sunday).
+function weekCounts(todayIso: string, completedAt: readonly Date[]): ObservationWeekCount[] {
+  const thisWeek = weekStartOf(todayIso);
+  const weeks = Array.from({ length: LIMITS.OBSERVATION_TREND_WEEKS }, (_, index) => addDays(thisWeek, (index - LIMITS.OBSERVATION_TREND_WEEKS + 1) * 7));
+  const counts = new Map(weeks.map((week) => [week, 0]));
+  for (const moment of completedAt) {
+    const week = weekStartOf(todayIn(SCHOOL_TIME_ZONE, moment));
+    if (counts.has(week)) counts.set(week, counts.get(week)! + 1);
+  }
+  return weeks.map((week_start) => ({ week_start, completed: counts.get(week_start)! }));
+}
+
 // A coordinator's view of the observations in their unit scope. The route checks observation.manage.
 export class ObservationSummaryService {
   static async summary(principal: AuthPrincipal): Promise<ObservationSummaryResponse> {
@@ -25,8 +37,10 @@ export class ObservationSummaryService {
     const open: Prisma.ObservationAssignmentWhereInput = { AND: [reach, { status: { in: OPEN } }] };
     const overdue: Prisma.ObservationAssignmentWhereInput = { AND: [open, { due_date: { lt: today } }] };
     const unit = await ObservationAccessService.unitStudentWhere(principal);
+    const todayIso = todayIn(SCHOOL_TIME_ZONE);
+    const trendStart = new Date(`${addDays(weekStartOf(todayIso), -(LIMITS.OBSERVATION_TREND_WEEKS - 1) * 7)}T00:00:00${SCHOOL_UTC_OFFSET}`);
 
-    const [statuses, overdueCount, dueSoon, perTeacher, overduePerTeacher, withoutAssignment] = await Promise.all([
+    const [statuses, overdueCount, dueSoon, perTeacher, overduePerTeacher, withoutAssignment, completed] = await Promise.all([
       prismaClient.observationAssignment.groupBy({ by: ["status"], where: reach, _count: { _all: true } }),
       prismaClient.observationAssignment.count({ where: overdue }),
       prismaClient.observationAssignment.count({ where: { AND: [open, { due_date: { gte: today, lte: weekEnd } }] } }),
@@ -43,6 +57,10 @@ export class ObservationSummaryService {
           supports: { some: {} },
           observation_assignments: { none: { status: { not: ObservationStatus.CANCELLED } } },
         },
+      }),
+      prismaClient.observationAssignment.findMany({
+        where: { AND: [reach, { status: ObservationStatus.COMPLETED, completed_at: { gte: trendStart } }] },
+        select: { completed_at: true },
       }),
     ]);
 
@@ -78,6 +96,7 @@ export class ObservationSummaryService {
       students_without_assignment: withoutAssignment,
       teachers: busy.slice(0, LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX),
       truncated: busy.length > LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX,
+      completed_per_week: weekCounts(todayIso, completed.flatMap((row) => (row.completed_at ? [row.completed_at] : []))),
     };
   }
 }

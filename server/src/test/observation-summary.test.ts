@@ -12,6 +12,7 @@ import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
 import { centralId } from "./academic-fixtures";
+import { weekStartOf } from "../utils/date";
 import { addDays, today } from "./attendance-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
@@ -53,7 +54,7 @@ const summary = (cookie: string, query = "") => call<ObservationSummaryResponse>
 
 // Assignments are written straight to the table: the summary only reads them, and some states (overdue, completed)
 // can not be reached through the API in one step.
-async function assignment(student: string, teacher: TestPerson, status: ObservationStatus, due: string) {
+async function assignment(student: string, teacher: TestPerson, status: ObservationStatus, due: string, completedAt = new Date()) {
   await prismaClient.observationAssignment.create({
     data: {
       student_id: ids[student]!,
@@ -64,7 +65,7 @@ async function assignment(student: string, teacher: TestPerson, status: Observat
       assigned_by_id: assignerId,
       due_date: new Date(`${due}T00:00:00.000Z`),
       status,
-      ...(status === ObservationStatus.COMPLETED ? { completed_at: new Date() } : {}),
+      ...(status === ObservationStatus.COMPLETED ? { completed_at: completedAt } : {}),
       ...(status === ObservationStatus.CANCELLED ? { cancelled_at: new Date(), cancellation_reason: "Mistake" } : {}),
     },
   });
@@ -192,6 +193,65 @@ describe("GET /api/observation-summary", () => {
 
     expect(data.by_status).toEqual({ PENDING: 2, IN_PROGRESS: 1, COMPLETED: 1, CANCELLED: 1 });
     expect(data.students_without_assignment).toBe(2);
+  });
+
+  describe("completed per week", () => {
+    const JAKARTA = (iso: string, time: string) => new Date(`${iso}T${time}+07:00`);
+    const weeks = async (cookie: string) => (await summary(cookie)).body.data!.completed_per_week;
+
+    it("gives the last eight weeks, oldest first, each starting on a Monday, the last being this week", async () => {
+      const list = await weeks(await signIn(coordinator, MANAGE));
+
+      expect(list).toHaveLength(LIMITS.OBSERVATION_TREND_WEEKS);
+      expect(list.at(-1)!.week_start).toBe(weekStartOf(today()));
+      for (const [index, week] of list.entries()) {
+        expect(weekStartOf(week.week_start)).toBe(week.week_start);
+        if (index > 0) expect(week.week_start).toBe(addDays(list[index - 1]!.week_start, 7));
+      }
+    });
+
+    it("counts a completion in the week of its Jakarta day, with Monday morning in the new week and Sunday night in the old", async () => {
+      const thisMonday = weekStartOf(today());
+      const added = [
+        JAKARTA(thisMonday, "00:00:00"),
+        JAKARTA(addDays(thisMonday, -1), "23:59:59"),
+        JAKARTA(addDays(thisMonday, -7), "09:00:00"),
+        JAKARTA(addDays(thisMonday, -49), "00:00:00"),
+        JAKARTA(addDays(thisMonday, -50), "23:59:59"),
+      ];
+      for (const when of added) await assignment("zara", teacherOne, ObservationStatus.COMPLETED, addDays(today(), -60), when);
+      try {
+        const list = await weeks(await signIn(coordinator, MANAGE));
+        const at = (offsetWeeks: number) => list.find((week) => week.week_start === addDays(thisMonday, offsetWeeks * 7))!.completed;
+
+        // dan's own completion is in this week too.
+        expect([at(0), at(-1), at(-7)]).toEqual([2, 2, 1]);
+        expect(list.reduce((sum, week) => sum + week.completed, 0)).toBe(1 + added.length - 1);
+      } finally {
+        await prismaClient.observationAssignment.deleteMany({ where: { student_id: ids.zara, status: ObservationStatus.COMPLETED } });
+      }
+    });
+
+    it("counts only the unit of the coordinator, and every unit with scope.organization", async () => {
+      await assignment("bima", teacherOther, ObservationStatus.COMPLETED, addDays(today(), -5));
+      try {
+        const own = await weeks(await signIn(coordinator, MANAGE));
+        const secondary = await weeks(await signIn(coordinatorSecondary, MANAGE, SECONDARY));
+        const wide = await weeks(await signIn(coordinatorWide, [...MANAGE, Permission.SCOPE_ORGANIZATION], null));
+        const total = (list: typeof own) => list.reduce((sum, week) => sum + week.completed, 0);
+
+        expect([total(own), total(secondary), total(wide)]).toEqual([1, 1, 2]);
+      } finally {
+        await prismaClient.observationAssignment.deleteMany({ where: { student_id: ids.bima, status: ObservationStatus.COMPLETED } });
+      }
+    });
+
+    it("ignores observations that are not completed", async () => {
+      const list = await weeks(await signIn(coordinator, MANAGE));
+
+      // zara waiting, cy in progress, eli cancelled: only dan counts.
+      expect(list.reduce((sum, week) => sum + week.completed, 0)).toBe(1);
+    });
   });
 
   it("is limited to the teachers that fit, and says when some were left out", async () => {
