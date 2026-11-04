@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { HolidayText, RecapText } from "#lib/constants/copy.ts";
+import { CommonHolidayName, HolidayText, RecapText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import {
   HolidayColumn,
+  commonHolidays,
   emptyHolidayForm,
   hasHolidayErrors,
   holidayCell,
@@ -90,5 +91,26 @@ describe("list", () => {
     [HolidayColumn.DAYS, "3"],
   ])("shows one value for %s", (key, expected) => {
     expect(holidayCell(holidayItem(), key)).toBe(expected);
+  });
+});
+
+describe("commonHolidays", () => {
+  it("offers fixed weekday holidays inside the academic year", () => {
+    expect(commonHolidays(YEAR, []).map(({ name, date }) => [name, date])).toEqual([
+      [CommonHolidayName.INDEPENDENCE_DAY, "2026-08-17"],
+      [CommonHolidayName.CHRISTMAS_DAY, "2026-12-25"],
+      [CommonHolidayName.NEW_YEAR, "2027-01-01"],
+      [CommonHolidayName.PANCASILA_DAY, "2027-06-01"],
+    ]);
+  });
+
+  it("leaves out weekends and dates already covered by another holiday", () => {
+    const existing = [holidayItem({ start_date: "2026-12-24", end_date: "2026-12-26" })];
+
+    expect(commonHolidays(YEAR, existing).map((holiday) => holiday.date)).toEqual([
+      "2026-08-17",
+      "2027-01-01",
+      "2027-06-01",
+    ]);
   });
 });

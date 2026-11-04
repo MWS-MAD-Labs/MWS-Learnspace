@@ -44,7 +44,20 @@ export enum KeyboardKey {
   END = "End",
 }
 
-export type TableColumn = { key: string; label: string; sortable?: boolean };
+export enum TableAlignment {
+  LEFT = "left",
+  CENTER = "center",
+  RIGHT = "right",
+}
+
+export type TableColumn = {
+  key: string;
+  label: string;
+  sortable?: boolean;
+  align?: TableAlignment;
+  sublabel?: string;
+  accessibleLabel?: string;
+};
 
 export enum InputType {
   TEXT = "text",

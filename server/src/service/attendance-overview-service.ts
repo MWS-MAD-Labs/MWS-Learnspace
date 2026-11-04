@@ -28,8 +28,13 @@ export class AttendanceOverviewService {
     // A student counts in a class for the days they were in it, so one who moved is in both, each for its days.
     const roster = await ClassRosterService.daysInClasses(prismaClient, classIds, schoolDays, query.from, query.to);
     const recordsOf = new Map<string, AttendanceStatus[]>(classIds.map((id) => [id, []]));
+    const dailyTotals = new Map(schoolDays.map((day) => [day, emptyTotals()]));
+    const dailyExpected = new Map(schoolDays.map((day) => [day, 0]));
     for (const record of roster.records) {
-      if (schoolDaySet.has(record.date.toISOString().slice(0, 10))) recordsOf.get(record.class_id)?.push(record.status);
+      const date = record.date.toISOString().slice(0, 10);
+      if (!schoolDaySet.has(date)) continue;
+      recordsOf.get(record.class_id)?.push(record.status);
+      dailyTotals.get(date)![record.status] += 1;
     }
 
     const summaryTotals = emptyTotals();
@@ -37,7 +42,13 @@ export class AttendanceOverviewService {
     const rows = classes.map((klass) => {
       const students = roster.days.get(klass.id)!;
       let expected = 0;
-      for (const inClass of students.values()) expected += [...inClass].filter((day) => schoolDaySet.has(day)).length;
+      for (const inClass of students.values()) {
+        for (const day of inClass) {
+          if (!schoolDaySet.has(day)) continue;
+          expected += 1;
+          dailyExpected.set(day, dailyExpected.get(day)! + 1);
+        }
+      }
       const studentCount = students.size;
       const totals: AttendanceTotals = emptyTotals();
       for (const status of recordsOf.get(klass.id)!) totals[status] += 1;
@@ -54,6 +65,13 @@ export class AttendanceOverviewService {
     });
 
     const summaryExpected = Object.values(summaryTotals).reduce((sum, count) => sum + count, 0);
+    const daily = schoolDays.map((date) => {
+      const totals = dailyTotals.get(date)!;
+      const expected = dailyExpected.get(date)!;
+      const recorded = Object.values(totals).reduce((sum, count) => sum + count, 0);
+      totals[NOT_RECORDED] = expected - recorded;
+      return { date, totals, attendance_rate: attendanceRate(totals, expected) };
+    });
     return {
       from: query.from,
       to: query.to,
@@ -64,6 +82,7 @@ export class AttendanceOverviewService {
         totals: summaryTotals,
         attendance_rate: attendanceRate(summaryTotals, summaryExpected),
       },
+      daily,
     };
   }
 }

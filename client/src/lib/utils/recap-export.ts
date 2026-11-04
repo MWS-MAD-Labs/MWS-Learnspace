@@ -2,29 +2,34 @@ import { ATTENDANCE_STATUS_LABEL, AttendanceStatus } from "#lib/constants/attend
 import { RecapText } from "#lib/constants/copy.ts";
 import type { AttendanceRecap } from "#lib/validation/attendance.ts";
 import { toCsv, type CsvCell } from "./csv.ts";
-import { recapTotalsColumns } from "./recap.ts";
+import { RecapDisplay, recapTotalsColumns } from "./recap.ts";
 
 const STATUSES = Object.values(AttendanceStatus);
 
-// One row per student. A day column holds the status written out, or nothing when it was not recorded.
-// days: the same choice as the table, a matrix of days for a week or a month and totals only otherwise.
-export function recapCsv(recap: AttendanceRecap, { days }: { days: boolean }): string {
+export function recapCsv(recap: AttendanceRecap, { display, weekDays = [] }: { display: RecapDisplay; weekDays?: readonly string[] }): string {
   const leading = recapTotalsColumns().slice(0, 3).map((column) => column.label);
+  const day = display === RecapDisplay.DAY;
+  const week = display === RecapDisplay.WEEK;
   const header: CsvCell[] = [
     ...leading,
-    ...(days ? recap.school_days : []),
-    ...STATUSES.map((status) => ATTENDANCE_STATUS_LABEL[status]),
-    RecapText.NOT_RECORDED,
-    RecapText.EXPORT_RATE,
+    ...(day ? [RecapText.STATUS] : []),
+    ...(week ? weekDays : []),
+    ...(!day ? STATUSES.map((status) => ATTENDANCE_STATUS_LABEL[status]) : []),
+    ...(display === RecapDisplay.TOTALS ? [RecapText.NOT_RECORDED] : []),
+    ...(!day ? [RecapText.EXPORT_RATE] : []),
   ];
   const rows = recap.students.map((row, index): CsvCell[] => [
     index + 1,
     row.student.nis,
     row.student.full_name,
-    ...(days ? row.days.map((status) => (status ? ATTENDANCE_STATUS_LABEL[status] : null)) : []),
-    ...STATUSES.map((status) => row.totals[status]),
-    row.totals.NOT_RECORDED,
-    row.attendance_rate,
+    ...(day ? [row.days[0] ? ATTENDANCE_STATUS_LABEL[row.days[0]] : null] : []),
+    ...(week ? weekDays.map((date) => {
+      const status = row.days[recap.school_days.indexOf(date)];
+      return status ? ATTENDANCE_STATUS_LABEL[status] : null;
+    }) : []),
+    ...(!day ? STATUSES.map((status) => row.totals[status]) : []),
+    ...(display === RecapDisplay.TOTALS ? [row.totals.NOT_RECORDED] : []),
+    ...(!day ? [row.attendance_rate] : []),
   ]);
   return toCsv([header, ...rows]);
 }

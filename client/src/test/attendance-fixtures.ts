@@ -88,6 +88,7 @@ export const attendanceOverview = (classes: OverviewClass[] = [overviewClass()],
     ),
     attendance_rate: 66.7,
   },
+  daily: WEEK_DAYS.map((date) => ({ date, totals: totals({ PRESENT: 2, SICK: 1 }), attendance_rate: 66.7 })),
   ...overrides,
 });
 

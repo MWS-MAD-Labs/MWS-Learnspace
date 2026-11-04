@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import CommonHolidayDialog from "#lib/components/holidays/CommonHolidayDialog.svelte";
   import HolidayFormDialog from "#lib/components/holidays/HolidayFormDialog.svelte";
   import HolidayTable from "#lib/components/holidays/HolidayTable.svelte";
-  import { Button, EmptyState, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ButtonLabel, ClassText, HolidayText } from "#lib/constants/copy.ts";
+  import { ClassText, HolidayText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { HolidayAdminState } from "#lib/stores/holiday-admin.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
 
@@ -18,10 +20,13 @@
 </script>
 
 <section class="page">
-  <PageHeader title={HolidayText.TITLE} subtitle={HolidayText.SUBTITLE}>
+  <PageHeader title={HolidayText.TITLE}>
     {#snippet action()}
       {#if allowed && admin.status === LoadStatus.OK}
-        <Button label={HolidayText.ADD} onclick={() => admin.openAdd()} />
+        <div class="actions">
+          <Button label={HolidayText.ADD_COMMON} variant={ButtonVariant.OUTLINE} onclick={() => admin.openCommon()} />
+          <Button label={HolidayText.ADD} onclick={() => admin.openAdd()} />
+        </div>
       {/if}
     {/snippet}
   </PageHeader>
@@ -31,14 +36,11 @@
   {:else if admin.status === LoadStatus.OK}
     <HolidayTable {admin} />
     <HolidayFormDialog {admin} />
+    <CommonHolidayDialog {admin} />
   {:else if admin.status === LoadStatus.INVALID}
     <EmptyState title={HolidayText.NO_YEAR} />
   {:else if admin.status === LoadStatus.UNAVAILABLE || admin.status === LoadStatus.NOT_FOUND}
-    <EmptyState title={HolidayText.FAILED_TITLE} message={HolidayText.FAILED_MESSAGE}>
-      {#snippet action()}
-        <Button label={ButtonLabel.TRY_AGAIN} onclick={() => admin.reload()} />
-      {/snippet}
-    </EmptyState>
+    <ErrorState title={HolidayText.FAILED_TITLE} onretry={() => admin.reload()} />
   {:else}
     <InlineLoader label={HolidayText.LOADING} />
   {/if}
@@ -49,5 +51,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 </style>

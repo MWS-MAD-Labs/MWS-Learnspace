@@ -8,10 +8,10 @@
   import AttendanceProgressNotice from "#lib/components/attendance/AttendanceProgressNotice.svelte";
   import AttendanceSummary from "#lib/components/attendance/AttendanceSummary.svelte";
   import AttendanceTable from "#lib/components/attendance/AttendanceTable.svelte";
-  import { BulkActionBar, Button, EmptyState, InlineLoader, Pagination, SearchInput } from "#lib/components/ui/index.ts";
+  import { BulkActionBar, Button, EmptyState, ErrorState, InlineLoader, Pagination, SearchInput } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { AttendanceQuery } from "#lib/constants/api.ts";
-  import { AttendanceText, ButtonLabel, ClassText, attendanceSelectionCopy } from "#lib/constants/copy.ts";
+  import { AttendanceText, ClassTableText, ClassText, attendanceSelectionCopy } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { AttendanceDayState, defaultAttendanceDate, schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -105,11 +105,7 @@
   {:else if attendance.status === LoadStatus.NOT_FOUND}
     <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
   {:else if attendance.status === LoadStatus.UNAVAILABLE}
-    <EmptyState title={ClassText.FAILED_TITLE} message={ClassText.FAILED_MESSAGE}>
-      {#snippet action()}
-        <Button label={ButtonLabel.TRY_AGAIN} onclick={() => attendance.reload()} />
-      {/snippet}
-    </EmptyState>
+    <ErrorState title={ClassTableText.ATTENDANCE_FAILED} onretry={() => attendance.reload()} />
   {:else}
     <InlineLoader label={AttendanceText.LOADING} />
   {/if}

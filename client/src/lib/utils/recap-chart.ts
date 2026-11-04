@@ -82,12 +82,12 @@ export function labelledIndexes(count: number, wanted = 5): Set<number> {
 }
 
 // What a screen reader hears instead of the picture; the table below has every value.
-export function trendSummary(points: readonly DailyRate[]): string {
+export function trendSummary(points: readonly DailyRate[], title: string = ChartText.TREND_TITLE): string {
   const rated = points.filter((point): point is DailyRate & { rate: number } => point.rate !== null);
   if (rated.length === 0) return ChartText.NO_DATA;
   const low = rated.reduce((best, point) => (point.rate < best.rate ? point : best));
   const high = rated.reduce((best, point) => (point.rate > best.rate ? point : best));
-  return `${ChartText.TREND_TITLE}, ${points[0]!.date} to ${points.at(-1)!.date}. ${ChartText.LOWEST} ${low.rate}% on ${shortDayLabel(low.date)}, ${ChartText.HIGHEST} ${high.rate}% on ${shortDayLabel(high.date)}.`;
+  return `${title}, ${points[0]!.date} to ${points.at(-1)!.date}. ${ChartText.LOWEST} ${low.rate}% on ${shortDayLabel(low.date)}, ${ChartText.HIGHEST} ${high.rate}% on ${shortDayLabel(high.date)}.`;
 }
 
 export function compositionSummary(days: readonly DailyComposition[]): string {

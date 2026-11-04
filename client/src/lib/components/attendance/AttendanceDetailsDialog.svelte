@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ArrowRight } from "@lucide/svelte";
-  import { Badge, Button, Dialog, EmptyState, InlineLoader, LongText, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Dialog, ErrorState, InlineLoader, LongText, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ATTENDANCE_STATUS_OPTIONS, AttendanceStatus, SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { AttendanceText, ClassText } from "#lib/constants/copy.ts";
@@ -92,7 +92,7 @@
         {#if details.historyStatus === LoadStatus.LOADING}
           <InlineLoader label={AttendanceText.HISTORY_LOADING} />
         {:else if details.historyStatus !== LoadStatus.OK}
-          <EmptyState title={AttendanceText.HISTORY_FAILED} />
+          <ErrorState title={AttendanceText.HISTORY_FAILED} message={AttendanceText.HISTORY_FAILED_MESSAGE} compact />
         {:else if details.items.length === 0}
           <p class="muted">{AttendanceText.NO_HISTORY}</p>
         {:else}

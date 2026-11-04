@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recapCsv, recapFileName } from "#lib/utils/recap-export.ts";
+import { RecapDisplay } from "#lib/utils/recap.ts";
 import { WEEK_DAYS, attendanceRecap, recapStudent } from "./attendance-fixtures.ts";
 
 const lines = (csv: string) => csv.replace("﻿", "").trimEnd().split("\r\n");
@@ -15,27 +16,34 @@ describe("recapCsv", () => {
     }),
   ]);
 
-  it("has a column for each school day, with the status written out, when days are on", () => {
-    const [header, ana, zed] = lines(recapCsv(recap, { days: true }));
+  it("has five weekday columns, with the status written out, for a week", () => {
+    const [header, ana, zed] = lines(recapCsv(recap, { display: RecapDisplay.WEEK, weekDays: WEEK_DAYS }));
 
-    expect(header).toBe(`No.,NIS,Student,${WEEK_DAYS.join(",")},Present,Late,Sick,Excused,Unexcused,Not Recorded,Attendance Rate (%)`);
-    expect(ana).toBe("1,2400123,Ana,Present,Late,,Sick,Present,2,1,1,0,0,1,75");
-    expect(zed).toBe('2,,"Putri, Zed",,,,,,0,0,0,0,0,5,');
+    expect(header).toBe(`No.,NIS,Student,${WEEK_DAYS.join(",")},Present,Late,Sick,Excused,Unexcused,Attendance Rate (%)`);
+    expect(ana).toBe("1,2400123,Ana,Present,Late,,Sick,Present,2,1,1,0,0,75");
+    expect(zed).toBe('2,,"Putri, Zed",,,,,,0,0,0,0,0,');
   });
 
-  it("has totals only when days are off", () => {
-    const [header, ana] = lines(recapCsv(recap, { days: false }));
+  it("has one full status for a day", () => {
+    const [header, ana] = lines(recapCsv(recap, { display: RecapDisplay.DAY }));
+
+    expect(header).toBe("No.,NIS,Student,Status");
+    expect(ana).toBe("1,2400123,Ana,Present");
+  });
+
+  it("has totals only for longer periods", () => {
+    const [header, ana] = lines(recapCsv(recap, { display: RecapDisplay.TOTALS }));
 
     expect(header).toBe("No.,NIS,Student,Present,Late,Sick,Excused,Unexcused,Not Recorded,Attendance Rate (%)");
     expect(ana).toBe("1,2400123,Ana,2,1,1,0,0,1,75");
   });
 
   it("leaves the rate empty, not zero, when nothing was recorded", () => {
-    expect(lines(recapCsv(recap, { days: false }))[2]!.endsWith(",5,")).toBe(true);
+    expect(lines(recapCsv(recap, { display: RecapDisplay.TOTALS }))[2]!.endsWith(",5,")).toBe(true);
   });
 
   it("has only the header for a class without students", () => {
-    expect(lines(recapCsv(attendanceRecap([]), { days: false }))).toHaveLength(1);
+    expect(lines(recapCsv(attendanceRecap([]), { display: RecapDisplay.TOTALS }))).toHaveLength(1);
   });
 });
 

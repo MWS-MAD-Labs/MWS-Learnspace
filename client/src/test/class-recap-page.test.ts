@@ -42,13 +42,14 @@ describe("recap tab", () => {
     vi.unstubAllGlobals();
   });
 
-  it("starts with this week up to today as a matrix of school days", async () => {
+  it("starts with five stable weekday slots for this week", async () => {
     mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)] });
     render(RecapPage);
 
     await screen.findByRole("table");
-    expect(headers()).toEqual(["No.", "NIS", "Student", "Mon 2", "Present", "Late", "Sick", "Excused", "Unexcused", RecapText.RATE]);
-    expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "P", "1", "0", "0", "0", "0", "100%"]);
+    expect(headers()).toEqual(["No.", "NIS", "Student", "Mon 2 Nov", "Tue 3 Nov", "Wed 4 Nov", "Thu 5 Nov", "Fri 6 Nov", "Present", "Late", "Sick", "Excused", "Unexcused", RecapText.RATE]);
+    expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "P", "-", "-", "-", "-", "1", "0", "0", "0", "0", "100%"]);
+    expect(screen.getAllByLabelText("Future date")).toHaveLength(4);
     expect(screen.getByText(RecapText.LEGEND)).toBeInTheDocument();
     expect(screen.getByText("2026-11-02 - 2026-11-06")).toBeInTheDocument();
   });
@@ -62,13 +63,13 @@ describe("recap tab", () => {
 
     await userEvent.click(screen.getByRole("button", { name: RecapText.PREVIOUS }));
 
-    await vi.waitFor(() => expect(headers()).toContain("Fri 30"));
+    await vi.waitFor(() => expect(headers()).toContain("Fri 30 Oct"));
     expect(requested(fetch)).toEqual([WEEK, lastWeek]);
     expect(screen.getByText("2026-10-26 - 2026-10-30")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: RecapText.NEXT })).not.toBeDisabled();
   });
 
-  it("shows a month as a matrix too", async () => {
+  it("shows a month as stable totals", async () => {
     const month = recapPath("2026-11-01", TODAY);
     mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)], [month]: [ok(todayRecap)] });
     render(RecapPage);
@@ -77,7 +78,20 @@ describe("recap tab", () => {
     await choose(RecapText.MONTH);
 
     await vi.waitFor(() => expect(screen.getByText("2026-11-01 - 2026-11-30")).toBeInTheDocument());
-    expect(headers()).toContain("Mon 2");
+    expect(headers()).toEqual(["No.", "NIS", "Student", "Present", "Late", "Sick", "Excused", "Unexcused", RecapText.NOT_RECORDED, RecapText.RATE]);
+    expect(screen.queryByText(RecapText.LEGEND)).toBeNull();
+  });
+
+  it("shows a day as one full status column", async () => {
+    mockApi({ ...YEARS, [WEEK]: [ok(todayRecap), ok(todayRecap)] });
+    render(RecapPage);
+    await screen.findByRole("table");
+
+    await choose(RecapText.DAY);
+
+    await vi.waitFor(() => expect(headers()).toEqual(["No.", "NIS", "Student", RecapText.STATUS]));
+    expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "Present"]);
+    expect(screen.getByText("Monday, 2 November 2026")).toBeInTheDocument();
   });
 
   it("shows a semester as totals only, clamped to today", async () => {
@@ -250,8 +264,8 @@ describe("recap tab", () => {
       expect(saved[0]!.name).toBe(`attendance-recap-${TODAY}_${TODAY}.csv`);
       const text = await saved[0]!.text;
       expect(text.startsWith("\uFEFF")).toBe(true);
-      expect(text).toContain("No.,NIS,Student,2026-11-02,Present");
-      expect(text).toContain("1,2400123,Ana,Present,1,0,0,0,0,0,100");
+      expect(text).toContain("No.,NIS,Student,2026-11-02,2026-11-03,2026-11-04,2026-11-05,2026-11-06,Present");
+      expect(text).toContain("1,2400123,Ana,Present,,,,,1,0,0,0,0,100");
       expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:recap");
     });
 

@@ -3,9 +3,11 @@ import { LoadStatus } from "#lib/constants/academic.ts";
 import { RecapText } from "#lib/constants/copy.ts";
 import { downloadTextFile } from "#lib/utils/download.ts";
 import { recapCsv, recapFileName } from "#lib/utils/recap-export.ts";
-import { recapMatrixColumns, recapTotalsColumns } from "#lib/utils/recap.ts";
+import { RecapDisplay, recapDayColumns, recapTotalsColumns, recapWeekColumns, recapWeekDays } from "#lib/utils/recap.ts";
+import { RecapChoice } from "#lib/utils/recap-period.ts";
 import type { AttendanceRecap } from "#lib/validation/attendance.ts";
 import { RecapPeriodState } from "./recap-period.svelte.ts";
+import { holidays } from "./holidays.svelte.ts";
 
 // State of one class's Recap tab: the period picked and the totals for it.
 export class AttendanceRecapState {
@@ -22,16 +24,33 @@ export class AttendanceRecapState {
     this.classId = classId;
   }
 
-  // A week or a month is a matrix of days; every other period is shown as totals.
-  readonly matrix = $derived(this.period.anchored);
-  readonly columns = $derived(this.recap ? (this.matrix ? recapMatrixColumns(this.recap.school_days) : recapTotalsColumns()) : []);
+  readonly display = $derived(
+    this.period.choice === RecapChoice.DAY ? RecapDisplay.DAY : this.period.choice === RecapChoice.WEEK ? RecapDisplay.WEEK : RecapDisplay.TOTALS,
+  );
+  readonly weekDays = $derived(this.display === RecapDisplay.WEEK ? recapWeekDays(this.period.day) : []);
+  readonly columns = $derived(this.recap
+    ? this.display === RecapDisplay.DAY
+      ? recapDayColumns()
+      : this.display === RecapDisplay.WEEK
+        ? recapWeekColumns(this.weekDays)
+        : recapTotalsColumns()
+    : []);
 
   readonly canExport = $derived(this.status === LoadStatus.OK && (this.recap?.students.length ?? 0) > 0);
+
+  unavailableReason(date: string): string | null {
+    if (this.recap?.school_days.includes(date)) return null;
+    const year = this.period.year;
+    if (!year || date < year.start_date || (year.end_date !== null && date > year.end_date)) return RecapText.OUTSIDE_YEAR;
+    if (this.period.bounds && date > this.period.bounds.today) return RecapText.FUTURE_DATE;
+    const holiday = holidays.nameOn(date);
+    return holiday ? `${RecapText.HOLIDAY}: ${holiday}` : null;
+  }
 
   // Exports what is on screen: the period shown, with day columns only when the table has them.
   exportCsv() {
     if (!this.canExport || !this.recap) return;
-    downloadTextFile(recapFileName(this.recap), recapCsv(this.recap, { days: this.matrix }));
+    downloadTextFile(recapFileName(this.recap), recapCsv(this.recap, { display: this.display, weekDays: this.weekDays }));
   }
 
   async load() {

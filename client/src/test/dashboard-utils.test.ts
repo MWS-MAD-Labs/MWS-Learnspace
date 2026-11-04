@@ -8,6 +8,7 @@ import {
   dashboardCell,
   dashboardClasses,
   noSchoolReason,
+  overviewCoverageTrend,
   percentText,
   summarizeDay,
   summarizeOverview,
@@ -121,6 +122,23 @@ describe("summarizeOverview", () => {
     expect(summarizeOverview(attendanceOverview([row("A", 0, 0)])).coverage).toBeNull();
   });
 });
+
+describe("overviewCoverageTrend", () => {
+  it("calculates recording coverage for each school day", () => {
+    const overview = attendanceOverview([], {
+      daily: [
+        { date: "2026-10-29", totals: overviewTotals({ PRESENT: 6, NOT_RECORDED: 4 }), attendance_rate: 100 },
+        { date: "2026-10-30", totals: overviewTotals({ PRESENT: 8, NOT_RECORDED: 2 }), attendance_rate: 100 },
+      ],
+    });
+
+    expect(overviewCoverageTrend(overview)).toEqual([
+      { date: "2026-10-29", rate: 60, recorded: 6 },
+      { date: "2026-10-30", rate: 80, recorded: 8 },
+    ]);
+  });
+});
+
 
 describe("dashboardCell", () => {
   const klass = { id: CLASS_ID, name: "Grade 1 Alpha", duties: ["Homeroom", "Mathematics"], summary: { students: 4, submitted: 3, remaining: 1, canRecord: true } };

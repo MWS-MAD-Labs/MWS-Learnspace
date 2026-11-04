@@ -2,10 +2,10 @@
   import { ArrowLeft } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { Button, EmptyState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { AttendanceQuery } from "#lib/constants/api.ts";
-  import { ButtonLabel, ClassTabLabel, ClassText } from "#lib/constants/copy.ts";
+  import { ClassTabLabel, ClassText } from "#lib/constants/copy.ts";
   import { Route, classAttendanceRoute, classRecapRoute, classRoute } from "#lib/constants/routes.ts";
   import { ClassHeaderState } from "#lib/stores/class-header.svelte.ts";
   import { defaultAttendanceDate } from "#lib/stores/attendance-day.svelte.ts";
@@ -52,11 +52,7 @@
     <PageHeader title={ClassText.NOT_FOUND_TITLE} action={back} />
     <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
   {:else if header.status === LoadStatus.UNAVAILABLE || header.status === LoadStatus.FORBIDDEN}
-    <EmptyState title={ClassText.FAILED_TITLE} message={ClassText.FAILED_MESSAGE}>
-      {#snippet action()}
-        <Button label={ButtonLabel.TRY_AGAIN} onclick={() => header.load()} />
-      {/snippet}
-    </EmptyState>
+    <ErrorState title={ClassText.FAILED_TITLE} onretry={() => header.load()} />
   {:else}
     <InlineLoader label={ClassText.LOADING} />
   {/if}

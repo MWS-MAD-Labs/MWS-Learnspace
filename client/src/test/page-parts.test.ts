@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import ClassCard from "#lib/components/classes/ClassCard.svelte";
 import Badge from "#lib/components/ui/Badge.svelte";
 import EmptyState from "#lib/components/ui/EmptyState.svelte";
+import ErrorState from "#lib/components/ui/ErrorState.svelte";
 import InlineLoader from "#lib/components/ui/InlineLoader.svelte";
 import PageHeader from "#lib/components/ui/PageHeader.svelte";
 
@@ -21,6 +22,30 @@ describe("EmptyState", () => {
   it("leaves out the message when there is none", () => {
     const { container } = render(EmptyState, { title: "Nothing here" });
     expect(container.querySelector(".message")).toBeNull();
+  });
+});
+
+describe("ErrorState", () => {
+  it("shows the default failure and retries", async () => {
+    let retried = false;
+    render(ErrorState, { onretry: () => (retried = true) });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load this page");
+    expect(screen.getByRole("alert")).toHaveTextContent("Check your connection and try again.");
+    screen.getByRole("button", { name: "Try Again" }).click();
+    expect(retried).toBe(true);
+  });
+
+  it("supports feature copy and compact mode", () => {
+    render(ErrorState, { title: "Could not load history", message: "Close and try again.", compact: true });
+
+    expect(screen.getByRole("alert")).toHaveClass("compact");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("supports a full-page auth failure", () => {
+    render(ErrorState, { title: "Access check failed", message: "Try again.", fullPage: true });
+    expect(screen.getByRole("alert")).toHaveClass("full-page");
   });
 });
 

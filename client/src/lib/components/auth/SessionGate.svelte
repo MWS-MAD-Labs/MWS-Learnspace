@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { Button, FullPageLoader, StatusScreen } from "#lib/components/ui/index.ts";
+  import { Button, ErrorState, FullPageLoader, StatusScreen } from "#lib/components/ui/index.ts";
   import { SessionStatus } from "#lib/constants/auth.ts";
   import { AuthText, ButtonLabel } from "#lib/constants/copy.ts";
   import { session } from "#lib/stores/session.svelte.ts";
@@ -23,11 +23,7 @@
     {/snippet}
   </StatusScreen>
 {:else if session.status === SessionStatus.UNAVAILABLE}
-  <StatusScreen title={AuthText.UNAVAILABLE_TITLE} message={AuthText.UNAVAILABLE_MESSAGE}>
-    {#snippet action()}
-      <Button label={ButtonLabel.TRY_AGAIN} onclick={() => session.retry()} />
-    {/snippet}
-  </StatusScreen>
+  <ErrorState title={AuthText.UNAVAILABLE_TITLE} message={AuthText.UNAVAILABLE_MESSAGE} fullPage onretry={() => session.retry()} />
 {:else}
   <FullPageLoader
     label={session.status === SessionStatus.REDIRECTING ? AuthText.SIGNING_IN : AuthText.CHECKING}

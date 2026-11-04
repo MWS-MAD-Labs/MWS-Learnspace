@@ -13,6 +13,7 @@ import {
 } from "#lib/utils/recap-period.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import { lastSchoolDay } from "#lib/utils/school-date.ts";
+import { longDateLabel } from "#lib/utils/school-date.ts";
 import { defaultAttendanceDate, schoolToday } from "./attendance-day.svelte.ts";
 import { holidays } from "./holidays.svelte.ts";
 
@@ -38,6 +39,7 @@ export class RecapPeriodState {
   readonly periodLabel = $derived.by(() => {
     if (!this.bounds || !isAnchored(this.choice)) return "";
     const range = anchoredRange(this.choice, this.day);
+    if (this.choice === RecapChoice.DAY) return longDateLabel(range.from);
     return `${range.from} - ${range.to}`;
   });
   readonly canGoBack = $derived(

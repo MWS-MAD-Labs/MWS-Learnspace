@@ -10,7 +10,6 @@ import {
   joinClassAnalytics,
   type ClassAnalyticsRow,
 } from "#lib/utils/class-analytics.ts";
-import { classCoverages, COMPARISON_CLASSES_SHOWN } from "#lib/utils/recap-chart.ts";
 import { toClassTableRow } from "#lib/utils/academic.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import { RecapChoice } from "#lib/utils/recap-period.ts";
@@ -44,7 +43,6 @@ export class ClassAnalyticsState {
   readonly gradeOptions = $derived([...new Set(this.rows.map((row) => row.grade))].sort());
   readonly unitOptions = $derived([...new Set(this.rows.map((row) => row.unit).filter((unit): unit is string => unit !== null))].sort());
   readonly totals = $derived(analyticsTotals(this.view.filtered));
-  readonly chart = $derived(classCoverages(this.view.filtered, COMPARISON_CLASSES_SHOWN));
   readonly day = $derived(this.period.choice === RecapChoice.DAY);
 
   async load() {

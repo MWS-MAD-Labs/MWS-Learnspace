@@ -13,10 +13,12 @@
 <style lang="scss">
   .tabs {
     display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
     max-width: 100%;
     gap: var(--space-6);
     border-bottom: 1px solid var(--color-border-subtle);
-    overflow-x: auto;
+    overflow-x: visible;
   }
 
   .tab {
@@ -51,6 +53,18 @@
         height: 2px;
         background: var(--color-primary);
         content: "";
+      }
+    }
+  }
+
+  @include mobile {
+    .tabs {
+      gap: var(--space-4);
+      overflow-x: auto;
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
       }
     }
   }

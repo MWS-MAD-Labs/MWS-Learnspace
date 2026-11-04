@@ -129,6 +129,16 @@ describe("GET /api/attendance/overview", () => {
     }
   });
 
+  it("returns a school summary for each school day", async () => {
+    const data = (await overview(range(), await signIn(reader, READ))).body.data!;
+    const latest = data.daily.find((day) => day.date === lastSchoolDay())!;
+
+    expect(data.daily.map((day) => day.date)).toEqual(schoolDaysBetween(addDays(lastSchoolDay(), -6), lastSchoolDay()));
+    expect(latest.totals).toMatchObject({ [AttendanceStatus.PRESENT]: 1, [AttendanceStatus.SICK]: 1, [NOT_RECORDED]: 2 });
+    expect(latest.attendance_rate).toBe(50);
+  });
+
+
   it("is open to a manager, who also has read", async () => {
     const res = await overview(range(), await signIn(manager, [...READ, Permission.ATTENDANCE_MANAGE]));
     expect(res.status).toBe(200);

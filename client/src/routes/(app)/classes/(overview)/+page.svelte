@@ -2,9 +2,9 @@
   import { onMount } from "svelte";
   import ClassTable from "#lib/components/classes/ClassTable.svelte";
   import StudentTable from "#lib/components/classes/StudentTable.svelte";
-  import { Button, EmptyState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { ALL_CLASS_COLUMNS, LoadStatus, MY_CLASS_COLUMNS, SUPPORTED_STUDENT_COLUMNS } from "#lib/constants/academic.ts";
-  import { ButtonLabel, ClassText } from "#lib/constants/copy.ts";
+  import { ClassText } from "#lib/constants/copy.ts";
   import { ClassesPageState } from "#lib/stores/classes-page.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { canSeeAllClasses } from "#lib/utils/academic.ts";
@@ -66,11 +66,7 @@
     </section>
   {/if}
 {:else if classes.status === LoadStatus.UNAVAILABLE || classes.status === LoadStatus.FORBIDDEN || classes.status === LoadStatus.NOT_FOUND}
-  <EmptyState title={ClassText.FAILED_TITLE} message={ClassText.FAILED_MESSAGE}>
-    {#snippet action()}
-      <Button label={ButtonLabel.TRY_AGAIN} onclick={() => classes.load()} />
-    {/snippet}
-  </EmptyState>
+  <ErrorState title={ClassText.FAILED_TITLE} onretry={() => classes.load()} />
 {:else}
   <InlineLoader label={ClassText.LOADING} />
 {/if}

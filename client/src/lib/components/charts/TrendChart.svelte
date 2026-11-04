@@ -5,7 +5,12 @@
   import ChartTooltip from "./ChartTooltip.svelte";
 
   // One line: the share of recorded students who came, per school day.
-  let { points }: { points: readonly DailyRate[] } = $props();
+  let {
+    points,
+    title = ChartText.TREND_TITLE,
+    rateLabel = ChartText.RATE,
+    recordedLabel = ChartText.RECORDED,
+  }: { points: readonly DailyRate[]; title?: string; rateLabel?: string; recordedLabel?: string } = $props();
 
   const HEIGHT = 200;
   const LEFT = 36;
@@ -50,7 +55,7 @@
 </script>
 
 <div class="chart" bind:this={box} bind:clientWidth={width}>
-  <svg {width} height={HEIGHT} role="img" aria-label={trendSummary(points)}>
+  <svg {width} height={HEIGHT} role="img" aria-label={trendSummary(points, title)}>
     {#each TICKS as tick (tick)}
       <line class="grid" x1={LEFT} x2={LEFT + plotWidth} y1={y(tick)} y2={y(tick)} />
       <text class="axis" x={LEFT - 6} y={y(tick)} text-anchor="end" dominant-baseline="middle">{tick}%</text>
@@ -94,8 +99,8 @@
       {width}
       title={active.date}
       lines={[
-        { label: ChartText.RATE, value: active.rate === null ? "-" : `${active.rate}%` },
-        { label: ChartText.RECORDED, value: String(active.recorded) },
+        { label: rateLabel, value: active.rate === null ? "-" : `${active.rate}%` },
+        { label: recordedLabel, value: String(active.recorded) },
       ]}
     />
   {/if}

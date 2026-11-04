@@ -1,7 +1,7 @@
 <script lang="ts" generics="T">
   import { ArrowDown, ArrowUp, ChevronsUpDown } from "@lucide/svelte";
   import type { Snippet } from "svelte";
-  import { SortDirection, type TableColumn } from "#lib/constants/ui.ts";
+  import { SortDirection, TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
   import type { SortState } from "#lib/utils/table.ts";
 
   type Props = {
@@ -31,7 +31,7 @@
     <thead>
       <tr>
         {#each columns as column (column.key)}
-          <th scope="col" aria-sort={ariaSort(column)}>
+          <th scope="col" aria-sort={ariaSort(column)} aria-label={column.accessibleLabel} class:align-center={column.align === TableAlignment.CENTER} class:align-right={column.align === TableAlignment.RIGHT}>
             {#if header}
               {@render header(column)}
             {:else if column.sortable && onsort}
@@ -48,7 +48,12 @@
                 </span>
               </button>
             {:else}
-              {column.label}
+              {#if column.sublabel}
+                <span>{column.label}</span>
+                <span class="sublabel">{column.sublabel}</span>
+              {:else}
+                {column.label}
+              {/if}
             {/if}
           </th>
         {/each}
@@ -58,7 +63,7 @@
       {#each rows as row, index (rowKey(row))}
         <tr class={rowClass?.(row)}>
           {#each columns as column (column.key)}
-            <td data-label={column.label}>{@render cell(row, column, index)}</td>
+            <td data-label={column.label} class:align-center={column.align === TableAlignment.CENTER} class:align-right={column.align === TableAlignment.RIGHT}>{@render cell(row, column, index)}</td>
           {/each}
         </tr>
       {/each}
@@ -119,9 +124,23 @@
     display: inline-flex;
   }
 
+  .sublabel {
+    display: block;
+    color: var(--color-text);
+    font-size: var(--text-xs);
+  }
+
   td {
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .align-center {
+    text-align: center;
+  }
+
+  .align-right {
+    text-align: right;
   }
 
   tbody tr {

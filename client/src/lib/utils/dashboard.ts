@@ -1,7 +1,9 @@
+import { AttendanceStatus } from "#lib/constants/attendance.ts";
 import { ClassText, DashboardColumnLabel, DashboardText } from "#lib/constants/copy.ts";
 import type { TableColumn } from "#lib/constants/ui.ts";
 import type { SupportedStudent, TeachingAssignment } from "#lib/validation/academic.ts";
 import type { AttendanceDay, AttendanceOverview } from "#lib/validation/attendance.ts";
+import type { DailyRate } from "./recap-chart.ts";
 import { groupAssignmentsByClass } from "./academic.ts";
 import { isOpenRow } from "./attendance.ts";
 import { isWeekday } from "./school-date.ts";
@@ -89,6 +91,7 @@ export type SchoolSummary = {
 };
 
 export const INCOMPLETE_CLASSES_SHOWN = 8;
+export const DASHBOARD_TREND_SCHOOL_DAYS = 10;
 
 const ONE_DECIMAL = 10;
 const PERCENT = 100;
@@ -114,6 +117,16 @@ export function summarizeOverview(overview: AttendanceOverview, limit = INCOMPLE
     hidden: Math.max(0, incomplete.length - limit),
   };
 }
+
+export function overviewCoverageTrend(overview: AttendanceOverview): DailyRate[] {
+  return overview.daily.map((day) => {
+    const recorded = Object.values(AttendanceStatus).reduce((sum, status) => sum + day.totals[status], 0);
+    const expected = recorded + day.totals.NOT_RECORDED;
+    const rate = expected === 0 ? null : Math.round((recorded / expected) * PERCENT * ONE_DECIMAL) / ONE_DECIMAL;
+    return { date: day.date, rate, recorded };
+  });
+}
+
 
 // Why today is not a school day, or null when it is.
 export function noSchoolReason(today: string, holidayName: (date: string) => string | null): string | null {

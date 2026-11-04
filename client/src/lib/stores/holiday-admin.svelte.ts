@@ -4,12 +4,14 @@ import { LoadStatus } from "#lib/constants/academic.ts";
 import { HolidayText, ToastMessage } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import {
+  commonHolidays,
   emptyHolidayForm,
   hasHolidayErrors,
   holidayErrors,
   sortHolidays,
   toHolidayBody,
   toHolidayForm,
+  type CommonHoliday,
   type HolidayForm,
 } from "#lib/utils/holiday.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
@@ -27,6 +29,10 @@ export class HolidayAdminState {
   // A field shows its problem only after it was touched, so an empty form does not open full of errors.
   touched = $state({ name: false, dates: false });
   saving = $state(false);
+  commonOpen = $state(false);
+  commonSaving = $state(false);
+  commonSelected = $state<string[]>([]);
+  commonRefusal = $state<string | null>(null);
   // What the server refused, such as an overlap, shown in the form.
   refusal = $state<string | null>(null);
 
@@ -37,6 +43,8 @@ export class HolidayAdminState {
     dates: this.touched.dates ? this.errors.dates : undefined,
   });
   readonly maxName = LIMITS.HOLIDAY_NAME_MAX;
+  readonly commonItems = $derived(this.year ? commonHolidays(this.year, this.items) : []);
+  readonly commonCanSave = $derived(this.commonSelected.length > 0 && !this.commonSaving);
 
   async load() {
     this.status = LoadStatus.LOADING;
@@ -70,6 +78,67 @@ export class HolidayAdminState {
 
   openEdit(holiday: Holiday) {
     this.#open(toHolidayForm(holiday));
+  }
+
+  openCommon() {
+    this.commonOpen = true;
+    this.commonSelected = this.commonItems.map((item) => item.id);
+    this.commonRefusal = null;
+  }
+
+  closeCommon() {
+    if (this.commonSaving) return;
+    this.commonOpen = false;
+    this.commonSelected = [];
+    this.commonRefusal = null;
+  }
+
+  toggleCommon(id: string, checked: boolean) {
+    this.commonSelected = checked
+      ? [...new Set([...this.commonSelected, id])]
+      : this.commonSelected.filter((item) => item !== id);
+    this.commonRefusal = null;
+  }
+
+  isCommonSelected(id: string) {
+    return this.commonSelected.includes(id);
+  }
+
+  async saveCommon() {
+    if (!this.commonCanSave) return;
+    const selected = this.commonItems.filter((item) => this.commonSelected.includes(item.id));
+    this.commonSaving = true;
+    this.commonRefusal = null;
+    let items = this.items;
+    const failed: CommonHoliday[] = [];
+
+    for (const holiday of selected) {
+      const result = await createHoliday({ name: holiday.name, start_date: holiday.date, end_date: holiday.date });
+      if (result.status === LoadStatus.OK) {
+        items = [...items, result.data];
+        continue;
+      }
+      if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) {
+        failed.push(holiday);
+        this.commonRefusal ??= `${holiday.name}: ${result.message}`;
+        continue;
+      }
+      if (result.status === LoadStatus.FORBIDDEN) {
+        this.status = LoadStatus.FORBIDDEN;
+        this.commonOpen = false;
+        break;
+      }
+      if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
+      failed.push(holiday);
+    }
+
+    this.#setItems(items);
+    this.commonSaving = false;
+    this.commonSelected = failed.map((item) => item.id);
+    if (failed.length === 0) {
+      this.commonOpen = false;
+      toast.success(HolidayText.COMMON_ADDED);
+    }
   }
 
   #open(form: HolidayForm) {

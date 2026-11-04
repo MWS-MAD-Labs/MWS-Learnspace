@@ -59,6 +59,10 @@ describe("/holidays", () => {
 
       await screen.findByRole("table");
 
+      expect(screen.queryByText("Days with no school. Attendance is closed on them and they are left out of every recap.")).toBeNull();
+      expect(screen.getByRole("columnheader", { name: "School Days" })).toHaveClass("align-center");
+      expect(bodyRows()[0]!.children[3]).toHaveClass("align-center");
+
       expect(bodyRows().map((row) => cells(row).slice(0, 4))).toEqual([
         ["Idul Fitri", "2026-11-02", "2026-11-04", "3"],
         ["Natal", "2026-12-24", "2026-12-25", "2"],
@@ -105,6 +109,46 @@ describe("/holidays", () => {
       await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
 
       expect(await screen.findByRole("table")).toBeInTheDocument();
+    });
+
+    it("previews fixed common holidays and adds the selected dates", async () => {
+      const common = [
+        holidayItem({ id: "0c7e0000-0000-4000-8000-000000000011", name: "Independence Day", start_date: "2026-08-17", end_date: "2026-08-17" }),
+        holidayItem({ id: "0c7e0000-0000-4000-8000-000000000012", name: "Christmas Day", start_date: "2026-12-25", end_date: "2026-12-25" }),
+        holidayItem({ id: "0c7e0000-0000-4000-8000-000000000013", name: "New Year's Day", start_date: "2027-01-01", end_date: "2027-01-01" }),
+        holidayItem({ id: "0c7e0000-0000-4000-8000-000000000014", name: "Pancasila Day", start_date: "2027-06-01", end_date: "2027-06-01" }),
+      ];
+      const fetch = mockApi({ ...YEARS, [LIST]: [ok([]), ...common.map((holiday) => ({ status: 201, body: { data: holiday } }))] });
+      renderAs();
+      await screen.findByText(HolidayText.EMPTY);
+
+      await userEvent.click(screen.getByRole("button", { name: HolidayText.ADD_COMMON }));
+
+      expect(screen.getByRole("dialog", { name: HolidayText.COMMON_TITLE })).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: "Independence Day, Monday, 17 August 2026" })).toBeChecked();
+      expect(screen.queryByText("Labour Day")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: HolidayText.COMMON_CONFIRM }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(4));
+      expect(calls(fetch, "POST").map(([, init]) => JSON.parse(String((init as RequestInit).body)))).toEqual(common.map((holiday) => ({
+        name: holiday.name,
+        start_date: holiday.start_date,
+        end_date: holiday.end_date,
+      })));
+      await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: HolidayText.COMMON_TITLE })).toBeNull());
+      expect(bodyRows().map((row) => cells(row)[0])).toEqual(["Independence Day", "Christmas Day", "New Year's Day", "Pancasila Day"]);
+      expect(toast.items.map((item) => item.message)).toContain(HolidayText.COMMON_ADDED);
+    });
+
+    it("does not offer a common date already covered by a holiday", async () => {
+      mockApi({ ...YEARS, [LIST]: [ok([natal])] });
+      renderAs();
+      await screen.findByRole("table");
+
+      await userEvent.click(screen.getByRole("button", { name: HolidayText.ADD_COMMON }));
+
+      expect(screen.queryByText("Christmas Day")).toBeNull();
+      expect(screen.getByText("Independence Day")).toBeInTheDocument();
     });
   });
 

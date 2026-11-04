@@ -1,13 +1,14 @@
 import { ATTENDANCE_STATUS_ABBREVIATION, ATTENDANCE_STATUS_LABEL, AttendanceStatus } from "#lib/constants/attendance.ts";
 import { ClassText, RecapText } from "#lib/constants/copy.ts";
-import type { TableColumn } from "#lib/constants/ui.ts";
+import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import type { AttendanceRecap } from "#lib/validation/attendance.ts";
-import { shortDayLabel } from "./school-date.ts";
+import { addDays, longDateLabel, shortDateLabel, weekdayName, weekRange } from "./school-date.ts";
 
 export enum RecapColumn {
   NUMBER = "number",
   NIS = "nis",
   STUDENT = "student",
+  STATUS = "status",
   NOT_RECORDED = "not-recorded",
   RATE = "rate",
 }
@@ -18,6 +19,12 @@ export enum RecapColumnPrefix {
   TOTAL = "total:",
 }
 
+export enum RecapDisplay {
+  DAY = "day",
+  WEEK = "week",
+  TOTALS = "totals",
+}
+
 const fixed = (key: RecapColumn, label: string): TableColumn => ({ key, label });
 const leading = [fixed(RecapColumn.NUMBER, "No."), fixed(RecapColumn.NIS, "NIS"), fixed(RecapColumn.STUDENT, "Student")];
 const statusColumns = Object.values(AttendanceStatus).map((status) => ({
@@ -25,10 +32,26 @@ const statusColumns = Object.values(AttendanceStatus).map((status) => ({
   label: ATTENDANCE_STATUS_LABEL[status],
 }));
 
-// One column per school day, then the totals. For a week or a month.
-export const recapMatrixColumns = (schoolDays: readonly string[]): TableColumn[] => [
+export const recapDayColumns = (): TableColumn[] => [
   ...leading,
-  ...schoolDays.map((day) => ({ key: `${RecapColumnPrefix.DAY}${day}`, label: shortDayLabel(day) })),
+  fixed(RecapColumn.STATUS, RecapText.STATUS),
+];
+
+export const recapWeekDays = (anchor: string): string[] => {
+  const monday = weekRange(anchor).from;
+  return Array.from({ length: 5 }, (_, index) => addDays(monday, index));
+};
+
+// Five stable weekday slots, then totals. Missing server days remain visible as unavailable slots.
+export const recapWeekColumns = (weekDays: readonly string[]): TableColumn[] => [
+  ...leading,
+  ...weekDays.map((day) => ({
+    key: `${RecapColumnPrefix.DAY}${day}`,
+    label: weekdayName(day).slice(0, 3),
+    sublabel: shortDateLabel(day),
+    accessibleLabel: longDateLabel(day),
+    align: TableAlignment.CENTER,
+  })),
   ...statusColumns,
   fixed(RecapColumn.RATE, RecapText.RATE),
 ];
@@ -53,6 +76,10 @@ export function recapCell(student: RecapStudent, column: TableColumn, schoolDays
       return student.student.nis ?? ClassText.EMPTY_VALUE;
     case RecapColumn.STUDENT:
       return student.student.full_name;
+    case RecapColumn.STATUS: {
+      const status = student.days[0];
+      return status ? ATTENDANCE_STATUS_LABEL[status] : ClassText.EMPTY_VALUE;
+    }
     case RecapColumn.NOT_RECORDED:
       return String(student.totals.NOT_RECORDED);
     case RecapColumn.RATE:

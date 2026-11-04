@@ -98,12 +98,6 @@ export enum ClassText {
   NO_CLASS = "No class",
 }
 
-export enum ClassesTabLabel {
-  CLASSES = "Classes",
-  ANALYTICS = "Analytics",
-  NAVIGATION = "Class overview sections",
-}
-
 export enum ClassAnalyticsText {
   LOADING = "Loading class analytics...",
   FAILED_TITLE = "Could not load class analytics",
@@ -210,6 +204,7 @@ export enum AttendanceText {
   NO_HISTORY = "No history yet.",
   HISTORY_LOADING = "Loading history...",
   HISTORY_FAILED = "Could not load the history.",
+  HISTORY_FAILED_MESSAGE = "Close this dialog and try again.",
   CLOSE = "Close",
 }
 
@@ -272,6 +267,10 @@ export enum RecapText {
   EXPORT_RATE = "Attendance Rate (%)",
   NOT_RECORDED = "Not Recorded",
   SCHOOL_DAYS = "school days",
+  STATUS = "Status",
+  FUTURE_DATE = "Future date",
+  OUTSIDE_YEAR = "Outside academic year",
+  HOLIDAY = "School holiday",
 }
 
 export enum AttendanceStatusText {
@@ -401,15 +400,18 @@ export enum ChartText {
   LEGEND = "Status",
   CLASSES_HIDDEN = "more classes are not shown.",
   FAILED = "Could not load the comparison.",
-  COMPARISON_HINT = "Classes with the least completed attendance first.",
 }
 
 export enum HolidayText {
   TITLE = "School Holidays",
-  SUBTITLE = "Days with no school. Attendance is closed on them and they are left out of every recap.",
   LOADING = "Loading holidays...",
   CAPTION = "School holidays",
   ADD = "Add Holiday",
+  ADD_COMMON = "Add Common Holidays",
+  COMMON_TITLE = "Add Common Holidays",
+  COMMON_CONFIRM = "Add Selected",
+  COMMON_EMPTY = "All common holidays in this academic year are already covered.",
+  COMMON_ADDED = "Common holidays added.",
   EDIT = "Edit",
   DELETE = "Delete",
   ROW_ACTIONS = "Holiday Actions",
@@ -434,6 +436,14 @@ export enum HolidayText {
   DELETED = "Holiday deleted.",
   FAILED_TITLE = "Could not load holidays",
   FAILED_MESSAGE = "Please try again in a moment.",
+}
+
+export enum CommonHolidayName {
+  NEW_YEAR = "New Year's Day",
+  LABOUR_DAY = "Labour Day",
+  PANCASILA_DAY = "Pancasila Day",
+  INDEPENDENCE_DAY = "Independence Day",
+  CHRISTMAS_DAY = "Christmas Day",
 }
 
 export enum HolidayColumnLabel {
@@ -468,6 +478,10 @@ export enum DashboardText {
   EVERY_CLASS_DONE = "Every class has submitted.",
   MORE = "more classes are not shown.",
   VIEW_ALL = "View All Classes",
+  TREND_TITLE = "School Recording Trend",
+  TREND_FAILED = "Could not load the school trend.",
+  COVERAGE = "Recording coverage",
+  RECORDED = "Attendance records",
 }
 
 export enum DashboardColumnLabel {

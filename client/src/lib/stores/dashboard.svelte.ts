@@ -3,7 +3,9 @@ import { fetchAttendanceDay, fetchAttendanceOverview } from "#lib/api/attendance
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { DashboardText } from "#lib/constants/copy.ts";
 import { attendanceDateProblem } from "#lib/utils/attendance.ts";
-import { dashboardClasses, summarizeDay, summarizeOverview, type ClassToday, type SchoolSummary } from "#lib/utils/dashboard.ts";
+import { DASHBOARD_TREND_SCHOOL_DAYS, dashboardClasses, overviewCoverageTrend, summarizeDay, type ClassToday } from "#lib/utils/dashboard.ts";
+import type { DailyRate } from "#lib/utils/recap-chart.ts";
+import { shiftSchoolDay } from "#lib/utils/school-date.ts";
 import { defaultAttendanceDate, schoolToday } from "./attendance-day.svelte.ts";
 import { holidays } from "./holidays.svelte.ts";
 
@@ -15,15 +17,14 @@ export class DashboardState {
   date = $state("");
   classes = $state<ClassToday[]>([]);
   classesFailed = $state(false);
-  school = $state<SchoolSummary | null>(null);
-  schoolFailed = $state(false);
-  readonly canSeeSchool: boolean;
+  trend = $state<DailyRate[]>([]);
+  trendFailed = $state(false);
+  readonly canSeeTrend: boolean;
+  readonly hasContent = $derived(this.classes.length > 0 || this.classesFailed);
 
-  constructor(canSeeSchool: boolean) {
-    this.canSeeSchool = canSeeSchool;
+  constructor(canSeeTrend = false) {
+    this.canSeeTrend = canSeeTrend;
   }
-
-  readonly hasContent = $derived(this.classes.length > 0 || this.classesFailed || this.school !== null || this.schoolFailed);
 
   async load() {
     this.status = LoadStatus.LOADING;
@@ -48,17 +49,21 @@ export class DashboardState {
 
     this.classesFailed = assignments.status !== LoadStatus.OK || supported.status !== LoadStatus.OK;
     const mine = dashboardClasses(assignments.status === LoadStatus.OK ? assignments.data : [], supported.status === LoadStatus.OK ? supported.data : []);
-    const [days, overview] = await Promise.all([
-      Promise.all(mine.map((klass) => fetchAttendanceDay(klass.id, this.date))),
-      this.canSeeSchool ? fetchAttendanceOverview(this.date, this.date) : null,
-    ]);
+    const days = await Promise.all(mine.map((klass) => fetchAttendanceDay(klass.id, this.date)));
     this.classes = mine.map((klass, index) => {
       const day = days[index]!;
       return { ...klass, summary: day.status === LoadStatus.OK ? summarizeDay(day.data) : null };
     });
-    this.school = overview?.status === LoadStatus.OK ? summarizeOverview(overview.data) : null;
-    this.schoolFailed = overview !== null && overview.status !== LoadStatus.OK;
     this.status = LoadStatus.OK;
+    if (this.canSeeTrend) void this.#loadTrend(year.start_date);
+  }
+
+  async #loadTrend(yearStart: string) {
+    let trendFrom = this.date;
+    for (let count = 1; count < DASHBOARD_TREND_SCHOOL_DAYS; count += 1) trendFrom = shiftSchoolDay(trendFrom, -1, holidays.isHoliday);
+    const result = await fetchAttendanceOverview(trendFrom < yearStart ? yearStart : trendFrom, this.date);
+    this.trend = result.status === LoadStatus.OK ? overviewCoverageTrend(result.data).slice(-DASHBOARD_TREND_SCHOOL_DAYS) : [];
+    this.trendFailed = result.status !== LoadStatus.OK;
   }
 
   reload() {

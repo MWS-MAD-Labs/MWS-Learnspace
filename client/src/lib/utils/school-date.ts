@@ -88,6 +88,12 @@ const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const
 // "Mon 26", for a column header.
 export const shortDayLabel = (isoDate: string) => `${WEEKDAY_SHORT[parse(isoDate).getUTCDay()]} ${Number(isoDate.slice(8, 10))}`;
 
+export const shortDateLabel = (isoDate: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(parse(isoDate));
+
+export const longDateLabel = (isoDate: string) =>
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeZone: "UTC" }).format(parse(isoDate));
+
 // "30 Oct 2026, 08:12" in the school's time zone, for a moment taken from the server.
 export const formatSchoolDateTime = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));

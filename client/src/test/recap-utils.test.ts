@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { AttendanceStatus } from "#lib/constants/attendance.ts";
 import { ClassText, RecapText } from "#lib/constants/copy.ts";
-import { RecapColumn, recapCell, recapMatrixColumns, recapTotalsColumns } from "#lib/utils/recap.ts";
+import { RecapColumn, recapCell, recapDayColumns, recapTotalsColumns, recapWeekColumns } from "#lib/utils/recap.ts";
 import { WEEK_DAYS, recapStudent } from "./attendance-fixtures.ts";
 
 const labels = (columns: { label: string }[]) => columns.map((column) => column.label);
 
 describe("recap columns", () => {
-  it("has a column per school day and then the totals, for a week or a month", () => {
-    expect(labels(recapMatrixColumns(WEEK_DAYS))).toEqual([
-      "No.", "NIS", "Student", "Mon 26", "Tue 27", "Wed 28", "Thu 29", "Fri 30",
+  it("has a status column for a day", () => {
+    expect(labels(recapDayColumns())).toEqual(["No.", "NIS", "Student", RecapText.STATUS]);
+  });
+
+  it("has five stable weekday columns and then the totals for a week", () => {
+    expect(labels(recapWeekColumns(WEEK_DAYS))).toEqual([
+      "No.", "NIS", "Student", "Mon", "Tue", "Wed", "Thu", "Fri",
       "Present", "Late", "Sick", "Excused", "Unexcused", RecapText.RATE,
     ]);
+    expect(recapWeekColumns(WEEK_DAYS).slice(3, 8).map((column) => column.sublabel)).toEqual(["26 Oct", "27 Oct", "28 Oct", "29 Oct", "30 Oct"]);
   });
 
   it("has only totals for a semester or a range of your own", () => {
@@ -23,7 +28,7 @@ describe("recap columns", () => {
 
 describe("recapCell", () => {
   const student = recapStudent();
-  const columns = recapMatrixColumns(WEEK_DAYS);
+  const columns = recapWeekColumns(WEEK_DAYS);
   const cell = (label: string, index = 0, row = student) => recapCell(row, columns.find((column) => column.label === label)!, WEEK_DAYS, index);
 
   it("writes one plain value per cell", () => {
@@ -32,7 +37,11 @@ describe("recapCell", () => {
   });
 
   it("shows the status of each day as a letter, and a dash when not recorded", () => {
-    expect(WEEK_DAYS.map((day) => recapCell(student, columns.find((column) => column.label === `${["Mon", "Tue", "Wed", "Thu", "Fri"][WEEK_DAYS.indexOf(day)]} ${Number(day.slice(8))}`)!, WEEK_DAYS, 0))).toEqual(["P", "L", "-", "S", "P"]);
+    expect(WEEK_DAYS.map((day) => recapCell(student, columns.find((column) => column.key.endsWith(day))!, WEEK_DAYS, 0))).toEqual(["P", "L", "-", "S", "P"]);
+  });
+
+  it("writes the full status for a day", () => {
+    expect(recapCell(student, recapDayColumns().at(-1)!, WEEK_DAYS, 0)).toBe("Present");
   });
 
   it("shows the totals and the rate", () => {

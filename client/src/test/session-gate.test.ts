@@ -61,6 +61,7 @@ describe("SessionGate", () => {
     mockFetch(503);
     renderGate();
 
+    expect(await screen.findByRole("alert")).toHaveTextContent(AuthText.UNAVAILABLE_MESSAGE);
     await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
     mockFetch(200, { data: validMe() });
     await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));

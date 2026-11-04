@@ -108,6 +108,9 @@ export const attendanceOverviewSchema = z.object({
     totals: totalsSchema,
     attendance_rate: z.number().min(0).max(100).nullable(),
   }),
+  daily: z
+    .array(z.object({ date: z.string(), totals: totalsSchema, attendance_rate: z.number().min(0).max(100).nullable() }))
+    .max(LIMITS.RECAP_RESPONSE_DAYS_MAX),
 });
 
 const auditValuesSchema = z.object({

@@ -2,7 +2,7 @@
   import { EmptyState, Table } from "#lib/components/ui/index.ts";
   import { RecapText } from "#lib/constants/copy.ts";
   import type { AttendanceRecapState } from "#lib/stores/attendance-recap.svelte.ts";
-  import { recapCell } from "#lib/utils/recap.ts";
+  import { RecapColumnPrefix, RecapDisplay, columnPart, recapCell } from "#lib/utils/recap.ts";
 
   let { recap }: { recap: AttendanceRecapState } = $props();
 
@@ -13,7 +13,7 @@
   {#if data.students.length === 0}
     <EmptyState title={RecapText.NO_STUDENTS} />
   {:else}
-    {#if recap.matrix}
+    {#if recap.display === RecapDisplay.WEEK}
       <p class="legend">{RecapText.LEGEND}</p>
     {/if}
     <Table
@@ -21,10 +21,16 @@
       rows={data.students}
       rowKey={(row) => row.student.id}
       caption={RecapText.PERIOD_LABEL}
-      stackOnMobile={!recap.matrix}
+      stackOnMobile={recap.display !== RecapDisplay.WEEK}
     >
       {#snippet cell(row, column, index)}
-        {recapCell(row, column, data.school_days, index)}
+        {@const day = columnPart(column.key, RecapColumnPrefix.DAY)}
+        {@const reason = day ? recap.unavailableReason(day) : null}
+        {#if reason}
+          <span title={reason} aria-label={reason}>{recapCell(row, column, data.school_days, index)}</span>
+        {:else}
+          {recapCell(row, column, data.school_days, index)}
+        {/if}
       {/snippet}
     </Table>
   {/if}

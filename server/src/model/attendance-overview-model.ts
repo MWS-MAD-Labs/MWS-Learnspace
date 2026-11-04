@@ -14,4 +14,5 @@ export type AttendanceOverviewResponse = {
   school_days: number;
   classes: AttendanceOverviewClass[];
   summary: { student_count: number; totals: AttendanceTotals; attendance_rate: number | null };
+  daily: { date: string; totals: AttendanceTotals; attendance_rate: number | null }[];
 };

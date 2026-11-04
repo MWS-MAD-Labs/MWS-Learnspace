@@ -1,9 +1,8 @@
 <script lang="ts">
-  import RateBars from "#lib/components/charts/RateBars.svelte";
   import RecapPeriodBar from "#lib/components/recap/RecapPeriodBar.svelte";
   import { Button, EmptyState, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
   import { ClassFilterValue } from "#lib/constants/academic.ts";
-  import { ClassAnalyticsText, ClassTableText, ChartText, RecapText } from "#lib/constants/copy.ts";
+  import { ClassAnalyticsText, ClassTableText, RecapText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassAnalyticsState } from "#lib/stores/class-analytics.svelte.ts";
@@ -60,21 +59,6 @@
       </dl>
     </section>
 
-    <section class="chart" aria-labelledby="analytics-chart">
-      <div class="heading">
-        <h2 id="analytics-chart">{ChartText.COMPARISON_TITLE}</h2>
-        <p>{ChartText.COMPARISON_HINT}</p>
-      </div>
-      {#if analytics.chart.rows.length > 0}
-        <RateBars rows={analytics.chart.rows} />
-      {:else}
-        <p class="note">{ChartText.NO_DATA}</p>
-      {/if}
-      {#if analytics.chart.hidden > 0}
-        <p class="note">{analytics.chart.hidden} {ChartText.CLASSES_HIDDEN}</p>
-      {/if}
-    </section>
-
     <div class="table">
       <Table
         columns={CLASS_ANALYTICS_COLUMNS}
@@ -107,7 +91,6 @@
 <style lang="scss">
   .analytics,
   .summary,
-  .chart,
   .table {
     display: flex;
     flex-direction: column;
@@ -125,8 +108,7 @@
     }
   }
 
-  .summary,
-  .chart {
+  .summary {
     padding: var(--space-4);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
@@ -162,7 +144,6 @@
     }
   }
 
-  .heading p,
   .note {
     margin: 0;
     color: var(--color-text-muted);

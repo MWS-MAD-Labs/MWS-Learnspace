@@ -5,9 +5,9 @@
   import RecapPeriodBar from "#lib/components/recap/RecapPeriodBar.svelte";
   import RecapTable from "#lib/components/recap/RecapTable.svelte";
   import { Download } from "@lucide/svelte";
-  import { Button, EmptyState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ButtonLabel, ClassText, RecapText } from "#lib/constants/copy.ts";
+  import { ClassText, RecapText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { AttendanceRecapState } from "#lib/stores/attendance-recap.svelte.ts";
 
@@ -43,11 +43,7 @@
   {:else if recap.status === LoadStatus.NOT_FOUND}
     <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
   {:else if recap.status === LoadStatus.UNAVAILABLE}
-    <EmptyState title={ClassText.FAILED_TITLE} message={ClassText.FAILED_MESSAGE}>
-      {#snippet action()}
-        <Button label={ButtonLabel.TRY_AGAIN} onclick={() => recap.reload()} />
-      {/snippet}
-    </EmptyState>
+    <ErrorState onretry={() => recap.reload()} />
   {:else}
     <InlineLoader label={RecapText.LOADING} />
   {/if}

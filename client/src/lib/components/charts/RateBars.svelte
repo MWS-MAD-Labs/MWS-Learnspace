@@ -41,17 +41,19 @@
     white-space: nowrap;
   }
 
-  // The axis line is the left edge; the bar grows from it.
+  // A neutral full-width track keeps zero coverage visible without faking bar length.
   .track {
     display: block;
-    border-left: 1px solid var(--color-border);
     height: 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-sunken);
+    overflow: hidden;
   }
 
   .bar {
     display: block;
     height: 100%;
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    border-radius: var(--radius-sm);
     background: var(--color-primary);
   }
 

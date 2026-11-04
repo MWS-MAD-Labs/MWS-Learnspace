@@ -3,7 +3,7 @@ import { createRawSnippet } from "svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import Table from "#lib/components/ui/Table.svelte";
-import { SortDirection, type TableColumn } from "#lib/constants/ui.ts";
+import { SortDirection, TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 
 type Row = { id: string; name: string };
 
@@ -56,6 +56,19 @@ describe("Table", () => {
   it("labels every cell with its column for the mobile layout", () => {
     renderTable();
     expect(screen.getAllByRole("cell").map((cellNode) => cellNode.dataset.label)).toEqual(["No.", "Name", "No.", "Name"]);
+  });
+
+  it("aligns a column through reusable metadata", () => {
+    render(Table<Row>, {
+      columns: [{ ...columns[0]!, align: TableAlignment.CENTER }, columns[1]!],
+      rows,
+      rowKey: (row: Row) => row.id,
+      caption: "Students",
+      cell,
+    });
+
+    expect(screen.getAllByRole("columnheader")[0]).toHaveClass("align-center");
+    expect(screen.getAllByRole("cell")[0]).toHaveClass("align-center");
   });
 
   it("makes sortable columns buttons and marks the sorted one", async () => {

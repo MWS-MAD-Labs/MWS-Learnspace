@@ -1,10 +1,27 @@
-import { HolidayColumnLabel, HolidayText, RecapText } from "#lib/constants/copy.ts";
+import { CommonHolidayName, HolidayColumnLabel, HolidayText, RecapText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import type { TableColumn } from "#lib/constants/ui.ts";
+import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import type { Holiday, HolidayBody } from "#lib/validation/holiday.ts";
-import { addDays, isWeekday } from "./school-date.ts";
+import { addCalendarMonthsClamped, addDays, isWeekday, longDateLabel } from "./school-date.ts";
 
 export type HolidayForm = { id: string | null; name: string; start: string; end: string };
+export type CommonHoliday = { id: string; name: CommonHolidayName; date: string; dateLabel: string };
+
+enum CommonHolidayDate {
+  NEW_YEAR = "01-01",
+  LABOUR_DAY = "05-01",
+  PANCASILA_DAY = "06-01",
+  INDEPENDENCE_DAY = "08-17",
+  CHRISTMAS_DAY = "12-25",
+}
+
+const COMMON_HOLIDAYS: readonly { name: CommonHolidayName; monthDay: CommonHolidayDate }[] = [
+  { name: CommonHolidayName.NEW_YEAR, monthDay: CommonHolidayDate.NEW_YEAR },
+  { name: CommonHolidayName.LABOUR_DAY, monthDay: CommonHolidayDate.LABOUR_DAY },
+  { name: CommonHolidayName.PANCASILA_DAY, monthDay: CommonHolidayDate.PANCASILA_DAY },
+  { name: CommonHolidayName.INDEPENDENCE_DAY, monthDay: CommonHolidayDate.INDEPENDENCE_DAY },
+  { name: CommonHolidayName.CHRISTMAS_DAY, monthDay: CommonHolidayDate.CHRISTMAS_DAY },
+];
 
 export const emptyHolidayForm = (): HolidayForm => ({ id: null, name: "", start: "", end: "" });
 
@@ -42,6 +59,27 @@ export function holidayErrors(form: HolidayForm, year: { start_date: string; end
 export const sortHolidays = (items: readonly Holiday[]) =>
   [...items].sort((left, right) => left.start_date.localeCompare(right.start_date) || left.id.localeCompare(right.id));
 
+export function commonHolidays(
+  year: { start_date: string; end_date: string | null },
+  existing: readonly Pick<Holiday, "start_date" | "end_date">[],
+): CommonHoliday[] {
+  const end = year.end_date ?? addDays(addCalendarMonthsClamped(year.start_date, 12), -1);
+  const firstYear = Number(year.start_date.slice(0, 4));
+  const lastYear = Number(end.slice(0, 4));
+  const candidates: CommonHoliday[] = [];
+
+  for (let calendarYear = firstYear; calendarYear <= lastYear; calendarYear += 1) {
+    for (const holiday of COMMON_HOLIDAYS) {
+      const date = `${calendarYear}-${holiday.monthDay}`;
+      if (date < year.start_date || date > end || !isWeekday(date)) continue;
+      if (existing.some((item) => item.start_date <= date && date <= item.end_date)) continue;
+      candidates.push({ id: `${holiday.name}:${date}`, name: holiday.name, date, dateLabel: longDateLabel(date) });
+    }
+  }
+
+  return candidates.sort((left, right) => left.date.localeCompare(right.date));
+}
+
 export enum HolidayColumn {
   NAME = "name",
   FROM = "from",
@@ -54,7 +92,7 @@ export const HOLIDAY_COLUMNS: readonly TableColumn[] = [
   { key: HolidayColumn.NAME, label: HolidayColumnLabel.NAME },
   { key: HolidayColumn.FROM, label: HolidayColumnLabel.FROM },
   { key: HolidayColumn.TO, label: HolidayColumnLabel.TO },
-  { key: HolidayColumn.DAYS, label: HolidayColumnLabel.DAYS },
+  { key: HolidayColumn.DAYS, label: HolidayColumnLabel.DAYS, align: TableAlignment.CENTER },
   { key: HolidayColumn.ACTIONS, label: HolidayColumnLabel.ACTIONS },
 ];
 

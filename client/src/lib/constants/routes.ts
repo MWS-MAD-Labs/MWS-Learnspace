@@ -2,7 +2,6 @@ export enum Route {
   HOME = "/",
   AUTH_SSO = "/auth/sso",
   CLASSES = "/classes",
-  CLASSES_ANALYTICS = "/classes/analytics",
   AUDIT = "/audit",
   HOLIDAYS = "/holidays",
   OBSERVATIONS = "/observations",
