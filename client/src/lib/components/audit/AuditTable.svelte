@@ -3,6 +3,7 @@
   import { ActionsMenu, EmptyState, Pagination, Table } from "#lib/components/ui/index.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { AuditText, ClassText } from "#lib/constants/copy.ts";
+  import { EmptyStateVariant } from "#lib/constants/ui.ts";
   import { classAttendanceRoute } from "#lib/constants/routes.ts";
   import type { AuditLogState } from "#lib/stores/audit-log.svelte.ts";
   import { AUDIT_COLUMNS, AuditColumn, auditCell } from "#lib/utils/audit.ts";
@@ -18,7 +19,11 @@
 </script>
 
 {#if audit.slice && audit.slice.total === 0}
-  <EmptyState title={AuditText.NO_ENTRIES} />
+  <EmptyState title={AuditText.NO_ENTRIES} message={AuditText.NO_ENTRIES_MESSAGE} variant={EmptyStateVariant.FILTER}>
+    {#snippet action()}
+      {#if audit.changed}<button type="button" class="reset" onclick={() => audit.reset()}>{AuditText.RESET}</button>{/if}
+    {/snippet}
+  </EmptyState>
 {:else if audit.slice}
   <Table columns={AUDIT_COLUMNS} {rows} rowKey={(row) => row.key} caption={AuditText.CAPTION}>
     {#snippet cell({ item, key }, column)}
@@ -65,5 +70,11 @@
     &:focus-visible {
       @include focus-ring;
     }
+  }
+
+  .reset {
+    @include button-base;
+    @include button-outline;
+    padding: 0 var(--space-4);
   }
 </style>

@@ -38,18 +38,18 @@ describe("summaryKpis", () => {
   it("takes the rate of the server and works out coverage, students and what is missing", () => {
     const { summary } = attendanceOverview([], { summary: { student_count: 8, totals: overviewTotals({ PRESENT: 4, NOT_RECORDED: 4 }), attendance_rate: 100 } });
 
-    expect(summaryKpis(summary)).toEqual({ rate: 100, coverage: 50, students: 8, notRecorded: 4 });
+    expect(summaryKpis(summary, { classes: 2, students: 8, homeroom_teachers: 2, se_teachers: 1 })).toEqual({ rate: 100, coverage: 50, students: 8, notRecorded: 4, classes: 2, homeroomTeachers: 2, seTeachers: 1 });
   });
 
   it("has no coverage when nothing was expected, and keeps a missing rate", () => {
     const { summary } = attendanceOverview([], { summary: { student_count: 0, totals: overviewTotals({}), attendance_rate: null } });
 
-    expect(summaryKpis(summary)).toEqual({ rate: null, coverage: null, students: 0, notRecorded: 0 });
+    expect(summaryKpis(summary, { classes: 0, students: 0, homeroom_teachers: 0, se_teachers: 0 })).toEqual({ rate: null, coverage: null, students: 0, notRecorded: 0, classes: 0, homeroomTeachers: 0, seTeachers: 0 });
   });
 
   it("rounds coverage to one decimal", () => {
     const { summary } = attendanceOverview([], { summary: { student_count: 3, totals: overviewTotals({ PRESENT: 1, NOT_RECORDED: 2 }), attendance_rate: 100 } });
 
-    expect(summaryKpis(summary).coverage).toBe(33.3);
+    expect(summaryKpis(summary, { classes: 1, students: 3, homeroom_teachers: 1, se_teachers: 0 }).coverage).toBe(33.3);
   });
 });

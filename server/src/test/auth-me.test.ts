@@ -116,12 +116,14 @@ describe("GET /api/auth/me", () => {
     it("returns the user and stores it", async () => {
       const person = people.create("success");
       FakeCentral.grant(person.sub, { role: "TEACHER", permissions: [Permission.USE], version: 3 });
+      FakeCentral.employeeUnit(person.sub, "unit-primary", "Success Teacher");
 
       const res = await getMeAs(person);
 
       expect(res.status).toBe(200);
       expect(res.body.data).toMatchObject({
         email: person.email,
+        full_name: "Success Teacher",
         role: "TEACHER",
         permissions: [Permission.USE],
         status: UserStatus.ACTIVE,

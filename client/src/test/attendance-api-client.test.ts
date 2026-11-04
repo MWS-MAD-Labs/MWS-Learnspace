@@ -124,13 +124,13 @@ describe("attendance api", () => {
 
     it("builds the path and leaves out filters that are empty", () => {
       expect(AUDIT_PATH).toBe("/api/attendance/audit?from=2026-10-26&to=2026-10-30&page=1&size=10");
-      expect(attendanceAuditPath({ ...PARAMS, class_id: "", changed_by: undefined, kind: "CORRECTED" })).toBe(
+      expect(attendanceAuditPath({ ...PARAMS, class_id: "", search: undefined, kind: "CORRECTED" })).toBe(
         "/api/attendance/audit?from=2026-10-26&to=2026-10-30&page=1&size=10&kind=CORRECTED",
       );
     });
 
-    it("encodes a user filter", () => {
-      expect(attendanceAuditPath({ ...PARAMS, changed_by: "a&b=c d" })).toContain("changed_by=a%26b%3Dc+d");
+    it("encodes a search filter", () => {
+      expect(attendanceAuditPath({ ...PARAMS, search: "a&b=c d" })).toContain("search=a%26b%3Dc+d");
     });
 
     it("returns the log", async () => {

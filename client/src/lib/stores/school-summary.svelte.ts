@@ -16,6 +16,7 @@ export class SchoolSummaryState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   message = $state<string | null>(null);
   year = $state<AcademicYear | null>(null);
+  years = $state<AcademicYear[]>([]);
   classes = $state<SchoolClass[]>([]);
   data = $state<AttendanceOverview | null>(null);
   unit = $state<string>(ClassFilterValue.ALL);
@@ -23,6 +24,7 @@ export class SchoolSummaryState {
   truncated = $state(false);
   #request = 0;
   readonly period = new RecapPeriodState(() => this.#fetch(), RecapChoice.WEEK);
+  readonly yearOptions = $derived(this.years.map((year) => ({ value: year.id, label: year.name })));
 
   readonly unitOptions = $derived.by((): Option[] => {
     const units = new Map(this.classes.flatMap((klass) => (klass.unit ? [[klass.unit.id, klass.unit.name] as const] : [])));
@@ -35,7 +37,7 @@ export class SchoolSummaryState {
     return [...grades].map(([value, label]) => ({ value, label })).sort(byLabel);
   });
   readonly filtered = $derived(this.unit !== ClassFilterValue.ALL || this.grade !== ClassFilterValue.ALL);
-  readonly kpis = $derived(this.data ? summaryKpis(this.data.summary) : null);
+  readonly kpis = $derived(this.data ? summaryKpis(this.data.summary, this.data.scope) : null);
   readonly ratePoints = $derived(this.data ? dailyRatePoints(this.data.daily) : []);
   readonly compositionPoints = $derived(this.data ? dailyCompositionPoints(this.data.daily) : []);
   readonly hasRecords = $derived(this.ratePoints.some((point) => point.rate !== null));
@@ -52,12 +54,13 @@ export class SchoolSummaryState {
       this.status = classes.status;
       return;
     }
+    this.years = years.data;
     this.year = years.data.find((year) => year.is_active) ?? null;
     if (!this.year) {
       this.status = LoadStatus.INVALID;
       return;
     }
-    this.period.year = this.year;
+    this.period.setYear(this.year);
     this.classes = classes.data;
     await this.#fetch();
   }
@@ -98,6 +101,22 @@ export class SchoolSummaryState {
   setGrade(value: string) {
     this.grade = value;
     return this.#fetch();
+  }
+
+  async setYear(yearId: string) {
+    const year = this.years.find((item) => item.id === yearId);
+    if (!year) return;
+    this.year = year;
+    this.period.setYear(year);
+    const classes = await fetchClasses(year.id);
+    if (classes.status !== LoadStatus.OK) {
+      this.status = classes.status;
+      return;
+    }
+    this.classes = classes.data;
+    this.unit = ClassFilterValue.ALL;
+    this.grade = ClassFilterValue.ALL;
+    await this.#fetch();
   }
 
   resetFilters() {

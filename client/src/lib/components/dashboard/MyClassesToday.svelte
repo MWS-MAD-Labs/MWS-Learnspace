@@ -1,6 +1,7 @@
 <script lang="ts">
   import { EmptyState, Table } from "#lib/components/ui/index.ts";
   import { DashboardText } from "#lib/constants/copy.ts";
+  import { EmptyStateVariant } from "#lib/constants/ui.ts";
   import { classAttendanceRoute } from "#lib/constants/routes.ts";
   import { DASHBOARD_COLUMNS, DashboardColumn, dashboardCell, type ClassToday } from "#lib/utils/dashboard.ts";
 
@@ -35,7 +36,7 @@
       {/snippet}
     </Table>
   {:else if !failed}
-    <EmptyState title={DashboardText.NOTHING} />
+    <EmptyState title={DashboardText.NOTHING} message={DashboardText.NOTHING_MESSAGE} variant={EmptyStateVariant.SUCCESS} />
   {/if}
 </section>
 

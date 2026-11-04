@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { Avatar } from "#lib/components/ui/index.ts";
+  import { Avatar, RoleBadge } from "#lib/components/ui/index.ts";
   import { initials } from "#lib/utils/navigation.ts";
+  import { displayRole, roleTone } from "#lib/utils/user.ts";
 
-  let { email, role }: { email: string; role: string } = $props();
+  let { email, role, fullName = null }: { email: string; role: string; fullName?: string | null } = $props();
 </script>
 
 <div class="user-card">
-  <Avatar text={initials(email)} />
+  <Avatar text={initials(fullName ?? email)} />
   <div class="details">
-    <p class="email">{email}</p>
-    <p class="role">{role}</p>
+    <p class="email">{fullName ?? email}</p>
+    {#if fullName}<p class="secondary">{email}</p>{/if}
+    <RoleBadge label={displayRole(role)} tone={roleTone(role)} />
   </div>
 </div>
 
@@ -18,7 +20,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
+    min-height: 2.5rem;
+    padding: var(--space-1) var(--space-3);
   }
 
   .details {
@@ -33,8 +36,12 @@
     white-space: nowrap;
   }
 
-  .role {
+  .secondary {
+    overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
+
 </style>

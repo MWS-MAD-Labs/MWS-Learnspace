@@ -142,7 +142,7 @@ describe("observation audit log", () => {
       for (let n = 0; n < 3; n += 1) expect((await call("GET", `/api/observation-assignments/${zaraAssignment}`, cookie)).status).toBe(200);
       expect((await call("GET", `/api/students/${zara}/fedc-observations`, cookie)).status).toBe(200);
 
-      const views = ownItems(await audit(await signIn(auditor, AUDIT), `&action=VIEWED&changed_by=${reader.email}`));
+      const views = ownItems(await audit(await signIn(auditor, AUDIT), `&action=VIEWED&search=${reader.email}`));
       expect(views).toHaveLength(1);
       expect(views[0]).toMatchObject({ action: ObservationAction.VIEWED, changed_by: reader.email, student: { id: zara } });
     });
@@ -172,13 +172,24 @@ describe("observation audit log", () => {
   });
 
   describe("filters, paging and reach", () => {
-    it("filters by action and by who changed it", async () => {
+    it("filters by action and searches all related data", async () => {
       const cookie = await signIn(auditor, AUDIT);
       expect(ownItems(await audit(cookie, "&action=ASSIGNED")).every((item) => item.action === ObservationAction.ASSIGNED)).toBe(true);
-      const byTeacher = ownItems(await audit(cookie, `&changed_by=${teacher.email.toUpperCase()}`));
+      const byTeacher = ownItems(await audit(cookie, `&search=${teacher.email.toUpperCase()}`));
       expect(byTeacher.length).toBeGreaterThan(0);
-      expect(byTeacher.every((item) => item.changed_by === teacher.email)).toBe(true);
-      expect(ownItems(await audit(cookie, "&changed_by=nobody-at-all"))).toEqual([]);
+      expect(ownItems(await audit(cookie, "&search=Student+zara")).every((item) => item.student.id === zara)).toBe(true);
+      expect(ownItems(await audit(cookie, "&search=Class+b")).every((item) => item.student.id === bima)).toBe(true);
+      expect(ownItems(await audit(cookie, "&search=FEDC")).length).toBeGreaterThan(0);
+      expect(ownItems(await audit(cookie, "&search=completed")).every((item) => item.action === ObservationAction.COMPLETED)).toBe(true);
+      expect(ownItems(await audit(cookie, "&search=nobody-at-all"))).toEqual([]);
+    });
+
+    it("searches the actor's Central name", async () => {
+      await prismaClient.user.update({ where: { central_person_id: teacher.sub }, data: { full_name: "Support Teacher" } });
+      const items = ownItems(await audit(await signIn(auditor, AUDIT), "&search=Support+Teacher"));
+
+      expect(items.length).toBeGreaterThan(0);
+      expect(items.every((item) => item.changed_by_name === "Support Teacher")).toBe(true);
     });
 
     it("pages", async () => {

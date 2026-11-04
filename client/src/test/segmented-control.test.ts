@@ -27,6 +27,11 @@ describe("SegmentedControl", () => {
     expect(onchange).toHaveBeenCalledWith("month");
   });
 
+  it("can show its legend for a toolbar with labelled fields", () => {
+    render(SegmentedControl, { ...props, value: "day", hideLegend: false });
+    expect(screen.getByText("Period")).not.toHaveClass("hidden");
+  });
+
   it("moves with the arrow keys", async () => {
     const onchange = vi.fn();
     render(SegmentedControl, { ...props, value: "day", onchange });

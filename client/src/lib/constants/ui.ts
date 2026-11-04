@@ -50,6 +50,20 @@ export enum TableAlignment {
   RIGHT = "right",
 }
 
+export enum EmptyStateVariant {
+  DEFAULT = "default",
+  FILTER = "filter",
+  SUCCESS = "success",
+}
+
+export enum BadgeTone {
+  NEUTRAL = "neutral",
+  PRIMARY = "primary",
+  INFO = "info",
+  SUCCESS = "success",
+  WARNING = "warning",
+}
+
 export type TableColumn = {
   key: string;
   label: string;

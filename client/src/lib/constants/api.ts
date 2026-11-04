@@ -41,7 +41,8 @@ export enum AttendanceQuery {
   CLASS_ID = "class_id",
   UNIT_ID = "unit_id",
   GRADE_ID = "grade_id",
-  CHANGED_BY = "changed_by",
+  ACADEMIC_YEAR_ID = "academic_year_id",
+  SEARCH = "search",
   KIND = "kind",
   PAGE = "page",
   SIZE = "size",
@@ -63,8 +64,8 @@ export type OverviewFilters = { unitId?: string; gradeId?: string };
 // A unit or a grade narrows the school; left out, the whole school is asked for.
 export const attendanceOverviewPath = (from: string, to: string, filters: OverviewFilters = {}): AttendanceOverviewPath =>
   `${ApiPath.ATTENDANCE_OVERVIEW}?${new URLSearchParams({
-    [AttendanceQuery.FROM]: from,
-    [AttendanceQuery.TO]: to,
+      [AttendanceQuery.FROM]: from,
+      [AttendanceQuery.TO]: to,
     ...(filters.unitId ? { [AttendanceQuery.UNIT_ID]: filters.unitId } : {}),
     ...(filters.gradeId ? { [AttendanceQuery.GRADE_ID]: filters.gradeId } : {}),
   })}`;
@@ -111,7 +112,7 @@ export enum ObservationAuditQuery {
   FROM = "from",
   TO = "to",
   ACTION = "action",
-  CHANGED_BY = "changed_by",
+  SEARCH = "search",
   PAGE = "page",
   SIZE = "size",
 }

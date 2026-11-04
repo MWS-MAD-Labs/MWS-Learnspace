@@ -23,3 +23,22 @@ it("clears once and restores focus", async () => {
   expect(oninput).toHaveBeenCalledWith("");
   expect(search).toHaveFocus();
 });
+
+it("can show its label and submit through the search icon", async () => {
+  const onsubmit = vi.fn();
+  render(SearchInput, {
+    id: "audit-search",
+    label: "Search audit log",
+    placeholder: "Search",
+    maxlength: 100,
+    clearLabel: "Clear Search",
+    submitLabel: "Search Audit Log",
+    hideLabel: false,
+    oninput: vi.fn(),
+    onsubmit,
+  });
+
+  expect(screen.getByText("Search audit log")).not.toHaveClass("hidden");
+  await userEvent.click(screen.getByRole("button", { name: "Search Audit Log" }));
+  expect(onsubmit).toHaveBeenCalledOnce();
+});

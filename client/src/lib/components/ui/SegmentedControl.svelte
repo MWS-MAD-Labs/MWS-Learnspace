@@ -7,13 +7,14 @@
     options: readonly Option[];
     value?: T;
     onchange?: (value: T) => void;
+    hideLegend?: boolean;
   };
 
-  let { id, legend, options, value, onchange }: Props = $props();
+  let { id, legend, options, value, onchange, hideLegend = true }: Props = $props();
 </script>
 
 <fieldset class="control">
-  <legend class="legend">{legend}</legend>
+  <legend class="legend" class:hidden={hideLegend}>{legend}</legend>
   <div class="segments">
     {#each options as option (option.value)}
       <label class="segment" for="{id}-{option.value}">
@@ -40,7 +41,15 @@
   }
 
   .legend {
-    @include visually-hidden;
+    margin-bottom: var(--space-2);
+    padding: 0;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1;
+
+    &.hidden {
+      @include visually-hidden;
+    }
   }
 
   .segments {

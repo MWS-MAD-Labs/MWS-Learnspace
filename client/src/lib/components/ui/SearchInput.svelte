@@ -11,23 +11,41 @@
     maxlength: number;
     clearLabel: string;
     oninput: (value: string) => void;
+    onsubmit?: () => void;
+    onclear?: () => void;
+    submitLabel?: string;
+    hideLabel?: boolean;
   };
 
-  let { id, label, placeholder, value = "", maxlength, clearLabel, oninput }: Props = $props();
+  let { id, label, placeholder, value = "", maxlength, clearLabel, oninput, onsubmit, onclear, submitLabel = label, hideLabel = true }: Props = $props();
   let input = $state<HTMLInputElement>();
 
   const clear = () => {
     oninput("");
+    onclear?.();
     queueMicrotask(() => input?.focus());
   };
 </script>
 
 <div class="search">
-  <TextInput bind:element={input} {id} {label} type={InputType.SEARCH} {placeholder} {maxlength} hideLabel simpleFocus {value} {oninput} />
+  <TextInput bind:element={input} {id} {label} type={InputType.SEARCH} {placeholder} {maxlength} {hideLabel} simpleFocus {value} {oninput} />
   {#if value}
     <button type="button" class="clear" aria-label={clearLabel} title={clearLabel} onclick={clear}><X size={15} aria-hidden="true" /></button>
   {/if}
-  <span class="search-icon" aria-hidden="true"><Search size={17} /></span>
+  {#if onsubmit}
+    <button
+      type="submit"
+      class="search-icon submit"
+      aria-label={submitLabel}
+      title={submitLabel}
+      onclick={(event) => {
+        event.preventDefault();
+        onsubmit();
+      }}
+    ><Search size={17} aria-hidden="true" /></button>
+  {:else}
+    <span class="search-icon" aria-hidden="true"><Search size={17} /></span>
+  {/if}
 </div>
 
 <style lang="scss">
@@ -45,9 +63,8 @@
   .clear {
     position: absolute;
     z-index: 1;
-    top: 50%;
+    bottom: 0;
     display: inline-flex;
-    transform: translateY(-50%);
   }
 
   .search-icon {
@@ -60,6 +77,17 @@
     background: var(--color-primary);
     color: var(--color-text-inverse);
     pointer-events: none;
+  }
+
+  .submit {
+    padding: 0;
+    border: none;
+    cursor: pointer;
+    pointer-events: auto;
+
+    &:focus-visible {
+      @include focus-ring;
+    }
   }
 
   .clear {

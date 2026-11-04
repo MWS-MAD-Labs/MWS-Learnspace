@@ -43,4 +43,14 @@ describe("Sidebar sections", () => {
     renderSidebar([Permission.USE]);
     expect(screen.getAllByRole("link")[0]).toHaveAttribute("aria-current", "page");
   });
+
+  it("places Back to Hub before the separated user profile", () => {
+    const { container } = renderSidebar([Permission.USE]);
+    const hub = screen.getByRole("link", { name: "Back to MWS Hub" });
+    const profile = container.querySelector(".profile")!;
+
+    expect(hub.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(profile).toContainElement(screen.getByText("Test Teacher"));
+    expect(profile).toContainElement(screen.getByText("teacher@millennia21.id"));
+  });
 });

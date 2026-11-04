@@ -59,10 +59,10 @@ describe("AppShell", () => {
   });
 
   it("shows the user initials, email and role", () => {
-    renderShell(validMe({ email: "ana.putri@millennia21.id" }));
+    renderShell(validMe({ full_name: null, email: "ana.putri@millennia21.id" }));
     expect(screen.getByText("AP")).toBeInTheDocument();
     expect(screen.getByText("ana.putri@millennia21.id")).toBeInTheDocument();
-    expect(screen.getByText(validMe().role)).toBeInTheDocument();
+    expect(screen.getByText("Teacher")).toBeInTheDocument();
   });
 
   it("links back to the Hub home from the user's session", () => {

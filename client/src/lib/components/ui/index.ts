@@ -17,6 +17,7 @@ export { default as LongText } from "./LongText.svelte";
 export { default as PageHeader } from "./PageHeader.svelte";
 export { default as Pagination } from "./Pagination.svelte";
 export { default as RadioGroup } from "./RadioGroup.svelte";
+export { default as RoleBadge } from "./RoleBadge.svelte";
 export { default as SegmentedControl } from "./SegmentedControl.svelte";
 export { default as Select } from "./Select.svelte";
 export { default as SearchInput } from "./SearchInput.svelte";

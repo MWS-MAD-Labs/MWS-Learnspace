@@ -135,6 +135,14 @@ describe("GET /api/attendance/overview", () => {
     }
   });
 
+  it("returns scoped class, student, homeroom, and SE teacher counts", async () => {
+    const data = (await overview(range(), await signIn(reader, READ))).body.data!;
+    expect(data.scope.classes).toBe(data.classes.length);
+    expect(data.scope.students).toBeGreaterThanOrEqual(4);
+    expect(data.scope.homeroom_teachers).toBe(1);
+    expect(data.scope.se_teachers).toBe(0);
+  });
+
   it("returns a school summary for each school day", async () => {
     const data = (await overview(range(), await signIn(reader, READ))).body.data!;
     const latest = data.daily.find((day) => day.date === lastSchoolDay())!;

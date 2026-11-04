@@ -112,10 +112,10 @@ describe("unit access", () => {
       expect(ownClassIds(res.body.data!)).toEqual([id("b")]);
     });
 
-    it("shows every unit with scope.organization, without asking Central for a unit", async () => {
+    it("shows every unit with scope.organization, while still reading the employee name", async () => {
       const res = await get<ClassResponse[]>("/api/classes", await signIn(headOrg, [...READ, Permission.SCOPE_ORGANIZATION]));
       expect(ownClassIds(res.body.data!)).toEqual(bothClasses());
-      expect(FakeCentral.employeeHits(headOrg.sub)).toBe(0);
+      expect(FakeCentral.employeeHits(headOrg.sub)).toBe(1);
     });
 
     it("shows nothing for a person who is not an employee", async () => {

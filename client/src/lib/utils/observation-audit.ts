@@ -5,7 +5,7 @@ import type { TableColumn } from "#lib/constants/ui.ts";
 import type { ObservationAuditItem } from "#lib/validation/observation.ts";
 import { addDays } from "./school-date.ts";
 
-export type ObservationAuditFilters = { from: string; to: string; action: ObservationAction | typeof OBSERVATION_AUDIT_ALL; changedBy: string };
+export type ObservationAuditFilters = { from: string; to: string; action: ObservationAction | typeof OBSERVATION_AUDIT_ALL; search: string };
 
 export enum ObservationAuditColumn {
   WHEN = "when",
@@ -43,7 +43,7 @@ export const defaultObservationAuditFilters = (today: string): ObservationAuditF
   from: addDays(today, -6),
   to: today,
   action: OBSERVATION_AUDIT_ALL,
-  changedBy: "",
+  search: "",
 });
 
 export const observationAuditFiltersChanged = (filters: ObservationAuditFilters, today: string) => {
@@ -53,12 +53,12 @@ export const observationAuditFiltersChanged = (filters: ObservationAuditFilters,
 
 // Only what the user chose is sent: the default action is left out.
 export function observationAuditParams(filters: ObservationAuditFilters, page: number, size: number): Partial<Record<ObservationAuditQuery, string>> {
-  const changedBy = filters.changedBy.trim();
+  const search = filters.search.trim();
   return {
     from: filters.from,
     to: filters.to,
     action: filters.action === OBSERVATION_AUDIT_ALL ? undefined : filters.action,
-    changed_by: changedBy || undefined,
+    search: search || undefined,
     page: String(page),
     size: String(size),
   } as Partial<Record<ObservationAuditQuery, string>>;
@@ -69,7 +69,7 @@ export function observationAuditCell(item: ObservationAuditItem, key: string, fo
     case ObservationAuditColumn.WHEN:
       return formatTime(item.changed_at);
     case ObservationAuditColumn.BY:
-      return item.changed_by;
+      return item.changed_by_name ?? item.changed_by;
     case ObservationAuditColumn.ACTION:
       return ACTION_LABEL[item.action];
     case ObservationAuditColumn.STUDENT:

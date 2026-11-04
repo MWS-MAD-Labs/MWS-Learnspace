@@ -48,6 +48,7 @@ export const LIMITS = {
   AUDIT_MONTHS_MAX: 3,
   AUDIT_PAGE_SIZE_DEFAULT: 25,
   AUDIT_PAGE_SIZE_MAX: 100,
+  AUDIT_SEARCH_MAX: 100,
   RECAP_RESPONSE_DAYS_MAX: 366,
   // Client only: search text is never sent to the server.
   SEARCH_MAX: 100,

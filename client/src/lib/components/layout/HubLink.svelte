@@ -16,7 +16,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 2rem;
+    min-height: 2.25rem;
     padding: 0 var(--space-3);
     border-radius: var(--radius-md);
     color: var(--color-text);

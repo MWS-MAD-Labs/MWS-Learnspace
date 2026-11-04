@@ -17,11 +17,11 @@ const { default: AuditPage } = await import("../routes/(app)/audit/+page.svelte"
 const TODAY = "2026-11-02";
 const FROM = "2026-10-27";
 // The query keeps the server contract's order, since the fake api matches the whole address.
-const params = (extra: { class_id?: string; changed_by?: string; kind?: string; page?: string } = {}) => ({
+const params = (extra: { class_id?: string; search?: string; kind?: string; page?: string } = {}) => ({
   from: FROM,
   to: TODAY,
   class_id: extra.class_id,
-  changed_by: extra.changed_by,
+  search: extra.search,
   kind: extra.kind,
   page: extra.page ?? "1",
   size: "10",
@@ -106,29 +106,43 @@ describe("/audit", () => {
     await vi.waitFor(() => expect(auditCalls(fetch).at(-1)).toBe(corrected));
   });
 
-  it("sends the user filter only on Apply, so typing is not a request each key", async () => {
-    const byUser = attendanceAuditPath(params({ changed_by: "admin" }));
+  it("sends universal search only on Enter or the search icon", async () => {
+    const byUser = attendanceAuditPath(params({ search: "admin" }));
     const fetch = mockApi({ ...CLASSES, [FIRST]: [ok(attendanceAudit())], [byUser]: [ok(attendanceAudit())] });
     render(AuditPage);
     await screen.findByRole("table");
 
-    await userEvent.type(screen.getByRole("textbox", { name: AuditText.CHANGED_BY_LABEL }), "admin");
+    await userEvent.type(screen.getByRole("searchbox", { name: AuditText.SEARCH_LABEL }), "admin");
     expect(auditCalls(fetch)).toEqual([FIRST]);
-    expect(screen.getByText(`5/${LIMITS.EMAIL_MAX}`)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: AuditText.APPLY }));
+    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: AuditText.SEARCH_SUBMIT }));
 
     await vi.waitFor(() => expect(auditCalls(fetch)).toEqual([FIRST, byUser]));
   });
 
   it("applies the user filter with Enter", async () => {
-    const byUser = attendanceAuditPath(params({ changed_by: "ana" }));
+    const byUser = attendanceAuditPath(params({ search: "ana" }));
     const fetch = mockApi({ ...CLASSES, [FIRST]: [ok(attendanceAudit())], [byUser]: [ok(attendanceAudit())] });
     render(AuditPage);
     await screen.findByRole("table");
 
-    await userEvent.type(screen.getByRole("textbox", { name: AuditText.CHANGED_BY_LABEL }), "ana{Enter}");
+    await userEvent.type(screen.getByRole("searchbox", { name: AuditText.SEARCH_LABEL }), "ana{Enter}");
 
     await vi.waitFor(() => expect(auditCalls(fetch).at(-1)).toBe(byUser));
+  });
+
+  it("clears an applied search and reloads the unfiltered log", async () => {
+    const searched = attendanceAuditPath(params({ search: "admin" }));
+    const fetch = mockApi({ ...CLASSES, [FIRST]: [ok(attendanceAudit())], [searched]: [ok(attendanceAudit([]))] });
+    render(AuditPage);
+    await screen.findByRole("table");
+
+    await userEvent.type(screen.getByRole("searchbox", { name: AuditText.SEARCH_LABEL }), "admin{Enter}");
+    await screen.findByText(AuditText.NO_ENTRIES);
+    await userEvent.click(screen.getByRole("button", { name: AuditText.CLEAR_SEARCH }));
+
+    await screen.findByRole("table");
+    expect(auditCalls(fetch).at(-1)).toBe(FIRST);
   });
 
   it("resets every filter to the last seven days", async () => {

@@ -207,6 +207,9 @@ describe("home page", () => {
         [SchoolSummaryText.RECORDING_COVERAGE, "50%"],
         [SchoolSummaryText.STUDENTS, "8"],
         [SchoolSummaryText.NOT_RECORDED, "4"],
+        [SchoolSummaryText.CLASSES, "2"],
+        [SchoolSummaryText.HOMEROOM_TEACHERS, "2"],
+        [SchoolSummaryText.SE_TEACHERS, "1"],
       ]);
       expect(screen.getByText(ChartText.TREND_TITLE)).toBeInTheDocument();
       expect(screen.getByText(ChartText.COMPOSITION_TITLE)).toBeInTheDocument();
@@ -300,6 +303,34 @@ describe("home page", () => {
 
       await vi.waitFor(() => expect(requested(fetch, "/overview").at(-1)).toBe(OVERVIEW));
       expect(screen.queryByRole("button", { name: ClassTableText.RESET_FILTERS })).toBeNull();
+    });
+
+    it("switches academic year and leaves historical staffing unavailable", async () => {
+      const oldYear = validAcademicYear({ id: "8a1b0000-0000-4000-8000-000000000099", name: "2025/2026", start_date: "2025-07-01", end_date: "2026-06-30", is_active: false, semesters: [] });
+      const oldClass = validClass({ id: "7c1e0000-0000-4000-8000-000000000099", academic_year_id: oldYear.id, name: "Old Class" });
+      const oldOverview = attendanceOverview([klass("Old Class", 5, 0, oldClass.id)], {
+        from: "2026-06-29",
+        to: "2026-06-30",
+        scope: { classes: 1, students: 5, homeroom_teachers: null, se_teachers: null },
+      });
+      const oldOverviewPath = attendanceOverviewPath("2026-06-29", "2026-06-30");
+      const fetch = mockApi(routes({
+        [ApiPath.ACADEMIC_YEARS]: [ok([validAcademicYear(), oldYear])],
+        [ApiPath.CLASSES]: [ok(classes)],
+        [`${ApiPath.CLASSES}?academic_year_id=${oldYear.id}`]: [ok([oldClass])],
+        [OVERVIEW]: [ok(overview)],
+        [oldOverviewPath]: [ok(oldOverview)],
+      }));
+      renderAs(MANAGER);
+      await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE);
+
+      await chooseOption(new RegExp(`^${ClassTableText.ACADEMIC_YEAR}`), oldYear.name);
+
+      await vi.waitFor(() => expect(requested(fetch, "/overview").at(-1)).toBe(oldOverviewPath));
+      const values = screen.getAllByRole("term").map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+      expect(values).toContainEqual([SchoolSummaryText.CLASSES, "1"]);
+      expect(values).toContainEqual([SchoolSummaryText.HOMEROOM_TEACHERS, "-"]);
+      expect(values).toContainEqual([SchoolSummaryText.SE_TEACHERS, "-"]);
     });
 
     it("drops a slow answer that arrives after a newer period was picked", async () => {
@@ -412,7 +443,7 @@ describe("home page", () => {
       renderAs();
 
       expect(await screen.findByText(DashboardText.NOTHING)).toBeInTheDocument();
-      expect(screen.getByText(/Welcome/)).toBeInTheDocument();
+      expect(screen.getByText(new RegExp(`${DashboardText.GREETING}, Test Teacher`))).toBeInTheDocument();
     });
 
     it("shows the failure state and tries again", async () => {

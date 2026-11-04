@@ -19,15 +19,14 @@ export class ObservationAuditState {
   message = $state<string | null>(null);
   data = $state<ObservationAudit | null>(null);
   filters = $state<ObservationAuditFilters>(defaultObservationAuditFilters(schoolToday()));
-  // What is typed in Changed By. It joins the filters only on Apply, so each key is not a request.
-  changedByInput = $state("");
+  searchInput = $state("");
   page = $state(1);
   pageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
   #request = 0;
 
   readonly slice = $derived(this.data ? auditSlice(this.data.paging, this.data.items.length) : null);
-  readonly changed = $derived(observationAuditFiltersChanged(this.filters, schoolToday()) || this.changedByInput !== "");
-  readonly maxChangedBy = LIMITS.EMAIL_MAX;
+  readonly changed = $derived(observationAuditFiltersChanged(this.filters, schoolToday()) || this.searchInput !== "");
+  readonly maxSearch = LIMITS.AUDIT_SEARCH_MAX;
   readonly today = schoolToday();
 
   // Answers that arrive after a newer filter are dropped, so a slow reply never replaces a newer one.
@@ -71,16 +70,21 @@ export class ObservationAuditState {
     return this.#filter({ action });
   }
 
-  setChangedBy(value: string) {
-    this.changedByInput = value.slice(0, LIMITS.EMAIL_MAX);
+  setSearch(value: string) {
+    this.searchInput = value.slice(0, LIMITS.AUDIT_SEARCH_MAX);
   }
 
-  applyChangedBy() {
-    return this.#filter({ changedBy: this.changedByInput.trim() });
+  applySearch() {
+    return this.#filter({ search: this.searchInput.trim() });
+  }
+
+  clearSearch() {
+    this.searchInput = "";
+    return this.#filter({ search: "" });
   }
 
   reset() {
-    this.changedByInput = "";
+    this.searchInput = "";
     this.filters = defaultObservationAuditFilters(schoolToday());
     this.page = 1;
     return this.load();

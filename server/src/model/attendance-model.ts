@@ -29,6 +29,7 @@ type AttendanceValues = { status: AttendanceStatus; minutes_late: number | null;
 export type AttendanceChangeResponse = {
   changed_at: string;
   changed_by: string;
+  changed_by_name: string | null;
   previous: AttendanceValues | null;
   current: AttendanceValues;
   reason: string | null;
@@ -67,10 +68,11 @@ export const toAcademicYearRange = (year: { start_date: Date; end_date: Date | n
   end_date: year.end_date ? formatIsoDate(year.end_date) : null,
 });
 
-export function toAttendanceChangeResponse(change: AttendanceChange & { changed_by: Pick<User, "email"> }): AttendanceChangeResponse {
+export function toAttendanceChangeResponse(change: AttendanceChange & { changed_by: Pick<User, "email" | "full_name"> }): AttendanceChangeResponse {
   return {
     changed_at: change.created_at.toISOString(),
     changed_by: change.changed_by.email,
+    changed_by_name: change.changed_by.full_name,
     previous: change.previous_status
       ? { status: change.previous_status, minutes_late: change.previous_minutes_late, notes: change.previous_notes }
       : null,

@@ -45,6 +45,7 @@ const valuesSchema = z.object({
 export const attendanceChangeSchema = z.object({
   changed_at: z.string(),
   changed_by: z.string().min(1).max(LIMITS.EMAIL_MAX),
+  changed_by_name: z.string().min(1).max(LIMITS.MEMBER_NAME_MAX).nullable(),
   previous: valuesSchema.nullable(),
   current: valuesSchema,
   reason: z.string().max(LIMITS.CORRECTION_REASON_MAX).nullable(),
@@ -108,6 +109,12 @@ export const attendanceOverviewSchema = z.object({
     totals: totalsSchema,
     attendance_rate: z.number().min(0).max(100).nullable(),
   }),
+  scope: z.object({
+    classes: count().max(LIMITS.OVERVIEW_CLASSES_MAX),
+    students: count(),
+    homeroom_teachers: count().nullable(),
+    se_teachers: count().nullable(),
+  }),
   daily: z
     .array(z.object({ date: z.string(), totals: totalsSchema, attendance_rate: z.number().min(0).max(100).nullable() }))
     .max(LIMITS.RECAP_RESPONSE_DAYS_MAX),
@@ -122,6 +129,7 @@ const auditValuesSchema = z.object({
 export const attendanceAuditItemSchema = z.object({
   changed_at: z.string(),
   changed_by: z.string().min(1).max(LIMITS.EMAIL_MAX),
+  changed_by_name: z.string().min(1).max(LIMITS.MEMBER_NAME_MAX).nullable(),
   kind: z.enum([AttendanceChangeKind.SUBMITTED, AttendanceChangeKind.CORRECTED]),
   class: z.object({ id: z.uuid(), name: z.string().min(1).max(LIMITS.CLASS_NAME_MAX) }),
   student: z.object({

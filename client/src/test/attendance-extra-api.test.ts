@@ -15,7 +15,7 @@ const { fetchAttendanceHistory, fetchAttendanceRecap, saveAttendance } = await i
 const HISTORY_PATH = classAttendanceHistoryPath(CLASS_ID, SCHOOL_DAY, ANA_ID);
 const RECAP_PATH = classAttendanceRecapPath(CLASS_ID, WEEK_DAYS[0]!, WEEK_DAYS[4]!);
 const values = (status: AttendanceStatus) => ({ status, minutes_late: null, notes: null });
-const entry = { changed_at: "2026-10-30T01:00:00.000Z", changed_by: "teacher@millennia21.id", previous: null, current: values(AttendanceStatus.PRESENT), reason: null };
+const entry = { changed_at: "2026-10-30T01:00:00.000Z", changed_by: "teacher@millennia21.id", changed_by_name: null, previous: null, current: values(AttendanceStatus.PRESENT), reason: null };
 
 describe("attendance paths", () => {
   it("put the query after the endpoint", () => {

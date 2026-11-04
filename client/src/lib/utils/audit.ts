@@ -9,7 +9,7 @@ import { addDays, isWithinCalendarMonths } from "./school-date.ts";
 // Stands for "every class" in the class select, which works with text values.
 export const ALL_CLASSES = "all";
 
-export type AuditFilters = { from: string; to: string; classId: string; changedBy: string; kind: AttendanceChangeKind };
+export type AuditFilters = { from: string; to: string; classId: string; search: string; kind: AttendanceChangeKind };
 
 export enum AuditColumn {
   WHEN = "when",
@@ -48,7 +48,7 @@ export const defaultAuditFilters = (today: string): AuditFilters => ({
   from: addDays(today, -6),
   to: today,
   classId: ALL_CLASSES,
-  changedBy: "",
+  search: "",
   kind: AttendanceChangeKind.ALL,
 });
 
@@ -67,12 +67,12 @@ export function auditFilterProblem(filters: Pick<AuditFilters, "from" | "to">): 
 
 // Only what the user chose is sent: no class means every class, and the default type is left out.
 export function auditParams(filters: AuditFilters, page: number, size: number): Partial<Record<AttendanceQuery, string>> {
-  const changedBy = filters.changedBy.trim();
+  const search = filters.search.trim();
   return {
     from: filters.from,
     to: filters.to,
     class_id: filters.classId === ALL_CLASSES ? undefined : filters.classId,
-    changed_by: changedBy || undefined,
+    search: search || undefined,
     kind: filters.kind === AttendanceChangeKind.ALL ? undefined : filters.kind,
     page: String(page),
     size: String(size),
@@ -91,7 +91,7 @@ export function auditCell(item: AttendanceAuditItem, key: string, formatTime: (i
     case AuditColumn.WHEN:
       return formatTime(item.changed_at);
     case AuditColumn.BY:
-      return item.changed_by;
+      return item.changed_by_name ?? item.changed_by;
     case AuditColumn.KIND:
       return AUDIT_KIND_LABEL[item.kind];
     case AuditColumn.CLASS:

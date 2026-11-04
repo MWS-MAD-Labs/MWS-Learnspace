@@ -85,6 +85,7 @@ export const historyItem = (overrides: Partial<ObservationHistoryItem> = {}): Ob
 export const auditItem = (overrides: Partial<ObservationAuditItem> = {}): ObservationAuditItem => ({
   changed_at: "2026-11-03T02:30:00.000Z",
   changed_by: "rina@millennia21.id",
+  changed_by_name: null,
   action: ObservationAction.COMPLETED,
   assignment_id: ASSIGNMENT_ID,
   student: { id: STUDENT_ID, nis: "2400001", full_name: "Alya Putri" },

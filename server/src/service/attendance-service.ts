@@ -149,7 +149,7 @@ export class AttendanceService {
     if (!inScope(access.visible, query.student_id)) throw new ResponseError(404, AttendanceErrorMessage.RECORD_NOT_FOUND);
     const record = await prismaClient.attendanceRecord.findUnique({
       where: { student_id_class_id_date: { student_id: query.student_id, class_id: classId, date: parseIsoDate(query.date) } },
-      include: { changes: { include: { changed_by: { select: { email: true } } }, orderBy: { created_at: "asc" } } },
+      include: { changes: { include: { changed_by: { select: { email: true, full_name: true } } }, orderBy: { created_at: "asc" } } },
     });
     if (!record) throw new ResponseError(404, AttendanceErrorMessage.RECORD_NOT_FOUND);
     return record.changes.map(toAttendanceChangeResponse);

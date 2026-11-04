@@ -88,6 +88,7 @@ export const attendanceOverview = (classes: OverviewClass[] = [overviewClass()],
     ),
     attendance_rate: 66.7,
   },
+  scope: { classes: classes.length, students: classes.reduce((sum, row) => sum + row.student_count, 0), homeroom_teachers: 2, se_teachers: 1 },
   daily: WEEK_DAYS.map((date) => ({ date, totals: totals({ PRESENT: 2, SICK: 1 }), attendance_rate: 66.7 })),
   ...overrides,
 });
@@ -97,6 +98,7 @@ export { totals as overviewTotals };
 export const auditItem = (overrides: Partial<AttendanceAuditItem> = {}): AttendanceAuditItem => ({
   changed_at: "2026-10-30T03:00:00.000Z",
   changed_by: "admin@millennia21.id",
+  changed_by_name: null,
   kind: "CORRECTED" as AttendanceAuditItem["kind"],
   class: { id: "7c1e0000-0000-4000-8000-000000000001", name: "Class 1A" },
   student: { id: "5d2c0000-0000-4000-8000-000000000001", nis: "2400123", full_name: "Ana" },

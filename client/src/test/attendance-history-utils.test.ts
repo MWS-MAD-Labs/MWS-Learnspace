@@ -6,6 +6,7 @@ import type { AttendanceChange } from "#lib/validation/attendance.ts";
 const submit: AttendanceChange = {
   changed_at: "2026-10-30T01:00:00.000Z",
   changed_by: "a@x",
+  changed_by_name: null,
   previous: null,
   current: { status: AttendanceStatus.PRESENT, minutes_late: null, notes: null },
   reason: null,
@@ -13,6 +14,7 @@ const submit: AttendanceChange = {
 const late: AttendanceChange = {
   changed_at: "2026-10-30T02:00:00.000Z",
   changed_by: "b@x",
+  changed_by_name: null,
   previous: submit.current,
   current: { status: AttendanceStatus.LATE, minutes_late: 10, notes: "Bus" },
   reason: "Bus was late",

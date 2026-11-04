@@ -24,9 +24,11 @@
     {/each}
   </nav>
 
-  <div class="bottom">
+  <div class="footer">
     <HubLink homeUrl={user.hub.home_url} />
-    <UserCard email={user.email} role={user.role} />
+    <div class="profile">
+      <UserCard email={user.email} role={user.role} fullName={user.full_name} />
+    </div>
   </div>
 </div>
 
@@ -67,11 +69,15 @@
     overflow-y: auto;
   }
 
-  .bottom {
+  .footer {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-3);
+    padding: var(--space-2) var(--space-3) 0;
+  }
+
+  .profile {
+    margin-top: var(--space-2);
+    padding: var(--space-2) 0 var(--space-3);
     border-top: 1px solid var(--color-border-subtle);
   }
 </style>

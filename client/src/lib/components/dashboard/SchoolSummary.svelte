@@ -21,10 +21,11 @@
 
   {#if summary.period.year}
     <div class="controls">
-      <RecapPeriodBar period={summary.period} />
+      <RecapPeriodBar period={summary.period} hideLabels />
       <div class="filters">
-        <Select id="summary-unit" label={ClassTableText.UNIT} hideLabel options={unitOptions} value={summary.unit} onchange={(value) => summary.setUnit(value)} />
-        <Select id="summary-grade" label={ClassTableText.GRADE} hideLabel options={gradeOptions} value={summary.grade} onchange={(value) => summary.setGrade(value)} />
+        <div class="wide-filter"><Select id="summary-year" label={ClassTableText.ACADEMIC_YEAR} hideLabel options={summary.yearOptions} value={summary.year?.id ?? ""} onchange={(value) => summary.setYear(value)} /></div>
+        <div class="wide-filter"><Select id="summary-unit" label={ClassTableText.UNIT} hideLabel options={unitOptions} value={summary.unit} onchange={(value) => summary.setUnit(value)} /></div>
+        <div class="wide-filter"><Select id="summary-grade" label={ClassTableText.GRADE} hideLabel options={gradeOptions} value={summary.grade} onchange={(value) => summary.setGrade(value)} /></div>
         {#if summary.filtered}
           <Button label={ClassTableText.RESET_FILTERS} variant={ButtonVariant.GHOST} onclick={() => summary.resetFilters()} />
         {/if}
@@ -70,7 +71,7 @@
   .controls {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-4);
   }
@@ -78,8 +79,18 @@
   .filters {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     gap: var(--space-2);
+  }
+
+  .wide-filter {
+    width: 13rem;
+    max-width: 100%;
+  }
+
+  .wide-filter :global(.field),
+  .wide-filter :global(.trigger) {
+    width: 100%;
   }
 
   .note {

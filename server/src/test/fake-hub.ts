@@ -185,8 +185,8 @@ export const FakeCentral = {
     entitlementResponses.set(personId, { status: 200, body: { data: entitlementFor(personId, overrides) } });
   },
   // The unit on the person's employee profile in Central. Without this call there is no employee.
-  employeeUnit(personId: string, unitId: string) {
-    employeeResponses.set(personId, { status: 200, body: { success: true, data: { person_id: personId, unit_id: unitId } } });
+  employeeUnit(personId: string, unitId: string, fullName = "Test Employee") {
+    employeeResponses.set(personId, { status: 200, body: { success: true, data: { person_id: personId, unit_id: unitId, full_name: fullName } } });
   },
   employeeFails(personId: string, status = 500) {
     employeeResponses.set(personId, { status, body: { errors: "Failed" } });

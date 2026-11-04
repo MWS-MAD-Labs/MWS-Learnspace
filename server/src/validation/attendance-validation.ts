@@ -77,7 +77,7 @@ export class AttendanceValidation {
       from: isoDate(),
       to: isoDate(),
       class_id: z.uuid(AttendanceErrorMessage.INVALID_CLASS_ID).optional(),
-      changed_by: z.string().trim().min(1).max(LIMITS.EMAIL_MAX).optional(),
+      search: z.string().trim().min(1).max(LIMITS.AUDIT_SEARCH_MAX).optional(),
       kind: z.enum(AttendanceChangeKind, { error: AttendanceErrorMessage.INVALID_KIND }).default(AttendanceChangeKind.ALL),
       page: wholeNumber(AttendanceErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
       size: wholeNumber(AttendanceErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.AUDIT_PAGE_SIZE_MAX).default(LIMITS.AUDIT_PAGE_SIZE_DEFAULT),

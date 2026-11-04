@@ -97,7 +97,7 @@ export class ObservationValidation {
       from: isoDate(),
       to: isoDate(),
       action: z.enum([OBSERVATION_AUDIT_ALL, ...Object.values(ObservationAction)], { error: ObservationErrorMessage.INVALID_ACTION }).default(OBSERVATION_AUDIT_ALL),
-      changed_by: z.string().trim().min(1).max(LIMITS.EMAIL_MAX).optional(),
+      search: z.string().trim().min(1).max(LIMITS.AUDIT_SEARCH_MAX).optional(),
       page: wholeNumber(ObservationErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
       size: wholeNumber(ObservationErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.OBSERVATION_PAGE_SIZE_MAX).default(LIMITS.OBSERVATION_PAGE_SIZE_DEFAULT),
     })

@@ -5,6 +5,7 @@ export const HUB_URL = "http://hub.test";
 
 export const validMe = (overrides: Partial<Me> = {}): Me => ({
   id: "6f0c4c1e-0000-4000-8000-000000000001",
+  full_name: "Test Teacher",
   email: "teacher@millennia21.id",
   role: "TEACHER",
   permissions: ["learnspace.use"],

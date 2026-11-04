@@ -58,11 +58,15 @@ async function resolveUser(claims: HubSessionClaims): Promise<UserResponse> {
   }
 
   // Who sees every unit needs no unit, so Central is not asked.
+  const employee = await EmployeeUnitService.profileOf(claims.sub);
   const unitCentralId = access.permissions.includes(Permission.SCOPE_ORGANIZATION)
     ? undefined
-    : await EmployeeUnitService.unitOf(claims.sub);
+    : employee === undefined
+      ? undefined
+      : employee?.unitId ?? null;
   const user = await UserService.upsertFromHub({
     personId: claims.sub,
+    fullName: employee?.fullName,
     email: claims.email.toLowerCase().slice(0, LIMITS.EMAIL_MAX),
     role: access.role,
     permissions: access.permissions,

@@ -9,14 +9,14 @@ const filters = (overrides = {}) => ({ ...defaultAuditFilters(TODAY), ...overrid
 
 describe("defaultAuditFilters", () => {
   it("covers the last seven days, ending today, for every class and type", () => {
-    expect(defaultAuditFilters(TODAY)).toEqual({ from: "2026-10-27", to: TODAY, classId: ALL_CLASSES, changedBy: "", kind: AttendanceChangeKind.ALL });
+    expect(defaultAuditFilters(TODAY)).toEqual({ from: "2026-10-27", to: TODAY, classId: ALL_CLASSES, search: "", kind: AttendanceChangeKind.ALL });
   });
 });
 
 describe("auditFiltersChanged", () => {
   it("is false for the defaults and true when any filter differs", () => {
     expect(auditFiltersChanged(filters(), TODAY)).toBe(false);
-    for (const change of [{ from: "2026-10-01" }, { to: "2026-10-30" }, { classId: "x" }, { changedBy: "a" }, { kind: AttendanceChangeKind.SUBMITTED }]) {
+    for (const change of [{ from: "2026-10-01" }, { to: "2026-10-30" }, { classId: "x" }, { search: "a" }, { kind: AttendanceChangeKind.SUBMITTED }]) {
       expect(auditFiltersChanged(filters(change), TODAY)).toBe(true);
     }
   });
@@ -40,17 +40,17 @@ describe("auditFilterProblem", () => {
 
 describe("auditParams", () => {
   it("sends only what the user chose", () => {
-    expect(auditParams(filters(), 1, 10)).toEqual({ from: "2026-10-27", to: TODAY, class_id: undefined, changed_by: undefined, kind: undefined, page: "1", size: "10" });
+    expect(auditParams(filters(), 1, 10)).toEqual({ from: "2026-10-27", to: TODAY, class_id: undefined, search: undefined, kind: undefined, page: "1", size: "10" });
   });
 
   it("sends a class, a trimmed user, and a type", () => {
-    const params = auditParams(filters({ classId: "abc", changedBy: "  admin ", kind: AttendanceChangeKind.CORRECTED }), 3, 50);
+    const params = auditParams(filters({ classId: "abc", search: "  admin ", kind: AttendanceChangeKind.CORRECTED }), 3, 50);
 
-    expect(params).toMatchObject({ class_id: "abc", changed_by: "admin", kind: "CORRECTED", page: "3", size: "50" });
+    expect(params).toMatchObject({ class_id: "abc", search: "admin", kind: "CORRECTED", page: "3", size: "50" });
   });
 
   it("leaves out a user that is only spaces", () => {
-    expect(auditParams(filters({ changedBy: "   " }), 1, 10).changed_by).toBeUndefined();
+    expect(auditParams(filters({ search: "   " }), 1, 10).search).toBeUndefined();
   });
 });
 
@@ -78,5 +78,9 @@ describe("auditCell", () => {
     [AuditColumn.FROM, ClassText.EMPTY_VALUE],
   ])("shows one value for %s", (key, expected) => {
     expect(auditCell(item, key, time)).toBe(expected);
+  });
+
+  it("prefers the actor name over the email", () => {
+    expect(auditCell({ ...item, changed_by_name: "Admin User" }, AuditColumn.BY, time)).toBe("Admin User");
   });
 });

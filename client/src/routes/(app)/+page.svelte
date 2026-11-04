@@ -1,11 +1,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import DashboardHeader from "#lib/components/dashboard/DashboardHeader.svelte";
   import MyClassesToday from "#lib/components/dashboard/MyClassesToday.svelte";
   import SchoolSummary from "#lib/components/dashboard/SchoolSummary.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { AuthText, DashboardText, PageText } from "#lib/constants/copy.ts";
+  import { DashboardText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
+  import { EmptyStateVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { DashboardState } from "#lib/stores/dashboard.svelte.ts";
   import { holidays } from "#lib/stores/holidays.svelte.ts";
@@ -31,12 +33,7 @@
 </script>
 
 <section class="page">
-  <header>
-    <h1>{PageText.DASHBOARD_TITLE}</h1>
-    {#if session.user}
-      <p>{AuthText.WELCOME}, {session.user.email}</p>
-    {/if}
-  </header>
+  {#if session.user}<DashboardHeader user={session.user} />{/if}
 
   {#if dashboard.status === LoadStatus.OK}
     {#if reason}
@@ -46,7 +43,7 @@
       <MyClassesToday classes={dashboard.classes} failed={dashboard.classesFailed} date={dashboard.date} />
     {/if}
     {#if !dashboard.hasContent && !canSeeSummary}
-      <EmptyState title={DashboardText.NOTHING} />
+      <EmptyState title={DashboardText.NOTHING} message={DashboardText.NOTHING_MESSAGE} variant={EmptyStateVariant.SUCCESS} />
     {/if}
   {:else if dashboard.status === LoadStatus.INVALID}
     <EmptyState title={dashboard.message ?? DashboardText.NOT_OPEN} />
@@ -67,13 +64,6 @@
     flex-direction: column;
     gap: var(--space-4);
 
-    h1 {
-      font-size: var(--text-2xl);
-    }
-
-    header p {
-      color: var(--color-text-muted);
-    }
   }
 
   .notice {

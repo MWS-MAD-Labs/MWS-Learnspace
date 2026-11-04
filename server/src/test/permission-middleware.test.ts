@@ -12,7 +12,7 @@ function appWith(permissions: string[]) {
   const app = new Hono<{ Variables: AuthVariables }>();
   app.use("*", async (c, next) => {
     c.set("principal", {
-      user: { id: "u1", email: "a@millennia21.id", role: "TEACHER", permissions, status: UserStatus.ACTIVE, unit_central_id: null },
+      user: { id: "u1", full_name: "Teacher", email: "a@millennia21.id", role: "TEACHER", permissions, status: UserStatus.ACTIVE, unit_central_id: null },
       claims: {} as HubSessionClaims,
     });
     await next();

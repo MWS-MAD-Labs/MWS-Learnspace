@@ -7,6 +7,8 @@ import EmptyState from "#lib/components/ui/EmptyState.svelte";
 import ErrorState from "#lib/components/ui/ErrorState.svelte";
 import InlineLoader from "#lib/components/ui/InlineLoader.svelte";
 import PageHeader from "#lib/components/ui/PageHeader.svelte";
+import RoleBadge from "#lib/components/ui/RoleBadge.svelte";
+import { EmptyStateVariant } from "#lib/constants/ui.ts";
 
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
@@ -22,6 +24,15 @@ describe("EmptyState", () => {
   it("leaves out the message when there is none", () => {
     const { container } = render(EmptyState, { title: "Nothing here" });
     expect(container.querySelector(".message")).toBeNull();
+  });
+
+  it("shows contextual filter and success treatments", () => {
+    const filter = render(EmptyState, { title: "No matches", variant: EmptyStateVariant.FILTER });
+    expect(filter.container.querySelector(".filter .icon")).not.toBeNull();
+    filter.unmount();
+
+    const success = render(EmptyState, { title: "All done", variant: EmptyStateVariant.SUCCESS });
+    expect(success.container.querySelector(".success .icon")).not.toBeNull();
   });
 });
 
@@ -76,6 +87,13 @@ describe("Badge", () => {
   it("shows its label", () => {
     render(Badge, { label: "Homeroom" });
     expect(screen.getByText("Homeroom")).toBeInTheDocument();
+  });
+});
+
+describe("RoleBadge", () => {
+  it("renders the normalized role in its dedicated treatment", () => {
+    render(RoleBadge, { label: "Super Admin" });
+    expect(screen.getByText("Super Admin").closest(".role-badge")).not.toBeNull();
   });
 });
 

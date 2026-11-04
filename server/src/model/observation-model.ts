@@ -63,6 +63,7 @@ export type ObservationHistoryItem = {
 export type ObservationAuditItem = {
   changed_at: string;
   changed_by: string;
+  changed_by_name: string | null;
   action: ObservationAction;
   assignment_id: string;
   student: { id: string; nis: string | null; full_name: string };
@@ -76,7 +77,7 @@ export type ObservationAuditResponse = {
 
 export type SupportTeacherResponse = { person_id: string; name: string; email: string };
 
-export type ObservationChangeResponse = { action: ObservationAction; changed_by: string; created_at: string };
+export type ObservationChangeResponse = { action: ObservationAction; changed_by: string; changed_by_name: string | null; created_at: string };
 
 export type AssignmentListResponse = {
   items: AssignmentResponse[];

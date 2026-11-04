@@ -37,7 +37,9 @@ export class RecapPeriodState {
   }
 
   readonly options = $derived(this.year ? recapOptions(this.year) : []);
-  readonly bounds = $derived<RecapBounds | null>(this.year ? { yearStart: this.year.start_date, today: schoolToday() } : null);
+  readonly bounds = $derived<RecapBounds | null>(this.year
+    ? { yearStart: this.year.start_date, today: this.year.end_date && this.year.end_date < schoolToday() ? this.year.end_date : schoolToday() }
+    : null);
   readonly anchored = $derived(isAnchored(this.choice));
   // A single day is always a school day: a weekend or a holiday gives way to the school day before it.
   readonly day = $derived(this.choice === RecapChoice.DAY ? lastSchoolDay(this.anchor, holidays.isHoliday) : this.anchor);
@@ -63,6 +65,14 @@ export class RecapPeriodState {
     if (years.status !== LoadStatus.OK) return years.status;
     this.year = years.data.find((year) => year.is_active) ?? null;
     return LoadStatus.OK;
+  }
+
+  setYear(year: AcademicYear) {
+    this.year = year;
+    this.anchor = lastSchoolDay(this.bounds?.today ?? schoolToday(), holidays.isHoliday);
+    this.choice = choiceForTab(this.tab, this.options, this.bounds?.today ?? schoolToday());
+    this.customFrom = "";
+    this.customTo = "";
   }
 
   // The dates to ask for, or why there is nothing to show yet. Null until the year is known.

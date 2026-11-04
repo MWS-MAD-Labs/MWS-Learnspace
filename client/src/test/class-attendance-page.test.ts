@@ -399,8 +399,8 @@ describe("attendance tab", () => {
     });
 
     const HISTORY_PATH = classAttendanceHistoryPath(CLASS_ID, SCHOOL_DAY, ANA_ID);
-    const submit = { changed_at: "2026-10-30T01:00:00.000Z", changed_by: "teacher@millennia21.id", previous: null, current: { status: AttendanceStatus.PRESENT, minutes_late: null, notes: null }, reason: null };
-    const correction = { changed_at: "2026-10-30T03:00:00.000Z", changed_by: "admin@millennia21.id", previous: submit.current, current: { status: AttendanceStatus.SICK, minutes_late: null, notes: "Flu" }, reason: "Parent called" };
+    const submit = { changed_at: "2026-10-30T01:00:00.000Z", changed_by: "teacher@millennia21.id", changed_by_name: null, previous: null, current: { status: AttendanceStatus.PRESENT, minutes_late: null, notes: null }, reason: null };
+    const correction = { changed_at: "2026-10-30T03:00:00.000Z", changed_by: "admin@millennia21.id", changed_by_name: null, previous: submit.current, current: { status: AttendanceStatus.SICK, minutes_late: null, notes: "Flu" }, reason: "Parent called" };
     const withHistory = (canEdit: boolean, entries: unknown[] = [submit, correction]) =>
       mockApi({
         ...YEARS,
@@ -484,7 +484,7 @@ describe("attendance tab", () => {
     });
 
     it("restores the status, minutes and notes of the version picked", async () => {
-      const late = { changed_at: "2026-10-30T02:00:00.000Z", changed_by: "admin@millennia21.id", previous: submit.current, current: { status: AttendanceStatus.LATE, minutes_late: 10, notes: "Bus" }, reason: "Bus was late" };
+      const late = { changed_at: "2026-10-30T02:00:00.000Z", changed_by: "admin@millennia21.id", changed_by_name: null, previous: submit.current, current: { status: AttendanceStatus.LATE, minutes_late: 10, notes: "Bus" }, reason: "Bus was late" };
       const sick = { ...correction, previous: late.current };
       withHistory(true, [submit, late, sick]);
       openDay();

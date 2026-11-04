@@ -117,18 +117,17 @@ describe("/observation-audit", () => {
     expect(urls(fetch).filter((sent) => sent.includes("to=2026-11-01") || sent.includes("from=2026-01-01"))).toEqual([]);
   });
 
-  it("applies the name only on Apply, limited and counted, and resets everything", async () => {
-    const byName = url({ [q.CHANGED_BY]: "rina" });
+  it("applies universal search with the search icon and resets everything", async () => {
+    const byName = url({ [q.SEARCH]: "rina" });
     const fetch = mockApi({ [DEFAULT]: [ok(auditOf([auditItem()]))], [byName]: [ok(auditOf([]))] });
     render(ObservationAuditPage);
     await screen.findByRole("table");
-    const input = screen.getByLabelText(ObservationAuditText.CHANGED_BY_LABEL);
-    expect(input).toHaveAttribute("maxlength", String(LIMITS.EMAIL_MAX));
-    expect(screen.getByText(`0/${LIMITS.EMAIL_MAX}`)).toBeInTheDocument();
+    const input = screen.getByRole("searchbox", { name: ObservationAuditText.SEARCH_LABEL });
+    expect(input).toHaveAttribute("maxlength", String(LIMITS.AUDIT_SEARCH_MAX));
 
     await userEvent.type(input, "rina");
     expect(urls(fetch)).toEqual([DEFAULT]);
-    await userEvent.click(screen.getByRole("button", { name: ObservationAuditText.APPLY }));
+    await userEvent.click(screen.getByRole("button", { name: ObservationAuditText.SEARCH_SUBMIT }));
     await screen.findByText(ObservationAuditText.NO_ENTRIES);
     expect(urls(fetch).at(-1)).toBe(byName);
 
@@ -142,21 +141,23 @@ describe("/observation-audit", () => {
     mockApi({ [DEFAULT]: [ok(auditOf([auditItem()]))] });
     render(ObservationAuditPage);
     await screen.findByRole("table");
-    const input = screen.getByLabelText(ObservationAuditText.CHANGED_BY_LABEL);
+    const input = screen.getByRole("searchbox", { name: ObservationAuditText.SEARCH_LABEL });
 
-    await fireEvent.input(input, { target: { value: "x".repeat(LIMITS.EMAIL_MAX + 20) } });
+    await fireEvent.input(input, { target: { value: "x".repeat(LIMITS.AUDIT_SEARCH_MAX + 20) } });
 
-    expect(input).toHaveValue("x".repeat(LIMITS.EMAIL_MAX));
+    expect(input).toHaveValue("x".repeat(LIMITS.AUDIT_SEARCH_MAX));
   });
 
   it("trims the name before sending it", async () => {
-    const byName = url({ [q.CHANGED_BY]: "rina" });
+    const byName = url({ [q.SEARCH]: "rina" });
     const fetch = mockApi({ [DEFAULT]: [ok(auditOf([auditItem()]))], [byName]: [ok(auditOf([]))] });
     render(ObservationAuditPage);
     await screen.findByRole("table");
 
-    await fireEvent.input(screen.getByLabelText(ObservationAuditText.CHANGED_BY_LABEL), { target: { value: "  rina  " } });
-    await userEvent.click(screen.getByRole("button", { name: ObservationAuditText.APPLY }));
+    const input = screen.getByRole("searchbox", { name: ObservationAuditText.SEARCH_LABEL });
+    await fireEvent.input(input, { target: { value: "  rina  " } });
+    input.focus();
+    await userEvent.keyboard("{Enter}");
 
     await screen.findByText(ObservationAuditText.NO_ENTRIES);
     expect(urls(fetch).at(-1)).toBe(byName);

@@ -131,11 +131,26 @@ describe("GET /api/attendance/audit", () => {
     expect(res.body.data!.paging.total).toBe(1);
   });
 
-  it("filters by who made the change, by part of the email and ignoring case", async () => {
+  it("searches email, class, student, NIS, and type", async () => {
     const part = manager.email.split("@")[0]!.toUpperCase();
-    const res = await audit(inClass("a", `&changed_by=${encodeURIComponent(part)}`), await signIn(auditor, AUDIT));
+    const cookie = await signIn(auditor, AUDIT);
+    const res = await audit(inClass("a", `&search=${encodeURIComponent(part)}`), cookie);
 
     expect(res.body.data!.items.map((item) => item.changed_by)).toEqual([manager.email]);
+    expect((await audit(`${recent()}&search=Class+b`, cookie)).body.data!.items.map((item) => item.class.name)).toEqual(["Class b"]);
+    expect((await audit(`${recent()}&search=Student+cy`, cookie)).body.data!.items.map((item) => item.student.full_name)).toEqual(["Student cy"]);
+    const nis = (await prismaClient.student.findUniqueOrThrow({ where: { id: studentIds.cy! } })).nis!;
+    expect((await audit(`${recent()}&search=${nis}`, cookie)).body.data!.items.some((item) => item.student.id === studentIds.cy)).toBe(true);
+    expect((await audit(inClass("a", "&search=corrected"), cookie)).body.data!.items.map((item) => item.kind)).toEqual([AttendanceChangeKind.CORRECTED]);
+    expect((await audit(inClass("a", "&search=submitted"), cookie)).body.data!.items.every((item) => item.kind === AttendanceChangeKind.SUBMITTED)).toBe(true);
+  });
+
+  it("searches the actor's Central name", async () => {
+    await prismaClient.user.update({ where: { central_person_id: manager.sub }, data: { full_name: "Attendance Manager" } });
+    const res = await audit(inClass("a", "&search=Attendance+Manager"), await signIn(auditor, AUDIT));
+
+    expect(res.body.data!.items).toHaveLength(1);
+    expect(res.body.data!.items[0]).toMatchObject({ changed_by: manager.email, changed_by_name: "Attendance Manager" });
   });
 
   it("pages the log and reports the totals", async () => {
@@ -202,7 +217,7 @@ describe("GET /api/attendance/audit", () => {
     ["no dates", ""],
     ["a missing end", `from=${lastSchoolDay()}`],
     ["an extra field", `${oneDay()}&student_id=x`],
-    ["an empty user filter", `${oneDay()}&changed_by=`],
+    ["an empty search", `${oneDay()}&search=`],
   ])("returns 400 for %s", async (_, query) => {
     expect((await audit(query, await signIn(auditor, AUDIT))).status).toBe(400);
   });

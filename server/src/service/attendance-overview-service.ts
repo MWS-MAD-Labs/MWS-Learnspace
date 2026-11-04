@@ -1,10 +1,10 @@
-import type { AttendanceStatus } from "../generated/prisma/client";
+import { TeacherRole, type AttendanceStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { NOT_RECORDED, type AttendanceTotals } from "../model/attendance-recap-model";
 import type { AttendanceOverviewResponse } from "../model/attendance-overview-model";
 import { schoolDaysBetween } from "../utils/date";
 import type { AttendanceOverviewQuery } from "../validation/attendance-validation";
-import { activeYearCovering } from "./attendance-year";
+import { yearCovering } from "./attendance-year";
 import type { AuthPrincipal } from "../model/auth-model";
 import { ClassRosterService } from "./class-roster-service";
 import { HolidayService } from "./holiday-service";
@@ -15,14 +15,13 @@ import { UnitScopeService } from "./unit-scope-service";
 // The route checks the permission; classes are limited to the unit scope of the user.
 export class AttendanceOverviewService {
   static async overview(query: AttendanceOverviewQuery, principal: AuthPrincipal): Promise<AttendanceOverviewResponse> {
-    await activeYearCovering(query.from, query.to);
+    const year = await yearCovering(query.from, query.to);
     const schoolDays = schoolDaysBetween(query.from, query.to, await HolidayService.rangesBetween(query.from, query.to));
     const schoolDaySet = new Set(schoolDays);
 
     const classes = await prismaClient.class.findMany({
       where: {
-        is_active: true,
-        academic_year: { is_active: true },
+        academic_year_id: year.id,
         // The unit scope of the user first; the unit and grade asked for can only narrow it further.
         AND: [
           UnitScopeService.classWhere(await UnitScopeService.of(principal)),
@@ -74,6 +73,19 @@ export class AttendanceOverviewService {
     });
 
     const summaryExpected = Object.values(summaryTotals).reduce((sum, count) => sum + count, 0);
+    const [homeroom, supports] = year.is_active ? await Promise.all([
+      prismaClient.teachingAssignment.findMany({
+        where: { class_id: { in: classIds }, role: { in: [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM] } },
+        distinct: ["member_person_id"],
+        select: { member_person_id: true },
+      }),
+      prismaClient.studentSupport.findMany({
+        where: { student: { class_id: { in: classIds } } },
+        distinct: ["member_person_id"],
+        select: { member_person_id: true },
+      }),
+    ]) : [null, null];
+    const uniqueStudents = new Set([...roster.days.values()].flatMap((students) => [...students.keys()]));
     const daily = schoolDays.map((date) => {
       const totals = dailyTotals.get(date)!;
       const expected = dailyExpected.get(date)!;
@@ -90,6 +102,12 @@ export class AttendanceOverviewService {
         student_count: summaryStudents,
         totals: summaryTotals,
         attendance_rate: attendanceRate(summaryTotals, summaryExpected),
+      },
+      scope: {
+        classes: classes.length,
+        students: uniqueStudents.size,
+        homeroom_teachers: homeroom?.length ?? null,
+        se_teachers: supports?.length ?? null,
       },
       daily,
     };

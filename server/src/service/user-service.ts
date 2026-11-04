@@ -4,6 +4,7 @@ import { toUserResponse, type UserResponse } from "../model/user-model";
 
 type HubUserInput = {
   personId: string;
+  fullName?: string | null;
   email: string;
   role: string;
   permissions: string[];
@@ -16,6 +17,7 @@ export class UserService {
   static async upsertFromHub(input: HubUserInput): Promise<UserResponse> {
     const data = {
       email: input.email,
+      ...(input.fullName !== undefined ? { full_name: input.fullName } : {}),
       role: input.role,
       permissions: input.permissions,
       status: UserStatus.ACTIVE,

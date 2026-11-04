@@ -101,6 +101,7 @@ export const historyItemSchema = z.object({
 export const auditItemSchema = z.object({
   changed_at: z.string(),
   changed_by: z.string().max(LIMITS.EMAIL_MAX),
+  changed_by_name: z.string().min(1).max(LIMITS.MEMBER_NAME_MAX).nullable(),
   action: z.enum(ObservationAction),
   assignment_id: z.uuid(),
   student: studentRefSchema,

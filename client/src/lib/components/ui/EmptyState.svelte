@@ -1,10 +1,17 @@
 <script lang="ts">
+  import { CircleCheck, SearchX } from "@lucide/svelte";
   import type { Snippet } from "svelte";
+  import { EmptyStateVariant } from "#lib/constants/ui.ts";
 
-  let { title, message, action }: { title: string; message?: string; action?: Snippet } = $props();
+  let { title, message, action, variant = EmptyStateVariant.DEFAULT }: { title: string; message?: string; action?: Snippet; variant?: EmptyStateVariant } = $props();
 </script>
 
-<div class="empty-state">
+<div class="empty-state {variant}">
+  {#if variant !== EmptyStateVariant.DEFAULT}
+    <span class="icon" aria-hidden="true">
+      {#if variant === EmptyStateVariant.FILTER}<SearchX size={22} />{:else}<CircleCheck size={22} />{/if}
+    </span>
+  {/if}
   <p class="title">{title}</p>
   {#if message}
     <p class="message">{message}</p>
@@ -23,6 +30,21 @@
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-lg);
     text-align: center;
+  }
+
+  .icon {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+  }
+
+  .success .icon {
+    color: var(--color-success);
   }
 
   .title {

@@ -2,6 +2,7 @@ import type { User, UserStatus } from "../generated/prisma/client";
 
 export type UserResponse = {
   id: string;
+  full_name: string | null;
   email: string;
   role: string;
   permissions: string[];
@@ -12,6 +13,7 @@ export type UserResponse = {
 export function toUserResponse(user: User): UserResponse {
   return {
     id: user.id,
+    full_name: user.full_name,
     email: user.email,
     role: user.role,
     permissions: user.permissions,

@@ -12,13 +12,25 @@ import { UnitScopeService, type UnitScope } from "./unit-scope-service";
 const startOfSchoolDay = (isoDate: string) => new Date(`${isoDate}T00:00:00${SCHOOL_UTC_OFFSET}`);
 
 function whereOf(query: AttendanceAuditQuery, scope: UnitScope): Prisma.AttendanceChangeWhereInput {
+  const kindSearch = query.search?.toUpperCase();
+  const search: Prisma.AttendanceChangeWhereInput[] = query.search
+    ? [
+        { changed_by: { email: { contains: query.search, mode: "insensitive" } } },
+        { changed_by: { full_name: { contains: query.search, mode: "insensitive" } } },
+        { record: { class: { name: { contains: query.search, mode: "insensitive" } } } },
+        { record: { student: { full_name: { contains: query.search, mode: "insensitive" } } } },
+        { record: { student: { nis: { contains: query.search, mode: "insensitive" } } } },
+        ...(AttendanceChangeKind.SUBMITTED.includes(kindSearch ?? "") ? [{ previous_status: null }] : []),
+        ...(AttendanceChangeKind.CORRECTED.includes(kindSearch ?? "") ? [{ previous_status: { not: null } }] : []),
+      ]
+    : [];
   return {
     record: { class: { ...UnitScopeService.classWhere(scope), ...(query.class_id ? { id: query.class_id } : {}) } },
     // from is the first school day and to the last, so the end is the start of the day after.
     created_at: { gte: startOfSchoolDay(query.from), lt: startOfSchoolDay(addDays(query.to, 1)) },
     ...(query.kind === AttendanceChangeKind.SUBMITTED ? { previous_status: null } : {}),
     ...(query.kind === AttendanceChangeKind.CORRECTED ? { previous_status: { not: null } } : {}),
-    ...(query.changed_by ? { changed_by: { email: { contains: query.changed_by, mode: "insensitive" } } } : {}),
+    ...(search.length > 0 ? { OR: search } : {}),
   };
 }
 
@@ -35,7 +47,7 @@ export class AttendanceAuditService {
         skip: (query.page - 1) * query.size,
         take: query.size,
         include: {
-          changed_by: { select: { email: true } },
+          changed_by: { select: { email: true, full_name: true } },
           record: {
             select: {
               date: true,
