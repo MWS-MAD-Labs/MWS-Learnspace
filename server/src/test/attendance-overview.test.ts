@@ -24,6 +24,9 @@ const people = createPersonTracker();
 const homeroom = people.create("overview-homeroom");
 const reader = people.create("overview-reader");
 const manager = people.create("overview-manager");
+const supporter = people.create("overview-supporter");
+const stranger = people.create("overview-stranger");
+const zedSupporter = people.create("overview-zed-supporter");
 
 let classIds: Record<string, string> = {};
 
@@ -38,6 +41,10 @@ async function overview(query: string, cookie?: string) {
   return { status: res.status, body: (await res.json()) as { data?: AttendanceOverviewResponse; errors?: string } };
 }
 
+const idsOf = async (label: string) => {
+  const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classIds[label]! }, include: { grade: true } });
+  return { unit: klass.grade.unit_id!, grade: klass.grade_id };
+};
 const range = () => `from=${addDays(lastSchoolDay(), -6)}&to=${lastSchoolDay()}`;
 const READ = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ];
 
@@ -154,10 +161,6 @@ describe("GET /api/attendance/overview", () => {
 
 
   describe("unit and grade filters", () => {
-    const idsOf = async (label: string) => {
-      const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classIds[label]! }, include: { grade: true } });
-      return { unit: klass.grade.unit_id!, grade: klass.grade_id };
-    };
     const rows = async (extra: string) => {
       const res = await overview(`${range()}${extra}`, await signIn(reader, READ));
       return { res, labels: res.body.data?.classes.map((row) => row.class.id).filter((id) => Object.values(classIds).includes(id)).map((id) => Object.keys(classIds).find((label) => classIds[label] === id)) };
@@ -203,9 +206,71 @@ describe("GET /api/attendance/overview", () => {
     expect(res.status).toBe(200);
   });
 
-  it("refuses a teacher without the read permission, and someone not signed in", async () => {
-    expect((await overview(range(), await signIn(homeroom, [Permission.USE, Permission.ATTENDANCE_RECORD]))).status).toBe(403);
-    expect((await overview(range())).status).toBe(401);
+  describe("a teacher without attendance.read", () => {
+    const RECORD = [Permission.USE, Permission.ATTENDANCE_RECORD];
+
+    it("gets the own class only, counted like the school view of that class", async () => {
+      const mine = (await overview(range(), await signIn(homeroom, RECORD))).body.data!;
+      const all = (await overview(range(), await signIn(reader, READ))).body.data!;
+
+      expect(mine.classes.map((row) => row.class.id)).toEqual([classIds.a!]);
+      expect(mine.classes[0]).toEqual(rowOf(all, "a"));
+      expect(mine.summary.student_count).toBe(rowOf(all, "a").student_count);
+      expect(mine.scope.classes).toBe(1);
+      expect(mine.daily.length).toBe(all.daily.length);
+    });
+
+    it("gets only the supported student in a class they do not teach", async () => {
+      const cy = await prismaClient.student.findFirstOrThrow({ where: { central_id: centralId("cy") } });
+      await prismaClient.studentSupport.create({
+        data: {
+          student_id: cy.id,
+          role: "SPECIAL_ED",
+          member_type: "EMPLOYEE",
+          member_central_id: "sup",
+          member_person_id: supporter.sub,
+          member_email: supporter.email,
+          member_name: "Supporter",
+          synced_at: new Date(),
+        },
+      });
+      const data = (await overview(range(), await signIn(supporter, RECORD))).body.data!;
+
+      expect(data.classes.map((row) => row.class.id)).toEqual([classIds.b!]);
+      expect(data.classes[0]!.student_count).toBe(1);
+      expect(data.summary.student_count).toBe(1);
+    });
+
+    it("counts only the supported student of a class with more students", async () => {
+      const zed = await prismaClient.student.findFirstOrThrow({ where: { central_id: centralId("zed") } });
+      await prismaClient.studentSupport.create({
+        data: { student_id: zed.id, role: "SPECIAL_ED", member_type: "EMPLOYEE", member_central_id: "sup2", member_person_id: zedSupporter.sub, member_email: zedSupporter.email, member_name: "Zed Supporter", synced_at: new Date() },
+      });
+      const data = (await overview(range(), await signIn(zedSupporter, RECORD))).body.data!;
+
+      expect(data.classes[0]!.student_count).toBe(1);
+      expect(data.classes[0]!.totals.SICK).toBe(1);
+      expect(data.classes[0]!.totals.PRESENT).toBe(0);
+    });
+
+    it("gets nothing when they teach and support no one, and stays out of other units", async () => {
+      const data = (await overview(range(), await signIn(stranger, RECORD))).body.data!;
+
+      expect(data.classes).toEqual([]);
+      expect(data.summary.student_count).toBe(0);
+    });
+
+    it("is not widened by the unit filter", async () => {
+      const unit = (await prismaClient.class.findUniqueOrThrow({ where: { id: classIds.c! }, include: { grade: true } })).grade.unit_id!;
+      const data = (await overview(`${range()}&unit_id=${unit}`, await signIn(homeroom, RECORD))).body.data!;
+
+      expect(data.classes).toEqual([]);
+    });
+
+    it("is refused without access, and for someone not signed in", async () => {
+      expect((await overview(range(), await signIn(homeroom, []))).status).toBe(403);
+      expect((await overview(range())).status).toBe(401);
+    });
   });
 
   it.each([

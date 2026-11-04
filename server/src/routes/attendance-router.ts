@@ -8,12 +8,12 @@ import type { AuthVariables } from "../type/hono-context";
 
 export const attendanceRouter = new Hono<{ Variables: AuthVariables }>();
 
-// manage requires read in the manifest, so read is enough to check.
+// Open to everyone with access: attendance.read widens it from the own classes to the unit scope.
 attendanceRouter.get(
   "/overview",
   readLimiterMiddleware,
   authMiddleware,
-  requirePermission(Permission.USE, Permission.ATTENDANCE_READ),
+  requirePermission(Permission.USE),
   (c) => AttendanceController.overview(c),
 );
 

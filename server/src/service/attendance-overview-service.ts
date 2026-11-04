@@ -10,21 +10,26 @@ import { ClassRosterService } from "./class-roster-service";
 import { HolidayService } from "./holiday-service";
 import { attendanceRate, emptyTotals } from "./attendance-totals";
 import { UnitScopeService } from "./unit-scope-service";
+import { Permission } from "../permissions";
 
-// A period across every class of the active year, for people allowed to see all attendance.
-// The route checks the permission; classes are limited to the unit scope of the user.
+// A period across classes of the active year. With attendance.read it is every class of the unit scope of the user.
+// Without it, a teacher gets their own classes: all students of a class they teach, only supported students otherwise.
 export class AttendanceOverviewService {
   static async overview(query: AttendanceOverviewQuery, principal: AuthPrincipal): Promise<AttendanceOverviewResponse> {
     const year = await yearCovering(query.from, query.to);
     const schoolDays = schoolDaysBetween(query.from, query.to, await HolidayService.rangesBetween(query.from, query.to));
     const schoolDaySet = new Set(schoolDays);
 
+    const personId = principal.claims.sub;
+    const ownOnly = !principal.user.permissions.includes(Permission.ATTENDANCE_READ);
     const classes = await prismaClient.class.findMany({
       where: {
         academic_year_id: year.id,
         // The unit scope of the user first; the unit and grade asked for can only narrow it further.
         AND: [
-          UnitScopeService.classWhere(await UnitScopeService.of(principal)),
+          ownOnly
+            ? { OR: [{ teaching_assignments: { some: { member_person_id: personId } } }, { students: { some: { is_active: true, supports: { some: { member_person_id: personId } } } } }] }
+            : UnitScopeService.classWhere(await UnitScopeService.of(principal)),
           ...(query.unit_id ? [{ grade: { unit_id: query.unit_id } }] : []),
           ...(query.grade_id ? [{ grade_id: query.grade_id }] : []),
         ],
@@ -35,6 +40,7 @@ export class AttendanceOverviewService {
     const classIds = classes.map((klass) => klass.id);
     // A student counts in a class for the days they were in it, so one who moved is in both, each for its days.
     const roster = await ClassRosterService.daysInClasses(prismaClient, classIds, schoolDays, query.from, query.to);
+    if (ownOnly) await AttendanceOverviewService.keepSupported(roster, classIds, personId);
     const recordsOf = new Map<string, AttendanceStatus[]>(classIds.map((id) => [id, []]));
     const dailyTotals = new Map(schoolDays.map((day) => [day, emptyTotals()]));
     const dailyExpected = new Map(schoolDays.map((day) => [day, 0]));
@@ -111,5 +117,20 @@ export class AttendanceOverviewService {
       },
       daily,
     };
+  }
+
+  // In a class the teacher does not teach, only the students they support stay.
+  private static async keepSupported(roster: Awaited<ReturnType<typeof ClassRosterService.daysInClasses>>, classIds: string[], personId: string) {
+    const [taught, supported] = await Promise.all([
+      prismaClient.teachingAssignment.findMany({ where: { class_id: { in: classIds }, member_person_id: personId }, select: { class_id: true } }),
+      prismaClient.student.findMany({ where: { class_id: { in: classIds }, supports: { some: { member_person_id: personId } } }, select: { id: true } }),
+    ]);
+    const taughtIds = new Set(taught.map((row) => row.class_id));
+    const supportedIds = new Set(supported.map((student) => student.id));
+    for (const classId of classIds) {
+      if (taughtIds.has(classId)) continue;
+      for (const studentId of [...roster.days.get(classId)!.keys()]) if (!supportedIds.has(studentId)) roster.days.get(classId)!.delete(studentId);
+    }
+    roster.records = roster.records.filter((record) => taughtIds.has(record.class_id) || supportedIds.has(record.student_id));
   }
 }
