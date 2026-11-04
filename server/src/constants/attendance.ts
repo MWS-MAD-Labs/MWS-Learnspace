@@ -26,7 +26,7 @@ export enum AttendanceErrorMessage {
   VERSION_CONFLICT = "Attendance was changed by someone else. Reload and try again.",
   INVALID_STUDENT_ID = "Invalid student id",
   NOTES_REQUIRED = "Notes are required for Late, Sick and Excused",
-  ALREADY_SUBMITTED = "Submitted attendance can only be corrected by an attendance manager",
+  ALREADY_SUBMITTED = "Submitted attendance can only be changed with a correction request",
   REASON_REQUIRED = "A reason is required to correct submitted attendance",
   RECORD_NOT_FOUND = "Attendance record not found",
   RANGE_ORDER = "The start date must not be after the end date",
@@ -49,3 +49,29 @@ export const STATUSES_NEEDING_NOTES: readonly AttendanceStatus[] = [
 
 // Present and late both count as attending in the recap rate.
 export const ATTENDING_STATUSES: readonly AttendanceStatus[] = [AttendanceStatus.PRESENT, AttendanceStatus.LATE];
+
+// Which list of correction requests: the ones I made, or the ones waiting for me to decide.
+export enum CorrectionScope {
+  MINE = "mine",
+  REVIEW = "review",
+}
+
+export enum CorrectionView {
+  PENDING = "pending",
+  HISTORY = "history",
+}
+
+export enum CorrectionErrorMessage {
+  NOT_SUBMITTED = "Only submitted attendance needs a correction request",
+  NO_CHANGE = "The correction is the same as the saved attendance",
+  PENDING_EXISTS = "This record already has a correction request waiting for a decision",
+  NOT_FOUND = "Correction request not found",
+  NOT_PENDING = "This request was already decided or cancelled",
+  OWN_REQUEST = "You can not decide your own request",
+  NOT_YOURS = "Only the person who made the request can cancel it",
+  STALE = "The record changed after this request was made. Reject it so the requester can ask again.",
+  NOTE_REQUIRED = "A note is required to reject a request",
+  INVALID_ID = "Invalid request id",
+  INVALID_SCOPE = "Scope must be mine or review",
+  INVALID_VIEW = "View must be pending or history",
+}

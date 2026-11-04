@@ -17,11 +17,13 @@ import { centralId } from "./academic-fixtures";
 import { syncYearAroundToday, today } from "./attendance-fixtures";
 import { centralClass, deleteAllTestData, findTestClasses } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
+import { APPROVER, correct } from "./correction-fixtures";
 import { centralStudent } from "./student-fixtures";
 import { createPersonTracker } from "./test-utils";
 
 const people = createPersonTracker();
 const manager = people.create("history-manager");
+const approver = people.create("history-approver");
 const MANAGE = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE];
 
 // A Monday a month back, well inside the active year, so these days have no holiday and no other test's records.
@@ -59,13 +61,12 @@ const names = async (label: string, date: string) => (await getDay(label, date))
 const recap = (label: string, from: string, to: string) =>
   call<AttendanceRecapResponse>("GET", `/api/classes/${classIds[label]}/attendance/recap?from=${from}&to=${to}`);
 
-async function save(label: string, date: string, labels: string[], reason?: string) {
+async function save(label: string, date: string, labels: string[]) {
   const current = await getDay(label, date);
   return call("PUT", `/api/classes/${classIds[label]}/attendance`, {
     date,
     expected_version: current.body.data?.version ?? "0",
     records: labels.map((student) => ({ student_id: studentIds[student], status: AttendanceStatus.PRESENT })),
-    ...(reason ? { reason } : {}),
   });
 }
 
@@ -180,21 +181,24 @@ describe("class history", () => {
       expect((await save("a", day(2), ["ana"])).status).toBe(200);
     });
 
-    it("lets a manager correct the record of a student who has since moved away", async () => {
+    it("lets a correction request change the record of a student who has since moved away", async () => {
       expect((await save("a", day(1), ["zed"])).status).toBe(200);
       await setPeriods("zed", [
         { class: "a", from: null, to: day(1) },
         { class: "b", from: day(2), to: null },
       ]);
+      await redis.del(cacheKey(CacheKey.AUTH_PRINCIPAL, approver.sub));
+      FakeCentral.grant(approver.sub, { permissions: APPROVER });
 
-      const corrected = await call("PUT", `/api/classes/${classId("a")}/attendance`, {
-        date: day(1),
-        expected_version: (await getDay("a", day(1))).body.data!.version,
-        records: [{ student_id: studentIds.zed!, status: AttendanceStatus.SICK, notes: "Flu" }],
-        reason: "Parent called",
-      });
+      const done = await correct(
+        classId("a"),
+        { date: day(1), student_id: studentIds.zed!, status: AttendanceStatus.SICK, notes: "Flu", reason: "Parent called" },
+        await cookie(),
+        await hubCookie(approver),
+      );
 
-      expect(corrected.status).toBe(200);
+      expect(done.status).toBe("APPROVED");
+      expect((await getDay("a", day(1))).body.data!.records.find((row) => row.student.id === studentIds.zed)).toMatchObject({ status: AttendanceStatus.SICK, corrected: true });
     });
 
     it("refuses a student of another class", async () => {

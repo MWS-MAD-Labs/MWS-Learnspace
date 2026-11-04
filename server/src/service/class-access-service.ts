@@ -12,8 +12,8 @@ const HOMEROOM_ROLES: readonly TeacherRole[] = [TeacherRole.HOMEROOM, TeacherRol
 // Every student of the class, or only some of them.
 export type StudentScope = { all: true } | { all: false; ids: ReadonlySet<string> };
 
-// null means none at all. canCorrect: may change attendance that was already submitted.
-export type AttendanceAccess = { visible: StudentScope | null; editable: StudentScope | null; canCorrect: boolean };
+// null means none at all. Initial submissions and correction requests have separate scopes.
+export type AttendanceAccess = { visible: StudentScope | null; editable: StudentScope | null; correctable: StudentScope | null };
 
 const ALL_STUDENTS: StudentScope = { all: true };
 
@@ -56,7 +56,7 @@ export class ClassAccessService {
     );
     const inUnit = wide && (await ClassAccessService.inUnitScope(classId, principal));
     if (inUnit && permissions.includes(Permission.ATTENDANCE_MANAGE)) {
-      return { visible: ALL_STUDENTS, editable: ALL_STUDENTS, canCorrect: true };
+      return { visible: ALL_STUDENTS, editable: ALL_STUDENTS, correctable: ALL_STUDENTS };
     }
 
     const personId = principal.claims.sub;
@@ -78,7 +78,7 @@ export class ClassAccessService {
     return {
       visible: seesClass ? ALL_STUDENTS : supportedScope,
       editable: !canRecord ? null : isHomeroom ? ALL_STUDENTS : supportedScope,
-      canCorrect: false,
+      correctable: !canRecord ? null : isHomeroom ? ALL_STUDENTS : supportedScope,
     };
   }
 }

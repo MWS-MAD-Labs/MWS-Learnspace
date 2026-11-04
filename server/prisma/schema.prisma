@@ -77,28 +77,31 @@ enum AttendanceStatus {
 }
 
 model User {
-  id                        String                  @id @default(uuid()) @db.Uuid
-  central_person_id         String                  @unique @db.VarChar(64)
-  full_name                 String?                 @db.VarChar(150)
-  email                     String                  @db.VarChar(100)
-  role                      String                  @db.VarChar(128)
-  permissions               String[]
-  status                    UserStatus              @default(ACTIVE)
-  entitlement_version       Int
+  id                          String                        @id @default(uuid()) @db.Uuid
+  central_person_id           String                        @unique @db.VarChar(64)
+  full_name                   String?                       @db.VarChar(150)
+  email                       String                        @db.VarChar(100)
+  role                        String                        @db.VarChar(128)
+  permissions                 String[]
+  status                      UserStatus                    @default(ACTIVE)
+  entitlement_version         Int
   // The unit on the person's Central employee profile. Limits what they see without scope.organization.
-  unit_central_id           String?                 @db.VarChar(64)
-  last_login_at             DateTime
-  attendance_records        AttendanceRecord[]
-  attendance_changes        AttendanceChange[]
-  school_holidays           SchoolHoliday[]
-  school_hours              SchoolHour[]
-  observation_definitions   ObservationDefinition[]
-  observation_assignments   ObservationAssignment[] @relation("AssignedBy")
-  observation_cancellations ObservationAssignment[] @relation("CancelledBy")
-  observation_changes       ObservationChange[]
-  fedc_observations         FedcObservation[]
-  created_at                DateTime                @default(now())
-  updated_at                DateTime                @updatedAt
+  unit_central_id             String?                       @db.VarChar(64)
+  last_login_at               DateTime
+  attendance_records          AttendanceRecord[]
+  attendance_changes          AttendanceChange[]
+  attendance_changes_approved AttendanceChange[]            @relation("ChangeApprovedBy")
+  correction_requests         AttendanceCorrectionRequest[] @relation("CorrectionRequestedBy")
+  correction_decisions        AttendanceCorrectionRequest[] @relation("CorrectionDecidedBy")
+  school_holidays             SchoolHoliday[]
+  school_hours                SchoolHour[]
+  observation_definitions     ObservationDefinition[]
+  observation_assignments     ObservationAssignment[]       @relation("AssignedBy")
+  observation_cancellations   ObservationAssignment[]       @relation("CancelledBy")
+  observation_changes         ObservationChange[]
+  fedc_observations           FedcObservation[]
+  created_at                  DateTime                      @default(now())
+  updated_at                  DateTime                      @updatedAt
 
   @@map("users")
 }
@@ -294,21 +297,22 @@ model StudentSupport {
 // Owned by Learnspace: one row per student, class and school day. A row is submitted
 // attendance; only an attendance manager may change it afterwards, with a reason.
 model AttendanceRecord {
-  id             String             @id @default(uuid()) @db.Uuid
-  student_id     String             @db.Uuid
-  student        Student            @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  class_id       String             @db.Uuid
-  class          Class              @relation(fields: [class_id], references: [id], onDelete: Restrict)
-  date           DateTime           @db.Date
-  status         AttendanceStatus
+  id                  String                        @id @default(uuid()) @db.Uuid
+  student_id          String                        @db.Uuid
+  student             Student                       @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  class_id            String                        @db.Uuid
+  class               Class                         @relation(fields: [class_id], references: [id], onDelete: Restrict)
+  date                DateTime                      @db.Date
+  status              AttendanceStatus
   // Only for LATE.
-  minutes_late   Int?
-  notes          String?            @db.VarChar(500)
-  recorded_by_id String             @db.Uuid
-  recorded_by    User               @relation(fields: [recorded_by_id], references: [id], onDelete: Restrict)
-  changes        AttendanceChange[]
-  created_at     DateTime           @default(now())
-  updated_at     DateTime           @updatedAt
+  minutes_late        Int?
+  notes               String?                       @db.VarChar(500)
+  recorded_by_id      String                        @db.Uuid
+  recorded_by         User                          @relation(fields: [recorded_by_id], references: [id], onDelete: Restrict)
+  changes             AttendanceChange[]
+  correction_requests AttendanceCorrectionRequest[]
+  created_at          DateTime                      @default(now())
+  updated_at          DateTime                      @updatedAt
 
   @@unique([student_id, class_id, date])
   @@index([class_id, date])
@@ -322,6 +326,9 @@ model AttendanceChange {
   record                AttendanceRecord  @relation(fields: [record_id], references: [id], onDelete: Cascade)
   changed_by_id         String            @db.Uuid
   changed_by            User              @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
+  // Who approved the correction request behind this change. Null for a first submit.
+  approved_by_id        String?           @db.Uuid
+  approved_by           User?             @relation("ChangeApprovedBy", fields: [approved_by_id], references: [id], onDelete: Restrict)
   previous_status       AttendanceStatus?
   previous_minutes_late Int?
   previous_notes        String?           @db.VarChar(500)
@@ -334,6 +341,45 @@ model AttendanceChange {
   @@index([record_id])
   @@index([created_at])
   @@map("attendance_changes")
+}
+
+enum AttendanceCorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// A request to change a submitted record. One pending request per record (a partial unique index in the
+// migration), so a record is corrected once at a time. Approving applies it and writes the history row.
+model AttendanceCorrectionRequest {
+  id                    String                     @id @default(uuid()) @db.Uuid
+  record_id             String                     @db.Uuid
+  record                AttendanceRecord           @relation(fields: [record_id], references: [id], onDelete: Cascade)
+  requested_by_id       String                     @db.Uuid
+  requested_by          User                       @relation("CorrectionRequestedBy", fields: [requested_by_id], references: [id], onDelete: Restrict)
+  status                AttendanceCorrectionStatus @default(PENDING)
+  previous_status       AttendanceStatus
+  previous_minutes_late Int?
+  previous_notes        String?                    @db.VarChar(500)
+  proposed_status       AttendanceStatus
+  proposed_minutes_late Int?
+  proposed_notes        String?                    @db.VarChar(500)
+  // The record as it was when the request was made. A record that changed since makes the request stale.
+  record_updated_at     DateTime
+  reason                String                     @db.VarChar(300)
+  decided_by_id         String?                    @db.Uuid
+  decided_by            User?                      @relation("CorrectionDecidedBy", fields: [decided_by_id], references: [id], onDelete: Restrict)
+  decided_at            DateTime?
+  decision_note         String?                    @db.VarChar(300)
+  // Set when the requester has seen the decision.
+  requester_seen_at     DateTime?
+  created_at            DateTime                   @default(now())
+
+  @@index([record_id, status])
+  @@index([requested_by_id, status])
+  @@index([status, created_at])
+  @@map("attendance_correction_requests")
 }
 
 // A school holiday, one day or a run of days. The days count as no school day: attendance is refused

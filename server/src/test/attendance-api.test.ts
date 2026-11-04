@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { randomUUID } from "node:crypto";
 import { web } from "../application/web";
 import { AcademicErrorMessage } from "../constants/academic";
-import { AttendanceErrorMessage, EMPTY_ATTENDANCE_VERSION } from "../constants/attendance";
+import { AttendanceErrorMessage, CorrectionErrorMessage, EMPTY_ATTENDANCE_VERSION } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
 import { AttendanceStatus, TeacherRole } from "../generated/prisma/client";
@@ -19,6 +19,7 @@ import { centralId } from "./academic-fixtures";
 import { beforeYear, lastSchoolDay, nextSchoolDay, pastWeekend, previousSchoolDay, syncYearAroundToday } from "./attendance-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
+import { APPROVER, correct, decideCorrection, requestCorrection } from "./correction-fixtures";
 import { centralStudent, centralSupport } from "./student-fixtures";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
@@ -30,6 +31,7 @@ const coordinator = people.create("att-coordinator");
 const seTeacher = people.create("att-se");
 const seOther = people.create("att-se-other");
 const manager = people.create("att-manager");
+const approver = people.create("att-approver");
 
 // The usual teacher role: may use Learnspace and record attendance where assigned.
 const TEACHER = [Permission.USE, Permission.ATTENDANCE_RECORD];
@@ -229,20 +231,20 @@ describe("attendance", () => {
       ]);
     });
 
-    it("locks submitted attendance for the teacher", async () => {
+    it("locks submitted attendance: saving refuses it, and can_edit then means a correction may be asked for", async () => {
       const cookie = await signIn(homeroom);
       const date = lastSchoolDay();
       const first = await save(classIds.a!, { date, expected_version: EMPTY_ATTENDANCE_VERSION, records: [present("ana")] }, cookie);
 
       const day = await getDay(classIds.a!, date, cookie);
       expect(day.body.data!.records.map((record) => [record.student.full_name, record.submitted, record.can_edit])).toEqual([
-        ["Ana", true, false],
+        ["Ana", true, true],
         ["Zed", false, true],
       ]);
 
       const change = await save(
         classIds.a!,
-        { date, expected_version: first.body.data!.version, reason: "Mistake", records: [{ student_id: studentIds.ana, status: AttendanceStatus.UNEXCUSED_ABSENCE }] },
+        { date, expected_version: first.body.data!.version, records: [{ student_id: studentIds.ana, status: AttendanceStatus.UNEXCUSED_ABSENCE }] },
         cookie,
       );
       expect(change).toEqual({ status: 403, body: { errors: AttendanceErrorMessage.ALREADY_SUBMITTED } });
@@ -343,8 +345,8 @@ describe("attendance", () => {
         expect(res.status).toBe(200);
       });
 
-      it("rejects a reason over 300 chars", async () => {
-        const res = await save(classIds.a!, { ...base(), reason: "R".repeat(LIMITS.CORRECTION_REASON_MAX + 1) }, await signIn(homeroom));
+      it("rejects a reason, which only a correction request takes", async () => {
+        const res = await save(classIds.a!, { ...base(), reason: "Because" }, await signIn(homeroom));
         expect(res.status).toBe(400);
       });
 
@@ -374,6 +376,19 @@ describe("attendance", () => {
     it("lets a special education teacher save their student", async () => {
       const res = await save(classIds.a!, { date: day(), expected_version: EMPTY_ATTENDANCE_VERSION, records: [present("ana")] }, await signIn(seTeacher));
       expect(res.status).toBe(200);
+    });
+
+    it("lets a special education teacher ask for a correction only for their submitted student", async () => {
+      const date = day();
+      await save(classIds.a!, { date, expected_version: EMPTY_ATTENDANCE_VERSION, records: [present("ana"), present("zed")] }, await signIn(homeroom));
+      const cookie = await signIn(seTeacher);
+      expect(names((await getDay(classIds.a!, date, cookie)).body)).toEqual([["Ana", true]]);
+
+      const asked = await requestCorrection(classIds.a!, { date, student_id: studentIds.ana, status: AttendanceStatus.SICK, notes: "Flu", reason: "Parent confirmed absence" }, cookie);
+      const other = await requestCorrection(classIds.a!, { date, student_id: studentIds.zed, status: AttendanceStatus.SICK, notes: "Flu", reason: "Not my student" }, cookie);
+
+      expect(asked.status).toBe(201);
+      expect(other.status).toBe(403);
     });
 
     it("refuses a special education teacher another student of the class and saves nothing", async () => {
@@ -408,6 +423,13 @@ describe("attendance", () => {
       expect((await save(classIds.a!, { date: day(), expected_version: EMPTY_ATTENDANCE_VERSION, records: [present("zed")] }, cookie)).status).toBe(200);
     });
 
+    it("keeps a regular subject teacher from asking for a correction of a student they do not support", async () => {
+      const date = day();
+      await save(classIds.a!, { date, expected_version: EMPTY_ATTENDANCE_VERSION, records: [present("ana")] }, await signIn(homeroom));
+      const res = await requestCorrection(classIds.a!, { date, student_id: studentIds.ana, status: AttendanceStatus.SICK, notes: "Flu", reason: "Subject correction" }, await signIn(subjectTeacher));
+      expect(res).toEqual({ status: 403, body: { errors: AuthErrorMessage.ACCESS_DENIED } });
+    });
+
     it("lets the manage permission record any class without an assignment", async () => {
       const cookie = await signIn(manager, [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]);
 
@@ -433,33 +455,44 @@ describe("attendance", () => {
       return { date, version: res.body.data!.version };
     }
 
-    it("lets a manager correct submitted attendance only with a reason", async () => {
-      const { date, version } = await submitAna();
+    const sick = (reason = "Parent called later") => ({ date: lastSchoolDay(), student_id: studentIds.ana!, status: AttendanceStatus.SICK, notes: "Flu", reason });
+    const approverCookie = () => signIn(approver, APPROVER);
+    const decideCorrectionOk = async (id: string, cookie: string) => expect((await decideCorrection(id, "approve", cookie, {})).status).toBe(200);
+
+    it("changes a submitted record only after a request is approved", async () => {
+      const { date } = await submitAna();
       const cookie = await manageCookie();
-      const correction = { date, expected_version: version, records: [{ student_id: studentIds.ana, status: AttendanceStatus.SICK, notes: "Flu" }] };
 
-      expect(await save(classIds.a!, correction, cookie)).toEqual({ status: 400, body: { errors: AttendanceErrorMessage.REASON_REQUIRED } });
-      expect((await save(classIds.a!, { ...correction, reason: "Parent called later" }, cookie)).status).toBe(200);
+      const asked = await requestCorrection(classIds.a!, sick(), cookie);
+      expect(asked.status).toBe(201);
+      const waiting = (await getDay(classIds.a!, date, cookie)).body.data!.records[0]!;
+      expect(waiting).toMatchObject({ status: AttendanceStatus.PRESENT, corrected: false, can_edit: false, pending_correction: asked.body.data!.id });
 
+      await decideCorrectionOk(asked.body.data!.id, await approverCookie());
       const day = await getDay(classIds.a!, date, cookie);
-      expect(day.body.data!.records[0]).toMatchObject({ status: AttendanceStatus.SICK, notes: "Flu", submitted: true, corrected: true, can_edit: true });
+      expect(day.body.data!.records[0]).toMatchObject({ status: AttendanceStatus.SICK, notes: "Flu", submitted: true, corrected: true, can_edit: true, pending_correction: null });
     });
 
-    it("keeps every submit and correction in the history, oldest first", async () => {
-      const { date, version } = await submitAna();
-      await save(
-        classIds.a!,
-        { date, expected_version: version, reason: "Parent called later", records: [{ student_id: studentIds.ana, status: AttendanceStatus.SICK, notes: "Flu" }] },
-        await manageCookie(),
-      );
+    it("needs a reason for the request", async () => {
+      await submitAna();
+      const { reason, ...withoutReason } = sick();
+
+      expect(reason).toBeDefined();
+      expect((await requestCorrection(classIds.a!, withoutReason, await manageCookie())).status).toBe(400);
+    });
+
+    it("keeps every submit and approved correction in the history, oldest first, with who approved", async () => {
+      const { date } = await submitAna();
+      await correct(classIds.a!, sick(), await manageCookie(), await approverCookie());
 
       const res = await history(classIds.a!, date, studentIds.ana!, await signIn(homeroom));
 
       expect(res.status).toBe(200);
       expect(res.body.data).toEqual([
-        expect.objectContaining({ changed_by: homeroom.email, previous: null, current: { status: AttendanceStatus.PRESENT, minutes_late: null, notes: null }, reason: null }),
+        expect.objectContaining({ changed_by: homeroom.email, approved_by: null, previous: null, current: { status: AttendanceStatus.PRESENT, minutes_late: null, notes: null }, reason: null }),
         expect.objectContaining({
           changed_by: manager.email,
+          approved_by: approver.email,
           previous: { status: AttendanceStatus.PRESENT, minutes_late: null, notes: null },
           current: { status: AttendanceStatus.SICK, minutes_late: null, notes: "Flu" },
           reason: "Parent called later",
@@ -467,10 +500,12 @@ describe("attendance", () => {
       ]);
     });
 
-    it("does not log a correction that changes nothing", async () => {
-      const { date, version } = await submitAna();
-      await save(classIds.a!, { date, expected_version: version, reason: "Check", records: [present("ana")] }, await manageCookie());
+    it("refuses a request that changes nothing, and logs nothing", async () => {
+      const { date } = await submitAna();
 
+      const res = await requestCorrection(classIds.a!, { date, student_id: studentIds.ana, status: AttendanceStatus.PRESENT, reason: "Check" }, await manageCookie());
+
+      expect(res).toEqual({ status: 400, body: { errors: CorrectionErrorMessage.NO_CHANGE } });
       expect((await history(classIds.a!, date, studentIds.ana!, await signIn(homeroom))).body.data).toHaveLength(1);
     });
 

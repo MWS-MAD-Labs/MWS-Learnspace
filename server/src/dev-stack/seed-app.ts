@@ -2,6 +2,7 @@ import type { HubSessionClaims } from "mws-central-auth/server";
 import { AttendanceStatus, Weekday } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
+import { AttendanceCorrectionService } from "../service/attendance-correction-service";
 import { AttendanceService } from "../service/attendance-service";
 import { FedcObservationService } from "../service/fedc-observation-service";
 import { HolidayService } from "../service/holiday-service";
@@ -60,6 +61,7 @@ async function clearAppData() {
   await prismaClient.fedcObservation.deleteMany();
   await prismaClient.observationAssignment.deleteMany();
   await prismaClient.observationDefinition.deleteMany();
+  await prismaClient.attendanceCorrectionRequest.deleteMany();
   await prismaClient.attendanceChange.deleteMany();
   await prismaClient.attendanceRecord.deleteMany();
   await prismaClient.schoolHour.deleteMany();
@@ -87,7 +89,7 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
 
   const unitCentralId = new Map(UNITS.map((unit) => [unit.key, unit.id]));
   const principals: Principals = new Map();
-  const needed = new Set([...world.data.classes.map((klass) => klass.homeroomId), "admin-absensi", "koordinator-se", "guru-se", "guru-se-dua", "super-admin"]);
+  const needed = new Set([...world.data.classes.map((klass) => klass.homeroomId), "admin-absensi", "koordinator-se", "guru-se", "guru-se-dua", "super-admin", "wali-kelas", "kepala-sekolah"]);
   for (const id of needed) {
     const actor = actorById(id)!;
     principals.set(id, await principalOf(actor, unitCentralId.get(actor.unit)!));
@@ -149,17 +151,23 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     }
   }
 
-  // One correction by the attendance admin, with its reason, so the history and the audit log have one.
+  // Three correction requests on Grade 1 Alpha: one approved, one rejected, one still waiting. A record is only
+  // changed by an approval, so the history and the Audit Log carry the requester and the approver.
   const alpha = classes.find((item) => item.central_id === "dev-class-g1-alpha");
-  const correctedDay = dayList.at(-2);
-  if (alpha && correctedDay && alpha.students[3]) {
-    const admin = who("admin-absensi");
-    const version = (await AttendanceService.getDay(alpha.id, correctedDay, admin)).version;
-    await AttendanceService.save(
-      alpha.id,
-      { date: correctedDay, expected_version: version, reason: "Parent sent a doctor's note", records: [{ student_id: alpha.students[3].id, status: AttendanceStatus.SICK, minutes_late: null, notes: "Doctor's note" }] },
-      admin,
-    );
+  if (alpha) {
+    const homeroom = who("wali-kelas");
+    const approver = who("kepala-sekolah");
+    const request = async (studentIndex: number, dayIndex: number, status: AttendanceStatus, notes: string | null, reason: string) => {
+      const student = alpha.students[studentIndex];
+      const date = dayList.at(dayIndex);
+      if (!student || !date) return null;
+      return AttendanceCorrectionService.request(alpha.id, { date, student_id: student.id, status, minutes_late: null, notes, reason }, homeroom);
+    };
+    const approved = await request(3, -2, AttendanceStatus.SICK, "Doctor's note", "Parent sent a doctor's note");
+    if (approved) await AttendanceCorrectionService.approve(approved.id, "Seen the note", approver);
+    const rejected = await request(4, -3, AttendanceStatus.UNEXCUSED_ABSENCE, null, "Marked present by mistake");
+    if (rejected) await AttendanceCorrectionService.reject(rejected.id, "The student was in class that day", approver);
+    await request(5, -4, AttendanceStatus.EXCUSED_ABSENCE, "Family event", "Parent called after the day");
   }
 
   // ---- Observations: one finished and read, one draft, one cancelled and then assigned again, one waiting.

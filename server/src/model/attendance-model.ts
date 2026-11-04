@@ -11,7 +11,10 @@ export type AttendanceRecordResponse = {
   submitted: boolean;
   submitted_at: string | null;
   corrected: boolean;
+  // For a submitted record: true when the user may ask for a correction.
   can_edit: boolean;
+  // The correction request waiting for a decision, if any.
+  pending_correction: string | null;
 };
 
 export type AttendanceDayResponse = {
@@ -30,12 +33,17 @@ export type AttendanceChangeResponse = {
   changed_at: string;
   changed_by: string;
   changed_by_name: string | null;
+  // Who approved the correction, null for a first submit.
+  approved_by: string | null;
+  approved_by_name: string | null;
   previous: AttendanceValues | null;
   current: AttendanceValues;
   reason: string | null;
 };
 
 export type RecordWithChangeCount = AttendanceRecord & { _count: { changes: number } };
+
+type Person = Pick<User, "email" | "full_name">;
 
 // Changes whenever a record of the day is added or saved, so a stale save can be refused.
 export function attendanceVersion(records: Pick<AttendanceRecord, "updated_at">[]): string {
@@ -49,6 +57,7 @@ export function toAttendanceRecordResponse(
   student: Student,
   record: RecordWithChangeCount | undefined,
   canEdit: boolean,
+  pendingCorrection: string | null = null,
 ): AttendanceRecordResponse {
   return {
     student: { id: student.id, nis: student.nis, full_name: student.full_name, nick_name: student.nick_name },
@@ -60,6 +69,7 @@ export function toAttendanceRecordResponse(
     submitted_at: record ? record.created_at.toISOString() : null,
     corrected: (record?._count.changes ?? 0) > 1,
     can_edit: canEdit,
+    pending_correction: pendingCorrection,
   };
 }
 
@@ -68,11 +78,13 @@ export const toAcademicYearRange = (year: { start_date: Date; end_date: Date | n
   end_date: year.end_date ? formatIsoDate(year.end_date) : null,
 });
 
-export function toAttendanceChangeResponse(change: AttendanceChange & { changed_by: Pick<User, "email" | "full_name"> }): AttendanceChangeResponse {
+export function toAttendanceChangeResponse(change: AttendanceChange & { changed_by: Person; approved_by: Person | null }): AttendanceChangeResponse {
   return {
     changed_at: change.created_at.toISOString(),
     changed_by: change.changed_by.email,
     changed_by_name: change.changed_by.full_name,
+    approved_by: change.approved_by?.email ?? null,
+    approved_by_name: change.approved_by?.full_name ?? null,
     previous: change.previous_status
       ? { status: change.previous_status, minutes_late: change.previous_minutes_late, notes: change.previous_notes }
       : null,

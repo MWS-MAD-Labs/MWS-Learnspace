@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AttendanceChangeKind, AttendanceErrorMessage, SCHOOL_TIME_ZONE, STATUSES_NEEDING_NOTES } from "../constants/attendance";
+import { AttendanceChangeKind, AttendanceErrorMessage, CorrectionErrorMessage, CorrectionScope, CorrectionView, SCHOOL_TIME_ZONE, STATUSES_NEEDING_NOTES } from "../constants/attendance";
 import { LIMITS } from "../constants/limits";
 import { AttendanceStatus } from "../generated/prisma/client";
 import { isWeekday, isWithinCalendarMonths, todayIn } from "../utils/date";
@@ -89,13 +89,53 @@ export class AttendanceValidation {
       AttendanceErrorMessage.RANGE_TOO_LONG,
     );
 
+  // Submitted attendance changes only through a request: the new values and why.
+  static readonly CORRECTION_REQUEST = z
+    .object({
+      date: schoolDate(),
+      student_id: z.uuid(AttendanceErrorMessage.INVALID_STUDENT_ID),
+      status: z.enum(AttendanceStatus),
+      minutes_late: z.number().int().min(LIMITS.MINUTES_LATE_MIN).max(LIMITS.MINUTES_LATE_MAX).nullable().optional(),
+      notes: z
+        .string()
+        .trim()
+        .max(LIMITS.ATTENDANCE_NOTES_MAX)
+        .nullable()
+        .optional()
+        .transform((notes) => notes || null),
+      reason: z.string().trim().min(1, AttendanceErrorMessage.REASON_REQUIRED).max(LIMITS.CORRECTION_REASON_MAX),
+    })
+    .strict()
+    .refine(
+      (body) => body.status === AttendanceStatus.LATE || body.minutes_late == null,
+      AttendanceErrorMessage.MINUTES_LATE_ONLY_FOR_LATE,
+    )
+    .refine((body) => !STATUSES_NEEDING_NOTES.includes(body.status) || body.notes !== null, AttendanceErrorMessage.NOTES_REQUIRED);
+
+  static readonly CORRECTION_LIST_QUERY = z
+    .object({
+      scope: z.enum(CorrectionScope, { error: CorrectionErrorMessage.INVALID_SCOPE }),
+      view: z.enum(CorrectionView, { error: CorrectionErrorMessage.INVALID_VIEW }).default(CorrectionView.PENDING),
+      page: wholeNumber(AttendanceErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
+      size: wholeNumber(AttendanceErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.AUDIT_PAGE_SIZE_MAX).default(LIMITS.AUDIT_PAGE_SIZE_DEFAULT),
+    })
+    .strict();
+
+  static readonly CORRECTION_PARAMS = z.object({ id: z.uuid(CorrectionErrorMessage.INVALID_ID) }).strict();
+
+  static readonly CORRECTION_APPROVE = z
+    .object({ note: z.string().trim().max(LIMITS.DECISION_NOTE_MAX).optional().transform((note) => note || null) })
+    .strict();
+
+  static readonly CORRECTION_REJECT = z
+    .object({ note: z.string().trim().min(1, CorrectionErrorMessage.NOTE_REQUIRED).max(LIMITS.DECISION_NOTE_MAX) })
+    .strict();
+
   static readonly SAVE = z
     .object({
       date: schoolDate(),
       expected_version: z.string().min(1).max(LIMITS.VERSION_MAX),
       records: z.array(recordSchema).min(1).max(LIMITS.ATTENDANCE_RECORDS_MAX),
-      // Needed only when a submitted record is corrected.
-      reason: z.string().trim().min(1, AttendanceErrorMessage.REASON_REQUIRED).max(LIMITS.CORRECTION_REASON_MAX).optional(),
     })
     .strict()
     .refine(
@@ -110,3 +150,5 @@ export type AttendanceOverviewQuery = z.infer<typeof AttendanceValidation.OVERVI
 export type AttendanceRecapQuery = z.infer<typeof AttendanceValidation.RECAP_QUERY>;
 export type AttendanceAuditQuery = z.infer<typeof AttendanceValidation.AUDIT_QUERY>;
 export type AttendanceSaveRequest = z.infer<typeof AttendanceValidation.SAVE>;
+export type CorrectionRequestInput = z.infer<typeof AttendanceValidation.CORRECTION_REQUEST>;
+export type CorrectionListQuery = z.infer<typeof AttendanceValidation.CORRECTION_LIST_QUERY>;

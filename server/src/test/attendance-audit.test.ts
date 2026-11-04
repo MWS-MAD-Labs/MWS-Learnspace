@@ -15,6 +15,7 @@ import { centralId } from "./academic-fixtures";
 import { addDays, lastSchoolDay, syncYearAroundToday, today } from "./attendance-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
+import { APPROVER, correct } from "./correction-fixtures";
 import { centralStudent } from "./student-fixtures";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
@@ -23,6 +24,7 @@ const homeroom = people.create("audit-homeroom");
 const reader = people.create("audit-reader");
 const manager = people.create("audit-manager");
 const auditor = people.create("audit-auditor");
+const approver = people.create("audit-approver");
 
 const MANAGE = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE];
 const AUDIT = [Permission.USE, Permission.SCOPE_ORGANIZATION, Permission.AUDIT_READ];
@@ -40,13 +42,13 @@ async function audit(query: string, cookie?: string) {
   return { status: res.status, body: (await res.json()) as { data?: AttendanceAuditResponse; errors?: string } };
 }
 
-async function putDay(classId: string, date: string, cookie: string, records: unknown[], reason?: string) {
+async function putDay(classId: string, date: string, cookie: string, records: unknown[]) {
   const day = await web.request(`/api/classes/${classId}/attendance?date=${date}`, { headers: { cookie } });
   const version = ((await day.json()) as { data: { version: string } }).data.version;
   const res = await web.request(`/api/classes/${classId}/attendance`, {
     method: "PUT",
     headers: { cookie, "content-type": "application/json" },
-    body: JSON.stringify({ date, expected_version: version, records, ...(reason ? { reason } : {}) }),
+    body: JSON.stringify({ date, expected_version: version, records }),
   });
   expect(res.status).toBe(200);
 }
@@ -82,7 +84,12 @@ describe("GET /api/attendance/audit", () => {
     ]);
     const admin = await signIn(manager, MANAGE);
     await putDay(classIds.b!, day, admin, [{ student_id: studentIds.cy, status: AttendanceStatus.PRESENT }]);
-    await putDay(classIds.a!, day, admin, [{ student_id: studentIds.zed, status: AttendanceStatus.PRESENT }], "Parent called");
+    await correct(
+      classIds.a!,
+      { date: day, student_id: studentIds.zed!, status: AttendanceStatus.PRESENT, reason: "Parent called" },
+      admin,
+      await signIn(approver, APPROVER),
+    );
   });
 
   afterAll(async () => {
@@ -108,6 +115,7 @@ describe("GET /api/attendance/audit", () => {
       previous: { status: AttendanceStatus.SICK, notes: "Flu" },
       current: { status: AttendanceStatus.PRESENT },
       reason: "Parent called",
+      approved_by: approver.email,
     });
     expect(items.slice(1).every((item) => item.kind === AttendanceChangeKind.SUBMITTED && item.previous === null)).toBe(true);
     const times = items.map((item) => item.changed_at);

@@ -20,6 +20,8 @@ classRouter.get("/:id/attendance", readLimiterMiddleware, ...canUse, (c) => Atte
 
 classRouter.put("/:id/attendance", writeLimiterMiddleware, ...canUse, (c) => AttendanceController.save(c));
 
+classRouter.post("/:id/attendance/corrections", writeLimiterMiddleware, ...canUse, (c) => AttendanceController.requestCorrection(c));
+
 classRouter.get("/:id/attendance/history", readLimiterMiddleware, ...canUse, (c) => AttendanceController.history(c));
 
 classRouter.get("/:id/attendance/recap", readLimiterMiddleware, ...canUse, (c) => AttendanceController.recap(c));

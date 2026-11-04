@@ -48,6 +48,7 @@ export class AttendanceAuditService {
         take: query.size,
         include: {
           changed_by: { select: { email: true, full_name: true } },
+          approved_by: { select: { email: true, full_name: true } },
           record: {
             select: {
               date: true,
