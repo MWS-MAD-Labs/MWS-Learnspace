@@ -1,0 +1,85 @@
+import { Permission } from "../permissions";
+
+// The units of the fake school. The keys are what actors and classes point at.
+export enum UnitKey {
+  KINDERGARTEN = "kindergarten",
+  ELEMENTARY = "elementary",
+  JUNIOR_HIGH = "junior-high",
+}
+
+export type DevActor = {
+  // The letter used in docs/uat.md, or a short name for the extra teachers.
+  code: string;
+  id: string;
+  name: string;
+  email: string;
+  personId: string;
+  role: string;
+  permissions: readonly Permission[];
+  unit: UnitKey;
+  // False for the person who must be turned away: Central has no Learnspace access for them.
+  entitled: boolean;
+  covers: string;
+};
+
+const personId = (n: number) => `d3a10000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+type Spec = Omit<DevActor, "personId" | "email" | "permissions"> & { n: number; permissions: readonly Permission[] };
+
+const spec = (value: Spec): DevActor => {
+  const { n, permissions, ...rest } = value;
+  return { ...rest, personId: personId(n), email: `${rest.id}@dev.local`, permissions: [Permission.USE, ...permissions] };
+};
+
+export const DEV_ACTORS: readonly DevActor[] = [
+  spec({ n: 1, code: "A", id: "guru-mapel", name: "Guru Mapel", role: "Subject Teacher", permissions: [], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-02, 03, 15" }),
+  spec({ n: 2, code: "B", id: "wali-kelas", name: "Wali Kelas", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-06 to 11, 25" }),
+  spec({
+    n: 3,
+    code: "C",
+    id: "guru-se",
+    name: "Guru SE",
+    role: "Special Education Teacher",
+    permissions: [Permission.ATTENDANCE_RECORD, Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD],
+    unit: UnitKey.ELEMENTARY,
+    entitled: true,
+    covers: "UAT-14, 32",
+  }),
+  spec({
+    n: 4,
+    code: "D",
+    id: "kepala-sekolah",
+    name: "Kepala Sekolah",
+    role: "Principal",
+    permissions: [Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.SCOPE_ORGANIZATION],
+    unit: UnitKey.ELEMENTARY,
+    entitled: true,
+    covers: "UAT-16 to 19, 26, 29",
+  }),
+  spec({ n: 5, code: "E", id: "admin-absensi", name: "Admin Absensi", role: "Attendance Admin", permissions: [Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-12, 13, 20, 21, 36" }),
+  spec({ n: 6, code: "F", id: "auditor", name: "Auditor", role: "Auditor", permissions: [Permission.AUDIT_READ], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-24, 34" }),
+  spec({ n: 7, code: "G", id: "tanpa-akses", name: "Tanpa Akses", role: "No Learnspace Role", permissions: [], unit: UnitKey.ELEMENTARY, entitled: false, covers: "UAT-01, 02" }),
+  spec({
+    n: 8,
+    code: "H",
+    id: "kepala-unit-tk",
+    name: "Kepala Unit TK",
+    role: "Unit Principal",
+    permissions: [Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ],
+    unit: UnitKey.KINDERGARTEN,
+    entitled: true,
+    covers: "UAT-29",
+  }),
+  spec({ n: 9, code: "I", id: "koordinator-se", name: "Koordinator SE", role: "SE Coordinator", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-30, 31, 33" }),
+  spec({ n: 10, code: "J", id: "guru-se-dua", name: "Guru SE 2", role: "Special Education Teacher", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-32, 33" }),
+  spec({ n: 11, code: "K", id: "super-admin", name: "Super Admin", role: "Super Admin", permissions: Object.values(Permission).filter((key) => key !== Permission.USE), unit: UnitKey.ELEMENTARY, entitled: true, covers: "Menjelajah semua menu" }),
+  // Teachers of other classes: they own the attendance of those classes in the seed, and can sign in too.
+  spec({ n: 21, code: "T-TK", id: "guru-tk", name: "Guru TK Rina", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.KINDERGARTEN, entitled: true, covers: "Kelas TK" }),
+  spec({ n: 22, code: "T-1B", id: "guru-1b", name: "Guru 1B Budi", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 1 Beta" }),
+  spec({ n: 23, code: "T-2A", id: "guru-2a", name: "Guru 2A Dewi", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 2 Alpha" }),
+  spec({ n: 24, code: "T-7A", id: "guru-7a", name: "Guru 7A Eko", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Grade 7 Alpha" }),
+  spec({ n: 25, code: "T-1S", id: "guru-pendamping", name: "Guru Pendamping Sari", role: "Supporting Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Wali pendamping Grade 1 Alpha" }),
+];
+
+export const actorById = (id: string) => DEV_ACTORS.find((actor) => actor.id === id);
+export const actorByPerson = (person: string) => DEV_ACTORS.find((actor) => actor.personId === person);

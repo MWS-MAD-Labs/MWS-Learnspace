@@ -13,7 +13,13 @@
     "typecheck": "tsc --noEmit",
     "permissions:sync": "bun run scripts/permissions.ts sync",
     "permissions:check": "bun run scripts/permissions.ts check",
-    "sync:academic": "bun run scripts/sync-academic.ts"
+    "sync:academic": "bun run scripts/sync-academic.ts",
+    "uat:stack": "bun run src/dev-stack/index.ts",
+    "uat:db": "bun --env-file=.env.uat run scripts/uat-db.ts",
+    "uat:reset": "bun --env-file=.env.uat run scripts/uat-db.ts reset",
+    "uat:server": "bun --env-file=.env.uat run --hot src/index.ts",
+    "uat:sync": "bun --env-file=.env.uat run scripts/sync-academic.ts",
+    "uat:seed": "bun --env-file=.env.uat run scripts/uat-seed.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

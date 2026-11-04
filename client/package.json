@@ -5,6 +5,7 @@
   "scripts": {
     "postinstall": "cd node_modules/mws-central-auth && (test -d dist || (bun install --ignore-scripts && bun run build))",
     "dev": "vite dev",
+    "dev:uat": "vite dev --mode uat",
     "build": "vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",

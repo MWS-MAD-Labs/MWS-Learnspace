@@ -1,0 +1,240 @@
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { todayIn } from "../utils/date";
+import type { Permission } from "../permissions";
+import { UnitKey, actorById, actorByPerson, type DevActor } from "./actors";
+
+// What the fake Central holds, in the shapes the Learnspace sync reads (see validation/central-*.ts).
+export type CentralMember = { type: "EMPLOYEE"; id: string; person_id: string; email: string; full_name: string };
+export type CentralYear = {
+  academic_year_id: string;
+  academic_year: string;
+  start_date: string;
+  end_date: string;
+  semesters: { semester_id: string; name: string; position: number; start_date: string; end_date: string; half_end_date: string }[];
+};
+export type CentralClassRow = {
+  class_id: string;
+  class_name: string;
+  grade_id: string;
+  grade_name: string;
+  additional_grade_ids: string[];
+  additional_grade_names: string[];
+  unit_id: string;
+  unit_name: string;
+  academic_year_id: string;
+};
+export type CentralAssignmentRow = { class_id: string; role: "HOMEROOM" | "SUPPORTING_HOMEROOM" | "SUBJECT_TEACHER"; subject: string | null; workforce_member: CentralMember };
+export type CentralStudentRow = {
+  id: string;
+  person_id: string;
+  nis: string;
+  full_name: string;
+  nick_name: string;
+  email: string;
+  gender: "MALE" | "FEMALE";
+  status: "ACTIVE";
+  current_grade_id: string;
+  current_class_id: string | null;
+  enrollment_start_date: string | null;
+};
+export type CentralSupportRow = { student_id: string; role: "SPECIAL_ED"; workforce_member: CentralMember };
+
+export type WorldUnit = { key: UnitKey; id: string; name: string };
+export type WorldClass = CentralClassRow & { key: string; unitKey: UnitKey; homeroomId: string };
+
+export const UNITS: readonly WorldUnit[] = [
+  { key: UnitKey.KINDERGARTEN, id: "dev-unit-kindergarten", name: "Kindergarten" },
+  { key: UnitKey.ELEMENTARY, id: "dev-unit-elementary", name: "Elementary" },
+  { key: UnitKey.JUNIOR_HIGH, id: "dev-unit-junior-high", name: "Junior High" },
+];
+
+const unitOf = (key: UnitKey) => UNITS.find((unit) => unit.key === key)!;
+
+const GRADES = {
+  KG_A: { id: "dev-grade-kg-a", name: "Kindergarten A", unit: UnitKey.KINDERGARTEN },
+  G1: { id: "dev-grade-1", name: "Grade 1", unit: UnitKey.ELEMENTARY },
+  G2: { id: "dev-grade-2", name: "Grade 2", unit: UnitKey.ELEMENTARY },
+  G7: { id: "dev-grade-7", name: "Grade 7", unit: UnitKey.JUNIOR_HIGH },
+} as const;
+
+type GradeKey = keyof typeof GRADES;
+type ClassSpec = { key: string; name: string; grade: GradeKey; students: number; homeroom: string };
+
+// 1A has 12 students so the 10 row paging shows; every class has a different homeroom teacher.
+const CLASS_SPECS: readonly ClassSpec[] = [
+  { key: "kg-a1", name: "Kindergarten A1", grade: "KG_A", students: 8, homeroom: "guru-tk" },
+  { key: "g1-alpha", name: "Grade 1 Alpha", grade: "G1", students: 12, homeroom: "wali-kelas" },
+  { key: "g1-beta", name: "Grade 1 Beta", grade: "G1", students: 6, homeroom: "guru-1b" },
+  { key: "g2-alpha", name: "Grade 2 Alpha", grade: "G2", students: 5, homeroom: "guru-2a" },
+  { key: "g7-alpha", name: "Grade 7 Alpha", grade: "G7", students: 5, homeroom: "guru-7a" },
+];
+
+const FIRST_NAMES = ["Alya", "Budi", "Citra", "Dimas", "Eka", "Farah", "Galih", "Hana", "Indra", "Jihan", "Kirana", "Lukman", "Maya", "Nadia", "Oka", "Putri", "Raka", "Salsa", "Tegar", "Umar", "Vina", "Wulan", "Xavier", "Yuni", "Zaki"];
+const LAST_NAMES = ["Pratama", "Santoso", "Wijaya", "Lestari", "Hidayat", "Kusuma", "Permata", "Saputra"];
+
+const member = (actor: DevActor): CentralMember => ({ type: "EMPLOYEE", id: `dev-emp-${actor.id}`, person_id: actor.personId, email: actor.email, full_name: actor.name });
+
+// The academic year that holds today: it began on the 1st of July, so the week, month and semester views always have days.
+export function buildYear(today: string): CentralYear {
+  const month = Number(today.slice(5, 7));
+  const start = Number(today.slice(0, 4)) - (month >= 7 ? 0 : 1);
+  return {
+    academic_year_id: `dev-year-${start}`,
+    academic_year: `${start}/${start + 1}`,
+    start_date: `${start}-07-01`,
+    end_date: `${start + 1}-06-30`,
+    semesters: [
+      { semester_id: `dev-semester-${start}-1`, name: "Semester 1", position: 1, start_date: `${start}-07-01`, end_date: `${start}-12-19`, half_end_date: `${start}-09-30` },
+      { semester_id: `dev-semester-${start}-2`, name: "Semester 2", position: 2, start_date: `${start + 1}-01-04`, end_date: `${start + 1}-06-19`, half_end_date: `${start + 1}-03-31` },
+    ],
+  };
+}
+
+type Data = {
+  year: CentralYear;
+  classes: WorldClass[];
+  assignments: CentralAssignmentRow[];
+  students: CentralStudentRow[];
+  supports: CentralSupportRow[];
+  // Permissions a scenario took away from an actor, by actor id.
+  withoutPermissions: Map<string, Permission[]>;
+};
+
+// The students that a special education teacher supports, by position in Grade 1 Alpha and Grade 1 Beta.
+// The last student of Grade 1 Alpha has no support teacher on purpose.
+const SUPPORT_PLAN: readonly { teacher: string; class: string; positions: number[] }[] = [
+  { teacher: "guru-se", class: "g1-alpha", positions: [0, 1] },
+  { teacher: "guru-se-dua", class: "g1-beta", positions: [0] },
+];
+
+function build(today: string): Data {
+  const year = buildYear(today);
+  const classes: WorldClass[] = CLASS_SPECS.map((spec) => {
+    const grade = GRADES[spec.grade];
+    const unit = unitOf(grade.unit);
+    return {
+      key: spec.key,
+      unitKey: unit.key,
+      homeroomId: spec.homeroom,
+      class_id: `dev-class-${spec.key}`,
+      class_name: spec.name,
+      grade_id: grade.id,
+      grade_name: grade.name,
+      additional_grade_ids: [],
+      additional_grade_names: [],
+      unit_id: unit.id,
+      unit_name: unit.name,
+      academic_year_id: year.academic_year_id,
+    };
+  });
+
+  let counter = 0;
+  const students: CentralStudentRow[] = [];
+  const addStudent = (klass: WorldClass | null, gradeId: string, positionInClass: number) => {
+    counter += 1;
+    const first = FIRST_NAMES[(counter - 1) % FIRST_NAMES.length]!;
+    const last = LAST_NAMES[(counter + positionInClass) % LAST_NAMES.length]!;
+    const n = String(counter).padStart(2, "0");
+    students.push({
+      id: `dev-student-${n}`,
+      person_id: `d3a20000-0000-4000-8000-0000000000${n}`,
+      nis: `26${String(counter).padStart(5, "0")}`,
+      full_name: `${first} ${last}`,
+      nick_name: first,
+      email: `${first.toLowerCase()}.${n}@students.dev.local`,
+      gender: counter % 2 === 0 ? "MALE" : "FEMALE",
+      status: "ACTIVE",
+      current_grade_id: gradeId,
+      current_class_id: klass?.class_id ?? null,
+      enrollment_start_date: null,
+    });
+  };
+  CLASS_SPECS.forEach((spec) => {
+    const klass = classes.find((item) => item.key === spec.key)!;
+    for (let position = 0; position < spec.students; position += 1) addStudent(klass, klass.grade_id, position);
+  });
+  // A student Central has not put in a class yet.
+  addStudent(null, GRADES.G1.id, 0);
+
+  const assignments: CentralAssignmentRow[] = classes.map((klass) => ({
+    class_id: klass.class_id,
+    role: "HOMEROOM",
+    subject: null,
+    workforce_member: member(actorById(klass.homeroomId)!),
+  }));
+  const alpha = classes.find((klass) => klass.key === "g1-alpha")!;
+  assignments.push(
+    { class_id: alpha.class_id, role: "SUPPORTING_HOMEROOM", subject: null, workforce_member: member(actorById("guru-pendamping")!) },
+    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", workforce_member: member(actorById("guru-mapel")!) },
+    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "English", workforce_member: member(actorById("guru-mapel")!) },
+  );
+  const beta = classes.find((klass) => klass.key === "g1-beta")!;
+  assignments.push({ class_id: beta.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", workforce_member: member(actorById("guru-mapel")!) });
+
+  const supports: CentralSupportRow[] = SUPPORT_PLAN.flatMap((plan) => {
+    const klass = classes.find((item) => item.key === plan.class)!;
+    const inClass = students.filter((student) => student.current_class_id === klass.class_id);
+    return plan.positions.map((position) => ({ student_id: inClass[position]!.id, role: "SPECIAL_ED" as const, workforce_member: member(actorById(plan.teacher)!) }));
+  });
+
+  return { year, classes, assignments, students, supports, withoutPermissions: new Map() };
+}
+
+// The fake Central. Scenarios change it in memory; reset() puts it back, and a restart does the same.
+export class DevWorld {
+  data: Data;
+  readonly #today: () => string;
+
+  constructor(today: () => string = () => todayIn(SCHOOL_TIME_ZONE)) {
+    this.#today = today;
+    this.data = build(today());
+  }
+
+  reset() {
+    this.data = build(this.#today());
+  }
+
+  today() {
+    return this.#today();
+  }
+
+  years() {
+    return [this.data.year];
+  }
+
+  classes(): CentralClassRow[] {
+    return this.data.classes.map(({ key: _key, unitKey: _unit, homeroomId: _homeroom, ...row }) => row);
+  }
+
+  assignments() {
+    return this.data.assignments;
+  }
+
+  students() {
+    return this.data.students;
+  }
+
+  supports() {
+    return this.data.supports;
+  }
+
+  // The unit an employee belongs to in Central; null when the person is not an employee.
+  employeeUnit(personId: string): { unit_id: string; full_name: string } | null {
+    const actor = actorByPerson(personId);
+    return actor ? { unit_id: unitOf(actor.unit).id, full_name: actor.name } : null;
+  }
+
+  // What Central says a person may do in Learnspace; null for someone with no access.
+  entitlement(personId: string): { actor: DevActor; permissions: readonly string[] } | null {
+    const actor = actorByPerson(personId);
+    if (!actor || !actor.entitled) return null;
+    const removed = this.data.withoutPermissions.get(actor.id) ?? [];
+    return { actor, permissions: actor.permissions.filter((key) => !removed.includes(key)) };
+  }
+
+  classByKey(key: string) {
+    return this.data.classes.find((klass) => klass.key === key);
+  }
+}
+
+export const homeroomOf = (world: DevWorld, classKey: string): DevActor => actorById(world.classByKey(classKey)!.homeroomId)!;

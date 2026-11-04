@@ -7,6 +7,10 @@ server/src/generated/
 .env.*
 !.env.example
 !.env.test
+!.env.uat.example
+
+# Local keys of the dev stack
+server/.dev-stack/
 
 # AI tooling
 graphify-out/
