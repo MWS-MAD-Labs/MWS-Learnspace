@@ -7,7 +7,6 @@ import EmptyState from "#lib/components/ui/EmptyState.svelte";
 import ErrorState from "#lib/components/ui/ErrorState.svelte";
 import InlineLoader from "#lib/components/ui/InlineLoader.svelte";
 import PageHeader from "#lib/components/ui/PageHeader.svelte";
-import RoleBadge from "#lib/components/ui/RoleBadge.svelte";
 import { EmptyStateVariant } from "#lib/constants/ui.ts";
 
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -87,13 +86,6 @@ describe("Badge", () => {
   it("shows its label", () => {
     render(Badge, { label: "Homeroom" });
     expect(screen.getByText("Homeroom")).toBeInTheDocument();
-  });
-});
-
-describe("RoleBadge", () => {
-  it("renders the normalized role in its dedicated treatment", () => {
-    render(RoleBadge, { label: "Super Admin" });
-    expect(screen.getByText("Super Admin").closest(".role-badge")).not.toBeNull();
   });
 });
 

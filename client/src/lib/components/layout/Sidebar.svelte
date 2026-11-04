@@ -27,7 +27,7 @@
   <div class="footer">
     <HubLink homeUrl={user.hub.home_url} />
     <div class="profile">
-      <UserCard email={user.email} role={user.role} fullName={user.full_name} />
+      <UserCard email={user.email} fullName={user.full_name} />
     </div>
   </div>
 </div>

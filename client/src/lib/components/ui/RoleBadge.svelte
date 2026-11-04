@@ -10,6 +10,8 @@
   .role-badge {
     --role-color: var(--color-text-muted);
     --role-soft: var(--color-accent);
+    // The second colour of the ring: the role colour thinned out on the card, so the ring is never see-through.
+    --role-ring: color-mix(in srgb, var(--role-color) 35%, var(--color-surface-card));
 
     position: relative;
     isolation: isolate;
@@ -20,14 +22,19 @@
     border-radius: var(--radius-full);
     overflow: hidden;
 
+    // Two solid colours going round: nothing in the ring lets the page behind it show through.
     &::before {
       position: absolute;
       z-index: -2;
+      top: 50%;
+      left: 50%;
       width: 160%;
       aspect-ratio: 1;
-      background: conic-gradient(from 0deg, transparent 0 22%, var(--role-color) 28% 52%, transparent 58% 74%, var(--role-color) 80% 100%);
+      background: conic-gradient(from 0deg, var(--role-color), var(--role-ring) 25%, var(--role-color) 50%, var(--role-ring) 75%, var(--role-color));
       content: "";
-      transition: transform 0.8s ease;
+      translate: -50% -50%;
+      rotate: 0deg;
+      transition: rotate 0.8s ease;
     }
 
     &::after {
@@ -41,7 +48,7 @@
 
     &:hover::before,
     &:focus-within::before {
-      transform: rotate(180deg);
+      rotate: 180deg;
     }
 
     span {

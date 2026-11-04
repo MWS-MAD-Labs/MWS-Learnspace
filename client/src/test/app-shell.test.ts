@@ -58,11 +58,12 @@ describe("AppShell", () => {
     expect(screen.queryByRole("link", { name: NavLabel.DASHBOARD })).toBeNull();
   });
 
-  it("shows the user initials, email and role", () => {
+  it("shows the user initials and email in the profile, without a role badge", () => {
     renderShell(validMe({ full_name: null, email: "ana.putri@millennia21.id" }));
     expect(screen.getByText("AP")).toBeInTheDocument();
     expect(screen.getByText("ana.putri@millennia21.id")).toBeInTheDocument();
-    expect(screen.getByText("Teacher")).toBeInTheDocument();
+    expect(screen.queryByText("Teacher")).toBeNull();
+    expect(document.querySelector(".role-badge")).toBeNull();
   });
 
   it("links back to the Hub home from the user's session", () => {

@@ -21,7 +21,7 @@ const INITIALS_LENGTH = 2;
 
 // "ana.putri@x" -> "AP", "dummystaff@x" -> "DU".
 export function initials(email: string) {
-  const parts = (email.split("@")[0] ?? "").split(/[._-]+/).filter(Boolean);
+  const parts = (email.split("@")[0] ?? "").split(/[._\s-]+/).filter(Boolean);
   const letters = parts.length > 1 ? parts.map((part) => part[0]).join("") : (parts[0] ?? "");
   return letters.slice(0, INITIALS_LENGTH).toUpperCase();
 }

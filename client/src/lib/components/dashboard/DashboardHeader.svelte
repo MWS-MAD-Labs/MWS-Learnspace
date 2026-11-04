@@ -23,7 +23,7 @@
     <p class="greeting">{DashboardText.GREETING}, {displayName(user)}</p>
   </div>
   <div class="header-side">
-    <RoleBadge label={displayRole(user.role)} tone={roleTone(user.role)} />
+    <RoleBadge label={displayRole(user.role)} tone={roleTone(user.permissions)} />
     <p class="datetime"><span>{date}</span><time datetime={now.toISOString()}>{time}</time></p>
   </div>
 </header>

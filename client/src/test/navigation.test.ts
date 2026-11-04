@@ -89,6 +89,9 @@ describe("initials", () => {
     ["ana.putri@millennia21.id", "AP"],
     ["budi_santoso-wijaya@millennia21.id", "BS"],
     ["a@millennia21.id", "A"],
+    ["Ana Putri", "AP"],
+    ["Budi Santoso Wijaya", "BS"],
+    ["  Ana   Putri ", "AP"],
   ])("initials(%s) is %s", (email, expected) => {
     expect(initials(email)).toBe(expected);
   });
