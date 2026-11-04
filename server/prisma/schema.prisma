@@ -32,6 +32,14 @@ enum SupportRole {
   SPECIAL_ED
 }
 
+enum Weekday {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+}
+
 enum ObservationType {
   FEDC
 }
@@ -83,6 +91,7 @@ model User {
   attendance_records        AttendanceRecord[]
   attendance_changes        AttendanceChange[]
   school_holidays           SchoolHoliday[]
+  school_hours              SchoolHour[]
   observation_definitions   ObservationDefinition[]
   observation_assignments   ObservationAssignment[] @relation("AssignedBy")
   observation_cancellations ObservationAssignment[] @relation("CancelledBy")
@@ -134,13 +143,14 @@ model Semester {
 // Units, grades, classes, subjects and teaching assignments come from the
 // class sync. Units, grades and subjects are never deleted.
 model Unit {
-  id         String   @id @default(uuid()) @db.Uuid
-  central_id String   @unique @db.VarChar(64)
-  name       String   @db.VarChar(100)
-  grades     Grade[]
-  synced_at  DateTime
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
+  id           String       @id @default(uuid()) @db.Uuid
+  central_id   String       @unique @db.VarChar(64)
+  name         String       @db.VarChar(100)
+  grades       Grade[]
+  school_hours SchoolHour[]
+  synced_at    DateTime
+  created_at   DateTime     @default(now())
+  updated_at   DateTime     @updatedAt
 
   @@map("units")
 }
@@ -448,4 +458,26 @@ model ObservationChange {
 
   @@index([assignment_id, created_at])
   @@map("observation_changes")
+}
+
+// When a unit starts and ends its school day. An entry without dates is the regular schedule; one with
+// dates, such as Ramadan hours, replaces it on the days it names. Times are local school time.
+model SchoolHour {
+  id            String    @id @default(uuid()) @db.Uuid
+  unit_id       String    @db.Uuid
+  unit          Unit      @relation(fields: [unit_id], references: [id], onDelete: Restrict)
+  name          String    @db.VarChar(100)
+  // Minutes since midnight, so no time zone is stored.
+  start_minute  Int
+  end_minute    Int
+  days          Weekday[]
+  start_date    DateTime? @db.Date
+  end_date      DateTime? @db.Date
+  created_by_id String    @db.Uuid
+  created_by    User      @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  @@index([unit_id])
+  @@map("school_hours")
 }

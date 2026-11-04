@@ -1,0 +1,17 @@
+export enum SchoolHourErrorMessage {
+  INVALID_ID = "Invalid school hour id",
+  INVALID_UNIT_ID = "Invalid unit id",
+  INVALID_TIME = "Time must be HH:MM, from 00:00 to 23:59",
+  INVALID_DAY = "Days must be Monday to Friday",
+  NOT_FOUND = "School hour not found",
+  UNIT_NOT_FOUND = "Unit not found",
+  TIME_ORDER = "School must start before it ends",
+  DAYS_REQUIRED = "Pick at least one day",
+  DUPLICATE_DAY = "Each day can appear only once",
+  DATES_TOGETHER = "Give both dates, or neither",
+  DATE_ORDER = "The start date must not be after the end date",
+  TOO_LONG = "A dated schedule can be at most 366 days",
+  OVERLAPS_REGULAR = "This unit already has a regular schedule on one of these days",
+  OVERLAPS_DATED = "This unit already has a dated schedule that overlaps on one of these days",
+  CHANGED = "School hours were changed by someone else. Try again.",
+}

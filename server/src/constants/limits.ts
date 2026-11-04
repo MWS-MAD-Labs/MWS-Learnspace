@@ -30,6 +30,9 @@ export const LIMITS = {
   CLASS_STUDENTS_MAX: 1000,
   HOLIDAY_NAME_MAX: 100,
   HOLIDAY_DAYS_MAX: 120,
+  SCHOOL_HOUR_NAME_MAX: 100,
+  // A dated schedule, such as Ramadan hours, lasts at most a year.
+  SCHOOL_HOUR_DAYS_MAX: 366,
   AUDIT_MONTHS_MAX: 3,
   AUDIT_PAGE_SIZE_DEFAULT: 25,
   AUDIT_PAGE_SIZE_MAX: 100,
