@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath } from "#lib/constants/api.ts";
 import { ClockText } from "#lib/constants/copy.ts";
@@ -26,7 +26,9 @@ const renderAs = (permissions: string[] = [Permission.USE]) => {
   session.user = validMe({ permissions });
   return render(ClockPanel);
 };
-const lines = () => within(screen.getByRole("list", { name: ClockText.UNITS })).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim());
+const panel = () => screen.getByRole("region", { name: ClockText.LABEL });
+const headline = () => panel().querySelector(".headline");
+const allUnits = () => [...screen.getByRole("list", { name: ClockText.UNITS }).querySelectorAll("li")].map((item) => item.textContent);
 
 describe("ClockPanel", () => {
   beforeEach(() => {
@@ -43,108 +45,170 @@ describe("ClockPanel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the date, and a line for each unit with the nearest event first", async () => {
-    mockApi({ [HOURS]: [ok([elementary, kinder])] });
-    renderAs();
+  describe("what is on the screen", () => {
+    it("shows the time big and the date short, with nothing else when no hours are set", async () => {
+      mockApi({ [ApiPath.SCHOOL_HOURS]: [ok([])] });
+      renderAs();
+      await vi.waitFor(() => expect(schoolHours.loaded).toBe(true));
 
-    await vi.waitFor(() => expect(lines()).toHaveLength(2));
-    expect(screen.getByText("Wednesday, 4 November 2026")).toBeInTheDocument();
-    expect(lines()).toEqual([`Kindergarten ${ClockText.DISMISSAL} 12:00, ${ClockText.IN} 1 h`, `Elementary ${ClockText.DISMISSAL} 15:00, ${ClockText.IN} 4 h`]);
+      expect(screen.getByText("11:00")).toBeInTheDocument();
+      expect(screen.getByText("Wed, 4 Nov 2026")).toBeInTheDocument();
+      expect(panel().querySelectorAll("p")).toHaveLength(1);
+      expect(screen.queryByText(/not set/i)).toBeNull();
+      expect(screen.queryByRole("link")).toBeNull();
+    });
+
+    it("has no seconds, no long date and no picture of a clock face", () => {
+      mockApi({});
+      const { container } = renderAs();
+
+      expect(screen.queryByText(/11:00:/)).toBeNull();
+      expect(screen.queryByText(/Wednesday/)).toBeNull();
+      expect(container.querySelector("svg")).toBeNull();
+    });
+
+    it("adds one line for the nearest event, and puts every unit in the tooltip instead of on the screen", async () => {
+      mockApi({ [HOURS]: [ok([elementary, kinder])] });
+      renderAs();
+
+      await vi.waitFor(() => expect(headline()).not.toBeNull());
+      expect(headline()).toHaveTextContent("Kindergarten dismissal 12:00, in 1 h");
+      expect(panel().querySelectorAll("p")).toHaveLength(2);
+      expect(panel()).toHaveAttribute("title", `Kindergarten: ${ClockText.DISMISSAL} 12:00, ${ClockText.IN} 1 h\nElementary: ${ClockText.DISMISSAL} 15:00, ${ClockText.IN} 4 h`);
+    });
+
+    it("keeps every unit for a screen reader, in a list that takes no room on the screen", async () => {
+      mockApi({ [HOURS]: [ok([elementary, kinder])] });
+      renderAs();
+
+      await vi.waitFor(() => expect(headline()).not.toBeNull());
+      expect(allUnits()).toEqual([`Kindergarten: ${ClockText.DISMISSAL} 12:00, ${ClockText.IN} 1 h`, `Elementary: ${ClockText.DISMISSAL} 15:00, ${ClockText.IN} 4 h`]);
+    });
+
+    it("has no tooltip when there is nothing to say", () => {
+      mockApi({});
+      renderAs();
+
+      expect(panel()).not.toHaveAttribute("title");
+    });
+
+    it("reads the time as a time element", () => {
+      mockApi({});
+      renderAs();
+
+      expect(screen.getByText("11:00").closest("time")).toHaveAttribute("datetime", "2026-11-04T11:00");
+    });
   });
 
-  it("names the clock with the time and the date", async () => {
-    mockApi({ [HOURS]: [ok([elementary])] });
-    renderAs();
+  describe("as time passes", () => {
+    it("counts down, and moves to the next unit once one is dismissed", async () => {
+      mockApi({ [HOURS]: [ok([elementary, kinder])] });
+      renderAs();
+      await vi.waitFor(() => expect(headline()).toHaveTextContent("Kindergarten dismissal 12:00, in 1 h"));
 
-    expect(screen.getByRole("img")).toHaveAccessibleName("11:00, Wednesday, 4 November 2026");
+      await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+      expect(headline()).toHaveTextContent("Kindergarten dismissal 12:00, in 30 min");
+      expect(screen.getByText("11:30")).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+      expect(headline()).toHaveTextContent("Elementary dismissal 15:00, in 3 h");
+    });
+
+    it("loses the line when the last unit is dismissed", async () => {
+      mockApi({ [HOURS]: [ok([kinder])] });
+      renderAs();
+      await vi.waitFor(() => expect(headline()).not.toBeNull());
+
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+
+      expect(headline()).toBeNull();
+      expect(screen.getByText("12:00")).toBeInTheDocument();
+    });
+
+    it("stops ticking when it goes away", async () => {
+      mockApi({ [HOURS]: [ok([kinder])] });
+      const { unmount } = renderAs();
+      await vi.waitFor(() => expect(headline()).not.toBeNull());
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+      unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 
-  it("draws an arc and a coloured dot for each unit, the same colour for the same unit", async () => {
-    const { container } = renderAs();
-    mockApi({ [HOURS]: [ok([elementary, kinder])] });
-    await schoolHours.reload();
+  describe("no school", () => {
+    it("has no line on a holiday, but still tells every unit in the tooltip", async () => {
+      holidays.set([holidayItem({ name: "Idul Fitri", start_date: "2026-11-04", end_date: "2026-11-04" })]);
+      mockApi({ [HOURS]: [ok([elementary])] });
+      renderAs();
 
-    await vi.waitFor(() => expect(container.querySelectorAll(".arc")).toHaveLength(2));
-    const dotTones = [...container.querySelectorAll(".unit")].map((item) => [item.querySelector(".name")!.textContent, item.querySelector(".dot")!.className.match(/tone-\d/)![0]]);
-    expect(Object.fromEntries(dotTones)).toEqual({ Elementary: "tone-0", Kindergarten: "tone-1" });
-    const arcs = [...container.querySelectorAll(".arc")];
-    expect([arcs.some((arc) => arc.classList.contains("tone-0")), arcs.some((arc) => arc.classList.contains("tone-1"))]).toEqual([true, true]);
+      await vi.waitFor(() => expect(allUnits()).toHaveLength(1));
+      expect(headline()).toBeNull();
+      expect(panel()).toHaveAttribute("title", `Elementary: ${ClockText.NO_SCHOOL_HOLIDAY} Idul Fitri`);
+    });
+
+    it("has no line on a weekend", async () => {
+      vi.setSystemTime(at("11:00:00", "2026-11-07"));
+      mockApi({ [HOURS]: [ok([elementary])] });
+      renderAs();
+
+      await vi.waitFor(() => expect(allUnits()).toHaveLength(1));
+      expect(headline()).toBeNull();
+      expect(allUnits()[0]).toContain(ClockText.NO_SCHOOL_WEEKEND);
+    });
+
+    it("follows a dated schedule over the regular one", async () => {
+      const dated = schoolHourItem({ id: "5c0d0000-0000-4000-8000-0000000000d1", name: "Ramadan", start_time: "08:00", end_time: "13:00", start_date: "2026-11-01", end_date: "2026-11-30" });
+      mockApi({ [HOURS]: [ok([elementary, dated])] });
+      renderAs();
+
+      await vi.waitFor(() => expect(headline()).toHaveTextContent("Elementary dismissal 13:00, in 2 h"));
+    });
   });
 
-  it("counts down as the clock ticks, and moves a unit to dismissed at its dismissal minute", async () => {
-    mockApi({ [HOURS]: [ok([kinder])] });
-    renderAs();
-    await vi.waitFor(() => expect(lines()).toHaveLength(1));
-    expect(lines()[0]).toContain(`${ClockText.IN} 1 h`);
+  describe("setting hours up", () => {
+    it("gives someone who manages attendance a small icon link when no hours are set, with no sentence", async () => {
+      mockApi({ [HOURS]: [ok([])] });
+      renderAs([Permission.USE, Permission.ATTENDANCE_MANAGE]);
 
-    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
-    expect(lines()[0]).toContain(`${ClockText.IN} 30 min`);
+      const link = await screen.findByRole("link", { name: ClockText.SET_UP });
 
-    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
-    expect(lines()[0]).toContain(`${ClockText.DISMISSED} 12:00`);
-  });
+      expect(link).toHaveAttribute("href", "/school-hours");
+      expect(link).toHaveTextContent("");
+      expect(link.querySelector("svg")).not.toBeNull();
+    });
 
-  it("stops ticking when it goes away", async () => {
-    mockApi({ [HOURS]: [ok([kinder])] });
-    const { unmount } = renderAs();
-    await vi.waitFor(() => expect(lines()).toHaveLength(1));
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    it("gives it to nobody else", async () => {
+      mockApi({ [HOURS]: [ok([])] });
+      renderAs([Permission.USE, Permission.ATTENDANCE_READ]);
+      await vi.waitFor(() => expect(schoolHours.loaded).toBe(true));
 
-    unmount();
+      expect(screen.queryByRole("link", { name: ClockText.SET_UP })).toBeNull();
+    });
 
-    expect(vi.getTimerCount()).toBe(0);
-  });
+    it("takes it away once hours exist", async () => {
+      mockApi({ [HOURS]: [ok([elementary])] });
+      renderAs([Permission.USE, Permission.ATTENDANCE_MANAGE]);
+      await vi.waitFor(() => expect(schoolHours.loaded).toBe(true));
 
-  it("says why there is no school on a holiday, and on a weekend", async () => {
-    holidays.set([holidayItem({ name: "Idul Fitri", start_date: "2026-11-04", end_date: "2026-11-04" })]);
-    mockApi({ [HOURS]: [ok([elementary])] });
-    renderAs();
-    await vi.waitFor(() => expect(lines()).toHaveLength(1));
-    expect(lines()[0]).toContain(`${ClockText.NO_SCHOOL_HOLIDAY} Idul Fitri`);
+      expect(screen.queryByRole("link", { name: ClockText.SET_UP })).toBeNull();
+    });
 
-    vi.setSystemTime(at("11:00:00", "2026-11-07"));
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(lines()[0]).toContain(ClockText.NO_SCHOOL_WEEKEND);
-  });
+    it("waits for the hours to load before offering it", () => {
+      mockApi({});
+      renderAs([Permission.USE, Permission.ATTENDANCE_MANAGE]);
 
-  it("follows a dated schedule over the regular one", async () => {
-    const dated = schoolHourItem({ id: "5c0d0000-0000-4000-8000-0000000000d1", name: "Ramadan", start_time: "08:00", end_time: "13:00", start_date: "2026-11-01", end_date: "2026-11-30" });
-    mockApi({ [HOURS]: [ok([elementary, dated])] });
-    renderAs();
+      expect(screen.queryByRole("link", { name: ClockText.SET_UP })).toBeNull();
+    });
 
-    await vi.waitFor(() => expect(lines()).toHaveLength(1));
-    expect(lines()[0]).toContain(`${ClockText.DISMISSAL} 13:00, ${ClockText.IN} 2 h`);
-  });
+    it("still shows the time and date when the hours can not be read", async () => {
+      mockApi({ [HOURS]: [{ status: 500, body: {} }] });
+      renderAs();
+      await vi.waitFor(() => expect(schoolHours.loaded).toBe(true));
 
-  it("says school hours are not set, and offers a way to set them only to someone who manages", async () => {
-    mockApi({ [HOURS]: [ok([])] });
-    const first = renderAs([Permission.USE, Permission.ATTENDANCE_MANAGE]);
-
-    expect(await screen.findByText(ClockText.NOT_SET)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: ClockText.SET_UP })).toHaveAttribute("href", "/school-hours");
-    first.unmount();
-    schoolHours.reset();
-
-    mockApi({ [HOURS]: [ok([])] });
-    renderAs();
-    expect(await screen.findByText(ClockText.NOT_SET)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: ClockText.SET_UP })).toBeNull();
-  });
-
-  it("says nothing about school hours until they have loaded", () => {
-    mockApi({});
-    renderAs();
-
-    expect(screen.queryByText(ClockText.NOT_SET)).toBeNull();
-    expect(screen.queryByRole("list", { name: ClockText.UNITS })).toBeNull();
-  });
-
-  it("still shows the clock and the date when the school hours can not be read", async () => {
-    mockApi({ [HOURS]: [{ status: 500, body: {} }] });
-    renderAs();
-
-    expect(await screen.findByText(ClockText.NOT_SET)).toBeInTheDocument();
-    expect(screen.getByText("Wednesday, 4 November 2026")).toBeInTheDocument();
-    expect(screen.getByRole("img")).toBeInTheDocument();
+      expect(screen.getByText("11:00")).toBeInTheDocument();
+      expect(screen.getByText("Wed, 4 Nov 2026")).toBeInTheDocument();
+    });
   });
 });

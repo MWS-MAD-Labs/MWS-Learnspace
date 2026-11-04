@@ -734,9 +734,10 @@ export enum WeekdayShort {
 
 export enum ClockText {
   LABEL = "School clock",
-  NOT_SET = "School hours are not set.",
   SET_UP = "Set School Hours",
   STARTS = "Starts",
+  HEADLINE_STARTS = "starts",
+  HEADLINE_DISMISSAL = "dismissal",
   DISMISSAL = "Dismissal",
   DISMISSED = "Dismissed at",
   IN = "in",

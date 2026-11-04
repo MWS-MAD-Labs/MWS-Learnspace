@@ -6,9 +6,6 @@ import { weekdayName } from "./school-date.ts";
 
 const MINUTES_PER_HOUR = 60;
 const SECONDS_PER_MINUTE = 60;
-const HOURS_ON_DIAL = 12;
-const DEGREES = 360;
-const MINUTES_ON_DIAL = HOURS_ON_DIAL * MINUTES_PER_HOUR;
 
 // The school's wall clock at one moment: its date, weekday (null on a weekend), and time of day.
 export type SchoolMoment = { date: string; weekday: Weekday | null; minutes: number; seconds: number };
@@ -129,41 +126,31 @@ export function clockLine(clock: UnitClock): string {
   }
 }
 
-// ---- The dial
+// ---- What the clock says
 
-export type HandAngles = { hour: number; minute: number; second: number };
+const pad = (value: number) => String(value).padStart(2, "0");
 
-// Degrees clockwise from 12 o'clock.
-export function handAngles(moment: SchoolMoment): HandAngles {
-  const minuteOfHour = moment.minutes % MINUTES_PER_HOUR;
-  return {
-    hour: ((moment.minutes % MINUTES_ON_DIAL) / MINUTES_ON_DIAL) * DEGREES,
-    minute: ((minuteOfHour * SECONDS_PER_MINUTE + moment.seconds) / (MINUTES_PER_HOUR * SECONDS_PER_MINUTE)) * DEGREES,
-    second: (moment.seconds / SECONDS_PER_MINUTE) * DEGREES,
-  };
+// "07:42", the school's time.
+export const clockTime = (now: Date) => {
+  const { minutes } = schoolMoment(now);
+  return `${pad(Math.floor(minutes / MINUTES_PER_HOUR))}:${pad(minutes % MINUTES_PER_HOUR)}`;
+};
+
+// "Wed, 4 Nov 2026", the school's date, short enough for one line.
+export function clockDate(now: Date): string {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: SCHOOL_TIME_ZONE, weekday: "short", day: "numeric", month: "short", year: "numeric" }).formatToParts(now);
+  const part = (type: string) => parts.find((item) => item.type === type)!.value;
+  return `${part("weekday")}, ${part("day")} ${part("month")} ${part("year")}`;
 }
 
-export type DialArc = { unitId: string; ring: number; from: number; to: number; sweep: number };
-
-// The dial has room for this many rings; a school with more units shows the first ones by name.
-export const MAX_RINGS = 4;
-
-// A unit keeps its ring, and so its colour, for as long as it exists: by name, never by what comes next.
-export function unitRings(clocks: readonly UnitClock[]): Map<string, number> {
-  const byName = [...clocks].sort((left, right) => left.unit.name.localeCompare(right.unit.name, undefined, { numeric: true }) || left.unit.id.localeCompare(right.unit.id));
-  return new Map(byName.slice(0, MAX_RINGS).map((clock, ring) => [clock.unit.id, ring]));
+// One short sentence for the unit with the next start or dismissal ("Kindergarten dismissal 12:00, in 1 h"),
+// or null when nothing is left today. The clocks are already sorted, the nearest first.
+export function clockHeadline(clocks: readonly UnitClock[]): string | null {
+  const next = clocks.find((clock) => clock.remaining !== null);
+  if (!next) return null;
+  const event = next.state === UnitState.BEFORE ? `${ClockText.HEADLINE_STARTS} ${next.entry!.start_time}` : `${ClockText.HEADLINE_DISMISSAL} ${next.entry!.end_time}`;
+  return `${next.unit.name} ${event}, ${ClockText.IN} ${formatRemaining(next.remaining!)}`;
 }
 
-// The school day of every unit that has one today, as arcs on the 12 hour dial, one ring per unit. A day of
-// twelve hours or more fills its ring.
-export function dialArcs(clocks: readonly UnitClock[]): DialArc[] {
-  const rings = unitRings(clocks);
-  return clocks.flatMap((clock) => {
-    const ring = rings.get(clock.unit.id);
-    if (ring === undefined || !clock.entry) return [];
-    const start = minutesOf(clock.entry.start_time);
-    const from = ((start % MINUTES_ON_DIAL) / MINUTES_ON_DIAL) * DEGREES;
-    const sweep = Math.min((minutesOf(clock.entry.end_time) - start) / MINUTES_ON_DIAL, 1) * DEGREES;
-    return [{ unitId: clock.unit.id, ring, from, to: from + sweep, sweep }];
-  });
-}
+// Every unit on its own line, for a tooltip and for a screen reader.
+export const clockLines = (clocks: readonly UnitClock[]): string[] => clocks.map((clock) => `${clock.unit.name}: ${clockLine(clock)}`);

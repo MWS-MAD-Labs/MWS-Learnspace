@@ -4,85 +4,58 @@
   let { label, tone = BadgeTone.NEUTRAL }: { label: string; tone?: BadgeTone } = $props();
 </script>
 
-<span class="role-badge {tone}"><span>{label}</span></span>
+<span class="role-badge {tone}"><span class="dot" aria-hidden="true"></span><span class="label">{label}</span></span>
 
 <style lang="scss">
+  // A flat pill: a thin border, a soft tint, a dot in the colour of the role. Nothing moves.
   .role-badge {
     --role-color: var(--color-text-muted);
     --role-soft: var(--color-accent);
-    // The second colour of the ring: the role colour thinned out on the card, so the ring is never see-through.
-    --role-ring: color-mix(in srgb, var(--role-color) 35%, var(--color-surface-card));
+    --role-text: var(--color-text);
 
-    position: relative;
-    isolation: isolate;
-    display: inline-grid;
-    min-height: 2rem;
-    padding: 2px;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 1.75rem;
+    padding: 0 var(--space-3);
+    border: 1px solid color-mix(in srgb, var(--role-color) 30%, var(--color-surface-card));
     border-radius: var(--radius-full);
-    overflow: hidden;
+    background: var(--role-soft);
+    color: var(--role-text);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
 
-    // Two solid colours going round: nothing in the ring lets the page behind it show through.
-    &::before {
-      position: absolute;
-      z-index: -2;
-      top: 50%;
-      left: 50%;
-      width: 160%;
-      aspect-ratio: 1;
-      background: conic-gradient(from 0deg, var(--role-color), var(--role-ring) 25%, var(--role-color) 50%, var(--role-ring) 75%, var(--role-color));
-      content: "";
-      translate: -50% -50%;
-      rotate: 0deg;
-      transition: rotate 0.8s ease;
-    }
-
-    &::after {
-      position: absolute;
-      z-index: -1;
-      inset: 2px;
-      border-radius: var(--radius-full);
-      background: var(--role-soft);
-      content: "";
-    }
-
-    &:hover::before,
-    &:focus-within::before {
-      rotate: 180deg;
-    }
-
-    span {
-      padding: 0 var(--space-4);
-      color: var(--role-color);
-      font-size: var(--text-xs);
-      font-weight: 600;
-      white-space: nowrap;
-    }
+  .dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex: none;
+    border-radius: var(--radius-full);
+    background: var(--role-color);
   }
 
   .primary {
     --role-color: var(--color-primary);
     --role-soft: var(--color-primary-soft);
+    --role-text: var(--color-primary);
   }
 
   .info {
     --role-color: var(--color-info);
     --role-soft: var(--color-info-soft);
+    --role-text: var(--color-info);
   }
 
   .success {
     --role-color: var(--color-success);
     --role-soft: var(--color-success-soft);
+    --role-text: var(--color-success);
   }
 
   .warning {
     --role-color: var(--color-warning);
     --role-soft: var(--color-warning-soft);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .role-badge::before {
-      transition: none;
-    }
+    --role-text: var(--color-warning);
   }
 </style>

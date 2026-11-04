@@ -2,18 +2,18 @@ import { describe, expect, it } from "vitest";
 import { ClockText } from "#lib/constants/copy.ts";
 import { Weekday, WEEKDAYS } from "#lib/constants/school-hour.ts";
 import {
-  MAX_RINGS,
   NoSchoolReason,
   UnitState,
+  clockDate,
+  clockHeadline,
   clockLine,
-  dialArcs,
+  clockLines,
+  clockTime,
   formatRemaining,
-  handAngles,
   minutesOf,
   scheduleFor,
   schoolMoment,
   unitClocks,
-  unitRings,
 } from "#lib/utils/school-clock.ts";
 import { KINDERGARTEN_UNIT, OTHER_HOUR_ID, PRIMARY_UNIT, schoolHourItem } from "./school-hour-fixtures.ts";
 
@@ -173,66 +173,79 @@ describe("formatRemaining and clockLine", () => {
   });
 });
 
-describe("handAngles", () => {
-  const angles = (time: string) => handAngles(schoolMoment(at(time)));
-
-  it("puts the hands straight up at 12:00:00", () => {
-    expect(angles("12:00:00")).toEqual({ hour: 0, minute: 0, second: 0 });
-    expect(angles("00:00:00")).toEqual({ hour: 0, minute: 0, second: 0 });
+describe("clockTime and clockDate", () => {
+  it("writes the school's time as HH:MM, with the leading zero", () => {
+    expect([clockTime(at("07:05:59")), clockTime(at("00:00:00")), clockTime(at("23:59:59")), clockTime(at("12:30"))]).toEqual(["07:05", "00:00", "23:59", "12:30"]);
   });
 
-  it("turns the hour hand 30 degrees an hour on a 12 hour dial", () => {
-    expect(angles("03:00:00").hour).toBe(90);
-    expect(angles("15:00:00").hour).toBe(90);
-    expect(angles("06:00:00").hour).toBe(180);
-    expect(angles("09:00:00").hour).toBe(270);
+  it("uses the time of the school, not of the machine", () => {
+    // 17:30 UTC on 3 November is 00:30 on 4 November in Jakarta.
+    expect([clockTime(new Date("2026-11-03T17:30:00Z")), clockDate(new Date("2026-11-03T17:30:00Z"))]).toEqual(["00:30", "Wed, 4 Nov 2026"]);
   });
 
-  it("moves the hour hand on between the hours", () => {
-    expect(angles("03:30:00").hour).toBe(105);
-    expect(angles("11:59:00").hour).toBeCloseTo(359.5, 5);
-  });
-
-  it("turns the minute hand 6 degrees a minute, creeping with the seconds", () => {
-    expect(angles("10:15:00").minute).toBe(90);
-    expect(angles("10:30:00").minute).toBe(180);
-    expect(angles("10:30:30").minute).toBe(183);
-  });
-
-  it("turns the second hand 6 degrees a second", () => {
-    expect([angles("10:00:15").second, angles("10:00:30").second, angles("10:00:45").second]).toEqual([90, 180, 270]);
+  it("writes the date as weekday, day, short month and year on one line", () => {
+    expect(clockDate(at("09:00", "2026-11-04"))).toBe("Wed, 4 Nov 2026");
+    expect(clockDate(at("09:00", "2026-12-25"))).toBe("Fri, 25 Dec 2026");
+    expect(clockDate(at("09:00", "2027-01-01"))).toBe("Fri, 1 Jan 2027");
+    expect(clockDate(at("09:00", "2026-11-07"))).toBe("Sat, 7 Nov 2026");
   });
 });
 
-describe("dialArcs and unitRings", () => {
-  const clocks = (entries = [primary, kinder]) => unitClocks(entries, at("10:00"), none);
+describe("clockHeadline", () => {
+  const headline = (time: string, entries = [primary, kinder], holiday: (date: string) => string | null = none, date = "2026-11-04") =>
+    clockHeadline(unitClocks(entries, at(time, date), holiday));
 
-  it("draws the school day of each unit on the 12 hour dial", () => {
-    const arcs = dialArcs(clocks());
-    const elementary = arcs.find((arc) => arc.unitId === PRIMARY_UNIT.id)!;
-
-    // 07:00 to 15:00 is 8 hours: from 210 degrees, sweeping 240.
-    expect([elementary.from, elementary.sweep, elementary.to]).toEqual([210, 240, 450]);
+  it("names the unit that has the next dismissal, with how long is left", () => {
+    expect(headline("11:00")).toBe("Kindergarten dismissal 12:00, in 1 h");
   });
 
-  it("gives each unit its own ring, by name, so a colour never moves to another unit", () => {
-    const rings = unitRings(clocks());
-
-    expect([rings.get(PRIMARY_UNIT.id), rings.get(KINDERGARTEN_UNIT.id)]).toEqual([0, 1]);
-    // The order of what comes next changes through the day; the rings do not.
-    expect([...unitRings(unitClocks([primary, kinder], at("13:00"), none)).entries()]).toEqual([...rings.entries()]);
+  it("names the unit that starts next when school has not begun", () => {
+    expect(headline("06:35")).toBe("Elementary starts 07:00, in 25 min");
   });
 
-  it("fills the ring for a day of twelve hours or more", () => {
-    const [arc] = dialArcs(clocks([schoolHourItem({ start_time: "06:00", end_time: "19:00" })]));
-    expect(arc!.sweep).toBe(360);
+  it("picks the nearest event over every unit, and moves on once a unit is dismissed", () => {
+    expect(headline("07:10")).toBe("Kindergarten starts 07:30, in 20 min");
+    expect(headline("12:00")).toBe("Elementary dismissal 15:00, in 3 h");
   });
 
-  it("leaves out a unit with no school today, and units past the last ring", () => {
-    expect(dialArcs(unitClocks([primary], at("10:00", "2026-11-07"), none))).toEqual([]);
-    const many = Array.from({ length: MAX_RINGS + 2 }, (_, index) =>
-      schoolHourItem({ id: `h${index}`, unit: { id: `b2c40000-0000-4000-8000-00000000010${index}`, name: `Unit ${index}` } }),
-    );
-    expect(dialArcs(clocks(many)).map((arc) => arc.ring)).toEqual([0, 1, 2, 3]);
+  it("stops at the dismissal minute of the last unit", () => {
+    expect(headline("14:59:30")).toBe("Elementary dismissal 15:00, in 1 min");
+    expect(headline("15:00:00")).toBeNull();
+    expect(headline("20:00")).toBeNull();
+  });
+
+  it("says nothing on a weekend, on a holiday, or when no unit has hours that day", () => {
+    expect(headline("10:00", [primary, kinder], none, "2026-11-07")).toBeNull();
+    expect(headline("10:00", [primary, kinder], () => "Idul Fitri")).toBeNull();
+    expect(headline("10:00", [schoolHourItem({ days: [Weekday.MONDAY] })])).toBeNull();
+  });
+
+  it("says nothing when there are no school hours", () => {
+    expect(headline("10:00", [])).toBeNull();
+  });
+
+  it("is one line, with no line break", () => {
+    expect(headline("11:00")).not.toContain("\n");
+  });
+});
+
+describe("clockLines", () => {
+  it("gives every unit its own line, name first, nearest event first", () => {
+    expect(clockLines(unitClocks([primary, kinder], at("11:00"), none))).toEqual([
+      `Kindergarten: ${ClockText.DISMISSAL} 12:00, ${ClockText.IN} 1 h`,
+      `Elementary: ${ClockText.DISMISSAL} 15:00, ${ClockText.IN} 4 h`,
+    ]);
+  });
+
+  it("includes the units that are done or have no school, so the tooltip is the whole picture", () => {
+    expect(clockLines(unitClocks([primary, kinder], at("13:00"), none))).toEqual([
+      `Elementary: ${ClockText.DISMISSAL} 15:00, ${ClockText.IN} 2 h`,
+      `Kindergarten: ${ClockText.DISMISSED} 12:00`,
+    ]);
+    expect(clockLines(unitClocks([primary], at("10:00", "2026-11-07"), none))).toEqual([`Elementary: ${ClockText.NO_SCHOOL_WEEKEND}`]);
+  });
+
+  it("is empty when there are no school hours", () => {
+    expect(clockLines([])).toEqual([]);
   });
 });

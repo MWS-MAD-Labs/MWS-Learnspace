@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath } from "#lib/constants/api.ts";
-import { DashboardText } from "#lib/constants/copy.ts";
+import { ClockText, DashboardText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -60,11 +60,21 @@ describe("DashboardHeader", () => {
     expect(screen.getByText("Teacher Of Something").closest(".role-badge")).toHaveClass(tone);
   });
 
-  it("has the school clock next to the badge, instead of a plain date and time", () => {
+  it("has a compact digital clock under the badge, without seconds or a long date", () => {
     const { container } = renderFor({});
 
-    expect(screen.getByRole("img")).toHaveAccessibleName("11:00, Wednesday, 4 November 2026");
-    expect(container.querySelector("time")).toBeNull();
+    expect(screen.getByRole("region", { name: ClockText.LABEL })).toBeInTheDocument();
+    expect(screen.getByText("11:00").closest("time")).not.toBeNull();
+    expect(screen.getByText("Wed, 4 Nov 2026")).toBeInTheDocument();
+    expect(container.querySelector("svg")).toBeNull();
     expect(screen.queryByText("11:00:00")).toBeNull();
+    expect(screen.queryByText(/Wednesday/)).toBeNull();
+  });
+
+  it("puts the badge before the clock", () => {
+    const { container } = renderFor({ role: "TEACHER" });
+
+    const side = container.querySelector(".header-side")!;
+    expect([...side.children].map((child) => (child.classList.contains("role-badge") ? "badge" : child.classList.contains("clock") ? "clock" : "other"))).toEqual(["badge", "clock"]);
   });
 });
