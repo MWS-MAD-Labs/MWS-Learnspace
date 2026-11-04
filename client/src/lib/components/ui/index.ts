@@ -13,6 +13,7 @@ export { default as FullPageLoader } from "./FullPageLoader.svelte";
 export { default as IconButton } from "./IconButton.svelte";
 export { default as IconLink } from "./IconLink.svelte";
 export { default as InlineLoader } from "./InlineLoader.svelte";
+export { default as KpiTiles } from "./KpiTiles.svelte";
 export { default as LongText } from "./LongText.svelte";
 export { default as PageHeader } from "./PageHeader.svelte";
 export { default as Pagination } from "./Pagination.svelte";

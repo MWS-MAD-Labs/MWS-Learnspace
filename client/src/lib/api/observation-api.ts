@@ -25,6 +25,7 @@ import {
   definitionsResponseSchema,
   fedcResultResponseSchema,
   historyResponseSchema,
+  observationSummaryResponseSchema,
   supportTeachersResponseSchema,
   type AnswersBody,
   type AssignBody,
@@ -36,6 +37,7 @@ import {
   type ObservationDetail,
   type ObservationHistoryItem,
   type ObservationList,
+  type ObservationSummary,
   type SupportTeacher,
 } from "#lib/validation/observation.ts";
 import type { ApiResult } from "./academic-api.ts";
@@ -60,6 +62,8 @@ export const fetchObservationDefinitions = (): Promise<ApiResult<ObservationDefi
 
 export const fetchObservations = (params: Partial<Record<ObservationQuery, string>>): Promise<ApiResult<ObservationList>> =>
   read(observationListPath(params), assignmentListResponseSchema);
+
+export const fetchObservationSummary = (): Promise<ApiResult<ObservationSummary>> => read(ApiPath.OBSERVATION_SUMMARY, observationSummaryResponseSchema);
 
 export const fetchObservationAudit = (params: Partial<Record<ObservationAuditQuery, string>>): Promise<ApiResult<ObservationAudit>> =>
   read(observationAuditPath(params), auditResponseSchema);

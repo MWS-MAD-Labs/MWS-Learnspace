@@ -11,6 +11,7 @@ export enum ApiPath {
   OBSERVATION_DEFINITIONS = "/api/observation-definitions",
   OBSERVATION_ASSIGNMENTS = "/api/observation-assignments",
   OBSERVATION_AUDIT = "/api/observation-audit",
+  OBSERVATION_SUMMARY = "/api/observation-summary",
   SCHOOL_HOURS = "/api/school-hours",
 }
 

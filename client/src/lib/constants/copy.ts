@@ -743,3 +743,28 @@ export enum ClockText {
   AT = "at",
   UNITS = "School hours by unit",
 }
+
+export enum ObservationSummaryText {
+  TITLE = "Observation Summary",
+  OPEN = "Open Observations",
+  LOADING = "Loading observation summary...",
+  FAILED_TITLE = "Could not load the observation summary",
+  EMPTY = "No observations yet.",
+  WAITING = "Waiting",
+  IN_PROGRESS = "In Progress",
+  OVERDUE = "Overdue",
+  COMPLETED = "Completed",
+  DUE_THIS_WEEK = "Due This Week",
+  WITHOUT_ASSIGNMENT = "Students Without Assignment",
+  TEACHERS_CAPTION = "Observations per teacher",
+  TRUNCATED = "Only the teachers with the most open observations are shown.",
+}
+
+export enum ObservationSummaryColumnLabel {
+  TEACHER = "Teacher",
+  EMAIL = "Email",
+  WAITING = "Waiting",
+  IN_PROGRESS = "In Progress",
+  OVERDUE = "Overdue",
+  COMPLETED = "Completed",
+}

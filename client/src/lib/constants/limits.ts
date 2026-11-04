@@ -44,6 +44,7 @@ export const LIMITS = {
   OBSERVATION_CANCEL_REASON_MAX: 300,
   OBSERVATION_PAGE_SIZE_DEFAULT: 25,
   OBSERVATION_PAGE_SIZE_MAX: 100,
+  OBSERVATION_SUMMARY_TEACHERS_MAX: 50,
   // Client only: what an instrument may hold, as typed JSON. Each item is at most 1000 characters.
   OBSERVATION_JSON_MAX: 200_000,
   CENTRAL_ID_MAX: 64,

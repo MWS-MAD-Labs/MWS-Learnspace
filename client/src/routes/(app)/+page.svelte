@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import DashboardHeader from "#lib/components/dashboard/DashboardHeader.svelte";
+  import ObservationSummary from "#lib/components/dashboard/ObservationSummary.svelte";
   import MyClassesToday from "#lib/components/dashboard/MyClassesToday.svelte";
   import SchoolSummary from "#lib/components/dashboard/SchoolSummary.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
@@ -11,6 +12,7 @@
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { DashboardState } from "#lib/stores/dashboard.svelte.ts";
   import { holidays } from "#lib/stores/holidays.svelte.ts";
+  import { ObservationSummaryState } from "#lib/stores/observation-summary.svelte.ts";
   import { SchoolSummaryState } from "#lib/stores/school-summary.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { noSchoolReason } from "#lib/utils/dashboard.ts";
@@ -18,6 +20,9 @@
 
   const canSeeSummary = session.user?.permissions.includes(Permission.ATTENDANCE_READ) ?? false;
   const dashboard = new DashboardState();
+  // Those who assign observations get the overview of them, whatever else they hold.
+  const canSeeObservations = session.user?.permissions.includes(Permission.OBSERVATION_MANAGE) ?? false;
+  const observationSummary = new ObservationSummaryState();
   const summary = new SchoolSummaryState();
 
   // The day shown depends on the holidays, so the page waits for them. The shell loads them as soon as the user is in.
@@ -27,6 +32,10 @@
       dashboard.load();
       if (canSeeSummary) summary.load();
     });
+  });
+
+  $effect(() => {
+    if (canSeeObservations) untrack(() => observationSummary.load());
   });
 
   const reason = $derived(dashboard.date ? noSchoolReason(schoolToday(), holidays.nameOn) : null);
@@ -55,6 +64,10 @@
 
   {#if canSeeSummary}
     <SchoolSummary {summary} />
+  {/if}
+
+  {#if canSeeObservations}
+    <ObservationSummary summary={observationSummary} />
   {/if}
 </section>
 

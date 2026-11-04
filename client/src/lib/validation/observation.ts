@@ -145,3 +145,34 @@ export type AnswersBody = {
   notes: string | null;
   responses: { item_id: string; rating: FedcRating }[];
 };
+
+const countOf = () => z.number().int().min(0);
+
+export const observationSummarySchema = z.object({
+  by_status: z.object({
+    [ObservationStatus.PENDING]: countOf(),
+    [ObservationStatus.IN_PROGRESS]: countOf(),
+    [ObservationStatus.COMPLETED]: countOf(),
+    [ObservationStatus.CANCELLED]: countOf(),
+  }),
+  overdue: countOf(),
+  due_this_week: countOf(),
+  students_without_assignment: countOf(),
+  teachers: z
+    .array(
+      z.object({
+        person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX),
+        name: z.string().max(LIMITS.MEMBER_NAME_MAX),
+        email: z.string().max(LIMITS.EMAIL_MAX),
+        pending: countOf(),
+        in_progress: countOf(),
+        overdue: countOf(),
+        completed: countOf(),
+      }),
+    )
+    .max(LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX),
+  truncated: z.boolean(),
+});
+
+export const observationSummaryResponseSchema = z.object({ data: observationSummarySchema });
+export type ObservationSummary = z.infer<typeof observationSummarySchema>;
