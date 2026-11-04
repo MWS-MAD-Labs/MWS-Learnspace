@@ -772,6 +772,10 @@ export enum ObservationSummaryText {
   IN_PROGRESS = "In Progress",
   OVERDUE = "Overdue",
   COMPLETED = "Completed",
+  CANCELLED = "Cancelled",
+  STATUS_CHART = "Observations by Status",
+  WORKLOAD_CHART = "Workload per Teacher",
+  WEEK_CHART = "Completed per Week",
   DUE_THIS_WEEK = "Due This Week",
   WITHOUT_ASSIGNMENT = "Students Without Assignment",
   TEACHERS_CAPTION = "Observations per teacher",
@@ -785,4 +789,14 @@ export enum ObservationSummaryColumnLabel {
   IN_PROGRESS = "In Progress",
   OVERDUE = "Overdue",
   COMPLETED = "Completed",
+}
+
+export enum ObservationChartText {
+  ALL = "All observations",
+  OPEN_ON_TIME = "Open",
+  NO_DATA = "Nothing to show yet.",
+  IN_TOTAL = "completed in total",
+  BUSIEST = "most was",
+  WEEK_OF = "in the week of",
+  COMPLETED_VALUE = "Completed",
 }

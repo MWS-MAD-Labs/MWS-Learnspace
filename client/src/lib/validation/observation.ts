@@ -172,6 +172,9 @@ export const observationSummarySchema = z.object({
     )
     .max(LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX),
   truncated: z.boolean(),
+  completed_per_week: z
+    .array(z.object({ week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), completed: countOf() }))
+    .max(LIMITS.OBSERVATION_TREND_WEEKS),
 });
 
 export const observationSummaryResponseSchema = z.object({ data: observationSummarySchema });

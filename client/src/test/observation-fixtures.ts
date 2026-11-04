@@ -117,5 +117,15 @@ export const observationSummary = (overrides: Partial<ObservationSummary> = {}):
   students_without_assignment: 6,
   teachers: [summaryTeacher(), summaryTeacher({ person_id: "t-2", name: "Budi Se", email: "budi@millennia21.id", pending: 2, in_progress: 1, overdue: 0, completed: 5 })],
   truncated: false,
+  completed_per_week: [
+    { week_start: "2026-09-14", completed: 0 },
+    { week_start: "2026-09-21", completed: 1 },
+    { week_start: "2026-09-28", completed: 0 },
+    { week_start: "2026-10-05", completed: 2 },
+    { week_start: "2026-10-12", completed: 0 },
+    { week_start: "2026-10-19", completed: 1 },
+    { week_start: "2026-10-26", completed: 1 },
+    { week_start: "2026-11-02", completed: 0 },
+  ],
   ...overrides,
 });
