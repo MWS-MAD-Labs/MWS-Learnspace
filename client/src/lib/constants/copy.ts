@@ -133,12 +133,7 @@ export enum AttendanceText {
   NOTES_LABEL = "Notes",
   REASON_LABEL = "Reason",
   NOT_RECORDED = "Not recorded",
-  SELECT_ALL = "Select All Students on This Page",
-  SELECT_STUDENT = "Select Student",
-  SELECTED = "Selected",
   RELOADED_KEPT = "Reloaded. Your picks on open students were kept.",
-  CLEAR_SELECTION = "Clear Selection",
-  SET_STATUS = "Set Selected To",
   MARK_ALL_PRESENT = "Mark All Present",
   ROW_ACTIONS = "Attendance Actions",
   DETAILS = "Details",
@@ -192,10 +187,6 @@ export enum AttendanceText {
   CLOSE = "Close",
 }
 
-export const attendanceSelectionCopy = {
-  selectAll: (count: number) => `Select All ${count} ${count === 1 ? "Student" : "Students"}`,
-} as const;
-
 export const attendanceProgressCopy = {
   complete: (total: number) => `All ${total} available students have been submitted.`,
   notStarted: (unsubmitted: number, ready: number) => {
@@ -212,7 +203,6 @@ export const attendanceProgressCopy = {
 
 
 export enum AttendanceColumnLabel {
-  SELECT = "Select",
   NUMBER = "No.",
   NIS = "NIS",
   STUDENT = "Student",

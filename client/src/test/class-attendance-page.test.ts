@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, classAttendanceHistoryPath, classAttendancePath } from "#lib/constants/api.ts";
 import { ATTENDANCE_STATUS_LABEL, AttendanceStatus } from "#lib/constants/attendance.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { AttendanceText, ButtonLabel, ClassText, PaginationText, attendanceSelectionCopy } from "#lib/constants/copy.ts";
+import { AttendanceText, ButtonLabel, ClassText, PaginationText } from "#lib/constants/copy.ts";
 import { DEFAULT_PAGE_SIZE } from "#lib/constants/ui.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { holidays } from "#lib/stores/holidays.svelte.ts";
@@ -51,7 +51,6 @@ const submitDay = async () => {
   confirm.answer(true);
 };
 const notesField = (name: string) => screen.getByRole("textbox", { name: `${AttendanceText.NOTES_LABEL}: ${name}` });
-const setSelected = (status: AttendanceStatus) => userEvent.click(button(ATTENDANCE_STATUS_LABEL[status]));
 const openDetails = async (name: string) => {
   await userEvent.click(screen.getByRole("button", { name: `${AttendanceText.ROW_ACTIONS}: ${name}` }));
   await userEvent.click(screen.getByRole("menuitem", { name: AttendanceText.DETAILS }));
@@ -184,15 +183,13 @@ describe("attendance tab", () => {
       expect(button(AttendanceText.SUBMIT)).toBeDisabled();
     });
 
-    it("marks selected open students as present", async () => {
+    it("marks only the open students, never a student who is already recorded", async () => {
       mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay([recorded(AttendanceStatus.SICK), zed()]))] });
       openDay();
 
-      await userEvent.click(await screen.findByRole("checkbox", { name: `${AttendanceText.SELECT_STUDENT}: Zed` }));
-      await setSelected(AttendanceStatus.PRESENT);
+      await userEvent.click(await screen.findByRole("button", { name: AttendanceText.MARK_ALL_PRESENT }));
 
       expect(statusSelect("Zed")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.PRESENT]);
-      expect(screen.queryByText(`1 ${AttendanceText.SELECTED}`)).toBeNull();
       expect(button(AttendanceText.SUBMIT)).not.toBeDisabled();
     });
 
@@ -310,20 +307,7 @@ describe("attendance tab", () => {
         const id = `5d2c0000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`;
         return record({ student: { id, nis: null, full_name: name, nick_name: `Nick${index}` } });
       });
-    const pickCheckbox = (name: string) => screen.getByRole("checkbox", { name: `${AttendanceText.SELECT_STUDENT}: ${name}` });
-
-    it("keeps a selection when the page changes and clears it on a new day", async () => {
-      mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay(many()))] });
-      openDay();
-
-      await userEvent.click(await screen.findByRole("checkbox", { name: AttendanceText.SELECT_ALL }));
-      await userEvent.click(screen.getByRole("button", { name: PaginationText.NEXT }));
-      await userEvent.click(pickCheckbox(`Student ${String(SIZE).padStart(2, "0")}`));
-
-      expect(screen.getByText(`${SIZE + 1} ${AttendanceText.SELECTED}`)).toBeInTheDocument();
-    });
-
-    it("selects every matching student on all pages, then sets them in one go", async () => {
+    it("marks every student on all pages as present in one go", async () => {
       const fetch = mockApi({
         ...YEARS,
         [DAY_PATH]: [ok(attendanceDay(many())), ok(attendanceDay(many().map((item) => recorded(AttendanceStatus.PRESENT, { student: item.student })), { version: "2-9" }))],
@@ -331,26 +315,37 @@ describe("attendance tab", () => {
       });
       openDay();
 
-      await userEvent.click(await screen.findByRole("checkbox", { name: AttendanceText.SELECT_ALL }));
-      await userEvent.click(screen.getByRole("button", { name: attendanceSelectionCopy.selectAll(COUNT) }));
-      expect(screen.getByText(`${COUNT} ${AttendanceText.SELECTED}`)).toBeInTheDocument();
-      await setSelected(AttendanceStatus.PRESENT);
+      await userEvent.click(await screen.findByRole("button", { name: AttendanceText.MARK_ALL_PRESENT }));
       await submitDay();
 
       await vi.waitFor(() => expect(saveCalls(fetch)).toHaveLength(1));
       expect(sentBody(fetch).records).toHaveLength(COUNT);
     });
 
-    it("filters by name or nickname and keeps what was selected", async () => {
+    it("keeps the picks on another page when the page changes", async () => {
       mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay(many()))] });
       openDay();
 
-      await userEvent.click(await screen.findByRole("checkbox", { name: `${AttendanceText.SELECT_STUDENT}: Student 00` }));
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Student 00`) });
+      await pick("Student 00", AttendanceStatus.UNEXCUSED_ABSENCE);
+      await userEvent.click(screen.getByRole("button", { name: PaginationText.NEXT }));
+      await userEvent.click(screen.getByRole("button", { name: PaginationText.PREVIOUS }));
+
+      expect(statusSelect("Student 00")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.UNEXCUSED_ABSENCE]);
+    });
+
+    it("filters by name or nickname and keeps what was picked", async () => {
+      mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay(many()))] });
+      openDay();
+
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Student 00`) });
+      await pick("Student 00", AttendanceStatus.UNEXCUSED_ABSENCE);
       await userEvent.type(screen.getByRole("searchbox", { name: ClassText.SEARCH_LABEL }), "Nick2");
 
       expect(screen.getByText("Student 02")).toBeInTheDocument();
       expect(screen.queryByText("Student 00")).not.toBeInTheDocument();
-      expect(screen.getByText(`1 ${AttendanceText.SELECTED}`)).toBeInTheDocument();
+      await userEvent.clear(screen.getByRole("searchbox", { name: ClassText.SEARCH_LABEL }));
+      expect(statusSelect("Student 00")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.UNEXCUSED_ABSENCE]);
     });
 
     it("says so when no student matches", async () => {

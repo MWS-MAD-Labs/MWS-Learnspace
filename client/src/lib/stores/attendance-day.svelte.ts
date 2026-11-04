@@ -30,7 +30,6 @@ import {
 } from "#lib/utils/attendance.ts";
 import { lastSchoolDay, todayIn } from "#lib/utils/school-date.ts";
 import { AttendanceDetailsState } from "./attendance-details.svelte.ts";
-import { AttendanceSelectionState } from "./attendance-selection.svelte.ts";
 import { holidays } from "./holidays.svelte.ts";
 import { TableViewState } from "./table-view.svelte.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
@@ -61,20 +60,9 @@ export class AttendanceDayState {
     searchTexts: (record) => [record.student.full_name, record.student.nick_name, record.student.nis ?? ""],
     sortValue: () => "",
   });
-  readonly selection = new AttendanceSelectionState({
-    pageIds: () => this.#openIds(this.view.slice.rows),
-    filteredIds: () => this.#openIds(this.view.filtered),
-    openIds: () => this.#openIds(this.day?.records ?? []),
-    apply: (ids, row) => {
-      for (const id of ids) if (this.draft[id]) this.draft[id] = row;
-    },
-  });
-
   constructor(classId: string) {
     this.classId = classId;
   }
-
-  #openIds = (records: readonly AttendanceRecord[]) => records.filter(isOpenRow).map((record) => record.student.id);
 
   readonly changes = $derived.by(() => (this.day ? changedRecords(this.day.records, this.draft) : []));
   readonly dirty = $derived(this.changes.length > 0);
@@ -134,7 +122,6 @@ export class AttendanceDayState {
     this.conflict = false;
     this.dateError = null;
     this.status = LoadStatus.LOADING;
-    if (!keepDraft) this.selection.clear();
 
     const yearStatus = await this.#ensureYear();
     if (yearStatus !== LoadStatus.OK) {
@@ -159,8 +146,7 @@ export class AttendanceDayState {
     }
     this.day = result.data;
     this.draft = previous ? mergeDraftAfterReload(result.data.records, previous) : toDraft(result.data.records);
-    if (previous) this.selection.prune();
-    else this.view.goTo(1);
+    if (!previous) this.view.goTo(1);
     this.status = LoadStatus.OK;
   }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import AttendanceStatusText from "./AttendanceStatusText.svelte";
-  import { ActionsMenu, Checkbox, Select, Table, TextInput } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, Select, Table, TextInput } from "#lib/components/ui/index.ts";
   import {
     ATTENDANCE_COLUMNS,
     ATTENDANCE_STATUS_OPTIONS,
@@ -26,37 +26,11 @@
   rowClass={(record) => (isOpenRow(record) ? "needs-attendance" : undefined)}
   {caption}
 >
-  {#snippet header(column)}
-    {#if column.key === AttendanceColumn.SELECT}
-      <Checkbox
-        id="attendance-select-page"
-        label={AttendanceText.SELECT_ALL}
-        checked={attendance.selection.pageAllSelected}
-        indeterminate={attendance.selection.pageSomeSelected}
-        disabled={attendance.selection.pageEligibleCount === 0}
-        onchange={(checked) => attendance.selection.togglePage(checked)}
-      />
-    {:else}
-      {column.label}
-    {/if}
-  {/snippet}
   {#snippet cell(record, column, index)}
     {@const open = isOpenRow(record)}
     {@const row = attendance.draft[record.student.id]}
     {@const errors = attendance.errors[record.student.id]}
-    {#if column.key === AttendanceColumn.SELECT}
-      {#if open}
-        <Checkbox
-          id="attendance-select-{record.student.id}"
-          label="{AttendanceText.SELECT_STUDENT}: {record.student.full_name}"
-          checked={attendance.selection.isSelected(record.student.id)}
-          disabled={attendance.saving}
-          onchange={(checked) => attendance.selection.toggle(record.student.id, checked)}
-        />
-      {:else}
-        <span class="muted">{ClassText.EMPTY_VALUE}</span>
-      {/if}
-    {:else if column.key === AttendanceColumn.NUMBER}
+    {#if column.key === AttendanceColumn.NUMBER}
       <span class="muted">{attendance.view.slice.start + index}</span>
     {:else if column.key === AttendanceColumn.NIS}
       <span class="muted">{record.student.nis ?? ClassText.EMPTY_VALUE}</span>

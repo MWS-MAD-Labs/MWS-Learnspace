@@ -1,7 +1,6 @@
 export { default as Avatar } from "./Avatar.svelte";
 export { default as ActionsMenu } from "./ActionsMenu.svelte";
 export { default as Badge } from "./Badge.svelte";
-export { default as BulkActionBar } from "./BulkActionBar.svelte";
 export { default as Button } from "./Button.svelte";
 export { default as Card } from "./Card.svelte";
 export { default as ConfirmDialog } from "./ConfirmDialog.svelte";

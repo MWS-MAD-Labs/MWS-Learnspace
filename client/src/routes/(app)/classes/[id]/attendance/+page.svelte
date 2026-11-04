@@ -8,11 +8,10 @@
   import AttendanceProgressNotice from "#lib/components/attendance/AttendanceProgressNotice.svelte";
   import AttendanceSummary from "#lib/components/attendance/AttendanceSummary.svelte";
   import AttendanceTable from "#lib/components/attendance/AttendanceTable.svelte";
-  import { BulkActionBar, Button, EmptyState, ErrorState, InlineLoader, Pagination, SearchInput } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader, Pagination, SearchInput } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { AttendanceQuery } from "#lib/constants/api.ts";
-  import { ATTENDANCE_STATUS_LABEL, AttendanceStatus } from "#lib/constants/attendance.ts";
-  import { AttendanceText, ClassTableText, ClassText, attendanceSelectionCopy } from "#lib/constants/copy.ts";
+  import { AttendanceText, ClassTableText, ClassText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { AttendanceDayState, defaultAttendanceDate, schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -68,24 +67,6 @@
         clearLabel={ClassText.CLEAR_STUDENT_SEARCH}
         oninput={(value) => attendance.view.setSearch(value)}
       />
-      {#if attendance.selection.count > 0}
-        <BulkActionBar count={attendance.selection.count} label={AttendanceText.SELECTED}>
-          {#snippet actions()}
-            <span class="set-label">{AttendanceText.SET_STATUS}</span>
-            {#each Object.values(AttendanceStatus) as status (status)}
-              <Button label={ATTENDANCE_STATUS_LABEL[status]} variant={ButtonVariant.OUTLINE} onclick={() => attendance.selection.applyStatus(status)} />
-            {/each}
-            {#if attendance.selection.unselectedMatching > 0}
-              <Button
-                label={attendanceSelectionCopy.selectAll(attendance.selection.matchingCount)}
-                variant={ButtonVariant.GHOST}
-                onclick={() => attendance.selection.selectAllMatching()}
-              />
-            {/if}
-            <Button label={AttendanceText.CLEAR_SELECTION} variant={ButtonVariant.GHOST} onclick={() => attendance.selection.clear()} />
-          {/snippet}
-        </BulkActionBar>
-      {/if}
       {#if attendance.view.slice.total === 0}
         <EmptyState title={ClassText.NO_MATCH} />
       {:else}
@@ -135,8 +116,7 @@
     gap: var(--space-4);
   }
 
-  .mark-all,
-  .set-label {
+  .mark-all {
     font-size: var(--text-sm);
   }
 

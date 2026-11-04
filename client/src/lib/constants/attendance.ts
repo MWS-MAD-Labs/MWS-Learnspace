@@ -72,7 +72,6 @@ export const ATTENDANCE_STATUS_ABBREVIATION: Record<AttendanceStatus, string> = 
 };
 
 export enum AttendanceColumn {
-  SELECT = "select",
   NUMBER = "number",
   NIS = "nis",
   STUDENT = "student",
@@ -83,7 +82,6 @@ export enum AttendanceColumn {
 }
 
 export const ATTENDANCE_COLUMNS: readonly TableColumn[] = [
-  { key: AttendanceColumn.SELECT, label: AttendanceColumnLabel.SELECT },
   { key: AttendanceColumn.NUMBER, label: AttendanceColumnLabel.NUMBER },
   { key: AttendanceColumn.NIS, label: AttendanceColumnLabel.NIS },
   { key: AttendanceColumn.STUDENT, label: AttendanceColumnLabel.STUDENT },
