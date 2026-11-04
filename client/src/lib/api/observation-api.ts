@@ -4,6 +4,7 @@ import {
   ApiPath,
   observationAssignmentPath,
   observationCancelPath,
+  observationDefinitionPath,
   observationCompletePath,
   observationDraftPath,
   observationAuditPath,
@@ -30,6 +31,7 @@ import {
   type AnswersBody,
   type AssignBody,
   type DefinitionBody,
+  type FedcBody,
   type FedcResult,
   type ObservationAssignment,
   type ObservationAudit,
@@ -76,6 +78,10 @@ export const fetchFedcHistory = (studentId: string): Promise<ApiResult<Observati
 
 export async function createDefinition(body: DefinitionBody): Promise<ChangeResult<ObservationDefinition>> {
   return change(await postJsonWithRefresh(ApiPath.OBSERVATION_DEFINITIONS, body), [HttpStatus.CREATED], parse(definitionResponseSchema));
+}
+
+export async function updateDefinition(id: string, body: { title: string; body: FedcBody }): Promise<ChangeResult<ObservationDefinition>> {
+  return change(await putJsonWithRefresh(observationDefinitionPath(id), body), [HttpStatus.OK], parse(definitionResponseSchema));
 }
 
 export async function publishDefinition(id: string): Promise<ChangeResult<ObservationDefinition>> {

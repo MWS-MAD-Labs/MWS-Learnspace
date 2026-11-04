@@ -15,15 +15,16 @@
       {#if column.key === InstrumentColumn.STATUS}
         <Badge label={instrumentCell(item, column.key)} />
       {:else if column.key === InstrumentColumn.ACTIONS}
-        {#if item.published}
-          <span class="none">-</span>
-        {:else}
-          <ActionsMenu
-            id="instrument-actions-{item.id}"
-            label="{InstrumentText.ROW_ACTIONS}: {item.title} v{item.version}"
-            items={[{ label: InstrumentText.PUBLISH, action: () => instruments.publish(item) }]}
-          />
-        {/if}
+        <ActionsMenu
+          id="instrument-actions-{item.id}"
+          label="{InstrumentText.ROW_ACTIONS}: {item.title} v{item.version}"
+          items={item.published
+            ? [{ label: InstrumentText.NEW_VERSION, action: () => instruments.openNewVersion(item) }]
+            : [
+                { label: InstrumentText.EDIT, action: () => instruments.openEdit(item) },
+                { label: InstrumentText.PUBLISH, action: () => instruments.publish(item) },
+              ]}
+        />
       {:else}
         {instrumentCell(item, column.key)}
       {/if}
@@ -31,8 +32,3 @@
   </Table>
 {/if}
 
-<style lang="scss">
-  .none {
-    color: var(--color-text-muted);
-  }
-</style>

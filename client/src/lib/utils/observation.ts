@@ -128,39 +128,101 @@ export const assignProblem = (form: AssignForm, today: string): string | undefin
 
 // ---- Instrument form
 
-export type InstrumentForm = { key: string; title: string; body: string };
+// A question keeps its id from one version to the next, so the scores of a milestone stay comparable. New ones get q1, q2...
+export type QuestionForm = { uid: string; id: string; text: string };
+export type MilestoneForm = { uid: string; id: number; title: string; questions: QuestionForm[] };
+// editing: the draft being changed, or null when the form makes a new instrument or a new version.
+export type InstrumentForm = { key: string; title: string; milestones: MilestoneForm[]; editing: string | null; keyLocked: boolean };
 
-export const emptyInstrumentForm = (): InstrumentForm => ({ key: "", title: "", body: "" });
+export type InstrumentErrors = {
+  key?: string;
+  title?: string;
+  structure?: string;
+  // Keyed by the uid of the milestone or question the message is for.
+  milestones: Record<string, string>;
+  questions: Record<string, string>;
+};
 
-export type InstrumentErrors = { key?: string; title?: string; body?: string };
+let uidCounter = 0;
+const nextUid = () => `u${++uidCounter}`;
 
-// The same rules as the server. Parsing happens here, so the person sees where the JSON is wrong.
-export function parseInstrumentBody(text: string): { body: FedcBody } | { error: string } {
-  if (text.length > LIMITS.OBSERVATION_JSON_MAX) return { error: InstrumentText.BODY_TOO_LONG };
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return { error: InstrumentText.BODY_INVALID };
-  }
-  const parsed = fedcBodySchema.safeParse(json);
-  return parsed.success ? { body: parsed.data } : { error: parsed.error.issues[0]?.message ?? InstrumentText.BODY_SHAPE };
+const nextQuestionId = (milestones: readonly MilestoneForm[]) => {
+  const used = milestones.flatMap((milestone) => milestone.questions.map((question) => /^q(\d+)$/.exec(question.id)?.[1])).filter((n): n is string => n !== undefined);
+  return `q${Math.max(0, ...used.map(Number)) + 1}`;
+};
+
+const nextMilestoneId = (milestones: readonly MilestoneForm[]) => Math.max(0, ...milestones.map((milestone) => milestone.id)) + 1;
+
+export const newQuestion = (milestones: readonly MilestoneForm[]): QuestionForm => ({ uid: nextUid(), id: nextQuestionId(milestones), text: "" });
+
+export const newMilestone = (milestones: readonly MilestoneForm[]): MilestoneForm => {
+  const id = nextMilestoneId(milestones);
+  return { uid: nextUid(), id, title: "", questions: [newQuestion(milestones)] };
+};
+
+export const emptyInstrumentForm = (): InstrumentForm => ({ key: "", title: "", milestones: [newMilestone([])], editing: null, keyLocked: false });
+
+// The form of an instrument that exists: to change a draft, or to make the next version of its key.
+export function fromDefinition(item: ObservationDefinition, mode: "edit" | "version"): InstrumentForm {
+  return {
+    key: item.key,
+    title: item.title,
+    editing: mode === "edit" ? item.id : null,
+    keyLocked: true,
+    milestones: item.body.milestones.map((milestone) => ({
+      uid: nextUid(),
+      id: milestone.id,
+      title: milestone.title,
+      questions: milestone.items.map((question) => ({ uid: nextUid(), id: question.id, text: question.text })),
+    })),
+  };
 }
 
 export function instrumentErrors(form: InstrumentForm): InstrumentErrors {
-  const errors: InstrumentErrors = {};
+  const errors: InstrumentErrors = { milestones: {}, questions: {} };
   if (form.key.trim() === "" || form.key.length > LIMITS.OBSERVATION_KEY_MAX) errors.key = InstrumentText.KEY_REQUIRED;
   if (form.title.trim() === "" || form.title.length > LIMITS.OBSERVATION_TITLE_MAX) errors.title = InstrumentText.TITLE_REQUIRED;
-  const body = parseInstrumentBody(form.body);
-  if ("error" in body) errors.body = body.error;
+  if (form.milestones.length === 0) errors.structure = InstrumentText.NO_MILESTONES;
+  if (form.milestones.length > LIMITS.OBSERVATION_MILESTONES_MAX) errors.structure = InstrumentText.TOO_MANY_MILESTONES;
+  for (const milestone of form.milestones) {
+    if (milestone.title.trim() === "" || milestone.title.length > LIMITS.OBSERVATION_MILESTONE_TITLE_MAX) errors.milestones[milestone.uid] = InstrumentText.MILESTONE_REQUIRED;
+    if (milestone.questions.length === 0) errors.milestones[milestone.uid] = InstrumentText.NO_QUESTIONS;
+    if (milestone.questions.length > LIMITS.OBSERVATION_ITEMS_PER_MILESTONE_MAX) errors.milestones[milestone.uid] = InstrumentText.TOO_MANY_QUESTIONS;
+    for (const question of milestone.questions) {
+      if (question.text.trim() === "" || question.text.length > LIMITS.OBSERVATION_ITEM_TEXT_MAX) errors.questions[question.uid] = InstrumentText.QUESTION_REQUIRED;
+    }
+  }
   return errors;
 }
 
-export const hasInstrumentErrors = (errors: InstrumentErrors) => Object.keys(errors).length > 0;
+export const hasInstrumentErrors = (errors: InstrumentErrors) =>
+  errors.key !== undefined || errors.title !== undefined || errors.structure !== undefined || Object.keys(errors.milestones).length > 0 || Object.keys(errors.questions).length > 0;
+
+// The numbers ("1.2") follow the order on screen; the ids do not, so moving a question never changes what its answers mean.
+export function toFedcBody(form: InstrumentForm): FedcBody | null {
+  const body = {
+    milestones: form.milestones.map((milestone, index) => ({
+      id: milestone.id,
+      title: milestone.title.trim(),
+      items: milestone.questions.map((question, position) => ({ id: question.id, number: `${index + 1}.${position + 1}`, text: question.text.trim() })),
+    })),
+  };
+  const parsed = fedcBodySchema.safeParse(body);
+  return parsed.success ? parsed.data : null;
+}
 
 export function toDefinitionBody(form: InstrumentForm, type: ObservationType): DefinitionBody | null {
-  const body = parseInstrumentBody(form.body);
-  return "body" in body ? { key: form.key.trim(), type, title: form.title.trim(), body: body.body } : null;
+  const body = toFedcBody(form);
+  return body ? { key: form.key.trim(), type, title: form.title.trim(), body } : null;
+}
+
+// Moves the item at index by one place, or leaves the list as it is at either end.
+export function moved<T>(items: readonly T[], index: number, direction: -1 | 1): T[] {
+  const target = index + direction;
+  if (index < 0 || index >= items.length || target < 0 || target >= items.length) return [...items];
+  const copy = [...items];
+  [copy[index], copy[target]] = [copy[target]!, copy[index]!];
+  return copy;
 }
 
 // ---- FEDC answers

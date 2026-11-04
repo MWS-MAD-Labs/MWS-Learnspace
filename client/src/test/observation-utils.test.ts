@@ -8,10 +8,17 @@ import {
   emptyAssignForm,
   instrumentCell,
   instrumentErrors,
+  type InstrumentForm,
+  toFedcBody,
+  newQuestion,
+  newMilestone,
+  moved,
+  hasInstrumentErrors,
+  fromDefinition,
+  emptyInstrumentForm,
   isComplete,
   isOpen,
   observationCell,
-  parseInstrumentBody,
   questionCount,
   ratingsOf,
   sortInstruments,
@@ -59,43 +66,89 @@ describe("assignProblem", () => {
   });
 });
 
-describe("parseInstrumentBody", () => {
-  it("reads valid questions", () => {
-    expect(parseInstrumentBody(JSON.stringify(fedcBody()))).toEqual({ body: fedcBody() });
-  });
-
-  it("says when the text is not JSON, is too long, or has the wrong shape", () => {
-    expect(parseInstrumentBody("{nope")).toEqual({ error: InstrumentText.BODY_INVALID });
-    expect(parseInstrumentBody(" ".repeat(LIMITS.OBSERVATION_JSON_MAX + 1))).toEqual({ error: InstrumentText.BODY_TOO_LONG });
-    expect("error" in parseInstrumentBody(JSON.stringify({ milestones: [] }))).toBe(true);
-    expect("error" in parseInstrumentBody(JSON.stringify({ ...fedcBody(), scores: 1 }))).toBe(true);
-  });
-
-  it("refuses repeated milestone and item ids", () => {
-    const milestone = fedcBody().milestones[0]!;
-    expect(parseInstrumentBody(JSON.stringify({ milestones: [milestone, milestone] }))).toEqual({ error: "Milestone id 1 is used twice" });
-    const twice = { milestones: [{ ...milestone, items: [milestone.items[0], milestone.items[0]] }] };
-    expect(parseInstrumentBody(JSON.stringify(twice))).toEqual({ error: "Item id a is used twice" });
-  });
-
-  it("refuses items beyond their limits", () => {
-    const long = { milestones: [{ id: 1, title: "M", items: [{ id: "a", number: "1", text: "x".repeat(LIMITS.OBSERVATION_ITEM_TEXT_MAX + 1) }] }] };
-    expect("error" in parseInstrumentBody(JSON.stringify(long))).toBe(true);
-  });
-});
-
 describe("instrument form", () => {
-  const body = JSON.stringify(fedcBody());
+  const form = () => fromDefinition(definitionItem({ published: false }), "edit");
+  const filled = (overrides: Partial<InstrumentForm> = {}): InstrumentForm => ({ ...form(), key: "k", title: "T", editing: null, keyLocked: false, ...overrides });
 
-  it("needs a key, a title and valid questions", () => {
-    expect(instrumentErrors({ key: "", title: "", body: "" })).toEqual({ key: InstrumentText.KEY_REQUIRED, title: InstrumentText.TITLE_REQUIRED, body: InstrumentText.BODY_INVALID });
-    expect(instrumentErrors({ key: "k", title: "t", body })).toEqual({});
-    expect(instrumentErrors({ key: "k".repeat(LIMITS.OBSERVATION_KEY_MAX + 1), title: "t", body }).key).toBe(InstrumentText.KEY_REQUIRED);
+  it("starts with one milestone holding one empty question, and asks for everything", () => {
+    const errors = instrumentErrors(emptyInstrumentForm());
+
+    expect(errors.key).toBe(InstrumentText.KEY_REQUIRED);
+    expect(errors.title).toBe(InstrumentText.TITLE_REQUIRED);
+    expect(Object.values(errors.milestones)).toEqual([InstrumentText.MILESTONE_REQUIRED]);
+    expect(Object.values(errors.questions)).toEqual([InstrumentText.QUESTION_REQUIRED]);
+    expect(hasInstrumentErrors(errors)).toBe(true);
   });
 
-  it("builds the request with trimmed text, or nothing when the questions are wrong", () => {
-    expect(toDefinitionBody({ key: " k ", title: " T ", body }, "FEDC" as never)).toMatchObject({ key: "k", title: "T", type: "FEDC" });
-    expect(toDefinitionBody({ key: "k", title: "T", body: "{" }, "FEDC" as never)).toBeNull();
+  it("accepts a complete form and says nothing", () => {
+    expect(hasInstrumentErrors(instrumentErrors(filled()))).toBe(false);
+  });
+
+  it("refuses text beyond the limits, and nothing left in a milestone", () => {
+    const base = filled();
+    const long = { ...base, key: "k".repeat(LIMITS.OBSERVATION_KEY_MAX + 1) };
+    const noQuestions = { ...base, milestones: [{ ...base.milestones[0]!, questions: [] }] };
+    const noMilestones = { ...base, milestones: [] };
+
+    expect(instrumentErrors(long).key).toBe(InstrumentText.KEY_REQUIRED);
+    expect(instrumentErrors(noQuestions).milestones[base.milestones[0]!.uid]).toBe(InstrumentText.NO_QUESTIONS);
+    expect(instrumentErrors(noMilestones).structure).toBe(InstrumentText.NO_MILESTONES);
+  });
+
+  it("refuses more milestones and questions than the server takes", () => {
+    const base = filled();
+    const question = base.milestones[0]!.questions[0]!;
+    const manyQuestions = { ...base, milestones: [{ ...base.milestones[0]!, questions: Array.from({ length: LIMITS.OBSERVATION_ITEMS_PER_MILESTONE_MAX + 1 }, (_, i) => ({ ...question, uid: `x${i}` })) }] };
+    const manyMilestones = { ...base, milestones: Array.from({ length: LIMITS.OBSERVATION_MILESTONES_MAX + 1 }, (_, i) => ({ ...base.milestones[0]!, uid: `m${i}` })) };
+
+    expect(instrumentErrors(manyQuestions).milestones[base.milestones[0]!.uid]).toBe(InstrumentText.TOO_MANY_QUESTIONS);
+    expect(instrumentErrors(manyMilestones).structure).toBe(InstrumentText.TOO_MANY_MILESTONES);
+  });
+
+  it("gives a new question and milestone the next free id, and never reuses an id", () => {
+    const milestones = form().milestones;
+
+    expect(newMilestone(milestones).id).toBe(3);
+    expect(newQuestion(milestones).id).toBe("q1");
+    const withQ1 = [{ ...milestones[0]!, questions: [...milestones[0]!.questions, newQuestion(milestones)] }];
+    expect(newQuestion(withQ1).id).toBe("q2");
+  });
+
+  it("turns a form into the request body with trimmed text, numbers by position, and ids that stay", () => {
+    const edited = filled({ key: " k ", title: " T " });
+    const body = toDefinitionBody(edited, "FEDC" as never)!;
+
+    expect(body).toMatchObject({ key: "k", title: "T", type: "FEDC" });
+    expect(body.body).toEqual(fedcBody());
+  });
+
+  it("keeps ids when a question moves, and renumbers by position", () => {
+    const base = filled();
+    const swapped = { ...base, milestones: [{ ...base.milestones[0]!, questions: moved(base.milestones[0]!.questions, 0, 1) }, base.milestones[1]!] };
+
+    const items = toFedcBody(swapped)!.milestones[0]!.items;
+
+    expect(items.map((item) => [item.id, item.number])).toEqual([["b", "1.1"], ["a", "1.2"]]);
+  });
+
+  it("builds nothing when the form is not complete", () => {
+    expect(toDefinitionBody(emptyInstrumentForm(), "FEDC" as never)).toBeNull();
+  });
+
+  it("makes the form of an existing instrument: edit keeps the draft, new version leaves it and locks the key", () => {
+    const draftItem = definitionItem({ published: false });
+
+    expect(fromDefinition(draftItem, "edit")).toMatchObject({ key: "fedc-sample", editing: draftItem.id, keyLocked: true });
+    expect(fromDefinition(draftItem, "version")).toMatchObject({ editing: null, keyLocked: true });
+    expect(toFedcBody(fromDefinition(draftItem, "version"))).toEqual(fedcBody());
+  });
+
+  it("moves an item one place and stays put at the ends", () => {
+    expect(moved(["a", "b", "c"], 1, -1)).toEqual(["b", "a", "c"]);
+    expect(moved(["a", "b", "c"], 1, 1)).toEqual(["a", "c", "b"]);
+    expect(moved(["a", "b", "c"], 0, -1)).toEqual(["a", "b", "c"]);
+    expect(moved(["a", "b", "c"], 2, 1)).toEqual(["a", "b", "c"]);
+    expect(moved(["a"], 5, 1)).toEqual(["a"]);
   });
 });
 

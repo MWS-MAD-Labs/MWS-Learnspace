@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { Button, Dialog, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { Button, Dialog, TextInput } from "#lib/components/ui/index.ts";
   import { ButtonLabel, InstrumentText } from "#lib/constants/copy.ts";
   import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
+  import InstrumentEditor from "./InstrumentEditor.svelte";
   import type { InstrumentsState } from "#lib/stores/instruments.svelte.ts";
 
   let { instruments }: { instruments: InstrumentsState } = $props();
 
   const form = $derived(instruments.form);
+  const title = $derived(form?.editing ? InstrumentText.EDIT_TITLE : form?.keyLocked ? InstrumentText.NEW_VERSION_TITLE : InstrumentText.NEW_TITLE);
 </script>
 
-<Dialog id="instrument-form" title={InstrumentText.NEW_TITLE} open={form !== null} onclose={() => instruments.closeForm()} wide>
+<Dialog id="instrument-form" title={title} open={form !== null} onclose={() => instruments.closeForm()} wide>
   {#if form}
     <form
       id="instrument-form-fields"
@@ -26,6 +28,7 @@
         showCount
         value={form.key}
         error={instruments.visibleErrors.key}
+        disabled={form.keyLocked}
         oninput={(value) => instruments.setKey(value)}
       />
       <p class="hint">{InstrumentText.KEY_HINT}</p>
@@ -38,15 +41,7 @@
         error={instruments.visibleErrors.title}
         oninput={(value) => instruments.setTitle(value)}
       />
-      <Textarea
-        id="instrument-body"
-        label={InstrumentText.BODY_LABEL}
-        maxlength={instruments.maxBody}
-        rows={10}
-        value={form.body}
-        error={instruments.visibleErrors.body}
-        oninput={(value) => instruments.setBody(value)}
-      />
+      <InstrumentEditor {instruments} />
       {#if instruments.refusal}
         <p class="refusal" role="alert">{instruments.refusal}</p>
       {/if}
@@ -54,7 +49,7 @@
   {/if}
   {#snippet footer()}
     <Button label={ButtonLabel.CANCEL} variant={ButtonVariant.GHOST} onclick={() => instruments.closeForm()} />
-    <Button label={InstrumentText.SAVE} type={ButtonType.SUBMIT} form="instrument-form-fields" loading={instruments.saving} disabled={!instruments.canSave} />
+    <Button label={form?.editing ? InstrumentText.SAVE_CHANGES : InstrumentText.SAVE} type={ButtonType.SUBMIT} form="instrument-form-fields" loading={instruments.saving} disabled={!instruments.canSave} />
   {/snippet}
 </Dialog>
 
