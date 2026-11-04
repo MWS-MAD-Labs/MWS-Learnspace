@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TeacherRole } from "#lib/constants/academic.ts";
 import { ApiPath, attendanceOverviewPath, classAttendancePath } from "#lib/constants/api.ts";
 import { AttendanceStatus } from "#lib/constants/attendance.ts";
-import { ButtonLabel, ClassAnalyticsText, ClassTableText, ClassText, DashboardText } from "#lib/constants/copy.ts";
+import { ButtonLabel, ChartText, ClassTableText, ClassText, DashboardText, RecapText, SchoolSummaryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { classAttendanceRoute } from "#lib/constants/routes.ts";
 import { CLASS_ID, OTHER_CLASS_ID, mockApi, ok, validAcademicYear, validAssignment, validClass, validSupportedStudent } from "./academic-fixtures.ts";
@@ -165,9 +165,16 @@ describe("home page", () => {
     });
   });
 
-  describe("school recap", () => {
+  describe("school summary", () => {
+    // Today is a Monday, so the first week is clipped to that one day.
     const OVERVIEW = attendanceOverviewPath(TODAY, TODAY);
-    const TREND = attendanceOverviewPath("2026-10-20", TODAY);
+    const MONTH = attendanceOverviewPath("2026-11-01", TODAY);
+    const A = "7c1e0000-0000-4000-8000-0000000000a1";
+    const B = "7c1e0000-0000-4000-8000-0000000000b2";
+    const UNIT_A = "b2c40000-0000-4000-8000-0000000000a1";
+    const UNIT_B = "b2c40000-0000-4000-8000-0000000000b2";
+    const GRADE_1 = "d9e00000-0000-4000-8000-0000000000a1";
+    const GRADE_7 = "d9e00000-0000-4000-8000-0000000000b2";
     const klass = (name: string, students: number, notRecorded: number, id: string) =>
       overviewClass({
         class: { id, name, grade_name: "Grade 1" },
@@ -175,52 +182,164 @@ describe("home page", () => {
         totals: overviewTotals({ PRESENT: students - notRecorded, NOT_RECORDED: notRecorded }),
         attendance_rate: students === notRecorded ? null : 100,
       });
-    const A = "7c1e0000-0000-4000-8000-0000000000a1";
-    const B = "7c1e0000-0000-4000-8000-0000000000b2";
-    const C = "7c1e0000-0000-4000-8000-0000000000c3";
+    const classes = [
+      validClass({ id: A, name: "Class A", unit: { id: UNIT_A, name: "Primary" }, grade: { id: GRADE_1, name: "Grade 1" } }),
+      validClass({ id: B, name: "Class B", unit: { id: UNIT_B, name: "Secondary" }, grade: { id: GRADE_7, name: "Grade 7" } }),
+    ];
+    const overview = attendanceOverview([klass("Class A", 4, 1, A), klass("Class B", 4, 3, B)]);
+    const summaryRoutes = (extra: Parameters<typeof mockApi>[0] = {}) =>
+      routes({ [ApiPath.CLASSES]: [ok(classes)], [OVERVIEW]: [ok(overview)], ...extra });
+    const radio = (name: string) => screen.getByRole("radio", { name });
+    const chooseOption = async (label: RegExp, option: string) => {
+      await userEvent.click(screen.getByRole("button", { name: label }));
+      await userEvent.click(screen.getByRole("option", { name: option }));
+    };
 
-    const analyticsRoutes = (overview = attendanceOverview([klass("Class A", 4, 1, A), klass("Class B", 4, 3, B), klass("Class C", 4, 0, C)])) => routes({
-      [ApiPath.CLASSES]: [ok([
-        validClass({ id: A, name: "Class A" }),
-        validClass({ id: B, name: "Class B" }),
-        validClass({ id: C, name: "Class C" }),
-      ])],
-      [OVERVIEW]: [ok(overview)],
-      [TREND]: [ok(attendanceOverview([], { from: "2026-10-20", to: TODAY }))],
-    });
-
-    it("shows school trend and all-class recap on Dashboard", async () => {
-      const fetch = mockApi(analyticsRoutes());
+    it("shows the numbers and the two charts of the school, for the current week by default", async () => {
+      mockApi(summaryRoutes());
       renderAs(MANAGER);
 
-      const analyticsTable = await screen.findByRole("table", { name: ClassAnalyticsText.TABLE });
-      await vi.waitFor(() => expect(requested(fetch, "/overview")).toContain(TREND));
-      expect(await screen.findByRole("heading", { name: DashboardText.TREND_TITLE })).toBeInTheDocument();
-      expect(screen.getByRole("img", { name: new RegExp(DashboardText.TREND_TITLE) })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Period Day/ })).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: ClassAnalyticsText.SUMMARY })).toBeInTheDocument();
-      expect(within(analyticsTable).getByText("Class A")).toBeInTheDocument();
-      expect(screen.queryByText("Recording Coverage by Class")).toBeNull();
+      expect(await screen.findByRole("heading", { name: SchoolSummaryText.TITLE })).toBeInTheDocument();
+      expect(await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE)).toBeInTheDocument();
+      const tiles = screen.getAllByRole("term").map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+      expect(tiles).toEqual([
+        [SchoolSummaryText.ATTENDANCE_RATE, "66.7%"],
+        [SchoolSummaryText.RECORDING_COVERAGE, "50%"],
+        [SchoolSummaryText.STUDENTS, "8"],
+        [SchoolSummaryText.NOT_RECORDED, "4"],
+      ]);
+      expect(screen.getByText(ChartText.TREND_TITLE)).toBeInTheDocument();
+      expect(screen.getByText(ChartText.COMPOSITION_TITLE)).toBeInTheDocument();
+      expect(radio(RecapText.WEEK)).toBeChecked();
     });
 
-    it("does not request or show school recap without attendance read", async () => {
+    it("has no table, search or class list on the Dashboard", async () => {
+      mockApi(summaryRoutes());
+      renderAs(MANAGER);
+      await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE);
+
+      expect(screen.queryByRole("table", { name: /analytics/i })).toBeNull();
+      expect(screen.queryByRole("searchbox")).toBeNull();
+      expect(screen.queryByText("Class A")).toBeNull();
+    });
+
+    it("names the period in a few words and keeps the dates for a tooltip", async () => {
+      mockApi(summaryRoutes());
+      renderAs(MANAGER);
+      await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE);
+
+      const label = screen.getByText(RecapText.THIS_WEEK);
+      expect(label).toHaveAttribute("title", expect.stringContaining("Monday, 2 November 2026"));
+      expect(screen.queryByText(/2026-1/)).toBeNull();
+    });
+
+    it("does not request or show the school summary without attendance read", async () => {
       const fetch = mockApi(routes({ [ApiPath.MY_TEACHING_ASSIGNMENTS]: [ok([homeroom])], [classAttendancePath(CLASS_ID, TODAY)]: [ok(attendanceDay([record()]))] }));
       renderAs(TEACHER);
       await screen.findByRole("table", { name: DashboardText.MY_CLASSES_CAPTION });
 
-      expect(screen.queryByRole("table", { name: ClassAnalyticsText.TABLE })).toBeNull();
+      expect(screen.queryByRole("heading", { name: SchoolSummaryText.TITLE })).toBeNull();
       expect(requested(fetch, "/overview")).toEqual([]);
     });
 
-    it("filters the all-class recap on Dashboard", async () => {
-      mockApi(analyticsRoutes());
+    it("asks for another period when a tab is picked, and calls it by a short name", async () => {
+      const fetch = mockApi(summaryRoutes({ [MONTH]: [ok(overview)] }));
       renderAs(MANAGER);
-      const analyticsTable = await screen.findByRole("table", { name: ClassAnalyticsText.TABLE });
+      await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE);
 
-      await userEvent.click(screen.getByRole("button", { name: `${ClassTableText.GRADE} ${ClassTableText.ALL_GRADES}` }));
-      await userEvent.click(screen.getByRole("option", { name: "Grade 1" }));
+      await userEvent.click(radio(RecapText.MONTH));
 
-      expect(within(analyticsTable).getByText("Class A")).toBeInTheDocument();
+      expect(await screen.findByText(RecapText.THIS_MONTH)).toBeInTheDocument();
+      expect(requested(fetch, "/overview").at(-1)).toBe(MONTH);
+    });
+
+    it("picks a single day as Today", async () => {
+      mockApi(summaryRoutes());
+      renderAs(MANAGER);
+      await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE);
+
+      await userEvent.click(radio(RecapText.DAY));
+
+      expect(await screen.findByText(RecapText.TODAY)).toBeInTheDocument();
+    });
+
+    it("sends the unit and the grade that were picked, and offers only grades of that unit", async () => {
+      const fetch = mockApi(
+        summaryRoutes({
+          [attendanceOverviewPath(TODAY, TODAY, { unitId: UNIT_B })]: [ok(attendanceOverview([klass("Class B", 4, 3, B)]))],
+          [attendanceOverviewPath(TODAY, TODAY, { unitId: UNIT_B, gradeId: GRADE_7 })]: [ok(attendanceOverview([klass("Class B", 4, 3, B)]))],
+        }),
+      );
+      renderAs(MANAGER);
+      await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE);
+
+      await chooseOption(new RegExp(`^${ClassTableText.UNIT}`), "Secondary");
+      await vi.waitFor(() => expect(requested(fetch, "/overview").at(-1)).toBe(attendanceOverviewPath(TODAY, TODAY, { unitId: UNIT_B })));
+      await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${ClassTableText.GRADE}`) }));
+      expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual([ClassTableText.ALL_GRADES, "Grade 7"]);
+      await userEvent.click(screen.getByRole("option", { name: "Grade 7" }));
+
+      await vi.waitFor(() => expect(requested(fetch, "/overview").at(-1)).toBe(attendanceOverviewPath(TODAY, TODAY, { unitId: UNIT_B, gradeId: GRADE_7 })));
+    });
+
+    it("drops a grade the new unit does not have, and resets both filters", async () => {
+      const fetch = mockApi(
+        summaryRoutes({
+          [attendanceOverviewPath(TODAY, TODAY, { gradeId: GRADE_1 })]: [ok(overview)],
+          [attendanceOverviewPath(TODAY, TODAY, { unitId: UNIT_B })]: [ok(overview)],
+        }),
+      );
+      renderAs(MANAGER);
+      await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE);
+      await chooseOption(new RegExp(`^${ClassTableText.GRADE}`), "Grade 1");
+      await vi.waitFor(() => expect(requested(fetch, "/overview").at(-1)).toBe(attendanceOverviewPath(TODAY, TODAY, { gradeId: GRADE_1 })));
+
+      await chooseOption(new RegExp(`^${ClassTableText.UNIT}`), "Secondary");
+      await vi.waitFor(() => expect(requested(fetch, "/overview").at(-1)).toBe(attendanceOverviewPath(TODAY, TODAY, { unitId: UNIT_B })));
+      await userEvent.click(screen.getByRole("button", { name: ClassTableText.RESET_FILTERS }));
+
+      await vi.waitFor(() => expect(requested(fetch, "/overview").at(-1)).toBe(OVERVIEW));
+      expect(screen.queryByRole("button", { name: ClassTableText.RESET_FILTERS })).toBeNull();
+    });
+
+    it("drops a slow answer that arrives after a newer period was picked", async () => {
+      const slow: { resolve?: (response: Response) => void } = {};
+      const reply = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
+      const plain = mockApi(summaryRoutes({ [MONTH]: [ok(attendanceOverview([klass("Class B", 4, 0, B)]))] }));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((input: RequestInfo | URL) => {
+          if (String(input).endsWith(OVERVIEW)) return new Promise<Response>((resolve) => (slow.resolve = resolve));
+          return plain(input);
+        }),
+      );
+      renderAs(MANAGER);
+      await vi.waitFor(() => expect(slow.resolve).toBeDefined());
+      await vi.waitFor(() => expect(radio(RecapText.MONTH)).toBeInTheDocument());
+
+      await userEvent.click(radio(RecapText.MONTH));
+      await vi.waitFor(() => expect(screen.getAllByRole("term").map((term) => term.nextElementSibling?.textContent)).toContain("4"));
+      slow.resolve?.(reply(attendanceOverview([klass("Class A", 40, 0, A)])));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      const students = screen.getAllByRole("term").find((term) => term.textContent === SchoolSummaryText.STUDENTS);
+      expect(students?.nextElementSibling?.textContent).toBe("4");
+    });
+
+    it("says so when no class matches", async () => {
+      mockApi(summaryRoutes({ [OVERVIEW]: [ok(attendanceOverview([]))] }));
+      renderAs(MANAGER);
+
+      expect(await screen.findByText(SchoolSummaryText.NO_CLASSES)).toBeInTheDocument();
+    });
+
+    it("shows the failure state of the summary alone, and tries again", async () => {
+      mockApi(summaryRoutes({ [OVERVIEW]: [{ status: 500, body: {} }, ok(overview)] }));
+      renderAs(MANAGER);
+
+      await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
+
+      expect(await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE)).toBeInTheDocument();
     });
   });
 

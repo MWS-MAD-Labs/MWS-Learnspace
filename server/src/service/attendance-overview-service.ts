@@ -3,7 +3,7 @@ import { prismaClient } from "../lib/prisma";
 import { NOT_RECORDED, type AttendanceTotals } from "../model/attendance-recap-model";
 import type { AttendanceOverviewResponse } from "../model/attendance-overview-model";
 import { schoolDaysBetween } from "../utils/date";
-import type { AttendanceRecapQuery } from "../validation/attendance-validation";
+import type { AttendanceOverviewQuery } from "../validation/attendance-validation";
 import { activeYearCovering } from "./attendance-year";
 import type { AuthPrincipal } from "../model/auth-model";
 import { ClassRosterService } from "./class-roster-service";
@@ -14,13 +14,22 @@ import { UnitScopeService } from "./unit-scope-service";
 // A period across every class of the active year, for people allowed to see all attendance.
 // The route checks the permission; classes are limited to the unit scope of the user.
 export class AttendanceOverviewService {
-  static async overview(query: AttendanceRecapQuery, principal: AuthPrincipal): Promise<AttendanceOverviewResponse> {
+  static async overview(query: AttendanceOverviewQuery, principal: AuthPrincipal): Promise<AttendanceOverviewResponse> {
     await activeYearCovering(query.from, query.to);
     const schoolDays = schoolDaysBetween(query.from, query.to, await HolidayService.rangesBetween(query.from, query.to));
     const schoolDaySet = new Set(schoolDays);
 
     const classes = await prismaClient.class.findMany({
-      where: { is_active: true, academic_year: { is_active: true }, ...UnitScopeService.classWhere(await UnitScopeService.of(principal)) },
+      where: {
+        is_active: true,
+        academic_year: { is_active: true },
+        // The unit scope of the user first; the unit and grade asked for can only narrow it further.
+        AND: [
+          UnitScopeService.classWhere(await UnitScopeService.of(principal)),
+          ...(query.unit_id ? [{ grade: { unit_id: query.unit_id } }] : []),
+          ...(query.grade_id ? [{ grade_id: query.grade_id }] : []),
+        ],
+      },
       select: { id: true, name: true, grade: { select: { name: true } } },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });

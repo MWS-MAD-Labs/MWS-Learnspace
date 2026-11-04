@@ -2,14 +2,12 @@
   import StatusBars from "#lib/components/charts/StatusBars.svelte";
   import TrendChart from "#lib/components/charts/TrendChart.svelte";
   import { ChartText } from "#lib/constants/copy.ts";
-  import { dailyComposition, dailyRates } from "#lib/utils/recap-chart.ts";
-  import type { AttendanceRecap } from "#lib/validation/attendance.ts";
+  import type { DailyComposition, DailyRate } from "#lib/utils/recap-chart.ts";
 
-  // The picture of the table below it, for the same period.
-  let { data }: { data: AttendanceRecap } = $props();
+  // Two pictures of one period: the rate per school day, and what each day was made of.
+  // A class recap and the school summary give the same shapes, so they look the same.
+  let { rates, composition }: { rates: readonly DailyRate[]; composition: readonly DailyComposition[] } = $props();
 
-  const rates = $derived(dailyRates(data));
-  const composition = $derived(dailyComposition(data));
   const hasData = $derived(rates.some((point) => point.rate !== null));
 </script>
 

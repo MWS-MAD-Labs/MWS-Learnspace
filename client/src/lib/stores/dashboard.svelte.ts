@@ -1,30 +1,21 @@
 import { fetchAcademicYears, fetchMyAssignments, fetchMySupportStudents } from "#lib/api/academic-api.ts";
-import { fetchAttendanceDay, fetchAttendanceOverview } from "#lib/api/attendance-api.ts";
+import { fetchAttendanceDay } from "#lib/api/attendance-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { DashboardText } from "#lib/constants/copy.ts";
 import { attendanceDateProblem } from "#lib/utils/attendance.ts";
-import { DASHBOARD_TREND_SCHOOL_DAYS, dashboardClasses, overviewCoverageTrend, summarizeDay, type ClassToday } from "#lib/utils/dashboard.ts";
-import type { DailyRate } from "#lib/utils/recap-chart.ts";
-import { shiftSchoolDay } from "#lib/utils/school-date.ts";
+import { dashboardClasses, summarizeDay, type ClassToday } from "#lib/utils/dashboard.ts";
 import { defaultAttendanceDate, schoolToday } from "./attendance-day.svelte.ts";
 import { holidays } from "./holidays.svelte.ts";
 
-// State of the home page: the user's classes and, for those who may, the whole school, on the last school day.
-// Each part loads on its own, so one failing leaves the others.
+// State of the home page: the user's own classes on the last school day.
+// The school summary has its own state, so one failing leaves the other.
 export class DashboardState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   message = $state<string | null>(null);
   date = $state("");
   classes = $state<ClassToday[]>([]);
   classesFailed = $state(false);
-  trend = $state<DailyRate[]>([]);
-  trendFailed = $state(false);
-  readonly canSeeTrend: boolean;
   readonly hasContent = $derived(this.classes.length > 0 || this.classesFailed);
-
-  constructor(canSeeTrend = false) {
-    this.canSeeTrend = canSeeTrend;
-  }
 
   async load() {
     this.status = LoadStatus.LOADING;
@@ -55,15 +46,6 @@ export class DashboardState {
       return { ...klass, summary: day.status === LoadStatus.OK ? summarizeDay(day.data) : null };
     });
     this.status = LoadStatus.OK;
-    if (this.canSeeTrend) void this.#loadTrend(year.start_date);
-  }
-
-  async #loadTrend(yearStart: string) {
-    let trendFrom = this.date;
-    for (let count = 1; count < DASHBOARD_TREND_SCHOOL_DAYS; count += 1) trendFrom = shiftSchoolDay(trendFrom, -1, holidays.isHoliday);
-    const result = await fetchAttendanceOverview(trendFrom < yearStart ? yearStart : trendFrom, this.date);
-    this.trend = result.status === LoadStatus.OK ? overviewCoverageTrend(result.data).slice(-DASHBOARD_TREND_SCHOOL_DAYS) : [];
-    this.trendFailed = result.status !== LoadStatus.OK;
   }
 
   reload() {

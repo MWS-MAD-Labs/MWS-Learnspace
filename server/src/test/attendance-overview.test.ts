@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { AttendanceErrorMessage } from "../constants/attendance";
@@ -44,7 +45,11 @@ describe("GET /api/attendance/overview", () => {
   beforeAll(async () => {
     await deleteAllTestData();
     await syncYearAroundToday();
-    FakeCentral.classes([centralClass("a"), centralClass("b")]);
+    FakeCentral.classes([
+      centralClass("a"),
+      centralClass("b"),
+      centralClass("c", { unit_id: centralId("secondary"), unit_name: "Secondary", grade_id: centralId("grade-7"), grade_name: "Grade 7" }),
+    ]);
     FakeCentral.assignments([
       centralAssignment("a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "hr", homeroom.sub) }),
     ]);
@@ -54,6 +59,7 @@ describe("GET /api/attendance/overview", () => {
       centralStudent("zed"),
       centralStudent("bo"),
       centralStudent("cy", { current_class_id: centralId("b"), current_class: "Class b" }),
+      centralStudent("dee", { current_class_id: centralId("c"), current_class: "Class c", current_grade_id: centralId("grade-7"), current_grade: "Grade 7" }),
     ]);
     await StudentSyncService.syncStudents();
     classIds = Object.fromEntries((await findTestClasses()).map((klass) => [klass.name.slice(-1), klass.id]));
@@ -134,10 +140,55 @@ describe("GET /api/attendance/overview", () => {
     const latest = data.daily.find((day) => day.date === lastSchoolDay())!;
 
     expect(data.daily.map((day) => day.date)).toEqual(schoolDaysBetween(addDays(lastSchoolDay(), -6), lastSchoolDay()));
-    expect(latest.totals).toMatchObject({ [AttendanceStatus.PRESENT]: 1, [AttendanceStatus.SICK]: 1, [NOT_RECORDED]: 2 });
+    expect(latest.totals).toMatchObject({ [AttendanceStatus.PRESENT]: 1, [AttendanceStatus.SICK]: 1, [NOT_RECORDED]: 3 });
     expect(latest.attendance_rate).toBe(50);
   });
 
+
+  describe("unit and grade filters", () => {
+    const idsOf = async (label: string) => {
+      const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classIds[label]! }, include: { grade: true } });
+      return { unit: klass.grade.unit_id!, grade: klass.grade_id };
+    };
+    const rows = async (extra: string) => {
+      const res = await overview(`${range()}${extra}`, await signIn(reader, READ));
+      return { res, labels: res.body.data?.classes.map((row) => row.class.id).filter((id) => Object.values(classIds).includes(id)).map((id) => Object.keys(classIds).find((label) => classIds[label] === id)) };
+    };
+
+    it("narrows the classes, the summary and every day to one unit", async () => {
+      const { labels, res } = await rows(`&unit_id=${(await idsOf("c")).unit}`);
+
+      expect(labels).toEqual(["c"]);
+      const data = res.body.data!;
+      expect(data.summary.student_count).toBe(1);
+      expect(data.daily.reduce((sum, day) => sum + day.totals[NOT_RECORDED], 0)).toBe(data.summary.totals[NOT_RECORDED]);
+      expect(data.daily.every((day) => day.totals[AttendanceStatus.PRESENT] === 0)).toBe(true);
+    });
+
+    it("narrows to one grade, and unit and grade together", async () => {
+      expect((await rows(`&grade_id=${(await idsOf("a")).grade}`)).labels).toEqual(["a", "b"]);
+      expect((await rows(`&unit_id=${(await idsOf("a")).unit}&grade_id=${(await idsOf("a")).grade}`)).labels).toEqual(["a", "b"]);
+      expect((await rows(`&unit_id=${(await idsOf("a")).unit}&grade_id=${(await idsOf("c")).grade}`)).labels).toEqual([]);
+    });
+
+    it("shows nothing for a unit that has no classes", async () => {
+      const { labels, res } = await rows(`&unit_id=${randomUUID()}`);
+      expect([res.status, labels, res.body.data!.summary.student_count, res.body.data!.daily.length]).toEqual([200, [], 0, 5]);
+    });
+
+    it("never widens what the user may see", async () => {
+      FakeCentral.employeeUnit(manager.sub, centralId("primary"));
+      const cookie = await signIn(manager, [Permission.USE, Permission.ATTENDANCE_READ]);
+      const res = await overview(`${range()}&unit_id=${(await idsOf("c")).unit}`, cookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data!.classes.filter((row) => Object.values(classIds).includes(row.class.id))).toEqual([]);
+    });
+
+    it.each([["a unit id that is not a uuid", "&unit_id=x"], ["a grade id that is not a uuid", "&grade_id=x"]])("refuses %s", async (_label, extra) => {
+      expect((await overview(`${range()}${extra}`, await signIn(reader, READ))).status).toBe(400);
+    });
+  });
 
   it("is open to a manager, who also has read", async () => {
     const res = await overview(range(), await signIn(manager, [...READ, Permission.ATTENDANCE_MANAGE]));

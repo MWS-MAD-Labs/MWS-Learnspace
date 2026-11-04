@@ -1,7 +1,23 @@
 import { AttendanceText, RecapText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
-import { addCalendarMonthsClamped, addDays, isWithinCalendarMonths, maxDate, minDate, monthRange, shiftMonth, shiftSchoolDay, weekRange, type DateRange, type HolidayCheck } from "./school-date.ts";
+import {
+  addCalendarMonthsClamped,
+  addDays,
+  dayMonthWeekdayLabel,
+  isWithinCalendarMonths,
+  longDateLabel,
+  maxDate,
+  minDate,
+  monthRange,
+  monthYearLabel,
+  shiftMonth,
+  shiftSchoolDay,
+  shortDateLabel,
+  weekRange,
+  type DateRange,
+  type HolidayCheck,
+} from "./school-date.ts";
 
 // Choices that are not tied to a semester.
 export enum RecapChoice {
@@ -108,3 +124,71 @@ export function resolveRecapPeriod({ choice, anchor, customFrom, customTo, optio
 
 export const isAnchored = (choice: string): choice is RecapChoice.DAY | RecapChoice.WEEK | RecapChoice.MONTH =>
   choice === RecapChoice.DAY || choice === RecapChoice.WEEK || choice === RecapChoice.MONTH;
+
+// ---- Tabs and labels of the period picker
+
+// The tabs of the picker. Every semester option (a whole semester or one half) lives under one tab.
+export enum RecapTab {
+  DAY = "day",
+  WEEK = "week",
+  MONTH = "month",
+  SEMESTER = "semester",
+  YEAR = "year",
+  CUSTOM = "custom",
+}
+
+const SEMESTER_PREFIXES = ["semester-", "mid-", "after-mid-"] as const;
+
+export function tabOf(choice: string): RecapTab {
+  if (SEMESTER_PREFIXES.some((prefix) => choice.startsWith(prefix))) return RecapTab.SEMESTER;
+  return Object.values(RecapTab).includes(choice as RecapTab) ? (choice as RecapTab) : RecapTab.CUSTOM;
+}
+
+const TAB_LABEL: Record<RecapTab, string> = {
+  [RecapTab.DAY]: RecapText.DAY,
+  [RecapTab.WEEK]: RecapText.WEEK,
+  [RecapTab.MONTH]: RecapText.MONTH,
+  [RecapTab.SEMESTER]: RecapText.SEMESTER,
+  [RecapTab.YEAR]: RecapText.ACADEMIC_YEAR,
+  [RecapTab.CUSTOM]: RecapText.CUSTOM,
+};
+
+// One tab per kind of choice the year offers, in the order of the options.
+export function tabsFor(options: readonly RecapOption[]): { value: RecapTab; label: string }[] {
+  const tabs: RecapTab[] = [];
+  for (const option of options) {
+    const tab = tabOf(option.value);
+    if (!tabs.includes(tab)) tabs.push(tab);
+  }
+  return tabs.map((tab) => ({ value: tab, label: TAB_LABEL[tab] }));
+}
+
+export const semesterChoices = (options: readonly RecapOption[]) => options.filter((option) => tabOf(option.value) === RecapTab.SEMESTER);
+
+// The choice a tab starts with. A semester tab starts on the semester that holds today, else the first one.
+export function choiceForTab(tab: string, options: readonly RecapOption[], today: string): string {
+  if (tab !== RecapTab.SEMESTER) return tab;
+  const semesters = semesterChoices(options);
+  const whole = semesters.filter((option) => option.value.startsWith("semester-"));
+  const current = whole.find((option) => option.range && option.range.from <= today && today <= option.range.to);
+  return (current ?? whole[0] ?? semesters[0])?.value ?? tab;
+}
+
+// A short name for an anchored period: "This Week" beats a pair of dates. The dates stay in periodTitle.
+export function relativePeriodLabel(choice: RecapChoice.DAY | RecapChoice.WEEK | RecapChoice.MONTH, anchor: string, today: string): string {
+  if (choice === RecapChoice.DAY) {
+    if (anchor === today) return RecapText.TODAY;
+    return anchor === addDays(today, -1) ? RecapText.YESTERDAY : dayMonthWeekdayLabel(anchor);
+  }
+  if (choice === RecapChoice.WEEK) {
+    const thisWeek = weekRange(today).from;
+    const from = weekRange(anchor).from;
+    if (from === thisWeek) return RecapText.THIS_WEEK;
+    return from === addDays(thisWeek, -7) ? RecapText.LAST_WEEK : `${RecapText.WEEK_OF} ${shortDateLabel(from)}`;
+  }
+  return monthRange(anchor).from === monthRange(today).from ? RecapText.THIS_MONTH : monthYearLabel(anchor);
+}
+
+// The exact dates of a period, for a tooltip.
+export const periodTitle = (range: DateRange) =>
+  range.from === range.to ? longDateLabel(range.from) : `${longDateLabel(range.from)} ${RecapText.DATE_RANGE_JOIN} ${longDateLabel(range.to)}`;

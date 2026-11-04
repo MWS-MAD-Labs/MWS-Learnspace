@@ -56,6 +56,21 @@ export class AttendanceValidation {
       AttendanceErrorMessage.RANGE_TOO_LONG,
     );
 
+  // The same period as a recap, for the whole school, optionally narrowed to one unit or one grade.
+  static readonly OVERVIEW_QUERY = z
+    .object({
+      from: isoDate(),
+      to: isoDate().refine((date) => date <= todayIn(SCHOOL_TIME_ZONE), AttendanceErrorMessage.FUTURE_DATE),
+      unit_id: z.uuid(AttendanceErrorMessage.INVALID_UNIT_ID).optional(),
+      grade_id: z.uuid(AttendanceErrorMessage.INVALID_GRADE_ID).optional(),
+    })
+    .strict()
+    .refine((range) => range.from <= range.to, AttendanceErrorMessage.RANGE_ORDER)
+    .refine(
+      (range) => isWithinCalendarMonths(range.from, range.to, LIMITS.RECAP_MONTHS_MAX),
+      AttendanceErrorMessage.RANGE_TOO_LONG,
+    );
+
   // Days are school days in Jakarta, and no academic year is needed: the log spans years.
   static readonly AUDIT_QUERY = z
     .object({
@@ -91,6 +106,7 @@ export class AttendanceValidation {
 
 export type AttendanceQuery = z.infer<typeof AttendanceValidation.QUERY>;
 export type AttendanceHistoryQuery = z.infer<typeof AttendanceValidation.HISTORY_QUERY>;
+export type AttendanceOverviewQuery = z.infer<typeof AttendanceValidation.OVERVIEW_QUERY>;
 export type AttendanceRecapQuery = z.infer<typeof AttendanceValidation.RECAP_QUERY>;
 export type AttendanceAuditQuery = z.infer<typeof AttendanceValidation.AUDIT_QUERY>;
 export type AttendanceSaveRequest = z.infer<typeof AttendanceValidation.SAVE>;

@@ -1,11 +1,7 @@
 import { ATTENDANCE_STATUS_LABEL, AttendanceStatus } from "#lib/constants/attendance.ts";
 import { ChartText } from "#lib/constants/copy.ts";
 import type { AttendanceRecap } from "#lib/validation/attendance.ts";
-import type { ClassAnalyticsRow } from "./class-analytics.ts";
 import { shortDayLabel } from "./school-date.ts";
-
-// How many classes the comparison shows. It is for finding the ones that need a look, not a full list.
-export const COMPARISON_CLASSES_SHOWN = 10;
 
 const PERCENT = 100;
 const ONE_DECIMAL = 10;
@@ -44,23 +40,6 @@ export function dailyComposition(recap: AttendanceRecap): DailyComposition[] {
     }
     return { date, counts };
   });
-}
-
-export type ClassCoverage = { id: string; name: string; coverage: number };
-
-// The classes with the least complete recording first. Fully unrecorded classes stay visible at zero.
-export function classCoverages(rows: readonly ClassAnalyticsRow[], limit: number): { rows: ClassCoverage[]; hidden: number } {
-  const coverage = rows
-    .map((row) => {
-      const recorded = Object.values(AttendanceStatus).reduce((sum, status) => sum + row.totals[status], 0);
-      const expected = recorded + row.totals.NOT_RECORDED;
-      return { id: row.id, name: row.name, coverage: expected === 0 ? 100 : Math.round((recorded / expected) * 1000) / 10 };
-    })
-    .sort((left, right) => left.coverage - right.coverage || left.name.localeCompare(right.name, undefined, { numeric: true }));
-  return {
-    rows: coverage.slice(0, limit),
-    hidden: Math.max(0, coverage.length - limit),
-  };
 }
 
 // Clean tick values from 0 up to a little over max, at most about four of them.

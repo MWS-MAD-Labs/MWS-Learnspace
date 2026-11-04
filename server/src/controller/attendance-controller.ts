@@ -34,7 +34,7 @@ export class AttendanceController {
   }
 
   static async overview(c: Context<{ Variables: AuthVariables }>) {
-    const query = Validation.validate(AttendanceValidation.RECAP_QUERY, c.req.query());
+    const query = Validation.validate(AttendanceValidation.OVERVIEW_QUERY, c.req.query());
     return c.json({ data: await AttendanceOverviewService.overview(query, c.get("principal")) });
   }
 

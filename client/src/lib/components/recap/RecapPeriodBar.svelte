@@ -1,33 +1,28 @@
 <script lang="ts">
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { IconButton, Select, TextInput } from "#lib/components/ui/index.ts";
+  import { IconButton, SegmentedControl, Select, TextInput } from "#lib/components/ui/index.ts";
   import { RecapText } from "#lib/constants/copy.ts";
   import { InputType } from "#lib/constants/ui.ts";
   import type { RecapPeriodState } from "#lib/stores/recap-period.svelte.ts";
-  import { RecapChoice } from "#lib/utils/recap-period.ts";
+  import { RecapTab } from "#lib/utils/recap-period.ts";
 
-  let { period, hideLabel = false }: { period: RecapPeriodState; hideLabel?: boolean } = $props();
+  let { period }: { period: RecapPeriodState } = $props();
 </script>
 
 <div class="bar">
-  <div class="select">
-    <Select
-      id="recap-period"
-      label={RecapText.PERIOD_LABEL}
-      {hideLabel}
-      options={period.options}
-      value={period.choice}
-      onchange={(value) => period.setChoice(value)}
-    />
-  </div>
+  <SegmentedControl id="recap-period" legend={RecapText.PERIOD_LABEL} options={period.tabs} value={period.tab} onchange={(tab) => period.setTab(tab)} />
 
   {#if period.anchored}
     <div class="steps">
       <IconButton label={RecapText.PREVIOUS} icon={ChevronLeft} disabled={!period.canGoBack} onclick={() => period.shift(-1)} />
-      <span class="label" aria-live="polite">{period.periodLabel}</span>
+      <span class="label" title={period.periodTitle} aria-live="polite">{period.periodLabel}</span>
       <IconButton label={RecapText.NEXT} icon={ChevronRight} disabled={!period.canGoForward} onclick={() => period.shift(1)} />
     </div>
-  {:else if period.choice === RecapChoice.CUSTOM}
+  {:else if period.tab === RecapTab.SEMESTER}
+    <div class="semester">
+      <Select id="recap-semester" label={RecapText.SEMESTER_PICK} hideLabel options={period.semesterOptions} value={period.choice} onchange={(value) => period.setChoice(value)} />
+    </div>
+  {:else if period.tab === RecapTab.CUSTOM}
     <div class="range">
       <TextInput
         id="recap-from"
@@ -55,11 +50,11 @@
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--space-4);
   }
 
-  .select {
+  .semester {
     min-width: 14rem;
   }
 
@@ -71,9 +66,14 @@
     gap: var(--space-2);
   }
 
+  .steps {
+    align-items: center;
+  }
+
   .label {
-    align-self: center;
+    min-width: 6rem;
     font-size: var(--text-sm);
     font-weight: 600;
+    text-align: center;
   }
 </style>

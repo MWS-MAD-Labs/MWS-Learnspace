@@ -98,22 +98,6 @@ export enum ClassText {
   NO_CLASS = "No class",
 }
 
-export enum ClassAnalyticsText {
-  LOADING = "Loading class analytics...",
-  FAILED_TITLE = "Could not load class analytics",
-  FAILED_MESSAGE = "Please try again in a moment.",
-  NO_DATA = "No classes match these filters.",
-  SEARCH_LABEL = "Search analytics classes",
-  SEARCH_PLACEHOLDER = "Search Classes",
-  CLEAR_SEARCH = "Clear Analytics Search",
-  SUMMARY = "Attendance Summary",
-  TABLE = "Class attendance analytics",
-  ATTENDANCE_RATE = "Attendance Rate",
-  RECORDING_COVERAGE = "Recording Coverage",
-  STUDENTS = "Students",
-  NOT_RECORDED = "Not Recorded",
-}
-
 export enum ClassTableText {
   SEARCH_LABEL = "Search classes",
   SEARCH_PLACEHOLDER = "Search Classes",
@@ -250,6 +234,14 @@ export enum RecapText {
   WEEK = "Week",
   MONTH = "Month",
   CUSTOM = "Custom Range",
+  TODAY = "Today",
+  YESTERDAY = "Yesterday",
+  THIS_WEEK = "This Week",
+  LAST_WEEK = "Last Week",
+  WEEK_OF = "Week of",
+  THIS_MONTH = "This Month",
+  DATE_RANGE_JOIN = "to",
+  SEMESTER_PICK = "Choose semester period",
   ACADEMIC_YEAR = "Academic Year",
   SEMESTER = "Semester",
   MID_SEMESTER = "Mid Semester",
@@ -327,20 +319,6 @@ export enum SelectText {
   PLACEHOLDER = "Select an option",
 }
 
-export enum ClassAnalyticsColumnLabel {
-  CLASS = "Class",
-  GRADE = "Grade",
-  UNIT = "Unit",
-  STUDENTS = "Students",
-  PRESENT = "Present",
-  LATE = "Late",
-  SICK = "Sick",
-  EXCUSED = "Excused",
-  UNEXCUSED = "Unexcused",
-  NOT_RECORDED = "Not Recorded",
-  RATE = "Rate",
-}
-
 export enum AuditText {
   TITLE = "Audit Log",
   SUBTITLE = "Every attendance submit and correction.",
@@ -391,15 +369,12 @@ export enum AuditColumnLabel {
 export enum ChartText {
   TREND_TITLE = "Daily Attendance Rate",
   COMPOSITION_TITLE = "Daily Status Breakdown",
-  COMPARISON_TITLE = "Recording Coverage by Class",
   NO_DATA = "Nothing recorded in this period yet.",
   LOWEST = "lowest",
   HIGHEST = "highest",
   RATE = "Attendance rate",
   RECORDED = "Students recorded",
   LEGEND = "Status",
-  CLASSES_HIDDEN = "more classes are not shown.",
-  FAILED = "Could not load the comparison.",
 }
 
 export enum HolidayText {
@@ -478,10 +453,6 @@ export enum DashboardText {
   EVERY_CLASS_DONE = "Every class has submitted.",
   MORE = "more classes are not shown.",
   VIEW_ALL = "View All Classes",
-  TREND_TITLE = "School Recording Trend",
-  TREND_FAILED = "Could not load the school trend.",
-  COVERAGE = "Recording coverage",
-  RECORDED = "Attendance records",
 }
 
 export enum DashboardColumnLabel {
@@ -677,4 +648,15 @@ export enum ObservationAuditColumnLabel {
   STUDENT = "Student",
   NIS = "NIS",
   INSTRUMENT = "Instrument",
+}
+
+export enum SchoolSummaryText {
+  TITLE = "Attendance Summary",
+  LOADING = "Loading attendance summary...",
+  FAILED_TITLE = "Could not load the attendance summary",
+  NO_CLASSES = "No classes match these filters.",
+  ATTENDANCE_RATE = "Attendance Rate",
+  RECORDING_COVERAGE = "Recording Coverage",
+  STUDENTS = "Students",
+  NOT_RECORDED = "Not Recorded",
 }

@@ -3,7 +3,6 @@ import { AttendanceStatus } from "#lib/constants/attendance.ts";
 import { ChartText } from "#lib/constants/copy.ts";
 import {
   STACK_ORDER,
-  classCoverages,
   compositionSummary,
   dailyComposition,
   dailyRates,
@@ -11,7 +10,7 @@ import {
   niceTicks,
   trendSummary,
 } from "#lib/utils/recap-chart.ts";
-import { WEEK_DAYS, attendanceRecap, overviewTotals, recapStudent } from "./attendance-fixtures.ts";
+import { WEEK_DAYS, attendanceRecap, recapStudent } from "./attendance-fixtures.ts";
 
 const P = AttendanceStatus.PRESENT;
 const L = AttendanceStatus.LATE;
@@ -66,49 +65,6 @@ describe("STACK_ORDER", () => {
 
     expect(next(P, L)).toBe(false);
     expect(next(S, L)).toBe(false);
-  });
-});
-
-describe("classCoverages", () => {
-  const row = (name: string, recorded: number, notRecorded: number) => ({
-    id: `7c1e0000-0000-4000-8000-0000000000${name.length}${name.charCodeAt(0)}`,
-    name,
-    academicYearId: null,
-    academicYear: null,
-    grade: "Grade 1",
-    additionalGrades: [],
-    unit: "Elementary",
-    duties: [],
-    students: recorded + notRecorded,
-    totals: overviewTotals({ PRESENT: recorded, NOT_RECORDED: notRecorded }),
-    rate: recorded === 0 ? null : 100,
-  });
-
-  it("puts the lowest coverage first and breaks a tie by name", () => {
-    const { rows } = classCoverages([row("B", 9, 1), row("A", 9, 1), row("C", 4, 6)], 10);
-
-    expect(rows.map((item) => item.name)).toEqual(["C", "A", "B"]);
-  });
-
-  it("keeps a fully unrecorded class at zero coverage", () => {
-    const result = classCoverages([row("A", 8, 2), row("B", 0, 10)], 10);
-
-    expect(result.rows.map((item) => [item.name, item.coverage])).toEqual([["B", 0], ["A", 80]]);
-  });
-
-  it("counts a class with no students as complete, since nothing was expected of it", () => {
-    expect(classCoverages([row("A", 0, 0)], 10).rows[0]!.coverage).toBe(100);
-  });
-
-  it("keeps the lowest few and counts the rest as hidden", () => {
-    const result = classCoverages([row("A", 1, 9), row("B", 2, 8), row("C", 3, 7), row("D", 4, 6)], 2);
-
-    expect(result.rows.map((item) => item.name)).toEqual(["A", "B"]);
-    expect(result.hidden).toBe(2);
-  });
-
-  it("sorts class names with numbers the way a person reads them", () => {
-    expect(classCoverages([row("Class 10", 5, 5), row("Class 2", 5, 5)], 10).rows.map((item) => item.name)).toEqual(["Class 2", "Class 10"]);
   });
 });
 

@@ -4,16 +4,21 @@ import {
   RecapChoice,
   anchoredRange,
   canShiftAnchor,
+  choiceForTab,
   isAnchored,
+  periodTitle,
   recapOptions,
+  relativePeriodLabel,
   resolveRecapPeriod,
+  semesterChoices,
   shiftAnchor,
+  tabOf,
+  tabsFor,
   type RecapBounds,
   type ResolvedPeriod,
 } from "#lib/utils/recap-period.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import { lastSchoolDay } from "#lib/utils/school-date.ts";
-import { longDateLabel } from "#lib/utils/school-date.ts";
 import { defaultAttendanceDate, schoolToday } from "./attendance-day.svelte.ts";
 import { holidays } from "./holidays.svelte.ts";
 
@@ -36,12 +41,14 @@ export class RecapPeriodState {
   readonly anchored = $derived(isAnchored(this.choice));
   // A single day is always a school day: a weekend or a holiday gives way to the school day before it.
   readonly day = $derived(this.choice === RecapChoice.DAY ? lastSchoolDay(this.anchor, holidays.isHoliday) : this.anchor);
-  readonly periodLabel = $derived.by(() => {
-    if (!this.bounds || !isAnchored(this.choice)) return "";
-    const range = anchoredRange(this.choice, this.day);
-    if (this.choice === RecapChoice.DAY) return longDateLabel(range.from);
-    return `${range.from} - ${range.to}`;
-  });
+  readonly tab = $derived(tabOf(this.choice));
+  readonly tabs = $derived(tabsFor(this.options));
+  readonly semesterOptions = $derived(semesterChoices(this.options));
+  // "This Week", not a pair of dates; the dates are in periodTitle for a tooltip.
+  readonly periodLabel = $derived(
+    this.bounds && isAnchored(this.choice) ? relativePeriodLabel(this.choice, this.day, this.bounds.today) : "",
+  );
+  readonly periodTitle = $derived(this.bounds && isAnchored(this.choice) ? periodTitle(anchoredRange(this.choice, this.day)) : "");
   readonly canGoBack = $derived(
     this.bounds !== null && isAnchored(this.choice) && canShiftAnchor(this.choice, this.day, -1, this.bounds, holidays.isHoliday),
   );
@@ -74,6 +81,12 @@ export class RecapPeriodState {
   setChoice(choice: string) {
     this.choice = choice;
     return this.#onchange();
+  }
+
+  // A tab picks the choice it starts with; the semester tab starts on the current semester.
+  setTab(tab: string) {
+    if (tab === this.tab) return Promise.resolve();
+    return this.setChoice(choiceForTab(tab, this.options, schoolToday()));
   }
 
   shift(step: 1 | -1) {

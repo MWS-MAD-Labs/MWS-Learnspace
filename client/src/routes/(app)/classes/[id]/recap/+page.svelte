@@ -10,6 +10,7 @@
   import { ClassText, RecapText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { AttendanceRecapState } from "#lib/stores/attendance-recap.svelte.ts";
+  import { dailyComposition, dailyRates } from "#lib/utils/recap-chart.ts";
 
   const recap = $derived(new AttendanceRecapState(page.params.id ?? ""));
 
@@ -33,7 +34,7 @@
       <p class="note">{RecapText.TRUNCATED}</p>
     {/if}
     {#if recap.recap && recap.recap.students.length > 0}
-      <RecapCharts data={recap.recap} />
+      <RecapCharts rates={dailyRates(recap.recap)} composition={dailyComposition(recap.recap)} />
     {/if}
     <RecapTable {recap} />
   {:else if recap.status === LoadStatus.INVALID}

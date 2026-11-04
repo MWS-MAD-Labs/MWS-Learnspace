@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import RateBars from "#lib/components/charts/RateBars.svelte";
 import StatusBars from "#lib/components/charts/StatusBars.svelte";
 import TrendChart from "#lib/components/charts/TrendChart.svelte";
 import { AttendanceStatus } from "#lib/constants/attendance.ts";
@@ -157,31 +156,5 @@ describe("StatusBars", () => {
     expect(tooltip).toHaveTextContent("Present 18");
     expect(tooltip).toHaveTextContent("Sick 2");
     expect(tooltip).toHaveTextContent("Late 0");
-  });
-});
-
-describe("RateBars", () => {
-  const rows = [
-    { id: "7c1e0000-0000-4000-8000-000000000001", name: "Class 1A", coverage: 40 },
-    { id: "7c1e0000-0000-4000-8000-000000000002", name: "Class 2B", coverage: 92.5 },
-  ];
-
-  it("keeps the order it is given and prints each coverage at the tip", () => {
-    render(RateBars, { rows });
-
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Class 1A 40%", "Class 2B 92.5%"]);
-  });
-
-  it("makes a bar as long as its coverage on one scale from 0 to 100", () => {
-    const { container } = render(RateBars, { rows });
-
-    expect([...container.querySelectorAll<HTMLElement>(".bar")].map((bar) => bar.style.width)).toEqual(["40%", "92.5%"]);
-  });
-
-  it("renders class names as plain text", () => {
-    render(RateBars, { rows });
-
-    expect(screen.queryByRole("link", { name: "Class 1A" })).toBeNull();
-    expect(screen.getByText("Class 1A")).toBeInTheDocument();
   });
 });

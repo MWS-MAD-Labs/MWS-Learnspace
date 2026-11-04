@@ -25,8 +25,14 @@ const WEEK = recapPath(TODAY, TODAY);
 const headers = () => within(screen.getByRole("table")).getAllByRole("columnheader").map((header) => header.textContent?.trim());
 const bodyRow = (index = 0) => within(screen.getByRole("table")).getAllByRole("row")[index + 1]!;
 const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
+const SEMESTER_CHOICE = /^(Semester|Mid Semester|After Mid Semester) \d/;
+const tab = (name: string) => screen.getByRole("radio", { name });
+const tabNames = () => screen.getAllByRole("radio").map((radio) => radio.parentElement?.textContent?.trim());
+// A tab picks the period; a semester or one of its halves is picked on the Semester tab.
 const choose = async (label: string) => {
-  await userEvent.click(screen.getByRole("button", { name: /^Period/ }));
+  if (!SEMESTER_CHOICE.test(label)) return userEvent.click(tab(label));
+  await userEvent.click(tab(RecapText.SEMESTER));
+  await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${RecapText.SEMESTER_PICK}`) }));
   await userEvent.click(screen.getByRole("option", { name: label }));
 };
 const requested = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls.map(([input]) => String(input)).filter((url) => url.includes("/recap"));
@@ -51,7 +57,7 @@ describe("recap tab", () => {
     expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "P", "-", "-", "-", "-", "1", "0", "0", "0", "0", "100%"]);
     expect(screen.getAllByLabelText("Future date")).toHaveLength(4);
     expect(screen.getByText(RecapText.LEGEND)).toBeInTheDocument();
-    expect(screen.getByText("2026-11-02 - 2026-11-06")).toBeInTheDocument();
+    expect(screen.getByText(RecapText.THIS_WEEK)).toBeInTheDocument();
   });
 
   it("goes back a week and stops at the current one going forward", async () => {
@@ -65,7 +71,7 @@ describe("recap tab", () => {
 
     await vi.waitFor(() => expect(headers()).toContain("Fri 30 Oct"));
     expect(requested(fetch)).toEqual([WEEK, lastWeek]);
-    expect(screen.getByText("2026-10-26 - 2026-10-30")).toBeInTheDocument();
+    expect(screen.getByText(RecapText.LAST_WEEK)).toHaveAttribute("title", expect.stringContaining("Monday, 26 October 2026"));
     expect(screen.getByRole("button", { name: RecapText.NEXT })).not.toBeDisabled();
   });
 
@@ -77,7 +83,7 @@ describe("recap tab", () => {
 
     await choose(RecapText.MONTH);
 
-    await vi.waitFor(() => expect(screen.getByText("2026-11-01 - 2026-11-30")).toBeInTheDocument());
+    await vi.waitFor(() => expect(screen.getByText(RecapText.THIS_MONTH)).toBeInTheDocument());
     expect(headers()).toEqual(["No.", "NIS", "Student", "Present", "Late", "Sick", "Excused", "Unexcused", RecapText.NOT_RECORDED, RecapText.RATE]);
     expect(screen.queryByText(RecapText.LEGEND)).toBeNull();
   });
@@ -91,7 +97,7 @@ describe("recap tab", () => {
 
     await vi.waitFor(() => expect(headers()).toEqual(["No.", "NIS", "Student", RecapText.STATUS]));
     expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "Present"]);
-    expect(screen.getByText("Monday, 2 November 2026")).toBeInTheDocument();
+    expect(screen.getByText(RecapText.TODAY)).toHaveAttribute("title", "Monday, 2 November 2026");
   });
 
   it("shows a semester as totals only, clamped to today", async () => {
@@ -131,7 +137,8 @@ describe("recap tab", () => {
     await choose("Semester 2");
 
     expect(await screen.findByText(RecapText.NOT_STARTED)).toBeInTheDocument();
-    expect(requested(fetch)).toEqual([WEEK]);
+    // The Semester tab opens on the first semester; the second one, which has not begun, is never asked for.
+    expect(requested(fetch).filter((url) => url.includes("2026-12-31"))).toEqual([]);
   });
 
   it("waits for a custom range, then checks it", async () => {
@@ -160,9 +167,7 @@ describe("recap tab", () => {
     render(RecapPage);
     await screen.findByRole("table");
 
-    await userEvent.click(screen.getByRole("button", { name: /^Period/ }));
-
-    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["Day", "Week", "Month", RecapText.ACADEMIC_YEAR, "Custom Range"]);
+    expect(tabNames()).toEqual(["Day", "Week", "Month", RecapText.ACADEMIC_YEAR, "Custom Range"]);
   });
 
   it("leaves out the halves of a semester without a mid semester date", async () => {
@@ -170,9 +175,10 @@ describe("recap tab", () => {
     render(RecapPage);
     await screen.findByRole("table");
 
-    await userEvent.click(screen.getByRole("button", { name: /^Period/ }));
-
-    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["Day", "Week", "Month", "Semester 1", "Custom Range"]);
+    expect(tabNames()).toEqual(["Day", "Week", "Month", RecapText.SEMESTER, "Custom Range"]);
+    await userEvent.click(tab(RecapText.SEMESTER));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${RecapText.SEMESTER_PICK}`) }));
+    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["Semester 1"]);
   });
 
   it("says so when the class has no students in the period", async () => {

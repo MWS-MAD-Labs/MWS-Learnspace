@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { attendanceAuditPath, attendanceOverviewPath, classAttendanceHistoryPath, classAttendancePath, classAttendanceRecapPath } from "#lib/constants/api.ts";
+import { attendanceAuditPath, attendanceOverviewPath, type OverviewFilters, classAttendanceHistoryPath, classAttendancePath, classAttendanceRecapPath } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { redirectToSso } from "#lib/utils/sso.ts";
 import {
@@ -61,8 +61,8 @@ export async function fetchAttendanceRecap(classId: string, from: string, to: st
   return loadData(await getJsonWithRefresh(classAttendanceRecapPath(classId, from, to)), attendanceRecapResponseSchema);
 }
 
-export async function fetchAttendanceOverview(from: string, to: string): Promise<ApiResult<AttendanceOverview>> {
-  return loadData(await getJsonWithRefresh(attendanceOverviewPath(from, to)), attendanceOverviewResponseSchema);
+export async function fetchAttendanceOverview(from: string, to: string, filters?: OverviewFilters): Promise<ApiResult<AttendanceOverview>> {
+  return loadData(await getJsonWithRefresh(attendanceOverviewPath(from, to, filters)), attendanceOverviewResponseSchema);
 }
 
 export async function fetchAttendanceAudit(params: Parameters<typeof attendanceAuditPath>[0]): Promise<ApiResult<AttendanceAudit>> {
