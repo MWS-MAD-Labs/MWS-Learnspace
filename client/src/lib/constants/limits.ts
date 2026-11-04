@@ -27,6 +27,8 @@ export const LIMITS = {
   CLASS_STUDENTS_MAX: 1000,
   HOLIDAY_NAME_MAX: 100,
   HOLIDAY_DAYS_MAX: 120,
+  SCHOOL_HOUR_NAME_MAX: 100,
+  SCHOOL_HOUR_DAYS_MAX: 366,
   // Client only: holidays cannot overlap, so a year never holds more than this.
   HOLIDAYS_MAX: 500,
   OBSERVATION_KEY_MAX: 64,

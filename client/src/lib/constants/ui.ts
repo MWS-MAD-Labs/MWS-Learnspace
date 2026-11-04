@@ -77,6 +77,7 @@ export enum InputType {
   TEXT = "text",
   SEARCH = "search",
   DATE = "date",
+  TIME = "time",
   NUMBER = "number",
 }
 

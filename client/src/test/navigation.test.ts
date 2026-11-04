@@ -16,7 +16,7 @@ describe("visibleNavSections", () => {
       section.items.map((item) => item.label),
     );
 
-    expect(labels).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES, NavLabel.HOLIDAYS]);
+    expect(labels).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES, NavLabel.HOLIDAYS, NavLabel.SCHOOL_HOURS]);
   });
 
   it("shows School Holidays, under Administration, only to someone who manages attendance", () => {
@@ -36,6 +36,15 @@ describe("visibleNavSections", () => {
     expect(sectionOf([Permission.USE])).toBeUndefined();
     expect(sectionOf([Permission.USE, Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE])).toBeUndefined();
     expect(sectionOf([Permission.USE, Permission.AUDIT_READ])).toBe(NavSectionId.ADMIN);
+  });
+
+  it("shows School Hours, under Administration, next to School Holidays and for the same permission", () => {
+    const sectionOf = (permissions: Permission[]) =>
+      visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.SCHOOL_HOURS))?.id;
+
+    expect(sectionOf([Permission.USE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.ATTENDANCE_READ])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE])).toBe(NavSectionId.ADMIN);
   });
 
   it("shows Observations to anyone who may read or record them, and not to a manager alone", () => {

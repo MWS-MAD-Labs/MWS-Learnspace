@@ -7,6 +7,7 @@ export enum Route {
   OBSERVATIONS = "/observations",
   OBSERVATION_INSTRUMENTS = "/observations/instruments",
   OBSERVATION_AUDIT = "/observation-audit",
+  SCHOOL_HOURS = "/school-hours",
 }
 
 export const observationRoute = (assignmentId: string) => `${Route.OBSERVATIONS}/${encodeURIComponent(assignmentId)}`;

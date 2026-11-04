@@ -30,6 +30,7 @@ export enum NavLabel {
   HOLIDAYS = "School Holidays",
   OBSERVATIONS = "Observations",
   OBSERVATION_LOG = "Observation Log",
+  SCHOOL_HOURS = "School Hours",
 }
 
 export enum NavSectionLabel {
@@ -669,4 +670,82 @@ export enum SchoolSummaryText {
   CLASSES = "Classes",
   HOMEROOM_TEACHERS = "Homeroom Teachers",
   SE_TEACHERS = "SE Teachers",
+}
+
+export enum SchoolHourText {
+  TITLE = "School Hours",
+  SUBTITLE = "When each unit starts and ends. A schedule with dates replaces the regular one on those days.",
+  LOADING = "Loading school hours...",
+  CAPTION = "School hours",
+  ADD = "Add School Hours",
+  ADD_TITLE = "Add School Hours",
+  EDIT_TITLE = "Edit School Hours",
+  EDIT = "Edit",
+  DELETE = "Delete",
+  SAVE = "Save",
+  ROW_ACTIONS = "School Hours Actions",
+  UNIT_LABEL = "Unit",
+  PICK_UNIT = "Select Unit",
+  NAME_LABEL = "Name",
+  NAME_PLACEHOLDER = "Regular",
+  START_LABEL = "Starts",
+  END_LABEL = "Ends",
+  DAYS_LABEL = "Days",
+  FROM_LABEL = "From (optional)",
+  TO_LABEL = "To (optional)",
+  DATES_HINT = "Leave both dates empty for the regular schedule.",
+  EMPTY = "No school hours yet.",
+  FAILED_TITLE = "Could not load school hours",
+  UNIT_REQUIRED = "Pick a unit.",
+  NAME_REQUIRED = "Give the schedule a name.",
+  TIME_REQUIRED = "Give a start and an end time.",
+  TIME_ORDER = "School must start before it ends.",
+  DAYS_REQUIRED = "Pick at least one day.",
+  DATES_TOGETHER = "Give both dates, or neither.",
+  DATE_ORDER = "The start date must not be after the end date.",
+  TOO_LONG = "A dated schedule can be at most 366 days.",
+  REGULAR = "Regular",
+  DELETE_TITLE = "Delete School Hours?",
+  DELETE_MESSAGE = "The unit falls back to its regular schedule.",
+  DELETE_CONFIRM = "Delete",
+  SAVED = "School hours saved.",
+  DELETED = "School hours deleted.",
+  NO_UNITS = "There are no units yet. They come from Central with the classes.",
+}
+
+export enum SchoolHourColumnLabel {
+  UNIT = "Unit",
+  NAME = "Name",
+  DAYS = "Days",
+  STARTS = "Starts",
+  ENDS = "Ends",
+  FROM = "From",
+  TO = "To",
+  ACTIONS = "Actions",
+}
+
+export enum WeekdayShort {
+  MONDAY = "Mon",
+  TUESDAY = "Tue",
+  WEDNESDAY = "Wed",
+  THURSDAY = "Thu",
+  FRIDAY = "Fri",
+}
+
+export enum ClockText {
+  LABEL = "School clock",
+  NOT_SET = "School hours are not set.",
+  SET_UP = "Set School Hours",
+  STARTS = "Starts",
+  DISMISSAL = "Dismissal",
+  DISMISSED = "Dismissed at",
+  IN = "in",
+  NO_SCHOOL_TODAY = "No school today",
+  NO_SCHOOL_WEEKEND = "No school, it is the weekend",
+  NO_SCHOOL_HOLIDAY = "No school:",
+  NO_HOURS_TODAY = "No school hours today",
+  HOURS = "h",
+  MINUTES = "min",
+  AT = "at",
+  UNITS = "School hours by unit",
 }

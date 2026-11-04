@@ -11,6 +11,7 @@ export enum ApiPath {
   OBSERVATION_DEFINITIONS = "/api/observation-definitions",
   OBSERVATION_ASSIGNMENTS = "/api/observation-assignments",
   OBSERVATION_AUDIT = "/api/observation-audit",
+  SCHOOL_HOURS = "/api/school-hours",
 }
 
 export type ClassStudentsPath = `${ApiPath.CLASSES}/${string}/students`;
@@ -80,6 +81,10 @@ export type HolidayPath = `${ApiPath.SCHOOL_HOLIDAYS}/${string}`;
 
 export const holidayPath = (id: string): HolidayPath => `${ApiPath.SCHOOL_HOLIDAYS}/${encodeURIComponent(id)}`;
 
+export type SchoolHourPath = `${ApiPath.SCHOOL_HOURS}/${string}`;
+
+export const schoolHourPath = (id: string): SchoolHourPath => `${ApiPath.SCHOOL_HOURS}/${encodeURIComponent(id)}`;
+
 export type ObservationPath =
   | `${ApiPath.OBSERVATION_DEFINITIONS}/${string}`
   | `${ApiPath.OBSERVATION_ASSIGNMENTS}/${string}`
@@ -129,6 +134,7 @@ export type ApiUrl =
   | AttendanceOverviewPath
   | AttendanceAuditPath
   | HolidayPath
+  | SchoolHourPath
   | ObservationPath;
 
 export enum SsoQuery {
