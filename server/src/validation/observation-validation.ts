@@ -69,6 +69,9 @@ const answersBody = z
   .strict();
 
 export class ObservationValidation {
+  // The summary takes no parameters, so any query string is a mistake.
+  static readonly SUMMARY_QUERY = z.object({}).strict();
+
   static readonly PARAMS = z.object({ id: id() }).strict();
 
   static readonly DEFINITION = z

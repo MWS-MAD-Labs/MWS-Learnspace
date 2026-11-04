@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { FedcObservationService } from "../service/fedc-observation-service";
 import { ObservationAuditService } from "../service/observation-audit-service";
 import { ObservationAssignmentService } from "../service/observation-assignment-service";
+import { ObservationSummaryService } from "../service/observation-summary-service";
 import { ObservationDefinitionService } from "../service/observation-definition-service";
 import type { AuthVariables } from "../type/hono-context";
 import { ObservationValidation } from "../validation/observation-validation";
@@ -12,6 +13,11 @@ type Ctx = Context<{ Variables: AuthVariables }>;
 const body = async (c: Ctx) => c.req.json().catch(() => null);
 
 export class ObservationController {
+  static async summary(c: Ctx) {
+    Validation.validate(ObservationValidation.SUMMARY_QUERY, c.req.query());
+    return c.json({ data: await ObservationSummaryService.summary(c.get("principal")) });
+  }
+
   static async listDefinitions(c: Ctx) {
     return c.json({ data: await ObservationDefinitionService.list(c.get("principal")) });
   }

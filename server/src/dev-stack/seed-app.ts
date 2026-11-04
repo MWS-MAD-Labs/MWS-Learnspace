@@ -194,6 +194,8 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
 
     const draft = await assign(second.id, "guru-se");
     await FedcObservationService.saveDraft(draft.id, { expected_version: 0, observation_date: today, notes: null, responses: answers("ALWAYS").slice(0, 2) }, who("guru-se"));
+    // A draft that is past its due date, so the coordinator's summary has something late (the API refuses a past due date).
+    await prismaClient.observationAssignment.update({ where: { id: draft.id }, data: { due_date: new Date(`${addDays(today, -2)}T00:00:00.000Z`) } });
 
     const cancelled = await assign(third.id, "guru-se-dua");
     await ObservationAssignmentService.cancel(cancelled.id, { reason: "Assigned by mistake" }, coordinator);

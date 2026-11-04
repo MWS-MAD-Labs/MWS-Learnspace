@@ -14,6 +14,9 @@ const canRead = [authMiddleware, requirePermission(Permission.USE, Permission.OB
 // A teacher who only fills in what is assigned has no read permission, but sees their own assignments.
 const canSee = [authMiddleware, requirePermission(Permission.USE), requireAnyPermission(Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD)] as const;
 
+// The coordinator's overview of the unit. Only those who assign and cancel observations need it.
+observationRouter.get("/observation-summary", readLimiterMiddleware, ...canManage, (c) => ObservationController.summary(c));
+
 observationRouter.get("/observation-definitions", readLimiterMiddleware, ...canSee, (c) => ObservationController.listDefinitions(c));
 observationRouter.post("/observation-definitions", writeLimiterMiddleware, ...canManage, (c) => ObservationController.createDefinition(c));
 observationRouter.put("/observation-definitions/:id", writeLimiterMiddleware, ...canManage, (c) => ObservationController.updateDefinition(c));

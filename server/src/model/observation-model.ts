@@ -121,3 +121,27 @@ export const toAssignmentResponse = (row: AssignmentRow): AssignmentResponse => 
   cancellation_reason: row.cancellation_reason,
   created_at: row.created_at.toISOString(),
 });
+
+// What a coordinator watches: how far the observations of the unit are, and who carries them.
+export type ObservationSummaryTeacher = {
+  person_id: string;
+  name: string;
+  email: string;
+  pending: number;
+  in_progress: number;
+  overdue: number;
+  completed: number;
+};
+
+export type ObservationSummaryResponse = {
+  by_status: Record<ObservationStatus, number>;
+  // Open (waiting or in progress) with a due date before today.
+  overdue: number;
+  // Open and due from today up to a week ahead.
+  due_this_week: number;
+  // Students with a support teacher in reach who have no observation except cancelled ones.
+  students_without_assignment: number;
+  teachers: ObservationSummaryTeacher[];
+  // More teachers than fit: the rest are left out, the busiest come first.
+  truncated: boolean;
+};
