@@ -1,4 +1,4 @@
-import { AttendanceColumnLabel, AttendanceStatusText } from "./copy.ts";
+import { AttendanceColumnLabel, AttendanceStatusText, AttendanceStepText } from "./copy.ts";
 import type { TableColumn } from "./ui.ts";
 
 // Same values as AttendanceChangeKind on the server: which entries of the audit log to list.
@@ -52,6 +52,19 @@ export const ATTENDANCE_STATUS_OPTIONS = Object.values(AttendanceStatus).map((st
   value: status,
   label: ATTENDANCE_STATUS_LABEL[status],
 }));
+
+// The three steps of recording a day.
+export enum AttendanceStep {
+  MARK = "mark",
+  REVIEW = "review",
+  SUBMIT = "submit",
+}
+
+export const ATTENDANCE_STEPS = [
+  { id: AttendanceStep.MARK, label: AttendanceStepText.MARK },
+  { id: AttendanceStep.REVIEW, label: AttendanceStepText.REVIEW },
+  { id: AttendanceStep.SUBMIT, label: AttendanceStepText.SUBMIT },
+] as const;
 
 // Same as the server: "today" follows the school's clock, not the browser's.
 export const SCHOOL_TIME_ZONE = "Asia/Jakarta";

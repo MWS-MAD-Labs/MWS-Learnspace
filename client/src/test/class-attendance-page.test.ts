@@ -8,6 +8,8 @@ import { AttendanceText, ButtonLabel, ClassText, PaginationText, attendanceSelec
 import { DEFAULT_PAGE_SIZE } from "#lib/constants/ui.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { holidays } from "#lib/stores/holidays.svelte.ts";
+import { session } from "#lib/stores/session.svelte.ts";
+import { validMe } from "./auth-fixtures.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { CLASS_ID, YEAR_START, mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { holidayItem } from "./holiday-fixtures.ts";
@@ -44,6 +46,16 @@ const pick = async (name: string, status: AttendanceStatus) => {
   await userEvent.click(screen.getByRole("option", { name: ATTENDANCE_STATUS_LABEL[status] }));
 };
 const button = (name: string) => screen.getByRole("button", { name });
+const toReview = () => userEvent.click(button(AttendanceText.REVIEW));
+const toSubmit = async () => {
+  await toReview();
+  await userEvent.click(button(AttendanceText.CONTINUE));
+};
+const submitDay = async () => {
+  await toSubmit();
+  await userEvent.click(button(AttendanceText.SUBMIT));
+};
+const setSelected = (status: AttendanceStatus) => userEvent.click(button(ATTENDANCE_STATUS_LABEL[status]));
 const openDetails = async (name: string) => {
   await userEvent.click(screen.getByRole("button", { name: `${AttendanceText.ROW_ACTIONS}: ${name}` }));
   await userEvent.click(screen.getByRole("menuitem", { name: AttendanceText.DETAILS }));
@@ -62,6 +74,7 @@ describe("attendance tab", () => {
 
   afterEach(() => {
     holidays.reset();
+    session.user = null;
     toast.clear();
     confirm.answer(false);
     vi.useRealTimers();
@@ -69,7 +82,7 @@ describe("attendance tab", () => {
   });
 
   describe("submitting", () => {
-    it("asks first, sends the picked rows, and shows them locked afterwards", async () => {
+    it("sends the picked rows after the review, and shows them locked afterwards", async () => {
       const fetch = mockApi({
         ...YEARS,
         [DAY_PATH]: [ok(attendanceDay([record(), zed()])), ok(attendanceDay([recorded(AttendanceStatus.PRESENT), recorded(AttendanceStatus.LATE, { student: zed().student, minutes_late: 15, notes: "Bus" })], { version: "2-9" }))],
@@ -84,11 +97,10 @@ describe("attendance tab", () => {
       await userEvent.type(within(details).getByRole("spinbutton", { name: AttendanceText.MINUTES_LABEL }), "15");
       await userEvent.type(within(details).getByRole("textbox", { name: AttendanceText.NOTES_LABEL }), "Bus");
       await userEvent.click(within(details).getByRole("button", { name: AttendanceText.CLOSE }));
-      await userEvent.click(button(AttendanceText.SUBMIT));
-
-      expect(confirm.request).toMatchObject({ title: AttendanceText.SUBMIT_TITLE, message: expect.stringContaining("2 students") });
+      await toSubmit();
+      expect(screen.getByText(/Submit attendance for 2 students/)).toBeInTheDocument();
       expect(saveCalls(fetch)).toHaveLength(0);
-      confirm.answer(true);
+      await userEvent.click(button(AttendanceText.SUBMIT));
 
       await vi.waitFor(() => expect(saveCalls(fetch)).toHaveLength(1));
       expect(sentBody(fetch)).toEqual({
@@ -105,24 +117,25 @@ describe("attendance tab", () => {
       expect(screen.queryByRole("button", { name: AttendanceText.SUBMIT })).toBeNull();
     });
 
-    it("sends nothing when the question is answered no", async () => {
+    it("sends nothing while going back and forth between the steps", async () => {
       const fetch = mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay())] });
       openDay();
       await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
       await pick("Ana", AttendanceStatus.PRESENT);
 
-      await userEvent.click(button(AttendanceText.SUBMIT));
-      confirm.answer(false);
-      await Promise.resolve();
+      await toSubmit();
+      await userEvent.click(button(AttendanceText.BACK));
+      await userEvent.click(button(AttendanceText.BACK));
 
       expect(saveCalls(fetch)).toHaveLength(0);
+      expect(button(AttendanceText.REVIEW)).not.toBeDisabled();
     });
 
-    it("keeps Submit off until something is picked", async () => {
+    it("keeps Review off until something is picked", async () => {
       mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay())] });
       openDay();
 
-      expect(await screen.findByRole("button", { name: AttendanceText.SUBMIT })).toBeDisabled();
+      expect(await screen.findByRole("button", { name: AttendanceText.REVIEW })).toBeDisabled();
     });
 
     it.each([AttendanceStatus.LATE, AttendanceStatus.SICK, AttendanceStatus.EXCUSED_ABSENCE])("needs notes for %s before it can be submitted", async (status) => {
@@ -131,13 +144,13 @@ describe("attendance tab", () => {
       await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
 
       await pick("Ana", status);
-      const details = await openDetails("Ana");
-      expect(within(details).getByText(AttendanceText.NOTES_REQUIRED)).toBeInTheDocument();
-      expect(button(AttendanceText.SUBMIT)).toBeDisabled();
+      await toReview();
+      expect(screen.getByText(AttendanceText.NOTES_REQUIRED)).toBeInTheDocument();
+      expect(button(AttendanceText.CONTINUE)).toBeDisabled();
 
-      await userEvent.type(within(details).getByRole("textbox", { name: AttendanceText.NOTES_LABEL }), "Because");
-      expect(within(details).queryByText(AttendanceText.NOTES_REQUIRED)).toBeNull();
-      expect(button(AttendanceText.SUBMIT)).not.toBeDisabled();
+      await userEvent.type(screen.getByRole("textbox", { name: `${AttendanceText.NOTES_LABEL}: Ana` }), "Because");
+      expect(screen.queryByText(AttendanceText.NOTES_REQUIRED)).toBeNull();
+      expect(button(AttendanceText.CONTINUE)).not.toBeDisabled();
     });
 
     it("lets Present and Unexcused go without notes", async () => {
@@ -146,8 +159,9 @@ describe("attendance tab", () => {
       await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
 
       await pick("Ana", AttendanceStatus.UNEXCUSED_ABSENCE);
+      await toReview();
 
-      expect(button(AttendanceText.SUBMIT)).not.toBeDisabled();
+      expect(button(AttendanceText.CONTINUE)).not.toBeDisabled();
     });
 
     it("limits notes in student details", async () => {
@@ -175,7 +189,9 @@ describe("attendance tab", () => {
       await userEvent.type(within(details).getByRole("spinbutton"), "0");
 
       expect(within(details).getByText(AttendanceText.MINUTES_RANGE)).toBeInTheDocument();
-      expect(button(AttendanceText.SUBMIT)).toBeDisabled();
+      await userEvent.click(within(details).getByRole("button", { name: AttendanceText.CLOSE }));
+      await toReview();
+      expect(button(AttendanceText.CONTINUE)).toBeDisabled();
     });
 
     it("marks selected open students as present", async () => {
@@ -183,14 +199,11 @@ describe("attendance tab", () => {
       openDay();
 
       await userEvent.click(await screen.findByRole("checkbox", { name: `${AttendanceText.SELECT_STUDENT}: Zed` }));
-      await userEvent.click(screen.getByRole("button", { name: AttendanceText.SET_STATUS }));
-      const dialog = screen.getByRole("dialog", { name: AttendanceText.BULK_TITLE });
-      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(AttendanceText.STATUS_LABEL) }));
-      await userEvent.click(screen.getByRole("option", { name: ATTENDANCE_STATUS_LABEL[AttendanceStatus.PRESENT] }));
-      await userEvent.click(within(dialog).getByRole("button", { name: AttendanceText.APPLY_STATUS }));
+      await setSelected(AttendanceStatus.PRESENT);
 
       expect(statusSelect("Zed")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.PRESENT]);
-      expect(button(AttendanceText.SUBMIT)).not.toBeDisabled();
+      expect(screen.queryByText(`1 ${AttendanceText.SELECTED}`)).toBeNull();
+      expect(button(AttendanceText.REVIEW)).not.toBeDisabled();
     });
 
     it("keeps the picks after reloading from a conflict", async () => {
@@ -202,11 +215,12 @@ describe("attendance tab", () => {
       openDay();
       await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
       await pick("Ana", AttendanceStatus.UNEXCUSED_ABSENCE);
-      await userEvent.click(button(AttendanceText.SUBMIT));
-      confirm.answer(true);
+      await submitDay();
       await userEvent.click(await screen.findByRole("button", { name: AttendanceText.RELOAD }));
 
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(AttendanceText.RELOADED_KEPT));
+      await userEvent.click(button(AttendanceText.BACK));
+      await userEvent.click(button(AttendanceText.BACK));
       expect(statusSelect("Ana")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.UNEXCUSED_ABSENCE]);
     });
 
@@ -215,12 +229,120 @@ describe("attendance tab", () => {
       openDay();
       await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
       await pick("Ana", AttendanceStatus.PRESENT);
-      await userEvent.click(button(AttendanceText.SUBMIT));
-      confirm.answer(true);
+      await submitDay();
 
       expect(await screen.findByRole("button", { name: AttendanceText.RELOAD })).toBeInTheDocument();
       expect(toast.items.map((item) => item.message)).toContain(AttendanceText.CONFLICT);
+      await userEvent.click(button(AttendanceText.BACK));
+      await userEvent.click(button(AttendanceText.BACK));
       expect(statusSelect("Ana")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.PRESENT]);
+    });
+  });
+
+  describe("the address of someone who only reads", () => {
+    it("goes to Students", async () => {
+      mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay())] });
+      session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.read"] });
+      openDay();
+      await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replaceState: true }));
+    });
+
+    it("does not leave for someone who records", async () => {
+      mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay())] });
+      session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.record"] });
+      openDay();
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
+
+      expect(goto).not.toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replaceState: true });
+    });
+  });
+
+  describe("the three steps", () => {
+    const twoStudents = () => ({ ...YEARS, [DAY_PATH]: [ok(attendanceDay([record(), zed()]))] });
+
+    it("shows the steps, starting at Mark", async () => {
+      mockApi(twoStudents());
+      openDay();
+
+      const steps = await screen.findByRole("list", { name: AttendanceText.STEPS_LABEL });
+      expect(within(steps).getAllByRole("listitem").map((item) => item.textContent?.replace(/\d/, "").trim())).toEqual(["Mark", "Review", "Submit"]);
+      expect(within(steps).getByRole("listitem", { current: "step" })).toHaveTextContent("Mark");
+    });
+
+    it("marks everyone who has no status as present and leaves the picks alone", async () => {
+      mockApi(twoStudents());
+      openDay();
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
+      await pick("Zed", AttendanceStatus.SICK);
+
+      await userEvent.click(button(AttendanceText.MARK_ALL_PRESENT));
+
+      expect(statusSelect("Ana")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.PRESENT]);
+      expect(statusSelect("Zed")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.SICK]);
+    });
+
+    it("lists only who is not present in the review, and says so when everyone is", async () => {
+      mockApi(twoStudents());
+      openDay();
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
+      await userEvent.click(button(AttendanceText.MARK_ALL_PRESENT));
+      await toReview();
+      expect(screen.getByText(AttendanceText.NO_EXCEPTIONS)).toBeInTheDocument();
+
+      await userEvent.click(button(AttendanceText.BACK));
+      await pick("Zed", AttendanceStatus.LATE);
+      await toReview();
+      expect(screen.queryByText(AttendanceText.NO_EXCEPTIONS)).toBeNull();
+      expect(screen.getByRole("textbox", { name: `${AttendanceText.NOTES_LABEL}: Zed` })).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: `${AttendanceText.NOTES_LABEL}: Ana` })).toBeNull();
+      expect(screen.getByRole("spinbutton", { name: `${AttendanceText.MINUTES_LABEL}: Zed` })).toBeInTheDocument();
+    });
+
+    it("says how many students stay without a status", async () => {
+      mockApi(twoStudents());
+      openDay();
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
+      await pick("Ana", AttendanceStatus.PRESENT);
+      await toReview();
+
+      expect(screen.getByText(new RegExp(`1 students ${AttendanceText.UNMARKED_NOTE}`))).toBeInTheDocument();
+    });
+
+    it("keeps the picks when going back, and cannot go on with nothing picked", async () => {
+      mockApi(twoStudents());
+      openDay();
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
+      expect(button(AttendanceText.REVIEW)).toBeDisabled();
+      await pick("Ana", AttendanceStatus.PRESENT);
+      await toSubmit();
+      await userEvent.click(button(AttendanceText.BACK));
+      await userEvent.click(button(AttendanceText.BACK));
+
+      expect(statusSelect("Ana")).toHaveTextContent(ATTENDANCE_STATUS_LABEL[AttendanceStatus.PRESENT]);
+    });
+
+    it("goes back to Mark after the day was submitted", async () => {
+      mockApi({
+        ...YEARS,
+        [DAY_PATH]: [ok(attendanceDay([record(), zed()])), ok(attendanceDay([recorded(AttendanceStatus.PRESENT), recorded(AttendanceStatus.PRESENT, { student: zed().student })], { version: "2-9" }))],
+        [SAVE_PATH]: [ok({ date: SCHOOL_DAY, version: "2-9", saved_count: 2 })],
+      });
+      openDay();
+      await screen.findByRole("button", { name: new RegExp(`${AttendanceText.STATUS_LABEL}: Ana`) });
+      await userEvent.click(button(AttendanceText.MARK_ALL_PRESENT));
+      await submitDay();
+
+      await screen.findByText(AttendanceText.PROGRESS_COMPLETE);
+      expect(screen.queryByRole("list", { name: AttendanceText.STEPS_LABEL })).toBeNull();
+    });
+
+    it("shows no steps to someone who can only view the day", async () => {
+      mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay([recorded(AttendanceStatus.PRESENT, { can_edit: false })]))] });
+      openDay();
+
+      await screen.findByText("Ana");
+      expect(screen.queryByRole("list", { name: AttendanceText.STEPS_LABEL })).toBeNull();
+      expect(screen.queryByRole("button", { name: AttendanceText.MARK_ALL_PRESENT })).toBeNull();
     });
   });
 
@@ -257,13 +379,8 @@ describe("attendance tab", () => {
       await userEvent.click(await screen.findByRole("checkbox", { name: AttendanceText.SELECT_ALL }));
       await userEvent.click(screen.getByRole("button", { name: attendanceSelectionCopy.selectAll(COUNT) }));
       expect(screen.getByText(`${COUNT} ${AttendanceText.SELECTED}`)).toBeInTheDocument();
-      await userEvent.click(screen.getByRole("button", { name: AttendanceText.SET_STATUS }));
-      const dialog = screen.getByRole("dialog", { name: AttendanceText.BULK_TITLE });
-      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(AttendanceText.STATUS_LABEL) }));
-      await userEvent.click(screen.getByRole("option", { name: ATTENDANCE_STATUS_LABEL[AttendanceStatus.PRESENT] }));
-      await userEvent.click(within(dialog).getByRole("button", { name: AttendanceText.APPLY_STATUS }));
-      await userEvent.click(button(AttendanceText.SUBMIT));
-      confirm.answer(true);
+      await setSelected(AttendanceStatus.PRESENT);
+      await submitDay();
 
       await vi.waitFor(() => expect(saveCalls(fetch)).toHaveLength(1));
       expect(sentBody(fetch).records).toHaveLength(COUNT);

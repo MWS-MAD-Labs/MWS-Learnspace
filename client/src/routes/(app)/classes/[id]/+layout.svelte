@@ -6,10 +6,12 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { AttendanceQuery } from "#lib/constants/api.ts";
   import { ClassTabLabel, ClassText } from "#lib/constants/copy.ts";
-  import { Route, classAttendanceRoute, classRecapRoute, classRoute } from "#lib/constants/routes.ts";
+  import { Route, classAttendanceRoute } from "#lib/constants/routes.ts";
   import { ClassHeaderState } from "#lib/stores/class-header.svelte.ts";
   import { defaultAttendanceDate } from "#lib/stores/attendance-day.svelte.ts";
+  import { session } from "#lib/stores/session.svelte.ts";
   import { classMeta } from "#lib/utils/academic.ts";
+  import { visibleClassTabs } from "#lib/utils/class-tabs.ts";
   import { weekdayName } from "#lib/utils/school-date.ts";
 
   let { children }: { children: Snippet } = $props();
@@ -17,11 +19,7 @@
   const classId = $derived(page.params.id ?? "");
   // A new state per class, so moving between classes never shows the old header.
   const header = $derived(new ClassHeaderState(classId));
-  const tabs = $derived([
-    { label: ClassTabLabel.STUDENTS, href: classRoute(classId) },
-    { label: ClassTabLabel.ATTENDANCE, href: classAttendanceRoute(classId) },
-    { label: ClassTabLabel.RECAP, href: classRecapRoute(classId) },
-  ]);
+  const tabs = $derived(visibleClassTabs(session.user?.permissions ?? [], classId));
   const attendancePath = $derived(classAttendanceRoute(classId));
   const attendanceWeekday = $derived(
     page.url.pathname === attendancePath

@@ -138,9 +138,17 @@ export enum AttendanceText {
   SELECTED = "Selected",
   RELOADED_KEPT = "Reloaded. Your picks on open students were kept.",
   CLEAR_SELECTION = "Clear Selection",
-  SET_STATUS = "Set Status",
-  BULK_TITLE = "Set Attendance Status",
-  APPLY_STATUS = "Apply Status",
+  SET_STATUS = "Set Selected To",
+  MARK_ALL_PRESENT = "Mark All Present",
+  REVIEW = "Review",
+  CONTINUE = "Continue",
+  BACK = "Back",
+  STEPS_LABEL = "Attendance steps",
+  EXCEPTIONS_TITLE = "Not Present",
+  NO_EXCEPTIONS = "Everyone marked is present.",
+  UNMARKED_NOTE = "without a status stay open and can be recorded later.",
+  CHECK_NOTES = "Add the notes and minutes below before continuing.",
+  SUBMIT_READY = "Everything is ready.",
   ROW_ACTIONS = "Attendance Actions",
   DETAILS = "Details",
   DETAILS_TITLE = "Attendance Details",
@@ -191,6 +199,12 @@ export enum AttendanceText {
   HISTORY_FAILED = "Could not load the history.",
   HISTORY_FAILED_MESSAGE = "Close this dialog and try again.",
   CLOSE = "Close",
+}
+
+export enum AttendanceStepText {
+  MARK = "Mark",
+  REVIEW = "Review",
+  SUBMIT = "Submit",
 }
 
 export const attendanceSelectionCopy = {

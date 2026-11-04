@@ -6,6 +6,7 @@ import { ApiPath } from "#lib/constants/api.ts";
 import { ButtonLabel, ClassTabLabel, ClassText } from "#lib/constants/copy.ts";
 import { Route, classAttendanceRoute, classRoute } from "#lib/constants/routes.ts";
 import { CLASS_ID, OTHER_CLASS_ID, mockApi, ok, validClass } from "./academic-fixtures.ts";
+import { validMe } from "./auth-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
@@ -14,15 +15,29 @@ vi.mock("$app/state", () => ({
 }));
 
 const { default: ClassLayout } = await import("../routes/(app)/classes/[id]/+layout.svelte");
+const { session } = await import("#lib/stores/session.svelte.ts");
 
 const children = createRawSnippet(() => ({ render: () => "<p>Tab content</p>" }));
 
 describe("/classes/[id] layout", () => {
   afterEach(() => {
+    session.user = null;
     vi.unstubAllGlobals();
   });
 
+  it("hides the Attendance tab from someone who only reads", async () => {
+    session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.read"] });
+    mockApi({ [ApiPath.CLASSES]: [ok([validClass()])] });
+    render(ClassLayout, { children });
+
+    await screen.findByRole("heading", { level: 1, name: "Grade 1 Alpha" });
+    expect(screen.queryByRole("link", { name: ClassTabLabel.ATTENDANCE })).toBeNull();
+    expect(screen.getByRole("link", { name: ClassTabLabel.STUDENTS })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: ClassTabLabel.RECAP })).toBeInTheDocument();
+  });
+
   it("shows the class header, the tabs with the current one marked, and the tab", async () => {
+    session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.record"] });
     mockApi({ [ApiPath.CLASSES]: [ok([validClass()])] });
     render(ClassLayout, { children });
 
