@@ -16,6 +16,8 @@
     controls?: string;
     // The id of a form the button submits, for a button outside it such as one in a dialog footer.
     form?: string;
+    // For a button whose text alone does not say what it is for, such as Note in a table row.
+    ariaLabel?: string;
     onclick?: (event: MouseEvent) => void;
   };
 
@@ -29,6 +31,7 @@
     expanded,
     controls,
     form,
+    ariaLabel,
     onclick,
   }: Props = $props();
 </script>
@@ -39,7 +42,7 @@
   class:has-icon={Icon}
   disabled={disabled || loading}
   aria-busy={loading}
-  aria-label={Icon ? label : undefined}
+  aria-label={ariaLabel ?? (Icon ? label : undefined)}
   aria-expanded={expanded}
   aria-controls={controls}
   {form}

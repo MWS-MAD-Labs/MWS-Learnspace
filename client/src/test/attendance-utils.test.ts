@@ -10,9 +10,11 @@ import {
   mergeDraftAfterReload,
   parseMinutes,
   reasonError,
+  statusBreakdown,
   submitSummary,
   summarize,
   toDraft,
+  withDefaults,
 } from "#lib/utils/attendance.ts";
 import { ANA_ID, ZED_ID, record, recorded, zed } from "./attendance-fixtures.ts";
 
@@ -176,5 +178,35 @@ describe("submitSummary, summarize and parseMinutes", () => {
   it("treats an empty minutes field as none", () => {
     expect(parseMinutes("")).toBeNull();
     expect(parseMinutes(" 12 ")).toBe(12);
+  });
+});
+
+describe("withDefaults", () => {
+  it("makes open rows without a status Present and leaves everything else", () => {
+    const records = [record(), zed({ can_edit: false }), recorded(AttendanceStatus.SICK, { student: { id: "s", nis: null, full_name: "S", nick_name: "S" } })];
+    const draft = withDefaults(records, toDraft(records));
+
+    expect(draft[ANA_ID]).toEqual({ status: AttendanceStatus.PRESENT, minutes_late: null, notes: "" });
+    expect(draft[ZED_ID]!.status).toBeNull();
+    expect(draft.s!.status).toBe(AttendanceStatus.SICK);
+  });
+
+  it("keeps what the teacher already picked on an open row", () => {
+    const records = [record()];
+    const picked = { [ANA_ID]: { status: AttendanceStatus.LATE, minutes_late: 5, notes: "Bus" } };
+
+    expect(withDefaults(records, picked)).toEqual(picked);
+  });
+});
+
+describe("statusBreakdown", () => {
+  it("counts the statuses that occur, in the usual order", () => {
+    expect(statusBreakdown([AttendanceStatus.SICK, AttendanceStatus.PRESENT, AttendanceStatus.PRESENT])).toBe("2 Present, 1 Sick");
+    expect(statusBreakdown([])).toBe("");
+  });
+
+  it("goes into the submit question when there is something to say", () => {
+    expect(submitSummary(3, "2 Present, 1 Sick")).toContain("3 students (2 Present, 1 Sick)?");
+    expect(submitSummary(1)).toContain("1 student?");
   });
 });

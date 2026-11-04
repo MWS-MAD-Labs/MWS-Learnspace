@@ -76,8 +76,7 @@ export enum AttendanceColumn {
   NIS = "nis",
   STUDENT = "student",
   STATUS = "status",
-  MINUTES = "minutes",
-  NOTES = "notes",
+  DETAILS = "details",
   ACTIONS = "actions",
 }
 
@@ -86,7 +85,6 @@ export const ATTENDANCE_COLUMNS: readonly TableColumn[] = [
   { key: AttendanceColumn.NIS, label: AttendanceColumnLabel.NIS },
   { key: AttendanceColumn.STUDENT, label: AttendanceColumnLabel.STUDENT },
   { key: AttendanceColumn.STATUS, label: AttendanceColumnLabel.STATUS },
-  { key: AttendanceColumn.MINUTES, label: AttendanceColumnLabel.MINUTES },
-  { key: AttendanceColumn.NOTES, label: AttendanceColumnLabel.NOTES },
+  { key: AttendanceColumn.DETAILS, label: AttendanceColumnLabel.DETAILS },
   { key: AttendanceColumn.ACTIONS, label: AttendanceColumnLabel.ACTIONS },
 ];

@@ -1,4 +1,4 @@
-import { AttendanceStatus, STATUSES_NEEDING_NOTES } from "#lib/constants/attendance.ts";
+import { ATTENDANCE_STATUS_LABEL, AttendanceStatus, STATUSES_NEEDING_NOTES } from "#lib/constants/attendance.ts";
 import { AttendanceText, ClassText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { AttendanceRecord, AttendanceSaveRecord } from "#lib/validation/attendance.ts";
@@ -38,6 +38,16 @@ export function changedRecords(records: AttendanceRecord[], draft: Draft): Atten
   });
 }
 
+// Open rows without a status start as Present: most of a class is there, so the teacher only changes who is not.
+export function withDefaults(records: AttendanceRecord[], draft: Draft): Draft {
+  const filled = { ...draft };
+  for (const record of records) {
+    const row = filled[record.student.id];
+    if (isOpenRow(record) && row && row.status === null) filled[record.student.id] = { ...row, status: AttendanceStatus.PRESENT, minutes_late: null };
+  }
+  return filled;
+}
+
 // After a reload, rows still open keep what the teacher picked; the rest come from the server.
 export function mergeDraftAfterReload(records: AttendanceRecord[], previous: Draft): Draft {
   const fresh = toDraft(records);
@@ -73,8 +83,17 @@ export function reasonError(reason: string): string | null {
   return trimmed.length > LIMITS.CORRECTION_REASON_MAX ? AttendanceText.REASON_TOO_LONG : null;
 }
 
-export const submitSummary = (count: number) =>
-  `${AttendanceText.SUBMIT_FOR} ${count} ${count === 1 ? ClassText.STUDENT_COUNT_ONE : ClassText.STUDENT_COUNT_MANY}? ${AttendanceText.LOCKED_NOTE}`;
+// "18 Present, 1 Late", only the statuses that occur.
+export const statusBreakdown = (statuses: AttendanceStatus[]) => {
+  const { counts } = summarize(statuses);
+  return Object.values(AttendanceStatus)
+    .filter((status) => counts[status] > 0)
+    .map((status) => `${counts[status]} ${ATTENDANCE_STATUS_LABEL[status]}`)
+    .join(", ");
+};
+
+export const submitSummary = (count: number, breakdown = "") =>
+  `${AttendanceText.SUBMIT_FOR} ${count} ${count === 1 ? ClassText.STUDENT_COUNT_ONE : ClassText.STUDENT_COUNT_MANY}${breakdown ? ` (${breakdown})` : ""}? ${AttendanceText.LOCKED_NOTE}`;
 
 export type AttendanceTotals = { counts: Record<AttendanceStatus, number>; notRecorded: number };
 

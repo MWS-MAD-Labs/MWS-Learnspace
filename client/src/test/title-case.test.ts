@@ -33,7 +33,7 @@ const LABELS: Record<string, string[]> = {
   PaginationText: pick(PaginationText, ["PREVIOUS", "NEXT", "PAGE_SIZE"]),
   ClassText: pick(ClassText, ["BACK"]),
   AttendanceText: pick(AttendanceText, [
-    "PREVIOUS_DAY", "NEXT_DAY", "STATUS_PLACEHOLDER", "MARK_ALL_PRESENT", "SUBMIT", "SUBMIT_TITLE", "SUBMIT_CONFIRM",
+    "PREVIOUS_DAY", "NEXT_DAY", "STATUS_PLACEHOLDER", "NOTE_TITLE", "DONE", "ADD_DETAILS", "NOTE", "SUBMIT", "SUBMIT_TITLE", "SUBMIT_CONFIRM",
     "RELOAD", "DISCARD_TITLE", "DISCARD_CONFIRM", "CORRECTED", "HISTORY", "CORRECT", "CORRECT_TITLE",
     "SAVE_CORRECTION", "RESTORE", "CLOSE",
   ]),

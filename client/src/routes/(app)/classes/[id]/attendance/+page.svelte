@@ -4,6 +4,7 @@
   import { page } from "$app/state";
   import AttendanceCorrectionDialog from "#lib/components/attendance/AttendanceCorrectionDialog.svelte";
   import AttendanceDateBar from "#lib/components/attendance/AttendanceDateBar.svelte";
+  import AttendanceNoteDialog from "#lib/components/attendance/AttendanceNoteDialog.svelte";
   import AttendanceDetailsDialog from "#lib/components/attendance/AttendanceDetailsDialog.svelte";
   import AttendanceProgressNotice from "#lib/components/attendance/AttendanceProgressNotice.svelte";
   import AttendanceSummary from "#lib/components/attendance/AttendanceSummary.svelte";
@@ -53,11 +54,6 @@
     {#if attendance.day.records.length === 0}
       <EmptyState title={AttendanceText.NO_STUDENTS} />
     {:else}
-      {#if attendance.hasOpenRows}
-        <div class="mark-all">
-          <Button label={AttendanceText.MARK_ALL_PRESENT} variant={ButtonVariant.OUTLINE} disabled={attendance.saving} onclick={() => attendance.markAllPresent()} />
-        </div>
-      {/if}
       <SearchInput
         id="attendance-search"
         label={ClassText.SEARCH_LABEL}
@@ -81,14 +77,14 @@
       {/if}
 
       {#if attendance.hasOpenRows}
-        <div class="actions">
+        <div class="actions footer">
           {#if attendance.conflict}
             <Button label={AttendanceText.RELOAD} variant={ButtonVariant.OUTLINE} onclick={() => attendance.reloadKeepingDraft()} />
           {/if}
           <Button
             label={AttendanceText.SUBMIT}
             loading={attendance.saving}
-            disabled={!attendance.dirty || attendance.hasErrors}
+            disabled={!attendance.canSubmit || attendance.hasErrors}
             onclick={() => attendance.submit()}
           />
         </div>
@@ -96,6 +92,7 @@
     {/if}
     <AttendanceCorrectionDialog {attendance} />
     <AttendanceDetailsDialog {attendance} />
+    <AttendanceNoteDialog {attendance} />
   {:else if attendance.status === LoadStatus.INVALID}
     <EmptyState title={attendance.dateError ?? AttendanceText.INVALID_DATE} />
   {:else if attendance.status === LoadStatus.FORBIDDEN}
@@ -116,8 +113,11 @@
     gap: var(--space-4);
   }
 
-  .mark-all {
-    font-size: var(--text-sm);
+  .footer {
+    position: sticky;
+    bottom: 0;
+    padding: var(--space-3) 0;
+    background: var(--color-surface);
   }
 
   .actions {

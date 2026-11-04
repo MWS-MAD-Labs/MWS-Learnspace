@@ -3,7 +3,7 @@ import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { fetchAttendanceDay, fetchAttendanceHistory, saveAttendance } from "#lib/api/attendance-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { AttendanceQuery } from "#lib/constants/api.ts";
-import { AttendanceStatus, SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+import { AttendanceStatus, SCHOOL_TIME_ZONE, STATUSES_NEEDING_NOTES } from "#lib/constants/attendance.ts";
 import { AttendanceText, ToastMessage } from "#lib/constants/copy.ts";
 import { classAttendanceRoute } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -24,6 +24,8 @@ import {
   toDraft,
   toDraftRow,
   toSaveRecord,
+  statusBreakdown,
+  withDefaults,
   type Draft,
   type DraftRow,
   type RowErrors,
@@ -54,6 +56,10 @@ export class AttendanceDayState {
   conflict = $state(false);
   correction = $state<Correction | null>(null);
   details = $state<AttendanceDetailsState | null>(null);
+  // The student whose minutes and notes are open in the small dialog.
+  noteFor = $state<string | null>(null);
+  // Rows the teacher changed. Rows left at the default Present are not counted, so leaving a day asks nothing.
+  touched = $state<string[]>([]);
   readonly classId: string;
   readonly view = new TableViewState<AttendanceRecord>({
     rows: () => this.day?.records ?? [],
@@ -65,7 +71,8 @@ export class AttendanceDayState {
   }
 
   readonly changes = $derived.by(() => (this.day ? changedRecords(this.day.records, this.draft) : []));
-  readonly dirty = $derived(this.changes.length > 0);
+  readonly dirty = $derived(this.touched.length > 0);
+  readonly canSubmit = $derived(this.changes.length > 0);
   // Only rows still open and given a status can be wrong.
   readonly errors = $derived.by(() => {
     const errors: Record<string, RowErrors> = {};
@@ -145,8 +152,11 @@ export class AttendanceDayState {
       return;
     }
     this.day = result.data;
-    this.draft = previous ? mergeDraftAfterReload(result.data.records, previous) : toDraft(result.data.records);
-    if (!previous) this.view.goTo(1);
+    this.draft = withDefaults(result.data.records, previous ? mergeDraftAfterReload(result.data.records, previous) : toDraft(result.data.records));
+    if (!previous) {
+      this.touched = [];
+      this.view.goTo(1);
+    }
     this.status = LoadStatus.OK;
   }
 
@@ -174,28 +184,39 @@ export class AttendanceDayState {
     await goto(`${classAttendanceRoute(this.classId)}?${new URLSearchParams({ [AttendanceQuery.DATE]: date })}`);
   }
 
-  // Gives every open student without a status Present, and leaves the ones already picked as they are.
-  markAllPresent() {
-    for (const record of this.day?.records ?? []) {
-      const row = this.draft[record.student.id];
-      if (isOpenRow(record) && row && row.status === null) this.draft[record.student.id] = { ...row, status: AttendanceStatus.PRESENT, minutes_late: null };
-    }
+  #touch(studentId: string) {
+    if (!this.touched.includes(studentId)) this.touched = [...this.touched, studentId];
   }
 
+  // Late, Sick and Excused need a note, so the small dialog opens for them straight away.
   setStatus(studentId: string, status: AttendanceStatus) {
     const row = this.draft[studentId];
-    if (!row) return;
+    if (!row || row.status === status) return;
     this.draft[studentId] = { ...row, status, minutes_late: status === AttendanceStatus.LATE ? row.minutes_late : null };
+    this.#touch(studentId);
+    if (STATUSES_NEEDING_NOTES.includes(status)) this.noteFor = studentId;
   }
 
   setMinutes(studentId: string, value: string) {
     const row = this.draft[studentId];
-    if (row) this.draft[studentId] = { ...row, minutes_late: parseMinutes(value) };
+    if (!row) return;
+    this.draft[studentId] = { ...row, minutes_late: parseMinutes(value) };
+    this.#touch(studentId);
   }
 
   setNotes(studentId: string, value: string) {
     const row = this.draft[studentId];
-    if (row) this.draft[studentId] = { ...row, notes: value };
+    if (!row) return;
+    this.draft[studentId] = { ...row, notes: value };
+    this.#touch(studentId);
+  }
+
+  openNote(studentId: string) {
+    this.noteFor = studentId;
+  }
+
+  closeNote() {
+    this.noteFor = null;
   }
 
   // A submitted record also loads its history. Each dialog has its own state, so a late answer
@@ -249,14 +270,17 @@ export class AttendanceDayState {
 
   // Submitting locks the rows, so it asks first.
   async submit() {
-    if (!this.day || !this.dirty || this.hasErrors || this.saving) return;
+    if (!this.day || !this.canSubmit || this.hasErrors || this.saving) return;
     const records = this.changes;
     const confirmed = await confirm.ask({
       title: AttendanceText.SUBMIT_TITLE,
-      message: submitSummary(records.length),
+      message: submitSummary(records.length, statusBreakdown(records.map((record) => record.status))),
       confirmLabel: AttendanceText.SUBMIT_CONFIRM,
     });
-    if (confirmed && (await this.#persist(records)) === LoadStatus.OK) toast.success(AttendanceText.SUBMITTED);
+    if (confirmed && (await this.#persist(records)) === LoadStatus.OK) {
+      this.touched = [];
+      toast.success(AttendanceText.SUBMITTED);
+    }
   }
 
   // row starts the form from an older version, for Restore This Version.

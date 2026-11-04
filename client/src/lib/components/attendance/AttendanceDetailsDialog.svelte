@@ -1,13 +1,11 @@
 <script lang="ts">
   import { ArrowRight } from "@lucide/svelte";
-  import { Badge, Button, Dialog, ErrorState, InlineLoader, LongText, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Dialog, ErrorState, InlineLoader, LongText } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ATTENDANCE_STATUS_OPTIONS, AttendanceStatus, SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+  import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { AttendanceText, ClassText } from "#lib/constants/copy.ts";
-  import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant, InputType } from "#lib/constants/ui.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { AttendanceDayState } from "#lib/stores/attendance-day.svelte.ts";
-  import { isOpenRow } from "#lib/utils/attendance.ts";
   import { HistoryKind } from "#lib/utils/attendance-history.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
   import AttendanceStatusText from "./AttendanceStatusText.svelte";
@@ -19,9 +17,6 @@
   {#if attendance.details}
     {@const details = attendance.details}
     {@const record = details.record}
-    {@const row = attendance.draft[record.student.id]}
-    {@const open = isOpenRow(record)}
-    {@const errors = attendance.errors[record.student.id]}
     <header class="identity">
       <div class="who">
         <strong>{record.student.full_name}</strong>
@@ -35,56 +30,23 @@
       </div>
     </header>
 
-    {#if open && row}
-      <Select
-        id="details-status"
-        label={AttendanceText.STATUS_LABEL}
-        options={ATTENDANCE_STATUS_OPTIONS}
-        value={row.status ?? undefined}
-        placeholder={AttendanceText.STATUS_PLACEHOLDER}
-        onchange={(status) => attendance.setStatus(record.student.id, status)}
-      />
-      {#if row.status === AttendanceStatus.LATE}
-        <TextInput
-          id="details-minutes"
-          label={AttendanceText.MINUTES_LABEL}
-          type={InputType.NUMBER}
-          min={LIMITS.MINUTES_LATE_MIN}
-          max={LIMITS.MINUTES_LATE_MAX}
-          value={row.minutes_late === null ? "" : String(row.minutes_late)}
-          error={errors?.minutes}
-          oninput={(value) => attendance.setMinutes(record.student.id, value)}
-        />
-      {/if}
-      {#if row.status}
-        <Textarea
-          id="details-notes"
-          label={AttendanceText.NOTES_LABEL}
-          maxlength={LIMITS.ATTENDANCE_NOTES_MAX}
-          value={row.notes}
-          error={errors?.notes}
-          oninput={(value) => attendance.setNotes(record.student.id, value)}
-        />
-      {/if}
-    {:else}
-      <dl>
-        <div>
-          <dt>{AttendanceText.STATUS_LABEL}</dt>
-          <dd>
-            {#if record.status}
-              <AttendanceStatusText status={record.status} />
-            {:else}
-              <span class="muted">{AttendanceText.NOT_RECORDED}</span>
-            {/if}
-          </dd>
-        </div>
-        <div><dt>{AttendanceText.MINUTES_LABEL}</dt><dd>{record.minutes_late ?? ClassText.EMPTY_VALUE}</dd></div>
-        <div>
-          <dt>{AttendanceText.NOTES_LABEL}</dt>
-          <dd>{#if record.notes}<LongText text={record.notes} />{:else}<span class="muted">{ClassText.EMPTY_VALUE}</span>{/if}</dd>
-        </div>
-      </dl>
-    {/if}
+    <dl>
+      <div>
+        <dt>{AttendanceText.STATUS_LABEL}</dt>
+        <dd>
+          {#if record.status}
+            <AttendanceStatusText status={record.status} />
+          {:else}
+            <span class="muted">{AttendanceText.NOT_RECORDED}</span>
+          {/if}
+        </dd>
+      </div>
+      <div><dt>{AttendanceText.MINUTES_LABEL}</dt><dd>{record.minutes_late ?? ClassText.EMPTY_VALUE}</dd></div>
+      <div>
+        <dt>{AttendanceText.NOTES_LABEL}</dt>
+        <dd>{#if record.notes}<LongText text={record.notes} />{:else}<span class="muted">{ClassText.EMPTY_VALUE}</span>{/if}</dd>
+      </div>
+    </dl>
 
     {#if record.submitted}
       <section class="history" aria-labelledby="details-history-title">
