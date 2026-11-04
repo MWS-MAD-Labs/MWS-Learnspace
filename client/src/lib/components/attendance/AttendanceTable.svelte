@@ -6,6 +6,7 @@
     ATTENDANCE_STATUS_OPTIONS,
     AttendanceColumn,
     AttendanceStatus,
+    STATUSES_NEEDING_NOTES,
   } from "#lib/constants/attendance.ts";
   import { AttendanceText, ClassText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -98,6 +99,24 @@
         </div>
       {:else}
         <span class="muted">{record.minutes_late ?? ClassText.EMPTY_VALUE}</span>
+      {/if}
+    {:else if column.key === AttendanceColumn.NOTES}
+      {#if open && row?.status && STATUSES_NEEDING_NOTES.includes(row.status)}
+        <div class="field">
+          <TextInput
+            id="notes-{record.student.id}"
+            label="{AttendanceText.NOTES_LABEL}: {record.student.full_name}"
+            hideLabel
+            showCount
+            maxlength={LIMITS.ATTENDANCE_NOTES_MAX}
+            disabled={attendance.saving}
+            value={row.notes}
+            error={errors?.notes}
+            oninput={(value) => attendance.setNotes(record.student.id, value)}
+          />
+        </div>
+      {:else}
+        <span class="muted">{ClassText.EMPTY_VALUE}</span>
       {/if}
     {:else if column.key === AttendanceColumn.ACTIONS}
       <ActionsMenu

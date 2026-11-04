@@ -3,7 +3,7 @@ import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { fetchAttendanceDay, fetchAttendanceHistory, saveAttendance } from "#lib/api/attendance-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { AttendanceQuery } from "#lib/constants/api.ts";
-import { AttendanceStatus, AttendanceStep, SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+import { AttendanceStatus, SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { AttendanceText, ToastMessage } from "#lib/constants/copy.ts";
 import { classAttendanceRoute } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -53,7 +53,6 @@ export class AttendanceDayState {
   draft = $state<Draft>({});
   saving = $state(false);
   conflict = $state(false);
-  step = $state<AttendanceStep>(AttendanceStep.MARK);
   correction = $state<Correction | null>(null);
   details = $state<AttendanceDetailsState | null>(null);
   readonly classId: string;
@@ -93,15 +92,6 @@ export class AttendanceDayState {
   readonly hasUnmarked = $derived(
     (this.day?.records ?? []).some((record) => isOpenRow(record) && this.draft[record.student.id]?.status === null),
   );
-  // Open students with a status other than Present: these get their notes and minutes at the review step.
-  readonly exceptions = $derived.by(() =>
-    (this.day?.records ?? []).filter((record) => {
-      const status = this.draft[record.student.id]?.status;
-      return isOpenRow(record) && status !== null && status !== undefined && status !== AttendanceStatus.PRESENT;
-    }),
-  );
-  readonly unmarkedCount = $derived((this.day?.records ?? []).filter((record) => isOpenRow(record) && this.draft[record.student.id]?.status === null).length);
-  readonly canContinue = $derived(this.step === AttendanceStep.MARK ? this.dirty : this.step === AttendanceStep.REVIEW ? this.dirty && !this.hasErrors : false);
   readonly hasOpenRows = $derived((this.day?.records ?? []).some(isOpenRow));
   readonly allSubmitted = $derived((this.day?.records.length ?? 0) > 0 && (this.day?.records ?? []).every((record) => record.submitted));
   readonly totalCount = $derived(this.day?.records.length ?? 0);
@@ -144,10 +134,7 @@ export class AttendanceDayState {
     this.conflict = false;
     this.dateError = null;
     this.status = LoadStatus.LOADING;
-    if (!keepDraft) {
-      this.selection.clear();
-      this.step = AttendanceStep.MARK;
-    }
+    if (!keepDraft) this.selection.clear();
 
     const yearStatus = await this.#ensureYear();
     if (yearStatus !== LoadStatus.OK) {
@@ -207,15 +194,6 @@ export class AttendanceDayState {
       const row = this.draft[record.student.id];
       if (isOpenRow(record) && row && row.status === null) this.draft[record.student.id] = { ...row, status: AttendanceStatus.PRESENT, minutes_late: null };
     }
-  }
-
-  next() {
-    if (!this.canContinue) return;
-    this.step = this.step === AttendanceStep.MARK ? AttendanceStep.REVIEW : AttendanceStep.SUBMIT;
-  }
-
-  back() {
-    this.step = this.step === AttendanceStep.SUBMIT ? AttendanceStep.REVIEW : AttendanceStep.MARK;
   }
 
   setStatus(studentId: string, status: AttendanceStatus) {
@@ -283,19 +261,16 @@ export class AttendanceDayState {
     }
   }
 
-  // Submitting locks the rows. The wizard's last step is the question, so it sends straight away.
-  async submit({ ask = true } = {}) {
+  // Submitting locks the rows, so it asks first.
+  async submit() {
     if (!this.day || !this.dirty || this.hasErrors || this.saving) return;
     const records = this.changes;
-    const confirmed = !ask || await confirm.ask({
+    const confirmed = await confirm.ask({
       title: AttendanceText.SUBMIT_TITLE,
       message: submitSummary(records.length),
       confirmLabel: AttendanceText.SUBMIT_CONFIRM,
     });
-    if (confirmed && (await this.#persist(records)) === LoadStatus.OK) {
-      this.step = AttendanceStep.MARK;
-      toast.success(AttendanceText.SUBMITTED);
-    }
+    if (confirmed && (await this.#persist(records)) === LoadStatus.OK) toast.success(AttendanceText.SUBMITTED);
   }
 
   // row starts the form from an older version, for Restore This Version.

@@ -103,8 +103,8 @@ describe("the actors", () => {
     for (const key of ["code", "id", "email", "personId"] as const) expect(new Set(DEV_ACTORS.map((actor) => actor[key])).size).toBe(DEV_ACTORS.length);
   });
 
-  it("cover every letter of the UAT, A to K", () => {
-    expect(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"].every((code) => DEV_ACTORS.some((actor) => actor.code === code))).toBe(true);
+  it("cover every letter of the UAT, A to L", () => {
+    expect(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"].every((code) => DEV_ACTORS.some((actor) => actor.code === code))).toBe(true);
   });
 
   it("hold only permissions the manifest knows, always with learnspace.use", () => {
@@ -123,13 +123,14 @@ describe("the actors", () => {
     expect(world().entitlement(g.personId)).toBeNull();
   });
 
-  it("put the single unit principal in Kindergarten, without organization scope, and the principal with it", () => {
-    const h = DEV_ACTORS.find((actor) => actor.code === "H")!;
-    const d = DEV_ACTORS.find((actor) => actor.code === "D")!;
+  it("keep every principal in the own unit, and give only the director every unit", () => {
+    const byCode = (code: string) => DEV_ACTORS.find((actor) => actor.code === code)!;
+    const wide = DEV_ACTORS.filter((actor) => actor.permissions.includes(Permission.SCOPE_ORGANIZATION)).map((actor) => actor.code);
 
-    expect(h.unit).toBe(UnitKey.KINDERGARTEN);
-    expect(h.permissions).not.toContain(Permission.SCOPE_ORGANIZATION);
-    expect(d.permissions).toContain(Permission.SCOPE_ORGANIZATION);
+    expect(byCode("H").unit).toBe(UnitKey.KINDERGARTEN);
+    expect(byCode("D").unit).toBe(UnitKey.ELEMENTARY);
+    expect(wide.sort()).toEqual(["K", "L"]);
+    expect(byCode("L").permissions).toContain(Permission.ATTENDANCE_READ);
   });
 
   it("belong to a unit in Central that matches the id of a class unit", () => {
