@@ -1,0 +1,46 @@
+import { AuthErrorMessage } from "../constants/auth";
+import { IepErrorMessage } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
+import type { Prisma } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { AuthPrincipal } from "../model/auth-model";
+import { Permission } from "../permissions";
+import { UnitScopeService } from "./unit-scope-service";
+
+const has = (principal: AuthPrincipal, permission: Permission) => principal.user.permissions.includes(permission);
+
+// Whose IEP a person may see and write. Managers work by unit; teachers by the students they support.
+// Only a student who is active and has a support teacher has an IEP.
+export class IepAccessService {
+  static async reach(principal: AuthPrincipal): Promise<Prisma.StudentWhereInput> {
+    const base: Prisma.StudentWhereInput = { is_active: true, supports: { some: {} } };
+    if (has(principal, Permission.IEP_MANAGE)) {
+      const scope = await UnitScopeService.of(principal);
+      return scope.all ? base : { ...base, class: UnitScopeService.classWhere(scope) };
+    }
+    return { ...base, supports: { some: { member_person_id: principal.claims.sub } } };
+  }
+
+  // A manager writes for the unit; a teacher with write only for the students they support.
+  static async canWrite(studentId: string, principal: AuthPrincipal): Promise<boolean> {
+    if (has(principal, Permission.IEP_MANAGE)) return IepAccessService.inReach(studentId, principal);
+    if (!has(principal, Permission.IEP_WRITE)) return false;
+    return (await prismaClient.student.count({ where: { id: studentId, is_active: true, supports: { some: { member_person_id: principal.claims.sub } } } })) > 0;
+  }
+
+  static async inReach(studentId: string, principal: AuthPrincipal): Promise<boolean> {
+    return (await prismaClient.student.count({ where: { id: studentId, ...(await IepAccessService.reach(principal)) } })) > 0;
+  }
+
+  // 404 when the student does not exist, 403 when they are out of reach.
+  static async assertCanRead(studentId: string, principal: AuthPrincipal) {
+    const student = await prismaClient.student.findUnique({ where: { id: studentId }, select: { id: true } });
+    if (!student) throw new ResponseError(404, IepErrorMessage.STUDENT_NOT_FOUND);
+    if (!(await IepAccessService.inReach(studentId, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+  }
+
+  static async assertCanWrite(studentId: string, principal: AuthPrincipal) {
+    await IepAccessService.assertCanRead(studentId, principal);
+    if (!(await IepAccessService.canWrite(studentId, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+  }
+}

@@ -1,0 +1,109 @@
+import type { Prisma } from "../generated/prisma/client";
+import { IepOutstanding, IepPlanStatus } from "../constants/iep";
+import { formatIsoDate } from "../utils/date";
+
+type Person = { person_id: string; name: string; email: string };
+
+export type IepGoalVersionResponse = {
+  id: string;
+  version: number;
+  goal_text: string;
+  strategy_support: string;
+  success_criteria: string;
+  effective_from: string;
+  effective_to: string | null;
+  owners: Person[];
+  created_at: string;
+  created_by: string;
+};
+
+export type IepGoalResponse = {
+  id: string;
+  status: "ACTIVE" | "ACHIEVED";
+  lifecycle_version: number;
+  achieved_at: string | null;
+  current: IepGoalVersionResponse;
+  // Older versions, newest first.
+  history: IepGoalVersionResponse[];
+};
+
+export type IepDesignResponse = {
+  student: { id: string; nis: string | null; full_name: string; class: { id: string; name: string } | null };
+  plan_status: IepPlanStatus;
+  // 0 while the student has no plan.
+  version: number;
+  goals: IepGoalResponse[];
+  // The teachers a goal can be given to.
+  supports: Person[];
+  can_write: boolean;
+  can_manage: boolean;
+};
+
+export type IepStudentItem = {
+  student: { id: string; nis: string | null; full_name: string };
+  class: { id: string; name: string } | null;
+  plan_status: IepPlanStatus;
+  active_goal_count: number;
+  outstanding_actions: IepOutstanding[];
+  owners: string[];
+  updated_at: string | null;
+};
+
+export type IepStudentListResponse = {
+  items: IepStudentItem[];
+  paging: { page: number; size: number; total: number; total_pages: number };
+};
+
+export const goalVersionInclude = {
+  owners: { orderBy: { member_name: "asc" } },
+  created_by: { select: { email: true } },
+} as const satisfies Prisma.IepGoalVersionInclude;
+
+export const planInclude = {
+  goals: { orderBy: { created_at: "asc" }, include: { versions: { orderBy: { version: "desc" }, include: goalVersionInclude } } },
+} as const satisfies Prisma.IepPlanInclude;
+
+type VersionRow = Prisma.IepGoalVersionGetPayload<{ include: typeof goalVersionInclude }>;
+export type PlanRow = Prisma.IepPlanGetPayload<{ include: typeof planInclude }>;
+
+export const toPerson = (member: { member_person_id: string; member_name: string; member_email: string }): Person => ({
+  person_id: member.member_person_id,
+  name: member.member_name,
+  email: member.member_email,
+});
+
+export const toVersionResponse = (row: VersionRow): IepGoalVersionResponse => ({
+  id: row.id,
+  version: row.version,
+  goal_text: row.goal_text,
+  strategy_support: row.strategy_support,
+  success_criteria: row.success_criteria,
+  effective_from: formatIsoDate(row.effective_from),
+  effective_to: row.effective_to ? formatIsoDate(row.effective_to) : null,
+  owners: row.owners.map(toPerson),
+  created_at: row.created_at.toISOString(),
+  created_by: row.created_by.email,
+});
+
+export const toGoalResponse = (goal: PlanRow["goals"][number]): IepGoalResponse => ({
+  id: goal.id,
+  status: goal.status,
+  lifecycle_version: goal.lifecycle_version,
+  achieved_at: goal.achieved_at?.toISOString() ?? null,
+  current: toVersionResponse(goal.versions[0]!),
+  history: goal.versions.slice(1).map(toVersionResponse),
+});
+
+export const planStatusOf = (plan: { readiness: "DRAFT" | "READY" } | null): IepPlanStatus =>
+  plan === null ? IepPlanStatus.NOT_STARTED : plan.readiness === "READY" ? IepPlanStatus.READY : IepPlanStatus.DRAFT;
+
+// What is still to do. Late work is named by the first thing missing, never twice.
+export function outstandingOf(plan: PlanRow | null): IepOutstanding[] {
+  if (plan === null) return [IepOutstanding.NO_PLAN];
+  const active = plan.goals.filter((goal) => goal.status === "ACTIVE");
+  const outstanding: IepOutstanding[] = [];
+  if (active.length === 0) outstanding.push(IepOutstanding.NO_ACTIVE_GOAL);
+  if (active.some((goal) => goal.versions[0]!.owners.length === 0)) outstanding.push(IepOutstanding.GOAL_WITHOUT_OWNER);
+  if (plan.readiness === "DRAFT") outstanding.push(IepOutstanding.NOT_READY);
+  return outstanding;
+}

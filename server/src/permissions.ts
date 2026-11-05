@@ -12,6 +12,9 @@ export enum Permission {
   OBSERVATION_READ = "learnspace.observation.read",
   OBSERVATION_RECORD = "learnspace.observation.record",
   OBSERVATION_MANAGE = "learnspace.observation.manage",
+  IEP_READ = "learnspace.iep.read",
+  IEP_WRITE = "learnspace.iep.write",
+  IEP_MANAGE = "learnspace.iep.manage",
   SCOPE_ORGANIZATION = "learnspace.scope.organization",
 }
 
@@ -42,6 +45,17 @@ export const permissions = definePermissions({
       key: Permission.OBSERVATION_MANAGE,
       description: "Create instruments, assign observations and cancel them",
       requires: [Permission.OBSERVATION_READ],
+    },
+    { key: Permission.IEP_READ, description: "See the IEP of students you support, or of your unit with manage" },
+    {
+      key: Permission.IEP_WRITE,
+      description: "Write goals of the IEP of students you support",
+      requires: [Permission.IEP_READ],
+    },
+    {
+      key: Permission.IEP_MANAGE,
+      description: "Write goals for every student of your unit, set when an IEP is ready, and reopen goals",
+      requires: [Permission.IEP_READ],
     },
     { key: Permission.SCOPE_ORGANIZATION, description: "See every unit, not only your own" },
   ],

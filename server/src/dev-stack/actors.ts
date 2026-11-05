@@ -40,10 +40,10 @@ export const DEV_ACTORS: readonly DevActor[] = [
     id: "guru-se",
     name: "Guru SE",
     role: "Special Education Teacher",
-    permissions: [Permission.ATTENDANCE_RECORD, Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD],
+    permissions: [Permission.ATTENDANCE_RECORD, Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD, Permission.IEP_READ, Permission.IEP_WRITE],
     unit: UnitKey.ELEMENTARY,
     entitled: true,
-    covers: "UAT-14, 32",
+    covers: "UAT-14, 32, IEP",
   }),
   spec({
     n: 4,
@@ -70,8 +70,8 @@ export const DEV_ACTORS: readonly DevActor[] = [
     entitled: true,
     covers: "UAT-29",
   }),
-  spec({ n: 9, code: "I", id: "koordinator-se", name: "Koordinator SE", role: "SE Coordinator", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-30, 31, 33" }),
-  spec({ n: 10, code: "J", id: "guru-se-dua", name: "Guru SE 2", role: "Special Education Teacher", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-32, 33" }),
+  spec({ n: 9, code: "I", id: "koordinator-se", name: "Koordinator SE", role: "SE Coordinator", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE, Permission.IEP_READ, Permission.IEP_MANAGE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-30, 31, 33, IEP" }),
+  spec({ n: 10, code: "J", id: "guru-se-dua", name: "Guru SE 2", role: "Special Education Teacher", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD, Permission.IEP_READ, Permission.IEP_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-32, 33, IEP" }),
   spec({ n: 11, code: "K", id: "super-admin", name: "Super Admin", role: "Super Admin", permissions: Object.values(Permission).filter((key) => key !== Permission.USE), unit: UnitKey.ELEMENTARY, entitled: true, covers: "Menjelajah semua menu" }),
   spec({
     n: 12,

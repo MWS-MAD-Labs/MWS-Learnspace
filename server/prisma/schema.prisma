@@ -98,6 +98,8 @@ model User {
   observation_definitions     ObservationDefinition[]
   observation_assignments     ObservationAssignment[]       @relation("AssignedBy")
   observation_cancellations   ObservationAssignment[]       @relation("CancelledBy")
+  iep_goal_versions           IepGoalVersion[]
+  iep_changes                 IepChange[]
   observation_changes         ObservationChange[]
   fedc_observations           FedcObservation[]
   created_at                  DateTime                      @default(now())
@@ -264,6 +266,7 @@ model Student {
   attendance              AttendanceRecord[]
   class_periods           StudentClassPeriod[]
   observation_assignments ObservationAssignment[]
+  iep_plan                IepPlan?
   synced_at               DateTime
   created_at              DateTime                @default(now())
   updated_at              DateTime                @updatedAt
@@ -380,6 +383,104 @@ model AttendanceCorrectionRequest {
   @@index([requested_by_id, status])
   @@index([status, created_at])
   @@map("attendance_correction_requests")
+}
+
+enum IepReadiness {
+  DRAFT
+  READY
+}
+
+enum IepGoalStatus {
+  ACTIVE
+  ACHIEVED
+}
+
+enum IepAction {
+  PLAN_CREATED
+  GOAL_ADDED
+  GOAL_REVISED
+  GOAL_REOPENED
+  READINESS_CHANGED
+}
+
+// The IEP of one student. Created by the first goal. version rises on every change, so a stale save is refused.
+model IepPlan {
+  id         String       @id @default(uuid()) @db.Uuid
+  student_id String       @unique @db.Uuid
+  student    Student      @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  readiness  IepReadiness @default(DRAFT)
+  version    Int          @default(1)
+  goals      IepGoal[]
+  changes    IepChange[]
+  created_at DateTime     @default(now())
+  updated_at DateTime     @updatedAt
+
+  @@map("iep_plans")
+}
+
+// A goal of a plan. Its words live in versions that never change; lifecycle_version rises with every new version or reopening.
+model IepGoal {
+  id                String           @id @default(uuid()) @db.Uuid
+  plan_id           String           @db.Uuid
+  plan              IepPlan          @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  status            IepGoalStatus    @default(ACTIVE)
+  lifecycle_version Int              @default(1)
+  achieved_at       DateTime?
+  versions          IepGoalVersion[]
+  changes           IepChange[]
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
+
+  @@index([plan_id, status])
+  @@map("iep_goals")
+}
+
+model IepGoalVersion {
+  id               String         @id @default(uuid()) @db.Uuid
+  goal_id          String         @db.Uuid
+  goal             IepGoal        @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  version          Int
+  goal_text        String         @db.VarChar(2000)
+  strategy_support String         @db.VarChar(2000)
+  success_criteria String         @db.VarChar(2000)
+  effective_from   DateTime       @db.Date
+  effective_to     DateTime?      @db.Date
+  created_by_id    String         @db.Uuid
+  created_by       User           @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  owners           IepGoalOwner[]
+  created_at       DateTime       @default(now())
+
+  @@unique([goal_id, version])
+  @@map("iep_goal_versions")
+}
+
+// Who is responsible for a version of a goal. Name and email are copied when the version is made.
+model IepGoalOwner {
+  id               String         @id @default(uuid()) @db.Uuid
+  version_id       String         @db.Uuid
+  version          IepGoalVersion @relation(fields: [version_id], references: [id], onDelete: Cascade)
+  member_person_id String         @db.VarChar(64)
+  member_name      String         @db.VarChar(150)
+  member_email     String         @db.VarChar(100)
+
+  @@unique([version_id, member_person_id])
+  @@map("iep_goal_owners")
+}
+
+model IepChange {
+  id            String    @id @default(uuid()) @db.Uuid
+  plan_id       String    @db.Uuid
+  plan          IepPlan   @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  goal_id       String?   @db.Uuid
+  goal          IepGoal?  @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  action        IepAction
+  reason        String?   @db.VarChar(500)
+  changed_by_id String    @db.Uuid
+  changed_by    User      @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
+  created_at    DateTime  @default(now())
+
+  @@index([plan_id, created_at])
+  @@map("iep_changes")
 }
 
 // A school holiday, one day or a run of days. The days count as no school day: attendance is refused

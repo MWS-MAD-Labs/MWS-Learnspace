@@ -5,6 +5,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { AttendanceCorrectionService } from "../service/attendance-correction-service";
 import { AttendanceService } from "../service/attendance-service";
 import { FedcObservationService } from "../service/fedc-observation-service";
+import { IepService } from "../service/iep-service";
 import { HolidayService } from "../service/holiday-service";
 import { ObservationAssignmentService } from "../service/observation-assignment-service";
 import { ObservationDefinitionService } from "../service/observation-definition-service";
@@ -61,6 +62,8 @@ async function clearAppData() {
   await prismaClient.fedcObservation.deleteMany();
   await prismaClient.observationAssignment.deleteMany();
   await prismaClient.observationDefinition.deleteMany();
+  await prismaClient.iepChange.deleteMany();
+  await prismaClient.iepPlan.deleteMany();
   await prismaClient.attendanceCorrectionRequest.deleteMany();
   await prismaClient.attendanceChange.deleteMany();
   await prismaClient.attendanceRecord.deleteMany();
@@ -201,6 +204,22 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     await ObservationAssignmentService.cancel(cancelled.id, { reason: "Assigned by mistake" }, coordinator);
     await assign(third.id, "guru-se-dua");
     seeded.observations += 4;
+
+    // ---- IEP: one student with two goals and a ready plan, one with a goal nobody is responsible for yet, one without a plan.
+    const teacher = who("guru-se");
+    const goal = (text: string, owners: string[]) => ({
+      goal_text: text,
+      strategy_support: "Visual cues and a short routine every day",
+      success_criteria: "Does it without a reminder on four days out of five",
+      effective_from: addDays(today, -30),
+      effective_to: null,
+      owner_person_ids: owners,
+    });
+    const owner = [actorById("guru-se")!.personId];
+    await IepService.addGoal(first.id, goal("Greets a classmate by name", owner), teacher);
+    await IepService.addGoal(first.id, goal("Asks for a break with a card", owner), teacher);
+    await IepService.setReadiness(first.id, { expected_version: 2, readiness: "READY" }, coordinator);
+    await IepService.addGoal(second.id, goal("Stays seated during a short activity", []), teacher);
   }
 
   return seeded;

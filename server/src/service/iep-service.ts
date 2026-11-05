@@ -1,0 +1,223 @@
+import { AuthErrorMessage } from "../constants/auth";
+import { IepErrorMessage, IepPlanStatus } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
+import { IepAction, IepGoalStatus, IepReadiness, Prisma } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { AuthPrincipal } from "../model/auth-model";
+import {
+  goalVersionInclude,
+  outstandingOf,
+  planInclude,
+  planStatusOf,
+  toGoalResponse,
+  toPerson,
+  type IepDesignResponse,
+  type IepStudentListResponse,
+  type PlanRow,
+} from "../model/iep-model";
+import { Permission } from "../permissions";
+import { parseIsoDate } from "../utils/date";
+import type { IepGoalRequest, IepGoalVersionRequest, IepListQuery, IepReadinessRequest, IepReopenRequest } from "../validation/iep-validation";
+import { IepAccessService } from "./iep-access-service";
+
+const SERIALIZATION_FAILURE = "P2034";
+
+// Serializable, so two people changing one IEP never both win: the second is told to reload.
+async function serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  try {
+    return await prismaClient.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === SERIALIZATION_FAILURE) {
+      throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+    }
+    throw error;
+  }
+}
+
+const has = (principal: AuthPrincipal, permission: Permission) => principal.user.permissions.includes(permission);
+
+const studentSelect = {
+  id: true,
+  nis: true,
+  full_name: true,
+  class: { select: { id: true, name: true } },
+  supports: { select: { member_person_id: true, member_name: true, member_email: true }, orderBy: { member_name: "asc" } },
+} as const satisfies Prisma.StudentSelect;
+
+type Tx = Prisma.TransactionClient;
+
+const log = (tx: Tx, planId: string, goalId: string | null, action: IepAction, principal: AuthPrincipal, reason: string | null = null) =>
+  tx.iepChange.create({ data: { plan_id: planId, goal_id: goalId, action, reason, changed_by_id: principal.user.id } });
+
+// The IEP of each student a person may reach, and the IEP of one student with its goals and their versions.
+export class IepService {
+  static async list(query: IepListQuery, principal: AuthPrincipal): Promise<IepStudentListResponse> {
+    const planWhere: Prisma.StudentWhereInput =
+      query.plan_status === IepPlanStatus.NOT_STARTED
+        ? { iep_plan: null }
+        : query.plan_status
+          ? { iep_plan: { readiness: query.plan_status === IepPlanStatus.READY ? IepReadiness.READY : IepReadiness.DRAFT } }
+          : {};
+    const where: Prisma.StudentWhereInput = { AND: [await IepAccessService.reach(principal), planWhere] };
+    const [total, students] = await Promise.all([
+      prismaClient.student.count({ where }),
+      prismaClient.student.findMany({
+        where,
+        orderBy: [{ full_name: "asc" }, { id: "asc" }],
+        skip: (query.page - 1) * query.size,
+        take: query.size,
+        select: { ...studentSelect, iep_plan: { include: planInclude } },
+      }),
+    ]);
+    return {
+      items: students.map((student) => {
+        const plan = student.iep_plan;
+        const active = plan?.goals.filter((goal) => goal.status === IepGoalStatus.ACTIVE) ?? [];
+        const owners = [...new Set(active.flatMap((goal) => goal.versions[0]!.owners.map((owner) => owner.member_name)))].sort();
+        return {
+          student: { id: student.id, nis: student.nis, full_name: student.full_name },
+          class: student.class,
+          plan_status: planStatusOf(plan),
+          active_goal_count: active.length,
+          outstanding_actions: outstandingOf(plan),
+          owners,
+          updated_at: plan?.updated_at.toISOString() ?? null,
+        };
+      }),
+      paging: { page: query.page, size: query.size, total, total_pages: Math.max(1, Math.ceil(total / query.size)) },
+    };
+  }
+
+  static async get(studentId: string, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    await IepAccessService.assertCanRead(studentId, principal);
+    return IepService.design(prismaClient, studentId, principal);
+  }
+
+  static async addGoal(studentId: string, request: IepGoalRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    await IepAccessService.assertCanWrite(studentId, principal);
+    await serializable(async (tx) => {
+      const student = await tx.student.findUniqueOrThrow({ where: { id: studentId }, select: studentSelect });
+      if (student.supports.length === 0) throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
+      const owners = IepService.owners(student.supports, request.owner_person_ids);
+      let plan = await tx.iepPlan.findUnique({ where: { student_id: studentId } });
+      if (!plan) {
+        plan = await tx.iepPlan.create({ data: { student_id: studentId } });
+        await log(tx, plan.id, null, IepAction.PLAN_CREATED, principal);
+      } else {
+        await tx.iepPlan.update({ where: { id: plan.id }, data: { version: { increment: 1 } } });
+      }
+      const goal = await tx.iepGoal.create({ data: { plan_id: plan.id } });
+      await IepService.createVersion(tx, goal.id, 1, request, owners, principal);
+      await log(tx, plan.id, goal.id, IepAction.GOAL_ADDED, principal);
+    });
+    return IepService.design(prismaClient, studentId, principal);
+  }
+
+  static async reviseGoal(goalId: string, request: IepGoalVersionRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    const studentId = await IepService.studentOfGoal(goalId);
+    await IepAccessService.assertCanWrite(studentId, principal);
+    await serializable(async (tx) => {
+      const goal = await tx.iepGoal.findUniqueOrThrow({ where: { id: goalId }, include: { versions: { select: { version: true }, orderBy: { version: "desc" }, take: 1 } } });
+      if (goal.lifecycle_version !== request.expected_lifecycle_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (goal.status !== IepGoalStatus.ACTIVE) throw new ResponseError(409, IepErrorMessage.GOAL_NOT_ACTIVE);
+      const student = await tx.student.findUniqueOrThrow({ where: { id: studentId }, select: studentSelect });
+      const owners = IepService.owners(student.supports, request.owner_person_ids);
+      await IepService.createVersion(tx, goalId, goal.versions[0]!.version + 1, request, owners, principal);
+      await tx.iepGoal.update({ where: { id: goalId }, data: { lifecycle_version: { increment: 1 } } });
+      await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
+      await log(tx, goal.plan_id, goalId, IepAction.GOAL_REVISED, principal);
+    });
+    return IepService.design(prismaClient, studentId, principal);
+  }
+
+  // Only a manager reopens a goal that was achieved, with a reason that stays in the log.
+  static async reopenGoal(goalId: string, request: IepReopenRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    const studentId = await IepService.studentOfGoal(goalId);
+    await IepAccessService.assertCanRead(studentId, principal);
+    if (!has(principal, Permission.IEP_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await serializable(async (tx) => {
+      const goal = await tx.iepGoal.findUniqueOrThrow({ where: { id: goalId } });
+      if (goal.lifecycle_version !== request.expected_lifecycle_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (goal.status !== IepGoalStatus.ACHIEVED) throw new ResponseError(409, IepErrorMessage.GOAL_NOT_ACHIEVED);
+      await tx.iepGoal.update({ where: { id: goalId }, data: { status: IepGoalStatus.ACTIVE, achieved_at: null, lifecycle_version: { increment: 1 } } });
+      await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
+      await log(tx, goal.plan_id, goalId, IepAction.GOAL_REOPENED, principal, request.reason);
+    });
+    return IepService.design(prismaClient, studentId, principal);
+  }
+
+  static async setReadiness(studentId: string, request: IepReadinessRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    await IepAccessService.assertCanRead(studentId, principal);
+    if (!has(principal, Permission.IEP_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await serializable(async (tx) => {
+      const plan = await tx.iepPlan.findUnique({ where: { student_id: studentId }, include: planInclude });
+      if (!plan) throw new ResponseError(409, IepErrorMessage.NO_PLAN);
+      if (plan.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (plan.readiness === request.readiness) return;
+      if (request.readiness === IepReadiness.READY && !IepService.isReady(plan)) throw new ResponseError(409, IepErrorMessage.NOT_READY_YET);
+      await tx.iepPlan.update({ where: { id: plan.id }, data: { readiness: request.readiness, version: { increment: 1 } } });
+      await log(tx, plan.id, null, IepAction.READINESS_CHANGED, principal);
+    });
+    return IepService.design(prismaClient, studentId, principal);
+  }
+
+  // At least one active goal that someone is responsible for.
+  private static isReady(plan: PlanRow) {
+    return plan.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE && goal.versions[0]!.owners.length > 0);
+  }
+
+  private static async studentOfGoal(goalId: string): Promise<string> {
+    const goal = await prismaClient.iepGoal.findUnique({ where: { id: goalId }, select: { plan: { select: { student_id: true } } } });
+    if (!goal) throw new ResponseError(404, IepErrorMessage.GOAL_NOT_FOUND);
+    return goal.plan.student_id;
+  }
+
+  // The people a goal is given to, taken from the teachers who support the student, never from the request.
+  private static owners(supports: { member_person_id: string; member_name: string; member_email: string }[], personIds: string[]) {
+    return personIds.map((personId) => {
+      const support = supports.find((item) => item.member_person_id === personId);
+      if (!support) throw new ResponseError(400, IepErrorMessage.OWNER_NOT_SUPPORTING);
+      return support;
+    });
+  }
+
+  private static createVersion(
+    tx: Tx,
+    goalId: string,
+    version: number,
+    request: IepGoalRequest,
+    owners: { member_person_id: string; member_name: string; member_email: string }[],
+    principal: AuthPrincipal,
+  ) {
+    return tx.iepGoalVersion.create({
+      data: {
+        goal_id: goalId,
+        version,
+        goal_text: request.goal_text,
+        strategy_support: request.strategy_support,
+        success_criteria: request.success_criteria,
+        effective_from: parseIsoDate(request.effective_from),
+        effective_to: request.effective_to ? parseIsoDate(request.effective_to) : null,
+        created_by_id: principal.user.id,
+        owners: { create: owners.map((owner) => ({ member_person_id: owner.member_person_id, member_name: owner.member_name, member_email: owner.member_email })) },
+      },
+      include: goalVersionInclude,
+    });
+  }
+
+  private static async design(db: Pick<typeof prismaClient, "student" | "iepPlan">, studentId: string, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    const [student, plan] = await Promise.all([
+      db.student.findUniqueOrThrow({ where: { id: studentId }, select: studentSelect }),
+      db.iepPlan.findUnique({ where: { student_id: studentId }, include: planInclude }),
+    ]);
+    return {
+      student: { id: student.id, nis: student.nis, full_name: student.full_name, class: student.class },
+      plan_status: planStatusOf(plan),
+      version: plan?.version ?? 0,
+      goals: plan?.goals.map(toGoalResponse) ?? [],
+      supports: student.supports.map(toPerson),
+      can_write: await IepAccessService.canWrite(studentId, principal),
+      can_manage: has(principal, Permission.IEP_MANAGE) && (await IepAccessService.inReach(studentId, principal)),
+    };
+  }
+}
