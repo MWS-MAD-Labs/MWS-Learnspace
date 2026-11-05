@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TeacherRole } from "#lib/constants/academic.ts";
 import { ApiPath } from "#lib/constants/api.ts";
-import { ButtonLabel, ClassTableText, ClassText, TeacherRoleText } from "#lib/constants/copy.ts";
+import { ButtonLabel, ClassTableText, ClassText, DutyHint, ListText, TeacherRoleText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { classAttendanceRoute, classRoute } from "#lib/constants/routes.ts";
 import { CLASS_ID, OTHER_CLASS_ID, mockApi, ok, validAcademicYear, validAssignment, validClass, validSupportedStudent } from "./academic-fixtures.ts";
@@ -46,8 +46,13 @@ describe("/classes", () => {
 
     const table = await screen.findByRole("table", { name: ClassText.MY_CLASSES });
     expect(within(table).getByRole("link", { name: "Grade 1 Alpha" })).toHaveAttribute("href", classRoute(CLASS_ID));
-    expect(within(table).getByText(new RegExp(TeacherRoleText.HOMEROOM))).toBeInTheDocument();
-    expect(within(table).getByText(new RegExp("Mathematics"))).toBeInTheDocument();
+    expect(within(table).getByRole("button", { name: `2 ${ListText.ASSIGNMENT_MANY}` })).toBeInTheDocument();
+    expect(within(table).queryByText(TeacherRoleText.HOMEROOM)).toBeNull();
+    await userEvent.click(within(table).getByRole("button", { name: `2 ${ListText.ASSIGNMENT_MANY}` }));
+    const list = screen.getByRole("dialog", { name: `${ListText.ASSIGNMENT_LIST}: Grade 1 Alpha` });
+    expect(within(list).getByText(TeacherRoleText.HOMEROOM)).toBeInTheDocument();
+    expect(within(list).getByText(DutyHint.HOMEROOM)).toBeInTheDocument();
+    expect(within(list).getByText("Mathematics")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: ClassText.ALL_CLASSES })).toBeNull();
     expect(fetch.mock.calls.some(([input]) => String(input).endsWith(ApiPath.CLASSES))).toBe(false);
   });

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Gender } from "#lib/constants/academic.ts";
 import { ApiPath, classStudentsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, ClassText, GenderText, PaginationText, StudentColumnLabel } from "#lib/constants/copy.ts";
+import { ButtonLabel, ClassText, GenderText, ListText, PaginationText, StudentColumnLabel } from "#lib/constants/copy.ts";
 import { CLASS_ID, mockApi, ok, validClass, validStudent } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -49,9 +49,18 @@ describe("/classes/[id]", () => {
       StudentColumnLabel.SE_TEACHER,
     ]);
     expect(bodyRows().map(cellTexts)).toEqual([
-      ["1", "Alya Putri", "Alya", "2400123", "Grade 1", GenderText.FEMALE, "alya@millennia21.id", "Rina, Sari"],
+      ["1", "Alya Putri", "Alya", "2400123", "Grade 1", GenderText.FEMALE, "alya@millennia21.id", `2 ${ListText.TEACHER_MANY}`],
       ["2", "Budi Santoso", "Budi", ClassText.EMPTY_VALUE, "Grade 1", GenderText.MALE, "budi@millennia21.id", ClassText.NOT_ASSIGNED],
     ]);
+  });
+
+  it("opens the support teachers of a student with several, and shows the name of a student with one", async () => {
+    renderWith();
+
+    await userEvent.click(await screen.findByRole("button", { name: `2 ${ListText.TEACHER_MANY}` }));
+
+    const list = screen.getByRole("dialog", { name: `${ListText.TEACHER_LIST}: Alya Putri` });
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Rina", "Sari"]);
   });
 
   it("filters by name or NIS, ignoring case", async () => {

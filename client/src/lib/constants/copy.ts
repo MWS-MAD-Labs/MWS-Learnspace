@@ -303,6 +303,25 @@ export enum StudentColumnLabel {
   CLASS = "Class",
 }
 
+// What each duty means, for the list a count opens.
+export enum DutyHint {
+  HOMEROOM = "Takes attendance and leads the class",
+  SUPPORTING_HOMEROOM = "Assists the homeroom teacher",
+  SUBJECT = "Teaches this subject",
+  SUPPORT = "Supports students of this class",
+}
+
+export enum ListText {
+  ASSIGNMENT_ONE = "Assignment",
+  ASSIGNMENT_MANY = "Assignments",
+  ASSIGNMENT_LIST = "Assignments in this class",
+  GRADE_ONE = "Additional Grade",
+  GRADE_MANY = "Additional Grades",
+  GRADE_LIST = "Additional grades of this class",
+  TEACHER_MANY = "Support Teachers",
+  TEACHER_LIST = "Support teachers of",
+}
+
 export enum TeacherRoleText {
   HOMEROOM = "Homeroom",
   SUPPORTING_HOMEROOM = "Supporting Homeroom",

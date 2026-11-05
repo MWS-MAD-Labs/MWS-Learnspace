@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Button, EmptyState, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ListPopover, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
   import { ClassColumn, ClassFilterValue } from "#lib/constants/academic.ts";
-  import { ClassTableText, ClassText } from "#lib/constants/copy.ts";
+  import { ClassTableText, ClassText, ListText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { classRoute } from "#lib/constants/routes.ts";
   import type { TableViewState } from "#lib/stores/table-view.svelte.ts";
@@ -90,11 +90,29 @@
         {:else if column.key === ClassColumn.GRADE}
           {row.grade}
         {:else if column.key === ClassColumn.ADDITIONAL_GRADES}
-          {row.additionalGrades.join(", ") || ClassText.EMPTY_VALUE}
+          {#if row.additionalGrades.length > 0}
+            <ListPopover
+              id="{id}-grades-{row.id}"
+              label="{row.additionalGrades.length} {row.additionalGrades.length === 1 ? ListText.GRADE_ONE : ListText.GRADE_MANY}"
+              dialogLabel="{ListText.GRADE_LIST}: {row.name}"
+              groups={[{ items: row.additionalGrades.map((name) => ({ label: name })) }]}
+            />
+          {:else}
+            {ClassText.EMPTY_VALUE}
+          {/if}
         {:else if column.key === ClassColumn.UNIT}
           {row.unit ?? ClassText.NO_UNIT}
         {:else if column.key === ClassColumn.ASSIGNMENT}
-          {row.duties.join(", ") || ClassText.EMPTY_VALUE}
+          {#if row.dutyItems.length > 0}
+            <ListPopover
+              id="{id}-duties-{row.id}"
+              label="{row.dutyItems.length} {row.dutyItems.length === 1 ? ListText.ASSIGNMENT_ONE : ListText.ASSIGNMENT_MANY}"
+              dialogLabel="{ListText.ASSIGNMENT_LIST}: {row.name}"
+              groups={[{ items: row.dutyItems }]}
+            />
+          {:else}
+            {ClassText.EMPTY_VALUE}
+          {/if}
         {/if}
       {/snippet}
     </Table>

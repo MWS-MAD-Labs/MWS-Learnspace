@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { EmptyState, Table } from "#lib/components/ui/index.ts";
-  import { DashboardText } from "#lib/constants/copy.ts";
+  import { EmptyState, ListPopover, Table } from "#lib/components/ui/index.ts";
+  import { ClassText, DashboardText, ListText } from "#lib/constants/copy.ts";
   import { EmptyStateVariant } from "#lib/constants/ui.ts";
   import { classAttendanceRoute } from "#lib/constants/routes.ts";
   import { DASHBOARD_COLUMNS, DashboardColumn, dashboardCell, type ClassToday } from "#lib/utils/dashboard.ts";
@@ -24,6 +24,17 @@
       {#snippet cell(klass, column)}
         {#if column.key === DashboardColumn.CLASS}
           <span class="name">{klass.name}</span>
+        {:else if column.key === DashboardColumn.DUTIES}
+          {#if klass.dutyItems.length > 0}
+            <ListPopover
+              id="duties-{klass.id}"
+              label="{klass.dutyItems.length} {klass.dutyItems.length === 1 ? ListText.ASSIGNMENT_ONE : ListText.ASSIGNMENT_MANY}"
+              dialogLabel="{ListText.ASSIGNMENT_LIST}: {klass.name}"
+              groups={[{ items: klass.dutyItems }]}
+            />
+          {:else}
+            {ClassText.EMPTY_VALUE}
+          {/if}
         {:else if column.key === DashboardColumn.ACTIONS}
           {#if klass.summary}
             <a class="link" href={classAttendanceRoute(klass.id, date)}>{klass.summary.canRecord ? DashboardText.TAKE_ATTENDANCE : DashboardText.VIEW}</a>

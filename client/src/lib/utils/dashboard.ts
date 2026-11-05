@@ -1,24 +1,27 @@
-import { ClassText, DashboardColumnLabel, DashboardText } from "#lib/constants/copy.ts";
+import { ClassText, DashboardColumnLabel, DashboardText, DutyHint } from "#lib/constants/copy.ts";
 import type { TableColumn } from "#lib/constants/ui.ts";
 import type { SupportedStudent, TeachingAssignment } from "#lib/validation/academic.ts";
 import type { AttendanceDay, AttendanceOverview } from "#lib/validation/attendance.ts";
-import { groupAssignmentsByClass } from "./academic.ts";
+import { groupAssignmentsByClass, type DutyItem } from "./academic.ts";
 import { isOpenRow } from "./attendance.ts";
 import { isWeekday } from "./school-date.ts";
 
-export type DashboardClass = { id: string; name: string; duties: string[] };
+export type DashboardClass = { id: string; name: string; duties: string[]; dutyItems: DutyItem[] };
 
 const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name, undefined, { numeric: true });
 
 // The classes the user has a part in: where they teach, and where they support a student. Each class once.
 export function dashboardClasses(assignments: readonly TeachingAssignment[], supported: readonly SupportedStudent[]): DashboardClass[] {
   const classes = new Map<string, DashboardClass>(
-    groupAssignmentsByClass([...assignments]).map(({ class: klass, duties }) => [klass.id, { id: klass.id, name: klass.name, duties: [...duties] }]),
+    groupAssignmentsByClass([...assignments]).map(({ class: klass, duties, items }) => [klass.id, { id: klass.id, name: klass.name, duties: [...duties], dutyItems: [...items] }]),
   );
   for (const student of supported) {
     if (!student.class) continue;
-    const entry = classes.get(student.class.id) ?? { id: student.class.id, name: student.class.name, duties: [] };
-    if (!entry.duties.includes(DashboardText.SUPPORT_DUTY)) entry.duties.push(DashboardText.SUPPORT_DUTY);
+    const entry = classes.get(student.class.id) ?? { id: student.class.id, name: student.class.name, duties: [], dutyItems: [] };
+    if (!entry.duties.includes(DashboardText.SUPPORT_DUTY)) {
+      entry.duties.push(DashboardText.SUPPORT_DUTY);
+      entry.dutyItems.push({ label: DashboardText.SUPPORT_DUTY, hint: DutyHint.SUPPORT });
+    }
     classes.set(entry.id, entry);
   }
   return [...classes.values()].sort(byName);
@@ -52,7 +55,7 @@ export function dashboardCell(klass: ClassToday, key: string): string {
     case DashboardColumn.CLASS:
       return klass.name;
     case DashboardColumn.DUTIES:
-      return klass.duties.join(", ") || ClassText.EMPTY_VALUE;
+      return ClassText.EMPTY_VALUE;
     case DashboardColumn.STUDENTS:
       return summary ? String(summary.students) : ClassText.EMPTY_VALUE;
     case DashboardColumn.SUBMITTED:

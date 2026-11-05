@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TeacherRole } from "#lib/constants/academic.ts";
 import { ApiPath, attendanceOverviewPath, classAttendancePath } from "#lib/constants/api.ts";
 import { AttendanceStatus } from "#lib/constants/attendance.ts";
-import { ButtonLabel, ChartText, ClassTableText, ClassText, DashboardText, RecapText, SchoolSummaryText } from "#lib/constants/copy.ts";
+import { ButtonLabel, ChartText, ClassTableText, ClassText, DashboardText, DutyHint, ListText, RecapText, SchoolSummaryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { classAttendanceRoute } from "#lib/constants/routes.ts";
 import { CLASS_ID, OTHER_CLASS_ID, mockApi, ok, validAcademicYear, validAssignment, validClass, validSupportedStudent } from "./academic-fixtures.ts";
@@ -70,7 +70,11 @@ describe("home page", () => {
       const link = await screen.findByRole("link", { name: DashboardText.TAKE_ATTENDANCE });
 
       expect(link).toHaveAttribute("href", classAttendanceRoute(CLASS_ID, TODAY));
-      expect(cells(rows()[0]!).slice(0, 5)).toEqual(["Grade 1 Alpha", "Homeroom", "2", "1", "1"]);
+      expect(cells(rows()[0]!).slice(0, 5)).toEqual(["Grade 1 Alpha", `1 ${ListText.ASSIGNMENT_ONE}`, "2", "1", "1"]);
+      await userEvent.click(within(rows()[0]!).getByRole("button", { name: `1 ${ListText.ASSIGNMENT_ONE}` }));
+      const list = screen.getByRole("dialog", { name: `${ListText.ASSIGNMENT_LIST}: Grade 1 Alpha` });
+      expect(within(list).getByText("Homeroom")).toBeInTheDocument();
+      expect(within(list).getByText(DutyHint.HOMEROOM)).toBeInTheDocument();
       expect(rows()[0]!.classList.contains("needs-attendance")).toBe(true);
     });
 
@@ -115,8 +119,13 @@ describe("home page", () => {
       await screen.findByRole("table", { name: DashboardText.MY_CLASSES_CAPTION });
 
       expect(rows().map((row) => cells(row).slice(0, 2))).toEqual([
-        ["Grade 1 Alpha", `Mathematics, ${DashboardText.SUPPORT_DUTY}`],
-        ["Grade 2 Beta", DashboardText.SUPPORT_DUTY],
+        ["Grade 1 Alpha", `2 ${ListText.ASSIGNMENT_MANY}`],
+        ["Grade 2 Beta", `1 ${ListText.ASSIGNMENT_ONE}`],
+      ]);
+      await userEvent.click(within(rows()[0]!).getByRole("button", { name: `2 ${ListText.ASSIGNMENT_MANY}` }));
+      expect(within(screen.getByRole("dialog")).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+        `Mathematics ${DutyHint.SUBJECT}`,
+        `${DashboardText.SUPPORT_DUTY} ${DutyHint.SUPPORT}`,
       ]);
     });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AttendanceStatus } from "#lib/constants/attendance.ts";
-import { ClassText, DashboardText } from "#lib/constants/copy.ts";
+import { ClassText, DashboardText, DutyHint } from "#lib/constants/copy.ts";
 import { TeacherRole } from "#lib/constants/academic.ts";
 import {
   DashboardColumn,
@@ -19,13 +19,13 @@ describe("dashboardClasses", () => {
   it("lists the classes the user teaches, with their duties", () => {
     const classes = dashboardClasses([validAssignment({ role: TeacherRole.HOMEROOM, subject: null })], []);
 
-    expect(classes).toEqual([{ id: CLASS_ID, name: "Grade 1 Alpha", duties: ["Homeroom"] }]);
+    expect(classes).toEqual([{ id: CLASS_ID, name: "Grade 1 Alpha", duties: ["Homeroom"], dutyItems: [{ label: "Homeroom", hint: DutyHint.HOMEROOM }] }]);
   });
 
   it("adds the classes of supported students as a Special Education duty", () => {
     const classes = dashboardClasses([], [validSupportedStudent({ class: { id: OTHER_CLASS_ID, name: "Grade 2 Beta" } })]);
 
-    expect(classes).toEqual([{ id: OTHER_CLASS_ID, name: "Grade 2 Beta", duties: [DashboardText.SUPPORT_DUTY] }]);
+    expect(classes).toEqual([{ id: OTHER_CLASS_ID, name: "Grade 2 Beta", duties: [DashboardText.SUPPORT_DUTY], dutyItems: [{ label: DashboardText.SUPPORT_DUTY, hint: DutyHint.SUPPORT }] }]);
   });
 
   it("lists a class once, with every duty, when the user teaches and supports there", () => {
@@ -36,6 +36,7 @@ describe("dashboardClasses", () => {
 
     expect(classes).toHaveLength(1);
     expect(classes[0]!.duties).toEqual(["Mathematics", DashboardText.SUPPORT_DUTY]);
+    expect(classes[0]!.dutyItems).toEqual([{ label: "Mathematics", hint: DutyHint.SUBJECT }, { label: DashboardText.SUPPORT_DUTY, hint: DutyHint.SUPPORT }]);
   });
 
   it("skips a supported student who has no class", () => {
@@ -123,11 +124,10 @@ describe("summarizeOverview", () => {
 });
 
 describe("dashboardCell", () => {
-  const klass = { id: CLASS_ID, name: "Grade 1 Alpha", duties: ["Homeroom", "Mathematics"], summary: { students: 4, submitted: 3, remaining: 1, canRecord: true } };
+  const klass = { id: CLASS_ID, name: "Grade 1 Alpha", duties: ["Homeroom", "Mathematics"], dutyItems: [], summary: { students: 4, submitted: 3, remaining: 1, canRecord: true } };
 
   it.each([
     [DashboardColumn.CLASS, "Grade 1 Alpha"],
-    [DashboardColumn.DUTIES, "Homeroom, Mathematics"],
     [DashboardColumn.STUDENTS, "4"],
     [DashboardColumn.SUBMITTED, "3"],
     [DashboardColumn.REMAINING, "1"],

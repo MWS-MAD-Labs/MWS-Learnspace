@@ -1,12 +1,14 @@
 import { ClassColumn, GENDER_LABEL, StudentColumn, TEACHER_ROLE_LABEL, TeacherRole } from "#lib/constants/academic.ts";
-import { ClassText } from "#lib/constants/copy.ts";
+import { ClassText, DutyHint } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import type { SchoolClass, Student, SupportedStudent, TeachingAssignment } from "#lib/validation/academic.ts";
 
 type ClassSummary = TeachingAssignment["class"];
 
 // One card per class, with every role and subject the teacher has there.
-export type ClassDuties = { class: ClassSummary; duties: string[] };
+// duties are plain words for sorting and searching; items carry what each one means, for the list a count opens.
+export type DutyItem = { label: string; hint: string };
+export type ClassDuties = { class: ClassSummary; duties: string[]; items: DutyItem[] };
 
 export type UnitGroup = { unit: string | null; classes: SchoolClass[] };
 
@@ -19,6 +21,7 @@ export type ClassTableRow = {
   additionalGrades: string[];
   unit: string | null;
   duties: string[];
+  dutyItems: DutyItem[];
 };
 
 // Subject teachers are shown by subject; other roles by their label, plus a subject if any.
@@ -29,12 +32,27 @@ function dutiesOf(assignment: TeachingAssignment): string[] {
   return duties.length > 0 ? duties : [TEACHER_ROLE_LABEL[assignment.role]];
 }
 
+const ROLE_HINT: Record<TeacherRole, DutyHint> = {
+  [TeacherRole.HOMEROOM]: DutyHint.HOMEROOM,
+  [TeacherRole.SUPPORTING_HOMEROOM]: DutyHint.SUPPORTING_HOMEROOM,
+  [TeacherRole.SUBJECT_TEACHER]: DutyHint.SUBJECT,
+};
+
+// The same duties as dutiesOf, each with a line saying what it means.
+export function dutyItemsOf(assignment: TeachingAssignment): DutyItem[] {
+  const role = assignment.role === TeacherRole.SUBJECT_TEACHER ? [] : [{ label: TEACHER_ROLE_LABEL[assignment.role], hint: ROLE_HINT[assignment.role] }];
+  const subject = assignment.subject ? [{ label: assignment.subject.name, hint: DutyHint.SUBJECT }] : [];
+  const items = [...role, ...subject];
+  return items.length > 0 ? items : [{ label: TEACHER_ROLE_LABEL[assignment.role], hint: ROLE_HINT[assignment.role] }];
+}
+
 // Keeps the server's order (class name) and merges duties of the same class.
 export function groupAssignmentsByClass(assignments: TeachingAssignment[]): ClassDuties[] {
   const byClass = new Map<string, ClassDuties>();
   for (const assignment of assignments) {
-    const entry = byClass.get(assignment.class.id) ?? { class: assignment.class, duties: [] };
+    const entry = byClass.get(assignment.class.id) ?? { class: assignment.class, duties: [], items: [] };
     for (const duty of dutiesOf(assignment)) if (!entry.duties.includes(duty)) entry.duties.push(duty);
+    for (const item of dutyItemsOf(assignment)) if (!entry.items.some((known) => known.label === item.label)) entry.items.push(item);
     byClass.set(assignment.class.id, entry);
   }
   return [...byClass.values()];
@@ -61,6 +79,7 @@ export const toAssignedClassRow = (entry: ClassDuties): ClassTableRow => ({
   additionalGrades: [],
   unit: entry.class.unit?.name ?? null,
   duties: entry.duties,
+  dutyItems: entry.items,
 });
 
 export const toClassTableRow = (klass: SchoolClass, academicYear: string | null): ClassTableRow => ({
@@ -72,6 +91,7 @@ export const toClassTableRow = (klass: SchoolClass, academicYear: string | null)
   additionalGrades: klass.additional_grades.map((grade) => grade.name),
   unit: klass.unit?.name ?? null,
   duties: [],
+  dutyItems: [],
 });
 
 export const classSearchTexts = (row: ClassTableRow) => [

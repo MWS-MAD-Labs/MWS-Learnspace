@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { EmptyState, Pagination, SearchInput, Table } from "#lib/components/ui/index.ts";
+  import { EmptyState, ListPopover, Pagination, SearchInput, Table } from "#lib/components/ui/index.ts";
   import { StudentColumn } from "#lib/constants/academic.ts";
-  import { ClassText } from "#lib/constants/copy.ts";
+  import { ClassText, ListText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { classAttendanceRoute } from "#lib/constants/routes.ts";
   import type { TableColumn } from "#lib/constants/ui.ts";
@@ -49,8 +49,15 @@
         {:else if column.key === StudentColumn.EMAIL}
           <span class="email">{row.email}</span>
         {:else if column.key === StudentColumn.SE_TEACHER}
-          {#if row.support_teachers.length > 0}
-            {row.support_teachers.join(", ")}
+          {#if row.support_teachers.length === 1}
+            {row.support_teachers[0]}
+          {:else if row.support_teachers.length > 1}
+            <ListPopover
+              id="{id}-teachers-{row.id}"
+              label="{row.support_teachers.length} {ListText.TEACHER_MANY}"
+              dialogLabel="{ListText.TEACHER_LIST}: {row.full_name}"
+              groups={[{ items: row.support_teachers.map((name) => ({ label: name })) }]}
+            />
           {:else}
             <span class="muted">{ClassText.NOT_ASSIGNED}</span>
           {/if}
