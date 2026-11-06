@@ -91,7 +91,11 @@ describe("/school-hours", () => {
       renderAs();
 
       expect(await screen.findByText(SchoolHourText.EMPTY)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: SchoolHourText.ADD })).toBeInTheDocument();
+      expect(screen.getByText(SchoolHourText.EMPTY_MESSAGE)).toBeInTheDocument();
+      expect(screen.queryByText("When each unit starts and ends. A schedule with dates replaces the regular one on those days.")).toBeNull();
+      const addButton = screen.getByRole("button", { name: SchoolHourText.ADD });
+      await userEvent.click(addButton);
+      expect(screen.getByRole("dialog", { name: SchoolHourText.ADD_TITLE })).toBeInTheDocument();
     });
 
     it("keeps the page for attendance managers, without asking the server", () => {

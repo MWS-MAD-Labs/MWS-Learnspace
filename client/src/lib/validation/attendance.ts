@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AttendanceChangeKind, AttendanceStatus } from "#lib/constants/attendance.ts";
+import { AttendanceChangeKind, AttendanceCorrectionStatus, AttendanceStatus } from "#lib/constants/attendance.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-attendance.md.
@@ -18,6 +18,7 @@ export const attendanceRecordSchema = z.object({
   submitted_at: z.string().nullable(),
   corrected: z.boolean(),
   can_edit: z.boolean(),
+  pending_correction: z.uuid().nullable(),
 });
 
 export const attendanceDaySchema = z.object({
@@ -157,6 +158,35 @@ export const attendanceAuditResponseSchema = z.object({ data: attendanceAuditSch
 
 export const attendanceOverviewResponseSchema = z.object({ data: attendanceOverviewSchema });
 
+export const attendanceCorrectionSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(AttendanceCorrectionStatus),
+  created_at: z.string(),
+  decided_at: z.string().nullable(),
+  decision_note: z.string().max(LIMITS.DECISION_NOTE_MAX).nullable(),
+  attendance_date: z.string(),
+  class: z.object({ id: z.uuid(), name: z.string().min(1).max(LIMITS.CLASS_NAME_MAX) }),
+  student: z.object({ id: z.uuid(), nis: z.string().min(1).max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  previous: valuesSchema,
+  proposed: valuesSchema,
+  reason: z.string().min(1).max(LIMITS.CORRECTION_REASON_MAX),
+  requested_by: z.object({ email: z.email().max(LIMITS.EMAIL_MAX), full_name: z.string().min(1).max(LIMITS.MEMBER_NAME_MAX).nullable() }),
+  decided_by: z.object({ email: z.email().max(LIMITS.EMAIL_MAX), full_name: z.string().min(1).max(LIMITS.MEMBER_NAME_MAX).nullable() }).nullable(),
+  can_cancel: z.boolean(),
+  can_decide: z.boolean(),
+  seen: z.boolean(),
+});
+
+export const attendanceCorrectionListSchema = z.object({
+  items: z.array(attendanceCorrectionSchema).max(LIMITS.AUDIT_PAGE_SIZE_MAX),
+  paging: z.object({ page: z.number().int().min(1), size: z.number().int().min(1).max(LIMITS.AUDIT_PAGE_SIZE_MAX), total: count(), total_pages: z.number().int().min(1) }),
+});
+
+export const attendanceCorrectionCountsSchema = z.object({ to_review: count(), unseen_decided: count() });
+export const attendanceCorrectionResponseSchema = z.object({ data: attendanceCorrectionSchema });
+export const attendanceCorrectionListResponseSchema = z.object({ data: attendanceCorrectionListSchema });
+export const attendanceCorrectionCountsResponseSchema = z.object({ data: attendanceCorrectionCountsSchema });
+
 export type AttendanceAudit = z.infer<typeof attendanceAuditSchema>;
 export type AttendanceAuditItem = z.infer<typeof attendanceAuditItemSchema>;
 export type AttendanceOverview = z.infer<typeof attendanceOverviewSchema>;
@@ -164,6 +194,9 @@ export type AttendanceChange = z.infer<typeof attendanceChangeSchema>;
 export type AttendanceRecap = z.infer<typeof attendanceRecapSchema>;
 export type AttendanceDay = z.infer<typeof attendanceDaySchema>;
 export type AttendanceRecord = z.infer<typeof attendanceRecordSchema>;
+export type AttendanceCorrection = z.infer<typeof attendanceCorrectionSchema>;
+export type AttendanceCorrectionList = z.infer<typeof attendanceCorrectionListSchema>;
+export type AttendanceCorrectionCounts = z.infer<typeof attendanceCorrectionCountsSchema>;
 
 export type AttendanceSaveRecord = {
   student_id: string;

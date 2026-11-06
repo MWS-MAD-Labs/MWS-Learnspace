@@ -30,6 +30,12 @@
     font-family: var(--font-heading);
     font-size: var(--text-2xl);
     font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .welcome {
+    min-width: 0;
+    max-width: min(44rem, 70%);
   }
 
   .header-side {
@@ -42,6 +48,10 @@
   @include mobile {
     .dashboard-header {
       flex-direction: column;
+    }
+
+    .welcome {
+      max-width: 100%;
     }
 
     .header-side {

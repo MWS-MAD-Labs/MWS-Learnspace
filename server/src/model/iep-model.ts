@@ -1,4 +1,4 @@
-import type { Prisma } from "../generated/prisma/client";
+import type { Prisma, SpecialNeedType } from "../generated/prisma/client";
 import { IepOutstanding, IepPlanStatus } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
 
@@ -28,7 +28,15 @@ export type IepGoalResponse = {
 };
 
 export type IepDesignResponse = {
-  student: { id: string; nis: string | null; full_name: string; class: { id: string; name: string } | null };
+  student: {
+    id: string;
+    nis: string | null;
+    full_name: string;
+    special_need_types: SpecialNeedType[];
+    learning_support_summary: string | null;
+    classroom_accommodations: string | null;
+    class: { id: string; name: string } | null;
+  };
   plan_status: IepPlanStatus;
   // 0 while the student has no plan.
   version: number;
@@ -46,6 +54,8 @@ export type IepStudentItem = {
   active_goal_count: number;
   outstanding_actions: IepOutstanding[];
   owners: string[];
+  need_types: SpecialNeedType[];
+  support_teacher: string | null;
   updated_at: string | null;
 };
 
@@ -98,12 +108,13 @@ export const planStatusOf = (plan: { readiness: "DRAFT" | "READY" } | null): Iep
   plan === null ? IepPlanStatus.NOT_STARTED : plan.readiness === "READY" ? IepPlanStatus.READY : IepPlanStatus.DRAFT;
 
 // What is still to do. Late work is named by the first thing missing, never twice.
-export function outstandingOf(plan: PlanRow | null): IepOutstanding[] {
-  if (plan === null) return [IepOutstanding.NO_PLAN];
+export function outstandingOf(plan: PlanRow | null, hasSupportTeacher = true): IepOutstanding[] {
+  const missingSupport = hasSupportTeacher ? [] : [IepOutstanding.NO_SUPPORT_TEACHER];
+  if (plan === null) return [...missingSupport, IepOutstanding.NO_PLAN];
   const active = plan.goals.filter((goal) => goal.status === "ACTIVE");
   const outstanding: IepOutstanding[] = [];
   if (active.length === 0) outstanding.push(IepOutstanding.NO_ACTIVE_GOAL);
   if (active.some((goal) => goal.versions[0]!.owners.length === 0)) outstanding.push(IepOutstanding.GOAL_WITHOUT_OWNER);
   if (plan.readiness === "DRAFT") outstanding.push(IepOutstanding.NOT_READY);
-  return outstanding;
+  return [...missingSupport, ...outstanding];
 }

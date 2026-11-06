@@ -1,4 +1,4 @@
-import type { Gender, Student } from "../generated/prisma/client";
+import type { Gender, SpecialNeedType, Student } from "../generated/prisma/client";
 import type { StudentSyncSummary } from "../model/academic-sync-model";
 import type { CentralStudent } from "../validation/central-student-validation";
 
@@ -15,9 +15,22 @@ export type StudentRow = {
   gender: Gender;
   class_id: string | null;
   grade_id: string | null;
+  // Left out when Central's Special Education roster could not be read, so the stored values stay.
+  special_needs?: boolean;
+  special_need_types?: SpecialNeedType[];
+  learning_support_summary?: string | null;
+  classroom_accommodations?: string | null;
 };
 
-export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds: IdMap): StudentRow {
+export type SpecialEducationContext = {
+  needTypes: SpecialNeedType[];
+  learningSupportSummary: string | null;
+  classroomAccommodations: string | null;
+};
+
+export type SpecialEducationMap = Map<string, SpecialEducationContext>;
+
+export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds: IdMap, specialEducation?: SpecialEducationMap): StudentRow {
   return {
     central_id: student.id,
     central_person_id: student.person_id,
@@ -28,6 +41,17 @@ export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds:
     gender: student.gender,
     class_id: student.current_class_id === null ? null : (classIds.get(student.current_class_id) ?? null),
     grade_id: gradeIds.get(student.current_grade_id) ?? null,
+    ...(specialEducation
+      ? (() => {
+          const context = specialEducation.get(student.id);
+          return {
+            special_needs: Boolean(context),
+            special_need_types: context?.needTypes ?? [],
+            learning_support_summary: context?.learningSupportSummary ?? null,
+            classroom_accommodations: context?.classroomAccommodations ?? null,
+          };
+        })()
+      : {}),
   };
 }
 
@@ -40,7 +64,13 @@ const sameStudent = (local: Student, row: StudentRow) =>
   local.email === row.email &&
   local.gender === row.gender &&
   local.class_id === row.class_id &&
-  local.grade_id === row.grade_id;
+  local.grade_id === row.grade_id &&
+  (row.special_needs === undefined || (
+    local.special_needs === row.special_needs &&
+    JSON.stringify(local.special_need_types) === JSON.stringify(row.special_need_types) &&
+    local.learning_support_summary === row.learning_support_summary &&
+    local.classroom_accommodations === row.classroom_accommodations
+  ));
 
 // Counts what a student sync would change, without touching the database.
 export function planStudentSync(existing: Student[], rows: StudentRow[], activeElsewhere: number): StudentSyncSummary {

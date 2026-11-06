@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { attendanceAuditPath, attendanceOverviewPath, type OverviewFilters, classAttendanceHistoryPath, classAttendancePath, classAttendanceRecapPath } from "#lib/constants/api.ts";
+import { attendanceAuditPath, attendanceCorrectionActionPath, attendanceCorrectionCountsPath, attendanceCorrectionsPath, attendanceCorrectionsSeenPath, attendanceOverviewPath, classAttendanceCorrectionPath, type OverviewFilters, classAttendanceHistoryPath, classAttendancePath, classAttendanceRecapPath, type CorrectionQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { redirectToSso } from "#lib/utils/sso.ts";
 import {
@@ -10,6 +10,9 @@ import {
   attendanceOverviewResponseSchema,
   attendanceRecapResponseSchema,
   attendanceSaveResponseSchema,
+  attendanceCorrectionCountsResponseSchema,
+  attendanceCorrectionListResponseSchema,
+  attendanceCorrectionResponseSchema,
   errorBodySchema,
   type AttendanceChange,
   type AttendanceAudit,
@@ -17,9 +20,14 @@ import {
   type AttendanceOverview,
   type AttendanceRecap,
   type AttendanceSaveBody,
+  type AttendanceSaveRecord,
+  type AttendanceCorrection,
+  type AttendanceCorrectionCounts,
+  type AttendanceCorrectionList,
 } from "#lib/validation/attendance.ts";
 import type { ApiResult } from "./academic-api.ts";
-import { getJsonWithRefresh, putJsonWithRefresh, type JsonResponse } from "./http.ts";
+import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh, type JsonResponse } from "./http.ts";
+import { change, type ChangeResult } from "./change-result.ts";
 
 export type SaveResult =
   | { status: LoadStatus.OK; version: string }
@@ -86,3 +94,20 @@ export async function saveAttendance(classId: string, body: AttendanceSaveBody):
       return { status: commonStatus(response) };
   }
 }
+
+const correction = (response: JsonResponse): ChangeResult<AttendanceCorrection> =>
+  change(response, [HttpStatus.OK, HttpStatus.CREATED], (body) => attendanceCorrectionResponseSchema.safeParse(body).data?.data ?? null);
+
+export const requestAttendanceCorrection = async (classId: string, body: Omit<AttendanceSaveRecord, "student_id"> & { date: string; student_id: string; reason: string }) =>
+  correction(await postJsonWithRefresh(classAttendanceCorrectionPath(classId), body));
+
+export const fetchAttendanceCorrections = async (params: Partial<Record<CorrectionQuery, string>>): Promise<ApiResult<AttendanceCorrectionList>> =>
+  loadData(await getJsonWithRefresh(attendanceCorrectionsPath(params)), attendanceCorrectionListResponseSchema);
+
+export const fetchAttendanceCorrectionCounts = async (): Promise<ApiResult<AttendanceCorrectionCounts>> =>
+  loadData(await getJsonWithRefresh(attendanceCorrectionCountsPath()), attendanceCorrectionCountsResponseSchema);
+
+export const markAttendanceCorrectionsSeen = () => postJsonWithRefresh(attendanceCorrectionsSeenPath(), {});
+export const cancelAttendanceCorrection = async (id: string) => correction(await postJsonWithRefresh(attendanceCorrectionActionPath(id, "cancel"), {}));
+export const approveAttendanceCorrection = async (id: string, note: string | null) => correction(await postJsonWithRefresh(attendanceCorrectionActionPath(id, "approve"), note ? { note } : {}));
+export const rejectAttendanceCorrection = async (id: string, note: string) => correction(await postJsonWithRefresh(attendanceCorrectionActionPath(id, "reject"), { note }));

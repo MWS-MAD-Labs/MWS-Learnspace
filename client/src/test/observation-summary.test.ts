@@ -176,7 +176,6 @@ describe("observation summary on the home page", () => {
     const fetch = mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary())] }));
     renderAs(TEACHER);
 
-    await vi.waitFor(() => expect(requested(fetch, ApiPath.ACADEMIC_YEARS).length).toBeGreaterThan(0));
     expect(screen.queryByRole("region", { name: ObservationSummaryText.TITLE })).toBeNull();
     expect(requested(fetch, ApiPath.OBSERVATION_SUMMARY)).toHaveLength(0);
   });

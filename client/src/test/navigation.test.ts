@@ -6,9 +6,15 @@ import { initials, isActivePath, visibleNavSections } from "#lib/utils/navigatio
 import { OTHER_PERMISSION, testSections } from "./nav-fixtures.ts";
 
 describe("visibleNavSections", () => {
-  it("shows Dashboard and Classes to anyone with access", () => {
+  it("shows Dashboard and Classes to anyone with access, and nothing that is not theirs", () => {
     const sections = visibleNavSections([Permission.USE]);
     expect(sections.flatMap((section) => section.items.map((item) => item.label))).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES]);
+  });
+
+  it("shows IEP only with IEP read", () => {
+    const labels = (permissions: string[]) => visibleNavSections(permissions).flatMap((section) => section.items.map((item) => item.label));
+    expect(labels([Permission.USE])).not.toContain(NavLabel.IEP);
+    expect(labels([Permission.USE, Permission.IEP_READ])).toContain(NavLabel.IEP);
   });
 
   it("has no separate Attendance menu, since attendance is part of Classes", () => {
@@ -16,7 +22,7 @@ describe("visibleNavSections", () => {
       section.items.map((item) => item.label),
     );
 
-    expect(labels).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES, NavLabel.HOLIDAYS, NavLabel.SCHOOL_HOURS]);
+    expect(labels).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES, NavLabel.ATTENDANCE_REQUESTS, NavLabel.HOLIDAYS, NavLabel.SCHOOL_HOURS]);
   });
 
   it("shows School Holidays, under Administration, only to someone who manages attendance", () => {

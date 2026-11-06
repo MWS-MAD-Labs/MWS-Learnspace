@@ -38,6 +38,22 @@ export type CentralStudentRow = {
   enrollment_start_date: string | null;
 };
 export type CentralSupportRow = { student_id: string; role: "SPECIAL_ED"; workforce_member: CentralMember };
+export type CentralSpecialEducationRow = {
+  id: string;
+  person_id: string;
+  nis: string;
+  full_name: string;
+  nick_name: string;
+  email: string;
+  current_grade_id: string;
+  current_grade: string;
+  current_class_id: string;
+  current_class: string;
+  need_types: ("LEARNING" | "SENSORY")[];
+  learning_support_summary: string;
+  accommodations: string;
+  updated_at: string;
+};
 
 export type WorldUnit = { key: UnitKey; id: string; name: string };
 export type WorldClass = CentralClassRow & { key: string; unitKey: UnitKey; homeroomId: string };
@@ -106,6 +122,9 @@ const SUPPORT_PLAN: readonly { teacher: string; class: string; positions: number
   { teacher: "guru-se", class: "g1-alpha", positions: [0, 1] },
   { teacher: "guru-se-dua", class: "g1-beta", positions: [0] },
 ];
+
+// The last student of Grade 1 Alpha has no support teacher but is marked Special Needs, so a teacher can still be assigned.
+const UNSUPPORTED_SPECIAL_NEEDS_ID = "dev-student-12";
 
 function build(today: string): Data {
   const year = buildYear(today);
@@ -216,6 +235,32 @@ export class DevWorld {
 
   supports() {
     return this.data.supports;
+  }
+
+  // Central lists a student here once marked Special Needs; the supported students are, plus one with no teacher yet.
+  specialEducation(): CentralSpecialEducationRow[] {
+    const supported = new Set(this.data.supports.map((support) => support.student_id));
+    return this.data.students
+      .filter((student) => (supported.has(student.id) || student.id === UNSUPPORTED_SPECIAL_NEEDS_ID) && student.current_class_id !== null)
+      .map((student) => {
+        const klass = this.data.classes.find((item) => item.class_id === student.current_class_id)!;
+        return {
+          id: student.id,
+          person_id: student.person_id,
+          nis: student.nis,
+          full_name: student.full_name,
+          nick_name: student.nick_name,
+          email: student.email,
+          current_grade_id: student.current_grade_id,
+          current_grade: klass.grade_name,
+          current_class_id: klass.class_id,
+          current_class: klass.class_name,
+          need_types: ["LEARNING", "SENSORY"],
+          learning_support_summary: `Works best with visual cues and short steps (${student.nick_name}).`,
+          accommodations: "Use short instructions and reduce background noise.",
+          updated_at: new Date(`${this.#today()}T00:00:00.000Z`).toISOString(),
+        };
+      });
   }
 
   // The unit an employee belongs to in Central; null when the person is not an employee.

@@ -6,7 +6,7 @@ import { DevWorld, buildYear } from "../dev-stack/world";
 import { Permission, permissions } from "../permissions";
 import { centralAssignmentSchema, centralClassSchema } from "../validation/central-class-validation";
 import { centralAcademicYearsSchema } from "../validation/central-academic-validation";
-import { centralStudentSchema } from "../validation/central-student-validation";
+import { centralSpecialEducationSchema, centralStudentSchema } from "../validation/central-student-validation";
 import { centralSupportSchema } from "../validation/central-support-validation";
 
 const TODAY = "2026-11-04";
@@ -48,6 +48,7 @@ describe("what the fake Central holds", () => {
     for (const row of data.classes()) expect(centralClassSchema.safeParse(row).success).toBe(true);
     for (const row of data.assignments()) expect(centralAssignmentSchema.safeParse(row).success).toBe(true);
     for (const row of data.students()) expect(centralStudentSchema.safeParse(row).success).toBe(true);
+    for (const row of data.specialEducation()) expect(centralSpecialEducationSchema.safeParse(row).success).toBe(true);
     for (const row of data.supports()) expect(centralSupportSchema.safeParse(row).success).toBe(true);
   });
 
@@ -67,7 +68,8 @@ describe("what the fake Central holds", () => {
   });
 
   it("gives two special education teachers their own students, and leaves one student without support", () => {
-    const data = world().data;
+    const stack = world();
+    const data = stack.data;
     const bySupporter = (email: string) => data.supports.filter((support) => support.workforce_member.email === email).map((support) => support.student_id);
 
     expect(bySupporter("guru-se@dev.local")).toHaveLength(2);
@@ -76,6 +78,7 @@ describe("what the fake Central holds", () => {
     const alpha = data.students.filter((student) => student.current_class_id === "dev-class-g1-alpha");
     const supported = new Set(data.supports.map((support) => support.student_id));
     expect(alpha.filter((student) => !supported.has(student.id)).length).toBeGreaterThan(0);
+    expect(stack.specialEducation().some((student) => student.id === "dev-student-12" && !supported.has(student.id))).toBe(true);
   });
 
   it("gives every student, class and person an id of their own", () => {

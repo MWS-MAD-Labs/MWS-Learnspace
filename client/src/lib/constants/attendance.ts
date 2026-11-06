@@ -17,6 +17,23 @@ export enum AttendanceStatus {
   UNEXCUSED_ABSENCE = "UNEXCUSED_ABSENCE",
 }
 
+export enum AttendanceCorrectionStatus {
+  PENDING = "PENDING",
+  APPROVED = "APPROVED",
+  REJECTED = "REJECTED",
+  CANCELLED = "CANCELLED",
+}
+
+export enum CorrectionScope {
+  MINE = "mine",
+  REVIEW = "review",
+}
+
+export enum CorrectionView {
+  PENDING = "pending",
+  HISTORY = "history",
+}
+
 export const ATTENDANCE_STATUS_LABEL: Record<AttendanceStatus, AttendanceStatusText> = {
   [AttendanceStatus.PRESENT]: AttendanceStatusText.PRESENT,
   [AttendanceStatus.LATE]: AttendanceStatusText.LATE,

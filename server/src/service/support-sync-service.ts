@@ -18,12 +18,13 @@ type Catalog = { rows: Map<string, SupportRow>; withoutStudent: number };
 async function buildCatalog(supports: CentralSupport[]): Promise<Catalog> {
   const students = await prismaClient.student.findMany({
     where: { central_id: { in: [...new Set(supports.map((support) => support.student_id))] } },
-    select: { id: true, central_id: true },
+    select: { id: true, central_id: true, special_needs: true },
   });
-  const studentIds = new Map(students.map((student) => [student.central_id, student.id]));
+  const studentIds = new Map(students.map((student) => [student.central_id, student]));
 
   const rows = new Map<string, SupportRow>();
   const seen = new Set<string>();
+  const supportedStudents = new Set<string>();
   let withoutStudent = 0;
   for (const support of supports) {
     // Central refuses two active assignments for the same student, role and member,
@@ -31,13 +32,20 @@ async function buildCatalog(supports: CentralSupport[]): Promise<Catalog> {
     const raw = JSON.stringify([support.student_id, support.role, support.workforce_member.type, support.workforce_member.id]);
     if (seen.has(raw)) throw new AcademicSyncValidationError("Central student-support-assignments changed during sync");
     seen.add(raw);
+    if (supportedStudents.has(support.student_id)) {
+      throw new AcademicSyncValidationError(`Central student-support-assignments has more than one active SE Teacher for student ${support.student_id}`);
+    }
+    supportedStudents.add(support.student_id);
 
-    const studentId = studentIds.get(support.student_id);
-    if (!studentId) {
+    const student = studentIds.get(support.student_id);
+    if (!student) {
       withoutStudent += 1;
       continue;
     }
-    const row = toSupportRow(support, studentId);
+    if (!student.special_needs) {
+      throw new AcademicSyncValidationError(`Central assigned an SE Teacher to student ${support.student_id} without Special Needs eligibility`);
+    }
+    const row = toSupportRow(support, student.id);
     rows.set(supportKey(row), row);
   }
   return { rows, withoutStudent };

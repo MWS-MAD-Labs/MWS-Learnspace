@@ -16,6 +16,7 @@ const canSee = [authMiddleware, requirePermission(Permission.USE), requireAnyPer
 
 // The coordinator's overview of the unit. Only those who assign and cancel observations need it.
 observationRouter.get("/observation-summary", readLimiterMiddleware, ...canManage, (c) => ObservationController.summary(c));
+observationRouter.get("/audit-summary", readLimiterMiddleware, authMiddleware, requirePermission(Permission.USE, Permission.AUDIT_READ), (c) => ObservationController.auditSummary(c));
 
 observationRouter.get("/observation-definitions", readLimiterMiddleware, ...canSee, (c) => ObservationController.listDefinitions(c));
 observationRouter.post("/observation-definitions", writeLimiterMiddleware, ...canManage, (c) => ObservationController.createDefinition(c));

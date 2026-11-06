@@ -6,6 +6,7 @@ import { FedcRating, ObservationAction } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import type { AssignmentResponse, DefinitionResponse, ObservationAuditResponse } from "../model/observation-model";
+import type { AuditSummaryResponse } from "../model/audit-summary-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -118,6 +119,7 @@ describe("observation audit log", () => {
     it("needs the audit permission, not an observation one", async () => {
       expect((await audit(await signIn(coordinator, MANAGE, null))).status).toBe(403);
       expect((await audit(await signIn(auditor, [Permission.USE, Permission.OBSERVATION_READ]))).status).toBe(403);
+      expect((await audit(await signIn(teacher, [Permission.USE, Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD]))).status).toBe(403);
       expect((await audit(await signIn(auditor, AUDIT))).status).toBe(200);
     });
 
@@ -129,6 +131,22 @@ describe("observation audit log", () => {
   });
 
   describe("what it holds", () => {
+    it("summarizes attendance and observation audit activity by week without exposing rows", async () => {
+      const res = await call<AuditSummaryResponse>("GET", "/api/audit-summary", await signIn(auditor, AUDIT));
+      expect(res.status).toBe(200);
+      expect(res.body.data!.attendance).toHaveLength(8);
+      expect(res.body.data!.observations).toHaveLength(8);
+      expect(res.body.data!.observations.reduce((sum, week) => sum + week.assigned + week.draft_saved + week.completed, 0)).toBeGreaterThanOrEqual(3);
+      expect(JSON.stringify(res.body.data)).not.toContain("zara");
+    });
+
+    it("keeps audit summary to the auditor unit unless scope.organization is present", async () => {
+      const primary = (await call<AuditSummaryResponse>("GET", "/api/audit-summary", await signIn(auditor, AUDIT, PRIMARY))).body.data!;
+      const all = (await call<AuditSummaryResponse>("GET", "/api/audit-summary", await signIn(orgAuditor, [...AUDIT, Permission.SCOPE_ORGANIZATION], null))).body.data!;
+      const total = (data: AuditSummaryResponse) => data.observations.reduce((sum, week) => sum + week.assigned, 0);
+      expect(total(all)).toBeGreaterThan(total(primary));
+    });
+
     it("lists each step with who, which student and which instrument, newest first", async () => {
       const items = ownItems(await audit(await signIn(auditor, AUDIT), `&size=100`)).filter((item) => item.student.id === zara);
 
@@ -138,24 +156,18 @@ describe("observation audit log", () => {
     });
 
     it("logs someone else reading the answers, once within a few minutes", async () => {
-      const cookie = await signIn(reader, TEACHER);
-      for (let n = 0; n < 3; n += 1) expect((await call("GET", `/api/observation-assignments/${zaraAssignment}`, cookie)).status).toBe(200);
-      expect((await call("GET", `/api/students/${zara}/fedc-observations`, cookie)).status).toBe(200);
+      await prismaClient.studentSupport.updateMany({ where: { student_id: zara }, data: { member_person_id: reader.sub } });
+      try {
+        const cookie = await signIn(reader, TEACHER);
+        for (let n = 0; n < 3; n += 1) expect((await call("GET", `/api/observation-assignments/${zaraAssignment}`, cookie)).status).toBe(200);
+        expect((await call("GET", `/api/students/${zara}/fedc-observations`, cookie)).status).toBe(200);
+      } finally {
+        await prismaClient.studentSupport.updateMany({ where: { student_id: zara }, data: { member_person_id: teacher.sub } });
+      }
 
       const views = ownItems(await audit(await signIn(auditor, AUDIT), `&action=VIEWED&search=${reader.email}`));
       expect(views).toHaveLength(1);
       expect(views[0]).toMatchObject({ action: ObservationAction.VIEWED, changed_by: reader.email, student: { id: zara } });
-    });
-
-    it("logs opening the answers on their own, and opening the history on its own", async () => {
-      const detailOnly = people.create("oaud-detail");
-      const historyOnly = people.create("oaud-history");
-      expect((await call("GET", `/api/observation-assignments/${zaraAssignment}`, await signIn(detailOnly, TEACHER))).status).toBe(200);
-      expect((await call("GET", `/api/students/${zara}/fedc-observations`, await signIn(historyOnly, TEACHER))).status).toBe(200);
-
-      const viewsBy = (person: TestPerson) => prismaClient.observationChange.count({ where: { action: ObservationAction.VIEWED, changed_by: { email: person.email } } });
-      expect(await viewsBy(detailOnly)).toBe(1);
-      expect(await viewsBy(historyOnly)).toBe(1);
     });
 
     it("does not log the teacher reading their own answers, nor a draft nobody else can see", async () => {

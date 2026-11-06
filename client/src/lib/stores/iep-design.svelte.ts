@@ -1,0 +1,186 @@
+import { addIepGoal, fetchIepDesign, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { IepFormText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepReadiness } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
+import type { ChangeResult } from "#lib/api/change-result.ts";
+import type { IepDesign, IepGoal } from "#lib/validation/iep.ts";
+import { toast } from "./toast.svelte.ts";
+
+// State of /iep/students/[id]: the plan with its goals, the goal form (new goal or new version), the reopen dialog
+// and the version history.
+export class IepDesignState {
+  status = $state<LoadStatus>(LoadStatus.LOADING);
+  design = $state<IepDesign | null>(null);
+  form = $state<GoalForm | null>(null);
+  // The goal a new version is written for; null while adding a goal.
+  revising = $state<IepGoal | null>(null);
+  touched = $state(false);
+  saving = $state(false);
+  refusal = $state<string | null>(null);
+  reopening = $state<IepGoal | null>(null);
+  reason = $state("");
+  reasonTouched = $state(false);
+  confirmed = $state(false);
+  history = $state<IepGoal | null>(null);
+
+  readonly errors = $derived(this.form ? goalFormErrors(this.form) : {});
+  readonly visibleErrors = $derived(this.touched ? this.errors : {});
+  readonly canSave = $derived(this.form !== null && !hasGoalFormErrors(this.errors) && !this.saving);
+  readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepFormText.REASON_REQUIRED : undefined);
+  readonly confirmError = $derived(this.reasonTouched && !this.confirmed ? IepFormText.CONFIRM_REQUIRED : undefined);
+  readonly maxText = LIMITS.IEP_TEXT_MAX;
+  readonly maxReason = LIMITS.IEP_REASON_MAX;
+
+  constructor(
+    readonly studentId: string,
+    private readonly today: () => string,
+  ) {}
+
+  async load() {
+    this.status = LoadStatus.LOADING;
+    const result = await fetchIepDesign(this.studentId);
+    if (result.status !== LoadStatus.OK) {
+      this.status = result.status;
+      return;
+    }
+    this.design = result.data;
+    this.status = LoadStatus.OK;
+  }
+
+  // What came back from a change: the new plan, a message to show where the person is, or a plan to reload.
+  async #settle(result: ChangeResult<IepDesign>, done: () => void, success: string): Promise<boolean> {
+    switch (result.status) {
+      case LoadStatus.OK:
+        this.design = result.data;
+        done();
+        toast.success(success);
+        return true;
+      case LoadStatus.INVALID:
+        this.refusal = result.message;
+        return false;
+      case LoadStatus.CONFLICT:
+        // Someone else changed it first: show the plan as it is now.
+        this.refusal = result.message;
+        toast.error(IepText.STALE);
+        await this.load();
+        return false;
+      case LoadStatus.REDIRECTING:
+        return false;
+      case LoadStatus.FORBIDDEN:
+      case LoadStatus.NOT_FOUND:
+        await this.load();
+        return false;
+      default:
+        toast.error(ToastMessage.FAILED);
+        return false;
+    }
+  }
+
+  // ---- Goal form
+
+  openAdd() {
+    this.#openForm(emptyGoalForm(this.today()), null);
+  }
+
+  openRevise(goal: IepGoal) {
+    this.#openForm(goalFormOf(goal), goal);
+  }
+
+  #openForm(form: GoalForm, goal: IepGoal | null) {
+    this.form = form;
+    this.revising = goal;
+    this.touched = false;
+    this.refusal = null;
+  }
+
+  closeForm() {
+    this.form = null;
+    this.revising = null;
+  }
+
+  setField(field: Exclude<keyof GoalForm, "owner_person_ids">, value: string) {
+    if (!this.form) return;
+    const limit = field === "effective_from" || field === "effective_to" ? value.length : LIMITS.IEP_TEXT_MAX;
+    this.form = { ...this.form, [field]: value.slice(0, limit) };
+    this.touched = true;
+    this.refusal = null;
+  }
+
+  setOwners(personIds: string[]) {
+    if (this.form) this.form = { ...this.form, owner_person_ids: personIds.slice(0, LIMITS.IEP_OWNERS_MAX) };
+  }
+
+  async saveGoal() {
+    const form = this.form;
+    this.touched = true;
+    if (!form || !this.canSave) return;
+    this.saving = true;
+    const body = toGoalBody(form);
+    const goal = this.revising;
+    const result = goal ? await reviseIepGoal(goal.id, { ...body, expected_lifecycle_version: goal.lifecycle_version }) : await addIepGoal(this.studentId, body);
+    this.saving = false;
+    await this.#settle(result, () => this.closeForm(), goal ? IepText.GOAL_REVISED : IepText.GOAL_ADDED);
+  }
+
+  // ---- Reopen
+
+  openReopen(goal: IepGoal) {
+    this.reopening = goal;
+    this.reason = "";
+    this.reasonTouched = false;
+    this.confirmed = false;
+    this.refusal = null;
+  }
+
+  closeReopen() {
+    this.reopening = null;
+  }
+
+  setReason(value: string) {
+    this.reason = value.slice(0, LIMITS.IEP_REASON_MAX);
+    this.reasonTouched = true;
+    this.refusal = null;
+  }
+
+  setConfirmed(value: boolean) {
+    this.confirmed = value;
+  }
+
+  async confirmReopen() {
+    const goal = this.reopening;
+    this.reasonTouched = true;
+    if (!goal || this.reason.trim() === "" || !this.confirmed) return;
+    this.saving = true;
+    const result = await reopenIepGoal(goal.id, { expected_lifecycle_version: goal.lifecycle_version, reason: this.reason.trim(), confirmed: true });
+    this.saving = false;
+    await this.#settle(result, () => this.closeReopen(), IepText.GOAL_REOPENED);
+  }
+
+  // ---- History
+
+  openHistory(goal: IepGoal) {
+    this.history = goal;
+  }
+
+  closeHistory() {
+    this.history = null;
+  }
+
+  // ---- Readiness
+
+  async setReadiness(readiness: IepReadiness) {
+    const design = this.design;
+    if (!design || this.saving) return;
+    this.saving = true;
+    const result = await setIepReadiness(this.studentId, { expected_version: design.version, readiness });
+    this.saving = false;
+    await this.#settle(result, () => {}, readiness === IepReadiness.READY ? IepText.READY_MARKED : IepText.DRAFT_MARKED);
+    // A refusal that is not a conflict (the plan is not ready yet) shows as a message.
+    if (this.refusal) {
+      toast.error(this.refusal);
+      this.refusal = null;
+    }
+  }
+}

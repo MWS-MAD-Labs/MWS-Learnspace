@@ -10,7 +10,7 @@ import { StudentSyncService } from "../service/student-sync-service";
 import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, deleteTestClassData, syncTestYear } from "./class-fixtures";
 import { FakeCentral } from "./fake-hub";
-import { centralStudent, findTestStudents } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, findTestStudents } from "./student-fixtures";
 
 const sync = (dryRun = false) => StudentSyncService.syncStudents({ dryRun });
 
@@ -188,5 +188,79 @@ describe("StudentSyncService.syncStudents", () => {
 
     expect(await Cache.get(rosterKey("one"))).toBeNull();
     expect(await Cache.get(rosterKey("two"))).toBeNull();
+  });
+});
+
+describe("StudentSyncService special needs", () => {
+  beforeEach(async () => {
+    await deleteTestClassData();
+    await syncTestYear();
+    FakeCentral.classes([centralClass("a")]);
+    await ClassSyncService.syncClasses();
+  });
+
+  afterEach(() => {
+    FakeCentral.resetStudents();
+    FakeCentral.resetClasses();
+  });
+
+  afterAll(async () => {
+    await deleteAllTestData();
+  });
+
+  const flags = async () => (await findTestStudents()).map((student) => [
+    student.full_name,
+    student.special_needs,
+    student.special_need_types,
+    student.learning_support_summary,
+    student.classroom_accommodations,
+  ]);
+
+  it("marks the students on Central's Special Education roster, with their summary", async () => {
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["LEARNING", "SENSORY"], learning_support_summary: " Needs visual cues ", accommodations: " Quiet seat " })]);
+    await syncWith([centralStudent("ana"), centralStudent("budi")]);
+
+    expect(await flags()).toEqual([
+      ["Student ana", true, ["LEARNING", "SENSORY"], "Needs visual cues", "Quiet seat"],
+      ["Student budi", false, [], null, null],
+    ]);
+  });
+
+  it("clears the flag when Central drops the student from the roster, and counts it as an update", async () => {
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["OTHER"] })]);
+    await syncWith([centralStudent("ana")]);
+    FakeCentral.specialEducation([]);
+    const result = await syncWith([centralStudent("ana")]);
+
+    expect(result).toMatchObject({ summary: { students_updated: 1 } });
+    expect(await flags()).toEqual([["Student ana", false, [], null, null]]);
+  });
+
+  it("keeps the stored flags when the roster cannot be read", async () => {
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["COMMUNICATION"], learning_support_summary: "Cues", accommodations: "Extra response time" })]);
+    await syncWith([centralStudent("ana")]);
+    FakeCentral.specialEducationRaw({ status: 404, body: { errors: "Not found" } });
+    const result = await syncWith([centralStudent("ana")]);
+
+    expect(result).toMatchObject({ status: SyncStatus.COMPLETED, summary: { students_updated: 0 } });
+    expect(await flags()).toEqual([["Student ana", true, ["COMMUNICATION"], "Cues", "Extra response time"]]);
+  });
+
+  it("keeps stored context when Central sends text over the contract limits", async () => {
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { learning_support_summary: "Cues", accommodations: "Quiet seat" })]);
+    await syncWith([centralStudent("ana")]);
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { learning_support_summary: "x".repeat(501), accommodations: "y".repeat(1001) })]);
+    await syncWith([centralStudent("ana")]);
+
+    expect((await flags())[0]).toEqual(["Student ana", true, ["LEARNING"], "Cues", "Quiet seat"]);
+  });
+
+  it("keeps stored context when Central repeats a Need Type", async () => {
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["SENSORY"], learning_support_summary: "Cues" })]);
+    await syncWith([centralStudent("ana")]);
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["SENSORY", "SENSORY"] })]);
+    await syncWith([centralStudent("ana")]);
+
+    expect((await flags())[0]).toEqual(["Student ana", true, ["SENSORY"], "Cues", null]);
   });
 });

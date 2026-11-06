@@ -16,7 +16,7 @@
 </script>
 
 <section class="page">
-  <PageHeader title={AuditText.TITLE} subtitle={AuditText.SUBTITLE} />
+  <PageHeader title={AuditText.TITLE} />
   <AuditFilters {audit} />
 
   {#if audit.status === LoadStatus.OK && audit.data}

@@ -1,0 +1,68 @@
+import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import type { IepDesign, IepGoal, IepList, IepStudent, IepVersion } from "#lib/validation/iep.ts";
+
+export const IEP_STUDENT_ID = "5d2c0000-0000-4000-8000-000000000001";
+export const GOAL_ID = "9a1e0000-0000-4000-8000-000000000001";
+export const TEACHER = { person_id: "person-sari", name: "Sari Se", email: "sari@millennia21.id" };
+export const OTHER_TEACHER = { person_id: "person-budi", name: "Budi Se", email: "budi@millennia21.id" };
+
+export const iepVersion = (overrides: Partial<IepVersion> = {}): IepVersion => ({
+  id: "7b3f0000-0000-4000-8000-000000000001",
+  version: 1,
+  goal_text: "Greets a classmate by name",
+  strategy_support: "Picture cards at the door",
+  success_criteria: "Three greetings a day for two weeks",
+  effective_from: "2026-08-03",
+  effective_to: null,
+  owners: [TEACHER],
+  created_at: "2026-08-03T01:00:00.000Z",
+  created_by: "sari@millennia21.id",
+  ...overrides,
+});
+
+export const iepGoal = (overrides: Partial<IepGoal> = {}): IepGoal => ({
+  id: GOAL_ID,
+  status: IepGoalStatus.ACTIVE,
+  lifecycle_version: 1,
+  achieved_at: null,
+  current: iepVersion(),
+  history: [],
+  ...overrides,
+});
+
+export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
+  student: {
+    id: IEP_STUDENT_ID,
+    nis: "2400001",
+    full_name: "Alya Putri",
+    special_need_types: [SpecialNeedType.LEARNING, SpecialNeedType.SENSORY],
+    learning_support_summary: "Uses visual prompts and short instructions.",
+    classroom_accommodations: "Additional processing time.",
+    class: { id: "7c1e0000-0000-4000-8000-000000000001", name: "Grade 1 Alpha" },
+  },
+  plan_status: IepPlanStatus.DRAFT,
+  version: 1,
+  goals: [iepGoal()],
+  supports: [TEACHER, OTHER_TEACHER],
+  can_write: true,
+  can_manage: false,
+  ...overrides,
+});
+
+export const iepStudent = (overrides: Partial<IepStudent> = {}): IepStudent => ({
+  student: { id: IEP_STUDENT_ID, nis: "2400001", full_name: "Alya Putri" },
+  class: { id: "7c1e0000-0000-4000-8000-000000000001", name: "Grade 1 Alpha" },
+  plan_status: IepPlanStatus.DRAFT,
+  active_goal_count: 1,
+  outstanding_actions: [IepOutstanding.NOT_READY],
+  owners: ["Sari Se"],
+  need_types: [SpecialNeedType.LEARNING, SpecialNeedType.SENSORY],
+  support_teacher: "Sari Se",
+  updated_at: "2026-11-04T03:00:00.000Z",
+  ...overrides,
+});
+
+export const iepList = (items: IepStudent[], paging: Partial<IepList["paging"]> = {}): IepList => ({
+  items,
+  paging: { page: 1, size: 10, total: items.length, total_pages: 1, ...paging },
+});

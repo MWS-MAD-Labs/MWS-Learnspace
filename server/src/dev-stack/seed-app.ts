@@ -224,4 +224,3 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
 
   return seeded;
 }
-

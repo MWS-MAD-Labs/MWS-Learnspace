@@ -17,6 +17,7 @@ export const record = (overrides: Partial<AttendanceRecord> = {}): AttendanceRec
   submitted_at: null,
   corrected: false,
   can_edit: true,
+  pending_correction: null,
   ...overrides,
 });
 

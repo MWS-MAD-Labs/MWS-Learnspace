@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleCheck, SearchX } from "@lucide/svelte";
+  import { AlarmClock, CircleCheck, SearchX } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import { EmptyStateVariant } from "#lib/constants/ui.ts";
 
@@ -9,7 +9,13 @@
 <div class="empty-state {variant}">
   {#if variant !== EmptyStateVariant.DEFAULT}
     <span class="icon" aria-hidden="true">
-      {#if variant === EmptyStateVariant.FILTER}<SearchX size={22} />{:else}<CircleCheck size={22} />{/if}
+      {#if variant === EmptyStateVariant.FILTER}
+        <SearchX size={22} />
+      {:else if variant === EmptyStateVariant.SCHEDULE}
+        <AlarmClock size={22} />
+      {:else}
+        <CircleCheck size={22} />
+      {/if}
     </span>
   {/if}
   <p class="title">{title}</p>
@@ -45,6 +51,11 @@
 
   .success .icon {
     color: var(--color-success);
+  }
+
+  .schedule .icon {
+    background: var(--color-info-soft);
+    color: var(--color-info);
   }
 
   .title {

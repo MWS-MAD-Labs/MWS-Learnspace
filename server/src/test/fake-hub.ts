@@ -26,12 +26,14 @@ type FakeListOptions = { delayMs?: number; totalItem?: number };
 const CLASSES_PATH = "/api/internal/classes";
 const ASSIGNMENTS_PATH = "/api/internal/class-teacher-assignments";
 const STUDENTS_PATH = "/api/internal/students";
+const SPECIAL_EDUCATION_PATH = "/api/internal/students/special-education";
 const SUPPORTS_PATH = "/api/internal/student-support-assignments";
 const emptyList = (): FakeList => ({ items: [], delayMs: 0 });
 const pagedLists = new Map<string, FakeList>([
   [CLASSES_PATH, emptyList()],
   [ASSIGNMENTS_PATH, emptyList()],
   [STUDENTS_PATH, emptyList()],
+  [SPECIAL_EDUCATION_PATH, emptyList()],
   [SUPPORTS_PATH, emptyList()],
 ]);
 
@@ -227,8 +229,15 @@ export const FakeCentral = {
   studentsRaw(response: FakeResponse) {
     pagedLists.set(STUDENTS_PATH, { ...emptyList(), raw: response });
   },
+  specialEducation(items: unknown[]) {
+    pagedLists.set(SPECIAL_EDUCATION_PATH, { items, delayMs: 0 });
+  },
+  specialEducationRaw(response: FakeResponse) {
+    pagedLists.set(SPECIAL_EDUCATION_PATH, { ...emptyList(), raw: response });
+  },
   resetStudents() {
     pagedLists.set(STUDENTS_PATH, emptyList());
+    pagedLists.set(SPECIAL_EDUCATION_PATH, emptyList());
   },
   supports(items: unknown[], options: FakeListOptions = {}) {
     pagedLists.set(SUPPORTS_PATH, { items, delayMs: options.delayMs ?? 0, totalItem: options.totalItem });

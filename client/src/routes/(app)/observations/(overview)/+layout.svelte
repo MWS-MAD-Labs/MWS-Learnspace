@@ -17,7 +17,7 @@
 </script>
 
 <section class="page">
-  <PageHeader title={ObservationText.TITLE} subtitle={ObservationText.SUBTITLE} />
+  <PageHeader title={ObservationText.TITLE} />
   {#if canManage}
     <Tabs label={ObservationTabLabel.NAVIGATION} {tabs} current={page.url.pathname} />
   {/if}

@@ -1,6 +1,7 @@
-import { fetchAcademicYears, fetchClasses } from "#lib/api/academic-api.ts";
+import { fetchAcademicYears, fetchClasses, fetchMyAssignments, fetchMySupportStudents } from "#lib/api/academic-api.ts";
 import { fetchAttendanceOverview } from "#lib/api/attendance-api.ts";
 import { ClassFilterValue, LoadStatus } from "#lib/constants/academic.ts";
+import { Permission } from "#lib/constants/permissions.ts";
 import { RecapChoice } from "#lib/utils/recap-period.ts";
 import { dailyCompositionPoints, dailyRatePoints, summaryKpis } from "#lib/utils/dashboard-summary.ts";
 import type { AcademicYear, SchoolClass } from "#lib/validation/academic.ts";
@@ -23,6 +24,7 @@ export class SchoolSummaryState {
   grade = $state<string>(ClassFilterValue.ALL);
   truncated = $state(false);
   #request = 0;
+  readonly #wide: boolean;
   readonly period = new RecapPeriodState(() => this.#fetch(), RecapChoice.WEEK);
   readonly yearOptions = $derived(this.years.map((year) => ({ value: year.id, label: year.name })));
 
@@ -43,9 +45,18 @@ export class SchoolSummaryState {
   readonly hasRecords = $derived(this.ratePoints.some((point) => point.rate !== null));
   readonly empty = $derived(this.data !== null && this.data.summary.student_count === 0);
 
+  constructor(permissions: readonly string[] = []) {
+    this.#wide = permissions.includes(Permission.ATTENDANCE_READ) || permissions.includes(Permission.ATTENDANCE_MANAGE);
+  }
+
   async load() {
     this.status = LoadStatus.LOADING;
-    const [years, classes] = await Promise.all([fetchAcademicYears(), fetchClasses()]);
+    const [years, classes, assignments, supported] = await Promise.all([
+      fetchAcademicYears(),
+      fetchClasses(),
+      this.#wide ? Promise.resolve(null) : fetchMyAssignments(),
+      this.#wide ? Promise.resolve(null) : fetchMySupportStudents(),
+    ]);
     if (years.status !== LoadStatus.OK) {
       this.status = years.status;
       return;
@@ -54,14 +65,22 @@ export class SchoolSummaryState {
       this.status = classes.status;
       return;
     }
-    this.years = years.data;
+    this.years = this.#wide ? years.data : years.data.filter((year) => year.is_active);
     this.year = years.data.find((year) => year.is_active) ?? null;
     if (!this.year) {
       this.status = LoadStatus.INVALID;
       return;
     }
     this.period.setYear(this.year);
-    this.classes = classes.data;
+    if (this.#wide) {
+      this.classes = classes.data;
+    } else {
+      const ownIds = new Set([
+        ...(assignments?.status === LoadStatus.OK ? assignments.data.map((assignment) => assignment.class.id) : []),
+        ...(supported?.status === LoadStatus.OK ? supported.data.flatMap((student) => (student.class ? [student.class.id] : [])) : []),
+      ]);
+      this.classes = classes.data.filter((klass) => ownIds.has(klass.id));
+    }
     await this.#fetch();
   }
 
@@ -104,6 +123,7 @@ export class SchoolSummaryState {
   }
 
   async setYear(yearId: string) {
+    if (!this.#wide) return;
     const year = this.years.find((item) => item.id === yearId);
     if (!year) return;
     this.year = year;

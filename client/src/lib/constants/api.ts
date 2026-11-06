@@ -7,11 +7,14 @@ export enum ApiPath {
   ACADEMIC_YEARS = "/api/academic-years",
   ATTENDANCE_OVERVIEW = "/api/attendance/overview",
   ATTENDANCE_AUDIT = "/api/attendance/audit",
+  ATTENDANCE_CORRECTIONS = "/api/attendance/corrections",
   SCHOOL_HOLIDAYS = "/api/school-holidays",
   OBSERVATION_DEFINITIONS = "/api/observation-definitions",
   OBSERVATION_ASSIGNMENTS = "/api/observation-assignments",
   OBSERVATION_AUDIT = "/api/observation-audit",
   OBSERVATION_SUMMARY = "/api/observation-summary",
+  IEP_STUDENTS = "/api/iep/students",
+  AUDIT_SUMMARY = "/api/audit-summary",
   SCHOOL_HOURS = "/api/school-hours",
 }
 
@@ -31,6 +34,7 @@ export const classStudentsPath = (classId: string): ClassStudentsPath =>
   `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/students`;
 
 export type ClassAttendancePath = `${ApiPath.CLASSES}/${string}/attendance${string}`;
+export type AttendanceCorrectionPath = `${ApiPath.ATTENDANCE_CORRECTIONS}${string}` | `${ApiPath.CLASSES}/${string}/attendance/corrections`;
 
 export const classAttendancePath = (classId: string, date?: string): ClassAttendancePath =>
   `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/attendance${date ? `?${new URLSearchParams({ [AttendanceQuery.DATE]: date })}` : ""}`;
@@ -58,6 +62,21 @@ export const classAttendanceHistoryPath = (classId: string, date: string, studen
 
 export const classAttendanceRecapPath = (classId: string, from: string, to: string): ClassAttendancePath =>
   `${attendanceBase(classId)}/recap?${new URLSearchParams({ [AttendanceQuery.FROM]: from, [AttendanceQuery.TO]: to })}`;
+
+export enum CorrectionQuery {
+  SCOPE = "scope",
+  VIEW = "view",
+  PAGE = "page",
+  SIZE = "size",
+}
+
+export const classAttendanceCorrectionPath = (classId: string): AttendanceCorrectionPath => `${attendanceBase(classId)}/corrections`;
+export const attendanceCorrectionsPath = (params: Partial<Record<CorrectionQuery, string>>): AttendanceCorrectionPath =>
+  `${ApiPath.ATTENDANCE_CORRECTIONS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
+export const attendanceCorrectionCountsPath = (): AttendanceCorrectionPath => `${ApiPath.ATTENDANCE_CORRECTIONS}/counts`;
+export const attendanceCorrectionsSeenPath = (): AttendanceCorrectionPath => `${ApiPath.ATTENDANCE_CORRECTIONS}/seen`;
+export const attendanceCorrectionActionPath = (id: string, action: "approve" | "reject" | "cancel"): AttendanceCorrectionPath =>
+  `${ApiPath.ATTENDANCE_CORRECTIONS}/${encodeURIComponent(id)}/${action}`;
 
 export type AttendanceOverviewPath = `${ApiPath.ATTENDANCE_OVERVIEW}?${string}`;
 
@@ -127,13 +146,31 @@ export enum ObservationAuditQuery {
 export const observationAuditPath = (params: Partial<Record<ObservationAuditQuery, string>>): ObservationPath =>
   `${ApiPath.OBSERVATION_AUDIT}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 
+export type IepPath = `${ApiPath.IEP_STUDENTS}/${string}` | `${ApiPath.IEP_STUDENTS}?${string}` | `/api/iep/goals/${string}`;
+
+export enum IepQuery {
+  PLAN_STATUS = "plan_status",
+  PAGE = "page",
+  SIZE = "size",
+}
+
+export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepPath =>
+  `${ApiPath.IEP_STUDENTS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
+export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STUDENTS}/${encodeURIComponent(studentId)}`;
+export const iepGoalsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/goals`;
+export const iepReadinessPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/readiness`;
+export const iepGoalVersionsPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/versions`;
+export const iepGoalReopenPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/reopen`;
+
 export type ApiUrl =
   | ApiPath
+  | IepPath
   | ClassesPath
   | ClassStudentsPath
   | ClassAttendancePath
   | AttendanceOverviewPath
   | AttendanceAuditPath
+  | AttendanceCorrectionPath
   | HolidayPath
   | SchoolHourPath
   | ObservationPath;

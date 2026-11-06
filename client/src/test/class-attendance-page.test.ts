@@ -1,8 +1,8 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, classAttendanceHistoryPath, classAttendancePath } from "#lib/constants/api.ts";
-import { ATTENDANCE_STATUS_LABEL, AttendanceStatus } from "#lib/constants/attendance.ts";
+import { ApiPath, classAttendanceCorrectionPath, classAttendanceHistoryPath, classAttendancePath } from "#lib/constants/api.ts";
+import { ATTENDANCE_STATUS_LABEL, AttendanceCorrectionStatus, AttendanceStatus } from "#lib/constants/attendance.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { AttendanceText, ButtonLabel, ClassText, PaginationText } from "#lib/constants/copy.ts";
 import { DEFAULT_PAGE_SIZE } from "#lib/constants/ui.ts";
@@ -34,7 +34,16 @@ const { default: AttendancePage } = await import("../routes/(app)/classes/[id]/a
 const TODAY = "2026-11-02";
 const DAY_PATH = classAttendancePath(CLASS_ID, SCHOOL_DAY);
 const SAVE_PATH = classAttendancePath(CLASS_ID);
+const CORRECTION_PATH = classAttendanceCorrectionPath(CLASS_ID);
 const YEARS = { [ApiPath.ACADEMIC_YEARS]: [ok([validAcademicYear()])] };
+const correctionResponse = (proposed: AttendanceStatus) => ({
+  id: "81a10000-0000-4000-8000-000000000001", status: AttendanceCorrectionStatus.PENDING,
+  created_at: "2026-11-04T01:00:00.000Z", decided_at: null, decision_note: null, attendance_date: SCHOOL_DAY,
+  class: { id: CLASS_ID, name: "Grade 1 Alpha" }, student: { id: ANA_ID, nis: "2400123", full_name: "Ana" },
+  previous: { status: AttendanceStatus.SICK, minutes_late: null, notes: "Flu" }, proposed: { status: proposed, minutes_late: null, notes: proposed === AttendanceStatus.PRESENT ? null : "Flu" },
+  reason: "Reason", requested_by: { email: "teacher@millennia21.id", full_name: "Teacher" }, decided_by: null,
+  can_cancel: true, can_decide: false, seen: true,
+});
 
 const openDay = (date = SCHOOL_DAY) => {
   pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/attendance?date=${date}`);
@@ -60,6 +69,9 @@ const openDetails = async (name: string) => {
 const saveCalls = (fetch: ReturnType<typeof vi.fn>) =>
   fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "PUT");
 const sentBody = (fetch: ReturnType<typeof vi.fn>) => JSON.parse(String((saveCalls(fetch)[0]![1] as RequestInit).body));
+const correctionCalls = (fetch: ReturnType<typeof vi.fn>) =>
+  fetch.mock.calls.filter(([input, init]) => String(input) === CORRECTION_PATH && (init as RequestInit | undefined)?.method === "POST");
+const correctionBody = (fetch: ReturnType<typeof vi.fn>) => JSON.parse(String((correctionCalls(fetch)[0]![1] as RequestInit).body));
 
 describe("attendance tab", () => {
   beforeEach(() => {
@@ -410,7 +422,7 @@ describe("attendance tab", () => {
       const fetch = mockApi({
         ...YEARS,
         [DAY_PATH]: [ok(submittedForManager()), ok(attendanceDay([recorded(AttendanceStatus.PRESENT, { can_edit: true, corrected: true })], { version: "1-6" }))],
-        [SAVE_PATH]: [ok({ date: SCHOOL_DAY, version: "1-6", saved_count: 1 })],
+        [CORRECTION_PATH]: [{ status: 201, body: { data: correctionResponse(AttendanceStatus.PRESENT) } }],
       });
       openDay();
       await userEvent.click(await screen.findByRole("button", { name: `${AttendanceText.ROW_ACTIONS}: Ana` }));
@@ -426,14 +438,15 @@ describe("attendance tab", () => {
       expect(within(dialog).getByText("13/300")).toBeInTheDocument();
       await userEvent.click(within(dialog).getByRole("button", { name: AttendanceText.SAVE_CORRECTION }));
 
-      await vi.waitFor(() => expect(saveCalls(fetch)).toHaveLength(1));
-      expect(sentBody(fetch)).toEqual({
+      await vi.waitFor(() => expect(correctionCalls(fetch)).toHaveLength(1));
+      expect(correctionBody(fetch)).toEqual({
         date: SCHOOL_DAY,
-        expected_version: "1-5",
         reason: "Parent called",
-        records: [{ student_id: ANA_ID, status: AttendanceStatus.PRESENT, notes: "Flu" }],
+        student_id: ANA_ID,
+        status: AttendanceStatus.PRESENT,
+        notes: "Flu",
       });
-      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(AttendanceText.CORRECTION_SAVED));
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(AttendanceText.CORRECTION_REQUESTED));
       await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: AttendanceText.CORRECT_TITLE })).toBeNull());
     });
 
@@ -474,7 +487,7 @@ describe("attendance tab", () => {
         ...YEARS,
         [DAY_PATH]: [ok(attendanceDay([recorded(AttendanceStatus.SICK, { notes: "Flu", corrected: true, can_edit: canEdit })], { version: "1-5" }))],
         [HISTORY_PATH]: [ok(entries)],
-        [SAVE_PATH]: [ok({ date: SCHOOL_DAY, version: "1-6", saved_count: 1 })],
+        [CORRECTION_PATH]: [{ status: 201, body: { data: correctionResponse(AttendanceStatus.PRESENT) } }],
       });
     const entries = (dialog: HTMLElement) => within(within(dialog).getByRole("list")).getAllByRole("listitem");
 
@@ -542,12 +555,13 @@ describe("attendance tab", () => {
       await userEvent.type(within(dialog).getByRole("textbox", { name: AttendanceText.REASON_LABEL }), "Entered by mistake");
       await userEvent.click(within(dialog).getByRole("button", { name: AttendanceText.SAVE_CORRECTION }));
 
-      await vi.waitFor(() => expect(saveCalls(fetch)).toHaveLength(1));
-      expect(sentBody(fetch)).toEqual({
+      await vi.waitFor(() => expect(correctionCalls(fetch)).toHaveLength(1));
+      expect(correctionBody(fetch)).toEqual({
         date: SCHOOL_DAY,
-        expected_version: "1-5",
         reason: "Entered by mistake",
-        records: [{ student_id: ANA_ID, status: AttendanceStatus.PRESENT, notes: null }],
+        student_id: ANA_ID,
+        status: AttendanceStatus.PRESENT,
+        notes: null,
       });
     });
 

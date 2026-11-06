@@ -11,7 +11,7 @@ import { SupportSyncService } from "../service/support-sync-service";
 import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, deleteTestClassData, syncTestYear } from "./class-fixtures";
 import { FakeCentral } from "./fake-hub";
-import { centralStudent, centralSupport, findTestSupports } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, centralSupport, findTestSupports } from "./student-fixtures";
 
 const sync = (dryRun = false) => SupportSyncService.syncSupports({ dryRun });
 
@@ -27,12 +27,14 @@ describe("SupportSyncService.syncSupports", () => {
     FakeCentral.classes([centralClass("a")]);
     await ClassSyncService.syncClasses();
     FakeCentral.students([centralStudent("ana"), centralStudent("budi")]);
+    FakeCentral.specialEducation([centralSpecialEducation("ana"), centralSpecialEducation("budi")]);
     await StudentSyncService.syncStudents();
   });
 
   afterEach(async () => {
     FakeCentral.resetSupports();
     FakeCentral.resetStudents();
+    FakeCentral.specialEducation([]);
     FakeCentral.resetClasses();
   });
 
@@ -92,6 +94,23 @@ describe("SupportSyncService.syncSupports", () => {
     FakeCentral.supports([centralSupport("ana"), centralSupport("ana")]);
 
     await expect(sync()).rejects.toBeInstanceOf(AcademicSyncValidationError);
+    expect(await findTestSupports()).toEqual([]);
+  });
+
+  it("rejects two active SE Teachers for one student and keeps existing data", async () => {
+    await syncWith([centralSupport("ana")]);
+    const before = await findTestSupports();
+    FakeCentral.supports([centralSupport("ana", "teacher-one"), centralSupport("ana", "teacher-two")]);
+
+    await expect(sync()).rejects.toThrow("more than one active SE Teacher");
+    expect(await findTestSupports()).toEqual(before);
+  });
+
+  it("rejects an assignment for a student outside the Special Education roster", async () => {
+    FakeCentral.specialEducation([centralSpecialEducation("ana")]);
+    await StudentSyncService.syncStudents();
+
+    await expect(syncWith([centralSupport("budi")])).rejects.toThrow("without Special Needs eligibility");
     expect(await findTestSupports()).toEqual([]);
   });
 

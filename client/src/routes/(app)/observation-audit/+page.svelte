@@ -15,7 +15,7 @@
 </script>
 
 <section class="page">
-  <PageHeader title={ObservationAuditText.TITLE} subtitle={ObservationAuditText.SUBTITLE} />
+  <PageHeader title={ObservationAuditText.TITLE} />
   <ObservationAuditFilters {audit} />
 
   {#if audit.status === LoadStatus.OK && audit.data}

@@ -53,6 +53,8 @@ export function handleCentral(request: Request, url: URL, world: DevWorld): Resp
       return page(world.assignments(), url);
     case StackPath.STUDENTS:
       return page(world.students(), url);
+    case StackPath.SPECIAL_EDUCATION:
+      return page(world.specialEducation(), url);
     case StackPath.SUPPORTS:
       return page(world.supports(), url);
     default:

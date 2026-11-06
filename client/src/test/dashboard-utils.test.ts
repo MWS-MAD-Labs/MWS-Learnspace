@@ -1,75 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { AttendanceStatus } from "#lib/constants/attendance.ts";
-import { ClassText, DashboardText, DutyHint } from "#lib/constants/copy.ts";
-import { TeacherRole } from "#lib/constants/academic.ts";
+import { Permission } from "#lib/constants/permissions.ts";
 import {
-  DashboardColumn,
   INCOMPLETE_CLASSES_SHOWN,
-  dashboardCell,
-  dashboardClasses,
-  noSchoolReason,
-  percentText,
-  summarizeDay,
   summarizeOverview,
+  showsAttendanceDashboard,
 } from "#lib/utils/dashboard.ts";
-import { CLASS_ID, OTHER_CLASS_ID, validAssignment, validSupportedStudent } from "./academic-fixtures.ts";
-import { attendanceDay, attendanceOverview, overviewClass, overviewTotals, record, recorded, zed } from "./attendance-fixtures.ts";
+import { attendanceOverview, overviewClass, overviewTotals } from "./attendance-fixtures.ts";
+import { validMe } from "./auth-fixtures.ts";
 
-describe("dashboardClasses", () => {
-  it("lists the classes the user teaches, with their duties", () => {
-    const classes = dashboardClasses([validAssignment({ role: TeacherRole.HOMEROOM, subject: null })], []);
-
-    expect(classes).toEqual([{ id: CLASS_ID, name: "Grade 1 Alpha", duties: ["Homeroom"], dutyItems: [{ label: "Homeroom", hint: DutyHint.HOMEROOM }] }]);
+describe("showsAttendanceDashboard", () => {
+  it("hides attendance from users without an attendance permission", () => {
+    expect(showsAttendanceDashboard(validMe({ permissions: [Permission.USE, Permission.OBSERVATION_MANAGE] }))).toBe(false);
+    expect(showsAttendanceDashboard(validMe({ permissions: [Permission.USE, Permission.AUDIT_READ] }))).toBe(false);
   });
 
-  it("adds the classes of supported students as a Special Education duty", () => {
-    const classes = dashboardClasses([], [validSupportedStudent({ class: { id: OTHER_CLASS_ID, name: "Grade 2 Beta" } })]);
-
-    expect(classes).toEqual([{ id: OTHER_CLASS_ID, name: "Grade 2 Beta", duties: [DashboardText.SUPPORT_DUTY], dutyItems: [{ label: DashboardText.SUPPORT_DUTY, hint: DutyHint.SUPPORT }] }]);
-  });
-
-  it("lists a class once, with every duty, when the user teaches and supports there", () => {
-    const classes = dashboardClasses(
-      [validAssignment()],
-      [validSupportedStudent(), validSupportedStudent({ id: "5d2c0000-0000-4000-8000-000000000010" })],
-    );
-
-    expect(classes).toHaveLength(1);
-    expect(classes[0]!.duties).toEqual(["Mathematics", DashboardText.SUPPORT_DUTY]);
-    expect(classes[0]!.dutyItems).toEqual([{ label: "Mathematics", hint: DutyHint.SUBJECT }, { label: DashboardText.SUPPORT_DUTY, hint: DutyHint.SUPPORT }]);
-  });
-
-  it("skips a supported student who has no class", () => {
-    expect(dashboardClasses([], [validSupportedStudent({ class: null })])).toEqual([]);
-  });
-
-  it("sorts classes by name the way a person reads numbers", () => {
-    const named = (id: string, name: string) => validAssignment({ class: { ...validAssignment().class, id, name } });
-    const classes = dashboardClasses([named(OTHER_CLASS_ID, "Class 10"), named(CLASS_ID, "Class 2")], []);
-
-    expect(classes.map((klass) => klass.name)).toEqual(["Class 2", "Class 10"]);
-  });
-});
-
-describe("summarizeDay", () => {
-  it("counts the students seen, the locked ones, and what the user can still fill in", () => {
-    const summary = summarizeDay(attendanceDay([record(), zed({ can_edit: false }), recorded(AttendanceStatus.PRESENT, { student: { ...zed().student, id: "5d2c0000-0000-4000-8000-000000000003" } })]));
-
-    expect(summary).toEqual({ students: 3, submitted: 1, remaining: 1, canRecord: true });
-  });
-
-  it("cannot record when everything the user may fill in is submitted, even for a manager who may correct", () => {
-    const summary = summarizeDay(attendanceDay([recorded(AttendanceStatus.PRESENT, { can_edit: true })]));
-
-    expect(summary).toEqual({ students: 1, submitted: 1, remaining: 0, canRecord: false });
-  });
-
-  it("cannot record a class that is view only", () => {
-    expect(summarizeDay(attendanceDay([record({ can_edit: false })])).canRecord).toBe(false);
-  });
-
-  it("is empty for a class without students", () => {
-    expect(summarizeDay(attendanceDay([]))).toEqual({ students: 0, submitted: 0, remaining: 0, canRecord: false });
+  it("shows attendance to users with any attendance permission", () => {
+    expect(showsAttendanceDashboard(validMe({ permissions: [Permission.USE, Permission.ATTENDANCE_READ] }))).toBe(true);
+    expect(showsAttendanceDashboard(validMe({ permissions: [Permission.USE, Permission.ATTENDANCE_APPROVE] }))).toBe(true);
   });
 });
 
@@ -120,42 +67,5 @@ describe("summarizeOverview", () => {
 
   it("has no coverage when nothing was expected", () => {
     expect(summarizeOverview(attendanceOverview([row("A", 0, 0)])).coverage).toBeNull();
-  });
-});
-
-describe("dashboardCell", () => {
-  const klass = { id: CLASS_ID, name: "Grade 1 Alpha", duties: ["Homeroom", "Mathematics"], dutyItems: [], summary: { students: 4, submitted: 3, remaining: 1, canRecord: true } };
-
-  it.each([
-    [DashboardColumn.CLASS, "Grade 1 Alpha"],
-    [DashboardColumn.STUDENTS, "4"],
-    [DashboardColumn.SUBMITTED, "3"],
-    [DashboardColumn.REMAINING, "1"],
-  ])("shows one value for %s", (key, expected) => {
-    expect(dashboardCell(klass, key)).toBe(expected);
-  });
-
-  it("shows a dash for counts when the day did not load", () => {
-    expect(dashboardCell({ ...klass, summary: null }, DashboardColumn.STUDENTS)).toBe(ClassText.EMPTY_VALUE);
-  });
-});
-
-describe("noSchoolReason", () => {
-  const holiday = (date: string) => (date === "2026-11-03" ? "Idul Fitri" : null);
-
-  it("names a holiday", () => {
-    expect(noSchoolReason("2026-11-03", holiday)).toBe(`${DashboardText.NO_SCHOOL_HOLIDAY} Idul Fitri.`);
-  });
-
-  it("says the weekend, and nothing for a school day", () => {
-    expect(noSchoolReason("2026-11-01", holiday)).toBe(DashboardText.NO_SCHOOL_WEEKEND);
-    expect(noSchoolReason("2026-11-02", holiday)).toBeNull();
-  });
-});
-
-describe("percentText", () => {
-  it("writes a percentage, or a dash for none", () => {
-    expect(percentText(66.7)).toBe("66.7%");
-    expect(percentText(null)).toBe(ClassText.EMPTY_VALUE);
   });
 });

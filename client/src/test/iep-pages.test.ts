@@ -1,0 +1,419 @@
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepFormText, IepOutstandingLabel, IepPlanStatusLabel, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { Route } from "#lib/constants/routes.ts";
+import { toast } from "#lib/stores/toast.svelte.ts";
+import { mockApi, ok } from "./academic-fixtures.ts";
+import { validMe } from "./auth-fixtures.ts";
+import { GOAL_ID, IEP_STUDENT_ID, OTHER_TEACHER, TEACHER, iepDesign, iepGoal, iepList, iepStudent, iepVersion } from "./iep-fixtures.ts";
+
+const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
+vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
+vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
+
+const { default: ListPage } = await import("../routes/(app)/iep/+page.svelte");
+const { default: DesignPage } = await import("../routes/(app)/iep/students/[id]/+page.svelte");
+const { session } = await import("#lib/stores/session.svelte.ts");
+
+const READER = [Permission.USE, Permission.IEP_READ];
+const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
+const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
+const LIST = iepStudentsPath({ page: "1", size: "10" });
+const DESIGN = iepStudentPath(IEP_STUDENT_ID);
+
+const as = (permissions: string[]) => {
+  session.user = validMe({ permissions });
+};
+const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
+const sent = (fetch: ReturnType<typeof vi.fn>, method: string) => JSON.parse(String((calls(fetch, method)[0]![1] as RequestInit).body));
+const type = (dialog: HTMLElement, label: string, value: string) => fireEvent.input(within(dialog).getByLabelText(label), { target: { value } });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-05T03:00:00Z"));
+});
+
+afterEach(() => {
+  session.user = null;
+  toast.clear();
+  goto.mockClear();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("/iep", () => {
+  const bodyRows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+  const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
+
+  it("lists the students with one value in each cell, and the student links to the plan", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent()]))] });
+    as(READER);
+    render(ListPage);
+
+    const table = await screen.findByRole("table", { name: IepText.CAPTION });
+
+    expect(cells(bodyRows()[0]!).slice(0, 7)).toEqual(["Alya Putri", "Grade 1 Alpha", `2 ${IepText.NEED_MANY}`, "Sari Se", IepPlanStatusLabel.DRAFT, "1", "Sari Se"]);
+    expect(within(table).getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}`);
+  });
+
+  it("opens multiple need types and shows an unassigned SE Teacher", async () => {
+    mockApi({ [LIST]: [ok(iepList([
+      iepStudent(),
+      iepStudent({
+        student: { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" },
+        need_types: [SpecialNeedType.COMMUNICATION],
+        support_teacher: null,
+      }),
+    ]))] });
+    as(READER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    await userEvent.click(screen.getByRole("button", { name: `2 ${IepText.NEED_MANY}` }));
+    expect(within(screen.getByRole("dialog", { name: `${IepText.NEED_TYPES_LIST}: Alya Putri` })).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Learning", "Sensory"]);
+    expect(cells(bodyRows()[1]!)[3]).toBe(IepText.NOT_ASSIGNED);
+  });
+
+  it("shows a count that opens the open items, each with what it asks for, when there are several", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent({ outstanding_actions: [IepOutstanding.GOAL_WITHOUT_OWNER, IepOutstanding.NOT_READY] })]))] });
+    as(READER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    await userEvent.click(screen.getByRole("button", { name: `2 ${IepText.OPEN_MANY}` }));
+
+    const list = screen.getByRole("dialog", { name: `${IepText.OPEN_LIST}: Alya Putri` });
+    expect(within(list).getAllByRole("listitem").map((item) => item.firstElementChild?.textContent)).toEqual([IepOutstandingLabel.GOAL_WITHOUT_OWNER, IepOutstandingLabel.NOT_READY]);
+  });
+
+  it("names a single open item and a single teacher in the singular, and a dash when there are none", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent(), iepStudent({ student: { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi", }, outstanding_actions: [], owners: [] })]))] });
+    as(READER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    expect(screen.getByRole("button", { name: `1 ${IepText.OPEN_ONE}` })).toBeInTheDocument();
+    expect(cells(bodyRows()[1]!).slice(6, 8)).toEqual(["-", "-"]);
+  });
+
+  it("opens the responsible teachers when there are several", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent({ owners: ["Budi Se", "Sari Se"] })]))] });
+    as(READER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    await userEvent.click(screen.getByRole("button", { name: `2 ${IepText.OWNERS_MANY}` }));
+
+    expect(within(screen.getByRole("dialog")).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Budi Se", "Sari Se"]);
+  });
+
+  it("asks for a state of the plan when it is filtered", async () => {
+    const fetch = mockApi({ [LIST]: [ok(iepList([iepStudent()]))], [iepStudentsPath({ plan_status: "READY", page: "1", size: "10" })]: [ok(iepList([]))] });
+    as(READER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(IepText.STATUS_LABEL) }));
+    await userEvent.click(screen.getByRole("option", { name: IepPlanStatusLabel.READY }));
+
+    expect(await screen.findByText(IepText.EMPTY)).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([input]) => String(input).includes("plan_status=READY"))).toBe(true);
+  });
+
+  it("says so when there is nobody, and tries again after a failure", async () => {
+    mockApi({ [LIST]: [{ status: 500, body: {} }, ok(iepList([]))] });
+    as(READER);
+    render(ListPage);
+
+    await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
+
+    expect(await screen.findByText(IepText.EMPTY)).toBeInTheDocument();
+  });
+
+  it("sends someone with no part in the IEP home, and asks the server for nothing", async () => {
+    const fetch = mockApi({});
+    as([Permission.USE]);
+    render(ListPage);
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: IepText.TITLE })).toBeNull();
+  });
+});
+
+describe("/iep/students/[id]", () => {
+  const open = async (design = iepDesign(), permissions: string[] = WRITER) => {
+    const fetch = mockApi({ [DESIGN]: [ok(design)] });
+    as(permissions);
+    render(DesignPage);
+    await screen.findByRole("heading", { name: design.student.full_name });
+    return fetch;
+  };
+
+  it("shows the goals with their texts, dates, version and who is responsible", async () => {
+    await open();
+
+    const goal = screen.getByRole("article");
+    expect(within(goal).getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
+    expect(within(goal).getByText("Picture cards at the door")).toBeInTheDocument();
+    expect(within(goal).getByText(IepGoalStatus.ACTIVE.charAt(0) + IepGoalStatus.ACTIVE.slice(1).toLowerCase())).toBeInTheDocument();
+    expect(within(goal).getByText(`${IepText.VERSION} 1`)).toBeInTheDocument();
+    expect(within(goal).getByText(TEACHER.name)).toBeInTheDocument();
+    expect(within(goal).getByText(new RegExp(IepText.OPEN_ENDED))).toBeInTheDocument();
+    expect(screen.getByText("Grade 1 Alpha")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: IepText.LEARNING_CONTEXT })).toBeInTheDocument();
+    expect(screen.getByText("Uses visual prompts and short instructions.")).toBeInTheDocument();
+    expect(screen.getByText("Additional processing time.")).toBeInTheDocument();
+  });
+
+  it("shows a reader no button at all", async () => {
+    await open(iepDesign({ can_write: false, can_manage: false }), READER);
+
+    for (const name of [IepText.ADD_GOAL, IepText.NEW_VERSION, IepText.MARK_READY, IepText.REOPEN]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("explains that an SE Teacher must be assigned before writing", async () => {
+    await open(iepDesign({ supports: [], can_write: false, can_manage: false }), MANAGER);
+
+    expect(screen.getByText(IepText.ASSIGNMENT_REQUIRED)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepText.ADD_GOAL })).toBeNull();
+  });
+
+  it("shows a teacher who writes Add Goal and New Version, but not the manager's buttons", async () => {
+    await open();
+
+    expect(screen.getByRole("button", { name: IepText.ADD_GOAL })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: IepText.NEW_VERSION })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepText.MARK_READY })).toBeNull();
+  });
+
+  it("says there is no plan yet, and offers the first goal to someone who may write", async () => {
+    await open(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }));
+
+    expect(screen.getByText(IepText.NO_PLAN)).toBeInTheDocument();
+    expect(screen.getByText(IepText.NO_PLAN_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepText.MARK_READY })).toBeNull();
+  });
+
+  describe("adding a goal", () => {
+    const openForm = async (design = iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 })) => {
+      const fetch = await open(design);
+      await userEvent.click(screen.getByRole("button", { name: IepText.ADD_GOAL }));
+      return { fetch, dialog: screen.getByRole("dialog", { name: IepFormText.ADD_TITLE }) };
+    };
+
+    it("starts at today, with the teachers of the student to choose from, and Save off until it is complete", async () => {
+      const { dialog } = await openForm();
+
+      expect(within(dialog).getByLabelText(IepFormText.FROM_LABEL)).toHaveValue("2026-11-05");
+      expect(within(dialog).getByRole("checkbox", { name: TEACHER.name })).toBeInTheDocument();
+      expect(within(dialog).getByRole("checkbox", { name: OTHER_TEACHER.name })).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: IepFormText.SAVE })).toBeDisabled();
+    });
+
+    it("sends the goal as typed, with the chosen teachers, and shows the plan that comes back", async () => {
+      const { fetch, dialog } = await openForm();
+      const fetched = mockApi({ [DESIGN]: [ok(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }))], [iepGoalsPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }] });
+      void fetch;
+      void fetched;
+      await type(dialog, IepFormText.GOAL_LABEL, " Greets a classmate by name ");
+      await type(dialog, IepFormText.STRATEGY_LABEL, "Picture cards");
+      await type(dialog, IepFormText.CRITERIA_LABEL, "Three a day");
+      await userEvent.click(within(dialog).getByRole("checkbox", { name: TEACHER.name }));
+      await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE }));
+
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.GOAL_ADDED));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("limits and counts the three texts", async () => {
+      const { dialog } = await openForm();
+
+      for (const label of [IepFormText.GOAL_LABEL, IepFormText.STRATEGY_LABEL, IepFormText.CRITERIA_LABEL]) {
+        expect(within(dialog).getByLabelText(label)).toHaveAttribute("maxlength", String(LIMITS.IEP_TEXT_MAX));
+      }
+      expect(within(dialog).getAllByText(`0/${LIMITS.IEP_TEXT_MAX}`)).toHaveLength(3);
+    });
+
+    it("says what is wrong once a field has been touched, and an end before the start", async () => {
+      const { dialog } = await openForm();
+
+      await type(dialog, IepFormText.GOAL_LABEL, "x");
+      await type(dialog, IepFormText.GOAL_LABEL, "");
+      await userEvent.click(within(dialog).getByRole("button", { name: ButtonLabel.CANCEL }));
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.ADD_GOAL }));
+      const again = screen.getByRole("dialog", { name: IepFormText.ADD_TITLE });
+      await type(again, IepFormText.TO_LABEL, "2026-11-01");
+      expect(await within(again).findByText(IepFormText.DATE_ORDER)).toBeInTheDocument();
+    });
+
+    it("shows what the server refused and keeps the dialog", async () => {
+      const { dialog } = await openForm();
+      mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(IEP_STUDENT_ID)]: [{ status: 400, body: { errors: "A responsible teacher must be a support teacher of this student" } }] });
+      await type(dialog, IepFormText.GOAL_LABEL, "G");
+      await type(dialog, IepFormText.STRATEGY_LABEL, "S");
+      await type(dialog, IepFormText.CRITERIA_LABEL, "C");
+      await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE }));
+
+      expect(await within(dialog).findByText("A responsible teacher must be a support teacher of this student")).toBeInTheDocument();
+    });
+  });
+
+  describe("a new version", () => {
+    it("opens with the goal as it stands, and sends the version it was read at", async () => {
+      await open(iepDesign({ goals: [iepGoal({ lifecycle_version: 3 })] }));
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalVersionsPath(GOAL_ID)]: [ok(iepDesign({ version: 2 }))] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.NEW_VERSION }));
+      const dialog = screen.getByRole("dialog", { name: IepFormText.VERSION_TITLE });
+      expect(within(dialog).getByLabelText(IepFormText.GOAL_LABEL)).toHaveValue("Greets a classmate by name");
+      expect(within(dialog).getByRole("checkbox", { name: TEACHER.name })).toBeChecked();
+      await type(dialog, IepFormText.GOAL_LABEL, "Greets two classmates");
+      await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE_VERSION }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(sent(fetch, "POST")).toMatchObject({ goal_text: "Greets two classmates", expected_lifecycle_version: 3, owner_person_ids: [TEACHER.person_id] });
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.GOAL_REVISED));
+    });
+
+    it("reloads the plan and says so when someone changed it first", async () => {
+      await open();
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ version: 5 }))], [iepGoalVersionsPath(GOAL_ID)]: [{ status: 409, body: { errors: "The IEP was changed by someone else. Reload and try again." } }] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.NEW_VERSION }));
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: IepFormText.SAVE_VERSION }));
+
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.STALE));
+      expect(fetch.mock.calls.some(([input]) => String(input).endsWith(DESIGN))).toBe(true);
+    });
+
+    it("offers no new version for a goal that was achieved", async () => {
+      await open(iepDesign({ goals: [iepGoal({ status: IepGoalStatus.ACHIEVED })] }));
+
+      expect(screen.queryByRole("button", { name: IepText.NEW_VERSION })).toBeNull();
+    });
+  });
+
+  describe("version history", () => {
+    it("lists every version, the newest first, only when there is more than one", async () => {
+      await open(iepDesign({ goals: [iepGoal({ lifecycle_version: 2, current: iepVersion({ version: 2, goal_text: "Second" }), history: [iepVersion({ id: "7b3f0000-0000-4000-8000-000000000002", goal_text: "First" })] })] }));
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.HISTORY }));
+
+      const dialog = screen.getByRole("dialog", { name: IepFormText.HISTORY_TITLE });
+      expect(within(dialog).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([`${IepText.VERSION} 2`, `${IepText.VERSION} 1`]);
+      expect(within(dialog).getByText("First")).toBeInTheDocument();
+    });
+
+    it("has no history button for a goal with one version", async () => {
+      await open();
+
+      expect(screen.queryByRole("button", { name: IepText.HISTORY })).toBeNull();
+    });
+  });
+
+  describe("reopening a goal", () => {
+    const achieved = () => iepDesign({ can_manage: true, goals: [iepGoal({ status: IepGoalStatus.ACHIEVED, lifecycle_version: 2 })] });
+
+    it("is for managers, on an achieved goal, and needs a reason and a confirmation", async () => {
+      await open(achieved(), MANAGER);
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalReopenPath(GOAL_ID)]: [ok(iepDesign({ version: 3 }))] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.REOPEN }));
+      const dialog = screen.getByRole("dialog", { name: IepFormText.REOPEN_TITLE });
+      await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.REOPEN_CONFIRM }));
+      expect(await within(dialog).findByText(IepFormText.REASON_REQUIRED)).toBeInTheDocument();
+      expect(within(dialog).getByText(IepFormText.CONFIRM_REQUIRED)).toBeInTheDocument();
+      expect(calls(fetch, "POST")).toHaveLength(0);
+
+      await type(dialog, IepFormText.REASON_LABEL, "Needs more practice");
+      await userEvent.click(within(dialog).getByRole("checkbox", { name: IepFormText.CONFIRM_LABEL }));
+      await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.REOPEN_CONFIRM }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(sent(fetch, "POST")).toEqual({ expected_lifecycle_version: 2, reason: "Needs more practice", confirmed: true });
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.GOAL_REOPENED));
+    });
+
+    it("is not offered to a teacher, or for an active goal", async () => {
+      await open(iepDesign({ goals: [iepGoal({ status: IepGoalStatus.ACHIEVED })], can_manage: false }), WRITER);
+      expect(screen.queryByRole("button", { name: IepText.REOPEN })).toBeNull();
+    });
+
+    it("limits the reason", async () => {
+      await open(achieved(), MANAGER);
+      await userEvent.click(screen.getByRole("button", { name: IepText.REOPEN }));
+
+      expect(within(screen.getByRole("dialog")).getByLabelText(IepFormText.REASON_LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_REASON_MAX));
+    });
+  });
+
+  describe("readiness", () => {
+    it("marks a draft ready with the version it was read at, and says so", async () => {
+      await open(iepDesign({ can_manage: true, version: 4 }), MANAGER);
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(IEP_STUDENT_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 5, can_manage: true }))] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
+
+      await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+      expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, readiness: "READY" });
+      expect(await screen.findByRole("button", { name: IepText.BACK_TO_DRAFT })).toBeInTheDocument();
+      expect(toast.items.map((item) => item.message)).toContain(IepText.READY_MARKED);
+    });
+
+    it("shows the reason as a message when the plan is not ready yet, and keeps the plan as it was", async () => {
+      await open(iepDesign({ can_manage: true }), MANAGER);
+      mockApi({ [DESIGN]: [ok(iepDesign({ can_manage: true }))], [iepReadinessPath(IEP_STUDENT_ID)]: [{ status: 409, body: { errors: "An IEP is ready only with an active goal that has a responsible teacher" } }] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
+
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("An IEP is ready only with an active goal that has a responsible teacher"));
+      expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeInTheDocument();
+    });
+
+    it("offers a way back to a draft for a ready plan, and nothing for a plan with no goals", async () => {
+      await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY }), MANAGER);
+      expect(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT })).toBeInTheDocument();
+    });
+
+    it("offers readiness to a manager only", async () => {
+      await open(iepDesign({ can_manage: false }), WRITER);
+      expect(screen.queryByRole("button", { name: IepText.MARK_READY })).toBeNull();
+    });
+  });
+
+  it("sends someone with no part in the IEP home", async () => {
+    const fetch = mockApi({});
+    as([Permission.USE]);
+    render(DesignPage);
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("tries again after a failure, and says so when the student cannot be opened", async () => {
+    mockApi({ [DESIGN]: [{ status: 500, body: {} }, ok(iepDesign())] });
+    as(WRITER);
+    render(DesignPage);
+
+    await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
+
+    expect(await screen.findByRole("heading", { name: "Alya Putri" })).toBeInTheDocument();
+  });
+
+  it("says the plan cannot be opened for a student out of reach", async () => {
+    mockApi({ [DESIGN]: [{ status: 403, body: { errors: "x" } }] });
+    as(READER);
+    render(DesignPage);
+
+    expect(await screen.findByText(IepText.FAILED_TITLE)).toBeInTheDocument();
+    expect(ToastMessage.FAILED).toBeDefined();
+  });
+});

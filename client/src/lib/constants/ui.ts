@@ -54,6 +54,7 @@ export enum EmptyStateVariant {
   DEFAULT = "default",
   FILTER = "filter",
   SUCCESS = "success",
+  SCHEDULE = "schedule",
 }
 
 export enum BadgeTone {

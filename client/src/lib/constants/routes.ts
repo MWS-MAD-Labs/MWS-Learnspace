@@ -3,15 +3,19 @@ export enum Route {
   AUTH_SSO = "/auth/sso",
   CLASSES = "/classes",
   AUDIT = "/audit",
+  ATTENDANCE_REQUESTS = "/attendance-requests",
+  ATTENDANCE_REQUESTS_REVIEW = "/attendance-requests/review",
   HOLIDAYS = "/holidays",
   OBSERVATIONS = "/observations",
   OBSERVATION_INSTRUMENTS = "/observations/instruments",
   OBSERVATION_AUDIT = "/observation-audit",
+  IEP = "/iep",
   SCHOOL_HOURS = "/school-hours",
 }
 
 export const observationRoute = (assignmentId: string) => `${Route.OBSERVATIONS}/${encodeURIComponent(assignmentId)}`;
 
+export const iepStudentRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}`;
 export const studentObservationsRoute = (studentId: string) => `${Route.OBSERVATIONS}/students/${encodeURIComponent(studentId)}`;
 
 export const classRoute = (classId: string) => `${Route.CLASSES}/${encodeURIComponent(classId)}`;

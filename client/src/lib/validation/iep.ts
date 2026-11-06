@@ -1,0 +1,83 @@
+import { z } from "zod";
+import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+
+// Shapes from docs/server/api-iep.md.
+const person = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX), email: z.string().max(LIMITS.EMAIL_MAX) });
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const text = z.string().min(1).max(LIMITS.IEP_TEXT_MAX);
+
+export const iepVersionSchema = z.object({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  goal_text: text,
+  strategy_support: text,
+  success_criteria: text,
+  effective_from: date,
+  effective_to: date.nullable(),
+  owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),
+  created_at: z.string(),
+  created_by: z.string().max(LIMITS.EMAIL_MAX),
+});
+
+export const iepGoalSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(IepGoalStatus),
+  lifecycle_version: z.number().int().positive(),
+  achieved_at: z.string().nullable(),
+  current: iepVersionSchema,
+  history: z.array(iepVersionSchema),
+});
+
+export const iepDesignSchema = z.object({
+  student: z.object({
+    id: z.uuid(),
+    nis: z.string().max(LIMITS.NIS_MAX).nullable(),
+    full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX),
+    special_need_types: z.array(z.enum(SpecialNeedType)),
+    learning_support_summary: z.string().max(LIMITS.LEARNING_SUPPORT_SUMMARY_MAX).nullable(),
+    classroom_accommodations: z.string().max(LIMITS.CLASSROOM_ACCOMMODATIONS_MAX).nullable(),
+    class: z.object({ id: z.uuid(), name: z.string().min(1).max(LIMITS.CLASS_NAME_MAX) }).nullable(),
+  }),
+  plan_status: z.enum(IepPlanStatus),
+  version: z.number().int().min(0),
+  goals: z.array(iepGoalSchema),
+  supports: z.array(person),
+  can_write: z.boolean(),
+  can_manage: z.boolean(),
+});
+
+export const iepStudentSchema = z.object({
+  student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  class: z.object({ id: z.uuid(), name: z.string().min(1).max(LIMITS.CLASS_NAME_MAX) }).nullable(),
+  plan_status: z.enum(IepPlanStatus),
+  active_goal_count: z.number().int().min(0),
+  outstanding_actions: z.array(z.enum(IepOutstanding)),
+  owners: z.array(z.string().max(LIMITS.MEMBER_NAME_MAX)),
+  need_types: z.array(z.enum(SpecialNeedType)),
+  support_teacher: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable(),
+  updated_at: z.string().nullable(),
+});
+
+export const iepListSchema = z.object({
+  items: z.array(iepStudentSchema).max(LIMITS.IEP_PAGE_SIZE_MAX),
+  paging: z.object({ page: z.number().int().min(1), size: z.number().int().min(1).max(LIMITS.IEP_PAGE_SIZE_MAX), total: z.number().int().min(0), total_pages: z.number().int().min(1) }),
+});
+
+export const iepDesignResponseSchema = z.object({ data: iepDesignSchema });
+export const iepListResponseSchema = z.object({ data: iepListSchema });
+
+export type IepVersion = z.infer<typeof iepVersionSchema>;
+export type IepGoal = z.infer<typeof iepGoalSchema>;
+export type IepDesign = z.infer<typeof iepDesignSchema>;
+export type IepStudent = z.infer<typeof iepStudentSchema>;
+export type IepList = z.infer<typeof iepListSchema>;
+
+export type IepGoalBody = {
+  goal_text: string;
+  strategy_support: string;
+  success_criteria: string;
+  effective_from: string;
+  effective_to: string | null;
+  owner_person_ids: string[];
+};

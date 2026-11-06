@@ -9,11 +9,11 @@ import type { StudentSyncResult, StudentSyncSummary } from "../model/academic-sy
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { todayIn } from "../utils/date";
 import { unique } from "../validation/central-academic-validation";
-import { centralStudentSchema, type CentralStudent } from "../validation/central-student-validation";
+import { centralSpecialEducationSchema, centralStudentSchema, type CentralStudent } from "../validation/central-student-validation";
 import { AcademicSyncValidationError, fetchAllPages } from "./central-sync-fetch";
 import { STUDENT_ROSTER_PREFIX } from "./student-service";
 import { StudentPeriodService } from "./student-period-service";
-import { hasStudentChanges, planStudentSync, toStudentRow, type StudentRow } from "./student-sync-plan";
+import { hasStudentChanges, planStudentSync, toStudentRow, type SpecialEducationMap, type StudentRow } from "./student-sync-plan";
 
 // Central id to Learnspace id for the classes and grades the students point at.
 async function resolveIds(students: CentralStudent[]) {
@@ -50,6 +50,21 @@ async function writeStudents(rows: StudentRow[], syncedAt: Date) {
   );
 }
 
+// A Central that cannot answer leaves the stored flags as they are, instead of clearing them.
+async function fetchSpecialEducation(): Promise<SpecialEducationMap | undefined> {
+  try {
+    const items = await fetchAllPages(CentralPath.SPECIAL_EDUCATION_STUDENTS, centralSpecialEducationSchema);
+    return new Map(items.map((item) => [item.id, {
+      needTypes: item.need_types,
+      learningSupportSummary: item.learning_support_summary,
+      classroomAccommodations: item.accommodations,
+    }]));
+  } catch (error) {
+    logger.warn("Special Education roster not read, flags kept as they were", { error: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
 async function run(dryRun: boolean): Promise<StudentSyncSummary> {
   const students = await fetchAllPages(CentralPath.STUDENTS, centralStudentSchema);
   // A repeat means a row moved between pages and another may be missing.
@@ -58,7 +73,8 @@ async function run(dryRun: boolean): Promise<StudentSyncSummary> {
   }
 
   const { classIds, gradeIds } = await resolveIds(students);
-  const rows = students.map((student) => toStudentRow(student, classIds, gradeIds));
+  const specialEducation = await fetchSpecialEducation();
+  const rows = students.map((student) => toStudentRow(student, classIds, gradeIds, specialEducation));
   const centralIds = rows.map((row) => row.central_id);
   const [existing, activeElsewhere] = await Promise.all([
     prismaClient.student.findMany({ where: { central_id: { in: centralIds } } }),

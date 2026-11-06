@@ -179,3 +179,18 @@ export const observationSummarySchema = z.object({
 
 export const observationSummaryResponseSchema = z.object({ data: observationSummarySchema });
 export type ObservationSummary = z.infer<typeof observationSummarySchema>;
+
+const auditWeekStart = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const auditSummarySchema = z.object({
+  attendance: z.array(z.object({ week_start: auditWeekStart, submitted: countOf(), corrected: countOf() })).max(LIMITS.OBSERVATION_TREND_WEEKS),
+  observations: z.array(z.object({
+    week_start: auditWeekStart,
+    assigned: countOf(),
+    draft_saved: countOf(),
+    completed: countOf(),
+    cancelled: countOf(),
+    viewed: countOf(),
+  })).max(LIMITS.OBSERVATION_TREND_WEEKS),
+});
+export const auditSummaryResponseSchema = z.object({ data: auditSummarySchema });
+export type AuditSummary = z.infer<typeof auditSummarySchema>;

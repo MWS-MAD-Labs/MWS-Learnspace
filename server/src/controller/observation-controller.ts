@@ -3,6 +3,7 @@ import { FedcObservationService } from "../service/fedc-observation-service";
 import { ObservationAuditService } from "../service/observation-audit-service";
 import { ObservationAssignmentService } from "../service/observation-assignment-service";
 import { ObservationSummaryService } from "../service/observation-summary-service";
+import { AuditSummaryService } from "../service/audit-summary-service";
 import { ObservationDefinitionService } from "../service/observation-definition-service";
 import type { AuthVariables } from "../type/hono-context";
 import { ObservationValidation } from "../validation/observation-validation";
@@ -16,6 +17,10 @@ export class ObservationController {
   static async summary(c: Ctx) {
     Validation.validate(ObservationValidation.SUMMARY_QUERY, c.req.query());
     return c.json({ data: await ObservationSummaryService.summary(c.get("principal")) });
+  }
+
+  static async auditSummary(c: Ctx) {
+    return c.json({ data: await AuditSummaryService.summary(c.get("principal")) });
   }
 
   static async listDefinitions(c: Ctx) {

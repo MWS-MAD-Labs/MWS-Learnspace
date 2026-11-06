@@ -7,6 +7,7 @@ export enum IepPlanStatus {
 
 // What is still to do for a student, shown in the list.
 export enum IepOutstanding {
+  NO_SUPPORT_TEACHER = "NO_SUPPORT_TEACHER",
   NO_PLAN = "NO_PLAN",
   NO_ACTIVE_GOAL = "NO_ACTIVE_GOAL",
   GOAL_WITHOUT_OWNER = "GOAL_WITHOUT_OWNER",
@@ -24,7 +25,7 @@ export enum IepErrorMessage {
   REASON_REQUIRED = "A reason is required to reopen a goal",
   STUDENT_NOT_FOUND = "Student not found",
   GOAL_NOT_FOUND = "Goal not found",
-  NO_SUPPORT_TEACHER = "Only a student with a support teacher has an IEP",
+  NO_SUPPORT_TEACHER = "Assign an SE Teacher in Central before writing this IEP",
   OWNER_NOT_SUPPORTING = "A responsible teacher must be a support teacher of this student",
   GOAL_NOT_ACTIVE = "Only an active goal can get a new version",
   GOAL_NOT_ACHIEVED = "Only an achieved goal can be reopened",

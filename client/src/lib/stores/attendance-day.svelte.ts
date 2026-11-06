@@ -1,6 +1,6 @@
 import { goto } from "$app/navigation";
 import { fetchAcademicYears } from "#lib/api/academic-api.ts";
-import { fetchAttendanceDay, fetchAttendanceHistory, saveAttendance } from "#lib/api/attendance-api.ts";
+import { fetchAttendanceDay, fetchAttendanceHistory, requestAttendanceCorrection, saveAttendance } from "#lib/api/attendance-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { AttendanceQuery } from "#lib/constants/api.ts";
 import { AttendanceStatus, SCHOOL_TIME_ZONE, STATUSES_NEEDING_NOTES } from "#lib/constants/attendance.ts";
@@ -323,10 +323,27 @@ export class AttendanceDayState {
   async saveCorrection() {
     const { correction } = this;
     if (!correction || !correction.row.status || !this.canSaveCorrection || this.saving) return;
+    this.saving = true;
     const record = toSaveRecord(correction.record.student.id, { ...correction.row, status: correction.row.status });
-    if ((await this.#persist([record], correction.reason.trim())) === LoadStatus.OK) {
-      toast.success(AttendanceText.CORRECTION_SAVED);
-      this.correction = null;
+    const result = await requestAttendanceCorrection(this.classId, { date: this.date, ...record, reason: correction.reason.trim() });
+    this.saving = false;
+    switch (result.status) {
+      case LoadStatus.OK:
+        await this.load(this.date);
+        toast.success(AttendanceText.CORRECTION_REQUESTED);
+        this.correction = null;
+        return;
+      case LoadStatus.INVALID:
+      case LoadStatus.CONFLICT:
+        toast.error(result.message);
+        return;
+      case LoadStatus.FORBIDDEN:
+        await this.load(this.date);
+        return;
+      case LoadStatus.REDIRECTING:
+        return;
+      default:
+        toast.error(ToastMessage.FAILED);
     }
   }
 }

@@ -21,6 +21,27 @@ export const centralStudent = (label: string, overrides: Record<string, unknown>
   ...overrides,
 });
 
+export const centralSpecialEducation = (label: string, overrides: Record<string, unknown> = {}) => {
+  const student = centralStudent(label);
+  return {
+    id: student.id,
+    person_id: student.person_id,
+    nis: student.nis,
+    full_name: student.full_name,
+    nick_name: student.nick_name,
+    email: student.email,
+    current_grade_id: student.current_grade_id,
+    current_grade: student.current_grade,
+    current_class_id: student.current_class_id,
+    current_class: student.current_class,
+    need_types: ["LEARNING"],
+    learning_support_summary: null,
+    accommodations: null,
+    updated_at: new Date().toISOString(),
+    ...overrides,
+  };
+};
+
 export const findTestStudents = () =>
   prismaClient.student.findMany({
     where: { central_id: { startsWith: TEST_RUN_ID } },

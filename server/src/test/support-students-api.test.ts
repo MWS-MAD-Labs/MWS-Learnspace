@@ -9,7 +9,7 @@ import { SupportSyncService } from "../service/support-sync-service";
 import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
-import { centralStudent, centralSupport } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
 const SUPPORT_STUDENTS_URL = "/api/support-students/me";
@@ -40,17 +40,20 @@ describe("GET /api/support-students/me", () => {
     await ClassSyncService.syncClasses();
 
     FakeCentral.students([centralStudent("zara", { full_name: "Zara" }), centralStudent("adi", { full_name: "Adi", current_class_id: null }), centralStudent("leaving")]);
+    FakeCentral.specialEducation([centralSpecialEducation("zara"), centralSpecialEducation("leaving")]);
     await StudentSyncService.syncStudents();
-    FakeCentral.supports([mine("zara"), mine("adi"), mine("leaving"), centralSupport("zara", "someone-else")]);
+    FakeCentral.supports([mine("zara"), mine("leaving")]);
     await SupportSyncService.syncSupports();
     // "leaving" leaves the school; their support row stays but they are no longer active.
     FakeCentral.students([centralStudent("zara", { full_name: "Zara" }), centralStudent("adi", { full_name: "Adi", current_class_id: null })]);
+    FakeCentral.specialEducation([centralSpecialEducation("zara")]);
     await StudentSyncService.syncStudents();
   });
 
   afterAll(async () => {
     FakeCentral.resetSupports();
     FakeCentral.resetStudents();
+    FakeCentral.specialEducation([]);
     FakeCentral.resetClasses();
     await deleteAllTestData();
     await people.cleanup();
@@ -69,10 +72,9 @@ describe("GET /api/support-students/me", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data!.map((student) => [student.full_name, student.class?.name ?? null])).toEqual([
-      ["Adi", null],
       ["Zara", "Class a"],
     ]);
-    expect(res.body.data![1]).toMatchObject({ email: "zara@millennia21.id", gender: "FEMALE", grade: { name: "Grade 1" } });
+    expect(res.body.data![0]).toMatchObject({ email: "zara@millennia21.id", gender: "FEMALE", grade: { name: "Grade 1" } });
   });
 
   it("returns an empty list for someone who supports nobody", async () => {

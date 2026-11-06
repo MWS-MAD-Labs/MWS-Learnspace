@@ -18,9 +18,9 @@
 </script>
 
 <section class="page">
-  <PageHeader title={SchoolHourText.TITLE} subtitle={SchoolHourText.SUBTITLE}>
+  <PageHeader title={SchoolHourText.TITLE}>
     {#snippet action()}
-      {#if allowed && admin.status === LoadStatus.OK}
+      {#if allowed && admin.status === LoadStatus.OK && admin.items.length > 0}
         <Button label={SchoolHourText.ADD} onclick={() => admin.openAdd()} />
       {/if}
     {/snippet}

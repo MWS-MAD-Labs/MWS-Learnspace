@@ -28,6 +28,7 @@ import {
   historyResponseSchema,
   observationSummaryResponseSchema,
   supportTeachersResponseSchema,
+  auditSummaryResponseSchema,
   type AnswersBody,
   type AssignBody,
   type DefinitionBody,
@@ -41,6 +42,7 @@ import {
   type ObservationList,
   type ObservationSummary,
   type SupportTeacher,
+  type AuditSummary,
 } from "#lib/validation/observation.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
@@ -66,6 +68,7 @@ export const fetchObservations = (params: Partial<Record<ObservationQuery, strin
   read(observationListPath(params), assignmentListResponseSchema);
 
 export const fetchObservationSummary = (): Promise<ApiResult<ObservationSummary>> => read(ApiPath.OBSERVATION_SUMMARY, observationSummaryResponseSchema);
+export const fetchAuditSummary = (): Promise<ApiResult<AuditSummary>> => read(ApiPath.AUDIT_SUMMARY, auditSummaryResponseSchema);
 
 export const fetchObservationAudit = (params: Partial<Record<ObservationAuditQuery, string>>): Promise<ApiResult<ObservationAudit>> =>
   read(observationAuditPath(params), auditResponseSchema);

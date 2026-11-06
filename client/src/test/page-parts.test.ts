@@ -32,6 +32,10 @@ describe("EmptyState", () => {
 
     const success = render(EmptyState, { title: "All done", variant: EmptyStateVariant.SUCCESS });
     expect(success.container.querySelector(".success .icon")).not.toBeNull();
+    success.unmount();
+
+    const schedule = render(EmptyState, { title: "No schedule", variant: EmptyStateVariant.SCHEDULE });
+    expect(schedule.container.querySelector(".schedule .icon")).not.toBeNull();
   });
 });
 

@@ -1,21 +1,39 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "bun:test";
 import { web } from "../application/web";
 import { AuthErrorMessage } from "../constants/auth";
 import { CacheKey, cacheKey } from "../constants/cache";
-import { IepErrorMessage, IepOutstanding, IepPlanStatus } from "../constants/iep";
+import {
+  IepErrorMessage,
+  IepOutstanding,
+  IepPlanStatus,
+} from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepAction, IepGoalStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
-import type { IepDesignResponse, IepStudentListResponse } from "../model/iep-model";
+import type {
+  IepDesignResponse,
+  IepStudentListResponse,
+} from "../model/iep-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
 import { centralId } from "./academic-fixtures";
-import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
+import {
+  centralClass,
+  deleteAllTestData,
+  syncTestYear,
+} from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
-import { centralStudent, centralSupport } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
@@ -35,20 +53,35 @@ const WIDE = [...MANAGER, Permission.SCOPE_ORGANIZATION];
 
 let ids: Record<string, string> = {};
 
-async function signIn(person: TestPerson, permissions: Permission[], unit: string | null = PRIMARY) {
+async function signIn(
+  person: TestPerson,
+  permissions: Permission[],
+  unit: string | null = PRIMARY,
+) {
   await redis.del(cacheKey(CacheKey.AUTH_PRINCIPAL, person.sub));
   FakeCentral.grant(person.sub, { permissions });
   if (unit) FakeCentral.employeeUnit(person.sub, unit);
   return hubCookie(person);
 }
 
-async function call<T>(method: string, path: string, cookie: string, body: unknown = {}) {
+async function call<T>(
+  method: string,
+  path: string,
+  cookie: string,
+  body: unknown = {},
+) {
   const res = await web.request(path, {
     method,
-    headers: { cookie, ...(method === "GET" ? {} : { "content-type": "application/json" }) },
+    headers: {
+      cookie,
+      ...(method === "GET" ? {} : { "content-type": "application/json" }),
+    },
     ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
   });
-  return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
+  return {
+    status: res.status,
+    body: (await res.json()) as { data?: T; errors?: string },
+  };
 }
 
 const goal = (overrides: Record<string, unknown> = {}) => ({
@@ -61,13 +94,56 @@ const goal = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const addGoal = (student: string, cookie: string, body: Record<string, unknown> = goal()) => call<IepDesignResponse>("POST", `/api/iep/students/${ids[student]}/goals`, cookie, body);
-const design = (student: string, cookie: string) => call<IepDesignResponse>("GET", `/api/iep/students/${ids[student]}`, cookie);
-const reviseGoal = (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/versions`, cookie, body);
-const reopen = (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/reopen`, cookie, body);
-const readiness = (student: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("PUT", `/api/iep/students/${ids[student]}/readiness`, cookie, body);
-const list = (cookie: string, query = "") => call<IepStudentListResponse>("GET", `/api/iep/students${query}`, cookie);
-const names = (res: { body: { data?: IepStudentListResponse } }) => res.body.data!.items.map((item) => item.student.full_name);
+const addGoal = (
+  student: string,
+  cookie: string,
+  body: Record<string, unknown> = goal(),
+) =>
+  call<IepDesignResponse>(
+    "POST",
+    `/api/iep/students/${ids[student]}/goals`,
+    cookie,
+    body,
+  );
+const design = (student: string, cookie: string) =>
+  call<IepDesignResponse>("GET", `/api/iep/students/${ids[student]}`, cookie);
+const reviseGoal = (
+  goalId: string,
+  cookie: string,
+  body: Record<string, unknown>,
+) =>
+  call<IepDesignResponse>(
+    "POST",
+    `/api/iep/goals/${goalId}/versions`,
+    cookie,
+    body,
+  );
+const reopen = (
+  goalId: string,
+  cookie: string,
+  body: Record<string, unknown>,
+) =>
+  call<IepDesignResponse>(
+    "POST",
+    `/api/iep/goals/${goalId}/reopen`,
+    cookie,
+    body,
+  );
+const readiness = (
+  student: string,
+  cookie: string,
+  body: Record<string, unknown>,
+) =>
+  call<IepDesignResponse>(
+    "PUT",
+    `/api/iep/students/${ids[student]}/readiness`,
+    cookie,
+    body,
+  );
+const list = (cookie: string, query = "") =>
+  call<IepStudentListResponse>("GET", `/api/iep/students${query}`, cookie);
+const names = (res: { body: { data?: IepStudentListResponse } }) =>
+  res.body.data!.items.map((item) => item.student.full_name);
 
 describe("IEP design", () => {
   beforeAll(async () => {
@@ -75,74 +151,163 @@ describe("IEP design", () => {
     await syncTestYear();
     FakeCentral.classes([
       centralClass("a"),
-      centralClass("b", { unit_id: SECONDARY, unit_name: "Secondary", grade_id: centralId("grade-7"), grade_name: "Grade 7" }),
+      centralClass("b", {
+        unit_id: SECONDARY,
+        unit_name: "Secondary",
+        grade_id: centralId("grade-7"),
+        grade_name: "Grade 7",
+      }),
     ]);
     await ClassSyncService.syncClasses();
     const inB = { current_class_id: centralId("b"), current_class: "Class b" };
-    FakeCentral.students([centralStudent("ana", { full_name: "Ana" }), centralStudent("cy", { full_name: "Cy" }), centralStudent("dee", { full_name: "Dee" }), centralStudent("bo", { full_name: "Bo", ...inB })]);
+    FakeCentral.students([
+      centralStudent("ana", { full_name: "Ana" }),
+      centralStudent("cy", { full_name: "Cy" }),
+      centralStudent("dee", { full_name: "Dee" }),
+      centralStudent("bo", { full_name: "Bo", ...inB }),
+    ]);
+    FakeCentral.specialEducation([
+      centralSpecialEducation("ana", { need_types: ["LEARNING"], learning_support_summary: "Uses visual prompts.", accommodations: "Additional processing time." }),
+      centralSpecialEducation("cy", { need_types: ["COMMUNICATION"], learning_support_summary: "Needs short instructions." }),
+      centralSpecialEducation("dee", { need_types: ["SENSORY"] }),
+      centralSpecialEducation("bo", { need_types: ["PHYSICAL"], current_class_id: centralId("b"), current_class: "Class b" }),
+    ]);
     await StudentSyncService.syncStudents();
     const supportBy = (student: string, teacher: TestPerson) => {
-      const member = { ...centralSupport(student, `iep-${student}`).workforce_member, person_id: teacher.sub, email: teacher.email };
-      return centralSupport(student, `iep-${student}`, { workforce_member: member });
+      const member = {
+        ...centralSupport(student, `iep-${student}`).workforce_member,
+        person_id: teacher.sub,
+        email: teacher.email,
+      };
+      return centralSupport(student, `iep-${student}`, {
+        workforce_member: member,
+      });
     };
-    // cy has no support teacher, so he has no IEP.
-    FakeCentral.supports([supportBy("ana", teacherOne), supportBy("dee", teacherTwo), supportBy("bo", teacherTwo)]);
+    // Cy is eligible but has no support teacher yet.
+    FakeCentral.supports([
+      supportBy("ana", teacherOne),
+      supportBy("dee", teacherTwo),
+      supportBy("bo", teacherTwo),
+    ]);
     await SupportSyncService.syncSupports();
-    const students = await prismaClient.student.findMany({ where: { central_id: { in: ["ana", "cy", "dee", "bo"].map((label) => centralId(label)) } } });
-    ids = Object.fromEntries(students.map((student) => [student.nick_name, student.id]));
+    const students = await prismaClient.student.findMany({
+      where: {
+        central_id: {
+          in: ["ana", "cy", "dee", "bo"].map((label) => centralId(label)),
+        },
+      },
+    });
+    ids = Object.fromEntries(
+      students.map((student) => [student.nick_name, student.id]),
+    );
   });
 
   beforeEach(async () => {
-    await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
+    await prismaClient.iepPlan.deleteMany({
+      where: { student_id: { in: Object.values(ids) } },
+    });
   });
 
   afterAll(async () => {
     FakeCentral.resetStudents();
+    FakeCentral.specialEducation([]);
     FakeCentral.resetSupports();
     FakeCentral.resetClasses();
-    await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
+    await prismaClient.iepPlan.deleteMany({
+      where: { student_id: { in: Object.values(ids) } },
+    });
     await deleteAllTestData();
     await people.cleanup();
   });
 
   describe("who sees what", () => {
     it("shows a teacher the students they support, and a manager the students of their unit", async () => {
-      expect(names(await list(await signIn(teacherOne, READER)))).toEqual(["Ana"]);
-      expect(names(await list(await signIn(teacherTwo, READER)))).toEqual(["Bo", "Dee"]);
-      expect(names(await list(await signIn(coordinator, MANAGER)))).toEqual(["Ana", "Dee"]);
-      expect(names(await list(await signIn(coordinatorSecondary, MANAGER, SECONDARY)))).toEqual(["Bo"]);
-      expect(names(await list(await signIn(coordinatorWide, WIDE, null)))).toEqual(["Ana", "Bo", "Dee"]);
+      expect(names(await list(await signIn(teacherOne, READER)))).toEqual([
+        "Ana",
+      ]);
+      expect(names(await list(await signIn(teacherTwo, READER)))).toEqual([
+        "Bo",
+        "Dee",
+      ]);
+      expect(names(await list(await signIn(coordinator, MANAGER)))).toEqual([
+        "Ana",
+        "Cy",
+        "Dee",
+      ]);
+      expect(
+        names(
+          await list(await signIn(coordinatorSecondary, MANAGER, SECONDARY)),
+        ),
+      ).toEqual(["Bo"]);
+      expect(
+        names(await list(await signIn(coordinatorWide, WIDE, null))),
+      ).toEqual(["Ana", "Bo", "Cy", "Dee"]);
     });
 
-    it("never lists a student without a support teacher", async () => {
-      const everyone = names(await list(await signIn(coordinatorWide, WIDE, null)));
+    it("lists an eligible student without a support teacher for managers", async () => {
+      const response = await list(await signIn(coordinatorWide, WIDE, null));
+      const everyone = names(response);
 
-      expect(everyone).not.toContain("Cy");
+      expect(everyone).toContain("Cy");
+      expect(response.body.data!.items.find((item) => item.student.full_name === "Cy")?.outstanding_actions).toContain(IepOutstanding.NO_SUPPORT_TEACHER);
     });
 
     it("refuses someone without iep.read, and someone not signed in", async () => {
-      expect(await list(await signIn(noIep, [Permission.USE, Permission.OBSERVATION_READ]))).toEqual({ status: 403, body: { errors: AuthErrorMessage.ACCESS_DENIED } });
+      expect(
+        await list(
+          await signIn(noIep, [Permission.USE, Permission.OBSERVATION_READ]),
+        ),
+      ).toEqual({
+        status: 403,
+        body: { errors: AuthErrorMessage.ACCESS_DENIED },
+      });
       expect((await list("")).status).toBe(401);
     });
 
     it("opens the IEP of a student in reach and refuses one out of reach", async () => {
-      expect((await design("ana", await signIn(teacherOne, READER))).status).toBe(200);
-      expect(await design("dee", await signIn(teacherOne, READER))).toEqual({ status: 403, body: { errors: AuthErrorMessage.ACCESS_DENIED } });
-      expect((await design("bo", await signIn(coordinator, MANAGER))).status).toBe(403);
-      expect((await design("cy", await signIn(coordinatorWide, WIDE, null))).status).toBe(403);
-      expect((await call("GET", "/api/iep/students/2d3b0000-0000-4000-8000-000000000000", await signIn(coordinatorWide, WIDE, null))).status).toBe(404);
+      expect(
+        (await design("ana", await signIn(teacherOne, READER))).status,
+      ).toBe(200);
+      expect(await design("dee", await signIn(teacherOne, READER))).toEqual({
+        status: 403,
+        body: { errors: AuthErrorMessage.ACCESS_DENIED },
+      });
+      expect(
+        (await design("bo", await signIn(coordinator, MANAGER))).status,
+      ).toBe(403);
+      const cy = await design("cy", await signIn(coordinatorWide, WIDE, null));
+      expect(cy.status).toBe(200);
+      expect(cy.body.data).toMatchObject({ can_write: false, can_manage: false, supports: [] });
+      expect(
+        (
+          await call(
+            "GET",
+            "/api/iep/students/2d3b0000-0000-4000-8000-000000000000",
+            await signIn(coordinatorWide, WIDE, null),
+          )
+        ).status,
+      ).toBe(404);
     });
 
     it("tells what the person may do with it", async () => {
-      expect((await design("ana", await signIn(teacherOne, READER))).body.data).toMatchObject({ can_write: false, can_manage: false });
-      expect((await design("ana", await signIn(teacherOne, WRITER))).body.data).toMatchObject({ can_write: true, can_manage: false });
-      expect((await design("ana", await signIn(coordinator, MANAGER))).body.data).toMatchObject({ can_write: true, can_manage: true });
+      expect(
+        (await design("ana", await signIn(teacherOne, READER))).body.data,
+      ).toMatchObject({ can_write: false, can_manage: false });
+      expect(
+        (await design("ana", await signIn(teacherOne, WRITER))).body.data,
+      ).toMatchObject({ can_write: true, can_manage: false });
+      expect(
+        (await design("ana", await signIn(coordinator, MANAGER))).body.data,
+      ).toMatchObject({ can_write: true, can_manage: true });
     });
 
     it("offers only the support teachers of the student as responsible teachers", async () => {
-      const data = (await design("ana", await signIn(teacherOne, READER))).body.data!;
+      const data = (await design("ana", await signIn(teacherOne, READER))).body
+        .data!;
 
-      expect(data.supports.map((person) => person.email)).toEqual([teacherOne.email]);
+      expect(data.supports.map((person) => person.email)).toEqual([
+        teacherOne.email,
+      ]);
     });
   });
 
@@ -150,9 +315,21 @@ describe("IEP design", () => {
     it("is not started, with nothing to read and one thing to do", async () => {
       const cookie = await signIn(coordinator, MANAGER);
 
-      expect((await design("ana", cookie)).body.data).toMatchObject({ plan_status: IepPlanStatus.NOT_STARTED, version: 0, goals: [] });
-      const item = (await list(cookie)).body.data!.items.find((row) => row.student.full_name === "Ana")!;
-      expect(item).toMatchObject({ plan_status: IepPlanStatus.NOT_STARTED, active_goal_count: 0, outstanding_actions: [IepOutstanding.NO_PLAN], owners: [], updated_at: null });
+      expect((await design("ana", cookie)).body.data).toMatchObject({
+        plan_status: IepPlanStatus.NOT_STARTED,
+        version: 0,
+        goals: [],
+      });
+      const item = (await list(cookie)).body.data!.items.find(
+        (row) => row.student.full_name === "Ana",
+      )!;
+      expect(item).toMatchObject({
+        plan_status: IepPlanStatus.NOT_STARTED,
+        active_goal_count: 0,
+        outstanding_actions: [IepOutstanding.NO_PLAN],
+        owners: [],
+        updated_at: null,
+      });
     });
   });
 
@@ -162,15 +339,29 @@ describe("IEP design", () => {
 
       expect(res.status).toBe(201);
       const data = res.body.data!;
-      expect(data).toMatchObject({ plan_status: IepPlanStatus.DRAFT, version: 1 });
+      expect(data).toMatchObject({
+        plan_status: IepPlanStatus.DRAFT,
+        version: 1,
+      });
       expect(data.goals).toHaveLength(1);
-      expect(data.goals[0]).toMatchObject({ status: "ACTIVE", lifecycle_version: 1, achieved_at: null, history: [] });
+      expect(data.goals[0]).toMatchObject({
+        status: "ACTIVE",
+        lifecycle_version: 1,
+        achieved_at: null,
+        history: [],
+      });
       expect(data.goals[0]!.current).toMatchObject({
         version: 1,
         goal_text: "Greets a classmate by name",
         effective_from: "2026-08-01",
         effective_to: "2027-06-30",
-        owners: [{ person_id: teacherOne.sub, name: expect.any(String), email: teacherOne.email }],
+        owners: [
+          {
+            person_id: teacherOne.sub,
+            name: expect.any(String),
+            email: teacherOne.email,
+          },
+        ],
         created_by: teacherOne.email,
       });
     });
@@ -179,20 +370,44 @@ describe("IEP design", () => {
       const cookie = await signIn(teacherOne, WRITER);
 
       await addGoal("ana", cookie);
-      const second = await addGoal("ana", cookie, goal({ goal_text: "Asks for a break" }));
+      const second = await addGoal(
+        "ana",
+        cookie,
+        goal({ goal_text: "Asks for a break" }),
+      );
 
       expect(second.body.data).toMatchObject({ version: 2 });
       expect(second.body.data!.goals).toHaveLength(2);
     });
 
     it("lets a manager write for a student of the unit, and a teacher only for their own", async () => {
-      expect((await addGoal("dee", await signIn(coordinator, MANAGER), goal({ owner_person_ids: [teacherTwo.sub] }))).status).toBe(201);
-      expect((await addGoal("dee", await signIn(teacherOne, WRITER))).status).toBe(403);
-      expect((await addGoal("ana", await signIn(coordinatorSecondary, MANAGER, SECONDARY))).status).toBe(403);
+      expect(
+        (
+          await addGoal(
+            "dee",
+            await signIn(coordinator, MANAGER),
+            goal({ owner_person_ids: [teacherTwo.sub] }),
+          )
+        ).status,
+      ).toBe(201);
+      expect(
+        (await addGoal("dee", await signIn(teacherOne, WRITER))).status,
+      ).toBe(403);
+      expect(
+        (
+          await addGoal(
+            "ana",
+            await signIn(coordinatorSecondary, MANAGER, SECONDARY),
+          )
+        ).status,
+      ).toBe(403);
     });
 
     it("refuses someone who may only read", async () => {
-      expect(await addGoal("ana", await signIn(teacherOne, READER))).toEqual({ status: 403, body: { errors: AuthErrorMessage.ACCESS_DENIED } });
+      expect(await addGoal("ana", await signIn(teacherOne, READER))).toEqual({
+        status: 403,
+        body: { errors: AuthErrorMessage.ACCESS_DENIED },
+      });
     });
 
     it("keeps a goal without a responsible teacher, as a draft with something left to do", async () => {
@@ -200,44 +415,103 @@ describe("IEP design", () => {
 
       await addGoal("ana", cookie, goal({ owner_person_ids: [] }));
 
-      const item = (await list(await signIn(coordinator, MANAGER))).body.data!.items.find((row) => row.student.full_name === "Ana")!;
-      expect(item.outstanding_actions).toEqual([IepOutstanding.GOAL_WITHOUT_OWNER, IepOutstanding.NOT_READY]);
+      const item = (
+        await list(await signIn(coordinator, MANAGER))
+      ).body.data!.items.find((row) => row.student.full_name === "Ana")!;
+      expect(item.outstanding_actions).toEqual([
+        IepOutstanding.GOAL_WITHOUT_OWNER,
+        IepOutstanding.NOT_READY,
+      ]);
     });
 
     it("refuses a responsible teacher who does not support the student", async () => {
-      const res = await addGoal("ana", await signIn(teacherOne, WRITER), goal({ owner_person_ids: [teacherTwo.sub] }));
+      const res = await addGoal(
+        "ana",
+        await signIn(teacherOne, WRITER),
+        goal({ owner_person_ids: [teacherTwo.sub] }),
+      );
 
-      expect(res).toEqual({ status: 400, body: { errors: IepErrorMessage.OWNER_NOT_SUPPORTING } });
-      expect(await prismaClient.iepPlan.count({ where: { student_id: ids.ana } })).toBe(0);
+      expect(res).toEqual({
+        status: 400,
+        body: { errors: IepErrorMessage.OWNER_NOT_SUPPORTING },
+      });
+      expect(
+        await prismaClient.iepPlan.count({ where: { student_id: ids.ana } }),
+      ).toBe(0);
     });
 
     it.each([
       ["no goal text", { goal_text: undefined }],
       ["a blank goal text", { goal_text: "  " }],
-      ["a goal text over the limit", { goal_text: "g".repeat(LIMITS.IEP_TEXT_MAX + 1) }],
-      ["a strategy over the limit", { strategy_support: "s".repeat(LIMITS.IEP_TEXT_MAX + 1) }],
-      ["criteria over the limit", { success_criteria: "c".repeat(LIMITS.IEP_TEXT_MAX + 1) }],
+      [
+        "a goal text over the limit",
+        { goal_text: "g".repeat(LIMITS.IEP_TEXT_MAX + 1) },
+      ],
+      [
+        "a strategy over the limit",
+        { strategy_support: "s".repeat(LIMITS.IEP_TEXT_MAX + 1) },
+      ],
+      [
+        "criteria over the limit",
+        { success_criteria: "c".repeat(LIMITS.IEP_TEXT_MAX + 1) },
+      ],
       ["a date that is not a date", { effective_from: "2026-02-30" }],
-      ["an end before the start", { effective_from: "2026-09-01", effective_to: "2026-08-31" }],
-      ["the same teacher twice", { owner_person_ids: [teacherOne.sub, teacherOne.sub] }],
-      ["too many teachers", { owner_person_ids: Array.from({ length: LIMITS.IEP_OWNERS_MAX + 1 }, (_, i) => `p${i}`) }],
+      [
+        "an end before the start",
+        { effective_from: "2026-09-01", effective_to: "2026-08-31" },
+      ],
+      [
+        "the same teacher twice",
+        { owner_person_ids: [teacherOne.sub, teacherOne.sub] },
+      ],
+      [
+        "too many teachers",
+        {
+          owner_person_ids: Array.from(
+            { length: LIMITS.IEP_OWNERS_MAX + 1 },
+            (_, i) => `p${i}`,
+          ),
+        },
+      ],
       ["a field it does not know", { status: "ACHIEVED" }],
     ])("refuses %s", async (_label, change) => {
-      const res = await addGoal("ana", await signIn(teacherOne, WRITER), { ...goal(), ...change });
+      const res = await addGoal("ana", await signIn(teacherOne, WRITER), {
+        ...goal(),
+        ...change,
+      });
 
       expect(res.status).toBe(400);
-      expect(await prismaClient.iepPlan.count({ where: { student_id: ids.ana } })).toBe(0);
+      expect(
+        await prismaClient.iepPlan.count({ where: { student_id: ids.ana } }),
+      ).toBe(0);
     });
 
     it("accepts an open end, and the same day for start and end", async () => {
       const cookie = await signIn(teacherOne, WRITER);
 
-      expect((await addGoal("ana", cookie, goal({ effective_to: null }))).status).toBe(201);
-      expect((await addGoal("ana", cookie, goal({ effective_from: "2026-09-01", effective_to: "2026-09-01" }))).status).toBe(201);
+      expect(
+        (await addGoal("ana", cookie, goal({ effective_to: null }))).status,
+      ).toBe(201);
+      expect(
+        (
+          await addGoal(
+            "ana",
+            cookie,
+            goal({ effective_from: "2026-09-01", effective_to: "2026-09-01" }),
+          )
+        ).status,
+      ).toBe(201);
     });
 
     it("refuses a body that is not JSON", async () => {
-      const res = await web.request(`/api/iep/students/${ids.ana}/goals`, { method: "POST", headers: { cookie: await signIn(teacherOne, WRITER), "content-type": "application/json" }, body: "{" });
+      const res = await web.request(`/api/iep/students/${ids.ana}/goals`, {
+        method: "POST",
+        headers: {
+          cookie: await signIn(teacherOne, WRITER),
+          "content-type": "application/json",
+        },
+        body: "{",
+      });
 
       expect(res.status).toBe(400);
     });
@@ -245,8 +519,14 @@ describe("IEP design", () => {
     it("writes the plan and the goal to the log", async () => {
       await addGoal("ana", await signIn(teacherOne, WRITER));
 
-      const changes = await prismaClient.iepChange.findMany({ where: { plan: { student_id: ids.ana } }, orderBy: { created_at: "asc" } });
-      expect(changes.map((change) => change.action)).toEqual([IepAction.PLAN_CREATED, IepAction.GOAL_ADDED]);
+      const changes = await prismaClient.iepChange.findMany({
+        where: { plan: { student_id: ids.ana } },
+        orderBy: { created_at: "asc" },
+      });
+      expect(changes.map((change) => change.action)).toEqual([
+        IepAction.PLAN_CREATED,
+        IepAction.GOAL_ADDED,
+      ]);
     });
   });
 
@@ -260,63 +540,135 @@ describe("IEP design", () => {
     it("keeps the old version as history, and makes the new one current", async () => {
       const { cookie, goalId } = await start();
 
-      const res = await reviseGoal(goalId, cookie, { ...goal({ goal_text: "Greets three classmates" }), expected_lifecycle_version: 1 });
+      const res = await reviseGoal(goalId, cookie, {
+        ...goal({ goal_text: "Greets three classmates" }),
+        expected_lifecycle_version: 1,
+      });
 
       expect(res.status).toBe(200);
       const [changed] = res.body.data!.goals;
       expect(changed).toMatchObject({ lifecycle_version: 2 });
-      expect(changed!.current).toMatchObject({ version: 2, goal_text: "Greets three classmates" });
-      expect(changed!.history.map((version) => [version.version, version.goal_text])).toEqual([[1, "Greets a classmate by name"]]);
+      expect(changed!.current).toMatchObject({
+        version: 2,
+        goal_text: "Greets three classmates",
+      });
+      expect(
+        changed!.history.map((version) => [version.version, version.goal_text]),
+      ).toEqual([[1, "Greets a classmate by name"]]);
       expect(res.body.data!.version).toBe(2);
     });
 
     it("can change who is responsible, within the support teachers of the student", async () => {
       const { cookie, goalId } = await start();
 
-      const res = await reviseGoal(goalId, cookie, { ...goal({ owner_person_ids: [] }), expected_lifecycle_version: 1 });
+      const res = await reviseGoal(goalId, cookie, {
+        ...goal({ owner_person_ids: [] }),
+        expected_lifecycle_version: 1,
+      });
 
       expect(res.body.data!.goals[0]!.current.owners).toEqual([]);
       expect(res.body.data!.goals[0]!.history[0]!.owners).toHaveLength(1);
-      expect((await reviseGoal(goalId, cookie, { ...goal({ owner_person_ids: [teacherTwo.sub] }), expected_lifecycle_version: 2 })).status).toBe(400);
+      expect(
+        (
+          await reviseGoal(goalId, cookie, {
+            ...goal({ owner_person_ids: [teacherTwo.sub] }),
+            expected_lifecycle_version: 2,
+          })
+        ).status,
+      ).toBe(400);
     });
 
     it("refuses a version made from an older read, and says to reload", async () => {
       const { cookie, goalId } = await start();
-      await reviseGoal(goalId, cookie, { ...goal(), expected_lifecycle_version: 1 });
+      await reviseGoal(goalId, cookie, {
+        ...goal(),
+        expected_lifecycle_version: 1,
+      });
 
-      expect(await reviseGoal(goalId, cookie, { ...goal(), expected_lifecycle_version: 1 })).toEqual({ status: 409, body: { errors: IepErrorMessage.VERSION_CONFLICT } });
+      expect(
+        await reviseGoal(goalId, cookie, {
+          ...goal(),
+          expected_lifecycle_version: 1,
+        }),
+      ).toEqual({
+        status: 409,
+        body: { errors: IepErrorMessage.VERSION_CONFLICT },
+      });
     });
 
     it("lets only one of two at the same time win", async () => {
       const { cookie, goalId } = await start();
 
-      const results = await Promise.all([1, 2].map((n) => reviseGoal(goalId, cookie, { ...goal({ goal_text: `Version ${n}` }), expected_lifecycle_version: 1 })));
+      const results = await Promise.all(
+        [1, 2].map((n) =>
+          reviseGoal(goalId, cookie, {
+            ...goal({ goal_text: `Version ${n}` }),
+            expected_lifecycle_version: 1,
+          }),
+        ),
+      );
 
       expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
-      expect(await prismaClient.iepGoalVersion.count({ where: { goal_id: goalId } })).toBe(2);
+      expect(
+        await prismaClient.iepGoalVersion.count({ where: { goal_id: goalId } }),
+      ).toBe(2);
     });
 
     it("refuses a goal that was achieved, until it is reopened", async () => {
       const { cookie, goalId } = await start();
-      await prismaClient.iepGoal.update({ where: { id: goalId }, data: { status: IepGoalStatus.ACHIEVED, achieved_at: new Date() } });
+      await prismaClient.iepGoal.update({
+        where: { id: goalId },
+        data: { status: IepGoalStatus.ACHIEVED, achieved_at: new Date() },
+      });
 
-      expect(await reviseGoal(goalId, cookie, { ...goal(), expected_lifecycle_version: 1 })).toEqual({ status: 409, body: { errors: IepErrorMessage.GOAL_NOT_ACTIVE } });
+      expect(
+        await reviseGoal(goalId, cookie, {
+          ...goal(),
+          expected_lifecycle_version: 1,
+        }),
+      ).toEqual({
+        status: 409,
+        body: { errors: IepErrorMessage.GOAL_NOT_ACTIVE },
+      });
     });
 
     it("is limited to the students a teacher supports, and to people who may write", async () => {
       const { goalId } = await start();
       const body = { ...goal(), expected_lifecycle_version: 1 };
 
-      expect((await reviseGoal(goalId, await signIn(teacherTwo, WRITER), body)).status).toBe(403);
-      expect((await reviseGoal(goalId, await signIn(teacherOne, READER), body)).status).toBe(403);
-      expect((await reviseGoal(goalId, await signIn(coordinator, MANAGER), body)).status).toBe(200);
+      expect(
+        (await reviseGoal(goalId, await signIn(teacherTwo, WRITER), body))
+          .status,
+      ).toBe(403);
+      expect(
+        (await reviseGoal(goalId, await signIn(teacherOne, READER), body))
+          .status,
+      ).toBe(403);
+      expect(
+        (await reviseGoal(goalId, await signIn(coordinator, MANAGER), body))
+          .status,
+      ).toBe(200);
     });
 
     it("says 404 for a goal that does not exist and 400 for a bad id", async () => {
       const cookie = await signIn(teacherOne, WRITER);
 
-      expect((await reviseGoal("2d3b0000-0000-4000-8000-000000000000", cookie, { ...goal(), expected_lifecycle_version: 1 })).status).toBe(404);
-      expect((await reviseGoal("x", cookie, { ...goal(), expected_lifecycle_version: 1 })).status).toBe(400);
+      expect(
+        (
+          await reviseGoal("2d3b0000-0000-4000-8000-000000000000", cookie, {
+            ...goal(),
+            expected_lifecycle_version: 1,
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await reviseGoal("x", cookie, {
+            ...goal(),
+            expected_lifecycle_version: 1,
+          })
+        ).status,
+      ).toBe(400);
     });
 
     it("needs the version it was read at", async () => {
@@ -327,118 +679,260 @@ describe("IEP design", () => {
 
     it("writes the new version to the log", async () => {
       const { cookie, goalId } = await start();
-      await reviseGoal(goalId, cookie, { ...goal(), expected_lifecycle_version: 1 });
+      await reviseGoal(goalId, cookie, {
+        ...goal(),
+        expected_lifecycle_version: 1,
+      });
 
-      expect(await prismaClient.iepChange.count({ where: { goal_id: goalId, action: IepAction.GOAL_REVISED } })).toBe(1);
+      expect(
+        await prismaClient.iepChange.count({
+          where: { goal_id: goalId, action: IepAction.GOAL_REVISED },
+        }),
+      ).toBe(1);
     });
   });
 
   describe("reopening a goal", () => {
     const achieved = async () => {
-      const created = (await addGoal("ana", await signIn(teacherOne, WRITER))).body.data!;
+      const created = (await addGoal("ana", await signIn(teacherOne, WRITER)))
+        .body.data!;
       const goalId = created.goals[0]!.id;
-      await prismaClient.iepGoal.update({ where: { id: goalId }, data: { status: IepGoalStatus.ACHIEVED, achieved_at: new Date() } });
+      await prismaClient.iepGoal.update({
+        where: { id: goalId },
+        data: { status: IepGoalStatus.ACHIEVED, achieved_at: new Date() },
+      });
       return goalId;
     };
-    const body = { expected_lifecycle_version: 1, reason: "Needs more practice", confirmed: true };
+    const body = {
+      expected_lifecycle_version: 1,
+      reason: "Needs more practice",
+      confirmed: true,
+    };
 
     it("makes it active again with the reason in the log, for a manager", async () => {
       const goalId = await achieved();
 
-      const res = await reopen(goalId, await signIn(coordinator, MANAGER), body);
+      const res = await reopen(
+        goalId,
+        await signIn(coordinator, MANAGER),
+        body,
+      );
 
       expect(res.status).toBe(200);
-      expect(res.body.data!.goals[0]).toMatchObject({ status: "ACTIVE", lifecycle_version: 2, achieved_at: null });
-      const change = await prismaClient.iepChange.findFirstOrThrow({ where: { goal_id: goalId, action: IepAction.GOAL_REOPENED } });
+      expect(res.body.data!.goals[0]).toMatchObject({
+        status: "ACTIVE",
+        lifecycle_version: 2,
+        achieved_at: null,
+      });
+      const change = await prismaClient.iepChange.findFirstOrThrow({
+        where: { goal_id: goalId, action: IepAction.GOAL_REOPENED },
+      });
       expect(change.reason).toBe("Needs more practice");
     });
 
     it("is for managers only, even for the teacher of the student", async () => {
       const goalId = await achieved();
 
-      expect(await reopen(goalId, await signIn(teacherOne, WRITER), body)).toEqual({ status: 403, body: { errors: AuthErrorMessage.ACCESS_DENIED } });
-      expect((await reopen(goalId, await signIn(coordinatorSecondary, MANAGER, SECONDARY), body)).status).toBe(403);
+      expect(
+        await reopen(goalId, await signIn(teacherOne, WRITER), body),
+      ).toEqual({
+        status: 403,
+        body: { errors: AuthErrorMessage.ACCESS_DENIED },
+      });
+      expect(
+        (
+          await reopen(
+            goalId,
+            await signIn(coordinatorSecondary, MANAGER, SECONDARY),
+            body,
+          )
+        ).status,
+      ).toBe(403);
     });
 
     it.each([
       ["no reason", { reason: undefined }],
       ["a blank reason", { reason: "  " }],
-      ["a reason over the limit", { reason: "r".repeat(LIMITS.IEP_REASON_MAX + 1) }],
+      [
+        "a reason over the limit",
+        { reason: "r".repeat(LIMITS.IEP_REASON_MAX + 1) },
+      ],
       ["no confirmation", { confirmed: undefined }],
       ["a confirmation that is false", { confirmed: false }],
     ])("refuses %s", async (_label, change) => {
       const goalId = await achieved();
 
-      expect((await reopen(goalId, await signIn(coordinator, MANAGER), { ...body, ...change })).status).toBe(400);
+      expect(
+        (
+          await reopen(goalId, await signIn(coordinator, MANAGER), {
+            ...body,
+            ...change,
+          })
+        ).status,
+      ).toBe(400);
     });
 
     it("refuses a goal that is not achieved, and an older read", async () => {
       const goalId = await achieved();
       const cookie = await signIn(coordinator, MANAGER);
 
-      expect((await reopen(goalId, cookie, { ...body, expected_lifecycle_version: 7 })).status).toBe(409);
+      expect(
+        (
+          await reopen(goalId, cookie, {
+            ...body,
+            expected_lifecycle_version: 7,
+          })
+        ).status,
+      ).toBe(409);
       await reopen(goalId, cookie, body);
-      expect(await reopen(goalId, cookie, { ...body, expected_lifecycle_version: 2 })).toEqual({ status: 409, body: { errors: IepErrorMessage.GOAL_NOT_ACHIEVED } });
+      expect(
+        await reopen(goalId, cookie, {
+          ...body,
+          expected_lifecycle_version: 2,
+        }),
+      ).toEqual({
+        status: 409,
+        body: { errors: IepErrorMessage.GOAL_NOT_ACHIEVED },
+      });
     });
   });
 
   describe("readiness", () => {
     const withGoal = async (owners = [teacherOne.sub]) => {
-      await addGoal("ana", await signIn(teacherOne, WRITER), goal({ owner_person_ids: owners }));
+      await addGoal(
+        "ana",
+        await signIn(teacherOne, WRITER),
+        goal({ owner_person_ids: owners }),
+      );
       return signIn(coordinator, MANAGER);
     };
 
     it("makes the IEP ready when an active goal has someone responsible, and says so in the list", async () => {
       const cookie = await withGoal();
 
-      const res = await readiness("ana", cookie, { expected_version: 1, readiness: "READY" });
+      const res = await readiness("ana", cookie, {
+        expected_version: 1,
+        readiness: "READY",
+      });
 
       expect(res.status).toBe(200);
-      expect(res.body.data).toMatchObject({ plan_status: IepPlanStatus.READY, version: 2 });
-      const item = (await list(cookie)).body.data!.items.find((row) => row.student.full_name === "Ana")!;
-      expect(item).toMatchObject({ plan_status: IepPlanStatus.READY, active_goal_count: 1, outstanding_actions: [], owners: [expect.any(String)] });
+      expect(res.body.data).toMatchObject({
+        plan_status: IepPlanStatus.READY,
+        version: 2,
+      });
+      const item = (await list(cookie)).body.data!.items.find(
+        (row) => row.student.full_name === "Ana",
+      )!;
+      expect(item).toMatchObject({
+        plan_status: IepPlanStatus.READY,
+        active_goal_count: 1,
+        outstanding_actions: [],
+        owners: [expect.any(String)],
+      });
     });
 
     it("refuses a plan that has no active goal with someone responsible", async () => {
       const cookie = await withGoal([]);
 
-      expect(await readiness("ana", cookie, { expected_version: 1, readiness: "READY" })).toEqual({ status: 409, body: { errors: IepErrorMessage.NOT_READY_YET } });
+      expect(
+        await readiness("ana", cookie, {
+          expected_version: 1,
+          readiness: "READY",
+        }),
+      ).toEqual({
+        status: 409,
+        body: { errors: IepErrorMessage.NOT_READY_YET },
+      });
     });
 
     it("goes back to a draft, and the list follows", async () => {
       const cookie = await withGoal();
-      await readiness("ana", cookie, { expected_version: 1, readiness: "READY" });
+      await readiness("ana", cookie, {
+        expected_version: 1,
+        readiness: "READY",
+      });
 
-      const res = await readiness("ana", cookie, { expected_version: 2, readiness: "DRAFT" });
+      const res = await readiness("ana", cookie, {
+        expected_version: 2,
+        readiness: "DRAFT",
+      });
 
-      expect(res.body.data).toMatchObject({ plan_status: IepPlanStatus.DRAFT, version: 3 });
+      expect(res.body.data).toMatchObject({
+        plan_status: IepPlanStatus.DRAFT,
+        version: 3,
+      });
     });
 
     it("changes nothing, and logs nothing, when it is already so", async () => {
       const cookie = await withGoal();
 
-      const res = await readiness("ana", cookie, { expected_version: 1, readiness: "DRAFT" });
+      const res = await readiness("ana", cookie, {
+        expected_version: 1,
+        readiness: "DRAFT",
+      });
 
-      expect(res.body.data).toMatchObject({ plan_status: IepPlanStatus.DRAFT, version: 1 });
-      expect(await prismaClient.iepChange.count({ where: { plan: { student_id: ids.ana }, action: IepAction.READINESS_CHANGED } })).toBe(0);
+      expect(res.body.data).toMatchObject({
+        plan_status: IepPlanStatus.DRAFT,
+        version: 1,
+      });
+      expect(
+        await prismaClient.iepChange.count({
+          where: {
+            plan: { student_id: ids.ana },
+            action: IepAction.READINESS_CHANGED,
+          },
+        }),
+      ).toBe(0);
     });
 
     it("refuses a version from an older read: something changed since", async () => {
       const cookie = await withGoal();
-      await addGoal("ana", await signIn(teacherOne, WRITER), goal({ goal_text: "Another" }));
+      await addGoal(
+        "ana",
+        await signIn(teacherOne, WRITER),
+        goal({ goal_text: "Another" }),
+      );
 
-      expect(await readiness("ana", cookie, { expected_version: 1, readiness: "READY" })).toEqual({ status: 409, body: { errors: IepErrorMessage.VERSION_CONFLICT } });
+      expect(
+        await readiness("ana", cookie, {
+          expected_version: 1,
+          readiness: "READY",
+        }),
+      ).toEqual({
+        status: 409,
+        body: { errors: IepErrorMessage.VERSION_CONFLICT },
+      });
     });
 
     it("refuses a student with no plan", async () => {
-      expect(await readiness("ana", await signIn(coordinator, MANAGER), { expected_version: 1, readiness: "READY" })).toEqual({ status: 409, body: { errors: IepErrorMessage.NO_PLAN } });
+      expect(
+        await readiness("ana", await signIn(coordinator, MANAGER), {
+          expected_version: 1,
+          readiness: "READY",
+        }),
+      ).toEqual({ status: 409, body: { errors: IepErrorMessage.NO_PLAN } });
     });
 
     it("is for managers of the unit only", async () => {
       await withGoal();
 
-      expect((await readiness("ana", await signIn(teacherOne, WRITER), { expected_version: 1, readiness: "READY" })).status).toBe(403);
-      expect((await readiness("ana", await signIn(coordinatorSecondary, MANAGER, SECONDARY), { expected_version: 1, readiness: "READY" })).status).toBe(403);
+      expect(
+        (
+          await readiness("ana", await signIn(teacherOne, WRITER), {
+            expected_version: 1,
+            readiness: "READY",
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await readiness(
+            "ana",
+            await signIn(coordinatorSecondary, MANAGER, SECONDARY),
+            { expected_version: 1, readiness: "READY" },
+          )
+        ).status,
+      ).toBe(403);
     });
 
     it.each([
@@ -449,14 +943,32 @@ describe("IEP design", () => {
     ])("refuses %s", async (_label, change) => {
       const cookie = await withGoal();
 
-      expect((await readiness("ana", cookie, { expected_version: 1, readiness: "READY", ...change })).status).toBe(400);
+      expect(
+        (
+          await readiness("ana", cookie, {
+            expected_version: 1,
+            readiness: "READY",
+            ...change,
+          })
+        ).status,
+      ).toBe(400);
     });
 
     it("writes the change to the log", async () => {
       const cookie = await withGoal();
-      await readiness("ana", cookie, { expected_version: 1, readiness: "READY" });
+      await readiness("ana", cookie, {
+        expected_version: 1,
+        readiness: "READY",
+      });
 
-      expect(await prismaClient.iepChange.count({ where: { plan: { student_id: ids.ana }, action: IepAction.READINESS_CHANGED } })).toBe(1);
+      expect(
+        await prismaClient.iepChange.count({
+          where: {
+            plan: { student_id: ids.ana },
+            action: IepAction.READINESS_CHANGED,
+          },
+        }),
+      ).toBe(1);
     });
   });
 
@@ -466,9 +978,15 @@ describe("IEP design", () => {
       await addGoal("ana", await signIn(teacherOne, WRITER));
       await signIn(coordinator, MANAGER);
 
-      expect(names(await list(cookie, `?plan_status=${IepPlanStatus.DRAFT}`))).toEqual(["Ana"]);
-      expect(names(await list(cookie, `?plan_status=${IepPlanStatus.NOT_STARTED}`))).toEqual(["Dee"]);
-      expect(names(await list(cookie, `?plan_status=${IepPlanStatus.READY}`))).toEqual([]);
+      expect(
+        names(await list(cookie, `?plan_status=${IepPlanStatus.DRAFT}`)),
+      ).toEqual(["Ana"]);
+      expect(
+        names(await list(cookie, `?plan_status=${IepPlanStatus.NOT_STARTED}`)),
+      ).toEqual(["Cy", "Dee"]);
+      expect(
+        names(await list(cookie, `?plan_status=${IepPlanStatus.READY}`)),
+      ).toEqual([]);
     });
 
     it("pages by the size asked for, and refuses bad queries", async () => {
@@ -478,9 +996,15 @@ describe("IEP design", () => {
       const second = await list(cookie, "?size=2&page=2");
 
       expect(first.body.data!.items).toHaveLength(2);
-      expect(second.body.data!.items).toHaveLength(1);
-      expect(first.body.data!.paging).toEqual({ page: 1, size: 2, total: 3, total_pages: 2 });
-      for (const query of ["?page=0", "?size=101", "?plan_status=OPEN", "?x=1"]) expect((await list(cookie, query)).status).toBe(400);
+      expect(second.body.data!.items).toHaveLength(2);
+      expect(first.body.data!.paging).toEqual({
+        page: 1,
+        size: 2,
+        total: 4,
+        total_pages: 2,
+      });
+      for (const query of ["?page=0", "?size=101", "?plan_status=OPEN", "?x=1"])
+        expect((await list(cookie, query)).status).toBe(400);
     });
   });
 });

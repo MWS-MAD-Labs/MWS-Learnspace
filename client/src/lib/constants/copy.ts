@@ -8,6 +8,7 @@ export enum ButtonLabel {
   BACK_HOME = "Back to Home",
   CONFIRM = "Confirm",
   CANCEL = "Cancel",
+  CLOSE = "Close",
   TRY_AGAIN = "Try Again",
   BACK_TO_HUB = "Back to MWS Hub",
 }
@@ -27,8 +28,10 @@ export enum NavLabel {
   DASHBOARD = "Dashboard",
   CLASSES = "Classes",
   AUDIT_LOG = "Audit Log",
+  ATTENDANCE_REQUESTS = "Attendance Requests",
   HOLIDAYS = "School Holidays",
   OBSERVATIONS = "Observations",
+  IEP = "IEP",
   OBSERVATION_LOG = "Observation Log",
   SCHOOL_HOURS = "School Hours",
 }
@@ -155,7 +158,7 @@ export enum AttendanceText {
   LOCKED_NOTE = "Submitted attendance can not be changed.",
   RELOAD = "Reload",
   SUBMITTED = "Attendance submitted.",
-  CORRECTION_SAVED = "Correction saved.",
+  CORRECTION_REQUESTED = "Correction request submitted.",
   CONFLICT = "Attendance was changed by someone else. Reload and try again.",
   VIEW_ONLY = "You can view this day but not record it.",
   ALL_SUBMITTED = "Attendance for this day has been submitted.",
@@ -179,9 +182,9 @@ export enum AttendanceText {
   REASON_TOO_LONG = "Reason can have up to 300 characters",
   CORRECTED = "Corrected",
   HISTORY = "History",
-  CORRECT = "Correct",
-  CORRECT_TITLE = "Correct Attendance",
-  SAVE_CORRECTION = "Save Correction",
+  CORRECT = "Request Correction",
+  CORRECT_TITLE = "Request Attendance Correction",
+  SAVE_CORRECTION = "Submit Request",
   RESTORE = "Restore This Version",
   CHANGED_TO = "to",
   CHANGED_BY = "by",
@@ -190,6 +193,53 @@ export enum AttendanceText {
   HISTORY_FAILED = "Could not load the history.",
   HISTORY_FAILED_MESSAGE = "Close this dialog and try again.",
   CLOSE = "Close",
+}
+
+export enum AttendanceRequestText {
+  TITLE = "Attendance Requests",
+  MY_REQUESTS = "My Requests",
+  TO_REVIEW = "To Review",
+  NAVIGATION = "Attendance request sections",
+  PENDING = "Pending",
+  HISTORY = "History",
+  LOADING = "Loading attendance requests...",
+  EMPTY_PENDING = "No pending attendance requests.",
+  EMPTY_HISTORY = "No attendance request history.",
+  FAILED_TITLE = "Could not load attendance requests",
+  CAPTION = "Attendance Requests",
+  STUDENT = "Student",
+  NIS = "NIS",
+  CLASS = "Class",
+  DATE = "Attendance Date",
+  FROM = "From",
+  TO = "To",
+  STATUS = "Status",
+  REQUESTED = "Requested At",
+  ACTIONS = "Actions",
+  ROW_ACTIONS = "Attendance Request Actions",
+  DETAILS = "Details",
+  DETAILS_TITLE = "Attendance Request Details",
+  REASON = "Reason",
+  REQUESTED_BY = "Requested By",
+  DECIDED_BY = "Decided By",
+  DECISION_NOTE = "Decision Note",
+  CANCEL = "Cancel Request",
+  CANCELLED = "Attendance request cancelled.",
+  APPROVE = "Approve",
+  APPROVE_TITLE = "Approve Attendance Request",
+  APPROVED = "Attendance request approved.",
+  REJECT = "Reject",
+  REJECT_TITLE = "Reject Attendance Request",
+  REJECTED = "Attendance request rejected.",
+  NOTE = "Decision Note",
+  NOTE_REQUIRED = "A decision note is required.",
+}
+
+export enum AttendanceCorrectionStatusLabel {
+  PENDING = "Pending",
+  APPROVED = "Approved",
+  REJECTED = "Rejected",
+  CANCELLED = "Cancelled",
 }
 
 export const attendanceProgressCopy = {
@@ -334,7 +384,6 @@ export enum SelectText {
 
 export enum AuditText {
   TITLE = "Audit Log",
-  SUBTITLE = "Every attendance submit and correction.",
   LOADING = "Loading audit log...",
   CAPTION = "Attendance changes",
   FROM_LABEL = "From",
@@ -445,7 +494,6 @@ export enum HolidayColumnLabel {
 }
 
 export enum DashboardText {
-  SUBTITLE = "What needs attention today.",
   LOADING = "Loading your day...",
   NOTHING = "Nothing To Do Today",
   NOTHING_MESSAGE = "You're all caught up for the day.",
@@ -471,6 +519,12 @@ export enum DashboardText {
   VIEW_ALL = "View All Classes",
   GREETING = "Good to see you",
   SCHOOL_TIME = "School Time",
+  CLASS = "Class",
+  CLASSES = "Classes",
+  STUDENT_REMAINING = "Student Remaining",
+  STUDENTS_REMAINING = "Students Remaining",
+  ATTENDANCE_COMPLETE = "Attendance Complete",
+  ATTENDANCE_UNAVAILABLE = "Some Attendance Data Unavailable",
 }
 
 export enum DashboardColumnLabel {
@@ -484,7 +538,6 @@ export enum DashboardColumnLabel {
 
 export enum ObservationText {
   TITLE = "Observations",
-  SUBTITLE = "Special education observations assigned to teachers.",
   LOADING = "Loading observations...",
   CAPTION = "Observations",
   EMPTY = "No observations to show.",
@@ -653,7 +706,6 @@ export enum StudentHistoryText {
 
 export enum ObservationAuditText {
   TITLE = "Observation Log",
-  SUBTITLE = "Every step of an observation and every time someone else read the answers.",
   LOADING = "Loading observation log...",
   CAPTION = "Observation changes",
   FROM_LABEL = "From",
@@ -704,7 +756,6 @@ export enum SchoolSummaryText {
 
 export enum SchoolHourText {
   TITLE = "School Hours",
-  SUBTITLE = "When each unit starts and ends. A schedule with dates replaces the regular one on those days.",
   LOADING = "Loading school hours...",
   CAPTION = "School hours",
   ADD = "Add School Hours",
@@ -724,7 +775,8 @@ export enum SchoolHourText {
   FROM_LABEL = "From (optional)",
   TO_LABEL = "To (optional)",
   DATES_HINT = "Leave both dates empty for the regular schedule.",
-  EMPTY = "No school hours yet.",
+  EMPTY = "No School Hours Yet",
+  EMPTY_MESSAGE = "Add the regular hours for each unit to power the Dashboard clock.",
   FAILED_TITLE = "Could not load school hours",
   UNIT_REQUIRED = "Pick a unit.",
   NAME_REQUIRED = "Give the schedule a name.",
@@ -801,6 +853,21 @@ export enum ObservationSummaryText {
   TRUNCATED = "Only the teachers with the most open observations are shown.",
 }
 
+export enum AuditSummaryText {
+  TITLE = "Audit Activity",
+  LOADING = "Loading audit activity...",
+  FAILED_TITLE = "Could not load audit activity",
+  ATTENDANCE_CHART = "Attendance Audit Activity",
+  OBSERVATION_CHART = "Observation Audit Activity",
+  SUBMITTED = "Submitted",
+  CORRECTED = "Corrected",
+  ASSIGNED = "Assigned",
+  DRAFT_SAVED = "Draft Saved",
+  COMPLETED = "Completed",
+  CANCELLED = "Cancelled",
+  VIEWED = "Viewed",
+}
+
 export enum ObservationSummaryColumnLabel {
   TEACHER = "Teacher",
   EMAIL = "Email",
@@ -818,4 +885,125 @@ export enum ObservationChartText {
   BUSIEST = "most was",
   WEEK_OF = "in the week of",
   COMPLETED_VALUE = "Completed",
+}
+
+export enum IepPlanStatusLabel {
+  NOT_STARTED = "Not Started",
+  DRAFT = "Draft",
+  READY = "Ready",
+}
+
+export enum IepGoalStatusLabel {
+  ACTIVE = "Active",
+  ACHIEVED = "Achieved",
+}
+
+// An open item and what it asks for, for the list a count opens.
+export enum IepOutstandingLabel {
+  NO_SUPPORT_TEACHER = "SE Teacher Not Assigned",
+  NO_PLAN = "No Plan",
+  NO_ACTIVE_GOAL = "No Active Goal",
+  GOAL_WITHOUT_OWNER = "Goal Without Owner",
+  NOT_READY = "Not Ready",
+}
+
+export enum IepOutstandingHint {
+  NO_SUPPORT_TEACHER = "Assign an SE Teacher in Central before writing this IEP.",
+  NO_PLAN = "Add the first goal to start the plan.",
+  NO_ACTIVE_GOAL = "Every goal is achieved. Add a goal or reopen one.",
+  GOAL_WITHOUT_OWNER = "An active goal has no responsible teacher.",
+  NOT_READY = "The plan is still a draft.",
+}
+
+export enum IepColumnLabel {
+  STUDENT = "Student",
+  CLASS = "Class",
+  NEEDS = "Needs",
+  SE_TEACHER = "SE Teacher",
+  STATUS = "Status",
+  GOALS = "Active Goals",
+  OWNERS = "Responsible",
+  OPEN_ITEMS = "Open Items",
+  UPDATED = "Updated",
+}
+
+export enum IepText {
+  TITLE = "IEP",
+  LOADING = "Loading IEP...",
+  CAPTION = "Students and their IEP",
+  EMPTY = "No students with an IEP to show.",
+  FAILED_TITLE = "Could not load the IEP",
+  STATUS_LABEL = "Plan status",
+  ALL_STATUSES = "All Statuses",
+  BACK = "Back to IEP",
+  NO_PLAN = "This student has no IEP yet.",
+  NO_PLAN_MESSAGE = "Add the first goal to start it.",
+  ADD_GOAL = "Add Goal",
+  NEW_VERSION = "New Version",
+  REOPEN = "Reopen",
+  HISTORY = "Version History",
+  MARK_READY = "Mark Ready",
+  BACK_TO_DRAFT = "Back to Draft",
+  READY_MARKED = "IEP marked ready.",
+  DRAFT_MARKED = "IEP is a draft again.",
+  GOAL_ADDED = "Goal added.",
+  GOAL_REVISED = "New version saved.",
+  GOAL_REOPENED = "Goal reopened.",
+  GOALS = "Goals",
+  NO_GOALS = "There are no goals yet.",
+  STRATEGY = "Strategy and support",
+  CRITERIA = "Success criteria",
+  EFFECTIVE = "Effective",
+  FROM = "from",
+  UNTIL = "until",
+  OPEN_ENDED = "no end date",
+  OWNERS = "Responsible",
+  NO_OWNER = "Nobody is responsible yet",
+  VERSION = "Version",
+  STALE = "The IEP was changed by someone else. It has been reloaded.",
+  ROW_ACTIONS = "Goal Actions",
+  OWNERS_MANY = "Teachers",
+  OWNERS_LIST = "Responsible teachers of",
+  OPEN_ONE = "Open Item",
+  OPEN_MANY = "Open Items",
+  OPEN_LIST = "Open items of",
+  PLAN_LABEL = "IEP status",
+  LEARNING_CONTEXT = "Learning Context",
+  NEED_TYPES = "Need Types",
+  NEED_TYPES_LIST = "Needs of",
+  NEED_ONE = "Need",
+  NEED_MANY = "Needs",
+  SUPPORT_SUMMARY = "Learning Support Summary",
+  ACCOMMODATIONS = "Classroom Accommodations",
+  NOT_ASSIGNED = "Not Assigned",
+  NOT_RECORDED = "Not recorded",
+  ASSIGNMENT_REQUIRED = "Assign an SE Teacher in Central before writing this IEP.",
+}
+
+export enum IepFormText {
+  ADD_TITLE = "Add Goal",
+  VERSION_TITLE = "New Version",
+  REOPEN_TITLE = "Reopen Goal",
+  HISTORY_TITLE = "Version History",
+  GOAL_LABEL = "Goal",
+  STRATEGY_LABEL = "Strategy and support",
+  CRITERIA_LABEL = "Success criteria",
+  FROM_LABEL = "Effective from",
+  TO_LABEL = "Effective until",
+  OWNERS_LEGEND = "Responsible teachers",
+  NO_SUPPORTS = "This student has no support teacher to choose from.",
+  SAVE = "Save Goal",
+  SAVE_VERSION = "Save Version",
+  REASON_LABEL = "Reason",
+  CONFIRM_LABEL = "I confirm this goal is reopened",
+  REOPEN_CONFIRM = "Reopen Goal",
+  KEEP = "Keep Achieved",
+  GOAL_REQUIRED = "Write the goal.",
+  STRATEGY_REQUIRED = "Write the strategy and support.",
+  CRITERIA_REQUIRED = "Write the success criteria.",
+  FROM_REQUIRED = "Pick the day the goal starts.",
+  DATE_ORDER = "The end must not be before the start.",
+  REASON_REQUIRED = "A reason is required.",
+  CONFIRM_REQUIRED = "Confirm to reopen.",
+  CLOSE = "Close",
 }
