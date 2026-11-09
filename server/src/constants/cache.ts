@@ -4,6 +4,9 @@ export enum CacheKey {
   ACADEMIC_CLASSES = "academic:classes",
   ACADEMIC_SUBJECTS = "academic:subjects",
   ACADEMIC_STUDENTS = "academic:students",
+  GUARDIAN_CODE = "guardian:code",
+  GUARDIAN_COOLDOWN = "guardian:cooldown",
+  GUARDIAN_SESSION = "guardian:session",
   SYNC_LOCK = "sync:lock",
 }
 

@@ -12,6 +12,13 @@ const envSchema = z.object({
   CENTRAL_API_BASE_URL: url(),
   CENTRAL_API_TOKEN: z.string().max(512),
   CENTRAL_ORGANIZATION_ID: z.string().max(64),
+  // Mail for guardian sign-in codes. Without SMTP_HOST no mail can be sent (tests keep mail in memory).
+  SMTP_HOST: z.string().max(255).optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+  SMTP_SECURE: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  SMTP_USER: z.string().max(255).optional(),
+  SMTP_PASSWORD: z.string().max(255).optional(),
+  SMTP_FROM: z.string().min(1).max(255).default("Learnspace <no-reply@millennia21.id>"),
   CENTRAL_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(30),
 });
 

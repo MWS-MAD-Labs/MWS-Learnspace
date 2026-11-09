@@ -73,6 +73,11 @@ export const LIMITS = {
   IEP_OWNERS_MAX: 10,
   IEP_PAGE_SIZE_DEFAULT: 25,
   IEP_PAGE_SIZE_MAX: 100,
+  GUARDIAN_CODE_LENGTH: 6,
+  GUARDIAN_CODE_TTL_SECONDS: 600,
+  GUARDIAN_CODE_ATTEMPTS_MAX: 5,
+  GUARDIAN_CODE_COOLDOWN_SECONDS: 60,
+  GUARDIAN_SESSION_TTL_SECONDS: 7 * 24 * 60 * 60,
   CENTRAL_PAGE_SIZE: 100,
   CENTRAL_PAGES_MAX: 50,
   // A school has more guardians than students, so their list may run longer than the others.
