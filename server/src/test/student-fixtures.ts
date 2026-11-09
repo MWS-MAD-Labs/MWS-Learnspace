@@ -42,6 +42,17 @@ export const centralSpecialEducation = (label: string, overrides: Record<string,
   };
 };
 
+// A parent or guardian of a student, as Central lists them. label names the guardian.
+export const centralGuardian = (studentLabel: string, label = "parent", overrides: Record<string, unknown> = {}) => ({
+  id: centralId(`guardian-${studentLabel}-${label}`),
+  student_id: centralId(studentLabel),
+  full_name: `Guardian ${label}`,
+  email: `${label}@parents.example.com`,
+  type: "MOTHER",
+  is_primary: false,
+  ...overrides,
+});
+
 export const findTestStudents = () =>
   prismaClient.student.findMany({
     where: { central_id: { startsWith: TEST_RUN_ID } },

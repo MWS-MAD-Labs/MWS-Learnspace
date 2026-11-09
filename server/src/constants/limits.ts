@@ -75,4 +75,6 @@ export const LIMITS = {
   IEP_PAGE_SIZE_MAX: 100,
   CENTRAL_PAGE_SIZE: 100,
   CENTRAL_PAGES_MAX: 50,
+  // A school has more guardians than students, so their list may run longer than the others.
+  GUARDIAN_PAGES_MAX: 200,
 } as const;

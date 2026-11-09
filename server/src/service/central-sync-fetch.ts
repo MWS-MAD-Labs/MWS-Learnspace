@@ -30,15 +30,15 @@ export function parseCentral<T extends z.ZodType>(schema: T, body: unknown, sour
   return parsed.data;
 }
 
-const pagingSchema = z.object({
-  total_page: z.number().int().min(0).max(LIMITS.CENTRAL_PAGES_MAX),
+const pagingSchema = (maxPages: number) => z.object({
+  total_page: z.number().int().min(0).max(maxPages),
   total_item: z.number().int().min(0),
 });
 
 // Reads every page of a Central list. A list that changes between pages fails
 // the sync, so a half-read list is never written.
-export async function fetchAllPages<T extends z.ZodType>(path: CentralPath, itemSchema: T): Promise<z.infer<T>[]> {
-  const pageSchema = z.object({ data: z.array(itemSchema).max(LIMITS.CENTRAL_PAGE_SIZE), paging: pagingSchema });
+export async function fetchAllPages<T extends z.ZodType>(path: CentralPath, itemSchema: T, maxPages: number = LIMITS.CENTRAL_PAGES_MAX): Promise<z.infer<T>[]> {
+  const pageSchema = z.object({ data: z.array(itemSchema).max(LIMITS.CENTRAL_PAGE_SIZE), paging: pagingSchema(maxPages) });
   const items: z.infer<T>[] = [];
   let expected = 0;
 

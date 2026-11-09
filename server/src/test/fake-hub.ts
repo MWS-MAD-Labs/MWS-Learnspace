@@ -27,6 +27,7 @@ const CLASSES_PATH = "/api/internal/classes";
 const ASSIGNMENTS_PATH = "/api/internal/class-teacher-assignments";
 const STUDENTS_PATH = "/api/internal/students";
 const SPECIAL_EDUCATION_PATH = "/api/internal/students/special-education";
+const GUARDIANS_PATH = "/api/internal/students/guardians";
 const SUPPORTS_PATH = "/api/internal/student-support-assignments";
 const emptyList = (): FakeList => ({ items: [], delayMs: 0 });
 const pagedLists = new Map<string, FakeList>([
@@ -34,6 +35,7 @@ const pagedLists = new Map<string, FakeList>([
   [ASSIGNMENTS_PATH, emptyList()],
   [STUDENTS_PATH, emptyList()],
   [SPECIAL_EDUCATION_PATH, emptyList()],
+  [GUARDIANS_PATH, emptyList()],
   [SUPPORTS_PATH, emptyList()],
 ]);
 
@@ -234,6 +236,15 @@ export const FakeCentral = {
   },
   specialEducationRaw(response: FakeResponse) {
     pagedLists.set(SPECIAL_EDUCATION_PATH, { ...emptyList(), raw: response });
+  },
+  guardians(items: unknown[], options: FakeListOptions = {}) {
+    pagedLists.set(GUARDIANS_PATH, { items, delayMs: options.delayMs ?? 0, totalItem: options.totalItem });
+  },
+  guardiansRaw(response: FakeResponse) {
+    pagedLists.set(GUARDIANS_PATH, { ...emptyList(), raw: response });
+  },
+  resetGuardians() {
+    pagedLists.set(GUARDIANS_PATH, emptyList());
   },
   resetStudents() {
     pagedLists.set(STUDENTS_PATH, emptyList());

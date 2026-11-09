@@ -4,6 +4,7 @@ import { logger } from "../lib/logger";
 import { AcademicSyncService } from "../service/academic-sync-service";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
+import { GuardianSyncService } from "../service/guardian-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
 
 const MS_PER_MINUTE = 60_000;
@@ -12,7 +13,7 @@ declare global {
   var __syncSchedulerTimer: ReturnType<typeof setInterval> | undefined;
 }
 
-// Each sync refers to the one before: years, classes, students, then support teachers.
+// Each sync refers to the one before: years, classes, students, then support teachers and guardians.
 async function runSyncs() {
   try {
     await AcademicSyncService.syncAcademicYears();
@@ -33,6 +34,11 @@ async function runSyncs() {
     await SupportSyncService.syncSupports();
   } catch (error) {
     logger.error("Support sync failed", { error: String(error) });
+  }
+  try {
+    await GuardianSyncService.syncGuardians();
+  } catch (error) {
+    logger.error("Guardian sync failed", { error: String(error) });
   }
 }
 

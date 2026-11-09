@@ -5,6 +5,7 @@ import { runScenario } from "../dev-stack/scenarios";
 import { DevWorld, buildYear } from "../dev-stack/world";
 import { Permission, permissions } from "../permissions";
 import { centralAssignmentSchema, centralClassSchema } from "../validation/central-class-validation";
+import { centralGuardianSchema, guardianEmail } from "../validation/central-guardian-validation";
 import { centralAcademicYearsSchema } from "../validation/central-academic-validation";
 import { centralSpecialEducationSchema, centralStudentSchema } from "../validation/central-student-validation";
 import { centralSupportSchema } from "../validation/central-support-validation";
@@ -50,6 +51,22 @@ describe("what the fake Central holds", () => {
     for (const row of data.students()) expect(centralStudentSchema.safeParse(row).success).toBe(true);
     for (const row of data.specialEducation()) expect(centralSpecialEducationSchema.safeParse(row).success).toBe(true);
     for (const row of data.supports()) expect(centralSupportSchema.safeParse(row).success).toBe(true);
+    for (const row of data.guardians()) {
+      expect(centralGuardianSchema.safeParse(row).success).toBe(true);
+      expect(guardianEmail(row.email)).toBe(row.email);
+    }
+  });
+
+  it("gives guardians a parent of two children and a student with no guardian at all", () => {
+    const data = world();
+    const guardians = data.guardians();
+    const students = data.data.students;
+    const byEmail = new Map<string, Set<string>>();
+    for (const guardian of guardians) byEmail.set(guardian.email, (byEmail.get(guardian.email) ?? new Set()).add(guardian.student_id));
+
+    expect([...byEmail.values()].some((set) => set.size === 2)).toBe(true);
+    expect(students.some((student) => !guardians.some((guardian) => guardian.student_id === student.id))).toBe(true);
+    expect(new Set(guardians.map((guardian) => guardian.id)).size).toBe(guardians.length);
   });
 
   it("has the data docs/uat.md asks for", () => {

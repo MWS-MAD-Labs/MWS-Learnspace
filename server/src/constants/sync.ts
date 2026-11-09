@@ -6,6 +6,7 @@ export enum SyncJob {
   CLASSES = "classes",
   STUDENTS = "students",
   SUPPORTS = "supports",
+  GUARDIANS = "guardians",
 }
 
 export enum SyncStatus {
@@ -22,6 +23,10 @@ const SYNC_LOCK_MARGIN_SECONDS = 60;
 // Covers the slowest possible run (two lists at max pages, each page at the
 // timeout, then the transaction), so the lock never expires mid-run. About 18
 // minutes, under the 30 minute schedule.
+// The guardian list can run to more pages, so its lock lasts as long as that slowest run.
+export const GUARDIAN_SYNC_LOCK_TTL_SECONDS =
+  (LIMITS.GUARDIAN_PAGES_MAX * CENTRAL_TIMEOUT_MS + SYNC_TRANSACTION_TIMEOUT_MS) / MS_PER_SECOND + SYNC_LOCK_MARGIN_SECONDS;
+
 export const SYNC_LOCK_TTL_SECONDS =
   (2 * LIMITS.CENTRAL_PAGES_MAX * CENTRAL_TIMEOUT_MS + SYNC_TRANSACTION_TIMEOUT_MS) / MS_PER_SECOND +
   SYNC_LOCK_MARGIN_SECONDS;

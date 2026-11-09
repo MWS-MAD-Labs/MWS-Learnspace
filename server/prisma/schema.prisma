@@ -32,6 +32,13 @@ enum SupportRole {
   SPECIAL_ED
 }
 
+// Same values as Central's ParentType.
+enum GuardianRelationship {
+  FATHER
+  MOTHER
+  GUARDIAN
+}
+
 enum SpecialNeedType {
   LEARNING
   COGNITIVE
@@ -288,6 +295,7 @@ model Student {
   iep_plan                 IepPlan?
   iep_evidence             IepWeeklyEvidence[]
   iep_reports              IepReport[]
+  guardians                Guardian[]
   synced_at                DateTime
   created_at               DateTime                @default(now())
   updated_at               DateTime                @updatedAt
@@ -538,6 +546,28 @@ model IepChange {
 
   @@index([plan_id, created_at])
   @@map("iep_changes")
+}
+
+// A parent or guardian Central has an email for, copied by the guardian sync. One row per student, so a parent of two
+// children has two rows with the same email. Rows that leave Central stay, inactive, for what was published to them.
+model Guardian {
+  id           String               @id @default(uuid()) @db.Uuid
+  central_id   String               @unique @db.VarChar(64)
+  student_id   String               @db.Uuid
+  student      Student              @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  full_name    String               @db.VarChar(150)
+  // Lowercase, as the guardian will type it to sign in.
+  email        String               @db.VarChar(100)
+  relationship GuardianRelationship
+  is_primary   Boolean              @default(false)
+  is_active    Boolean              @default(true)
+  synced_at    DateTime
+  created_at   DateTime             @default(now())
+  updated_at   DateTime             @updatedAt
+
+  @@index([email, is_active])
+  @@index([student_id, is_active])
+  @@map("guardians")
 }
 
 // What happened for a student in one week (the Monday it starts). Entries are per goal and are written while it is

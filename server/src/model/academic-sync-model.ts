@@ -31,6 +31,15 @@ export type StudentSyncSummary = {
   students_without_class: number;
 };
 
+export type GuardianSyncSummary = {
+  guardians_created: number;
+  guardians_updated: number;
+  guardians_deactivated: number;
+  // Information only: guardians of students Learnspace does not hold, and rows whose email is not usable.
+  guardians_without_student: number;
+  guardians_invalid_email: number;
+};
+
 export type SupportSyncSummary = {
   supports_created: number;
   supports_updated: number;
@@ -47,5 +56,6 @@ export type AcademicSyncResult = SyncResult<AcademicSyncSummary>;
 export type ClassSyncResult = SyncResult<ClassSyncSummary>;
 export type StudentSyncResult = SyncResult<StudentSyncSummary>;
 export type SupportSyncResult = SyncResult<SupportSyncSummary>;
+export type GuardianSyncResult = SyncResult<GuardianSyncSummary>;
 
 export const hasChanges = (summary: Record<string, number>) => Object.values(summary).some((count) => count > 0);

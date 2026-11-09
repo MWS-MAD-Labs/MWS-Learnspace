@@ -38,6 +38,15 @@ export type CentralStudentRow = {
   enrollment_start_date: string | null;
 };
 export type CentralSupportRow = { student_id: string; role: "SPECIAL_ED"; workforce_member: CentralMember };
+export type CentralGuardianRow = {
+  id: string;
+  student_id: string;
+  full_name: string;
+  email: string;
+  type: "FATHER" | "MOTHER" | "GUARDIAN";
+  is_primary: boolean;
+};
+
 export type CentralSpecialEducationRow = {
   id: string;
   person_id: string;
@@ -235,6 +244,19 @@ export class DevWorld {
 
   supports() {
     return this.data.supports;
+  }
+
+  // A mother for every student, plus a father shared by the first two students (one parent of two children) and a
+  // guardian with the same address as that father's. The last student has none, so a student without a guardian shows.
+  guardians(): CentralGuardianRow[] {
+    const students = this.data.students;
+    const shared = students.slice(0, 2);
+    return students.slice(0, -1).flatMap((student, index): CentralGuardianRow[] => [
+      { id: `dev-guardian-mother-${student.id}`, student_id: student.id, full_name: `Ibu ${student.nick_name}`, email: `ibu.${student.nick_name.toLowerCase()}.${index + 1}@parents.dev.local`, type: "MOTHER", is_primary: true },
+      ...(shared.includes(student)
+        ? [{ id: `dev-guardian-father-${student.id}`, student_id: student.id, full_name: "Ayah Bersama", email: "ayah.bersama@parents.dev.local", type: "FATHER" as const, is_primary: false }]
+        : []),
+    ]);
   }
 
   // Central lists a student here once marked Special Needs; the supported students are, plus one with no teacher yet.

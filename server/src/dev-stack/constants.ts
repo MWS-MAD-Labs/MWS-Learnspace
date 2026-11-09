@@ -41,6 +41,7 @@ export enum StackPath {
   ASSIGNMENTS = "/api/internal/class-teacher-assignments",
   STUDENTS = "/api/internal/students",
   SPECIAL_EDUCATION = "/api/internal/students/special-education",
+  GUARDIANS = "/api/internal/students/guardians",
   SUPPORTS = "/api/internal/student-support-assignments",
 }
 
