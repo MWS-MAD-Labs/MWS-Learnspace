@@ -15,11 +15,11 @@ type Args = { today: string; studentId: string; teacher: AuthPrincipal; coordina
 const WEEK = 7;
 
 // Weekly evidence and reports for a student whose IEP is ready, so the pages for them have something to show.
-// Three submitted weeks, one draft this week, and four reports at different points of the review. The approved one is
-// shared with the guardians, one of whom has read it.
+// Four submitted weeks, one draft this week, and five reports at different points of the review. Two are approved: one is
+// shared with the guardians, one of whom has read it, and the other waits to be shared.
 export async function seedIep({ today, studentId, teacher, coordinator }: Args): Promise<{ evidenceWeeks: number; reports: number }> {
   const thisMonday = mondayOf(today);
-  const [oldest, middle, latest] = [-3, -2, -1].map((back) => addDays(thisMonday, back * WEEK)) as [string, string, string];
+  const [earliest, oldest, middle, latest] = [-4, -3, -2, -1].map((back) => addDays(thisMonday, back * WEEK)) as [string, string, string, string];
   const design = await IepService.get(studentId, teacher);
   const [steady, quick] = design.goals;
   if (!steady || !quick) return { evidenceWeeks: 0, reports: 0 };
@@ -43,6 +43,7 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
     await IepEvidenceService.save(studentId, { week_starting: week, expected_version: 0, entries }, teacher);
     await IepEvidenceService.submit(studentId, { week_starting: week, expected_version: 1, entries }, teacher);
   };
+  await submitWeek(earliest, [entry(steady, 3, "Greeted one classmate after a reminder"), entry(quick, 2, "Needed help to find the card")]);
   await submitWeek(oldest, [entry(steady, 3, "Greeted one classmate with a prompt"), entry(quick, 3, "Used the card once with help")]);
   await submitWeek(middle, [entry(steady, 4, "Greeted two classmates"), entry(quick, 4, "Used the card twice without help")]);
   // The second goal is met in the last week, so it shows as achieved and the report keeps its history.
@@ -71,6 +72,8 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
     await prismaClient.iepReportAcknowledgment.create({ data: { publication_id: publication.id, guardian_id: guardian.id } });
   };
 
+  // The earliest week is approved and not shared yet, so Publish to Guardians is there to try.
+  await decide(await send(await weekly(earliest)), IepReviewCommand.APPROVE);
   // The oldest week was sent back for more detail, the middle one is approved, the last one waits for the coordinator.
   await decide(await send(await weekly(oldest)), IepReviewCommand.REQUEST_REVISION, "Add what the family can do at home");
   const approved = await decide(await send(await weekly(middle)), IepReviewCommand.APPROVE);
@@ -80,5 +83,5 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   const monthly = await IepReportService.generate(studentId, { report_type: IepReportType.MONTHLY, period_start: `${latest.slice(0, 7)}-01`, expected_version: 0 }, teacher);
   await decide(await send(monthly), IepReviewCommand.APPROVE);
 
-  return { evidenceWeeks: 4, reports: 4 };
+  return { evidenceWeeks: 5, reports: 5 };
 }

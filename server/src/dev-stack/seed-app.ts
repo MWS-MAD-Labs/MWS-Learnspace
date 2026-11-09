@@ -218,7 +218,7 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
       goal_text: text,
       strategy_support: "Visual cues and a short routine every day",
       success_criteria: "Does it without a reminder on four days out of five",
-      effective_from: addDays(today, -30),
+      effective_from: addDays(today, -45),
       effective_to: null,
       owner_person_ids: owners,
     });
