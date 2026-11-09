@@ -1,0 +1,233 @@
+import { AuthErrorMessage } from "../constants/auth";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { IepErrorMessage } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
+import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { AuthPrincipal } from "../model/auth-model";
+import {
+  evidenceInclude,
+  evidenceStateOf,
+  toEntryResponse,
+  toWeekItem,
+  type EvidenceRow,
+  type IepEvidenceResponse,
+  type IepEvidenceWeeksResponse,
+} from "../model/iep-evidence-model";
+import { goalVersionInclude, toPerson } from "../model/iep-model";
+import { Permission } from "../permissions";
+import { mondayOf, parseIsoDate, todayIn } from "../utils/date";
+import { serializable } from "../utils/iep-transaction";
+import type {
+  IepEvidenceEntryRequest,
+  IepEvidenceReopenRequest,
+  IepEvidenceSaveRequest,
+  IepEvidenceSubmitRequest,
+  IepEvidenceWeekQuery,
+  IepEvidenceWeeksQuery,
+} from "../validation/iep-evidence-validation";
+import { IepAccessService } from "./iep-access-service";
+
+type Tx = Prisma.TransactionClient;
+
+const has = (principal: AuthPrincipal, permission: Permission) => principal.user.permissions.includes(permission);
+
+const studentSelect = { id: true, nis: true, full_name: true } as const;
+
+const planWithGoals = {
+  goals: {
+    where: { status: IepGoalStatus.ACTIVE },
+    orderBy: { created_at: "asc" },
+    include: { versions: { orderBy: { version: "desc" }, take: 1, include: goalVersionInclude } },
+  },
+} as const satisfies Prisma.IepPlanInclude;
+
+type ActiveGoal = Prisma.IepGoalGetPayload<{ include: (typeof planWithGoals)["goals"]["include"] }>;
+
+// A manager writes every goal of the unit's students; a teacher only the goals they are responsible for.
+const canWriteGoal = (goal: ActiveGoal, principal: AuthPrincipal) =>
+  has(principal, Permission.IEP_MANAGE) || (has(principal, Permission.IEP_WRITE) && goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub));
+
+function assertWeekStarted(week: string) {
+  if (week > mondayOf(todayIn(SCHOOL_TIME_ZONE))) throw new ResponseError(400, IepErrorMessage.WEEK_IN_FUTURE);
+}
+
+async function loadStudent(db: Tx | typeof prismaClient, studentId: string) {
+  const student = await db.student.findUnique({ where: { id: studentId }, select: { ...studentSelect, iep_plan: { include: planWithGoals } } });
+  if (!student) throw new ResponseError(404, IepErrorMessage.STUDENT_NOT_FOUND);
+  return student;
+}
+
+function assertReadyPlan(plan: { readiness: IepReadiness } | null) {
+  if (plan === null || plan.readiness !== IepReadiness.READY) throw new ResponseError(409, IepErrorMessage.EVIDENCE_NEEDS_READY_PLAN);
+}
+
+const findEvidence = (db: Tx | typeof prismaClient, studentId: string, week: string) =>
+  db.iepWeeklyEvidence.findUnique({ where: { student_id_week_starting: { student_id: studentId, week_starting: parseIsoDate(week) } }, include: evidenceInclude });
+
+// Checks every entry against the active goals and what the caller may write. Returns the goals by id.
+function checkEntries(entries: IepEvidenceEntryRequest[], goals: ActiveGoal[], principal: AuthPrincipal): Map<string, ActiveGoal> {
+  const byId = new Map(goals.map((goal) => [goal.id, goal]));
+  for (const entry of entries) {
+    const goal = byId.get(entry.goal_id);
+    if (!goal) throw new ResponseError(400, IepErrorMessage.EVIDENCE_GOAL_UNKNOWN);
+    if (!canWriteGoal(goal, principal)) throw new ResponseError(403, IepErrorMessage.EVIDENCE_GOAL_NOT_YOURS);
+    if (goal.lifecycle_version !== entry.expected_goal_lifecycle_version) throw new ResponseError(409, IepErrorMessage.EVIDENCE_GOAL_STALE);
+  }
+  return byId;
+}
+
+// Replaces the entries of the goals the caller may write. Entries of other teachers' goals stay as they are.
+async function writeEntries(tx: Tx, evidenceId: string, entries: IepEvidenceEntryRequest[], goals: ActiveGoal[], principal: AuthPrincipal) {
+  const writable = goals.filter((goal) => canWriteGoal(goal, principal));
+  await tx.iepEvidenceEntry.deleteMany({ where: { evidence_id: evidenceId, goal_id: { in: writable.map((goal) => goal.id) } } });
+  const byId = new Map(goals.map((goal) => [goal.id, goal]));
+  await tx.iepEvidenceEntry.createMany({
+    data: entries.map((entry) => ({
+      evidence_id: evidenceId,
+      goal_id: entry.goal_id,
+      goal_version_id: byId.get(entry.goal_id)!.versions[0]!.id,
+      goal_lifecycle_version: entry.expected_goal_lifecycle_version,
+      score: entry.score,
+      achievement_confirmed: entry.achievement_confirmed,
+      strategy_support: entry.strategy_support,
+      response_outcome: entry.response_outcome,
+      strengths: entry.strengths,
+      support_needs: entry.support_needs,
+      home_school_connection: entry.home_school_connection,
+      activity: entry.activity,
+      setting: entry.setting,
+      frequency: entry.frequency,
+      author_id: principal.user.id,
+    })),
+  });
+}
+
+const log = (tx: Tx, planId: string, evidenceId: string, goalId: string | null, action: IepAction, principal: AuthPrincipal, reason: string | null = null) =>
+  tx.iepChange.create({ data: { plan_id: planId, evidence_id: evidenceId, goal_id: goalId, action, reason, changed_by_id: principal.user.id } });
+
+async function respond(studentId: string, week: string, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+  const [student, evidence] = await Promise.all([loadStudent(prismaClient, studentId), findEvidence(prismaClient, studentId, week)]);
+  return toResponse(student, week, evidence, principal);
+}
+
+function toResponse(student: Awaited<ReturnType<typeof loadStudent>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal): IepEvidenceResponse {
+  const goals = student.iep_plan?.goals ?? [];
+  const state = evidenceStateOf(evidence);
+  const writable = goals.some((goal) => canWriteGoal(goal, principal));
+  return {
+    student: { id: student.id, nis: student.nis, full_name: student.full_name },
+    week_starting: week,
+    state,
+    version: evidence?.version ?? 0,
+    submitted_at: evidence?.submitted_at?.toISOString() ?? null,
+    goals: goals.map((goal) => ({
+      id: goal.id,
+      lifecycle_version: goal.lifecycle_version,
+      goal_text: goal.versions[0]!.goal_text,
+      strategy_support: goal.versions[0]!.strategy_support,
+      success_criteria: goal.versions[0]!.success_criteria,
+      owners: goal.versions[0]!.owners.map(toPerson),
+      can_write: canWriteGoal(goal, principal),
+    })),
+    entries: (evidence?.entries ?? []).map(toEntryResponse),
+    can_write: writable && state !== "SUBMITTED" && student.iep_plan?.readiness === IepReadiness.READY,
+    can_manage: has(principal, Permission.IEP_MANAGE),
+  };
+}
+
+// Weekly evidence: how each goal went in a week. A draft is written by the teachers responsible, then submitted; a
+// submitted week is locked until a manager reopens it. A confirmed achievement turns its goal into achieved.
+export class IepEvidenceService {
+  static async weeks(studentId: string, query: IepEvidenceWeeksQuery, principal: AuthPrincipal): Promise<IepEvidenceWeeksResponse> {
+    await IepAccessService.assertCanRead(studentId, principal);
+    const where = { student_id: studentId };
+    const [rows, total] = await Promise.all([
+      prismaClient.iepWeeklyEvidence.findMany({
+        where,
+        orderBy: { week_starting: "desc" },
+        skip: (query.page - 1) * query.size,
+        take: query.size,
+        select: { week_starting: true, status: true, version: true, submitted_at: true, _count: { select: { entries: true } } },
+      }),
+      prismaClient.iepWeeklyEvidence.count({ where }),
+    ]);
+    return { items: rows.map(toWeekItem), paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) } };
+  }
+
+  static async get(studentId: string, query: IepEvidenceWeekQuery, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+    await IepAccessService.assertCanRead(studentId, principal);
+    return respond(studentId, query.week_starting, principal);
+  }
+
+  static async save(studentId: string, request: IepEvidenceSaveRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+    await IepAccessService.assertCanWrite(studentId, principal);
+    assertWeekStarted(request.week_starting);
+    await serializable(async (tx) => {
+      const student = await loadStudent(tx, studentId);
+      assertReadyPlan(student.iep_plan);
+      const goals = student.iep_plan!.goals;
+      if (!goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+      checkEntries(request.entries, goals, principal);
+      const existing = await findEvidence(tx, studentId, request.week_starting);
+      if ((existing?.version ?? 0) !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (existing?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
+      const evidence = existing
+        ? await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { version: { increment: 1 } } })
+        : await tx.iepWeeklyEvidence.create({ data: { student_id: studentId, week_starting: parseIsoDate(request.week_starting), author_id: principal.user.id } });
+      await writeEntries(tx, evidence.id, request.entries, goals, principal);
+    });
+    return respond(studentId, request.week_starting, principal);
+  }
+
+  static async submit(studentId: string, request: IepEvidenceSubmitRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+    await IepAccessService.assertCanWrite(studentId, principal);
+    assertWeekStarted(request.week_starting);
+    const now = new Date();
+    await serializable(async (tx) => {
+      const student = await loadStudent(tx, studentId);
+      assertReadyPlan(student.iep_plan);
+      const plan = student.iep_plan!;
+      const goals = plan.goals;
+      if (!goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+      checkEntries(request.entries, goals, principal);
+      const existing = await findEvidence(tx, studentId, request.week_starting);
+      if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
+      if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
+      await writeEntries(tx, existing.id, request.entries, goals, principal);
+      await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { status: IepEvidenceStatus.SUBMITTED, submitted_at: now, version: { increment: 1 } } });
+      await log(tx, plan.id, existing.id, null, IepAction.EVIDENCE_SUBMITTED, principal);
+      // Every confirmed achievement of the week counts, also the ones another teacher saved in the draft.
+      const achieved = await tx.iepEvidenceEntry.findMany({ where: { evidence_id: existing.id, achievement_confirmed: true }, select: { goal_id: true, goal_lifecycle_version: true } });
+      for (const entry of achieved) {
+        const moved = await tx.iepGoal.updateMany({
+          where: { id: entry.goal_id, status: IepGoalStatus.ACTIVE, lifecycle_version: entry.goal_lifecycle_version },
+          data: { status: IepGoalStatus.ACHIEVED, lifecycle_version: { increment: 1 }, achieved_at: now },
+        });
+        if (moved.count === 0) throw new ResponseError(409, IepErrorMessage.EVIDENCE_GOAL_STALE);
+        await log(tx, plan.id, existing.id, entry.goal_id, IepAction.GOAL_ACHIEVED, principal);
+      }
+      if (achieved.length > 0) await tx.iepPlan.update({ where: { id: plan.id }, data: { version: { increment: 1 } } });
+    });
+    return respond(studentId, request.week_starting, principal);
+  }
+
+  static async reopen(studentId: string, request: IepEvidenceReopenRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+    await IepAccessService.assertCanWrite(studentId, principal);
+    await serializable(async (tx) => {
+      const student = await loadStudent(tx, studentId);
+      const existing = await findEvidence(tx, studentId, request.week_starting);
+      if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
+      if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (existing.status !== IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_NOT_SUBMITTED);
+      const confirmed = existing.entries.filter((entry) => entry.achievement_confirmed).map((entry) => entry.goal_id);
+      if (confirmed.length > 0 && (await tx.iepGoal.count({ where: { id: { in: confirmed }, status: IepGoalStatus.ACHIEVED } })) > 0) {
+        throw new ResponseError(409, IepErrorMessage.EVIDENCE_REOPEN_ACHIEVED);
+      }
+      await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { status: IepEvidenceStatus.DRAFT, submitted_at: null, version: { increment: 1 } } });
+      await log(tx, student.iep_plan!.id, existing.id, null, IepAction.EVIDENCE_REOPENED, principal, request.reason);
+    });
+    return respond(studentId, request.week_starting, principal);
+  }
+}

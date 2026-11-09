@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import paginationSource from "#lib/components/ui/Pagination.svelte?raw";
 import Pagination from "#lib/components/ui/Pagination.svelte";
 import TextInput from "#lib/components/ui/TextInput.svelte";
 import { PaginationText } from "#lib/constants/copy.ts";
@@ -57,5 +58,11 @@ describe("Pagination", () => {
     await userEvent.click(screen.getByRole("option", { name: PageSize.MEDIUM }));
 
     expect(onpagesize).toHaveBeenCalledWith(PageSize.MEDIUM);
+  });
+
+  it("keeps the page-size select inside its slot instead of overlapping the arrows", () => {
+    expect(paginationSource).toContain(".size :global(.trigger)");
+    expect(paginationSource).toMatch(/\.size :global\(\.trigger\)\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;/s);
+    expect(paginationSource).toMatch(/\.steps\s*\{[^}]*flex-shrink:\s*0;/s);
   });
 });

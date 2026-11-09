@@ -53,7 +53,26 @@
     gap: var(--space-2);
   }
 
+  .controls {
+    min-width: 0;
+  }
+
+  .steps {
+    flex-shrink: 0;
+  }
+
   .size {
     width: 5rem;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .size :global(.field) {
+    min-width: 0;
+  }
+
+  .size :global(.trigger) {
+    width: 100%;
+    min-width: 0;
   }
 </style>

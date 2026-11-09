@@ -56,3 +56,28 @@ iepRouter.post(
 iepRouter.post("/goals/:id/reopen", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.reopenGoal(c),
 );
+
+iepRouter.get("/students/:id/evidence/weeks", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.evidenceWeeks(c),
+);
+iepRouter.get("/students/:id/evidence", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.evidence(c),
+);
+iepRouter.put(
+  "/students/:id/evidence",
+  writeLimiterMiddleware,
+  ...canWrite,
+  (c) => IepController.saveEvidence(c),
+);
+iepRouter.post(
+  "/students/:id/evidence/submit",
+  writeLimiterMiddleware,
+  ...canWrite,
+  (c) => IepController.submitEvidence(c),
+);
+iepRouter.post(
+  "/students/:id/evidence/reopen",
+  writeLimiterMiddleware,
+  ...canManage,
+  (c) => IepController.reopenEvidence(c),
+);

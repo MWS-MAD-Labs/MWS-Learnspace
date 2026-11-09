@@ -14,6 +14,13 @@ export enum IepOutstanding {
   NOT_READY = "NOT_READY",
 }
 
+// Where one week of evidence stands. Nothing is stored until the first save.
+export enum IepEvidenceState {
+  NOT_STARTED = "NOT_STARTED",
+  DRAFT = "DRAFT",
+  SUBMITTED = "SUBMITTED",
+}
+
 export enum IepErrorMessage {
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a positive whole number",
@@ -32,4 +39,19 @@ export enum IepErrorMessage {
   VERSION_CONFLICT = "The IEP was changed by someone else. Reload and try again.",
   NO_PLAN = "This student has no IEP yet",
   NOT_READY_YET = "An IEP is ready only with an active goal that has a responsible teacher",
+  INVALID_WEEK = "Week starting must be a Monday, written as YYYY-MM-DD",
+  WEEK_IN_FUTURE = "Evidence cannot be written for a week that has not started",
+  INVALID_SCORE = "Score must be a whole number from 1 to 5",
+  ACHIEVEMENT_SCORE = "Only a score of 4 or 5 can confirm that a goal is achieved",
+  DUPLICATE_GOAL_ENTRY = "A goal can appear only once in a week",
+  EVIDENCE_NEEDS_READY_PLAN = "Evidence can be written once the IEP is ready",
+  EVIDENCE_NEEDS_ENTRY = "Add at least one goal before submitting",
+  EVIDENCE_NOT_FOUND = "No draft was saved for this week",
+  EVIDENCE_LOCKED = "This week was submitted. A manager can reopen it",
+  EVIDENCE_NOT_SUBMITTED = "Only a submitted week can be reopened",
+  EVIDENCE_GOAL_UNKNOWN = "A goal in this week is not an active goal of this student",
+  EVIDENCE_GOAL_STALE = "A goal was changed after you opened it. Reload and try again.",
+  EVIDENCE_GOAL_NOT_YOURS = "You are not responsible for one of these goals",
+  EVIDENCE_REOPEN_ACHIEVED = "This week achieved a goal that is still achieved. Reopen the goal first",
+  INVALID_WEEKS_SIZE = "Size must be a whole number from 1 to 52",
 }

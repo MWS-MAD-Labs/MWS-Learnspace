@@ -29,28 +29,8 @@ import type {
   IepReadinessRequest,
   IepReopenRequest,
 } from "../validation/iep-validation";
+import { serializable } from "../utils/iep-transaction";
 import { IepAccessService } from "./iep-access-service";
-
-const SERIALIZATION_FAILURE = "P2034";
-
-// Serializable, so two people changing one IEP never both win: the second is told to reload.
-async function serializable<T>(
-  work: (tx: Prisma.TransactionClient) => Promise<T>,
-): Promise<T> {
-  try {
-    return await prismaClient.$transaction(work, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    });
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === SERIALIZATION_FAILURE
-    ) {
-      throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-    }
-    throw error;
-  }
-}
 
 const has = (principal: AuthPrincipal, permission: Permission) =>
   principal.user.permissions.includes(permission);

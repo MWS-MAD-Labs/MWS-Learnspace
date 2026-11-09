@@ -1,6 +1,8 @@
 import type { Context } from "hono";
+import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepService } from "../service/iep-service";
 import type { AuthVariables } from "../type/hono-context";
+import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
 import { IepValidation } from "../validation/iep-validation";
 import { Validation } from "../validation/validation";
 
@@ -41,5 +43,35 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.READINESS, await body(c));
     return c.json({ data: await IepService.setReadiness(params.id, request, c.get("principal")) });
+  }
+
+  static async evidenceWeeks(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const query = Validation.validate(IepEvidenceValidation.WEEKS_QUERY, c.req.query());
+    return c.json({ data: await IepEvidenceService.weeks(params.id, query, c.get("principal")) });
+  }
+
+  static async evidence(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const query = Validation.validate(IepEvidenceValidation.WEEK_QUERY, c.req.query());
+    return c.json({ data: await IepEvidenceService.get(params.id, query, c.get("principal")) });
+  }
+
+  static async saveEvidence(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepEvidenceValidation.SAVE, await body(c));
+    return c.json({ data: await IepEvidenceService.save(params.id, request, c.get("principal")) });
+  }
+
+  static async submitEvidence(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepEvidenceValidation.SUBMIT, await body(c));
+    return c.json({ data: await IepEvidenceService.submit(params.id, request, c.get("principal")) });
+  }
+
+  static async reopenEvidence(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepEvidenceValidation.REOPEN, await body(c));
+    return c.json({ data: await IepEvidenceService.reopen(params.id, request, c.get("principal")) });
   }
 }

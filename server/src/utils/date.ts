@@ -19,6 +19,9 @@ const MS_PER_DAY = 86_400_000;
 
 export const addDays = (isoDate: string, days: number) => formatIsoDate(new Date(parseIsoDate(isoDate).getTime() + days * 86_400_000));
 
+// The Monday of the week a date falls in.
+export const mondayOf = (isoDate: string) => addDays(isoDate, -((parseIsoDate(isoDate).getUTCDay() + 6) % 7));
+
 export const daysBetween = (from: string, to: string) => Math.round((parseIsoDate(to).getTime() - parseIsoDate(from).getTime()) / MS_PER_DAY);
 
 export function addCalendarMonthsClamped(isoDate: string, months: number): string {
