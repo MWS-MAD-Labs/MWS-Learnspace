@@ -1272,4 +1272,6 @@ export enum IepPublishText {
   NO_GUARDIANS_LISTED = "No guardian is listed for this publication.",
   READ = "Read",
   NOT_READ = "Not read yet",
+  COLUMN = "Shared",
+  NOT_SHARED_CELL = "Not shared",
 }

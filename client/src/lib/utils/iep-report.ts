@@ -1,4 +1,5 @@
 import {
+  IepPublishText,
   IepReportColumnLabel,
   IepReportQueueLabel,
   IepReportStageLabel,
@@ -70,6 +71,7 @@ export enum ReportColumn {
   TYPE = "type",
   PERIOD = "period",
   STATUS = "status",
+  SHARED = "shared",
   VERSION = "version",
   EVIDENCE = "evidence",
   UPDATED = "updated",
@@ -81,6 +83,7 @@ export const STUDENT_REPORT_COLUMNS: readonly TableColumn[] = [
   column(ReportColumn.TYPE, IepReportColumnLabel.TYPE),
   column(ReportColumn.PERIOD, IepReportColumnLabel.PERIOD),
   column(ReportColumn.STATUS, IepReportColumnLabel.STATUS),
+  { key: ReportColumn.SHARED, label: IepPublishText.COLUMN },
   column(ReportColumn.VERSION, IepReportColumnLabel.VERSION),
   { key: ReportColumn.EVIDENCE, label: IepReportText.FRESHNESS },
   column(ReportColumn.UPDATED, IepReportColumnLabel.UPDATED),
@@ -96,6 +99,8 @@ export function reportCell(item: IepReportItem, key: string): string {
       return REPORT_TYPE_LABEL[item.report_type];
     case ReportColumn.PERIOD:
       return periodLabel(item.period_start, item.period_end);
+    case ReportColumn.SHARED:
+      return item.published_at ? formatSchoolDateTime(item.published_at, SCHOOL_TIME_ZONE) : IepPublishText.NOT_SHARED_CELL;
     case ReportColumn.VERSION:
       return String(item.version_number);
     case ReportColumn.EVIDENCE:

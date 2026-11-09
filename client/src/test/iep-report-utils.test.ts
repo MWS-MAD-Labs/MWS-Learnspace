@@ -60,8 +60,9 @@ describe("labels and lists", () => {
 
   it("gives each cell one value", () => {
     const item = reportItem({ is_stale: true, version_number: 3 });
-    expect(STUDENT_REPORT_COLUMNS.map((column) => reportCell(item, column.key))).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "", "3", "Out of date", expect.stringContaining("2026")]);
+    expect(STUDENT_REPORT_COLUMNS.map((column) => reportCell(item, column.key))).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "", "Not shared", "3", "Out of date", expect.stringContaining("2026")]);
     expect(reportCell(reportItem(), "evidence")).toBe("Up to date");
+    expect(reportCell(reportItem({ published_at: "2026-09-22T03:00:00.000Z" }), "shared")).toContain("22 Sept 2026");
   });
 
   it("puts the student first in the review queue", () => {

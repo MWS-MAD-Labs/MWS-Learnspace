@@ -69,12 +69,21 @@ describe("/iep/students/[id]/reports", () => {
     return fetch;
   };
 
+  it("shows when a report was shared with guardians, or that it was not", async () => {
+    await open(WRITER, {}, reportList([reportItem({ published_at: "2026-09-22T03:00:00.000Z" }), reportItem({ id: SECOND_REPORT_ID })]));
+
+    await screen.findByRole("table", { name: IepReportText.CAPTION });
+
+    expect(cellsOf(rowsOf()[0]!)[3]).toContain("22 Sept 2026");
+    expect(cellsOf(rowsOf()[1]!)[3]).toBe(IepPublishText.NOT_SHARED_CELL);
+  });
+
   it("lists the reports with one value in each cell, and the period links to the report", async () => {
     await open(WRITER, {}, reportList([reportItem({ is_stale: true, version_number: 2 })]));
 
     await screen.findByRole("table", { name: IepReportText.CAPTION });
 
-    expect(cellsOf(rowsOf()[0]!).slice(0, 5)).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "Generated", "2", "Out of date"]);
+    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "Generated", "Not shared", "2", "Out of date"]);
     expect(screen.getByRole("link", { name: "14 Sept to 20 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
   });
 
@@ -405,7 +414,7 @@ describe("/iep/reports (the review queue)", () => {
   it("lists what waits for review, the student first, one value in each cell", async () => {
     await open(COORDINATOR);
 
-    expect(cellsOf(rowsOf()[0]!).slice(0, 5)).toEqual(["Alya Putri", "Weekly", "14 Sept to 20 Sept 2026", "Coordinator Review", "1"]);
+    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Alya Putri", "Weekly", "14 Sept to 20 Sept 2026", "Coordinator Review", "Not shared", "1"]);
     expect(cellsOf(rowsOf()[1]!)[0]).toBe("Budi Santoso");
     expect(screen.getByRole("link", { name: "1 Sept to 30 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, SECOND_REPORT_ID));
   });
