@@ -18,7 +18,6 @@ import {
   toPerson,
   type IepDesignResponse,
   type IepStudentListResponse,
-  type PlanRow,
 } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { parseIsoDate } from "../utils/date";
@@ -296,9 +295,15 @@ export class IepService {
     if (!(await IepAccessService.canWrite(studentId, principal)))
       throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
     await serializable(async (tx) => {
+      // Only what the rule needs, one relation per level: a transaction has one connection.
       const plan = await tx.iepPlan.findUnique({
         where: { student_id: studentId },
-        include: planInclude,
+        select: {
+          id: true,
+          version: true,
+          readiness: true,
+          goals: { select: { status: true, versions: { orderBy: { version: "desc" }, take: 1, select: { owners: { select: { id: true } } } } } },
+        },
       });
       if (!plan) throw new ResponseError(409, IepErrorMessage.NO_PLAN);
       if (plan.version !== request.expected_version)
@@ -316,7 +321,7 @@ export class IepService {
   }
 
   // At least one active goal that someone is responsible for.
-  private static isReady(plan: PlanRow) {
+  private static isReady(plan: { goals: { status: IepGoalStatus; versions: { owners: unknown[] }[] }[] }) {
     return plan.goals.some(
       (goal) =>
         goal.status === IepGoalStatus.ACTIVE &&
@@ -389,7 +394,7 @@ export class IepService {
   }
 
   private static async design(
-    db: Pick<typeof prismaClient, "student" | "iepPlan">,
+    db: typeof prismaClient,
     studentId: string,
     principal: AuthPrincipal,
   ): Promise<IepDesignResponse> {

@@ -42,14 +42,31 @@ const planWithGoals = {
   },
 } as const satisfies Prisma.IepPlanInclude;
 
-type ActiveGoal = Prisma.IepGoalGetPayload<{ include: (typeof planWithGoals)["goals"]["include"] }>;
+
+// What a write needs of the plan: the active goals with their latest version and who owns it, one relation per level.
+// A transaction has one connection, so it reads this and not planWithGoals, whose relations load side by side.
+const planForWrite = {
+  id: true,
+  readiness: true,
+  goals: {
+    where: { status: IepGoalStatus.ACTIVE },
+    orderBy: { created_at: "asc" },
+    select: {
+      id: true,
+      lifecycle_version: true,
+      versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, effective_from: true, effective_to: true, owners: { select: { member_person_id: true } } } },
+    },
+  },
+} as const satisfies Prisma.IepPlanSelect;
+
+type LeanGoal = Prisma.IepGoalGetPayload<{ select: (typeof planForWrite)["goals"]["select"] }>;
 
 // A manager writes every goal of the unit's students; a teacher only the goals they are responsible for.
-const canWriteGoal = (goal: ActiveGoal, principal: AuthPrincipal) =>
+const canWriteGoal = (goal: LeanGoal, principal: AuthPrincipal) =>
   has(principal, Permission.IEP_MANAGE) || (has(principal, Permission.IEP_WRITE) && goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub));
 
 // A goal counts in a week when its period overlaps the week, Monday to Sunday.
-function inEffect(goal: ActiveGoal, week: string): boolean {
+function inEffect(goal: LeanGoal, week: string): boolean {
   const version = goal.versions[0]!;
   const ends = version.effective_to ? formatIsoDate(version.effective_to) : null;
   return formatIsoDate(version.effective_from) <= addDays(week, 6) && (ends === null || ends >= week);
@@ -59,21 +76,37 @@ function assertWeekStarted(week: string) {
   if (week > mondayOf(todayIn(SCHOOL_TIME_ZONE))) throw new ResponseError(400, IepErrorMessage.WEEK_IN_FUTURE);
 }
 
-async function loadStudent(db: Tx | typeof prismaClient, studentId: string) {
+// Outside a transaction only: it reads several relations at once.
+async function loadStudent(db: typeof prismaClient, studentId: string) {
   const student = await db.student.findUnique({ where: { id: studentId }, select: { ...studentSelect, iep_plan: { include: planWithGoals } } });
   if (!student) throw new ResponseError(404, IepErrorMessage.STUDENT_NOT_FOUND);
   return student;
 }
 
+// For inside a transaction: the student's plan as little as a write needs. A response reads loadStudent after it.
+async function studentForWrite(tx: Tx, studentId: string) {
+  const student = await tx.student.findUnique({ where: { id: studentId }, select: { id: true, iep_plan: { select: planForWrite } } });
+  if (!student) throw new ResponseError(404, IepErrorMessage.STUDENT_NOT_FOUND);
+  return student;
+}
+
+// For inside a transaction: the week with the goals of its entries, as little as a write needs.
+const evidenceForWrite = (tx: Tx, studentId: string, week: string) =>
+  tx.iepWeeklyEvidence.findUnique({
+    where: { student_id_week_starting: { student_id: studentId, week_starting: parseIsoDate(week) } },
+    select: { id: true, version: true, status: true, entries: { select: { goal_id: true, achievement_confirmed: true } } },
+  });
+
 function assertReadyPlan(plan: { readiness: IepReadiness } | null) {
   if (plan === null || plan.readiness !== IepReadiness.READY) throw new ResponseError(409, IepErrorMessage.EVIDENCE_NEEDS_READY_PLAN);
 }
 
-const findEvidence = (db: Tx | typeof prismaClient, studentId: string, week: string) =>
+// Outside a transaction only, like loadStudent.
+const findEvidence = (db: typeof prismaClient, studentId: string, week: string) =>
   db.iepWeeklyEvidence.findUnique({ where: { student_id_week_starting: { student_id: studentId, week_starting: parseIsoDate(week) } }, include: evidenceInclude });
 
 // Checks every entry against the active goals and what the caller may write. Returns the goals by id.
-function checkEntries(entries: IepEvidenceEntryRequest[], goals: ActiveGoal[], week: string, principal: AuthPrincipal): Map<string, ActiveGoal> {
+function checkEntries(entries: IepEvidenceEntryRequest[], goals: LeanGoal[], week: string, principal: AuthPrincipal): Map<string, LeanGoal> {
   const byId = new Map(goals.map((goal) => [goal.id, goal]));
   for (const entry of entries) {
     const goal = byId.get(entry.goal_id);
@@ -86,7 +119,7 @@ function checkEntries(entries: IepEvidenceEntryRequest[], goals: ActiveGoal[], w
 }
 
 // Replaces the entries of the goals the caller may write. Entries of other teachers' goals stay as they are.
-async function writeEntries(tx: Tx, evidenceId: string, entries: IepEvidenceEntryRequest[], goals: ActiveGoal[], principal: AuthPrincipal) {
+async function writeEntries(tx: Tx, evidenceId: string, entries: IepEvidenceEntryRequest[], goals: LeanGoal[], principal: AuthPrincipal) {
   const writable = goals.filter((goal) => canWriteGoal(goal, principal));
   await tx.iepEvidenceEntry.deleteMany({ where: { evidence_id: evidenceId, goal_id: { in: writable.map((goal) => goal.id) } } });
   const byId = new Map(goals.map((goal) => [goal.id, goal]));
@@ -173,12 +206,12 @@ export class IepEvidenceService {
     await IepAccessService.assertCanWrite(studentId, principal);
     assertWeekStarted(request.week_starting);
     await serializable(async (tx) => {
-      const student = await loadStudent(tx, studentId);
+      const student = await studentForWrite(tx, studentId);
       assertReadyPlan(student.iep_plan);
       const goals = student.iep_plan!.goals;
       if (!goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
       checkEntries(request.entries, goals, request.week_starting, principal);
-      const existing = await findEvidence(tx, studentId, request.week_starting);
+      const existing = await evidenceForWrite(tx, studentId, request.week_starting);
       if ((existing?.version ?? 0) !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       const evidence = existing
@@ -194,13 +227,13 @@ export class IepEvidenceService {
     assertWeekStarted(request.week_starting);
     const now = new Date();
     await serializable(async (tx) => {
-      const student = await loadStudent(tx, studentId);
+      const student = await studentForWrite(tx, studentId);
       assertReadyPlan(student.iep_plan);
       const plan = student.iep_plan!;
       const goals = plan.goals;
       if (!goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
       checkEntries(request.entries, goals, request.week_starting, principal);
-      const existing = await findEvidence(tx, studentId, request.week_starting);
+      const existing = await evidenceForWrite(tx, studentId, request.week_starting);
       if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
       if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
@@ -225,8 +258,8 @@ export class IepEvidenceService {
   static async reopen(studentId: string, request: IepEvidenceReopenRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     await IepAccessService.assertCanWrite(studentId, principal);
     await serializable(async (tx) => {
-      const student = await loadStudent(tx, studentId);
-      const existing = await findEvidence(tx, studentId, request.week_starting);
+      const student = await studentForWrite(tx, studentId);
+      const existing = await evidenceForWrite(tx, studentId, request.week_starting);
       if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
       if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing.status !== IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_NOT_SUBMITTED);

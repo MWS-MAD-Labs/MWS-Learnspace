@@ -95,9 +95,14 @@ export const reportInclude = {
 export type ReportRow = Prisma.IepReportGetPayload<{ include: typeof reportInclude }>;
 
 // The submitted evidence a period is built from, and the hash that tells whether it is still the same.
-export const coverageEntryInclude = { evidence: { select: { week_starting: true } }, goal_version: { select: { goal_text: true, strategy_support: true, success_criteria: true } }, goal: { select: { status: true } } } as const satisfies Prisma.IepEvidenceEntryInclude;
+// The entries come with their week only; the words of the goal and its status are read next, one query each, because a
+// transaction has one connection and relations read side by side would run on it at the same time.
+export const coverageEntryInclude = { evidence: { select: { week_starting: true } } } as const satisfies Prisma.IepEvidenceEntryInclude;
 
-export type CoverageEntry = Prisma.IepEvidenceEntryGetPayload<{ include: typeof coverageEntryInclude }>;
+export type CoverageEntry = Prisma.IepEvidenceEntryGetPayload<{ include: typeof coverageEntryInclude }> & {
+  goal_version: { goal_text: string; strategy_support: string; success_criteria: string };
+  goal: { status: "ACTIVE" | "ACHIEVED" };
+};
 
 export const coverageHash = (entries: readonly { id: string; updated_at: Date }[]) =>
   createHash("sha256")
