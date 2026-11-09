@@ -6,6 +6,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import {
   coverageEntryInclude,
   coverageHash,
+  type CoverageEntry,
   reportInclude,
   type IepReportItem,
   type IepReportResponse,
@@ -30,8 +31,15 @@ const submittedIn = (studentIds: string[], from: Date, to: Date): Prisma.IepEvid
   evidence: { student_id: { in: studentIds }, status: IepEvidenceStatus.SUBMITTED, week_starting: { gte: from, lte: to } },
 });
 
-export const loadCoverage = (db: Db, studentId: string, period: { start: Date; end: Date }) =>
-  db.iepEvidenceEntry.findMany({ where: submittedIn([studentId], period.start, period.end), include: coverageEntryInclude });
+// One query at a time, so it is safe inside a transaction.
+export async function loadCoverage(db: Db, studentId: string, period: { start: Date; end: Date }): Promise<CoverageEntry[]> {
+  const entries = await db.iepEvidenceEntry.findMany({ where: submittedIn([studentId], period.start, period.end), include: coverageEntryInclude });
+  const versions = await db.iepGoalVersion.findMany({ where: { id: { in: [...new Set(entries.map((entry) => entry.goal_version_id))] } }, select: { id: true, goal_text: true, strategy_support: true, success_criteria: true } });
+  const goals = await db.iepGoal.findMany({ where: { id: { in: [...new Set(entries.map((entry) => entry.goal_id))] } }, select: { id: true, status: true } });
+  const versionById = new Map(versions.map((version) => [version.id, version]));
+  const goalById = new Map(goals.map((goal) => [goal.id, goal]));
+  return entries.map((entry) => ({ ...entry, goal_version: versionById.get(entry.goal_version_id)!, goal: goalById.get(entry.goal_id)! }));
+}
 
 // Whether the evidence of each report's period still is what the report was built from. One query for them all.
 export async function staleIds(db: Db, reports: readonly (Period & { id: string; versions: { coverage_hash: string }[] })[]): Promise<Set<string>> {
@@ -68,7 +76,30 @@ export const toItem = (report: ReportRow, stale: Set<string>): IepReportItem => 
   updated_at: report.updated_at.toISOString(),
 });
 
-export async function loadReport(db: Db, reportId: string): Promise<ReportRow> {
+// What a transaction needs of a report: its own columns and the latest version, nothing nested. A transaction has one
+// connection, so a read with several relations at once (reportInclude) would run its queries in parallel on it.
+export const reportCoreSelect = {
+  id: true,
+  student_id: true,
+  report_type: true,
+  period_start: true,
+  period_end: true,
+  status: true,
+  version: true,
+  versions: { orderBy: { version_number: "desc" }, take: 1, select: { id: true, version_number: true, coverage_hash: true } },
+} as const satisfies Prisma.IepReportSelect;
+
+export type ReportCore = Prisma.IepReportGetPayload<{ select: typeof reportCoreSelect }>;
+
+// For inside a transaction. The whole report, for a response, is read after it with loadReport.
+export async function reportCore(db: Db, reportId: string): Promise<ReportCore> {
+  const report = await db.iepReport.findUnique({ where: { id: reportId }, select: reportCoreSelect });
+  if (!report) throw new ResponseError(404, IepErrorMessage.REPORT_NOT_FOUND);
+  return report;
+}
+
+// Outside a transaction only: it reads several relations at once.
+export async function loadReport(db: typeof prismaClient, reportId: string): Promise<ReportRow> {
   const report = await db.iepReport.findUnique({ where: { id: reportId }, include: reportInclude });
   if (!report) throw new ResponseError(404, IepErrorMessage.REPORT_NOT_FOUND);
   return report;

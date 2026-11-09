@@ -8,10 +8,9 @@ type Tx = Prisma.TransactionClient;
 export class StudentPeriodService {
   // classId null means the student is in no class, or has left. today is the school's date.
   static async reconcile(tx: Tx, studentId: string, classId: string | null, today: string) {
-    const [open, total] = await Promise.all([
-      tx.studentClassPeriod.findFirst({ where: { student_id: studentId, to_date: null } }),
-      tx.studentClassPeriod.count({ where: { student_id: studentId } }),
-    ]);
+    // One after the other: a transaction has one connection (docs/rules.md, Database).
+    const open = await tx.studentClassPeriod.findFirst({ where: { student_id: studentId, to_date: null } });
+    const total = await tx.studentClassPeriod.count({ where: { student_id: studentId } });
 
     if (open && open.class_id === classId) return;
 

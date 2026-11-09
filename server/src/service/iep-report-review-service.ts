@@ -9,7 +9,7 @@ import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import type { IepReportDecisionRequest, IepReportQueueQuery } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
-import { loadReadableReport, loadReport, staleIds, toItem, toResponse } from "./iep-report-query";
+import { loadReadableReport, loadReport, reportCore, staleIds, toItem, toResponse } from "./iep-report-query";
 
 const PERMISSION: Record<IepReviewStage, Permission> = {
   [IepReviewStage.COORDINATOR]: Permission.IEP_MANAGE,
@@ -47,7 +47,7 @@ export class IepReportReviewService {
     assertMay(stage, principal);
     await loadReadableReport(reportId, principal);
     await serializable(async (tx) => {
-      const report = await loadReport(tx, reportId);
+      const report = await reportCore(tx, reportId);
       if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (report.versions[0]!.id !== request.expected_report_version_id) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
       if (report.status !== WAITING[stage]) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_IN_REVIEW);

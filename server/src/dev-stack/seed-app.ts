@@ -6,6 +6,7 @@ import { AttendanceCorrectionService } from "../service/attendance-correction-se
 import { AttendanceService } from "../service/attendance-service";
 import { FedcObservationService } from "../service/fedc-observation-service";
 import { IepService } from "../service/iep-service";
+import { seedIep } from "./seed-iep";
 import { HolidayService } from "../service/holiday-service";
 import { ObservationAssignmentService } from "../service/observation-assignment-service";
 import { ObservationDefinitionService } from "../service/observation-definition-service";
@@ -62,6 +63,8 @@ async function clearAppData() {
   await prismaClient.fedcObservation.deleteMany();
   await prismaClient.observationAssignment.deleteMany();
   await prismaClient.observationDefinition.deleteMany();
+  await prismaClient.iepReport.deleteMany();
+  await prismaClient.iepWeeklyEvidence.deleteMany();
   await prismaClient.iepChange.deleteMany();
   await prismaClient.iepPlan.deleteMany();
   await prismaClient.attendanceCorrectionRequest.deleteMany();
@@ -81,7 +84,7 @@ function statusOn(studentIndex: number, dayIndex: number): { status: AttendanceS
   return { status: AttendanceStatus.PRESENT, minutes_late: null, notes: null };
 }
 
-type Seeded = { holidays: number; schoolHours: number; instruments: number; observations: number; attendanceDays: number; records: number };
+type Seeded = { holidays: number; schoolHours: number; instruments: number; observations: number; attendanceDays: number; records: number; evidenceWeeks: number; reports: number };
 
 export async function seedApp(world: DevWorld): Promise<Seeded> {
   const today = world.today();
@@ -98,7 +101,7 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     principals.set(id, await principalOf(actor, unitCentralId.get(actor.unit)!));
   }
   const who = (id: string) => principals.get(id)!;
-  const seeded: Seeded = { holidays: 0, schoolHours: 0, instruments: 0, observations: 0, attendanceDays: 0, records: 0 };
+  const seeded: Seeded = { holidays: 0, schoolHours: 0, instruments: 0, observations: 0, attendanceDays: 0, records: 0, evidenceWeeks: 0, reports: 0 };
 
   // ---- School hours: kindergarten goes home at noon, elementary at three, and a dated schedule replaces it next month.
   const units = new Map((await prismaClient.unit.findMany({ where: { central_id: { in: UNITS.map((unit) => unit.id) } } })).map((unit) => [unit.central_id, unit.id]));
@@ -220,6 +223,11 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     await IepService.addGoal(first.id, goal("Asks for a break with a card", owner), teacher);
     await IepService.setReadiness(first.id, { expected_version: 2, readiness: "READY" }, coordinator);
     await IepService.addGoal(second.id, goal("Stays seated during a short activity", []), teacher);
+
+    // ---- IEP evidence and reports for the student with the ready plan.
+    const iep = await seedIep({ today, studentId: first.id, teacher, coordinator });
+    seeded.evidenceWeeks += iep.evidenceWeeks;
+    seeded.reports += iep.reports;
   }
 
   return seeded;

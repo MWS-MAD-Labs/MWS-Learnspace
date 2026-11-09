@@ -10,7 +10,7 @@ import { serializable } from "../utils/iep-transaction";
 import { reportPeriod } from "../utils/iep-report-period";
 import type { IepReportGenerateRequest, IepReportListQuery, IepReportSubmitRequest } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
-import { IN_REVIEW, loadCoverage, loadReadableReport, loadReport, staleIds, toItem, toResponse } from "./iep-report-query";
+import { IN_REVIEW, loadCoverage, loadReadableReport, loadReport, reportCore, reportCoreSelect, staleIds, toItem, toResponse } from "./iep-report-query";
 
 // Reports of one student: built from the weekly evidence submitted in a period, kept as versions, sent for review.
 export class IepReportService {
@@ -42,7 +42,7 @@ export class IepReportService {
       if (student.iep_plan?.readiness !== IepReadiness.READY) throw new ResponseError(409, IepErrorMessage.REPORT_NEEDS_READY_PLAN);
       const existing = await tx.iepReport.findUnique({
         where: { student_id_report_type_period_start: { student_id: studentId, report_type: request.report_type, period_start: range.start } },
-        include: reportInclude,
+        select: reportCoreSelect,
       });
       if ((existing?.version ?? 0) !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing && IN_REVIEW.includes(existing.status)) throw new ResponseError(409, IepErrorMessage.REPORT_IN_REVIEW);
@@ -73,7 +73,7 @@ export class IepReportService {
     const found = await loadReadableReport(reportId, principal);
     await IepAccessService.assertCanWrite(found.student_id, principal);
     await serializable(async (tx) => {
-      const report = await loadReport(tx, reportId);
+      const report = await reportCore(tx, reportId);
       if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (report.versions[0]!.id !== request.expected_report_version_id) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
       if (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_SUBMITTABLE);
