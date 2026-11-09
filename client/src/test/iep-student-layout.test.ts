@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepEvidenceWeeksPath, iepStudentPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepStepText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepOverviewText, IepText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -23,7 +23,7 @@ const { IepDesignState } = await import("#lib/stores/iep-design.svelte.ts");
 
 const DESIGN = iepStudentPath(IEP_STUDENT_ID);
 const children = createRawSnippet(() => ({ render: () => "<p>Tab content</p>" }));
-const tabs = () => screen.queryByRole("navigation", { name: IepTabLabel.NAVIGATION });
+const IepBackLabel = IepOverviewText.BACK_TO_IEP;
 
 const open = async (status: IepPlanStatus, path = iepStudentRoute(IEP_STUDENT_ID)) => {
   pageState.params = { id: IEP_STUDENT_ID };
@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 describe("the layout of a student", () => {
-  it("shows the student once for every tab: the name, the class, the state of the IEP, and the way back", async () => {
+  it("shows the student once for every page: the name, the class, the state of the IEP, and the way back", async () => {
     await open(IepPlanStatus.READY);
 
     expect(screen.getByText("Grade 1 Alpha")).toBeInTheDocument();
@@ -56,74 +56,36 @@ describe("the layout of a student", () => {
     expect(screen.getByText("Tab content")).toBeInTheDocument();
   });
 
-  it("offers Plan, Weekly Evidence and Reports once the IEP is ready, with the plan as the open step", async () => {
+  it("has no tabs or steps: the student is one IEP, with its pages reached from the overview", async () => {
     await open(IepPlanStatus.READY);
 
-    const nav = tabs()!;
-    expect(within(nav).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      [IepTabLabel.PLAN, iepStudentRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.EVIDENCE, iepEvidenceRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.REPORTS, iepStudentReportsRoute(IEP_STUDENT_ID)],
-    ]);
-    expect(within(nav).getByRole("link", { name: IepTabLabel.PLAN })).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByRole("navigation", { name: /sections/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: IepBackLabel })).toBeNull();
   });
 
-  it("shows all three steps for a plan that is not ready, with the two that wait locked and saying why", async () => {
-    await open(IepPlanStatus.DRAFT);
+  it.each([iepEvidenceRoute(IEP_STUDENT_ID), iepStudentReportsRoute(IEP_STUDENT_ID), `${iepStudentReportsRoute(IEP_STUDENT_ID)}/c4d10000-0000-4000-8000-000000000001`])(
+    "gives %s a way back to the IEP of the student",
+    async (path) => {
+      await open(IepPlanStatus.READY, path);
 
-    const nav = tabs()!;
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([IepTabLabel.PLAN]);
-    expect(within(nav).getByText(IepTabLabel.EVIDENCE)).toHaveAttribute("aria-disabled", "true");
-    expect(within(nav).getByText(IepTabLabel.REPORTS)).toHaveAttribute("aria-disabled", "true");
-    expect(within(nav).getAllByText(IepStepText.LOCKED_PLAN)).toHaveLength(2);
-    expect(screen.getByText("Tab content")).toBeInTheDocument();
-  });
+      expect(screen.getByRole("link", { name: IepOverviewText.BACK_TO_IEP })).toHaveAttribute("href", iepStudentRoute(IEP_STUDENT_ID));
+      expect(screen.getByText("Tab content")).toBeInTheDocument();
+    },
+  );
 
-  it("says what to do next on the plan", async () => {
-    await open(IepPlanStatus.DRAFT);
-
-    expect(screen.getByRole("status")).toHaveTextContent(/Mark the plan ready|Give an active goal|Add the first goal|Ask the SE coordinator|Every goal is achieved/);
-  });
-
-  it("sends a locked address back to the plan, without showing its content", async () => {
+  it("sends the address of evidence or reports back to the IEP while the plan is not ready, without showing its content", async () => {
     await open(IepPlanStatus.DRAFT, iepEvidenceRoute(IEP_STUDENT_ID));
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepStudentRoute(IEP_STUDENT_ID), { replaceState: true }));
     expect(screen.queryByText("Tab content")).toBeNull();
+    expect(screen.queryByRole("link", { name: IepOverviewText.BACK_TO_IEP })).toBeNull();
   });
 
-  it("points a ready plan with no evidence to Weekly Evidence, and later to Reports", async () => {
-    pageState.params = { id: IEP_STUDENT_ID };
-    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
-    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) })]: [ok({ items: [], paging: { page: 1, size: 52, total: 0, total_pages: 0 } })] });
-    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
-    render(Layout, { children });
+  it("shows the overview itself for a plan that is not ready", async () => {
+    await open(IepPlanStatus.DRAFT);
 
-    const hint = await screen.findByText(IepStepText.NEXT_EVIDENCE);
-    expect(hint.parentElement!.querySelector("a")).toHaveAttribute("href", iepEvidenceRoute(IEP_STUDENT_ID));
-  });
-
-  it("points to Reports once a week of evidence was submitted", async () => {
-    pageState.params = { id: IEP_STUDENT_ID };
-    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
-    const week = { week_starting: "2026-10-26", state: "SUBMITTED", version: 2, entry_count: 1, submitted_at: "2026-11-01T03:00:00.000Z" };
-    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) })]: [ok({ items: [week], paging: { page: 1, size: 52, total: 1, total_pages: 1 } })] });
-    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
-    render(Layout, { children });
-
-    const hint = await screen.findByText(IepStepText.NEXT_REPORT);
-    expect(hint.parentElement!.querySelector("a")).toHaveAttribute("href", iepStudentReportsRoute(IEP_STUDENT_ID));
-  });
-
-  it.each([
-    [iepEvidenceRoute(IEP_STUDENT_ID), IepTabLabel.EVIDENCE],
-    [iepStudentReportsRoute(IEP_STUDENT_ID), IepTabLabel.REPORTS],
-    [`${iepStudentReportsRoute(IEP_STUDENT_ID)}/c4d10000-0000-4000-8000-000000000001`, IepTabLabel.REPORTS],
-  ])("keeps the step of %s lit", async (path, label) => {
-    await open(IepPlanStatus.READY, path);
-
-    const current = within(tabs()!).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "step");
-    expect(current.map((link) => link.textContent)).toEqual([label]);
+    expect(screen.getByText("Tab content")).toBeInTheDocument();
+    expect(goto).not.toHaveBeenCalled();
   });
 
   it("says the IEP cannot be opened for a student out of reach, and shows no tab content", async () => {
@@ -135,7 +97,6 @@ describe("the layout of a student", () => {
 
     expect(await screen.findByText(IepText.FAILED_TITLE)).toBeInTheDocument();
     expect(screen.queryByText("Tab content")).toBeNull();
-    expect(tabs()).toBeNull();
   });
 
   it("tries again after a failure", async () => {
@@ -164,7 +125,7 @@ describe("the layout of a student", () => {
 describe("the progress of a student", () => {
   const WEEKS = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
   const weeks = (states: string[]) => ok({ items: states.map((state, index) => ({ week_starting: `2026-10-${String(5 + index * 7).padStart(2, "0")}`, state, version: 1, entry_count: 1, submitted_at: null })), paging: { page: 1, size: 52, total: states.length, total_pages: 1 } });
-  const REPORTS = iepStudentReportsPath(IEP_STUDENT_ID, { size: "1" });
+  const REPORTS = iepStudentReportsPath(IEP_STUDENT_ID, { size: "3" });
   const reportsOf = (total: number) => ok({ items: [], paging: { page: 1, size: 1, total, total_pages: total } });
   const load = async (status: IepPlanStatus, weeksReply = weeks([]), total = 0) => {
     mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: status }))], [WEEKS]: [weeksReply], [REPORTS]: [reportsOf(total)] });

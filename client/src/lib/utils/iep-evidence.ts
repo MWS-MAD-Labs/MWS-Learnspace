@@ -34,6 +34,9 @@ const WEEK_SPAN_DAYS = 6;
 
 export const weekLabel = (week: string) => `${shortDateLabel(week)} to ${shortDateLabel(addDays(week, WEEK_SPAN_DAYS))} ${week.slice(0, 4)}`;
 
+// The evidence of the week of today, when any was started.
+export const currentWeekItem = <T extends { week_starting: string }>(weeks: readonly T[], today: string): T | null => weeks.find((week) => week.week_starting === mondayOf(today)) ?? null;
+
 // The recent weeks, this week first, and any older week that already holds evidence.
 export function weekOptions(today: string, recent: number, withEvidence: readonly string[]): SelectOption[] {
   const thisWeek = mondayOf(today);

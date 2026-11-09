@@ -8,10 +8,15 @@ import { IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/ie
 import { LIMITS } from "#lib/constants/limits.ts";
 import { emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
+import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
+import type { IepReportItem } from "#lib/validation/iep-report.ts";
 import type { IepDesign, IepGoal } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
+
+// How many of the latest reports the overview lists.
+const RECENT_REPORTS = 3;
 
 // State of /iep/students/[id]: the plan with its goals, the goal form (new goal or new version), the reopen dialog
 // and the version history.
@@ -23,6 +28,11 @@ export class IepDesignState {
   readonly noEvidenceYet = $derived(this.submittedWeeks === 0);
   // Reports made for the student, approved or not; null while unknown.
   reportCount = $state<number | null>(null);
+  // The weeks of evidence that exist, and the latest reports of any type, for the cards of the overview.
+  weeks = $state<EvidenceWeeks["items"]>([]);
+  recentReports = $state<IepReportItem[]>([]);
+  // True once the weeks and the reports were asked for, so the cards never show a guess.
+  progressKnown = $state(false);
   form = $state<GoalForm | null>(null);
   // The goal a new version is written for; null while adding a goal.
   revising = $state<IepGoal | null>(null);
@@ -70,12 +80,18 @@ export class IepDesignState {
     if (this.design?.plan_status !== IepPlanStatus.READY) {
       this.submittedWeeks = null;
       this.reportCount = null;
+      this.weeks = [];
+      this.recentReports = [];
+      this.progressKnown = false;
       return;
     }
     const weeks = await fetchEvidenceWeeks(this.studentId);
+    this.weeks = weeks.status === LoadStatus.OK ? weeks.data.items : [];
     this.submittedWeeks = weeks.status === LoadStatus.OK ? weeks.data.items.filter((item) => item.state === IepEvidenceState.SUBMITTED).length : null;
-    const reports = await fetchStudentReports(this.studentId, { [IepReportQuery.SIZE]: "1" });
+    const reports = await fetchStudentReports(this.studentId, { [IepReportQuery.SIZE]: String(RECENT_REPORTS) });
+    this.recentReports = reports.status === LoadStatus.OK ? reports.data.items : [];
     this.reportCount = reports.status === LoadStatus.OK ? reports.data.paging.total : null;
+    this.progressKnown = true;
   }
 
   markStale() {
