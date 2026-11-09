@@ -15,6 +15,7 @@ export enum Permission {
   IEP_READ = "learnspace.iep.read",
   IEP_WRITE = "learnspace.iep.write",
   IEP_MANAGE = "learnspace.iep.manage",
+  IEP_APPROVE = "learnspace.iep.approve",
   SCOPE_ORGANIZATION = "learnspace.scope.organization",
 }
 
@@ -55,6 +56,11 @@ export const permissions = definePermissions({
     {
       key: Permission.IEP_MANAGE,
       description: "Write goals for every student of your unit, set when an IEP is ready, and reopen goals",
+      requires: [Permission.IEP_READ],
+    },
+    {
+      key: Permission.IEP_APPROVE,
+      description: "Review the IEP reports of the students in your unit as director, approve them or ask for a revision",
       requires: [Permission.IEP_READ],
     },
     { key: Permission.SCOPE_ORGANIZATION, description: "See every unit, not only your own" },

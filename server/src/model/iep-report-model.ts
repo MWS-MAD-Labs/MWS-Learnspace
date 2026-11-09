@@ -1,0 +1,157 @@
+import { createHash } from "node:crypto";
+import type { IepReportStatus, IepReportType, IepReviewDecision, Prisma } from "../generated/prisma/client";
+import { formatIsoDate } from "../utils/date";
+
+// What a report holds once built. It is stored as it was, so a later change to the evidence never rewrites it.
+export type IepReportSnapshotGoal = {
+  goal_id: string;
+  goal_version_id: string;
+  goal_text: string;
+  strategy_support: string;
+  success_criteria: string;
+  status: "ACTIVE" | "ACHIEVED";
+  latest_score: number;
+  evidence_count: number;
+};
+
+export type IepReportSnapshotEntry = {
+  entry_id: string;
+  week_starting: string;
+  goal_id: string;
+  score: number;
+  achievement_confirmed: boolean;
+  strategy_support: string;
+  response_outcome: string;
+  strengths: string;
+  support_needs: string;
+  home_school_connection: string;
+  activity: string | null;
+  setting: string | null;
+  frequency: string | null;
+};
+
+export type IepReportSnapshot = {
+  student: { id: string; full_name: string };
+  report_type: IepReportType;
+  period_start: string;
+  period_end: string;
+  generated_at: string;
+  goals: IepReportSnapshotGoal[];
+  entries: IepReportSnapshotEntry[];
+};
+
+export type IepReportReviewResponse = {
+  id: string;
+  report_version: number;
+  decision: IepReviewDecision;
+  comment: string | null;
+  actor: string;
+  created_at: string;
+};
+
+export type IepReportResponse = {
+  id: string;
+  student: { id: string; nis: string | null; full_name: string };
+  report_type: IepReportType;
+  period_start: string;
+  period_end: string;
+  status: IepReportStatus;
+  // Rises with every change, to refuse a stale action.
+  version: number;
+  // The evidence of the period changed after the report was built.
+  is_stale: boolean;
+  current: { id: string; version_number: number; generated_at: string; generated_by: string; snapshot: IepReportSnapshot };
+  reviews: IepReportReviewResponse[];
+  can_generate: boolean;
+  can_submit: boolean;
+  can_review: boolean;
+};
+
+export type IepReportItem = {
+  id: string;
+  student: { id: string; full_name: string };
+  report_type: IepReportType;
+  period_start: string;
+  period_end: string;
+  status: IepReportStatus;
+  version: number;
+  is_stale: boolean;
+  version_number: number;
+  generated_at: string;
+  updated_at: string;
+};
+
+export type IepReportListResponse = {
+  items: IepReportItem[];
+  paging: { page: number; size: number; total: number; total_pages: number };
+};
+
+export const reportInclude = {
+  student: { select: { id: true, nis: true, full_name: true } },
+  versions: { orderBy: { version_number: "desc" }, take: 1, include: { generated_by: { select: { email: true } } } },
+  reviews: { orderBy: { created_at: "asc" }, include: { report_version: { select: { version_number: true } }, actor: { select: { email: true } } } },
+} as const satisfies Prisma.IepReportInclude;
+
+export type ReportRow = Prisma.IepReportGetPayload<{ include: typeof reportInclude }>;
+
+// The submitted evidence a period is built from, and the hash that tells whether it is still the same.
+export const coverageEntryInclude = { evidence: { select: { week_starting: true } }, goal_version: { select: { goal_text: true, strategy_support: true, success_criteria: true } }, goal: { select: { status: true } } } as const satisfies Prisma.IepEvidenceEntryInclude;
+
+export type CoverageEntry = Prisma.IepEvidenceEntryGetPayload<{ include: typeof coverageEntryInclude }>;
+
+export const coverageHash = (entries: readonly { id: string; updated_at: Date }[]) =>
+  createHash("sha256")
+    .update(
+      entries
+        .map((entry) => `${entry.id}:${entry.updated_at.toISOString()}`)
+        .sort()
+        .join("\n"),
+    )
+    .digest("hex");
+
+export function buildSnapshot(
+  student: { id: string; full_name: string },
+  type: IepReportType,
+  period: { start: string; end: string },
+  entries: readonly CoverageEntry[],
+  now: Date,
+): IepReportSnapshot {
+  const ordered = [...entries].sort((a, b) => a.evidence.week_starting.getTime() - b.evidence.week_starting.getTime());
+  const byGoal = new Map<string, CoverageEntry[]>();
+  for (const entry of ordered) byGoal.set(entry.goal_id, [...(byGoal.get(entry.goal_id) ?? []), entry]);
+  return {
+    student,
+    report_type: type,
+    period_start: period.start,
+    period_end: period.end,
+    generated_at: now.toISOString(),
+    goals: [...byGoal.values()].map((goalEntries) => {
+      const latest = goalEntries[goalEntries.length - 1]!;
+      return {
+        goal_id: latest.goal_id,
+        goal_version_id: latest.goal_version_id,
+        goal_text: latest.goal_version.goal_text,
+        strategy_support: latest.goal_version.strategy_support,
+        success_criteria: latest.goal_version.success_criteria,
+        status: latest.goal.status,
+        latest_score: latest.score,
+        evidence_count: goalEntries.length,
+      };
+    }),
+    entries: ordered.map((entry) => ({
+      entry_id: entry.id,
+      week_starting: formatIsoDate(entry.evidence.week_starting),
+      goal_id: entry.goal_id,
+      score: entry.score,
+      achievement_confirmed: entry.achievement_confirmed,
+      strategy_support: entry.strategy_support,
+      response_outcome: entry.response_outcome,
+      strengths: entry.strengths,
+      support_needs: entry.support_needs,
+      home_school_connection: entry.home_school_connection,
+      activity: entry.activity,
+      setting: entry.setting,
+      frequency: entry.frequency,
+    })),
+  };
+}

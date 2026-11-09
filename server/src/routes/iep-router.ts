@@ -9,6 +9,7 @@ import {
   readLimiterMiddleware,
   writeLimiterMiddleware,
 } from "../middleware/rate-limiter";
+import { IepReviewStage } from "../constants/iep";
 import { Permission } from "../permissions";
 import type { AuthVariables } from "../type/hono-context";
 
@@ -23,6 +24,15 @@ const canWrite = [
   authMiddleware,
   requirePermission(Permission.USE),
   requireAnyPermission(Permission.IEP_WRITE, Permission.IEP_MANAGE),
+] as const;
+const canApprove = [
+  authMiddleware,
+  requirePermission(Permission.USE, Permission.IEP_APPROVE),
+] as const;
+const canReview = [
+  authMiddleware,
+  requirePermission(Permission.USE),
+  requireAnyPermission(Permission.IEP_MANAGE, Permission.IEP_APPROVE),
 ] as const;
 const canManage = [
   authMiddleware,
@@ -80,4 +90,39 @@ iepRouter.post(
   writeLimiterMiddleware,
   ...canManage,
   (c) => IepController.reopenEvidence(c),
+);
+
+// Reports: the queue first, so "report-queue" is never read as an id.
+iepRouter.get("/report-queue", readLimiterMiddleware, ...canReview, (c) =>
+  IepController.reportQueue(c),
+);
+iepRouter.get("/students/:id/reports", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.reports(c),
+);
+iepRouter.post(
+  "/students/:id/reports",
+  writeLimiterMiddleware,
+  ...canWrite,
+  (c) => IepController.generateReport(c),
+);
+iepRouter.get("/reports/:id", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.report(c),
+);
+iepRouter.post(
+  "/reports/:id/submit",
+  writeLimiterMiddleware,
+  ...canWrite,
+  (c) => IepController.submitReport(c),
+);
+iepRouter.post(
+  "/reports/:id/coordinator-decision",
+  writeLimiterMiddleware,
+  ...canManage,
+  (c) => IepController.decideReport(c, IepReviewStage.COORDINATOR),
+);
+iepRouter.post(
+  "/reports/:id/director-decision",
+  writeLimiterMiddleware,
+  ...canApprove,
+  (c) => IepController.decideReport(c, IepReviewStage.DIRECTOR),
 );

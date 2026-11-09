@@ -21,6 +21,26 @@ export enum IepEvidenceState {
   SUBMITTED = "SUBMITTED",
 }
 
+// Which review a queue is for: the coordinator's or the director's.
+export enum IepReviewStage {
+  COORDINATOR = "COORDINATOR",
+  DIRECTOR = "DIRECTOR",
+}
+
+// What a reviewer does with a report. The decision stored in the trail says which stage it was.
+export enum IepReviewCommand {
+  APPROVE = "APPROVE",
+  REQUEST_REVISION = "REQUEST_REVISION",
+}
+
+// The filter of a review queue.
+export enum IepReportQueue {
+  AWAITING = "AWAITING",
+  REVISION_REQUESTED = "REVISION_REQUESTED",
+  APPROVED = "APPROVED",
+  ALL = "ALL",
+}
+
 export enum IepErrorMessage {
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a positive whole number",
@@ -55,4 +75,24 @@ export enum IepErrorMessage {
   EVIDENCE_GOAL_NOT_YOURS = "You are not responsible for one of these goals",
   EVIDENCE_REOPEN_ACHIEVED = "This week achieved a goal that is still achieved. Reopen the goal first",
   INVALID_WEEKS_SIZE = "Size must be a whole number from 1 to 52",
+  INVALID_REPORT_TYPE = "Report type must be WEEKLY, MONTHLY, MID_SEMESTER or SEMESTER",
+  INVALID_REPORT_STATUS = "Status must be GENERATED, COORDINATOR_REVIEW, REVISION_REQUESTED, DIRECTOR_REVIEW or APPROVED",
+  INVALID_REPORT_QUEUE = "Queue must be AWAITING, REVISION_REQUESTED, APPROVED or ALL",
+  INVALID_REPORT_STAGE = "Stage must be COORDINATOR or DIRECTOR",
+  INVALID_REPORT_SIZE = "Size must be a whole number from 1 to 100",
+  COMMENT_REQUIRED = "A comment is required to ask for a revision",
+  REPORT_NOT_FOUND = "Report not found",
+  PERIOD_NOT_WEEK = "A weekly report starts on a Monday",
+  PERIOD_NOT_MONTH = "A monthly report starts on the first day of a month",
+  PERIOD_NOT_SEMESTER = "No semester starts on this date",
+  PERIOD_NO_HALF = "This semester has no mid semester date yet",
+  PERIOD_NOT_STARTED = "A report cannot be made for a period that has not started",
+  REPORT_NO_EVIDENCE = "No submitted weekly evidence was found in this period",
+  REPORT_NEEDS_READY_PLAN = "Reports can be made once the IEP is ready",
+  REPORT_STALE = "The evidence changed since this report was generated. Generate it again",
+  REPORT_NOT_SUBMITTABLE = "Only a generated report, or one that needs a revision, can be sent for review",
+  REPORT_NOT_IN_REVIEW = "This report is not waiting for this review",
+  REPORT_VERSION_MISMATCH = "The report was generated again. Reload and try again.",
+  REPORT_IN_REVIEW = "This report is in review. Ask the reviewer for a revision first",
+  REPORT_APPROVED_CURRENT = "This report is approved and its evidence has not changed",
 }

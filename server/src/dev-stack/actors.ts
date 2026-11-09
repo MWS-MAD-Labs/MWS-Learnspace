@@ -79,10 +79,10 @@ export const DEV_ACTORS: readonly DevActor[] = [
     id: "direktur-yayasan",
     name: "Direktur Yayasan",
     role: "Director",
-    permissions: [Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_APPROVE, Permission.SCOPE_ORGANIZATION],
+    permissions: [Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_APPROVE, Permission.IEP_READ, Permission.IEP_APPROVE, Permission.SCOPE_ORGANIZATION],
     unit: UnitKey.ELEMENTARY,
     entitled: true,
-    covers: "UAT-29 (semua unit)",
+    covers: "UAT-29 (semua unit), laporan IEP tahap direktur",
   }),
   // Teachers of other classes: they own the attendance of those classes in the seed, and can sign in too.
   spec({ n: 21, code: "T-TK", id: "guru-tk", name: "Guru TK Rina", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.KINDERGARTEN, entitled: true, covers: "Kelas TK" }),

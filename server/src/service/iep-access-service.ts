@@ -19,7 +19,8 @@ export class IepAccessService {
       is_active: true,
       special_needs: true,
     };
-    if (has(principal, Permission.IEP_MANAGE)) {
+    // Managers and directors see the students of their unit; the director's scope is the same rule.
+    if (has(principal, Permission.IEP_MANAGE) || has(principal, Permission.IEP_APPROVE)) {
       const scope = await UnitScopeService.of(principal);
       return scope.all
         ? base

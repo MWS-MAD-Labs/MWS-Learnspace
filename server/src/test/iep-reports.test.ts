@@ -1,0 +1,573 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { web } from "../application/web";
+import { AuthErrorMessage } from "../constants/auth";
+import { CacheKey, cacheKey } from "../constants/cache";
+import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { LIMITS } from "../constants/limits";
+import { IepReportStatus, IepReportType, IepReviewDecision } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import { redis } from "../lib/redis";
+import type { IepDesignResponse } from "../model/iep-model";
+import type { IepReportListResponse, IepReportResponse } from "../model/iep-report-model";
+import { Permission } from "../permissions";
+import { ClassSyncService } from "../service/class-sync-service";
+import { StudentSyncService } from "../service/student-sync-service";
+import { SupportSyncService } from "../service/support-sync-service";
+import { addDays } from "../utils/date";
+import { centralId } from "./academic-fixtures";
+import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
+import { FakeCentral, hubCookie } from "./fake-hub";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
+import { createPersonTracker, type TestPerson } from "./test-utils";
+
+const people = createPersonTracker();
+const teacher = people.create("rp-teacher");
+const otherTeacher = people.create("rp-teacher-2");
+const coordinator = people.create("rp-coordinator");
+const director = people.create("rp-director");
+const faraway = people.create("rp-director-far");
+
+const UNIT = centralId("primary");
+const FAR_UNIT = centralId("elsewhere");
+const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
+const READER = [Permission.USE, Permission.IEP_READ];
+const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
+const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
+
+// Semester 1 of the test year runs 13 July to 18 December, with its mid point on 30 September.
+const WEEK_A = "2026-09-14";
+const WEEK_B = "2026-10-12";
+const SEMESTER_START = "2026-07-13";
+
+let ids: Record<string, string> = {};
+let goalId = "";
+
+async function signIn(person: TestPerson, permissions: Permission[], unit = UNIT) {
+  await redis.del(cacheKey(CacheKey.AUTH_PRINCIPAL, person.sub));
+  FakeCentral.grant(person.sub, { permissions });
+  FakeCentral.employeeUnit(person.sub, unit);
+  return hubCookie(person);
+}
+
+async function call<T>(method: string, path: string, cookie: string, body: unknown = {}) {
+  const res = await web.request(path, {
+    method,
+    headers: { cookie, ...(method === "GET" ? {} : { "content-type": "application/json" }) },
+    ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
+  });
+  return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
+}
+
+const reportsPath = (student: string) => `/api/iep/students/${ids[student]}/reports`;
+const generate = (cookie: string, body: Record<string, unknown> = {}, student = "ana") => call<IepReportResponse>("POST", reportsPath(student), cookie, { report_type: IepReportType.WEEKLY, period_start: WEEK_A, expected_version: 0, ...body });
+const getReport = (cookie: string, id: string) => call<IepReportResponse>("GET", `/api/iep/reports/${id}`, cookie);
+const listReports = (cookie: string, query = "", student = "ana") => call<IepReportListResponse>("GET", `${reportsPath(student)}${query}`, cookie);
+const submit = (cookie: string, report: IepReportResponse, over: Record<string, unknown> = {}) =>
+  call<IepReportResponse>("POST", `/api/iep/reports/${report.id}/submit`, cookie, { expected_version: report.version, expected_report_version_id: report.current.id, ...over });
+const decide = (cookie: string, stage: "coordinator" | "director", report: IepReportResponse, over: Record<string, unknown> = {}) =>
+  call<IepReportResponse>("POST", `/api/iep/reports/${report.id}/${stage}-decision`, cookie, { command: IepReviewCommand.APPROVE, expected_version: report.version, expected_report_version_id: report.current.id, ...over });
+const queue = (cookie: string, query: string) => call<IepReportListResponse>("GET", `/api/iep/report-queue?${query}`, cookie);
+
+const entry = (over: Record<string, unknown> = {}) => ({
+  goal_id: goalId,
+  expected_goal_lifecycle_version: 1,
+  score: 3,
+  achievement_confirmed: false,
+  strategy_support: "Picture cards",
+  response_outcome: "Greeted two classmates",
+  strengths: "Warm",
+  support_needs: "A reminder",
+  home_school_connection: "Practise at home",
+  ...over,
+});
+
+// Writes and submits the evidence of a week, as the teacher.
+async function submitWeek(week: string, over: Record<string, unknown> = {}) {
+  const cookie = await signIn(teacher, WRITER);
+  const base = `/api/iep/students/${ids.ana}/evidence`;
+  const saved = await call("PUT", base, cookie, { week_starting: week, expected_version: 0, entries: [entry(over)] });
+  expect(saved.status).toBe(200);
+  const done = await call("POST", `${base}/submit`, cookie, { week_starting: week, expected_version: 1, entries: [entry(over)] });
+  expect(done.status).toBe(200);
+}
+
+async function readyPlan() {
+  const manager = await signIn(coordinator, MANAGER);
+  const added = await call<IepDesignResponse>("POST", `/api/iep/students/${ids.ana}/goals`, manager, {
+    goal_text: "Greets a classmate",
+    strategy_support: "Visual schedule",
+    success_criteria: "Four days of five",
+    effective_from: "2026-08-01",
+    owner_person_ids: [teacher.sub],
+  });
+  const ready = await call<IepDesignResponse>("PUT", `/api/iep/students/${ids.ana}/readiness`, manager, { expected_version: added.body.data!.version, readiness: "READY" });
+  expect(ready.status).toBe(200);
+  goalId = ready.body.data!.goals[0]!.id;
+}
+
+// Ready plan, with weeks A and B of evidence submitted.
+async function seedEvidence() {
+  await readyPlan();
+  await submitWeek(WEEK_A);
+  await submitWeek(WEEK_B, { score: 5 });
+}
+
+const weekly = async () => (await generate(await signIn(teacher, WRITER))).body.data!;
+const reopenWeekA = async () => {
+  const manager = await signIn(coordinator, MANAGER);
+  const week = await call<{ version: number }>("GET", `/api/iep/students/${ids.ana}/evidence?week_starting=${WEEK_A}`, manager);
+  return call("POST", `/api/iep/students/${ids.ana}/evidence/reopen`, manager, { week_starting: WEEK_A, expected_version: week.body.data!.version, reason: "Fix", confirmed: true });
+};
+
+describe("IEP reports", () => {
+  beforeAll(async () => {
+    await deleteAllTestData();
+    await syncTestYear();
+    FakeCentral.classes([centralClass("a")]);
+    await ClassSyncService.syncClasses();
+    FakeCentral.students([centralStudent("ana", { full_name: "Ana" }), centralStudent("dee", { full_name: "Dee" })]);
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["LEARNING"] }), centralSpecialEducation("dee", { need_types: ["SENSORY"] })]);
+    await StudentSyncService.syncStudents();
+    const supportBy = (student: string, member: TestPerson) =>
+      centralSupport(student, `rp-${student}`, { workforce_member: { ...centralSupport(student, `rp-${student}`).workforce_member, person_id: member.sub, email: member.email } });
+    FakeCentral.supports([supportBy("ana", teacher), supportBy("dee", otherTeacher)]);
+    await SupportSyncService.syncSupports();
+    const students = await prismaClient.student.findMany({ where: { central_id: { in: ["ana", "dee"].map((label) => centralId(label)) } } });
+    ids = Object.fromEntries(students.map((student) => [student.nick_name, student.id]));
+  });
+
+  const clear = async () => {
+    const studentIds = Object.values(ids);
+    await prismaClient.iepReport.deleteMany({ where: { student_id: { in: studentIds } } });
+    await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: { in: studentIds } } });
+    await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: studentIds } } });
+  };
+
+  beforeEach(async () => {
+    await clear();
+    await seedEvidence();
+  });
+
+  afterAll(async () => {
+    FakeCentral.resetStudents();
+    FakeCentral.specialEducation([]);
+    FakeCentral.resetSupports();
+    FakeCentral.resetClasses();
+    await clear();
+    await deleteAllTestData();
+    await people.cleanup();
+  });
+
+  describe("making a report", () => {
+    it("builds a weekly report from the evidence submitted in that week", async () => {
+      const res = await generate(await signIn(teacher, WRITER));
+
+      expect(res.status).toBe(200);
+      const report = res.body.data!;
+      expect(report).toMatchObject({ report_type: IepReportType.WEEKLY, period_start: WEEK_A, period_end: addDays(WEEK_A, 6), status: IepReportStatus.GENERATED, version: 1, is_stale: false, can_generate: true, can_submit: true, can_review: false });
+      expect(report.current).toMatchObject({ version_number: 1, generated_by: teacher.email });
+      expect(report.current.snapshot).toMatchObject({ student: { full_name: "Ana" }, report_type: IepReportType.WEEKLY, period_start: WEEK_A });
+      expect(report.current.snapshot.goals).toMatchObject([{ goal_id: goalId, goal_text: "Greets a classmate", latest_score: 3, evidence_count: 1, status: "ACTIVE" }]);
+      expect(report.current.snapshot.entries.map((item) => [item.week_starting, item.score])).toEqual([[WEEK_A, 3]]);
+      expect(report.reviews).toEqual([]);
+    });
+
+    it("builds a monthly report of the weeks inside the month, and a semester report of both weeks", async () => {
+      const cookie = await signIn(teacher, WRITER);
+
+      const month = (await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" })).body.data!;
+      const semester = (await generate(cookie, { report_type: IepReportType.SEMESTER, period_start: SEMESTER_START })).body.data!;
+
+      expect(month).toMatchObject({ period_start: "2026-09-01", period_end: "2026-09-30" });
+      expect(month.current.snapshot.entries.map((item) => item.week_starting)).toEqual([WEEK_A]);
+      expect(semester).toMatchObject({ period_end: "2026-12-18" });
+      expect(semester.current.snapshot.entries.map((item) => item.week_starting)).toEqual([WEEK_A, WEEK_B]);
+      expect(semester.current.snapshot.goals[0]).toMatchObject({ latest_score: 5, evidence_count: 2 });
+    });
+
+    it("ends a mid semester report at the mid point of the semester", async () => {
+      const res = await generate(await signIn(teacher, WRITER), { report_type: IepReportType.MID_SEMESTER, period_start: SEMESTER_START });
+
+      expect(res.body.data).toMatchObject({ period_start: SEMESTER_START, period_end: "2026-09-30" });
+      expect(res.body.data!.current.snapshot.entries.map((item) => item.week_starting)).toEqual([WEEK_A]);
+    });
+
+    it("follows the calendar: a weekly report starts on a Monday, a monthly one on the first, a semester one on its first day", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      expect((await generate(cookie, { period_start: addDays(WEEK_A, 1) })).body.errors).toBe(IepErrorMessage.PERIOD_NOT_WEEK);
+      expect((await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-02" })).body.errors).toBe(IepErrorMessage.PERIOD_NOT_MONTH);
+      expect((await generate(cookie, { report_type: IepReportType.SEMESTER, period_start: "2026-07-14" })).body.errors).toBe(IepErrorMessage.PERIOD_NOT_SEMESTER);
+      expect((await generate(cookie, { report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-14" })).status).toBe(400);
+    });
+
+    it("refuses a mid semester report while Central has sent no mid point", async () => {
+      await prismaClient.semester.updateMany({ where: { start_date: new Date(`${SEMESTER_START}T00:00:00Z`) }, data: { half_end_date: null } });
+      const res = await generate(await signIn(teacher, WRITER), { report_type: IepReportType.MID_SEMESTER, period_start: SEMESTER_START });
+      await prismaClient.semester.updateMany({ where: { start_date: new Date(`${SEMESTER_START}T00:00:00Z`) }, data: { half_end_date: new Date("2026-09-30T00:00:00Z") } });
+
+      expect(res.status).toBe(400);
+      expect(res.body.errors).toBe(IepErrorMessage.PERIOD_NO_HALF);
+    });
+
+    it("refuses a period that has not started", async () => {
+      const res = await generate(await signIn(teacher, WRITER), { report_type: IepReportType.SEMESTER, period_start: "2027-01-04" });
+      expect(res.status).toBe(400);
+      expect(res.body.errors).toBe(IepErrorMessage.PERIOD_NOT_STARTED);
+    });
+
+    it("needs submitted evidence in the period, and leaves drafts out", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const empty = await generate(cookie, { period_start: addDays(WEEK_A, 21) });
+      await call("PUT", `/api/iep/students/${ids.ana}/evidence`, cookie, { week_starting: addDays(WEEK_A, 21), expected_version: 0, entries: [entry()] });
+      const draftOnly = await generate(cookie, { period_start: addDays(WEEK_A, 21) });
+
+      expect(empty.status).toBe(400);
+      expect(empty.body.errors).toBe(IepErrorMessage.REPORT_NO_EVIDENCE);
+      expect(draftOnly.status).toBe(400);
+    });
+
+    it("needs a ready IEP", async () => {
+      await prismaClient.iepPlan.updateMany({ where: { student_id: ids.ana }, data: { readiness: "DRAFT" } });
+      const res = await generate(await signIn(teacher, WRITER));
+      expect(res.status).toBe(409);
+      expect(res.body.errors).toBe(IepErrorMessage.REPORT_NEEDS_READY_PLAN);
+    });
+
+    it("builds the same period again as a new version, and refuses a stale version number", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const first = (await generate(cookie)).body.data!;
+
+      const stale = await generate(cookie, { expected_version: 0 });
+      const again = await generate(cookie, { expected_version: first.version });
+
+      expect(stale.status).toBe(409);
+      expect(stale.body.errors).toBe(IepErrorMessage.VERSION_CONFLICT);
+      expect(again.body.data).toMatchObject({ version: 2, status: IepReportStatus.GENERATED });
+      expect(again.body.data!.current.version_number).toBe(2);
+      expect(await prismaClient.iepReportVersion.count({ where: { report_id: first.id } })).toBe(2);
+    });
+
+    it("refuses a teacher who does not support the student, and a reader", async () => {
+      expect((await generate(await signIn(otherTeacher, WRITER))).status).toBe(403);
+      expect((await generate(await signIn(teacher, READER))).status).toBe(403);
+    });
+
+    it("lets a manager of the unit build it", async () => {
+      expect((await generate(await signIn(coordinator, MANAGER))).status).toBe(200);
+    });
+
+    it("rejects an unknown field, a bad type and a bad date", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      expect((await generate(cookie, { surprise: true })).status).toBe(400);
+      expect((await generate(cookie, { report_type: "DAILY" })).body.errors).toBeDefined();
+      expect((await generate(cookie, { period_start: "2026-9-14" })).status).toBe(400);
+    });
+  });
+
+  describe("reading reports", () => {
+    it("lists the reports of a student with their state, and filters by type and status", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      await generate(cookie);
+      await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" });
+
+      const all = await listReports(cookie);
+      const monthly = await listReports(cookie, `?report_type=${IepReportType.MONTHLY}`);
+      const approved = await listReports(cookie, `?status=${IepReportStatus.APPROVED}`);
+
+      expect(all.body.data!.items).toHaveLength(2);
+      expect(all.body.data!.items[0]).toMatchObject({ student: { full_name: "Ana" }, status: IepReportStatus.GENERATED, is_stale: false, version_number: 1 });
+      expect(monthly.body.data!.items.map((item) => item.report_type)).toEqual([IepReportType.MONTHLY]);
+      expect(approved.body.data!.items).toEqual([]);
+      expect(all.body.data!.paging).toEqual({ page: 1, size: LIMITS.IEP_REPORT_SIZE_DEFAULT, total: 2, total_pages: 1 });
+    });
+
+    it("refuses a student out of reach, a bad size and an unknown report", async () => {
+      const report = await weekly();
+      expect((await listReports(await signIn(otherTeacher, READER))).status).toBe(403);
+      expect((await getReport(await signIn(otherTeacher, READER), report.id)).status).toBe(403);
+      expect((await listReports(await signIn(teacher, READER), `?size=${LIMITS.IEP_REPORT_SIZE_MAX + 1}`)).status).toBe(400);
+      expect((await getReport(await signIn(teacher, READER), crypto.randomUUID())).status).toBe(404);
+    });
+
+    it("shows a reader the report without any action", async () => {
+      const report = await weekly();
+      const res = await getReport(await signIn(teacher, READER), report.id);
+      expect(res.body.data).toMatchObject({ can_generate: false, can_submit: false, can_review: false });
+    });
+  });
+
+  describe("when the evidence changes", () => {
+    it("marks the report stale, in the list too, and refuses to send it", async () => {
+      const report = await weekly();
+      await reopenWeekA();
+      const cookie = await signIn(teacher, WRITER);
+
+      const detail = await getReport(cookie, report.id);
+      const list = await listReports(cookie);
+      const send = await submit(cookie, report);
+
+      expect(detail.body.data).toMatchObject({ is_stale: true, can_submit: false });
+      expect(list.body.data!.items[0]!.is_stale).toBe(true);
+      expect(send.status).toBe(409);
+      expect(send.body.errors).toBe(IepErrorMessage.REPORT_STALE);
+    });
+
+    it("is fresh again when the report is built again from the new evidence", async () => {
+      const report = await weekly();
+      await reopenWeekA();
+      await submitWeekAgain();
+      const cookie = await signIn(teacher, WRITER);
+
+      const again = await generate(cookie, { expected_version: report.version });
+
+      expect(again.body.data).toMatchObject({ is_stale: false, version: 2 });
+    });
+
+    async function submitWeekAgain() {
+      const cookie = await signIn(teacher, WRITER);
+      const base = `/api/iep/students/${ids.ana}/evidence`;
+      const week = await call<{ version: number }>("GET", `${base}?week_starting=${WEEK_A}`, cookie);
+      const body = { week_starting: WEEK_A, expected_version: week.body.data!.version, entries: [entry({ score: 4 })] };
+      expect((await call("PUT", base, cookie, body)).status).toBe(200);
+      expect((await call("POST", `${base}/submit`, cookie, { ...body, expected_version: body.expected_version + 1 })).status).toBe(200);
+    }
+  });
+
+  describe("review", () => {
+    it("sends a report to the coordinator, and keeps it in the trail", async () => {
+      const report = await weekly();
+      const res = await submit(await signIn(teacher, WRITER), report);
+
+      expect(res.body.data).toMatchObject({ status: IepReportStatus.COORDINATOR_REVIEW, version: 2, can_submit: false, can_generate: false });
+      expect(res.body.data!.reviews.map((review) => [review.decision, review.actor])).toEqual([[IepReviewDecision.SUBMITTED, teacher.email]]);
+    });
+
+    it("refuses a send with an old version, a report that was generated again, or one already in review", async () => {
+      const report = await weekly();
+      const cookie = await signIn(teacher, WRITER);
+
+      expect((await submit(cookie, report, { expected_version: 9 })).body.errors).toBe(IepErrorMessage.VERSION_CONFLICT);
+      expect((await submit(cookie, report, { expected_report_version_id: crypto.randomUUID() })).body.errors).toBe(IepErrorMessage.REPORT_VERSION_MISMATCH);
+      const sent = (await submit(cookie, report)).body.data!;
+      const again = await submit(cookie, sent);
+      expect(again.status).toBe(409);
+      expect(again.body.errors).toBe(IepErrorMessage.REPORT_NOT_SUBMITTABLE);
+    });
+
+    it("ends a weekly report with the coordinator", async () => {
+      const sent = (await submit(await signIn(teacher, WRITER), await weekly())).body.data!;
+
+      const res = await decide(await signIn(coordinator, MANAGER), "coordinator", sent);
+
+      expect(res.body.data).toMatchObject({ status: IepReportStatus.APPROVED, can_review: false });
+      expect(res.body.data!.reviews.map((review) => review.decision)).toEqual([IepReviewDecision.SUBMITTED, IepReviewDecision.COORDINATOR_APPROVED]);
+    });
+
+    it("sends a periodic report on to the director, who ends it", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const month = (await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" })).body.data!;
+      const sent = (await submit(cookie, month)).body.data!;
+
+      const coordinated = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+      const finished = await decide(await signIn(director, DIRECTOR), "director", coordinated);
+
+      expect(coordinated).toMatchObject({ status: IepReportStatus.DIRECTOR_REVIEW, can_review: false });
+      expect(finished.body.data).toMatchObject({ status: IepReportStatus.APPROVED });
+      expect(finished.body.data!.reviews.map((review) => review.decision)).toEqual([IepReviewDecision.SUBMITTED, IepReviewDecision.COORDINATOR_APPROVED, IepReviewDecision.DIRECTOR_APPROVED]);
+    });
+
+    it("tells each reviewer whether it is their turn", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const sent = (await submit(cookie, await weekly())).body.data!;
+
+      expect((await getReport(await signIn(coordinator, MANAGER), sent.id)).body.data!.can_review).toBe(true);
+      expect((await getReport(await signIn(director, DIRECTOR), sent.id)).body.data!.can_review).toBe(false);
+    });
+
+    it("asks for a revision with a comment, and the teacher builds the report again and sends it anew", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const sent = (await submit(cookie, await weekly())).body.data!;
+      const manager = await signIn(coordinator, MANAGER);
+
+      const noComment = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION });
+      const asked = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Add the home connection" });
+      const rebuilt = await generate(cookie, { expected_version: asked.body.data!.version });
+      const resent = await submit(cookie, rebuilt.body.data!);
+
+      expect(noComment.status).toBe(400);
+      expect(noComment.body.errors).toContain(IepErrorMessage.COMMENT_REQUIRED);
+      expect(asked.body.data).toMatchObject({ status: IepReportStatus.REVISION_REQUESTED, can_submit: true });
+      expect(asked.body.data!.reviews.at(-1)).toMatchObject({ decision: IepReviewDecision.COORDINATOR_REVISION_REQUESTED, comment: "Add the home connection" });
+      expect(resent.body.data!.status).toBe(IepReportStatus.COORDINATOR_REVIEW);
+      expect(resent.body.data!.reviews.map((review) => review.report_version)).toEqual([1, 1, 2]);
+    });
+
+    it("lets the director ask for a revision too, which goes back to the teacher", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const month = (await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" })).body.data!;
+      const sent = (await submit(cookie, month)).body.data!;
+      const coordinated = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+
+      const res = await decide(await signIn(director, DIRECTOR), "director", coordinated, { command: IepReviewCommand.REQUEST_REVISION, comment: "Too short" });
+
+      expect(res.body.data!.status).toBe(IepReportStatus.REVISION_REQUESTED);
+      expect(res.body.data!.reviews.at(-1)!.decision).toBe(IepReviewDecision.DIRECTOR_REVISION_REQUESTED);
+    });
+
+    it("refuses an approval when the evidence changed, but still lets a revision be asked", async () => {
+      const sent = (await submit(await signIn(teacher, WRITER), await weekly())).body.data!;
+      await reopenWeekA();
+      const manager = await signIn(coordinator, MANAGER);
+
+      const approve = await decide(manager, "coordinator", sent);
+      const revise = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "The week was reopened" });
+
+      expect(approve.status).toBe(409);
+      expect(approve.body.errors).toBe(IepErrorMessage.REPORT_STALE);
+      expect(revise.status).toBe(200);
+    });
+
+    it("refuses a decision on a report that is not waiting for that review, or with an old version", async () => {
+      const report = await weekly();
+      const manager = await signIn(coordinator, MANAGER);
+      const notSent = await decide(manager, "coordinator", report);
+      const sent = (await submit(await signIn(teacher, WRITER), report)).body.data!;
+
+      expect(notSent.status).toBe(409);
+      expect(notSent.body.errors).toBe(IepErrorMessage.REPORT_NOT_IN_REVIEW);
+      expect((await decide(manager, "coordinator", sent, { expected_version: 99 })).body.errors).toBe(IepErrorMessage.VERSION_CONFLICT);
+      expect((await decide(manager, "coordinator", sent, { expected_report_version_id: crypto.randomUUID() })).body.errors).toBe(IepErrorMessage.REPORT_VERSION_MISMATCH);
+      expect((await decide(await signIn(director, DIRECTOR), "director", sent)).body.errors).toBe(IepErrorMessage.REPORT_NOT_IN_REVIEW);
+    });
+
+    it("refuses a decision from someone without the permission of that stage", async () => {
+      const sent = (await submit(await signIn(teacher, WRITER), await weekly())).body.data!;
+
+      for (const [person, permissions, stage] of [
+        [teacher, WRITER, "coordinator"],
+        [director, DIRECTOR, "coordinator"],
+        [coordinator, MANAGER, "director"],
+        [teacher, WRITER, "director"],
+      ] as const) {
+        const res = await decide(await signIn(person, permissions), stage, sent);
+        expect(res.status).toBe(403);
+      }
+    });
+
+    it("keeps a director of another unit away from the students of this one", async () => {
+      const sent = (await submit(await signIn(teacher, WRITER), await weekly())).body.data!;
+      const res = await decide(await signIn(faraway, DIRECTOR, FAR_UNIT), "director", sent);
+      expect(res.status).toBe(403);
+      expect((await getReport(await signIn(faraway, DIRECTOR, FAR_UNIT), sent.id)).status).toBe(403);
+    });
+
+    it("keeps a report in review, or approved with unchanged evidence, from being built again", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const sent = (await submit(cookie, await weekly())).body.data!;
+      const inReview = await generate(cookie, { expected_version: sent.version });
+      const approved = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+      const current = await generate(cookie, { expected_version: approved.version });
+
+      expect(inReview.status).toBe(409);
+      expect(inReview.body.errors).toBe(IepErrorMessage.REPORT_IN_REVIEW);
+      expect(current.status).toBe(409);
+      expect(current.body.errors).toBe(IepErrorMessage.REPORT_APPROVED_CURRENT);
+    });
+
+    it("lets an approved report be built again once its evidence changed, which starts the review over", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const sent = (await submit(cookie, await weekly())).body.data!;
+      const approved = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+      await reopenWeekA();
+      const base = `/api/iep/students/${ids.ana}/evidence`;
+      const week = await call<{ version: number }>("GET", `${base}?week_starting=${WEEK_A}`, cookie);
+      const body = { week_starting: WEEK_A, expected_version: week.body.data!.version, entries: [entry({ score: 5 })] };
+      await call("PUT", base, cookie, body);
+      await call("POST", `${base}/submit`, cookie, { ...body, expected_version: body.expected_version + 1 });
+
+      const again = await generate(cookie, { expected_version: approved.version });
+
+      expect(again.status).toBe(200);
+      expect(again.body.data).toMatchObject({ status: IepReportStatus.GENERATED, is_stale: false });
+    });
+  });
+
+  describe("the review queue", () => {
+    async function sentReports() {
+      const cookie = await signIn(teacher, WRITER);
+      const week = (await generate(cookie)).body.data!;
+      const month = (await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" })).body.data!;
+      await submit(cookie, week);
+      await submit(cookie, month);
+      return { week, month };
+    }
+
+    it("lists what waits for the coordinator, and filters by type", async () => {
+      await sentReports();
+      const manager = await signIn(coordinator, MANAGER);
+
+      const all = await queue(manager, `stage=${IepReviewStage.COORDINATOR}`);
+      const monthly = await queue(manager, `stage=${IepReviewStage.COORDINATOR}&report_type=${IepReportType.MONTHLY}`);
+
+      expect(all.body.data!.items.map((item) => item.report_type).sort()).toEqual([IepReportType.MONTHLY, IepReportType.WEEKLY]);
+      expect(all.body.data!.items[0]).toMatchObject({ student: { full_name: "Ana" }, status: IepReportStatus.COORDINATOR_REVIEW });
+      expect(monthly.body.data!.items.map((item) => item.report_type)).toEqual([IepReportType.MONTHLY]);
+    });
+
+    it("lists for the director only the periodic reports that the coordinator approved", async () => {
+      const { month } = await sentReports();
+      const manager = await signIn(coordinator, MANAGER);
+      const waiting = await queue(await signIn(director, DIRECTOR), `stage=${IepReviewStage.DIRECTOR}`);
+      const sent = (await getReport(manager, month.id)).body.data!;
+      await decide(manager, "coordinator", sent);
+
+      const after = await queue(await signIn(director, DIRECTOR), `stage=${IepReviewStage.DIRECTOR}`);
+      const asWeekly = await queue(await signIn(director, DIRECTOR), `stage=${IepReviewStage.DIRECTOR}&queue=${IepReportQueue.ALL}&report_type=${IepReportType.WEEKLY}`);
+
+      expect(waiting.body.data!.items).toEqual([]);
+      expect(after.body.data!.items.map((item) => item.report_type)).toEqual([IepReportType.MONTHLY]);
+      expect(asWeekly.body.data!.items).toEqual([]);
+    });
+
+    it("lists the approved and the revision requested ones on request", async () => {
+      const { week, month } = await sentReports();
+      const manager = await signIn(coordinator, MANAGER);
+      await decide(manager, "coordinator", (await getReport(manager, week.id)).body.data!);
+      await decide(manager, "coordinator", (await getReport(manager, month.id)).body.data!, { command: IepReviewCommand.REQUEST_REVISION, comment: "More detail" });
+
+      const approved = await queue(manager, `stage=${IepReviewStage.COORDINATOR}&queue=${IepReportQueue.APPROVED}`);
+      const revision = await queue(manager, `stage=${IepReviewStage.COORDINATOR}&queue=${IepReportQueue.REVISION_REQUESTED}`);
+      const all = await queue(manager, `stage=${IepReviewStage.COORDINATOR}&queue=${IepReportQueue.ALL}`);
+
+      expect(approved.body.data!.items.map((item) => item.report_type)).toEqual([IepReportType.WEEKLY]);
+      expect(revision.body.data!.items.map((item) => item.report_type)).toEqual([IepReportType.MONTHLY]);
+      expect(all.body.data!.items).toHaveLength(2);
+    });
+
+    it("pages the queue, and refuses a bad stage, queue or size", async () => {
+      await sentReports();
+      const manager = await signIn(coordinator, MANAGER);
+
+      const page = await queue(manager, `stage=${IepReviewStage.COORDINATOR}&size=1&page=2`);
+
+      expect(page.body.data!.items).toHaveLength(1);
+      expect(page.body.data!.paging).toMatchObject({ page: 2, size: 1, total: 2, total_pages: 2 });
+      expect((await queue(manager, "stage=OWNER")).status).toBe(400);
+      expect((await queue(manager, `stage=${IepReviewStage.COORDINATOR}&queue=SOON`)).status).toBe(400);
+      expect((await queue(manager, `stage=${IepReviewStage.COORDINATOR}&size=${LIMITS.IEP_REPORT_SIZE_MAX + 1}`)).status).toBe(400);
+      expect((await queue(manager, "")).status).toBe(400);
+    });
+
+    it("is for reviewers of the stage, and only within their unit", async () => {
+      await sentReports();
+
+      expect((await queue(await signIn(teacher, WRITER), `stage=${IepReviewStage.COORDINATOR}`)).status).toBe(403);
+      expect((await queue(await signIn(coordinator, MANAGER), `stage=${IepReviewStage.DIRECTOR}`)).status).toBe(403);
+      expect((await queue(await signIn(director, DIRECTOR), `stage=${IepReviewStage.COORDINATOR}`)).status).toBe(403);
+      const far = await queue(await signIn(faraway, DIRECTOR, FAR_UNIT), `stage=${IepReviewStage.DIRECTOR}&queue=${IepReportQueue.ALL}`);
+      expect(far.body.data!.items).toEqual([]);
+    });
+  });
+});
+
+void AuthErrorMessage;

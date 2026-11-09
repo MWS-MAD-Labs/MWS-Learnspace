@@ -1,0 +1,96 @@
+import { AuthErrorMessage } from "../constants/auth";
+import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
+import { IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { AuthPrincipal } from "../model/auth-model";
+import { reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
+import { Permission } from "../permissions";
+import { serializable } from "../utils/iep-transaction";
+import type { IepReportDecisionRequest, IepReportQueueQuery } from "../validation/iep-report-validation";
+import { IepAccessService } from "./iep-access-service";
+import { loadReadableReport, loadReport, staleIds, toItem, toResponse } from "./iep-report-query";
+
+const PERMISSION: Record<IepReviewStage, Permission> = {
+  [IepReviewStage.COORDINATOR]: Permission.IEP_MANAGE,
+  [IepReviewStage.DIRECTOR]: Permission.IEP_APPROVE,
+};
+
+// The report status that waits for each stage.
+const WAITING: Record<IepReviewStage, IepReportStatus> = {
+  [IepReviewStage.COORDINATOR]: IepReportStatus.COORDINATOR_REVIEW,
+  [IepReviewStage.DIRECTOR]: IepReportStatus.DIRECTOR_REVIEW,
+};
+
+function assertMay(stage: IepReviewStage, principal: AuthPrincipal) {
+  if (!principal.user.permissions.includes(PERMISSION[stage])) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+}
+
+// What the decision is called in the trail, which tells the stage it was made in.
+const DECIDED: Record<IepReviewStage, Record<IepReviewCommand, IepReviewDecision>> = {
+  [IepReviewStage.COORDINATOR]: {
+    [IepReviewCommand.APPROVE]: IepReviewDecision.COORDINATOR_APPROVED,
+    [IepReviewCommand.REQUEST_REVISION]: IepReviewDecision.COORDINATOR_REVISION_REQUESTED,
+  },
+  [IepReviewStage.DIRECTOR]: {
+    [IepReviewCommand.APPROVE]: IepReviewDecision.DIRECTOR_APPROVED,
+    [IepReviewCommand.REQUEST_REVISION]: IepReviewDecision.DIRECTOR_REVISION_REQUESTED,
+  },
+};
+
+// A weekly report ends with the coordinator; the periodic ones go on to the director.
+const afterCoordinator = (type: IepReportType) => (type === IepReportType.WEEKLY ? IepReportStatus.APPROVED : IepReportStatus.DIRECTOR_REVIEW);
+
+// The review of reports: the coordinator first, then the director for the periodic ones.
+export class IepReportReviewService {
+  static async decide(reportId: string, stage: IepReviewStage, request: IepReportDecisionRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
+    assertMay(stage, principal);
+    await loadReadableReport(reportId, principal);
+    await serializable(async (tx) => {
+      const report = await loadReport(tx, reportId);
+      if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (report.versions[0]!.id !== request.expected_report_version_id) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
+      if (report.status !== WAITING[stage]) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_IN_REVIEW);
+      const approving = request.command === IepReviewCommand.APPROVE;
+      // A report whose evidence changed cannot be approved, but a revision can still be asked.
+      if (approving && (await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
+      const next = !approving ? IepReportStatus.REVISION_REQUESTED : stage === IepReviewStage.COORDINATOR ? afterCoordinator(report.report_type) : IepReportStatus.APPROVED;
+      await tx.iepReport.update({ where: { id: reportId }, data: { status: next, version: { increment: 1 } } });
+      await tx.iepReportReview.create({
+        data: {
+          report_id: reportId,
+          report_version_id: report.versions[0]!.id,
+          decision: DECIDED[stage][request.command],
+          comment: request.command === IepReviewCommand.REQUEST_REVISION ? request.comment : null,
+          actor_id: principal.user.id,
+        },
+      });
+    });
+    return toResponse(await loadReport(prismaClient, reportId), principal);
+  }
+
+  // The reports a reviewer is to look at, the students of their unit only. The director never sees weekly reports.
+  static async queue(query: IepReportQueueQuery, principal: AuthPrincipal): Promise<IepReportListResponse> {
+    assertMay(query.stage, principal);
+    const status: Prisma.IepReportWhereInput =
+      query.queue === IepReportQueue.AWAITING
+        ? { status: WAITING[query.stage] }
+        : query.queue === IepReportQueue.REVISION_REQUESTED
+          ? { status: IepReportStatus.REVISION_REQUESTED }
+          : query.queue === IepReportQueue.APPROVED
+            ? { status: IepReportStatus.APPROVED }
+            : { status: { not: IepReportStatus.GENERATED } };
+    const where: Prisma.IepReportWhereInput = {
+      ...status,
+      student: await IepAccessService.reach(principal),
+      ...(query.report_type ? { report_type: query.report_type } : {}),
+      ...(query.stage === IepReviewStage.DIRECTOR ? { AND: [{ report_type: { not: IepReportType.WEEKLY } }] } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      prismaClient.iepReport.findMany({ where, include: reportInclude, orderBy: [{ updated_at: "asc" }, { id: "asc" }], skip: (query.page - 1) * query.size, take: query.size }),
+      prismaClient.iepReport.count({ where }),
+    ]);
+    const stale = await staleIds(prismaClient, rows);
+    return { items: rows.map((row) => toItem(row, stale)), paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) } };
+  }
+}

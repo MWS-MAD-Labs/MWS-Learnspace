@@ -1,8 +1,12 @@
 import type { Context } from "hono";
 import { IepEvidenceService } from "../service/iep-evidence-service";
+import { IepReportReviewService } from "../service/iep-report-review-service";
+import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
 import type { AuthVariables } from "../type/hono-context";
 import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
+import { IepReportValidation } from "../validation/iep-report-validation";
+import { IepReviewStage } from "../constants/iep";
 import { IepValidation } from "../validation/iep-validation";
 import { Validation } from "../validation/validation";
 
@@ -73,5 +77,39 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepEvidenceValidation.REOPEN, await body(c));
     return c.json({ data: await IepEvidenceService.reopen(params.id, request, c.get("principal")) });
+  }
+
+  static async reports(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const query = Validation.validate(IepReportValidation.LIST_QUERY, c.req.query());
+    return c.json({ data: await IepReportService.list(params.id, query, c.get("principal")) });
+  }
+
+  static async generateReport(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepReportValidation.GENERATE, await body(c));
+    return c.json({ data: await IepReportService.generate(params.id, request, c.get("principal")) });
+  }
+
+  static async report(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepReportService.get(params.id, c.get("principal")) });
+  }
+
+  static async submitReport(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepReportValidation.SUBMIT, await body(c));
+    return c.json({ data: await IepReportService.submit(params.id, request, c.get("principal")) });
+  }
+
+  static async decideReport(c: Ctx, stage: IepReviewStage) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepReportValidation.DECISION, await body(c));
+    return c.json({ data: await IepReportReviewService.decide(params.id, stage, request, c.get("principal")) });
+  }
+
+  static async reportQueue(c: Ctx) {
+    const query = Validation.validate(IepReportValidation.QUEUE_QUERY, c.req.query());
+    return c.json({ data: await IepReportReviewService.queue(query, c.get("principal")) });
   }
 }

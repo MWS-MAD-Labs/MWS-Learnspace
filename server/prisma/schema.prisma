@@ -111,6 +111,8 @@ model User {
   iep_goal_versions           IepGoalVersion[]
   iep_changes                 IepChange[]
   iep_evidence_authored       IepWeeklyEvidence[]
+  iep_report_versions         IepReportVersion[]
+  iep_report_reviews          IepReportReview[]
   iep_evidence_entries        IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
   observation_changes         ObservationChange[]
   fedc_observations           FedcObservation[]
@@ -285,6 +287,7 @@ model Student {
   observation_assignments  ObservationAssignment[]
   iep_plan                 IepPlan?
   iep_evidence             IepWeeklyEvidence[]
+  iep_reports              IepReport[]
   synced_at                DateTime
   created_at               DateTime                @default(now())
   updated_at               DateTime                @updatedAt
@@ -429,6 +432,30 @@ enum IepEvidenceStatus {
   SUBMITTED
 }
 
+// The period a report covers. Weekly is a Monday week, monthly a calendar month, the others follow a semester.
+enum IepReportType {
+  WEEKLY
+  MONTHLY
+  MID_SEMESTER
+  SEMESTER
+}
+
+enum IepReportStatus {
+  GENERATED
+  COORDINATOR_REVIEW
+  REVISION_REQUESTED
+  DIRECTOR_REVIEW
+  APPROVED
+}
+
+enum IepReviewDecision {
+  SUBMITTED
+  COORDINATOR_APPROVED
+  COORDINATOR_REVISION_REQUESTED
+  DIRECTOR_APPROVED
+  DIRECTOR_REVISION_REQUESTED
+}
+
 // The IEP of one student. Created by the first goal. version rises on every change, so a stale save is refused.
 model IepPlan {
   id         String       @id @default(uuid()) @db.Uuid
@@ -561,6 +588,61 @@ model IepEvidenceEntry {
 
   @@unique([evidence_id, goal_id])
   @@map("iep_evidence_entries")
+}
+
+// A report of one student for one period, built from the weekly evidence that was submitted in it. Every build is a new
+// version with its own snapshot; version on the report rises with each change so a stale action is refused.
+model IepReport {
+  id           String             @id @default(uuid()) @db.Uuid
+  student_id   String             @db.Uuid
+  student      Student            @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  report_type  IepReportType
+  period_start DateTime           @db.Date
+  period_end   DateTime           @db.Date
+  status       IepReportStatus    @default(GENERATED)
+  version      Int                @default(1)
+  versions     IepReportVersion[]
+  reviews      IepReportReview[]
+  created_at   DateTime           @default(now())
+  updated_at   DateTime           @updatedAt
+
+  @@unique([student_id, report_type, period_start])
+  @@index([status, report_type])
+  @@map("iep_reports")
+}
+
+model IepReportVersion {
+  id              String            @id @default(uuid()) @db.Uuid
+  report_id       String            @db.Uuid
+  report          IepReport         @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  version_number  Int
+  snapshot        Json
+  // Hash of the evidence entries the snapshot was built from; a different hash later means the report is stale.
+  coverage_hash   String            @db.VarChar(64)
+  generated_by_id String            @db.Uuid
+  generated_by    User              @relation(fields: [generated_by_id], references: [id], onDelete: Restrict)
+  generated_at    DateTime          @default(now())
+  reviews         IepReportReview[]
+
+  @@unique([report_id, version_number])
+  @@map("iep_report_versions")
+}
+
+// The review trail of a report: who sent it, approved it or asked for a revision, and why. Never changed.
+model IepReportReview {
+  id                String            @id @default(uuid()) @db.Uuid
+  report_id         String            @db.Uuid
+  report            IepReport         @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  report_version_id String            @db.Uuid
+  report_version    IepReportVersion  @relation(fields: [report_version_id], references: [id], onDelete: Restrict)
+  decision          IepReviewDecision
+  comment           String?           @db.VarChar(2000)
+  actor_id          String            @db.Uuid
+  actor             User              @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+  created_at        DateTime          @default(now())
+
+  @@index([report_id, created_at])
+  @@map("iep_report_reviews")
 }
 
 // A school holiday, one day or a run of days. The days count as no school day: attendance is refused
