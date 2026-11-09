@@ -2,15 +2,17 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/sve
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPublishText, IepReportFormText, IepReportQueueLabel, IepReportStageLabel, IepReportTabLabel, IepReportText } from "#lib/constants/copy.ts";
-import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { iepEvidenceWeeksPath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepPublishText, IepReportFormText, IepStepText, IepReportQueueLabel, IepReportStageLabel, IepReportTabLabel, IepReportText } from "#lib/constants/copy.ts";
+import { IepEvidenceState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepReportRoute, Route } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
+import { evidenceWeeks } from "./iep-evidence-fixtures.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { REPORT_ID, REPORT_VERSION_ID, SECOND_REPORT_ID, WEEK, report, reportItem, reportList, reviewed } from "./iep-report-fixtures.ts";
 
@@ -58,6 +60,11 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+// Submitted weeks across the test year, so every period the dialog can offer has evidence.
+const submittedWeek = (monday: string) => ({ week_starting: monday, state: IepEvidenceState.SUBMITTED, version: 2, entry_count: 1, submitted_at: "2026-09-21T03:00:00.000Z" });
+const WEEKS_PATH = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
+const EVIDENCE_EVERYWHERE = { [WEEKS_PATH]: [ok(evidenceWeeks(["2026-07-13", "2026-08-10", "2026-09-14", "2026-10-12", "2026-11-02"].map(submittedWeek)))] };
 
 describe("/iep/students/[id]/reports", () => {
   const open = async (permissions: string[] = WRITER, routes: Record<string, ReturnType<typeof ok>[]> = {}, list = reportList()) => {
@@ -109,7 +116,7 @@ describe("/iep/students/[id]/reports", () => {
 
   describe("generating a report", () => {
     const openDialog = async (routes: Record<string, ReturnType<typeof ok>[]> = {}, list = reportList([])) => {
-      const fetch = await open(WRITER, routes, list);
+      const fetch = await open(WRITER, { ...EVIDENCE_EVERYWHERE, ...routes }, list);
       await userEvent.click(screen.getByRole("button", { name: IepReportText.GENERATE }));
       return { fetch, dialog: await screen.findByRole("dialog", { name: IepReportFormText.GENERATE_TITLE }) };
     };
@@ -131,6 +138,21 @@ describe("/iep/students/[id]/reports", () => {
       await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) }));
 
       expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]);
+    });
+
+    it("offers only the periods that hold a submitted week", async () => {
+      const { dialog } = await openDialog({ [WEEKS_PATH]: [ok(evidenceWeeks([submittedWeek("2026-10-12"), submittedWeek("2026-10-26")]))] });
+
+      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) }));
+      expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["26 Oct to 1 Nov 2026", "12 Oct to 18 Oct 2026"]);
+    });
+
+    it("says there is no evidence yet, links to Weekly Evidence, and keeps Generate off", async () => {
+      const { dialog } = await openDialog({ [WEEKS_PATH]: [ok(evidenceWeeks([]))] });
+
+      expect(within(dialog).getByText(IepStepText.NO_PERIOD_WITH_EVIDENCE, { exact: false })).toBeInTheDocument();
+      expect(within(dialog).getByRole("link", { name: "Weekly Evidence" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
+      expect(within(dialog).getByRole("button", { name: IepReportFormText.GENERATE_CONFIRM })).toBeDisabled();
     });
 
     it("builds the report, opens it, and sends a first report with version 0", async () => {

@@ -8,8 +8,10 @@ import {
   STUDENT_REPORT_COLUMNS,
   canReviewReports,
   canWriteReports,
+  periodHasEvidence,
   periodLabel,
   reportCell,
+  reportPeriodEnd,
   reportPeriodOptions,
   reviewStages,
   stageOfStatus,
@@ -50,6 +52,38 @@ describe("report periods follow the calendar", () => {
 
     expect(withHalf.map((option) => option.label)).toEqual(["Mid Semester 1: 1 Jul to 30 Sept"]);
     expect(without).toEqual([]);
+  });
+});
+
+describe("periods with evidence", () => {
+  const year = validAcademicYear();
+
+  it("ends a period on the day the server ends it", () => {
+    expect(reportPeriodEnd(IepReportType.WEEKLY, "2026-09-14", year)).toBe("2026-09-20");
+    expect(reportPeriodEnd(IepReportType.MONTHLY, "2026-09-01", year)).toBe("2026-09-30");
+    expect(reportPeriodEnd(IepReportType.MONTHLY, "2026-12-01", year)).toBe("2026-12-31");
+    expect(reportPeriodEnd(IepReportType.MONTHLY, "2028-02-01", year)).toBe("2028-02-29");
+    expect(reportPeriodEnd(IepReportType.MID_SEMESTER, "2026-07-01", year)).toBe("2026-09-30");
+    expect(reportPeriodEnd(IepReportType.SEMESTER, "2026-07-01", year)).toBe("2026-12-30");
+    expect(reportPeriodEnd(IepReportType.SEMESTER, "2026-07-02", year)).toBeNull();
+    expect(reportPeriodEnd(IepReportType.SEMESTER, "2026-07-01", null)).toBeNull();
+  });
+
+  it("counts a week for a period when its Monday falls inside it, edges included", () => {
+    expect(periodHasEvidence(IepReportType.WEEKLY, "2026-09-14", year, ["2026-09-14"])).toBe(true);
+    expect(periodHasEvidence(IepReportType.WEEKLY, "2026-09-14", year, ["2026-09-07", "2026-09-21"])).toBe(false);
+    expect(periodHasEvidence(IepReportType.MONTHLY, "2026-09-01", year, ["2026-09-28"])).toBe(true);
+    expect(periodHasEvidence(IepReportType.MONTHLY, "2026-09-01", year, ["2026-08-31", "2026-10-05"])).toBe(false);
+    expect(periodHasEvidence(IepReportType.MID_SEMESTER, "2026-07-01", year, ["2026-09-28"])).toBe(true);
+    expect(periodHasEvidence(IepReportType.MID_SEMESTER, "2026-07-01", year, ["2026-10-05"])).toBe(false);
+    expect(periodHasEvidence(IepReportType.SEMESTER, "2026-07-01", year, ["2026-10-05"])).toBe(true);
+  });
+
+  it("keeps only the started periods that hold a week, and every started period when the weeks are not known", () => {
+    expect(values(reportPeriodOptions(IepReportType.WEEKLY, year, TODAY, ["2026-10-26", "2026-09-14"]))).toEqual(["2026-10-26", "2026-09-14"]);
+    expect(values(reportPeriodOptions(IepReportType.MONTHLY, year, TODAY, ["2026-09-28"]))).toEqual(["2026-09-01"]);
+    expect(reportPeriodOptions(IepReportType.WEEKLY, year, TODAY, [])).toEqual([]);
+    expect(reportPeriodOptions(IepReportType.WEEKLY, year, TODAY, null)).toHaveLength(12);
   });
 });
 

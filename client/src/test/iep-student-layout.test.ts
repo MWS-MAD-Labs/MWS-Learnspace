@@ -19,6 +19,7 @@ vi.mock("$app/state", () => ({ page: pageState }));
 
 const { default: Layout } = await import("../routes/(app)/iep/students/[id]/+layout.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
+const { IepDesignState } = await import("#lib/stores/iep-design.svelte.ts");
 
 const DESIGN = iepStudentPath(IEP_STUDENT_ID);
 const children = createRawSnippet(() => ({ render: () => "<p>Tab content</p>" }));
@@ -94,12 +95,24 @@ describe("the layout of a student", () => {
   it("points a ready plan with no evidence to Weekly Evidence, and later to Reports", async () => {
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
-    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) })]: [ok({ items: [], paging: { page: 1, size: 100, total: 0, total_pages: 0 } })] });
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) })]: [ok({ items: [], paging: { page: 1, size: 52, total: 0, total_pages: 0 } })] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
 
     const hint = await screen.findByText(IepStepText.NEXT_EVIDENCE);
     expect(hint.parentElement!.querySelector("a")).toHaveAttribute("href", iepEvidenceRoute(IEP_STUDENT_ID));
+  });
+
+  it("points to Reports once a week of evidence was submitted", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
+    const week = { week_starting: "2026-10-26", state: "SUBMITTED", version: 2, entry_count: 1, submitted_at: "2026-11-01T03:00:00.000Z" };
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) })]: [ok({ items: [week], paging: { page: 1, size: 52, total: 1, total_pages: 1 } })] });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    render(Layout, { children });
+
+    const hint = await screen.findByText(IepStepText.NEXT_REPORT);
+    expect(hint.parentElement!.querySelector("a")).toHaveAttribute("href", iepStudentReportsRoute(IEP_STUDENT_ID));
   });
 
   it.each([
@@ -145,5 +158,40 @@ describe("the layout of a student", () => {
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the progress of a student", () => {
+  const WEEKS = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
+  const weeks = (states: string[]) => ok({ items: states.map((state, index) => ({ week_starting: `2026-10-${String(5 + index * 7).padStart(2, "0")}`, state, version: 1, entry_count: 1, submitted_at: null })), paging: { page: 1, size: 52, total: states.length, total_pages: 1 } });
+  const load = async (status: IepPlanStatus, weeksReply = weeks([])) => {
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: status }))], [WEEKS]: [weeksReply] });
+    const state = new IepDesignState(IEP_STUDENT_ID, () => "2026-11-05");
+    await state.load();
+    return state;
+  };
+
+  it("counts only the weeks that were submitted", async () => {
+    const state = await load(IepPlanStatus.READY, weeks(["SUBMITTED", "DRAFT", "SUBMITTED"]));
+
+    expect(state.submittedWeeks).toBe(2);
+    expect(state.noEvidenceYet).toBe(false);
+  });
+
+  it("knows a ready plan has no evidence yet, and does not guess when it cannot ask", async () => {
+    expect((await load(IepPlanStatus.READY)).noEvidenceYet).toBe(true);
+    const failed = await load(IepPlanStatus.READY, { status: 500, body: {} });
+    expect(failed.submittedWeeks).toBeNull();
+    expect(failed.noEvidenceYet).toBe(false);
+  });
+
+  it("does not ask about evidence for a plan that is not ready", async () => {
+    const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT }))] });
+    const state = new IepDesignState(IEP_STUDENT_ID, () => "2026-11-05");
+
+    await state.load();
+
+    expect(state.submittedWeeks).toBeNull();
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/evidence"))).toBe(false);
   });
 });

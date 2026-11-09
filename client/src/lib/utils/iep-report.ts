@@ -125,8 +125,34 @@ function monthStarts(yearStart: string, today: string): string[] {
   return starts;
 }
 
-// What can be picked for a type of report: only periods that follow the calendar and have started.
-export function reportPeriodOptions(type: IepReportType, year: AcademicYear | null, today: string): SelectOption[] {
+// The last day of a period that starts on start, or null when the calendar does not know it.
+export function reportPeriodEnd(type: IepReportType, start: string, year: AcademicYear | null): string | null {
+  switch (type) {
+    case IepReportType.WEEKLY:
+      return addDays(start, 6);
+    case IepReportType.MONTHLY:
+      return addDays(`${addDays(`${start.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
+    case IepReportType.MID_SEMESTER:
+      return year?.semesters.find((semester) => semester.start_date === start)?.half_end_date ?? null;
+    case IepReportType.SEMESTER:
+      return year?.semesters.find((semester) => semester.start_date === start)?.end_date ?? null;
+  }
+}
+
+// Like the server, a week counts for a period when its Monday falls inside it.
+export function periodHasEvidence(type: IepReportType, start: string, year: AcademicYear | null, mondays: readonly string[]): boolean {
+  const end = reportPeriodEnd(type, start, year);
+  return end !== null && mondays.some((monday) => monday >= start && monday <= end);
+}
+
+// What can be picked for a type of report: only periods that follow the calendar and have started. With the Mondays of
+// the submitted weeks given, only periods that hold one; null leaves every started period.
+export function reportPeriodOptions(type: IepReportType, year: AcademicYear | null, today: string, mondays: readonly string[] | null = null): SelectOption[] {
+  const started = startedPeriodOptions(type, year, today);
+  return mondays === null ? started : started.filter((option) => periodHasEvidence(type, option.value, year, mondays));
+}
+
+function startedPeriodOptions(type: IepReportType, year: AcademicYear | null, today: string): SelectOption[] {
   switch (type) {
     case IepReportType.WEEKLY:
       return weekOptions(today, RECENT_WEEKS, []);

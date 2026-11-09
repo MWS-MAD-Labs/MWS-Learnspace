@@ -1286,4 +1286,5 @@ export enum IepStepText {
   EVIDENCE_FIRST = "Submit a week of weekly evidence to build reports.",
   REPORTS_NEED_EVIDENCE = "Reports are built from submitted weekly evidence. Submit a week first.",
   NO_PERIOD_WITH_EVIDENCE = "No submitted evidence yet. Submit a week of weekly evidence first.",
+  NO_PERIOD_OF_TYPE = "No period of this type has submitted evidence yet.",
 }

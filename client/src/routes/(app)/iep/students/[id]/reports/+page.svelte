@@ -39,7 +39,7 @@
 
 {#snippet actions()}
   {#if mayWrite}
-    <Button label={IepReportText.GENERATE} onclick={() => state.openGenerate()} />
+    <Button label={IepReportText.GENERATE} disabled={student.noEvidenceYet} onclick={() => state.openGenerate()} />
   {/if}
 {/snippet}
 

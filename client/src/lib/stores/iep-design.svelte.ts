@@ -18,6 +18,7 @@ export class IepDesignState {
   design = $state<IepDesign | null>(null);
   // Weeks of evidence that were submitted; null while unknown, which locks and hints nothing.
   submittedWeeks = $state<number | null>(null);
+  readonly noEvidenceYet = $derived(this.submittedWeeks === 0);
   form = $state<GoalForm | null>(null);
   // The goal a new version is written for; null while adding a goal.
   revising = $state<IepGoal | null>(null);

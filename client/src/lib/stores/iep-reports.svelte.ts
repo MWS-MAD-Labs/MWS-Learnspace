@@ -1,9 +1,10 @@
 import { fetchAcademicYears } from "#lib/api/academic-api.ts";
+import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepReportText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepReportType } from "#lib/constants/iep.ts";
+import { IepEvidenceState, IepReportType } from "#lib/constants/iep.ts";
 import { DEFAULT_PAGE_SIZE, type PageSize } from "#lib/constants/ui.ts";
 import { auditSlice } from "#lib/utils/audit.ts";
 import { reportPeriodOptions } from "#lib/utils/iep-report.ts";
@@ -18,6 +19,8 @@ export class IepReportsState {
   page = $state(1);
   pageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
   year = $state<AcademicYear | null>(null);
+  // The Mondays of the weeks that were submitted, or null while that is not known: then every started period is offered.
+  mondays = $state<string[] | null>(null);
   generating = $state(false);
   type = $state<IepReportType>(IepReportType.WEEKLY);
   period = $state("");
@@ -35,12 +38,17 @@ export class IepReportsState {
 
   // Read when needed, because the day comes from the constructor.
   get periods() {
-    return reportPeriodOptions(this.type, this.year, this.today());
+    return reportPeriodOptions(this.type, this.year, this.today(), this.mondays);
+  }
+
+  // Known to have no submitted week at all.
+  get noEvidence() {
+    return this.mondays !== null && this.mondays.length === 0;
   }
 
   // The types with a period to pick. Weekly is always there.
   get typeOptions() {
-    return Object.values(IepReportType).filter((type) => type === IepReportType.WEEKLY || reportPeriodOptions(type, this.year, this.today()).length > 0);
+    return Object.values(IepReportType).filter((type) => type === IepReportType.WEEKLY || reportPeriodOptions(type, this.year, this.today(), this.mondays).length > 0);
   }
 
   async load() {
@@ -72,10 +80,9 @@ export class IepReportsState {
   async openGenerate() {
     this.refusal = null;
     this.generating = true;
-    if (!this.year) {
-      const years = await fetchAcademicYears();
-      if (years.status === LoadStatus.OK) this.year = years.data.find((year) => year.is_active) ?? null;
-    }
+    const [years, weeks] = await Promise.all([this.year ? null : fetchAcademicYears(), fetchEvidenceWeeks(this.studentId)]);
+    if (years?.status === LoadStatus.OK) this.year = years.data.find((year) => year.is_active) ?? null;
+    this.mondays = weeks.status === LoadStatus.OK ? weeks.data.items.filter((item) => item.state === IepEvidenceState.SUBMITTED).map((item) => item.week_starting) : null;
     this.setType(this.type);
   }
 
@@ -85,7 +92,7 @@ export class IepReportsState {
 
   setType(type: IepReportType) {
     this.type = type;
-    this.period = reportPeriodOptions(type, this.year, this.today())[0]?.value ?? "";
+    this.period = reportPeriodOptions(type, this.year, this.today(), this.mondays)[0]?.value ?? "";
     this.refusal = null;
   }
 
