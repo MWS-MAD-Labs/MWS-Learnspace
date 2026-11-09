@@ -2,8 +2,9 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepStudentPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+import { iepEvidenceWeeksPath, iepStudentPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepStepText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
@@ -54,7 +55,7 @@ describe("the layout of a student", () => {
     expect(screen.getByText("Tab content")).toBeInTheDocument();
   });
 
-  it("offers Plan, Weekly Evidence and Reports once the IEP is ready, with the plan as the open tab", async () => {
+  it("offers Plan, Weekly Evidence and Reports once the IEP is ready, with the plan as the open step", async () => {
     await open(IepPlanStatus.READY);
 
     const nav = tabs()!;
@@ -63,23 +64,52 @@ describe("the layout of a student", () => {
       [IepTabLabel.EVIDENCE, iepEvidenceRoute(IEP_STUDENT_ID)],
       [IepTabLabel.REPORTS, iepStudentReportsRoute(IEP_STUDENT_ID)],
     ]);
-    expect(within(nav).getByRole("link", { name: IepTabLabel.PLAN })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: IepTabLabel.PLAN })).toHaveAttribute("aria-current", "step");
   });
 
-  it("shows no tabs for a plan that is not ready, because one tab is no choice", async () => {
+  it("shows all three steps for a plan that is not ready, with the two that wait locked and saying why", async () => {
     await open(IepPlanStatus.DRAFT);
-    expect(tabs()).toBeNull();
+
+    const nav = tabs()!;
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([IepTabLabel.PLAN]);
+    expect(within(nav).getByText(IepTabLabel.EVIDENCE)).toHaveAttribute("aria-disabled", "true");
+    expect(within(nav).getByText(IepTabLabel.REPORTS)).toHaveAttribute("aria-disabled", "true");
+    expect(within(nav).getAllByText(IepStepText.LOCKED_PLAN)).toHaveLength(2);
     expect(screen.getByText("Tab content")).toBeInTheDocument();
+  });
+
+  it("says what to do next on the plan", async () => {
+    await open(IepPlanStatus.DRAFT);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/Mark the plan ready|Give an active goal|Add the first goal|Ask the SE coordinator|Every goal is achieved/);
+  });
+
+  it("sends a locked address back to the plan, without showing its content", async () => {
+    await open(IepPlanStatus.DRAFT, iepEvidenceRoute(IEP_STUDENT_ID));
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepStudentRoute(IEP_STUDENT_ID), { replaceState: true }));
+    expect(screen.queryByText("Tab content")).toBeNull();
+  });
+
+  it("points a ready plan with no evidence to Weekly Evidence, and later to Reports", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) })]: [ok({ items: [], paging: { page: 1, size: 100, total: 0, total_pages: 0 } })] });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    render(Layout, { children });
+
+    const hint = await screen.findByText(IepStepText.NEXT_EVIDENCE);
+    expect(hint.parentElement!.querySelector("a")).toHaveAttribute("href", iepEvidenceRoute(IEP_STUDENT_ID));
   });
 
   it.each([
     [iepEvidenceRoute(IEP_STUDENT_ID), IepTabLabel.EVIDENCE],
     [iepStudentReportsRoute(IEP_STUDENT_ID), IepTabLabel.REPORTS],
     [`${iepStudentReportsRoute(IEP_STUDENT_ID)}/c4d10000-0000-4000-8000-000000000001`, IepTabLabel.REPORTS],
-  ])("keeps the tab of %s lit", async (path, label) => {
+  ])("keeps the step of %s lit", async (path, label) => {
     await open(IepPlanStatus.READY, path);
 
-    const current = within(tabs()!).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
+    const current = within(tabs()!).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "step");
     expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 

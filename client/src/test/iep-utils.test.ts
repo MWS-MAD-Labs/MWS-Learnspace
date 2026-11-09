@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ClassText, IepFormText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
-import { IepOutstanding } from "#lib/constants/iep.ts";
+import { ClassText, IepFormText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
+import { IepGoalStatus, IepOutstanding, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { IEP_COLUMNS, activeTabHref, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, iepStudentTabs, outstandingItems, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
-import { IEP_STUDENT_ID, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
+import { IEP_COLUMNS, IepStepKey, activeStepHref, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, iepNextStep, iepSteps, outstandingItems, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
 const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_text: "Goal", strategy_support: "Strategy", success_criteria: "Criteria", ...overrides });
 
@@ -82,20 +82,63 @@ describe("the goal form", () => {
   });
 });
 
-describe("the tabs of a student", () => {
-  it("has the plan alone until the IEP is ready, and then weekly evidence and reports too", () => {
-    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.PLAN]);
-    expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => tab.label)).toEqual([IepTabLabel.PLAN, IepTabLabel.EVIDENCE, IepTabLabel.REPORTS]);
+describe("the steps of a student", () => {
+  const base = `/iep/students/${IEP_STUDENT_ID}`;
+  const states = (status: IepPlanStatus, weeks: number | null) => iepSteps(IEP_STUDENT_ID, status, weeks).map((step) => [step.label, step.state]);
+
+  it("always has the three steps, and locks evidence and reports with the reason until the plan is ready", () => {
+    expect(states(IepPlanStatus.NOT_STARTED, null)).toEqual([[IepTabLabel.PLAN, "todo"], [IepTabLabel.EVIDENCE, "locked"], [IepTabLabel.REPORTS, "locked"]]);
+    expect(states(IepPlanStatus.DRAFT, 3)).toEqual([[IepTabLabel.PLAN, "todo"], [IepTabLabel.EVIDENCE, "locked"], [IepTabLabel.REPORTS, "locked"]]);
+    expect(iepSteps(IEP_STUDENT_ID, IepPlanStatus.DRAFT, null).filter((step) => step.reason).map((step) => step.reason)).toEqual([IepStepText.LOCKED_PLAN, IepStepText.LOCKED_PLAN]);
   });
 
-  it("lights the tab whose address holds the page, the longest one when several do", () => {
-    const tabs = iepStudentTabs(IEP_STUDENT_ID, true);
-    const base = `/iep/students/${IEP_STUDENT_ID}`;
+  it("opens evidence and reports with a ready plan, and marks evidence done once a week was submitted", () => {
+    expect(states(IepPlanStatus.READY, 0)).toEqual([[IepTabLabel.PLAN, "done"], [IepTabLabel.EVIDENCE, "todo"], [IepTabLabel.REPORTS, "todo"]]);
+    expect(states(IepPlanStatus.READY, null)[1]).toEqual([IepTabLabel.EVIDENCE, "todo"]);
+    expect(states(IepPlanStatus.READY, 2)[1]).toEqual([IepTabLabel.EVIDENCE, "done"]);
+  });
 
-    expect(activeTabHref(base, tabs)).toBe(base);
-    expect(activeTabHref(`${base}/evidence`, tabs)).toBe(`${base}/evidence`);
-    expect(activeTabHref(`${base}/reports/abc`, tabs)).toBe(`${base}/reports`);
-    expect(activeTabHref("/iep", tabs)).toBeUndefined();
-    expect(activeTabHref(`${base}/reportsx`, tabs)).toBe(base);
+  it("lights the step whose address holds the page, the longest one when several do", () => {
+    const steps = iepSteps(IEP_STUDENT_ID, IepPlanStatus.READY, 1);
+
+    expect(activeStepHref(base, steps)).toBe(base);
+    expect(activeStepHref(`${base}/evidence`, steps)).toBe(`${base}/evidence`);
+    expect(activeStepHref(`${base}/reports/abc`, steps)).toBe(`${base}/reports`);
+    expect(activeStepHref("/iep", steps)).toBeUndefined();
+    expect(activeStepHref(`${base}/reportsx`, steps)).toBe(base);
+  });
+});
+
+describe("what to do next", () => {
+  const owned = iepGoal();
+  const unowned = iepGoal({ current: iepVersion({ owners: [] }) });
+  const design = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ can_manage: true, goals: [owned], ...over });
+  const next = (key: IepStepKey, d = design(), weeks: number | null = null) => iepNextStep(key, d, weeks);
+
+  it("walks a plan from no goal to ready", () => {
+    expect(next(IepStepKey.PLAN, design({ plan_status: IepPlanStatus.NOT_STARTED, goals: [] }))?.message).toBe(IepStepText.ADD_GOAL);
+    expect(next(IepStepKey.PLAN, design({ plan_status: IepPlanStatus.DRAFT, goals: [iepGoal({ status: IepGoalStatus.ACHIEVED })] }))?.message).toBe(IepStepText.ALL_ACHIEVED);
+    expect(next(IepStepKey.PLAN, design({ plan_status: IepPlanStatus.DRAFT, goals: [unowned] }))?.message).toBe(IepStepText.ASSIGN_OWNER);
+    expect(next(IepStepKey.PLAN, design({ plan_status: IepPlanStatus.DRAFT }))?.message).toBe(IepStepText.MARK_READY);
+    expect(next(IepStepKey.PLAN, design({ plan_status: IepPlanStatus.DRAFT, can_manage: false }))?.message).toBe(IepStepText.ASK_COORDINATOR);
+  });
+
+  it("points a ready plan to evidence, and evidence to reports once a week was submitted", () => {
+    const ready = design({ plan_status: IepPlanStatus.READY });
+
+    expect(next(IepStepKey.PLAN, ready, 0)).toEqual({ message: IepStepText.NEXT_EVIDENCE, link: { label: IepTabLabel.EVIDENCE, href: `/iep/students/${IEP_STUDENT_ID}/evidence` } });
+    expect(next(IepStepKey.PLAN, ready, 2)?.link?.label).toBe(IepTabLabel.REPORTS);
+    expect(next(IepStepKey.EVIDENCE, ready, 0)?.message).toBe(IepStepText.EVIDENCE_FIRST);
+    expect(next(IepStepKey.EVIDENCE, ready, 2)?.link?.label).toBe(IepTabLabel.REPORTS);
+    expect(next(IepStepKey.EVIDENCE, ready, null)).toBeNull();
+  });
+
+  it("tells reports there is no evidence yet, and says nothing when it does not know", () => {
+    const ready = design({ plan_status: IepPlanStatus.READY });
+
+    expect(next(IepStepKey.REPORTS, ready, 0)).toEqual({ message: IepStepText.REPORTS_NEED_EVIDENCE, link: { label: IepTabLabel.EVIDENCE, href: `/iep/students/${IEP_STUDENT_ID}/evidence` } });
+    expect(next(IepStepKey.REPORTS, ready, 1)).toBeNull();
+    expect(next(IepStepKey.REPORTS, ready, null)).toBeNull();
+    expect(next(IepStepKey.EVIDENCE, design({ plan_status: IepPlanStatus.DRAFT }), 0)).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
+import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { addIepGoal, fetchIepDesign, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepFormText, IepText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepReadiness } from "#lib/constants/iep.ts";
+import { IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
@@ -15,6 +16,8 @@ import { Baseline } from "./baseline.svelte.ts";
 export class IepDesignState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   design = $state<IepDesign | null>(null);
+  // Weeks of evidence that were submitted; null while unknown, which locks and hints nothing.
+  submittedWeeks = $state<number | null>(null);
   form = $state<GoalForm | null>(null);
   // The goal a new version is written for; null while adding a goal.
   revising = $state<IepGoal | null>(null);
@@ -54,6 +57,17 @@ export class IepDesignState {
     this.design = result.data;
     this.status = LoadStatus.OK;
     this.#stale = false;
+    await this.#loadWeeks();
+  }
+
+  // Only a ready plan has evidence to count.
+  async #loadWeeks() {
+    if (this.design?.plan_status !== IepPlanStatus.READY) {
+      this.submittedWeeks = null;
+      return;
+    }
+    const weeks = await fetchEvidenceWeeks(this.studentId);
+    this.submittedWeeks = weeks.status === LoadStatus.OK ? weeks.data.items.filter((item) => item.state === IepEvidenceState.SUBMITTED).length : null;
   }
 
   markStale() {
@@ -66,6 +80,7 @@ export class IepDesignState {
     this.#stale = false;
     const result = await fetchIepDesign(this.studentId);
     if (result.status === LoadStatus.OK) this.design = result.data;
+    await this.#loadWeeks();
   }
 
   // What came back from a change: the new plan, a message to show where the person is, or a plan to reload.

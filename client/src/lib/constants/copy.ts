@@ -1271,3 +1271,19 @@ export enum IepPublishText {
   COLUMN = "Shared",
   NOT_SHARED_CELL = "Not shared",
 }
+
+export enum IepStepText {
+  LOCKED_PLAN = "Mark the plan ready first.",
+  DONE = "Done",
+  LOCKED = "Locked",
+  ADD_GOAL = "Add the first goal to start the plan.",
+  ALL_ACHIEVED = "Every goal is achieved. Add a goal or reopen one.",
+  ASSIGN_OWNER = "Give an active goal a responsible teacher.",
+  MARK_READY = "Mark the plan ready to start weekly evidence.",
+  ASK_COORDINATOR = "Ask the SE coordinator to mark the plan ready.",
+  NEXT_EVIDENCE = "The plan is ready. Next, write this week's evidence.",
+  NEXT_REPORT = "Weekly evidence is in. Next, generate a report from it.",
+  EVIDENCE_FIRST = "Submit a week of weekly evidence to build reports.",
+  REPORTS_NEED_EVIDENCE = "Reports are built from submitted weekly evidence. Submit a week first.",
+  NO_PERIOD_WITH_EVIDENCE = "No submitted evidence yet. Submit a week of weekly evidence first.",
+}

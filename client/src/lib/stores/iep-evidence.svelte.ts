@@ -55,6 +55,8 @@ export class IepEvidenceWeekState {
   constructor(
     readonly studentId: string,
     private readonly today: () => string,
+    // Called once a week was submitted, so the steps of the student count it.
+    private readonly onSubmitted: () => void = () => {},
   ) {
     this.week = mondayOf(today());
   }
@@ -191,7 +193,7 @@ export class IepEvidenceWeekState {
     }
     const result = await submitEvidence(this.studentId, this.#body(version));
     this.saving = false;
-    await this.#settle(result, IepEvidenceText.SUBMITTED_DONE);
+    if (await this.#settle(result, IepEvidenceText.SUBMITTED_DONE)) this.onSubmitted();
   }
 
   // ---- Reopen

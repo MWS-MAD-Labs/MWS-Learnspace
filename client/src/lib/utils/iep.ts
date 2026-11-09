@@ -5,6 +5,7 @@ import {
   IepOutstandingHint,
   IepOutstandingLabel,
   IepPlanStatusLabel,
+  IepStepText,
   IepTabLabel,
   ClassText,
 } from "#lib/constants/copy.ts";
@@ -13,7 +14,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
+import type { IepDesign, IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
 import { formatSchoolDateTime } from "./school-date.ts";
 
 export enum IepColumn {
@@ -144,26 +145,67 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   owner_person_ids: form.owner_person_ids,
 });
 
-// ---- Tabs of one student
+// ---- Steps of one student: Plan, then Weekly Evidence, then Reports
 
-export type IepStudentTab = { label: IepTabLabel; href: string };
+export enum IepStepKey {
+  PLAN = "plan",
+  EVIDENCE = "evidence",
+  REPORTS = "reports",
+}
 
-// Plan is always there. Weekly evidence and reports are for a ready IEP; a single tab is not shown (the layout checks).
-export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
+export enum IepStepState {
+  DONE = "done",
+  TODO = "todo",
+  LOCKED = "locked",
+}
+
+export type IepStep = { key: IepStepKey; label: IepTabLabel; href: string; state: IepStepState; reason?: IepStepText };
+
+// All three steps always show. Evidence and reports wait for a ready plan, and say so. submittedWeeks is how many weeks
+// of evidence were submitted, or null while that is not known.
+export function iepSteps(studentId: string, status: IepPlanStatus, submittedWeeks: number | null): IepStep[] {
+  const ready = status === IepPlanStatus.READY;
+  const locked = { state: IepStepState.LOCKED, reason: IepStepText.LOCKED_PLAN } as const;
   return [
-    { label: IepTabLabel.PLAN, href: iepStudentRoute(studentId) },
-    ...(ready
-      ? [
-          { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },
-          { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId) },
-        ]
-      : []),
+    { key: IepStepKey.PLAN, label: IepTabLabel.PLAN, href: iepStudentRoute(studentId), state: ready ? IepStepState.DONE : IepStepState.TODO },
+    {
+      key: IepStepKey.EVIDENCE,
+      label: IepTabLabel.EVIDENCE,
+      href: iepEvidenceRoute(studentId),
+      ...(ready ? { state: submittedWeeks !== null && submittedWeeks > 0 ? IepStepState.DONE : IepStepState.TODO } : locked),
+    },
+    { key: IepStepKey.REPORTS, label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId), ...(ready ? { state: IepStepState.TODO } : locked) },
   ];
 }
 
-// The tab that holds a page: the longest tab address the path starts with, so a report keeps Reports lit.
-export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[]): string | undefined {
-  return tabs
-    .filter((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))
+// The step that holds a page: the longest step address the path starts with, so a report keeps Reports lit.
+export function activeStepHref(pathname: string, steps: readonly IepStep[]): string | undefined {
+  return steps
+    .filter((step) => pathname === step.href || pathname.startsWith(`${step.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}
+
+export type IepNextStep = { message: IepStepText; link?: { label: IepTabLabel; href: string } };
+
+// What to do next, said on the step the person is on. null: nothing to add.
+export function iepNextStep(key: IepStepKey, design: IepDesign, submittedWeeks: number | null): IepNextStep | null {
+  const ready = design.plan_status === IepPlanStatus.READY;
+  const evidence = { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(design.student.id) };
+  const reports = { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(design.student.id) };
+  const collected = submittedWeeks !== null && submittedWeeks > 0;
+  const empty = submittedWeeks === 0;
+
+  switch (key) {
+    case IepStepKey.PLAN:
+      if (ready) return collected ? { message: IepStepText.NEXT_REPORT, link: reports } : { message: IepStepText.NEXT_EVIDENCE, link: evidence };
+      if (design.goals.length === 0) return { message: IepStepText.ADD_GOAL };
+      if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE)) return { message: IepStepText.ALL_ACHIEVED };
+      if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE && goal.current.owners.length > 0)) return { message: IepStepText.ASSIGN_OWNER };
+      return { message: design.can_manage ? IepStepText.MARK_READY : IepStepText.ASK_COORDINATOR };
+    case IepStepKey.EVIDENCE:
+      if (!ready) return null;
+      return collected ? { message: IepStepText.NEXT_REPORT, link: reports } : empty ? { message: IepStepText.EVIDENCE_FIRST } : null;
+    case IepStepKey.REPORTS:
+      return ready && empty ? { message: IepStepText.REPORTS_NEED_EVIDENCE, link: evidence } : null;
+  }
 }

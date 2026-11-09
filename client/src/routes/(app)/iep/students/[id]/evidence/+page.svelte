@@ -19,7 +19,6 @@
 
   const studentId = page.params.id ?? "";
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
-  const state = new IepEvidenceWeekState(studentId, schoolToday);
 
   $effect(() => {
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
@@ -27,6 +26,10 @@
 
   // Submitting a week can achieve a goal, so the plan tab reads the plan again when it is opened.
   const student = useIepStudent();
+  const state = new IepEvidenceWeekState(studentId, schoolToday, () => {
+    student.markStale();
+    void student.refreshIfStale();
+  });
 
   onMount(() => {
     student.markStale();

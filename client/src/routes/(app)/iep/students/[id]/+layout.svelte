@@ -3,9 +3,11 @@
   import { onMount, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
+  import IepStepper from "#lib/components/iep/IepStepper.svelte";
+  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
+  import { IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
@@ -13,7 +15,7 @@
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepStudentTabs } from "#lib/utils/iep.ts";
+  import { IepStepState, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeStepHref, iepNextStep, iepSteps } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -33,7 +35,15 @@
 
   const design = $derived(state.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
-  const tabs = $derived(iepStudentTabs(studentId, status === IepPlanStatus.READY));
+  const steps = $derived(iepSteps(studentId, status, state.submittedWeeks));
+  const currentHref = $derived(activeStepHref(page.url.pathname, steps));
+  const currentStep = $derived(steps.find((step) => step.href === currentHref));
+  const next = $derived(design && currentStep ? iepNextStep(currentStep.key, design, state.submittedWeeks) : null);
+
+  // A step that waits for the plan has nothing to show yet: the address goes back to the plan.
+  $effect(() => {
+    if (state.status === LoadStatus.OK && currentStep?.state === IepStepState.LOCKED) void goto(steps[0]!.href, { replaceState: true });
+  });
 </script>
 
 {#snippet back()}
@@ -49,10 +59,13 @@
         {IepText.PLAN_LABEL}
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
       </p>
-      {#if tabs.length > 1}
-        <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={activeTabHref(page.url.pathname, tabs) ?? ""} />
+      <IepStepper {steps} current={currentHref ?? ""} />
+      {#if next}
+        <IepNextStep {next} />
       {/if}
-      {@render children()}
+      {#if currentStep?.state !== IepStepState.LOCKED}
+        {@render children()}
+      {/if}
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
       <PageHeader title={IepText.TITLE} action={back} />
       <EmptyState title={IepText.FAILED_TITLE} />
