@@ -50,6 +50,7 @@ export enum IepErrorMessage {
   EVIDENCE_LOCKED = "This week was submitted. A manager can reopen it",
   EVIDENCE_NOT_SUBMITTED = "Only a submitted week can be reopened",
   EVIDENCE_GOAL_UNKNOWN = "A goal in this week is not an active goal of this student",
+  EVIDENCE_GOAL_OUT_OF_PERIOD = "A goal is not in effect during this week",
   EVIDENCE_GOAL_STALE = "A goal was changed after you opened it. Reload and try again.",
   EVIDENCE_GOAL_NOT_YOURS = "You are not responsible for one of these goals",
   EVIDENCE_REOPEN_ACHIEVED = "This week achieved a goal that is still achieved. Reopen the goal first",

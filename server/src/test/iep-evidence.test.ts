@@ -220,6 +220,46 @@ describe("IEP weekly evidence", () => {
       expect(res.body.errors).toBe(IepErrorMessage.WEEK_IN_FUTURE);
     });
 
+    describe("the period of a goal", () => {
+      const setPeriod = (goalId: string, from: string, to: string | null) =>
+        prismaClient.iepGoalVersion.updateMany({ where: { goal_id: goalId }, data: { effective_from: new Date(`${from}T00:00:00Z`), effective_to: to ? new Date(`${to}T00:00:00Z`) : null } });
+
+      it("refuses a week before the goal was in effect, and accepts the week it starts in", async () => {
+        const [goalId] = await readyPlan("ana", [teacherOne]);
+        const cookie = await signIn(teacherOne, WRITER);
+        const startsMidWeek = addDays(EARLIER_MONDAY, 3);
+        await setPeriod(goalId!, startsMidWeek, null);
+
+        const before = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: addDays(EARLIER_MONDAY, -7) }));
+        const during = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }));
+
+        expect(before.status).toBe(400);
+        expect(before.body.errors).toBe(IepErrorMessage.EVIDENCE_GOAL_OUT_OF_PERIOD);
+        expect(during.status).toBe(200);
+      });
+
+      it("refuses a week after the goal ended, and accepts the week it ends in", async () => {
+        const [goalId] = await readyPlan("ana", [teacherOne]);
+        const cookie = await signIn(teacherOne, WRITER);
+        await setPeriod(goalId!, "2026-08-01", addDays(EARLIER_MONDAY, 2));
+
+        const after = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: LAST_MONDAY }));
+        const during = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }));
+
+        expect(after.status).toBe(400);
+        expect(during.status).toBe(200);
+      });
+
+      it("says per goal whether it is in effect in the week", async () => {
+        const [first, second] = await readyPlan("ana", [teacherOne, teacherOne]);
+        await setPeriod(second!, THIS_MONDAY, null);
+
+        const res = await getWeek("ana", await signIn(teacherOne, WRITER), EARLIER_MONDAY);
+
+        expect(res.body.data!.goals.map((goal) => [goal.id, goal.in_effect])).toEqual([[first!, true], [second!, false]]);
+      });
+    });
+
     it("refuses a goal that is not an active goal of this student", async () => {
       await readyPlan("ana", [teacherOne]);
       const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(crypto.randomUUID())]));

@@ -11,6 +11,8 @@ export type IepEvidenceGoalResponse = {
   strategy_support: string;
   success_criteria: string;
   owners: Person[];
+  // The goal's period overlaps the week; only a goal in effect can get an entry.
+  in_effect: boolean;
   // Whether the caller may write this goal's entry.
   can_write: boolean;
 };

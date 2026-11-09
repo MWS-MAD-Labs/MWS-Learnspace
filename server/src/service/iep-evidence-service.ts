@@ -16,7 +16,7 @@ import {
 } from "../model/iep-evidence-model";
 import { goalVersionInclude, toPerson } from "../model/iep-model";
 import { Permission } from "../permissions";
-import { mondayOf, parseIsoDate, todayIn } from "../utils/date";
+import { addDays, formatIsoDate, mondayOf, parseIsoDate, todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import type {
   IepEvidenceEntryRequest,
@@ -48,6 +48,13 @@ type ActiveGoal = Prisma.IepGoalGetPayload<{ include: (typeof planWithGoals)["go
 const canWriteGoal = (goal: ActiveGoal, principal: AuthPrincipal) =>
   has(principal, Permission.IEP_MANAGE) || (has(principal, Permission.IEP_WRITE) && goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub));
 
+// A goal counts in a week when its period overlaps the week, Monday to Sunday.
+function inEffect(goal: ActiveGoal, week: string): boolean {
+  const version = goal.versions[0]!;
+  const ends = version.effective_to ? formatIsoDate(version.effective_to) : null;
+  return formatIsoDate(version.effective_from) <= addDays(week, 6) && (ends === null || ends >= week);
+}
+
 function assertWeekStarted(week: string) {
   if (week > mondayOf(todayIn(SCHOOL_TIME_ZONE))) throw new ResponseError(400, IepErrorMessage.WEEK_IN_FUTURE);
 }
@@ -66,12 +73,13 @@ const findEvidence = (db: Tx | typeof prismaClient, studentId: string, week: str
   db.iepWeeklyEvidence.findUnique({ where: { student_id_week_starting: { student_id: studentId, week_starting: parseIsoDate(week) } }, include: evidenceInclude });
 
 // Checks every entry against the active goals and what the caller may write. Returns the goals by id.
-function checkEntries(entries: IepEvidenceEntryRequest[], goals: ActiveGoal[], principal: AuthPrincipal): Map<string, ActiveGoal> {
+function checkEntries(entries: IepEvidenceEntryRequest[], goals: ActiveGoal[], week: string, principal: AuthPrincipal): Map<string, ActiveGoal> {
   const byId = new Map(goals.map((goal) => [goal.id, goal]));
   for (const entry of entries) {
     const goal = byId.get(entry.goal_id);
     if (!goal) throw new ResponseError(400, IepErrorMessage.EVIDENCE_GOAL_UNKNOWN);
     if (!canWriteGoal(goal, principal)) throw new ResponseError(403, IepErrorMessage.EVIDENCE_GOAL_NOT_YOURS);
+    if (!inEffect(goal, week)) throw new ResponseError(400, IepErrorMessage.EVIDENCE_GOAL_OUT_OF_PERIOD);
     if (goal.lifecycle_version !== entry.expected_goal_lifecycle_version) throw new ResponseError(409, IepErrorMessage.EVIDENCE_GOAL_STALE);
   }
   return byId;
@@ -128,6 +136,7 @@ function toResponse(student: Awaited<ReturnType<typeof loadStudent>>, week: stri
       strategy_support: goal.versions[0]!.strategy_support,
       success_criteria: goal.versions[0]!.success_criteria,
       owners: goal.versions[0]!.owners.map(toPerson),
+      in_effect: inEffect(goal, week),
       can_write: canWriteGoal(goal, principal),
     })),
     entries: (evidence?.entries ?? []).map(toEntryResponse),
@@ -168,7 +177,7 @@ export class IepEvidenceService {
       assertReadyPlan(student.iep_plan);
       const goals = student.iep_plan!.goals;
       if (!goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-      checkEntries(request.entries, goals, principal);
+      checkEntries(request.entries, goals, request.week_starting, principal);
       const existing = await findEvidence(tx, studentId, request.week_starting);
       if ((existing?.version ?? 0) !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
@@ -190,7 +199,7 @@ export class IepEvidenceService {
       const plan = student.iep_plan!;
       const goals = plan.goals;
       if (!goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-      checkEntries(request.entries, goals, principal);
+      checkEntries(request.entries, goals, request.week_starting, principal);
       const existing = await findEvidence(tx, studentId, request.week_starting);
       if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
       if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
