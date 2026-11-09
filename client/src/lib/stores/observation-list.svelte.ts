@@ -29,6 +29,7 @@ export class ObservationListState {
 
   readonly slice = $derived(this.data ? auditSlice(this.data.paging, this.data.items.length) : null);
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? ObservationText.REASON_REQUIRED : undefined);
+  readonly canCancel = $derived(this.reason.trim() !== "" && !this.saving);
   readonly maxReason = LIMITS.OBSERVATION_CANCEL_REASON_MAX;
 
   async load() {

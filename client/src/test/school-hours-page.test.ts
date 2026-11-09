@@ -247,11 +247,24 @@ describe("/school-hours", () => {
       expect(bodyRows()).toHaveLength(1);
     });
 
+    it("keeps Save off for an entry that was not changed", async () => {
+      mockApi({ ...CLASSES, [LIST]: [ok([regular])] });
+      renderAs();
+      await screen.findByRole("table");
+      await openRowMenu("Elementary, Regular", SchoolHourText.EDIT);
+      expect(within(dialog()).getByRole("button", { name: SchoolHourText.SAVE })).toBeDisabled();
+
+      await type(SchoolHourText.NAME_LABEL, "Regular changed");
+
+      expect(within(dialog()).getByRole("button", { name: SchoolHourText.SAVE })).toBeEnabled();
+    });
+
     it("reloads when the entry was removed by someone else meanwhile", async () => {
       mockApi({ ...CLASSES, [LIST]: [ok([regular]), ok([])], [ITEM]: [{ status: 404, body: { errors: "School hour not found" } }] });
       renderAs();
       await screen.findByRole("table");
       await openRowMenu("Elementary, Regular", SchoolHourText.EDIT);
+      await type(SchoolHourText.NAME_LABEL, "Regular changed");
 
       await userEvent.click(within(dialog()).getByRole("button", { name: SchoolHourText.SAVE }));
 

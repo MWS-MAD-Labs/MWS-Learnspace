@@ -19,6 +19,7 @@ import {
 import type { ObservationDefinition } from "#lib/validation/observation.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
+import { Baseline } from "./baseline.svelte.ts";
 
 // State of /observations/instruments: every version, and the editor that writes a new one, changes a draft, or makes the next version.
 export class InstrumentsState {
@@ -33,7 +34,9 @@ export class InstrumentsState {
   refusal = $state<string | null>(null);
 
   readonly errors = $derived(this.form ? instrumentErrors(this.form) : { milestones: {}, questions: {} });
-  readonly canSave = $derived(this.form !== null && !hasInstrumentErrors(this.errors) && !this.saving);
+  // Changing a draft needs a change; a new instrument or a new version may be saved as it stands.
+  readonly #baseline = new Baseline(() => this.form);
+  readonly canSave = $derived(this.form !== null && !hasInstrumentErrors(this.errors) && !this.saving && (this.form.editing === null || this.#baseline.dirty));
   readonly visibleErrors = $derived({
     key: this.touched.key || this.touched.all ? this.errors.key : undefined,
     title: this.touched.title || this.touched.all ? this.errors.title : undefined,
@@ -69,6 +72,7 @@ export class InstrumentsState {
 
   #open(form: InstrumentForm) {
     this.form = form;
+    this.#baseline.reset();
     this.touched = { key: false, title: false, all: false };
     this.touchedUids = [];
     this.refusal = null;

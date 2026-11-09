@@ -193,8 +193,7 @@ describe("/observations", () => {
       renderAs(MANAGER);
       const dialog = await openCancel();
 
-      await userEvent.click(within(dialog).getByRole("button", { name: ObservationText.CANCEL_CONFIRM }));
-      expect(await within(dialog).findByText(ObservationText.REASON_REQUIRED)).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: ObservationText.CANCEL_CONFIRM })).toBeDisabled();
       expect(calls(fetch, "POST")).toHaveLength(0);
 
       await fireEvent.input(within(dialog).getByLabelText(ObservationText.REASON_LABEL), { target: { value: "Student left" } });

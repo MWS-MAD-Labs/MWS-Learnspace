@@ -75,7 +75,7 @@
 
   {#if form.editable}
     <div class="actions">
-      <Button label={FedcFormText.SAVE_DRAFT} variant={ButtonVariant.OUTLINE} loading={form.saving} disabled={!form.canSave} onclick={() => form.saveDraft()} />
+      <Button label={FedcFormText.SAVE_DRAFT} variant={ButtonVariant.OUTLINE} loading={form.saving} disabled={!form.canSaveDraft} onclick={() => form.saveDraft()} />
       <Button label={FedcFormText.COMPLETE} loading={form.saving} disabled={!form.canSave} onclick={() => form.complete()} />
     </div>
   {/if}

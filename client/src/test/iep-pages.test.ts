@@ -296,11 +296,23 @@ describe("/iep/students/[id]", () => {
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.GOAL_REVISED));
     });
 
+    it("keeps Save Version off until the goal differs from its current version", async () => {
+      await open();
+      await userEvent.click(screen.getByRole("button", { name: IepText.NEW_VERSION }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByRole("button", { name: IepFormText.SAVE_VERSION })).toBeDisabled();
+
+      await type(dialog, IepFormText.GOAL_LABEL, "Greets a classmate by name and waves");
+
+      expect(within(dialog).getByRole("button", { name: IepFormText.SAVE_VERSION })).toBeEnabled();
+    });
+
     it("reloads the plan and says so when someone changed it first", async () => {
       await open();
       const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ version: 5 }))], [iepGoalVersionsPath(GOAL_ID)]: [{ status: 409, body: { errors: "The IEP was changed by someone else. Reload and try again." } }] });
 
       await userEvent.click(screen.getByRole("button", { name: IepText.NEW_VERSION }));
+      await type(screen.getByRole("dialog"), IepFormText.GOAL_LABEL, "Greets a classmate by name and waves");
       await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: IepFormText.SAVE_VERSION }));
 
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.STALE));
@@ -341,8 +353,7 @@ describe("/iep/students/[id]", () => {
 
       await userEvent.click(screen.getByRole("button", { name: IepText.REOPEN }));
       const dialog = screen.getByRole("dialog", { name: IepFormText.REOPEN_TITLE });
-      await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.REOPEN_CONFIRM }));
-      expect(await within(dialog).findByText(IepFormText.REASON_REQUIRED)).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: IepFormText.REOPEN_CONFIRM })).toBeDisabled();
       expect(within(dialog).queryByRole("checkbox")).toBeNull();
       expect(calls(fetch, "POST")).toHaveLength(0);
 

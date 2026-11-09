@@ -25,7 +25,7 @@
   </form>
   {#snippet footer()}
     <Button label={IepFormText.CLOSE} variant={ButtonVariant.GHOST} onclick={() => state.closeReopen()} />
-    <Button label={IepEvidenceFormText.REOPEN_CONFIRM} type={ButtonType.SUBMIT} form="iep-evidence-reopen-fields" loading={state.saving} />
+    <Button label={IepEvidenceFormText.REOPEN_CONFIRM} type={ButtonType.SUBMIT} form="iep-evidence-reopen-fields" loading={state.saving} disabled={!state.canReopen} />
   {/snippet}
 </Dialog>
 

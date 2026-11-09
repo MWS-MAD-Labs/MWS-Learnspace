@@ -276,8 +276,7 @@ describe("/iep/reports/[id]", () => {
       await userEvent.click(screen.getByRole("button", { name: IepReportText.REQUEST_REVISION }));
       const dialog = screen.getByRole("dialog", { name: IepReportFormText.REVISION_TITLE });
       expect(within(dialog).getByLabelText(IepReportFormText.COMMENT_LABEL)).toHaveAttribute("maxlength", "2000");
-      await userEvent.click(within(dialog).getByRole("button", { name: IepReportFormText.REVISION_CONFIRM }));
-      expect(await within(dialog).findByText(IepReportFormText.COMMENT_REQUIRED)).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: IepReportFormText.REVISION_CONFIRM })).toBeDisabled();
       expect(calls(fetch, "POST")).toHaveLength(0);
 
       await fireEvent.input(within(dialog).getByLabelText(IepReportFormText.COMMENT_LABEL), { target: { value: "  Add the home connection  " } });

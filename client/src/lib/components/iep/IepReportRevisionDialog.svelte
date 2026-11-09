@@ -23,7 +23,7 @@
   </form>
   {#snippet footer()}
     <Button label={IepReportFormText.CLOSE} variant={ButtonVariant.GHOST} onclick={() => state.closeRevision()} />
-    <Button label={IepReportFormText.REVISION_CONFIRM} type={ButtonType.SUBMIT} form="iep-report-revision-fields" loading={state.saving} />
+    <Button label={IepReportFormText.REVISION_CONFIRM} type={ButtonType.SUBMIT} form="iep-report-revision-fields" loading={state.saving} disabled={!state.canRequestRevision} />
   {/snippet}
 </Dialog>
 

@@ -217,6 +217,21 @@ describe("/iep/students/[id]/evidence", () => {
     });
   });
 
+  describe("saving", () => {
+    it("keeps Save Draft off for a draft that was not changed, and on again once it is", async () => {
+      await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry({ response_outcome: "Greeted two classmates" })] }));
+
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+      expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeEnabled();
+
+      await fireEvent.input(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL), { target: { value: "Greeted three classmates" } });
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeEnabled();
+
+      await fireEvent.input(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL), { target: { value: "Greeted two classmates" } });
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+    });
+  });
+
   describe("submitting", () => {
     it("asks first, saves what is typed, then submits with the version of the draft", async () => {
       const draft = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] });
@@ -336,8 +351,7 @@ describe("/iep/students/[id]/evidence", () => {
 
       await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.REOPEN }));
       const dialog = screen.getByRole("dialog", { name: IepEvidenceFormText.REOPEN_TITLE });
-      await userEvent.click(within(dialog).getByRole("button", { name: IepEvidenceFormText.REOPEN_CONFIRM }));
-      expect(await within(dialog).findByText(IepEvidenceFormText.REASON_REQUIRED)).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: IepEvidenceFormText.REOPEN_CONFIRM })).toBeDisabled();
       expect(within(dialog).queryByRole("checkbox")).toBeNull();
       expect(calls(fetch, "POST")).toHaveLength(0);
 

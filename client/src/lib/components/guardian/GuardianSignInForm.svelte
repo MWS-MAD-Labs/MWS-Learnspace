@@ -24,7 +24,7 @@
     {#if onEmail}
       <p class="intro">{GuardianText.SIGN_IN_INTRO}</p>
       <TextInput id="guardian-email" label={GuardianText.EMAIL} value={state.email} maxlength={LIMITS.EMAIL_MAX} showCount error={state.error} oninput={(value) => state.setEmail(value)} />
-      <Button label={GuardianText.SEND_CODE} type={ButtonType.SUBMIT} loading={state.busy} />
+      <Button label={GuardianText.SEND_CODE} type={ButtonType.SUBMIT} loading={state.busy} disabled={!state.canSendCode} />
     {:else}
       <p class="intro">{GuardianText.CODE_INTRO} <strong>{state.email.trim()}</strong>. {GuardianText.CODE_HINT}</p>
       {#if state.notice}
@@ -32,7 +32,7 @@
       {/if}
       <TextInput id="guardian-code" label={GuardianText.CODE} value={state.code} maxlength={LIMITS.GUARDIAN_CODE_LENGTH} showCount error={state.error} oninput={(value) => state.setCode(value)} />
       <div class="actions">
-        <Button label={GuardianText.SIGN_IN} type={ButtonType.SUBMIT} loading={state.busy} />
+        <Button label={GuardianText.SIGN_IN} type={ButtonType.SUBMIT} loading={state.busy} disabled={!state.canVerify} />
         <Button label={GuardianText.SEND_AGAIN} variant={ButtonVariant.OUTLINE} disabled={state.busy} onclick={() => state.sendCode()} />
         <Button label={GuardianText.USE_OTHER_EMAIL} variant={ButtonVariant.GHOST} disabled={state.busy} onclick={() => state.useOtherEmail()} />
       </div>

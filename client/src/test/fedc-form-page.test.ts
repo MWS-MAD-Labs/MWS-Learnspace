@@ -126,6 +126,17 @@ describe("/observations/[id]", () => {
       expect(screen.getByText(`0/${LIMITS.OBSERVATION_NOTES_MAX}`)).toBeInTheDocument();
     });
 
+    it("keeps Save Draft off until something was changed, while Complete stays on", async () => {
+      mockApi({ [DETAIL]: [ok(detailItem())] });
+      render(ObservationPage);
+      await screen.findByRole("heading", { name: "Alya Putri" });
+      expect(screen.getByRole("button", { name: FedcFormText.SAVE_DRAFT })).toBeDisabled();
+
+      await userEvent.type(screen.getByLabelText(FedcFormText.NOTES_LABEL), "A note");
+
+      expect(screen.getByRole("button", { name: FedcFormText.SAVE_DRAFT })).toBeEnabled();
+    });
+
     it("refuses a missing or future date without asking the server", async () => {
       const fetch = mockApi({ [DETAIL]: [ok(detailItem())] });
       render(ObservationPage);

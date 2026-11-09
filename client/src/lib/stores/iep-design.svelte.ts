@@ -8,6 +8,7 @@ import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { IepDesign, IepGoal } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
+import { Baseline } from "./baseline.svelte.ts";
 
 // State of /iep/students/[id]: the plan with its goals, the goal form (new goal or new version), the reopen dialog
 // and the version history.
@@ -29,8 +30,11 @@ export class IepDesignState {
 
   readonly errors = $derived(this.form ? goalFormErrors(this.form) : {});
   readonly visibleErrors = $derived(this.touched ? this.errors : {});
-  readonly canSave = $derived(this.form !== null && !hasGoalFormErrors(this.errors) && !this.saving);
+  // A new version of a goal that changes nothing is not a new version.
+  readonly #baseline = new Baseline(() => this.form);
+  readonly canSave = $derived(this.form !== null && !hasGoalFormErrors(this.errors) && !this.saving && (this.revising === null || this.#baseline.dirty));
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepFormText.REASON_REQUIRED : undefined);
+  readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
   readonly maxText = LIMITS.IEP_TEXT_MAX;
   readonly maxReason = LIMITS.IEP_REASON_MAX;
   readonly maxOwners = LIMITS.IEP_OWNERS_MAX;
@@ -105,6 +109,7 @@ export class IepDesignState {
 
   #openForm(form: GoalForm, goal: IepGoal | null) {
     this.form = form;
+    this.#baseline.reset();
     this.revising = goal;
     this.touched = false;
     this.refusal = null;

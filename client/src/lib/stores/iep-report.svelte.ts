@@ -22,6 +22,7 @@ export class IepReportState {
 
   readonly stage = $derived(this.report ? stageOfStatus(this.report.status) : null);
   readonly commentError = $derived(this.commentTouched && this.comment.trim() === "" ? IepReportFormText.COMMENT_REQUIRED : undefined);
+  readonly canRequestRevision = $derived(this.comment.trim() !== "" && !this.saving);
   readonly maxComment = LIMITS.IEP_REPORT_COMMENT_MAX;
 
   constructor(readonly reportId: string) {}

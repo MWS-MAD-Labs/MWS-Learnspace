@@ -28,7 +28,7 @@
   {/if}
   {#snippet footer()}
     <Button label={IepFormText.KEEP} variant={ButtonVariant.GHOST} onclick={() => state.closeReopen()} />
-    <Button label={IepFormText.REOPEN_CONFIRM} type={ButtonType.SUBMIT} form="iep-reopen-fields" loading={state.saving} />
+    <Button label={IepFormText.REOPEN_CONFIRM} type={ButtonType.SUBMIT} form="iep-reopen-fields" loading={state.saving} disabled={!state.canReopen} />
   {/snippet}
 </Dialog>
 

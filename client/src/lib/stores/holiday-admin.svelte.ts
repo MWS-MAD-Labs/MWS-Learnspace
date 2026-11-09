@@ -19,6 +19,7 @@ import type { Holiday } from "#lib/validation/holiday.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { holidays } from "./holidays.svelte.ts";
 import { toast } from "./toast.svelte.ts";
+import { Baseline } from "./baseline.svelte.ts";
 
 // State of /holidays: the list for the active year, and the form that adds or changes one.
 export class HolidayAdminState {
@@ -37,7 +38,8 @@ export class HolidayAdminState {
   refusal = $state<string | null>(null);
 
   readonly errors = $derived(this.form && this.year ? holidayErrors(this.form, this.year) : {});
-  readonly canSave = $derived(this.form !== null && !hasHolidayErrors(this.errors) && !this.saving);
+  readonly #baseline = new Baseline(() => this.form);
+  readonly canSave = $derived(this.form !== null && !hasHolidayErrors(this.errors) && !this.saving && (this.form.id === null || this.#baseline.dirty));
   readonly visibleErrors = $derived({
     name: this.touched.name ? this.errors.name : undefined,
     dates: this.touched.dates ? this.errors.dates : undefined,
@@ -143,6 +145,7 @@ export class HolidayAdminState {
 
   #open(form: HolidayForm) {
     this.form = form;
+    this.#baseline.reset();
     this.touched = { name: false, dates: false };
     this.refusal = null;
   }

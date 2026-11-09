@@ -1,5 +1,6 @@
 import { requestGuardianCode, verifyGuardianCode } from "#lib/api/guardian-api.ts";
 import { GuardianText } from "#lib/constants/copy.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import { GuardianSignInResult, GuardianStep } from "#lib/constants/guardian.ts";
 import { guardianCodeError, guardianEmailError } from "#lib/validation/guardian.ts";
 import { guardianSession } from "./guardian-session.svelte.ts";
@@ -11,6 +12,9 @@ export class GuardianSignInState {
   error = $state("");
   notice = $state("");
   busy = $state(false);
+
+  readonly canSendCode = $derived(this.email.trim() !== "" && !this.busy);
+  readonly canVerify = $derived(this.code.length === LIMITS.GUARDIAN_CODE_LENGTH && !this.busy);
 
   setEmail(value: string) {
     this.email = value;

@@ -9,6 +9,7 @@ import type { FedcResult, ObservationDetail } from "#lib/validation/observation.
 import { schoolToday } from "./attendance-day.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
+import { Baseline } from "./baseline.svelte.ts";
 
 // State of one observation: the questions, what the teacher has picked, saving a draft and completing.
 // The points are the server's; the form only shows them once a save or the finished answer brings them back.
@@ -37,7 +38,10 @@ export class FedcFormState {
   readonly dateError = $derived(
     !this.dateTouched ? undefined : this.date === "" ? FedcFormText.DATE_REQUIRED : this.date > schoolToday() ? FedcFormText.FUTURE_DATE : undefined,
   );
+  // What was typed since the form was loaded or last saved.
+  readonly #baseline = new Baseline(() => ({ ratings: this.ratings, date: this.date, notes: this.notes }));
   readonly canSave = $derived(this.editable && !this.saving && this.date !== "" && this.date <= schoolToday());
+  readonly canSaveDraft = $derived(this.canSave && this.#baseline.dirty);
   readonly maxNotes = LIMITS.OBSERVATION_NOTES_MAX;
   readonly today = schoolToday();
   readonly locked = $derived(this.detail?.status === ObservationStatus.COMPLETED);
@@ -64,6 +68,7 @@ export class FedcFormState {
     this.conflict = false;
     this.refusal = null;
     this.dateTouched = false;
+    this.#baseline.reset();
   }
 
   rate(itemId: string, rating: FedcRating) {
@@ -88,7 +93,7 @@ export class FedcFormState {
 
   async saveDraft() {
     this.dateTouched = true;
-    if (!this.canSave) return;
+    if (!this.canSaveDraft) return;
     this.saving = true;
     const result = await saveFedcDraft(this.#id, this.#body());
     this.saving = false;

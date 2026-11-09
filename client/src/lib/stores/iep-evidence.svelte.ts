@@ -18,6 +18,7 @@ import {
   type EntryForms,
 } from "#lib/utils/iep-evidence.ts";
 import type { Evidence } from "#lib/validation/iep-evidence.ts";
+import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -32,7 +33,7 @@ export class IepEvidenceWeekState {
   weeksWithEvidence = $state<string[]>([]);
   forms = $state<EntryForms>({});
   // The forms as they were loaded, to tell whether there is something unsaved.
-  #baseline = "";
+  readonly #baseline = new Baseline(() => this.forms);
   touched = $state(false);
   saving = $state(false);
   refusal = $state<string | null>(null);
@@ -40,14 +41,15 @@ export class IepEvidenceWeekState {
   reason = $state("");
   reasonTouched = $state(false);
 
-  readonly dirty = $derived(JSON.stringify(this.forms) !== this.#baseline);
+  readonly dirty = $derived(this.#baseline.dirty);
   readonly open = $derived(this.evidence?.can_write === true);
   readonly writableCount = $derived(includedGoalIds(this.forms).length);
   readonly hasErrors = $derived(formsHaveErrors(this.forms));
-  readonly canSave = $derived(this.open && !this.hasErrors && !this.saving && (this.dirty || this.writableCount > 0));
+  readonly canSave = $derived(this.open && !this.hasErrors && !this.saving && this.dirty);
   readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && !this.saving);
   readonly canManage = $derived(this.evidence?.can_manage === true && this.evidence.state === IepEvidenceState.SUBMITTED);
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepEvidenceFormText.REASON_REQUIRED : undefined);
+  readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
   readonly maxReason = LIMITS.IEP_REASON_MAX;
 
   constructor(
@@ -78,7 +80,7 @@ export class IepEvidenceWeekState {
   #show(evidence: Evidence) {
     this.evidence = evidence;
     this.forms = entryFormsOf(evidence);
-    this.#baseline = JSON.stringify(this.forms);
+    this.#baseline.reset();
     this.touched = false;
     this.refusal = null;
   }

@@ -17,6 +17,7 @@ import type { SchoolHour } from "#lib/validation/school-hour.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { schoolHours } from "./school-hours.svelte.ts";
 import { toast } from "./toast.svelte.ts";
+import { Baseline } from "./baseline.svelte.ts";
 
 type Touched = { unit: boolean; name: boolean; times: boolean; days: boolean; dates: boolean };
 const UNTOUCHED: Touched = { unit: false, name: false, times: false, days: false, dates: false };
@@ -34,7 +35,8 @@ export class SchoolHourAdminState {
   refusal = $state<string | null>(null);
 
   readonly errors = $derived(this.form ? schoolHourErrors(this.form) : {});
-  readonly canSave = $derived(this.form !== null && !hasSchoolHourErrors(this.errors) && !this.saving);
+  readonly #baseline = new Baseline(() => this.form);
+  readonly canSave = $derived(this.form !== null && !hasSchoolHourErrors(this.errors) && !this.saving && (this.form.id === null || this.#baseline.dirty));
   readonly visibleErrors = $derived({
     unit: this.touched.unit ? this.errors.unit : undefined,
     name: this.touched.name ? this.errors.name : undefined,
@@ -75,6 +77,7 @@ export class SchoolHourAdminState {
 
   #open(form: SchoolHourForm) {
     this.form = form;
+    this.#baseline.reset();
     this.touched = { ...UNTOUCHED };
     this.refusal = null;
   }

@@ -291,12 +291,25 @@ describe("/holidays", () => {
       await vi.waitFor(() => expect(bodyRows().map((row) => cells(row)[0])).toEqual(["Lebaran", "Natal"]));
     });
 
+    it("keeps Save off for a holiday that was not changed", async () => {
+      mockApi({ ...YEARS, [LIST]: [ok([idul])] });
+      renderAs();
+      await screen.findByRole("table");
+      await openRowMenu("Idul Fitri", HolidayText.EDIT);
+      expect(within(dialog()).getByRole("button", { name: HolidayText.SAVE })).toBeDisabled();
+
+      await userEvent.type(screen.getByLabelText(HolidayText.NAME_LABEL), " 2");
+
+      expect(within(dialog()).getByRole("button", { name: HolidayText.SAVE })).toBeEnabled();
+    });
+
     it("reloads the list when the holiday was removed by someone else", async () => {
       mockApi({ ...YEARS, [LIST]: [ok([idul]), ok([])], [ITEM]: [{ status: 404, body: { errors: "Holiday not found" } }] });
       renderAs();
       await screen.findByRole("table");
 
       await openRowMenu("Idul Fitri", HolidayText.EDIT);
+      await userEvent.type(screen.getByLabelText(HolidayText.NAME_LABEL), " 2");
       await userEvent.click(within(dialog()).getByRole("button", { name: HolidayText.SAVE }));
 
       expect(await screen.findByText(HolidayText.EMPTY)).toBeInTheDocument();

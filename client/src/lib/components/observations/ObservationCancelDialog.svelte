@@ -35,7 +35,7 @@
   {/if}
   {#snippet footer()}
     <Button label={ObservationText.KEEP} variant={ButtonVariant.GHOST} onclick={() => list.closeCancel()} />
-    <Button label={ObservationText.CANCEL_CONFIRM} type={ButtonType.SUBMIT} form="observation-cancel-fields" loading={list.saving} />
+    <Button label={ObservationText.CANCEL_CONFIRM} type={ButtonType.SUBMIT} form="observation-cancel-fields" loading={list.saving} disabled={!list.canCancel} />
   {/snippet}
 </Dialog>
 
