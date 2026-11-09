@@ -6,6 +6,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { toParentSafeReport, type IepReportResponse, type IepReportSnapshot } from "../model/iep-report-model";
 import { serializable } from "../utils/iep-transaction";
 import type { IepReportPublishRequest } from "../validation/iep-report-validation";
+import { GuardianNoticeService } from "./guardian-notice-service";
 import { loadReadableReport, loadReport, reportCore, staleIds, toResponse } from "./iep-report-query";
 
 export type IepPublicationGuardian = { id: string; full_name: string; relationship: string; acknowledged_at: string | null };
@@ -24,7 +25,7 @@ export type IepPublicationResponse = {
 // and approved again, supersedes the earlier publication; the earlier one and its read receipts stay.
 export class IepReportPublicationService {
   static async publish(reportId: string, request: IepReportPublishRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
-    await loadReadableReport(reportId, principal);
+    const readable = await loadReadableReport(reportId, principal);
     const now = new Date();
     await serializable(async (tx) => {
       const report = await reportCore(tx, reportId);
@@ -53,6 +54,8 @@ export class IepReportPublicationService {
         },
       });
     });
+    // The report is out whether or not the mail goes, so a mail that fails never fails the publish.
+    await GuardianNoticeService.reportPublished(readable.student_id);
     return toResponse(await loadReport(prismaClient, reportId), principal);
   }
 

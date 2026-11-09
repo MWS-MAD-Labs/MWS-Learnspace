@@ -1,10 +1,14 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { web } from "../application/web";
 import { AuthErrorMessage } from "../constants/auth";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { GUARDIAN_NOTICE_SUBJECT, GUARDIAN_SIGN_IN_PATH } from "../constants/guardian-auth";
 import { LIMITS } from "../constants/limits";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "../generated/prisma/client";
+import { env } from "../lib/env";
+import * as mailer from "../lib/mailer";
+import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import type { IepDesignResponse } from "../model/iep-model";
@@ -527,6 +531,46 @@ describe("IEP reports", () => {
       expect(text).toContain("Greeted two classmates");
       expect(text).toContain("Warm");
       for (const hidden of ["Picture cards", "score", "strategy_support", "activity", "author", teacher.email, coordinator.email, "evidence_count_secret"]) expect(text).not.toContain(hidden);
+    });
+
+    it("mails each guardian address once that a report is ready, without saying what is in it", async () => {
+      await addGuardian("Siti Ibu");
+      await addGuardian("Budi Wali");
+      await addGuardian("Siti Ibu Dua", { email: "siti.ibu@parents.example.com" });
+      await addGuardian("Gone Away", { is_active: false });
+      const report = await approvedWeekly();
+      testOutbox.length = 0;
+
+      await publish(await signIn(coordinator, MANAGER), report);
+
+      expect(testOutbox.map((mail) => mail.to).sort()).toEqual(["budi.wali@parents.example.com", "siti.ibu@parents.example.com"]);
+      const mail = testOutbox[0]!;
+      expect(mail.subject).toBe(GUARDIAN_NOTICE_SUBJECT);
+      expect(mail.text).toContain("Ana");
+      expect(mail.text).toContain(`${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}`);
+      for (const hidden of ["Greeted two classmates", "Warm", "score", teacher.email]) expect(mail.text).not.toContain(hidden);
+    });
+
+    it("sends no mail for a publish that was refused", async () => {
+      await addGuardian("Siti Ibu");
+      const report = await approvedWeekly();
+      testOutbox.length = 0;
+
+      await publish(await signIn(coordinator, MANAGER), report, { expected_version: 99 });
+
+      expect(testOutbox).toHaveLength(0);
+    });
+
+    it("still publishes when the mail cannot be sent", async () => {
+      await addGuardian("Siti Ibu");
+      const report = await approvedWeekly();
+      const failing = spyOn(mailer, "sendMail").mockRejectedValue(new Error("smtp down"));
+
+      const res = await publish(await signIn(coordinator, MANAGER), report);
+      failing.mockRestore();
+
+      expect(res.status).toBe(200);
+      expect(res.body.data!.publication).toMatchObject({ number: 1 });
     });
 
     it("tells the coordinator a report can be published, and nobody else", async () => {

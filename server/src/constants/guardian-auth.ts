@@ -10,3 +10,5 @@ export enum GuardianAuthMessage {
 }
 
 export const GUARDIAN_MAIL_SUBJECT = "Your Learnspace sign-in code";
+export const GUARDIAN_NOTICE_SUBJECT = "A new report is ready on Learnspace";
+export const GUARDIAN_SIGN_IN_PATH = "/guardian/sign-in";
