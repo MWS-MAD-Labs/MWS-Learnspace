@@ -2,11 +2,11 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/sve
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepEvidenceText, IepFormText, IepOutstandingLabel, IepPlanStatusLabel, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepEvidenceText, IepFormText, IepReportText, IepOutstandingLabel, IepPlanStatusLabel, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -17,7 +17,7 @@ vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 
-const { default: ListPage } = await import("../routes/(app)/iep/+page.svelte");
+const { default: ListPage } = await import("../routes/(app)/iep/(overview)/+page.svelte");
 const { default: DesignPage } = await import("../routes/(app)/iep/students/[id]/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
@@ -181,6 +181,17 @@ describe("/iep/students/[id]", () => {
     await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.OPEN }));
 
     expect(goto).toHaveBeenCalledWith(iepEvidenceRoute(IEP_STUDENT_ID));
+  });
+
+  it("offers Reports next to Weekly Evidence once the IEP is ready", async () => {
+    await open(iepDesign({ plan_status: IepPlanStatus.DRAFT }));
+    expect(screen.queryByRole("button", { name: IepReportText.OPEN })).toBeNull();
+    cleanup();
+
+    await open(iepDesign({ plan_status: IepPlanStatus.READY }));
+    await userEvent.click(screen.getByRole("button", { name: IepReportText.OPEN }));
+
+    expect(goto).toHaveBeenCalledWith(iepStudentReportsRoute(IEP_STUDENT_ID));
   });
 
   it("shows a reader no button at all", async () => {

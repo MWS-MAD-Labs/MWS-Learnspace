@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import IepStudentTable from "#lib/components/iep/IepStudentTable.svelte";
-  import { ErrorState, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
+  import { ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepText } from "#lib/constants/copy.ts";
   import { ALL_PLAN_STATUSES, IepPlanStatus } from "#lib/constants/iep.ts";
@@ -32,7 +32,6 @@
 
 {#if allowed}
   <section class="page">
-    <PageHeader title={IepText.TITLE} />
     <div class="bar">
       <Select id="iep-status" label={IepText.STATUS_LABEL} options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />
     </div>

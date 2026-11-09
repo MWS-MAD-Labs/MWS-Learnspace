@@ -1,0 +1,428 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { createRawSnippet } from "svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { iepReportDecisionPath, iepReportPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepReportFormText, IepReportQueueLabel, IepReportStageLabel, IepReportTabLabel, IepReportText } from "#lib/constants/copy.ts";
+import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { iepReportRoute, Route } from "#lib/constants/routes.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
+import { toast } from "#lib/stores/toast.svelte.ts";
+import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
+import { validMe } from "./auth-fixtures.ts";
+import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
+import { REPORT_ID, REPORT_VERSION_ID, SECOND_REPORT_ID, WEEK, report, reportItem, reportList, reviewed } from "./iep-report-fixtures.ts";
+
+const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep/reports") } }));
+vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
+vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("$app/state", () => ({ page: pageState }));
+
+const { default: StudentReportsPage } = await import("../routes/(app)/iep/students/[id]/reports/+page.svelte");
+const { default: ReportPage } = await import("../routes/(app)/iep/reports/[id]/+page.svelte");
+const { default: QueuePage } = await import("../routes/(app)/iep/(overview)/reports/+page.svelte");
+const { default: OverviewLayout } = await import("../routes/(app)/iep/(overview)/+layout.svelte");
+const { session } = await import("#lib/stores/session.svelte.ts");
+
+const READER = [Permission.USE, Permission.IEP_READ];
+const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
+const COORDINATOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
+const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
+const BOTH = [...COORDINATOR, Permission.IEP_APPROVE];
+
+const as = (permissions: string[]) => {
+  session.user = validMe({ permissions });
+};
+const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
+const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
+const rowsOf = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const cellsOf = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
+
+const LIST = iepStudentReportsPath(IEP_STUDENT_ID, { page: "1", size: "10" });
+const ACADEMIC_YEARS = "/api/academic-years";
+const REPORT = iepReportPath(REPORT_ID);
+const queuePath = (over: Record<string, string> = {}) => iepReportQueuePath({ stage: "COORDINATOR", queue: "AWAITING", page: "1", size: "10", ...over });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-05T03:00:00Z"));
+});
+
+afterEach(() => {
+  session.user = null;
+  toast.clear();
+  goto.mockClear();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("/iep/students/[id]/reports", () => {
+  const open = async (permissions: string[] = WRITER, routes: Record<string, ReturnType<typeof ok>[]> = {}, list = reportList()) => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    const fetch = mockApi({ [LIST]: [ok(list)], [ACADEMIC_YEARS]: [ok([validAcademicYear()])], ...routes });
+    as(permissions);
+    render(StudentReportsPage);
+    await screen.findByRole("heading", { name: IepReportText.TITLE });
+    return fetch;
+  };
+
+  it("lists the reports with one value in each cell, and the period links to the report", async () => {
+    await open(WRITER, {}, reportList([reportItem({ is_stale: true, version_number: 2 })]));
+
+    await screen.findByRole("table", { name: IepReportText.CAPTION });
+
+    expect(cellsOf(rowsOf()[0]!).slice(0, 5)).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "Generated", "2", "Out of date"]);
+    expect(screen.getByRole("link", { name: "14 Sept to 20 Sept 2026" })).toHaveAttribute("href", iepReportRoute(REPORT_ID));
+  });
+
+  it("says there is nothing yet, and tries again after a failure", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    mockApi({ [LIST]: [{ status: 500, body: {} }, ok(reportList([]))] });
+    as(WRITER);
+    render(StudentReportsPage);
+
+    await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
+
+    expect(await screen.findByText(IepReportText.EMPTY)).toBeInTheDocument();
+  });
+
+  it("offers Generate Report to someone who writes, and not to a reader", async () => {
+    await open(WRITER);
+    expect(screen.getByRole("button", { name: IepReportText.GENERATE })).toBeInTheDocument();
+    cleanup();
+
+    await open(READER);
+    expect(screen.queryByRole("button", { name: IepReportText.GENERATE })).toBeNull();
+  });
+
+  describe("generating a report", () => {
+    const openDialog = async (routes: Record<string, ReturnType<typeof ok>[]> = {}, list = reportList([])) => {
+      const fetch = await open(WRITER, routes, list);
+      await userEvent.click(screen.getByRole("button", { name: IepReportText.GENERATE }));
+      return { fetch, dialog: await screen.findByRole("dialog", { name: IepReportFormText.GENERATE_TITLE }) };
+    };
+
+    it("starts on a weekly report of this week, and offers the types that have a period", async () => {
+      const { dialog } = await openDialog();
+
+      expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) })).toHaveTextContent("Weekly");
+      expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) })).toHaveTextContent("(this week)");
+      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) }));
+      expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["Weekly", "Monthly", "Mid Semester", "Semester"]);
+    });
+
+    it("lists the months of the year once Monthly is chosen", async () => {
+      const { dialog } = await openDialog();
+
+      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) }));
+      await userEvent.click(screen.getByRole("option", { name: "Monthly" }));
+      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) }));
+
+      expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]);
+    });
+
+    it("builds the report, opens it, and sends a first report with version 0", async () => {
+      const fetch = (await openDialog({ [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [ok(report())] })).fetch;
+
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: IepReportFormText.GENERATE_CONFIRM }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(sent(fetch, "POST")).toEqual({ report_type: IepReportType.WEEKLY, period_start: "2026-11-02", expected_version: 0 });
+      await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepReportRoute(REPORT_ID)));
+      expect(toast.items.map((item) => item.message)).toContain(IepReportText.GENERATED);
+    });
+
+    it("sends the version of a report that exists for the period, as a new version", async () => {
+      const existing = reportItem({ period_start: "2026-11-02", period_end: "2026-11-08", version: 4 });
+      const fetch = (await openDialog({ [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [ok(report())] }, reportList([existing]))).fetch;
+
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: IepReportFormText.GENERATE_CONFIRM }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(sent(fetch, "POST").expected_version).toBe(4);
+      expect(toast.items.map((item) => item.message)).toContain(IepReportText.GENERATED_AGAIN);
+    });
+
+    it("shows what the server refused and keeps the dialog", async () => {
+      const { dialog } = await openDialog({ [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [{ status: 400, body: { errors: "No submitted weekly evidence was found in this period" } }] });
+
+      await userEvent.click(within(dialog).getByRole("button", { name: IepReportFormText.GENERATE_CONFIRM }));
+
+      expect(await within(dialog).findByText("No submitted weekly evidence was found in this period")).toBeInTheDocument();
+      expect(goto).not.toHaveBeenCalled();
+    });
+  });
+
+  it("sends someone with no part in the IEP home, and asks the server for nothing", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    const fetch = mockApi({});
+    as([Permission.USE]);
+    render(StudentReportsPage);
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("/iep/reports/[id]", () => {
+  const SUBMIT = iepReportSubmitPath(REPORT_ID);
+  const open = async (data = report(), permissions: string[] = WRITER, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
+    pageState.params = { id: REPORT_ID };
+    const fetch = mockApi({ [REPORT]: [ok(data)], ...routes });
+    as(permissions);
+    render(ReportPage);
+    await screen.findByRole("heading", { name: "Alya Putri" });
+    return fetch;
+  };
+
+  it("shows the period, the status, the goals with their latest score, and each week of evidence", async () => {
+    await open();
+
+    expect(screen.getByText(/Weekly: 14 Sept to 20 Sept 2026/)).toBeInTheDocument();
+    expect(screen.getByText("Generated")).toBeInTheDocument();
+    const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
+    expect(within(goal).getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
+    expect(screen.getByText(IepReportText.NO_REVIEWS)).toBeInTheDocument();
+  });
+
+  it("warns when the evidence changed after the report was generated", async () => {
+    await open(report({ is_stale: true, can_submit: false }));
+    expect(screen.getByText(IepReportText.STALE_REPORT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepReportText.SUBMIT })).toBeNull();
+  });
+
+  it("shows a reader the report without any button", async () => {
+    await open(report({ can_generate: false, can_submit: false, can_review: false }), READER);
+    for (const name of [IepReportText.SUBMIT, IepReportText.GENERATE_AGAIN, IepReportText.APPROVE, IepReportText.REQUEST_REVISION]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("sends the report for review with the versions it was read at, and shows the new state", async () => {
+    const inReview = report({ status: IepReportStatus.COORDINATOR_REVIEW, version: 2, can_submit: false, can_generate: false, reviews: [reviewed(IepReviewDecision.SUBMITTED)] });
+    const fetch = await open(report({ version: 1 }), WRITER, { [SUBMIT]: [ok(inReview)] });
+
+    await userEvent.click(screen.getByRole("button", { name: IepReportText.SUBMIT }));
+
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(sent(fetch, "POST")).toEqual({ expected_version: 1, expected_report_version_id: REPORT_VERSION_ID });
+    expect(await screen.findByText("Coordinator Review")).toBeInTheDocument();
+    expect(screen.getByText("Sent for review")).toBeInTheDocument();
+    expect(toast.items.map((item) => item.message)).toContain(IepReportText.SUBMITTED_DONE);
+  });
+
+  it("builds the report again from its period", async () => {
+    const again = report({ version: 2, current: { ...report().current, version_number: 2 } });
+    const fetch = await open(report(), WRITER, { [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [ok(again)] });
+
+    await userEvent.click(screen.getByRole("button", { name: IepReportText.GENERATE_AGAIN }));
+
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(sent(fetch, "POST")).toEqual({ report_type: IepReportType.WEEKLY, period_start: WEEK, expected_version: 1 });
+    expect(toast.items.map((item) => item.message)).toContain(IepReportText.GENERATED_AGAIN);
+  });
+
+  describe("reviewing", () => {
+    const waiting = (status = IepReportStatus.COORDINATOR_REVIEW) => report({ status, version: 2, can_submit: false, can_generate: false, can_review: true });
+
+    it("approves as the coordinator after asking, at the coordinator endpoint", async () => {
+      vi.spyOn(confirm, "ask").mockResolvedValue(true);
+      const approved = report({ status: IepReportStatus.APPROVED, version: 3, can_review: false, reviews: [reviewed(IepReviewDecision.COORDINATOR_APPROVED)] });
+      const fetch = await open(waiting(), COORDINATOR, { [iepReportDecisionPath(REPORT_ID, "coordinator")]: [ok(approved)] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepReportText.APPROVE }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(sent(fetch, "POST")).toEqual({ command: "APPROVE", expected_version: 2, expected_report_version_id: REPORT_VERSION_ID });
+      expect(await screen.findByText("Approved by the coordinator")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: IepReportText.APPROVE })).toBeNull();
+    });
+
+    it("approves as the director at the director endpoint", async () => {
+      vi.spyOn(confirm, "ask").mockResolvedValue(true);
+      const fetch = await open(waiting(IepReportStatus.DIRECTOR_REVIEW), DIRECTOR, { [iepReportDecisionPath(REPORT_ID, "director")]: [ok(report({ status: IepReportStatus.APPROVED, can_review: false }))] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepReportText.APPROVE }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(String(calls(fetch, "POST")[0]![0])).toContain("director-decision");
+    });
+
+    it("sends nothing when the answer is no", async () => {
+      vi.spyOn(confirm, "ask").mockResolvedValue(false);
+      const fetch = await open(waiting(), COORDINATOR);
+
+      await userEvent.click(screen.getByRole("button", { name: IepReportText.APPROVE }));
+
+      expect(calls(fetch, "POST")).toHaveLength(0);
+    });
+
+    it("asks for a revision with a comment that is required and limited", async () => {
+      const revised = report({ status: IepReportStatus.REVISION_REQUESTED, version: 3, can_review: false, can_submit: true, reviews: [reviewed(IepReviewDecision.COORDINATOR_REVISION_REQUESTED, { comment: "Add the home connection" })] });
+      const fetch = await open(waiting(), COORDINATOR, { [iepReportDecisionPath(REPORT_ID, "coordinator")]: [ok(revised)] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepReportText.REQUEST_REVISION }));
+      const dialog = screen.getByRole("dialog", { name: IepReportFormText.REVISION_TITLE });
+      expect(within(dialog).getByLabelText(IepReportFormText.COMMENT_LABEL)).toHaveAttribute("maxlength", "2000");
+      await userEvent.click(within(dialog).getByRole("button", { name: IepReportFormText.REVISION_CONFIRM }));
+      expect(await within(dialog).findByText(IepReportFormText.COMMENT_REQUIRED)).toBeInTheDocument();
+      expect(calls(fetch, "POST")).toHaveLength(0);
+
+      await fireEvent.input(within(dialog).getByLabelText(IepReportFormText.COMMENT_LABEL), { target: { value: "  Add the home connection  " } });
+      await userEvent.click(within(dialog).getByRole("button", { name: IepReportFormText.REVISION_CONFIRM }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(sent(fetch, "POST")).toEqual({ command: "REQUEST_REVISION", comment: "Add the home connection", expected_version: 2, expected_report_version_id: REPORT_VERSION_ID });
+      expect(await screen.findByText("Add the home connection")).toBeInTheDocument();
+      expect(toast.items.map((item) => item.message)).toContain(IepReportText.REVISION_DONE);
+    });
+
+    it("reloads the report and says so when someone decided first", async () => {
+      vi.spyOn(confirm, "ask").mockResolvedValue(true);
+      const fetch = await open(waiting(), COORDINATOR, { [iepReportDecisionPath(REPORT_ID, "coordinator")]: [{ status: 409, body: { errors: "The report was generated again. Reload and try again." } }] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepReportText.APPROVE }));
+
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("The report was generated again. Reload and try again."));
+      expect(fetch.mock.calls.filter(([input]) => String(input).endsWith(REPORT)).length).toBeGreaterThan(1);
+    });
+
+    it("shows the review trail with the comment of a revision", async () => {
+      await open(report({ status: IepReportStatus.REVISION_REQUESTED, can_submit: true, reviews: [reviewed(IepReviewDecision.SUBMITTED), reviewed(IepReviewDecision.COORDINATOR_REVISION_REQUESTED, { id: "f6a30000-0000-4000-8000-000000000002", comment: "Too short" })] }));
+
+      expect(screen.getByText("Sent for review")).toBeInTheDocument();
+      expect(screen.getByText("Revision requested by the coordinator")).toBeInTheDocument();
+      expect(screen.getByText("Too short")).toBeInTheDocument();
+    });
+  });
+
+  it("says the report cannot be opened for a student out of reach, and tries again after a failure", async () => {
+    pageState.params = { id: REPORT_ID };
+    mockApi({ [REPORT]: [{ status: 403, body: { errors: "x" } }] });
+    as(READER);
+    render(ReportPage);
+    expect(await screen.findByText(IepReportText.FAILED_TITLE)).toBeInTheDocument();
+    cleanup();
+
+    mockApi({ [REPORT]: [{ status: 500, body: {} }, ok(report())] });
+    render(ReportPage);
+    await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
+    expect(await screen.findByRole("heading", { name: "Alya Putri" })).toBeInTheDocument();
+  });
+
+  it("sends someone with no part in the IEP home", async () => {
+    pageState.params = { id: REPORT_ID };
+    const fetch = mockApi({});
+    as([Permission.USE]);
+    render(ReportPage);
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("/iep/reports (the review queue)", () => {
+  const open = async (permissions: string[], routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
+    const fetch = mockApi({ [queuePath()]: [ok(reportList([reportItem({ status: IepReportStatus.COORDINATOR_REVIEW }), reportItem({ id: SECOND_REPORT_ID, student: { id: IEP_STUDENT_ID, full_name: "Budi Santoso" }, report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30", status: IepReportStatus.COORDINATOR_REVIEW })]))], ...routes });
+    as(permissions);
+    render(QueuePage);
+    await screen.findByRole("table", { name: IepReportText.QUEUE_CAPTION });
+    return fetch;
+  };
+
+  it("lists what waits for review, the student first, one value in each cell", async () => {
+    await open(COORDINATOR);
+
+    expect(cellsOf(rowsOf()[0]!).slice(0, 5)).toEqual(["Alya Putri", "Weekly", "14 Sept to 20 Sept 2026", "Coordinator Review", "1"]);
+    expect(cellsOf(rowsOf()[1]!)[0]).toBe("Budi Santoso");
+    expect(screen.getByRole("link", { name: "1 Sept to 30 Sept 2026" })).toHaveAttribute("href", iepReportRoute(SECOND_REPORT_ID));
+  });
+
+  it("asks for the coordinator's queue, and has no stage choice for someone who is only a coordinator", async () => {
+    const fetch = await open(COORDINATOR);
+
+    expect(String(fetch.mock.calls.at(-1)![0])).toContain("stage=COORDINATOR");
+    expect(screen.queryByRole("button", { name: new RegExp(`^${IepReportText.STAGE_LABEL}`) })).toBeNull();
+  });
+
+  it("asks for the director's queue for a director", async () => {
+    const fetch = mockApi({ [queuePath({ stage: "DIRECTOR" })]: [ok(reportList([]))] });
+    as(DIRECTOR);
+    render(QueuePage);
+
+    expect(await screen.findByText(IepReportText.QUEUE_EMPTY)).toBeInTheDocument();
+    expect(String(fetch.mock.calls.at(-1)![0])).toContain("stage=DIRECTOR");
+  });
+
+  it("lets someone who is both choose the stage", async () => {
+    const fetch = await open(BOTH, { [queuePath({ stage: "DIRECTOR" })]: [ok(reportList([]))] });
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${IepReportText.STAGE_LABEL}`) }));
+    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual([IepReportStageLabel.COORDINATOR, IepReportStageLabel.DIRECTOR]);
+    await userEvent.click(screen.getByRole("option", { name: IepReportStageLabel.DIRECTOR }));
+
+    expect(await screen.findByText(IepReportText.QUEUE_EMPTY)).toBeInTheDocument();
+    expect(String(fetch.mock.calls.at(-1)![0])).toContain("stage=DIRECTOR");
+  });
+
+  it("filters by the state and by the type, from the first page", async () => {
+    const fetch = await open(COORDINATOR, {
+      [queuePath({ queue: "APPROVED" })]: [ok(reportList([]))],
+      [queuePath({ queue: "APPROVED", report_type: "MONTHLY" })]: [ok(reportList([]))],
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(IepReportText.QUEUE_LABEL) }));
+    await userEvent.click(screen.getByRole("option", { name: IepReportQueueLabel.APPROVED }));
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(IepReportText.TYPE_LABEL) }));
+    await userEvent.click(screen.getByRole("option", { name: "Monthly" }));
+
+    await vi.waitFor(() => expect(String(fetch.mock.calls.at(-1)![0])).toContain("report_type=MONTHLY"));
+    expect(String(fetch.mock.calls.at(-1)![0])).toContain("queue=APPROVED");
+    expect(String(fetch.mock.calls.at(-1)![0])).toContain("page=1");
+  });
+
+  it("tries again after a failure", async () => {
+    mockApi({ [queuePath()]: [{ status: 500, body: {} }, ok(reportList([]))] });
+    as(COORDINATOR);
+    render(QueuePage);
+
+    await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
+
+    expect(await screen.findByText(IepReportText.QUEUE_EMPTY)).toBeInTheDocument();
+  });
+
+  it("sends someone who reviews nothing back to the students, and asks the server for nothing", async () => {
+    const fetch = mockApi({});
+    as(WRITER);
+    render(QueuePage);
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.IEP, { replaceState: true }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the IEP sections", () => {
+  const children = createRawSnippet(() => ({ render: () => "<p>Content</p>" }));
+  const tabs = () => screen.queryByRole("navigation", { name: IepReportTabLabel.NAVIGATION });
+
+  it("shows the Report Reviews tab only to a coordinator or a director", () => {
+    pageState.url = new URL("http://app.test/iep");
+    as(READER);
+    render(OverviewLayout, { children });
+    expect(tabs()).toBeNull();
+    expect(screen.getByText("Content")).toBeInTheDocument();
+    cleanup();
+
+    as(COORDINATOR);
+    render(OverviewLayout, { children });
+    expect(within(tabs()!).getAllByRole("link").map((link) => link.textContent)).toEqual([IepReportTabLabel.STUDENTS, IepReportTabLabel.REVIEWS]);
+    expect(within(tabs()!).getByRole("link", { name: IepReportTabLabel.STUDENTS })).toHaveAttribute("aria-current", "page");
+    cleanup();
+
+    as(DIRECTOR);
+    render(OverviewLayout, { children });
+    expect(tabs()).not.toBeNull();
+  });
+});

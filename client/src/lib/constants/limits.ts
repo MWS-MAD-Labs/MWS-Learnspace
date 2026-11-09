@@ -61,6 +61,8 @@ export const LIMITS = {
   IEP_ACHIEVED_SCORE_MIN: 4,
   IEP_WEEKS_SIZE_DEFAULT: 12,
   IEP_WEEKS_SIZE_MAX: 52,
+  IEP_REPORT_COMMENT_MAX: 2000,
+  IEP_REPORT_SIZE_MAX: 100,
   IEP_PAGE_SIZE_MAX: 100,
   // Client only: what an instrument may hold, as typed JSON. Each item is at most 1000 characters.
   OBSERVATION_JSON_MAX: 200_000,

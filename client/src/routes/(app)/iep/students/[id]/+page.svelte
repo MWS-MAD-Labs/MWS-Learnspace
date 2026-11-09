@@ -10,10 +10,10 @@
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
   import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepEvidenceText, IepText } from "#lib/constants/copy.ts";
+  import { IepEvidenceText, IepReportText, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepEvidenceRoute, Route } from "#lib/constants/routes.ts";
+  import { iepEvidenceRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
@@ -51,6 +51,7 @@
         <div class="actions">
           {#if status === IepPlanStatus.READY}
             <Button label={IepEvidenceText.OPEN} variant={ButtonVariant.OUTLINE} onclick={() => goto(iepEvidenceRoute(design.student.id))} />
+            <Button label={IepReportText.OPEN} variant={ButtonVariant.OUTLINE} onclick={() => goto(iepStudentReportsRoute(design.student.id))} />
           {/if}
           {#if design.can_manage && status === IepPlanStatus.DRAFT}
             <Button label={IepText.MARK_READY} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.setReadiness(IepReadiness.READY)} />

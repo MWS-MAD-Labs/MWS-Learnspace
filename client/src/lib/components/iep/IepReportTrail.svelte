@@ -1,0 +1,68 @@
+<script lang="ts">
+  import { IepReportText } from "#lib/constants/copy.ts";
+  import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+  import { DECISION_LABEL } from "#lib/utils/iep-report.ts";
+  import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
+  import type { IepReport } from "#lib/validation/iep-report.ts";
+
+  let { reviews }: { reviews: IepReport["reviews"] } = $props();
+</script>
+
+<section class="trail" aria-labelledby="report-trail">
+  <h2 id="report-trail">{IepReportText.REVIEW_TRAIL}</h2>
+  {#if reviews.length === 0}
+    <p class="muted">{IepReportText.NO_REVIEWS}</p>
+  {:else}
+    <ol>
+      {#each reviews as review (review.id)}
+        <li>
+          <p class="line"><strong>{DECISION_LABEL[review.decision]}</strong> <span class="muted">{review.actor}, {formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE)} ({IepReportText.VERSION} {review.report_version})</span></p>
+          {#if review.comment}<p class="comment">{review.comment}</p>{/if}
+        </li>
+      {/each}
+    </ol>
+  {/if}
+</section>
+
+<style lang="scss">
+  .trail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding-left: var(--space-3);
+    border-left: 2px solid var(--color-border);
+  }
+
+  .line,
+  .comment {
+    margin: 0;
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .comment {
+    white-space: pre-line;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+</style>

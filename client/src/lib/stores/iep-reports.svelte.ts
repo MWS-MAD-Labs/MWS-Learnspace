@@ -1,0 +1,131 @@
+import { fetchAcademicYears } from "#lib/api/academic-api.ts";
+import { fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { IepReportQuery } from "#lib/constants/api.ts";
+import { IepReportText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepReportType } from "#lib/constants/iep.ts";
+import { DEFAULT_PAGE_SIZE, type PageSize } from "#lib/constants/ui.ts";
+import { auditSlice } from "#lib/utils/audit.ts";
+import { reportPeriodOptions } from "#lib/utils/iep-report.ts";
+import type { AcademicYear } from "#lib/validation/academic.ts";
+import type { IepReport, IepReportList } from "#lib/validation/iep-report.ts";
+import { toast } from "./toast.svelte.ts";
+
+// State of /iep/students/[id]/reports: the reports of a student, paged by the server, and the dialog that builds one.
+export class IepReportsState {
+  status = $state<LoadStatus>(LoadStatus.LOADING);
+  data = $state<IepReportList | null>(null);
+  page = $state(1);
+  pageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
+  year = $state<AcademicYear | null>(null);
+  generating = $state(false);
+  type = $state<IepReportType>(IepReportType.WEEKLY);
+  period = $state("");
+  saving = $state(false);
+  refusal = $state<string | null>(null);
+  #request = 0;
+
+  readonly slice = $derived(this.data ? auditSlice(this.data.paging, this.data.items.length) : null);
+  readonly canGenerate = $derived(this.period !== "" && !this.saving);
+
+  constructor(
+    readonly studentId: string,
+    private readonly today: () => string,
+  ) {}
+
+  // Read when needed, because the day comes from the constructor.
+  get periods() {
+    return reportPeriodOptions(this.type, this.year, this.today());
+  }
+
+  // The types with a period to pick. Weekly is always there.
+  get typeOptions() {
+    return Object.values(IepReportType).filter((type) => type === IepReportType.WEEKLY || reportPeriodOptions(type, this.year, this.today()).length > 0);
+  }
+
+  async load() {
+    const request = ++this.#request;
+    this.status = LoadStatus.LOADING;
+    const result = await fetchStudentReports(this.studentId, { [IepReportQuery.PAGE]: String(this.page), [IepReportQuery.SIZE]: this.pageSize });
+    if (request !== this.#request) return;
+    if (result.status !== LoadStatus.OK) {
+      this.status = result.status;
+      return;
+    }
+    this.data = result.data;
+    this.status = LoadStatus.OK;
+  }
+
+  goTo(page: number) {
+    this.page = page;
+    return this.load();
+  }
+
+  setPageSize(size: PageSize) {
+    this.pageSize = size;
+    this.page = 1;
+    return this.load();
+  }
+
+  // ---- Generate
+
+  async openGenerate() {
+    this.refusal = null;
+    this.generating = true;
+    if (!this.year) {
+      const years = await fetchAcademicYears();
+      if (years.status === LoadStatus.OK) this.year = years.data.find((year) => year.is_active) ?? null;
+    }
+    this.setType(this.type);
+  }
+
+  closeGenerate() {
+    this.generating = false;
+  }
+
+  setType(type: IepReportType) {
+    this.type = type;
+    this.period = reportPeriodOptions(type, this.year, this.today())[0]?.value ?? "";
+    this.refusal = null;
+  }
+
+  setPeriod(period: string) {
+    this.period = period;
+    this.refusal = null;
+  }
+
+  // The version of the report of this period when there is one, found on the page or asked for by type.
+  async #versionOf(): Promise<number> {
+    const onPage = this.data?.items.find((item) => item.report_type === this.type && item.period_start === this.period);
+    if (onPage) return onPage.version;
+    if (!this.data || this.data.paging.total <= this.data.items.length) return 0;
+    const all = await fetchStudentReports(this.studentId, { [IepReportQuery.REPORT_TYPE]: this.type, [IepReportQuery.SIZE]: "100" });
+    return all.status === LoadStatus.OK ? (all.data.items.find((item) => item.period_start === this.period)?.version ?? 0) : 0;
+  }
+
+  // Returns the report when it was built, so the page can open it.
+  async generate(): Promise<IepReport | null> {
+    if (!this.canGenerate) return null;
+    this.saving = true;
+    const expected = await this.#versionOf();
+    const result = await generateReport(this.studentId, { report_type: this.type, period_start: this.period, expected_version: expected });
+    this.saving = false;
+    switch (result.status) {
+      case LoadStatus.OK:
+        this.closeGenerate();
+        toast.success(expected === 0 ? IepReportText.GENERATED : IepReportText.GENERATED_AGAIN);
+        await this.load();
+        return result.data;
+      case LoadStatus.INVALID:
+      case LoadStatus.CONFLICT:
+        this.refusal = result.message;
+        return null;
+      case LoadStatus.REDIRECTING:
+        return null;
+      default:
+        toast.error(ToastMessage.FAILED);
+        return null;
+    }
+  }
+
+}

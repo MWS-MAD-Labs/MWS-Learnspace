@@ -1,0 +1,102 @@
+import { z } from "zod";
+import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+
+// Shapes from docs/server/api-iep.md, "Laporan".
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const email = z.string().max(LIMITS.EMAIL_MAX);
+const goalText = z.string().min(1).max(LIMITS.IEP_TEXT_MAX);
+const evidenceText = z.string().min(1).max(LIMITS.IEP_EVIDENCE_TEXT_MAX);
+const context = z.string().max(LIMITS.IEP_EVIDENCE_CONTEXT_MAX).nullable();
+
+export const reportSnapshotSchema = z.object({
+  student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  report_type: z.enum(IepReportType),
+  period_start: date,
+  period_end: date,
+  generated_at: z.string(),
+  goals: z
+    .array(
+      z.object({
+        goal_id: z.uuid(),
+        goal_version_id: z.uuid(),
+        goal_text: goalText,
+        strategy_support: goalText,
+        success_criteria: goalText,
+        status: z.enum(["ACTIVE", "ACHIEVED"]),
+        latest_score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX),
+        evidence_count: z.number().int().min(1),
+      }),
+    )
+    .max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
+  entries: z.array(
+    z.object({
+      entry_id: z.uuid(),
+      week_starting: date,
+      goal_id: z.uuid(),
+      score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX),
+      achievement_confirmed: z.boolean(),
+      strategy_support: evidenceText,
+      response_outcome: z.string().min(1).max(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
+      strengths: evidenceText,
+      support_needs: evidenceText,
+      home_school_connection: evidenceText,
+      activity: context,
+      setting: context,
+      frequency: context,
+    }),
+  ),
+});
+
+export const reportSchema = z.object({
+  id: z.uuid(),
+  student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  report_type: z.enum(IepReportType),
+  period_start: date,
+  period_end: date,
+  status: z.enum(IepReportStatus),
+  version: z.number().int().positive(),
+  is_stale: z.boolean(),
+  current: z.object({ id: z.uuid(), version_number: z.number().int().positive(), generated_at: z.string(), generated_by: email, snapshot: reportSnapshotSchema }),
+  reviews: z.array(
+    z.object({
+      id: z.uuid(),
+      report_version: z.number().int().positive(),
+      decision: z.enum(IepReviewDecision),
+      comment: z.string().max(LIMITS.IEP_REPORT_COMMENT_MAX).nullable(),
+      actor: email,
+      created_at: z.string(),
+    }),
+  ),
+  can_generate: z.boolean(),
+  can_submit: z.boolean(),
+  can_review: z.boolean(),
+});
+
+export const reportItemSchema = z.object({
+  id: z.uuid(),
+  student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  report_type: z.enum(IepReportType),
+  period_start: date,
+  period_end: date,
+  status: z.enum(IepReportStatus),
+  version: z.number().int().positive(),
+  is_stale: z.boolean(),
+  version_number: z.number().int().positive(),
+  generated_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const reportListSchema = z.object({
+  items: z.array(reportItemSchema).max(LIMITS.IEP_REPORT_SIZE_MAX),
+  paging: z.object({ page: z.number().int().min(1), size: z.number().int().min(1).max(LIMITS.IEP_REPORT_SIZE_MAX), total: z.number().int().min(0), total_pages: z.number().int().min(0) }),
+});
+
+export const reportResponseSchema = z.object({ data: reportSchema });
+export const reportListResponseSchema = z.object({ data: reportListSchema });
+
+export type IepReport = z.infer<typeof reportSchema>;
+export type IepReportItem = z.infer<typeof reportItemSchema>;
+export type IepReportList = z.infer<typeof reportListSchema>;
+export type IepReportSnapshot = z.infer<typeof reportSnapshotSchema>;
+

@@ -10,11 +10,14 @@ export enum Route {
   OBSERVATION_INSTRUMENTS = "/observations/instruments",
   OBSERVATION_AUDIT = "/observation-audit",
   IEP = "/iep",
+  IEP_REPORTS = "/iep/reports",
   SCHOOL_HOURS = "/school-hours",
 }
 
 export const observationRoute = (assignmentId: string) => `${Route.OBSERVATIONS}/${encodeURIComponent(assignmentId)}`;
 
+export const iepStudentReportsRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/reports`;
+export const iepReportRoute = (reportId: string) => `${Route.IEP_REPORTS}/${encodeURIComponent(reportId)}`;
 export const iepEvidenceRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/evidence`;
 export const iepStudentRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}`;
 export const studentObservationsRoute = (studentId: string) => `${Route.OBSERVATIONS}/students/${encodeURIComponent(studentId)}`;

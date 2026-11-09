@@ -40,5 +40,46 @@ export enum IepEvidenceState {
   SUBMITTED = "SUBMITTED",
 }
 
+// Same values as the server (Prisma enums and server/src/constants/iep.ts).
+export enum IepReportType {
+  WEEKLY = "WEEKLY",
+  MONTHLY = "MONTHLY",
+  MID_SEMESTER = "MID_SEMESTER",
+  SEMESTER = "SEMESTER",
+}
+
+export enum IepReportStatus {
+  GENERATED = "GENERATED",
+  COORDINATOR_REVIEW = "COORDINATOR_REVIEW",
+  REVISION_REQUESTED = "REVISION_REQUESTED",
+  DIRECTOR_REVIEW = "DIRECTOR_REVIEW",
+  APPROVED = "APPROVED",
+}
+
+export enum IepReviewDecision {
+  SUBMITTED = "SUBMITTED",
+  COORDINATOR_APPROVED = "COORDINATOR_APPROVED",
+  COORDINATOR_REVISION_REQUESTED = "COORDINATOR_REVISION_REQUESTED",
+  DIRECTOR_APPROVED = "DIRECTOR_APPROVED",
+  DIRECTOR_REVISION_REQUESTED = "DIRECTOR_REVISION_REQUESTED",
+}
+
+export enum IepReviewStage {
+  COORDINATOR = "COORDINATOR",
+  DIRECTOR = "DIRECTOR",
+}
+
+export enum IepReviewCommand {
+  APPROVE = "APPROVE",
+  REQUEST_REVISION = "REQUEST_REVISION",
+}
+
+export enum IepReportQueue {
+  AWAITING = "AWAITING",
+  REVISION_REQUESTED = "REVISION_REQUESTED",
+  APPROVED = "APPROVED",
+  ALL = "ALL",
+}
+
 // Stands for "every plan" in the status select, which works with text values.
 export const ALL_PLAN_STATUSES = "ALL";

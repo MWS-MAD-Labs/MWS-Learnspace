@@ -1,0 +1,44 @@
+import type { z } from "zod";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { iepReportDecisionPath, iepReportPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { IepReviewStage, type IepReportType, type IepReviewCommand } from "#lib/constants/iep.ts";
+import { HttpStatus } from "#lib/constants/ui.ts";
+import { reportListResponseSchema, reportResponseSchema, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
+import type { ApiResult } from "./academic-api.ts";
+import { change, otherStatus, type ChangeResult } from "./change-result.ts";
+import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
+
+async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
+  const response = await getJsonWithRefresh(path);
+  if (response.status !== HttpStatus.OK) return otherStatus(response);
+  const parsed = schema.safeParse(response.body);
+  return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
+}
+
+const parseReport = (body: unknown): IepReport | null => reportResponseSchema.safeParse(body).data?.data ?? null;
+
+export const fetchStudentReports = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): Promise<ApiResult<IepReportList>> =>
+  read(iepStudentReportsPath(studentId, params), reportListResponseSchema);
+
+export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
+
+export const fetchReportQueue = (params: Partial<Record<IepReportQuery, string>>): Promise<ApiResult<IepReportList>> => read(iepReportQueuePath(params), reportListResponseSchema);
+
+export async function generateReport(studentId: string, body: { report_type: IepReportType; period_start: string; expected_version: number }): Promise<ChangeResult<IepReport>> {
+  return change(await postJsonWithRefresh(iepStudentReportsWritePath(studentId), body), [HttpStatus.OK], parseReport);
+}
+
+type Reviewed = { expected_version: number; expected_report_version_id: string };
+
+export async function submitReport(reportId: string, body: Reviewed): Promise<ChangeResult<IepReport>> {
+  return change(await postJsonWithRefresh(iepReportSubmitPath(reportId), body), [HttpStatus.OK], parseReport);
+}
+
+export async function decideReport(
+  reportId: string,
+  stage: IepReviewStage,
+  body: Reviewed & ({ command: IepReviewCommand.APPROVE } | { command: IepReviewCommand.REQUEST_REVISION; comment: string }),
+): Promise<ChangeResult<IepReport>> {
+  const path = iepReportDecisionPath(reportId, stage === IepReviewStage.COORDINATOR ? "coordinator" : "director");
+  return change(await postJsonWithRefresh(path, body), [HttpStatus.OK], parseReport);
+}
