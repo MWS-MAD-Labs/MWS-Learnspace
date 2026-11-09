@@ -74,4 +74,6 @@ export const LIMITS = {
   RECAP_RESPONSE_DAYS_MAX: 366,
   // Client only: search text is never sent to the server.
   SEARCH_MAX: 100,
+  GUARDIAN_CODE_LENGTH: 6,
+  GUARDIAN_RELATIONSHIP_MAX: 40,
 } as const;

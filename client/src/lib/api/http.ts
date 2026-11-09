@@ -1,4 +1,4 @@
-import type { ApiUrl } from "#lib/constants/api.ts";
+import type { ApiUrl, GuardianUrl } from "#lib/constants/api.ts";
 import { HttpMethod, HttpStatus } from "#lib/constants/ui.ts";
 import { refreshHubToken } from "./hub-api.ts";
 
@@ -7,7 +7,7 @@ export const NETWORK_ERROR_STATUS = 0;
 
 export type JsonResponse = { status: number; body: unknown };
 
-async function sendJson(path: ApiUrl, method: HttpMethod, body?: unknown): Promise<JsonResponse> {
+async function sendJson(path: ApiUrl | GuardianUrl, method: HttpMethod, body?: unknown): Promise<JsonResponse> {
   try {
     const response = await fetch(path, {
       method,
@@ -31,7 +31,10 @@ async function withRefresh(send: () => Promise<JsonResponse>): Promise<JsonRespo
   return send();
 }
 
-export const getJson = (path: ApiUrl) => sendJson(path, HttpMethod.GET);
+export const getJson = (path: ApiUrl | GuardianUrl) => sendJson(path, HttpMethod.GET);
+
+// The guardian portal has its own session, so these two never try the Hub token refresh.
+export const postJson = (path: GuardianUrl, body: unknown) => sendJson(path, HttpMethod.POST, body);
 
 export const getJsonWithRefresh = (path: ApiUrl) => withRefresh(() => getJson(path));
 

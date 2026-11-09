@@ -1,0 +1,38 @@
+<script lang="ts">
+  import { ArrowLeft } from "@lucide/svelte";
+  import { onMount } from "svelte";
+  import { page } from "$app/state";
+  import GuardianReportView from "#lib/components/guardian/GuardianReportView.svelte";
+  import { EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
+  import { LoadStatus } from "#lib/constants/academic.ts";
+  import { GuardianText } from "#lib/constants/copy.ts";
+  import { GuardianRoute } from "#lib/constants/routes.ts";
+  import { GuardianReportState } from "#lib/stores/guardian-report.svelte.ts";
+
+  const state = new GuardianReportState(page.params.id ?? "");
+
+  onMount(() => {
+    void state.load();
+  });
+</script>
+
+<section class="page">
+  <IconLink href={GuardianRoute.HOME} label={GuardianText.BACK} icon={ArrowLeft} />
+  {#if state.status === LoadStatus.OK && state.report}
+    <GuardianReportView {state} report={state.report} />
+  {:else if state.status === LoadStatus.NOT_FOUND || state.status === LoadStatus.FORBIDDEN}
+    <EmptyState title={GuardianText.NOT_FOUND_TITLE} message={GuardianText.NOT_FOUND_MESSAGE} />
+  {:else if state.status === LoadStatus.UNAVAILABLE}
+    <ErrorState title={GuardianText.LOAD_FAILED_TITLE} message={GuardianText.LOAD_FAILED_MESSAGE} onretry={() => state.load()} />
+  {:else}
+    <InlineLoader label={GuardianText.CHECKING} />
+  {/if}
+</section>
+
+<style lang="scss">
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+</style>

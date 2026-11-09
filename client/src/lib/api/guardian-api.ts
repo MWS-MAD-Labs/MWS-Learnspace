@@ -1,0 +1,64 @@
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { guardianAcknowledgePath, guardianReportPath, guardianReportsPath, GuardianApiPath } from "#lib/constants/api.ts";
+import { GuardianSignInResult } from "#lib/constants/guardian.ts";
+import { HttpStatus } from "#lib/constants/ui.ts";
+import {
+  guardianMeResponseSchema,
+  guardianReportListResponseSchema,
+  guardianReportResponseSchema,
+  type GuardianMe,
+  type GuardianReport,
+  type GuardianReportItem,
+} from "#lib/validation/guardian.ts";
+import type { ApiResult } from "./academic-api.ts";
+import { getJson, postJson, type JsonResponse } from "./http.ts";
+
+const TOO_MANY = 429;
+
+// A 401 means "no guardian session": the page sends the guardian to sign in, never to the Hub.
+function read<T>(response: JsonResponse, schema: { safeParse: (value: unknown) => { success: boolean; data?: { data: T } } }): ApiResult<T> {
+  switch (response.status) {
+    case HttpStatus.OK: {
+      const parsed = schema.safeParse(response.body);
+      return parsed.success && parsed.data ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
+    }
+    case HttpStatus.UNAUTHORIZED:
+      return { status: LoadStatus.REDIRECTING };
+    case HttpStatus.NOT_FOUND:
+    case HttpStatus.BAD_REQUEST:
+      return { status: LoadStatus.NOT_FOUND };
+    default:
+      return { status: LoadStatus.UNAVAILABLE };
+  }
+}
+
+export const fetchGuardianMe = async (): Promise<ApiResult<GuardianMe>> => read(await getJson(GuardianApiPath.ME), guardianMeResponseSchema);
+
+export const fetchGuardianReports = async (studentId?: string): Promise<ApiResult<{ items: GuardianReportItem[] }>> =>
+  read(await getJson(guardianReportsPath(studentId)), guardianReportListResponseSchema);
+
+export const fetchGuardianReport = async (id: string): Promise<ApiResult<GuardianReport>> => read(await getJson(guardianReportPath(id)), guardianReportResponseSchema);
+
+export const acknowledgeGuardianReport = async (id: string): Promise<ApiResult<GuardianReport>> =>
+  read(await postJson(guardianAcknowledgePath(id), {}), guardianReportResponseSchema);
+
+export async function requestGuardianCode(email: string): Promise<GuardianSignInResult> {
+  const response = await postJson(GuardianApiPath.CODE, { email: email.trim() });
+  if (response.status === HttpStatus.OK) return GuardianSignInResult.OK;
+  return response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE;
+}
+
+export type VerifyResult = { result: GuardianSignInResult.OK; me: GuardianMe } | { result: Exclude<GuardianSignInResult, GuardianSignInResult.OK> };
+
+export async function verifyGuardianCode(email: string, code: string): Promise<VerifyResult> {
+  const response = await postJson(GuardianApiPath.VERIFY, { email: email.trim(), code: code.trim() });
+  if (response.status === HttpStatus.OK) {
+    const parsed = guardianMeResponseSchema.safeParse(response.body);
+    return parsed.success ? { result: GuardianSignInResult.OK, me: parsed.data.data } : { result: GuardianSignInResult.UNAVAILABLE };
+  }
+  if (response.status === HttpStatus.UNAUTHORIZED) return { result: GuardianSignInResult.WRONG_CODE };
+  if (response.status === TOO_MANY) return { result: GuardianSignInResult.TOO_MANY };
+  return { result: response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE };
+}
+
+export const signOutGuardian = async () => void (await postJson(GuardianApiPath.LOGOUT, {}));

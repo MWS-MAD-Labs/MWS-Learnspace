@@ -221,3 +221,19 @@ export enum HubPath {
 
 // The Hub asks for this header so a refresh can never come from a plain form post.
 export const HUB_REQUEST_HEADER = { "X-Requested-With": "mws" } as const;
+
+// The guardian portal has its own session, so it never goes through the Hub token refresh.
+export enum GuardianApiPath {
+  CODE = "/api/guardian-auth/code",
+  VERIFY = "/api/guardian-auth/verify",
+  LOGOUT = "/api/guardian-auth/logout",
+  ME = "/api/guardian-auth/me",
+  REPORTS = "/api/guardian/reports",
+}
+
+export type GuardianUrl = GuardianApiPath | `${GuardianApiPath.REPORTS}/${string}` | `${GuardianApiPath.REPORTS}?${string}`;
+
+export const guardianReportsPath = (studentId?: string): GuardianUrl =>
+  studentId ? `${GuardianApiPath.REPORTS}?${new URLSearchParams({ student_id: studentId })}` : GuardianApiPath.REPORTS;
+export const guardianReportPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}`;
+export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;
