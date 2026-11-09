@@ -1,0 +1,97 @@
+import { GuardianAuthMessage } from "../constants/guardian-auth";
+import { LIMITS } from "../constants/limits";
+import { ResponseError } from "../error/response-error";
+import { IepPublicationStatus, type IepReportType } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { GuardianPrincipal } from "../model/guardian-auth-model";
+import type { ParentSafeReport } from "../model/iep-report-model";
+
+export type GuardianReportItem = {
+  id: string;
+  student: { id: string; full_name: string };
+  report_type: IepReportType;
+  period_start: string;
+  period_end: string;
+  published_at: string;
+  acknowledged_at: string | null;
+};
+
+export type GuardianReportResponse = GuardianReportItem & { is_current: boolean; report: ParentSafeReport };
+
+const iso = (value: Date) => value.toISOString();
+const day = (value: Date) => value.toISOString().slice(0, 10);
+
+// A guardian reads only the publications of their own children. Anything else looks like it does not exist.
+export class GuardianReportService {
+  static async list(guardian: GuardianPrincipal, query: { student_id?: string }): Promise<{ items: GuardianReportItem[] }> {
+    const studentIds = guardian.children.map((child) => child.student_id);
+    if (query.student_id && !studentIds.includes(query.student_id)) return { items: [] };
+    const rows = await prismaClient.iepReportPublication.findMany({
+      where: { status: IepPublicationStatus.PUBLISHED, report: { student_id: query.student_id ?? { in: studentIds } } },
+      orderBy: [{ published_at: "desc" }, { id: "asc" }],
+      take: LIMITS.GUARDIAN_REPORTS_MAX,
+      select: {
+        id: true,
+        published_at: true,
+        report: { select: { report_type: true, period_start: true, period_end: true, student: { select: { id: true, full_name: true } } } },
+        acknowledgments: { where: { guardian_id: { in: guardian.children.map((child) => child.guardian_id) } }, select: { acknowledged_at: true }, take: 1 },
+      },
+    });
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        student: row.report.student,
+        report_type: row.report.report_type,
+        period_start: day(row.report.period_start),
+        period_end: day(row.report.period_end),
+        published_at: iso(row.published_at),
+        acknowledged_at: row.acknowledgments[0] ? iso(row.acknowledgments[0].acknowledged_at) : null,
+      })),
+    };
+  }
+
+  static async get(guardian: GuardianPrincipal, publicationId: string): Promise<GuardianReportResponse> {
+    const row = await GuardianReportService.own(guardian, publicationId);
+    return {
+      id: row.id,
+      student: row.report.student,
+      report_type: row.report.report_type,
+      period_start: day(row.report.period_start),
+      period_end: day(row.report.period_end),
+      published_at: iso(row.published_at),
+      acknowledged_at: row.acknowledgments[0] ? iso(row.acknowledgments[0].acknowledged_at) : null,
+      is_current: row.status === IepPublicationStatus.PUBLISHED,
+      report: row.snapshot as unknown as ParentSafeReport,
+    };
+  }
+
+  // Saying "I have read this". Saying it again changes nothing.
+  static async acknowledge(guardian: GuardianPrincipal, publicationId: string): Promise<GuardianReportResponse> {
+    const row = await GuardianReportService.own(guardian, publicationId);
+    if (row.status !== IepPublicationStatus.PUBLISHED) throw new ResponseError(409, GuardianAuthMessage.REPORT_REPLACED);
+    const child = guardian.children.find((item) => item.student_id === row.report.student.id)!;
+    await prismaClient.iepReportAcknowledgment.upsert({
+      where: { publication_id_guardian_id: { publication_id: row.id, guardian_id: child.guardian_id } },
+      create: { publication_id: row.id, guardian_id: child.guardian_id },
+      update: {},
+    });
+    return GuardianReportService.get(guardian, publicationId);
+  }
+
+  private static async own(guardian: GuardianPrincipal, publicationId: string) {
+    const studentIds = guardian.children.map((child) => child.student_id);
+    const row = await prismaClient.iepReportPublication.findUnique({
+      where: { id: publicationId },
+      select: {
+        id: true,
+        status: true,
+        snapshot: true,
+        published_at: true,
+        report: { select: { report_type: true, period_start: true, period_end: true, student: { select: { id: true, full_name: true } } } },
+        acknowledgments: { where: { guardian_id: { in: guardian.children.map((child) => child.guardian_id) } }, select: { acknowledged_at: true }, take: 1 },
+      },
+    });
+    if (!row || !studentIds.includes(row.report.student.id)) throw new ResponseError(404, GuardianAuthMessage.REPORT_NOT_FOUND);
+    return row;
+  }
+}
