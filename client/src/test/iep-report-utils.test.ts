@@ -8,7 +8,12 @@ import {
   STUDENT_REPORT_COLUMNS,
   canReviewReports,
   canWriteReports,
+  REPORT_EMPTY_LABEL,
+  REPORT_TYPE_OPTIONS,
+  STUDENT_TYPE_REPORT_COLUMNS,
+  parseReportType,
   periodHasEvidence,
+  reportsListHref,
   reportBlocksGenerate,
   periodLabel,
   reportCell,
@@ -96,6 +101,24 @@ describe("reports that stand in the way", () => {
     expect(reportBlocksGenerate({ status: IepReportStatus.APPROVED, is_stale: true })).toBe(false);
     expect(reportBlocksGenerate({ status: IepReportStatus.GENERATED, is_stale: false })).toBe(false);
     expect(reportBlocksGenerate({ status: IepReportStatus.REVISION_REQUESTED, is_stale: false })).toBe(false);
+  });
+});
+
+describe("the list of one type", () => {
+  it("has the four types in order, and an empty text for each", () => {
+    expect(REPORT_TYPE_OPTIONS.map((option) => option.label)).toEqual(["Weekly", "Monthly", "Mid Semester", "Semester"]);
+    expect(Object.values(IepReportType).map((type) => REPORT_EMPTY_LABEL[type])).toEqual(["No weekly reports yet.", "No monthly reports yet.", "No mid semester reports yet.", "No semester reports yet."]);
+  });
+
+  it("leaves the Type column out of the student's list, which is one type already", () => {
+    expect(STUDENT_TYPE_REPORT_COLUMNS.map((column) => column.key)).toEqual(["period", "status", "shared", "version", "evidence", "updated"]);
+  });
+
+  it("reads the type from the address, Weekly when it names none that exists, and writes it back", () => {
+    expect(parseReportType("MONTHLY")).toBe(IepReportType.MONTHLY);
+    expect(parseReportType("monthly")).toBe(IepReportType.WEEKLY);
+    expect(parseReportType(null)).toBe(IepReportType.WEEKLY);
+    expect(reportsListHref("abc", IepReportType.MID_SEMESTER)).toBe("/iep/students/abc/reports?report_type=MID_SEMESTER");
   });
 });
 

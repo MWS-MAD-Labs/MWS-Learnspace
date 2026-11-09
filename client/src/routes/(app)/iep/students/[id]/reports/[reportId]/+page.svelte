@@ -10,12 +10,13 @@
   import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
+  import { IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
+  import { Route } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, periodLabel } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, periodLabel, reportsListHref } from "#lib/utils/iep-report.ts";
 
   const studentId = page.params.id ?? "";
   const state = new IepReportState(page.params.reportId ?? "");
@@ -32,7 +33,7 @@
 </script>
 
 {#snippet back()}
-  <IconLink href={iepStudentReportsRoute(studentId)} label={IepReportText.BACK_TO_REPORTS} icon={ArrowLeft} />
+  <IconLink href={reportsListHref(studentId, report?.report_type ?? IepReportType.WEEKLY)} label={IepReportText.BACK_TO_REPORTS} icon={ArrowLeft} />
 {/snippet}
 
 {#if allowed}

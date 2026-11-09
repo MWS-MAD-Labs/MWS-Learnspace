@@ -1,6 +1,7 @@
 import {
   IepPublishText,
   IepReportColumnLabel,
+  IepReportListText,
   IepReportQueueLabel,
   IepReportStageLabel,
   IepReportStatusLabel,
@@ -8,7 +9,9 @@ import {
   IepReportTypeLabel,
   IepReviewDecisionLabel,
 } from "#lib/constants/copy.ts";
+import { IepReportQuery } from "#lib/constants/api.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+import { iepStudentReportsRoute } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { IepReportQueue, IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
@@ -88,6 +91,24 @@ export const STUDENT_REPORT_COLUMNS: readonly TableColumn[] = [
   { key: ReportColumn.EVIDENCE, label: IepReportText.FRESHNESS },
   column(ReportColumn.UPDATED, IepReportColumnLabel.UPDATED),
 ];
+
+// The student's own list is already one type, so the Type column would only repeat it.
+export const STUDENT_TYPE_REPORT_COLUMNS: readonly TableColumn[] = STUDENT_REPORT_COLUMNS.filter((item) => item.key !== ReportColumn.TYPE);
+
+export const REPORT_EMPTY_LABEL: Record<IepReportType, IepReportListText> = {
+  [IepReportType.WEEKLY]: IepReportListText.EMPTY_WEEKLY,
+  [IepReportType.MONTHLY]: IepReportListText.EMPTY_MONTHLY,
+  [IepReportType.MID_SEMESTER]: IepReportListText.EMPTY_MID_SEMESTER,
+  [IepReportType.SEMESTER]: IepReportListText.EMPTY_SEMESTER,
+};
+
+export const REPORT_TYPE_OPTIONS: readonly { value: IepReportType; label: IepReportTypeLabel }[] = Object.values(IepReportType).map((value) => ({ value, label: REPORT_TYPE_LABEL[value] }));
+
+// The type the reports list opens on: the one named in the address, or Weekly when it names none that exists.
+export const parseReportType = (value: string | null): IepReportType => Object.values(IepReportType).find((type) => type === value) ?? IepReportType.WEEKLY;
+
+// The list of one type of a student's reports, which is also where a report's back link goes.
+export const reportsListHref = (studentId: string, type: IepReportType) => `${iepStudentReportsRoute(studentId)}?${new URLSearchParams({ [IepReportQuery.REPORT_TYPE]: type })}`;
 
 export const QUEUE_REPORT_COLUMNS: readonly TableColumn[] = [column(ReportColumn.STUDENT, IepReportColumnLabel.STUDENT), ...STUDENT_REPORT_COLUMNS];
 

@@ -1289,3 +1289,12 @@ export enum IepStepText {
   NO_PERIOD_OF_TYPE = "No period of this type has submitted evidence yet.",
   ALL_PERIODS_TAKEN = "Every period with evidence already has a report that is in review or approved.",
 }
+
+export enum IepReportListText {
+  TYPES = "Report types",
+  EMPTY_WEEKLY = "No weekly reports yet.",
+  EMPTY_MONTHLY = "No monthly reports yet.",
+  EMPTY_MID_SEMESTER = "No mid semester reports yet.",
+  EMPTY_SEMESTER = "No semester reports yet.",
+  GENERATING = "Report for",
+}

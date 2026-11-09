@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepEvidenceWeeksPath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPublishText, IepReportFormText, IepStepText, IepReportQueueLabel, IepReportStageLabel, IepReportTabLabel, IepReportText } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepPublishText, IepReportFormText, IepReportListText, IepStepText, IepReportQueueLabel, IepReportStageLabel, IepReportTabLabel, IepReportText } from "#lib/constants/copy.ts";
 import { IepEvidenceState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -42,7 +42,7 @@ const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSO
 const rowsOf = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 const cellsOf = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
 
-const LIST = iepStudentReportsPath(IEP_STUDENT_ID, { page: "1", size: "10" });
+const LIST = iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "WEEKLY", page: "1", size: "10" });
 const ACADEMIC_YEARS = "/api/academic-years";
 const REPORT = iepReportPath(REPORT_ID);
 const queuePath = (over: Record<string, string> = {}) => iepReportQueuePath({ stage: "COORDINATOR", queue: "AWAITING", page: "1", size: "10", ...over });
@@ -56,6 +56,7 @@ afterEach(() => {
   session.user = null;
   toast.clear();
   goto.mockClear();
+  pageState.url = new URL("http://app.test/iep/reports");
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -63,6 +64,7 @@ afterEach(() => {
 
 // Submitted weeks across the test year, so every period the dialog can offer has evidence.
 const submittedWeek = (monday: string) => ({ week_starting: monday, state: IepEvidenceState.SUBMITTED, version: 2, entry_count: 1, submitted_at: "2026-09-21T03:00:00.000Z" });
+const MONTHLY_LIST = iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "MONTHLY", page: "1", size: "10" });
 const ALL_REPORTS = iepStudentReportsPath(IEP_STUDENT_ID, { size: "100" });
 const WEEKS_PATH = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
 const EVIDENCE_EVERYWHERE = { [WEEKS_PATH]: [ok(evidenceWeeks(["2026-07-13", "2026-08-10", "2026-09-14", "2026-10-12", "2026-11-02"].map(submittedWeek)))] };
@@ -82,8 +84,8 @@ describe("/iep/students/[id]/reports", () => {
 
     await screen.findByRole("table", { name: IepReportText.CAPTION });
 
-    expect(cellsOf(rowsOf()[0]!)[3]).toContain("22 Sept 2026");
-    expect(cellsOf(rowsOf()[1]!)[3]).toBe(IepPublishText.NOT_SHARED_CELL);
+    expect(cellsOf(rowsOf()[0]!)[2]).toContain("22 Sept 2026");
+    expect(cellsOf(rowsOf()[1]!)[2]).toBe(IepPublishText.NOT_SHARED_CELL);
   });
 
   it("lists the reports with one value in each cell, and the period links to the report", async () => {
@@ -91,7 +93,7 @@ describe("/iep/students/[id]/reports", () => {
 
     await screen.findByRole("table", { name: IepReportText.CAPTION });
 
-    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "Generated", "Not shared", "2", "Out of date"]);
+    expect(cellsOf(rowsOf()[0]!).slice(0, 5)).toEqual(["14 Sept to 20 Sept 2026", "Generated", "Not shared", "2", "Out of date"]);
     expect(screen.getByRole("link", { name: "14 Sept to 20 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
   });
 
@@ -103,7 +105,38 @@ describe("/iep/students/[id]/reports", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
 
-    expect(await screen.findByText(IepReportText.EMPTY)).toBeInTheDocument();
+    expect(await screen.findByText(IepReportListText.EMPTY_WEEKLY)).toBeInTheDocument();
+  });
+
+  it("shows one type of report at a time, Weekly first, without a Type column", async () => {
+    await open(WRITER);
+    await screen.findByRole("table", { name: IepReportText.CAPTION });
+
+    expect(screen.getAllByRole("radio").map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent?.trim())).toEqual(["Weekly", "Monthly", "Mid Semester", "Semester"]);
+    expect(screen.getByRole("radio", { name: "Weekly" })).toBeChecked();
+    expect(within(screen.getByRole("table")).queryByRole("columnheader", { name: "Type" })).toBeNull();
+  });
+
+  it("loads the list of another type, with its own empty text, and keeps the type in the address", async () => {
+    const fetch = await open(WRITER, { [MONTHLY_LIST]: [ok(reportList([]))] });
+
+    await userEvent.click(screen.getByRole("radio", { name: "Monthly" }));
+
+    expect(await screen.findByText(IepReportListText.EMPTY_MONTHLY)).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("report_type=MONTHLY"))).toBe(true);
+    expect(goto).toHaveBeenCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports?report_type=MONTHLY`, { replaceState: true });
+  });
+
+  it("opens on the type named in the address, and on Weekly when the address names none that exists", async () => {
+    pageState.url = new URL("http://app.test/iep/students/x/reports?report_type=SEMESTER");
+    await open(WRITER, { [iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "SEMESTER", page: "1", size: "10" })]: [ok(reportList([]))] });
+    expect(await screen.findByText(IepReportListText.EMPTY_SEMESTER)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Semester" })).toBeChecked();
+    cleanup();
+
+    pageState.url = new URL("http://app.test/iep/students/x/reports?report_type=NOPE");
+    await open(WRITER);
+    expect(screen.getByRole("radio", { name: "Weekly" })).toBeChecked();
   });
 
   it("offers Generate Report to someone who writes, and not to a reader", async () => {
@@ -125,17 +158,18 @@ describe("/iep/students/[id]/reports", () => {
     it("starts on the current weekly period without an extra hint", async () => {
       const { dialog } = await openDialog();
 
-      expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) })).toHaveTextContent("Weekly");
+      expect(within(dialog).getByText("Weekly")).toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) })).toBeNull();
       expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) })).toHaveTextContent("2 Nov to 8 Nov 2026");
-      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) }));
-      expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["Weekly", "Monthly", "Mid Semester", "Semester"]);
     });
 
-    it("lists the months of the year once Monthly is chosen", async () => {
-      const { dialog } = await openDialog();
+    it("builds the type whose list is open, and lists the months of the year for Monthly", async () => {
+      await open(WRITER, { ...EVIDENCE_EVERYWHERE, [ALL_REPORTS]: [ok(reportList([]))], [MONTHLY_LIST]: [ok(reportList([]))] }, reportList([]));
+      await userEvent.click(screen.getByRole("radio", { name: "Monthly" }));
+      await userEvent.click(await screen.findByRole("button", { name: IepReportText.GENERATE }));
+      const dialog = await screen.findByRole("dialog", { name: IepReportFormText.GENERATE_TITLE });
 
-      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) }));
-      await userEvent.click(screen.getByRole("option", { name: "Monthly" }));
+      expect(within(dialog).getByText("Monthly")).toBeInTheDocument();
       await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) }));
 
       expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]);
@@ -245,6 +279,12 @@ describe("/iep/reports/[id]", () => {
     expect(screen.getByRole("article", { name: "14 Sept to 20 Sept 2026 Greets a classmate by name" })).toBeInTheDocument();
     expect(screen.getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     expect(screen.getByText(IepReportText.NO_REVIEWS)).toBeInTheDocument();
+  });
+
+  it("goes back to the list of the type of the report", async () => {
+    await open(report({ report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30" }));
+
+    expect(screen.getByRole("link", { name: IepReportText.BACK_TO_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=MONTHLY`);
   });
 
   it("warns when the evidence changed after the report was generated", async () => {

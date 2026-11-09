@@ -23,6 +23,8 @@ export class IepReportsState {
   mondays = $state<string[] | null>(null);
   // The periods that already have a report that blocks building it again, as reportPeriodKey values.
   taken = $state<string[]>([]);
+  // The type of report the list shows, and the one Generate builds.
+  listType = $state<IepReportType>(IepReportType.WEEKLY);
   generating = $state(false);
   type = $state<IepReportType>(IepReportType.WEEKLY);
   period = $state("");
@@ -36,7 +38,11 @@ export class IepReportsState {
   constructor(
     readonly studentId: string,
     private readonly today: () => string,
-  ) {}
+    initialType: IepReportType = IepReportType.WEEKLY,
+  ) {
+    this.listType = initialType;
+    this.type = initialType;
+  }
 
   // Read when needed, because the day comes from the constructor.
   get periods() {
@@ -58,15 +64,10 @@ export class IepReportsState {
     return this.mondays !== null && this.mondays.length === 0;
   }
 
-  // The types with a period to pick. Weekly is always there.
-  get typeOptions() {
-    return Object.values(IepReportType).filter((type) => type === IepReportType.WEEKLY || this.#open(type).length > 0);
-  }
-
   async load() {
     const request = ++this.#request;
     this.status = LoadStatus.LOADING;
-    const result = await fetchStudentReports(this.studentId, { [IepReportQuery.PAGE]: String(this.page), [IepReportQuery.SIZE]: this.pageSize });
+    const result = await fetchStudentReports(this.studentId, { [IepReportQuery.REPORT_TYPE]: this.listType, [IepReportQuery.PAGE]: String(this.page), [IepReportQuery.SIZE]: this.pageSize });
     if (request !== this.#request) return;
     if (result.status !== LoadStatus.OK) {
       this.status = result.status;
@@ -74,6 +75,13 @@ export class IepReportsState {
     }
     this.data = result.data;
     this.status = LoadStatus.OK;
+  }
+
+  // Shows the list of another type of report, from its first page.
+  setListType(type: IepReportType) {
+    this.listType = type;
+    this.page = 1;
+    return this.load();
   }
 
   goTo(page: number) {
@@ -100,7 +108,7 @@ export class IepReportsState {
     this.taken = reports.status === LoadStatus.OK ? reports.data.items.filter(reportBlocksGenerate).map((item) => reportPeriodKey(item.report_type, item.period_start)) : [];
     if (years?.status === LoadStatus.OK) this.year = years.data.find((year) => year.is_active) ?? null;
     this.mondays = weeks.status === LoadStatus.OK ? weeks.data.items.filter((item) => item.state === IepEvidenceState.SUBMITTED).map((item) => item.week_starting) : null;
-    this.setType(this.type);
+    this.setType(this.listType);
   }
 
   closeGenerate() {
