@@ -1,0 +1,70 @@
+import { IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { IepReportType } from "../generated/prisma/client";
+import type { AuthPrincipal } from "../model/auth-model";
+import { IepEvidenceService } from "../service/iep-evidence-service";
+import { IepReportReviewService } from "../service/iep-report-review-service";
+import { IepReportService } from "../service/iep-report-service";
+import { IepService } from "../service/iep-service";
+import { addDays, mondayOf } from "../utils/date";
+import type { IepEvidenceEntryRequest } from "../validation/iep-evidence-validation";
+
+type Args = { today: string; studentId: string; teacher: AuthPrincipal; coordinator: AuthPrincipal };
+
+const WEEK = 7;
+
+// Weekly evidence and reports for a student whose IEP is ready, so the pages for them have something to show.
+// Three submitted weeks, one draft this week, and four reports at different points of the review.
+export async function seedIep({ today, studentId, teacher, coordinator }: Args): Promise<{ evidenceWeeks: number; reports: number }> {
+  const thisMonday = mondayOf(today);
+  const [oldest, middle, latest] = [-3, -2, -1].map((back) => addDays(thisMonday, back * WEEK)) as [string, string, string];
+  const design = await IepService.get(studentId, teacher);
+  const [steady, quick] = design.goals;
+  if (!steady || !quick) return { evidenceWeeks: 0, reports: 0 };
+
+  const entry = (goal: typeof steady, score: number, outcome: string, achieved = false): IepEvidenceEntryRequest => ({
+    goal_id: goal.id,
+    expected_goal_lifecycle_version: goal.lifecycle_version,
+    score,
+    achievement_confirmed: achieved,
+    strategy_support: goal.current.strategy_support,
+    response_outcome: outcome,
+    strengths: "Warm and eager to join in",
+    support_needs: "A short reminder at the door",
+    home_school_connection: "Practise the same routine at home",
+    activity: "Morning circle",
+    setting: "Classroom",
+    frequency: "Daily",
+  });
+
+  const submitWeek = async (week: string, entries: IepEvidenceEntryRequest[]) => {
+    await IepEvidenceService.save(studentId, { week_starting: week, expected_version: 0, entries }, teacher);
+    await IepEvidenceService.submit(studentId, { week_starting: week, expected_version: 1, entries }, teacher);
+  };
+  await submitWeek(oldest, [entry(steady, 3, "Greeted one classmate with a prompt"), entry(quick, 3, "Used the card once with help")]);
+  await submitWeek(middle, [entry(steady, 4, "Greeted two classmates"), entry(quick, 4, "Used the card twice without help")]);
+  // The second goal is met in the last week, so it shows as achieved and the report keeps its history.
+  await submitWeek(latest, [entry(steady, 4, "Greeted three classmates"), entry(quick, 5, "Asked for a break with the card every time", true)]);
+  await IepEvidenceService.save(studentId, { week_starting: thisMonday, expected_version: 0, entries: [entry(steady, 4, "Greeted classmates on three days so far")] }, teacher);
+
+  const weekly = async (week: string) => IepReportService.generate(studentId, { report_type: IepReportType.WEEKLY, period_start: week, expected_version: 0 }, teacher);
+  const send = (report: Awaited<ReturnType<typeof weekly>>) => IepReportService.submit(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
+  const decide = (report: Awaited<ReturnType<typeof weekly>>, command: IepReviewCommand, comment?: string) =>
+    IepReportReviewService.decide(
+      report.id,
+      IepReviewStage.COORDINATOR,
+      command === IepReviewCommand.APPROVE
+        ? { command, expected_version: report.version, expected_report_version_id: report.current.id }
+        : { command, expected_version: report.version, expected_report_version_id: report.current.id, comment: comment ?? "" },
+      coordinator,
+    );
+
+  // The oldest week was sent back for more detail, the middle one is approved, the last one waits for the coordinator.
+  await decide(await send(await weekly(oldest)), IepReviewCommand.REQUEST_REVISION, "Add what the family can do at home");
+  await decide(await send(await weekly(middle)), IepReviewCommand.APPROVE);
+  await send(await weekly(latest));
+  // The month of the last week, past the coordinator and now with the director.
+  const monthly = await IepReportService.generate(studentId, { report_type: IepReportType.MONTHLY, period_start: `${latest.slice(0, 7)}-01`, expected_version: 0 }, teacher);
+  await decide(await send(monthly), IepReviewCommand.APPROVE);
+
+  return { evidenceWeeks: 4, reports: 4 };
+}
