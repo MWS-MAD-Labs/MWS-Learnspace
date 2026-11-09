@@ -1,11 +1,11 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { decideReport, fetchReport, generateReport, submitReport } from "#lib/api/iep-report-api.ts";
+import { decideReport, fetchReport, fetchReportPublications, generateReport, publishReport, submitReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepReviewCommand } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { stageOfStatus } from "#lib/utils/iep-report.ts";
-import type { IepReport } from "#lib/validation/iep-report.ts";
+import type { IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -18,6 +18,7 @@ export class IepReportState {
   comment = $state("");
   commentTouched = $state(false);
   refusal = $state<string | null>(null);
+  publications = $state<IepPublicationList["items"]>([]);
 
   readonly stage = $derived(this.report ? stageOfStatus(this.report.status) : null);
   readonly commentError = $derived(this.commentTouched && this.comment.trim() === "" ? IepReportFormText.COMMENT_REQUIRED : undefined);
@@ -34,6 +35,17 @@ export class IepReportState {
     }
     this.report = result.data;
     this.status = LoadStatus.OK;
+    await this.#loadPublications();
+  }
+
+  // Who has read what was shared. A failure here leaves the list empty; the report itself still shows.
+  async #loadPublications() {
+    if (!this.report?.publication) {
+      this.publications = [];
+      return;
+    }
+    const result = await fetchReportPublications(this.reportId);
+    this.publications = result.status === LoadStatus.OK ? result.data.items : [];
   }
 
   // What came back from a change: the new report, a message, or a report to reload.
@@ -83,6 +95,16 @@ export class IepReportState {
     const result = await generateReport(report.student.id, { report_type: report.report_type, period_start: report.period_start, expected_version: report.version });
     this.saving = false;
     await this.#settle(result, IepReportText.GENERATED_AGAIN);
+  }
+
+  async publish() {
+    if (!this.report?.can_publish || this.saving) return;
+    const sure = await confirm.ask({ title: IepPublishText.CONFIRM_TITLE, message: IepPublishText.CONFIRM_MESSAGE, confirmLabel: IepPublishText.PUBLISH });
+    if (!sure) return;
+    this.saving = true;
+    const result = await publishReport(this.reportId, this.#reviewed());
+    this.saving = false;
+    if (await this.#settle(result, IepPublishText.DONE)) await this.#loadPublications();
   }
 
   async approve() {

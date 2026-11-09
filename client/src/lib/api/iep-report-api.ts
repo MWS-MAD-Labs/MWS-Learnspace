@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportDecisionPath, iepReportPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
 import { IepReviewStage, type IepReportType, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { reportListResponseSchema, reportResponseSchema, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
+import { publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
@@ -42,3 +42,9 @@ export async function decideReport(
   const path = iepReportDecisionPath(reportId, stage === IepReviewStage.COORDINATOR ? "coordinator" : "director");
   return change(await postJsonWithRefresh(path, body), [HttpStatus.OK], parseReport);
 }
+
+export async function publishReport(reportId: string, body: Reviewed): Promise<ChangeResult<IepReport>> {
+  return change(await postJsonWithRefresh(iepReportPublishPath(reportId), body), [HttpStatus.OK], parseReport);
+}
+
+export const fetchReportPublications = (reportId: string): Promise<ApiResult<IepPublicationList>> => read(iepReportPublicationsPath(reportId), publicationListResponseSchema);

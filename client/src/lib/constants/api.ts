@@ -237,3 +237,6 @@ export const guardianReportsPath = (studentId?: string): GuardianUrl =>
   studentId ? `${GuardianApiPath.REPORTS}?${new URLSearchParams({ student_id: studentId })}` : GuardianApiPath.REPORTS;
 export const guardianReportPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}`;
 export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;
+
+export const iepReportPublishPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publish`;
+export const iepReportPublicationsPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publications`;

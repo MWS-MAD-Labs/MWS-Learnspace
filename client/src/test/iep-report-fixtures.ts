@@ -59,6 +59,8 @@ export const report = (over: Partial<IepReport> = {}): IepReport => ({
   can_generate: true,
   can_submit: true,
   can_review: false,
+  can_publish: false,
+  publication: null,
   ...over,
 });
 
@@ -74,6 +76,7 @@ export const reportItem = (over: Partial<IepReportItem> = {}): IepReportItem => 
   version_number: 1,
   generated_at: "2026-09-21T02:00:00.000Z",
   updated_at: "2026-09-21T02:00:00.000Z",
+  published_at: null,
   ...over,
 });
 

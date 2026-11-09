@@ -1255,3 +1255,21 @@ export enum GuardianText {
   MARKED_READ = "Marked as read",
   MARK_FAILED = "Could not mark this report as read.",
 }
+
+export enum IepPublishText {
+  TITLE = "Shared with Guardians",
+  NOT_SHARED = "Not shared with guardians yet.",
+  PUBLISH = "Publish to Guardians",
+  PUBLISH_AGAIN = "Publish Again",
+  CONFIRM_TITLE = "Publish to Guardians",
+  CONFIRM_MESSAGE = "Guardians of this student will see a summary in words: goals, how they went, strengths, and what helps. Scores, strategies, authors, and review comments are not shared. You cannot take it back, only replace it with a newer version.",
+  DONE = "Report published to guardians",
+  SHARED = "Shared",
+  BY = "by",
+  VERSION = "Report version",
+  READ_COUNT = "guardians have read it",
+  NEWER_NOT_SHARED = "A newer version is approved but not shared yet.",
+  NO_GUARDIANS_LISTED = "No guardian is listed for this publication.",
+  READ = "Read",
+  NOT_READ = "Not read yet",
+}

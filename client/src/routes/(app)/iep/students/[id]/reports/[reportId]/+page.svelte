@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import IepReportPublication from "#lib/components/iep/IepReportPublication.svelte";
   import IepReportRevisionDialog from "#lib/components/iep/IepReportRevisionDialog.svelte";
   import IepReportSnapshot from "#lib/components/iep/IepReportSnapshot.svelte";
   import IepReportTrail from "#lib/components/iep/IepReportTrail.svelte";
@@ -61,6 +62,7 @@
         <p class="warning" role="status">{IepReportText.STALE_REPORT}</p>
       {/if}
       <IepReportSnapshot snapshot={report.current.snapshot} />
+      <IepReportPublication {state} />
       <IepReportTrail reviews={report.reviews} />
       <IepReportRevisionDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}

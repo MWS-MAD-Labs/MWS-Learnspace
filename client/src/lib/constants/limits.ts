@@ -75,5 +75,6 @@ export const LIMITS = {
   // Client only: search text is never sent to the server.
   SEARCH_MAX: 100,
   GUARDIAN_CODE_LENGTH: 6,
+  GUARDIANS_PER_STUDENT_MAX: 20,
   GUARDIAN_RELATIONSHIP_MAX: 40,
 } as const;

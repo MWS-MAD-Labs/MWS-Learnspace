@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/sve
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepReportFormText, IepReportQueueLabel, IepReportStageLabel, IepReportTabLabel, IepReportText } from "#lib/constants/copy.ts";
+import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepPublishText, IepReportFormText, IepReportQueueLabel, IepReportStageLabel, IepReportTabLabel, IepReportText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepReportRoute, Route } from "#lib/constants/routes.ts";
@@ -324,6 +324,74 @@ describe("/iep/reports/[id]", () => {
   });
 });
 
+
+describe("/iep/reports/[id] (sharing with guardians)", () => {
+  const PUBLISH = iepReportPublishPath(REPORT_ID);
+  const PUBLICATIONS = iepReportPublicationsPath(REPORT_ID);
+  const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_generate: false, can_submit: false, can_review: false, ...over });
+  const shared = (over: Record<string, unknown> = {}) => ({ number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: "coord@millennia21.id", guardian_count: 2, acknowledged_count: 1, ...over });
+  const publications = (guardians = [
+    { id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: "2026-09-23T03:00:00.000Z" },
+    { id: "f1000000-0000-4000-8000-000000000002", full_name: "Joko Ayah", relationship: "FATHER", acknowledged_at: null },
+  ]) => ({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: "coord@millennia21.id", guardians }] });
+  const open = async (data = approved(), permissions: string[] = COORDINATOR, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
+    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
+    const fetch = mockApi({ [REPORT]: [ok(data)], ...routes });
+    as(permissions);
+    render(ReportPage);
+    await screen.findByText(IepReportText.GENERATED_BY, { exact: false });
+    return fetch;
+  };
+
+  it("offers Publish to Guardians on an approved report, asks first, then shows who has read it", async () => {
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    const fetch = await open(approved({ can_publish: true }), COORDINATOR, {
+      [PUBLISH]: [ok(approved({ publication: shared(), can_publish: false }))],
+      [PUBLICATIONS]: [ok(publications())],
+    });
+    expect(screen.getByText(IepPublishText.NOT_SHARED)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: IepPublishText.PUBLISH }));
+
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepPublishText.CONFIRM_TITLE }));
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(sent(fetch, "POST")).toEqual({ expected_version: 4, expected_report_version_id: REPORT_VERSION_ID });
+    expect(await screen.findByText("1 / 2 guardians have read it")).toBeInTheDocument();
+    expect(screen.getByText("Siti Ibu")).toBeInTheDocument();
+    expect(screen.getByText(IepPublishText.NOT_READ)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
+  });
+
+  it("does not publish when the coordinator says no", async () => {
+    vi.spyOn(confirm, "ask").mockResolvedValue(false);
+    const fetch = await open(approved({ can_publish: true }));
+
+    await userEvent.click(screen.getByRole("button", { name: IepPublishText.PUBLISH }));
+
+    expect(calls(fetch, "POST")).toHaveLength(0);
+  });
+
+  it("offers Publish Again when a newer version is approved, and says so", async () => {
+    await open(approved({ can_publish: true, publication: shared({ report_version: 1 }), current: { ...report().current, version_number: 2 } }), COORDINATOR, { [PUBLICATIONS]: [ok(publications())] });
+
+    expect(screen.getByRole("button", { name: IepPublishText.PUBLISH_AGAIN })).toBeInTheDocument();
+    expect(screen.getByText(IepPublishText.NEWER_NOT_SHARED)).toBeInTheDocument();
+  });
+
+  it("shows readers who the report was shared with, but no button", async () => {
+    await open(approved({ publication: shared() }), READER, { [PUBLICATIONS]: [ok(publications())] });
+
+    expect(await screen.findByText("Siti Ibu")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
+    expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH_AGAIN })).toBeNull();
+  });
+
+  it("shows nothing about sharing for a report that cannot be shared and was not", async () => {
+    await open(report(), WRITER);
+
+    expect(screen.queryByText(IepPublishText.TITLE)).toBeNull();
+  });
+});
 
 describe("/iep/reports (the review queue)", () => {
   const open = async (permissions: string[], routes: Record<string, ReturnType<typeof ok>[]> = {}) => {

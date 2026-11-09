@@ -71,6 +71,17 @@ export const reportSchema = z.object({
   can_generate: z.boolean(),
   can_submit: z.boolean(),
   can_review: z.boolean(),
+  can_publish: z.boolean(),
+  publication: z
+    .object({
+      number: z.number().int().positive(),
+      report_version: z.number().int().positive(),
+      published_at: z.string(),
+      published_by: email,
+      guardian_count: z.number().int().min(0),
+      acknowledged_count: z.number().int().min(0),
+    })
+    .nullable(),
 });
 
 export const reportItemSchema = z.object({
@@ -85,6 +96,7 @@ export const reportItemSchema = z.object({
   version_number: z.number().int().positive(),
   generated_at: z.string(),
   updated_at: z.string(),
+  published_at: z.string().nullable(),
 });
 
 export const reportListSchema = z.object({
@@ -92,9 +104,25 @@ export const reportListSchema = z.object({
   paging: z.object({ page: z.number().int().min(1), size: z.number().int().min(1).max(LIMITS.IEP_REPORT_SIZE_MAX), total: z.number().int().min(0), total_pages: z.number().int().min(0) }),
 });
 
+export const publicationListSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      number: z.number().int().positive(),
+      status: z.enum(["PUBLISHED", "SUPERSEDED"]),
+      report_version: z.number().int().positive(),
+      published_at: z.string(),
+      published_by: email,
+      guardians: z.array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), relationship: z.string().max(LIMITS.GUARDIAN_RELATIONSHIP_MAX), acknowledged_at: z.string().nullable() })).max(LIMITS.GUARDIANS_PER_STUDENT_MAX),
+    }),
+  ),
+});
+
 export const reportResponseSchema = z.object({ data: reportSchema });
+export const publicationListResponseSchema = z.object({ data: publicationListSchema });
 export const reportListResponseSchema = z.object({ data: reportListSchema });
 
+export type IepPublicationList = z.infer<typeof publicationListSchema>;
 export type IepReport = z.infer<typeof reportSchema>;
 export type IepReportItem = z.infer<typeof reportItemSchema>;
 export type IepReportList = z.infer<typeof reportListSchema>;
