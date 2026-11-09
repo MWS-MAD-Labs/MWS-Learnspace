@@ -26,6 +26,18 @@ describe("RadioGroup", () => {
     expect(onchange).toHaveBeenCalledWith("a");
   });
 
+  it("keeps a disabled option from being picked while the others still can be", async () => {
+    const onchange = vi.fn();
+    render(RadioGroup, { ...props, options: [{ value: "a", label: "Always" }, { value: "n", label: "Never", disabled: true }], onchange });
+
+    await userEvent.click(screen.getByRole("radio", { name: "Never" }));
+    expect(onchange).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Never" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Always" }));
+    expect(onchange).toHaveBeenCalledWith("a");
+  });
+
   it("can not be changed when disabled", async () => {
     const onchange = vi.fn();
     render(RadioGroup, { ...props, disabled: true, onchange });

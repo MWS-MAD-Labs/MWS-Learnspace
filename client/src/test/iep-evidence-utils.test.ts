@@ -31,11 +31,11 @@ describe("weeks", () => {
     expect(weekLabel(THIS_WEEK)).toBe("2 Nov to 8 Nov 2026");
   });
 
-  it("offers this week first, then the earlier ones, with this week named", () => {
+  it("offers the current week first without an extra hint", () => {
     const options = weekOptions("2026-11-05", 3, []);
     expect(options.map((option) => option.value)).toEqual([THIS_WEEK, LAST_WEEK, "2026-10-19"]);
-    expect(options[0]!.label).toContain("(this week)");
-    expect(options[1]!.label).not.toContain("this week");
+    expect(options[0]!.label).toBe("2 Nov to 8 Nov 2026");
+    expect(options.every((option) => !option.label.toLowerCase().includes("this week"))).toBe(true);
   });
 
   it("adds an older week that already holds evidence, once", () => {

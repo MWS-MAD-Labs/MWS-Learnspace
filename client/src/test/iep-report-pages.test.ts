@@ -19,8 +19,9 @@ vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({ page: pageState }));
 
-const { default: StudentReportsPage } = await import("../routes/(app)/iep/students/[id]/reports/+page.svelte");
-const { default: ReportPage } = await import("../routes/(app)/iep/reports/[id]/+page.svelte");
+const { default: StudentReportsRoute } = await import("../routes/(app)/iep/students/[id]/reports/+page.svelte");
+const { default: Harness } = await import("./harness/IepStudentContextHarness.svelte");
+const { default: ReportPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/+page.svelte");
 const { default: QueuePage } = await import("../routes/(app)/iep/(overview)/reports/+page.svelte");
 const { default: OverviewLayout } = await import("../routes/(app)/iep/(overview)/+layout.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
@@ -63,8 +64,8 @@ describe("/iep/students/[id]/reports", () => {
     pageState.params = { id: IEP_STUDENT_ID };
     const fetch = mockApi({ [LIST]: [ok(list)], [ACADEMIC_YEARS]: [ok([validAcademicYear()])], ...routes });
     as(permissions);
-    render(StudentReportsPage);
-    await screen.findByRole("heading", { name: IepReportText.TITLE });
+    render(Harness, { component: StudentReportsRoute });
+    await vi.waitFor(() => expect(screen.queryByText(IepReportText.LOADING)).toBeNull());
     return fetch;
   };
 
@@ -74,14 +75,14 @@ describe("/iep/students/[id]/reports", () => {
     await screen.findByRole("table", { name: IepReportText.CAPTION });
 
     expect(cellsOf(rowsOf()[0]!).slice(0, 5)).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "Generated", "2", "Out of date"]);
-    expect(screen.getByRole("link", { name: "14 Sept to 20 Sept 2026" })).toHaveAttribute("href", iepReportRoute(REPORT_ID));
+    expect(screen.getByRole("link", { name: "14 Sept to 20 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
   });
 
   it("says there is nothing yet, and tries again after a failure", async () => {
     pageState.params = { id: IEP_STUDENT_ID };
     mockApi({ [LIST]: [{ status: 500, body: {} }, ok(reportList([]))] });
     as(WRITER);
-    render(StudentReportsPage);
+    render(Harness, { component: StudentReportsRoute });
 
     await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
 
@@ -104,11 +105,11 @@ describe("/iep/students/[id]/reports", () => {
       return { fetch, dialog: await screen.findByRole("dialog", { name: IepReportFormText.GENERATE_TITLE }) };
     };
 
-    it("starts on a weekly report of this week, and offers the types that have a period", async () => {
+    it("starts on the current weekly period without an extra hint", async () => {
       const { dialog } = await openDialog();
 
       expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) })).toHaveTextContent("Weekly");
-      expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) })).toHaveTextContent("(this week)");
+      expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) })).toHaveTextContent("2 Nov to 8 Nov 2026");
       await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.TYPE_LABEL) }));
       expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["Weekly", "Monthly", "Mid Semester", "Semester"]);
     });
@@ -130,7 +131,7 @@ describe("/iep/students/[id]/reports", () => {
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
       expect(sent(fetch, "POST")).toEqual({ report_type: IepReportType.WEEKLY, period_start: "2026-11-02", expected_version: 0 });
-      await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepReportRoute(REPORT_ID)));
+      await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepReportRoute(IEP_STUDENT_ID, REPORT_ID)));
       expect(toast.items.map((item) => item.message)).toContain(IepReportText.GENERATED);
     });
 
@@ -159,7 +160,7 @@ describe("/iep/students/[id]/reports", () => {
     pageState.params = { id: IEP_STUDENT_ID };
     const fetch = mockApi({});
     as([Permission.USE]);
-    render(StudentReportsPage);
+    render(Harness, { component: StudentReportsRoute });
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
     expect(fetch).not.toHaveBeenCalled();
@@ -169,11 +170,11 @@ describe("/iep/students/[id]/reports", () => {
 describe("/iep/reports/[id]", () => {
   const SUBMIT = iepReportSubmitPath(REPORT_ID);
   const open = async (data = report(), permissions: string[] = WRITER, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
-    pageState.params = { id: REPORT_ID };
+    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
     const fetch = mockApi({ [REPORT]: [ok(data)], ...routes });
     as(permissions);
     render(ReportPage);
-    await screen.findByRole("heading", { name: "Alya Putri" });
+    await screen.findByText(IepReportText.GENERATED_BY, { exact: false });
     return fetch;
   };
 
@@ -184,6 +185,7 @@ describe("/iep/reports/[id]", () => {
     expect(screen.getByText("Generated")).toBeInTheDocument();
     const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
     expect(within(goal).getByText("4")).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "14 Sept to 20 Sept 2026 Greets a classmate by name" })).toBeInTheDocument();
     expect(screen.getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     expect(screen.getByText(IepReportText.NO_REVIEWS)).toBeInTheDocument();
   });
@@ -298,7 +300,7 @@ describe("/iep/reports/[id]", () => {
   });
 
   it("says the report cannot be opened for a student out of reach, and tries again after a failure", async () => {
-    pageState.params = { id: REPORT_ID };
+    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
     mockApi({ [REPORT]: [{ status: 403, body: { errors: "x" } }] });
     as(READER);
     render(ReportPage);
@@ -308,11 +310,11 @@ describe("/iep/reports/[id]", () => {
     mockApi({ [REPORT]: [{ status: 500, body: {} }, ok(report())] });
     render(ReportPage);
     await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
-    expect(await screen.findByRole("heading", { name: "Alya Putri" })).toBeInTheDocument();
+    expect(await screen.findByText(IepReportText.GENERATED_BY, { exact: false })).toBeInTheDocument();
   });
 
   it("sends someone with no part in the IEP home", async () => {
-    pageState.params = { id: REPORT_ID };
+    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
     const fetch = mockApi({});
     as([Permission.USE]);
     render(ReportPage);
@@ -337,7 +339,7 @@ describe("/iep/reports (the review queue)", () => {
 
     expect(cellsOf(rowsOf()[0]!).slice(0, 5)).toEqual(["Alya Putri", "Weekly", "14 Sept to 20 Sept 2026", "Coordinator Review", "1"]);
     expect(cellsOf(rowsOf()[1]!)[0]).toBe("Budi Santoso");
-    expect(screen.getByRole("link", { name: "1 Sept to 30 Sept 2026" })).toHaveAttribute("href", iepReportRoute(SECOND_REPORT_ID));
+    expect(screen.getByRole("link", { name: "1 Sept to 30 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, SECOND_REPORT_ID));
   });
 
   it("asks for the coordinator's queue, and has no stage choice for someone who is only a coordinator", async () => {

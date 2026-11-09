@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string">
-  type Option = { value: T; label: string };
+  // A disabled option stays visible but cannot be chosen.
+  type Option = { value: T; label: string; disabled?: boolean };
 
   type Props = {
     id: string;
@@ -24,6 +25,7 @@
           name={id}
           value={option.value}
           checked={value === option.value}
+          disabled={option.disabled}
           onchange={() => onchange?.(option.value)}
         />
         <span class="dot" aria-hidden="true"></span>
@@ -74,6 +76,11 @@
     border: 1px solid var(--color-border-strong);
     border-radius: 50%;
     background: var(--color-surface-card);
+  }
+
+  .option:has(input:disabled) {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
   }
 
   input:checked + .dot {

@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { Badge, Button } from "#lib/components/ui/index.ts";
+  import { History, Pencil, RotateCcw } from "@lucide/svelte";
+  import { Badge, IconButton } from "#lib/components/ui/index.ts";
   import { IepText } from "#lib/constants/copy.ts";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE } from "#lib/utils/iep.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { IepGoal } from "#lib/validation/iep.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
 
   let { goal, state, canWrite, canManage }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean } = $props();
 
@@ -17,9 +18,22 @@
 <article class="goal" aria-labelledby="goal-{goal.id}">
   <header class="head">
     <h3 id="goal-{goal.id}">{current.goal_text}</h3>
-    <div class="meta">
-      <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
-      <span class="muted">{IepText.VERSION} {current.version}</span>
+    <div class="aside">
+      <div class="meta">
+        <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
+        <span class="muted">{IepText.VERSION} {current.version}</span>
+      </div>
+      <div class="icons">
+        {#if canWrite && active}
+          <IconButton label={IepText.NEW_VERSION} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openRevise(goal)} />
+        {/if}
+        {#if canManage && !active}
+          <IconButton label={IepText.REOPEN} icon={RotateCcw} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openReopen(goal)} />
+        {/if}
+        {#if goal.history.length > 0}
+          <IconButton label={IepText.HISTORY} icon={History} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openHistory(goal)} />
+        {/if}
+      </div>
     </div>
   </header>
   <dl>
@@ -50,17 +64,6 @@
       </dd>
     </div>
   </dl>
-  <div class="actions">
-    {#if canWrite && active}
-      <Button label={IepText.NEW_VERSION} variant={ButtonVariant.OUTLINE} onclick={() => state.openRevise(goal)} />
-    {/if}
-    {#if canManage && !active}
-      <Button label={IepText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => state.openReopen(goal)} />
-    {/if}
-    {#if goal.history.length > 0}
-      <Button label={IepText.HISTORY} variant={ButtonVariant.GHOST} onclick={() => state.openHistory(goal)} />
-    {/if}
-  </div>
 </article>
 
 <style lang="scss">
@@ -93,35 +96,30 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    min-height: 1.75rem;
+  }
+
+  .aside {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .icons {
+    display: flex;
+    flex: none;
+    gap: var(--space-1);
   }
 
   dl {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
+    @include iep-detail-list;
   }
 
-  dl div {
-    display: grid;
-    grid-template-columns: 11rem minmax(0, 1fr);
-    gap: var(--space-3);
-
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-    }
-  }
-
-  dt,
   .muted {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-    white-space: pre-line;
   }
 
   .owners {
@@ -133,9 +131,4 @@
     list-style: none;
   }
 
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
 </style>

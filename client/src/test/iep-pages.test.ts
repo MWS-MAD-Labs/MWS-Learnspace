@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentsPath } from "#lib/constants/api.ts";
@@ -6,7 +6,8 @@ import { ButtonLabel, IepEvidenceText, IepFormText, IepReportText, IepOutstandin
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
+import { Route } from "#lib/constants/routes.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -18,7 +19,7 @@ vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 
 const { default: ListPage } = await import("../routes/(app)/iep/(overview)/+page.svelte");
-const { default: DesignPage } = await import("../routes/(app)/iep/students/[id]/+page.svelte");
+const { default: DesignPage } = await import("./harness/IepStudentHarness.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const READER = [Permission.USE, Permission.IEP_READ];
@@ -162,6 +163,8 @@ describe("/iep/students/[id]", () => {
     const goal = screen.getByRole("article");
     expect(within(goal).getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
     expect(within(goal).getByText("Picture cards at the door")).toBeInTheDocument();
+    expect(within(goal).getByText("Strategy and Support")).toBeInTheDocument();
+    expect(within(goal).getByText("Success Criteria")).toBeInTheDocument();
     expect(within(goal).getByText(IepGoalStatus.ACTIVE.charAt(0) + IepGoalStatus.ACTIVE.slice(1).toLowerCase())).toBeInTheDocument();
     expect(within(goal).getByText(`${IepText.VERSION} 1`)).toBeInTheDocument();
     expect(within(goal).getByText(TEACHER.name)).toBeInTheDocument();
@@ -172,26 +175,11 @@ describe("/iep/students/[id]", () => {
     expect(screen.getByText("Additional processing time.")).toBeInTheDocument();
   });
 
-  it("offers Weekly Evidence only once the IEP is ready, and goes to the week", async () => {
-    await open(iepDesign({ plan_status: IepPlanStatus.DRAFT }));
+  it("keeps Weekly Evidence and Reports out of the plan bar, since the tabs of the student carry them", async () => {
+    await open(iepDesign({ plan_status: IepPlanStatus.READY }));
+
     expect(screen.queryByRole("button", { name: IepEvidenceText.OPEN })).toBeNull();
-    cleanup();
-
-    await open(iepDesign({ plan_status: IepPlanStatus.READY }));
-    await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.OPEN }));
-
-    expect(goto).toHaveBeenCalledWith(iepEvidenceRoute(IEP_STUDENT_ID));
-  });
-
-  it("offers Reports next to Weekly Evidence once the IEP is ready", async () => {
-    await open(iepDesign({ plan_status: IepPlanStatus.DRAFT }));
     expect(screen.queryByRole("button", { name: IepReportText.OPEN })).toBeNull();
-    cleanup();
-
-    await open(iepDesign({ plan_status: IepPlanStatus.READY }));
-    await userEvent.click(screen.getByRole("button", { name: IepReportText.OPEN }));
-
-    expect(goto).toHaveBeenCalledWith(iepStudentReportsRoute(IEP_STUDENT_ID));
   });
 
   it("shows a reader no button at all", async () => {
@@ -406,6 +394,42 @@ describe("/iep/students/[id]", () => {
     it("offers a way back to a draft for a ready plan, and nothing for a plan with no goals", async () => {
       await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY }), MANAGER);
       expect(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT })).toBeInTheDocument();
+    });
+
+    it("asks before taking a ready IEP back to a draft, and sends nothing when the answer is no", async () => {
+      const ask = vi.spyOn(confirm, "ask").mockResolvedValue(false);
+      await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY, version: 4 }), MANAGER);
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT }));
+
+      expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepText.DRAFT_TITLE, message: IepText.DRAFT_MESSAGE }));
+      expect(calls(fetch, "PUT")).toHaveLength(0);
+      expect(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT })).toBeInTheDocument();
+    });
+
+    it("takes it back to a draft with the version it was read at once the answer is yes", async () => {
+      vi.spyOn(confirm, "ask").mockResolvedValue(true);
+      await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY, version: 4 }), MANAGER);
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(IEP_STUDENT_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT, version: 5, can_manage: true }))] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT }));
+
+      await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+      expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, readiness: "DRAFT" });
+      expect(await screen.findByRole("button", { name: IepText.MARK_READY })).toBeInTheDocument();
+      expect(toast.items.map((item) => item.message)).toContain(IepText.DRAFT_MARKED);
+    });
+
+    it("asks nothing for Mark Ready", async () => {
+      const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+      await open(iepDesign({ can_manage: true, version: 4 }), MANAGER);
+      mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(IEP_STUDENT_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 5, can_manage: true }))] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
+
+      await screen.findByRole("button", { name: IepText.BACK_TO_DRAFT });
+      expect(ask).not.toHaveBeenCalled();
     });
 
     it("offers readiness to a manager only", async () => {

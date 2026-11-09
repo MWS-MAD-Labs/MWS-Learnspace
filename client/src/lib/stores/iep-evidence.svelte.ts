@@ -7,6 +7,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import {
   FIELD_LIMIT,
   canAchieve,
+  emptyEntryForm,
   entryFormsOf,
   formsHaveErrors,
   includedGoalIds,
@@ -93,9 +94,20 @@ export class IepEvidenceWeekState {
 
   // ---- The forms
 
-  setIncluded(goalId: string, included: boolean) {
+  addEntry(goalId: string) {
     const form = this.forms[goalId];
-    if (form) this.forms = { ...this.forms, [goalId]: { ...form, included } };
+    if (form) this.forms = { ...this.forms, [goalId]: { ...form, included: true } };
+  }
+
+  // Closes the form of a goal and drops what was written there. A form with text asks first.
+  async removeEntry(goalId: string) {
+    const form = this.forms[goalId];
+    const goal = this.evidence?.goals.find((item) => item.id === goalId);
+    if (!form || !goal) return;
+    const blank = emptyEntryForm(goal);
+    const written = JSON.stringify({ ...form, included: false }) !== JSON.stringify(blank);
+    if (written && !(await confirm.ask({ title: IepEvidenceText.DISCARD_ENTRY_TITLE, message: IepEvidenceText.DISCARD_ENTRY_MESSAGE, confirmLabel: IepEvidenceText.DISCARD_ENTRY_CONFIRM }))) return;
+    this.forms = { ...this.forms, [goalId]: blank };
   }
 
   setField(goalId: string, field: EntryField, value: string) {

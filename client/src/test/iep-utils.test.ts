@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ClassText, IepFormText, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
+import { ClassText, IepFormText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
 import { IepOutstanding } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { IEP_COLUMNS, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, outstandingItems, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
-import { iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
+import { IEP_COLUMNS, activeTabHref, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, iepStudentTabs, outstandingItems, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_STUDENT_ID, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
 const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_text: "Goal", strategy_support: "Strategy", success_criteria: "Criteria", ...overrides });
 
@@ -79,5 +79,23 @@ describe("the goal form", () => {
       effective_to: "2027-06-30",
       owner_person_ids: [TEACHER.person_id],
     });
+  });
+});
+
+describe("the tabs of a student", () => {
+  it("has the plan alone until the IEP is ready, and then weekly evidence and reports too", () => {
+    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.PLAN]);
+    expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => tab.label)).toEqual([IepTabLabel.PLAN, IepTabLabel.EVIDENCE, IepTabLabel.REPORTS]);
+  });
+
+  it("lights the tab whose address holds the page, the longest one when several do", () => {
+    const tabs = iepStudentTabs(IEP_STUDENT_ID, true);
+    const base = `/iep/students/${IEP_STUDENT_ID}`;
+
+    expect(activeTabHref(base, tabs)).toBe(base);
+    expect(activeTabHref(`${base}/evidence`, tabs)).toBe(`${base}/evidence`);
+    expect(activeTabHref(`${base}/reports/abc`, tabs)).toBe(`${base}/reports`);
+    expect(activeTabHref("/iep", tabs)).toBeUndefined();
+    expect(activeTabHref(`${base}/reportsx`, tabs)).toBe(base);
   });
 });

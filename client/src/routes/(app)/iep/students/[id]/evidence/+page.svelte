@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
   import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText } from "#lib/constants/copy.ts";
   import { IepEvidenceState } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepStudentRoute, Route } from "#lib/constants/routes.ts";
+  import { Route } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE } from "#lib/utils/iep-evidence.ts";
@@ -25,7 +25,11 @@
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
   });
 
+  // Submitting a week can achieve a goal, so the plan tab reads the plan again when it is opened.
+  const student = useIepStudent();
+
   onMount(() => {
+    student.markStale();
     if (allowed) state.load();
   });
 
@@ -36,14 +40,9 @@
   const locked = $derived(evidence?.state === IepEvidenceState.SUBMITTED);
 </script>
 
-{#snippet back()}
-  <IconLink href={iepStudentRoute(studentId)} label={IepEvidenceText.BACK} icon={ArrowLeft} />
-{/snippet}
-
 {#if allowed}
   <section class="page">
     {#if state.status === LoadStatus.OK && evidence}
-      <PageHeader title={evidence.student.full_name} action={back} />
       <div class="bar">
         <div class="week">
           <Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={state.options} value={state.week} onchange={(week) => state.selectWeek(week)} />
@@ -87,7 +86,6 @@
       {/if}
       <IepEvidenceReopenDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
-      <PageHeader title={IepEvidenceText.TITLE} action={back} />
       <EmptyState title={IepEvidenceText.FAILED_TITLE} />
     {:else if state.status === LoadStatus.UNAVAILABLE}
       <ErrorState title={IepEvidenceText.FAILED_TITLE} onretry={() => state.load()} />

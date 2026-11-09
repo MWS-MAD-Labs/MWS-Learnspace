@@ -17,10 +17,12 @@
       <li>
         <h3>{IepText.VERSION} {version.version}</h3>
         <p class="muted">{version.created_by}, {shortDateLabel(version.created_at.slice(0, 10))}</p>
-        <p>{version.goal_text}</p>
-        <p class="muted">{version.strategy_support}</p>
-        <p class="muted">{version.success_criteria}</p>
-        <p class="muted">{IepText.FROM} {shortDateLabel(version.effective_from)} {version.effective_to ? `${IepText.UNTIL} ${shortDateLabel(version.effective_to)}` : IepText.OPEN_ENDED}</p>
+        <p class="goal-text">{version.goal_text}</p>
+        <dl>
+          <div><dt>{IepText.STRATEGY}</dt><dd>{version.strategy_support}</dd></div>
+          <div><dt>{IepText.CRITERIA}</dt><dd>{version.success_criteria}</dd></div>
+          <div><dt>{IepText.EFFECTIVE}</dt><dd>{IepText.FROM} {shortDateLabel(version.effective_from)} {version.effective_to ? `${IepText.UNTIL} ${shortDateLabel(version.effective_to)}` : IepText.OPEN_ENDED}</dd></div>
+        </dl>
       </li>
     {/each}
   </ol>
@@ -53,6 +55,16 @@
   p {
     margin: var(--space-1) 0 0;
     white-space: pre-line;
+  }
+
+  .goal-text {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  dl {
+    @include iep-detail-list;
+    margin-top: var(--space-3);
   }
 
   .muted {

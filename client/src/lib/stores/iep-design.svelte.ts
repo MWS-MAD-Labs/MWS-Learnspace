@@ -6,6 +6,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { IepDesign, IepGoal } from "#lib/validation/iep.ts";
+import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
 // State of /iep/students/[id]: the plan with its goals, the goal form (new goal or new version), the reopen dialog
@@ -24,6 +25,8 @@ export class IepDesignState {
   reasonTouched = $state(false);
   confirmed = $state(false);
   history = $state<IepGoal | null>(null);
+  // The plan can change on another tab, such as a goal achieved by submitting a week; the Plan tab then reads it again.
+  #stale = false;
 
   readonly errors = $derived(this.form ? goalFormErrors(this.form) : {});
   readonly visibleErrors = $derived(this.touched ? this.errors : {});
@@ -48,6 +51,19 @@ export class IepDesignState {
     }
     this.design = result.data;
     this.status = LoadStatus.OK;
+    this.#stale = false;
+  }
+
+  markStale() {
+    this.#stale = true;
+  }
+
+  // Reads the plan again without the loader, when another tab may have changed it.
+  async refreshIfStale() {
+    if (!this.#stale || this.status !== LoadStatus.OK) return;
+    this.#stale = false;
+    const result = await fetchIepDesign(this.studentId);
+    if (result.status === LoadStatus.OK) this.design = result.data;
   }
 
   // What came back from a change: the new plan, a message to show where the person is, or a plan to reload.
@@ -174,6 +190,8 @@ export class IepDesignState {
   async setReadiness(readiness: IepReadiness) {
     const design = this.design;
     if (!design || this.saving) return;
+    // Taking the IEP back to a draft pauses what depends on it, so it is asked first.
+    if (readiness === IepReadiness.DRAFT && !(await confirm.ask({ title: IepText.DRAFT_TITLE, message: IepText.DRAFT_MESSAGE, confirmLabel: IepText.DRAFT_TITLE }))) return;
     this.saving = true;
     const result = await setIepReadiness(this.studentId, { expected_version: design.version, readiness });
     this.saving = false;

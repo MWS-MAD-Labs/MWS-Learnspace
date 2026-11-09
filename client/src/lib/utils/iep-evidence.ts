@@ -1,4 +1,4 @@
-import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText } from "#lib/constants/copy.ts";
+import { IepEvidenceFormText, IepEvidenceStateLabel } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
@@ -18,6 +18,12 @@ export const EVIDENCE_STATE_TONE: Record<IepEvidenceState, BadgeTone> = {
   [IepEvidenceState.SUBMITTED]: BadgeTone.SUCCESS,
 };
 
+// The two ways a goal can leave the week. The form keeps a boolean, the choice shows it as two options.
+export enum GoalAfterWeek {
+  ACTIVE = "ACTIVE",
+  ACHIEVED = "ACHIEVED",
+}
+
 export const SCORES = Array.from({ length: LIMITS.IEP_SCORE_MAX - LIMITS.IEP_SCORE_MIN + 1 }, (_, index) => String(LIMITS.IEP_SCORE_MIN + index));
 
 // ---- Weeks
@@ -36,7 +42,7 @@ export function weekOptions(today: string, recent: number, withEvidence: readonl
   return [...weeks]
     .sort()
     .reverse()
-    .map((week) => ({ value: week, label: week === thisWeek ? `${weekLabel(week)} (${IepEvidenceText.THIS_WEEK})` : weekLabel(week) }));
+    .map((week) => ({ value: week, label: weekLabel(week) }));
 }
 
 // ---- Entry form of one goal

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { IepEvidenceFormText, IepEvidenceText, IepReportText } from "#lib/constants/copy.ts";
-  import { shortDateLabel } from "#lib/utils/school-date.ts";
+  import { weekLabel } from "#lib/utils/iep-evidence.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 
   let { snapshot }: { snapshot: IepReportSnapshot } = $props();
@@ -33,8 +33,9 @@
     <p class="muted">{IepReportText.NO_ENTRIES}</p>
   {/if}
   {#each snapshot.entries as entry (entry.entry_id)}
-    <article class="card" aria-labelledby="report-entry-{entry.entry_id}">
-      <h3 id="report-entry-{entry.entry_id}">{shortDateLabel(entry.week_starting)}: {goalText.get(entry.goal_id)}</h3>
+    <article class="card" aria-labelledby="report-entry-period-{entry.entry_id} report-entry-{entry.entry_id}">
+      <p class="period" id="report-entry-period-{entry.entry_id}">{weekLabel(entry.week_starting)}</p>
+      <h3 id="report-entry-{entry.entry_id}">{goalText.get(entry.goal_id)}</h3>
       <p class="score">
         <span class="muted">{IepEvidenceText.SCORE}:</span> <strong>{entry.score}</strong>
         {#if entry.achievement_confirmed}<span class="achieved">{IepEvidenceText.ACHIEVED}</span>{/if}
@@ -77,6 +78,13 @@
     overflow-wrap: anywhere;
   }
 
+  .period {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
   .muted {
     margin: 0;
     color: var(--color-text-muted);
@@ -97,30 +105,6 @@
   }
 
   dl {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-  }
-
-  dl div {
-    display: grid;
-    grid-template-columns: 11rem minmax(0, 1fr);
-    gap: var(--space-3);
-
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-    }
-  }
-
-  dt {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-    white-space: pre-line;
+    @include iep-detail-list;
   }
 </style>

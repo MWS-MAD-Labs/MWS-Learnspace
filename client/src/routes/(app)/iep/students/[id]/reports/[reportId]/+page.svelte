@@ -6,7 +6,7 @@
   import IepReportRevisionDialog from "#lib/components/iep/IepReportRevisionDialog.svelte";
   import IepReportSnapshot from "#lib/components/iep/IepReportSnapshot.svelte";
   import IepReportTrail from "#lib/components/iep/IepReportTrail.svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -16,7 +16,8 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, periodLabel } from "#lib/utils/iep-report.ts";
 
-  const state = new IepReportState(page.params.id ?? "");
+  const studentId = page.params.id ?? "";
+  const state = new IepReportState(page.params.reportId ?? "");
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const report = $derived(state.report);
 
@@ -30,15 +31,15 @@
 </script>
 
 {#snippet back()}
-  <IconLink href={report ? iepStudentReportsRoute(report.student.id) : Route.IEP_REPORTS} label={IepReportText.BACK_TO_REPORTS} icon={ArrowLeft} />
+  <IconLink href={iepStudentReportsRoute(studentId)} label={IepReportText.BACK_TO_REPORTS} icon={ArrowLeft} />
 {/snippet}
 
 {#if allowed}
   <section class="page">
     {#if state.status === LoadStatus.OK && report}
-      <PageHeader title={report.student.full_name} action={back} />
       <div class="bar">
         <span class="state">
+          {@render back()}
           {REPORT_TYPE_LABEL[report.report_type]}: {periodLabel(report.period_start, report.period_end)}
           <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
           <span class="muted">{IepReportText.VERSION} {report.current.version_number}, {IepReportText.GENERATED_BY} {report.current.generated_by}</span>
@@ -63,7 +64,7 @@
       <IepReportTrail reviews={report.reviews} />
       <IepReportRevisionDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
-      <PageHeader title={IepReportText.TITLE} action={back} />
+      {@render back()}
       <EmptyState title={IepReportText.FAILED_TITLE} />
     {:else if state.status === LoadStatus.UNAVAILABLE}
       <ErrorState title={IepReportText.FAILED_TITLE} onretry={() => state.load()} />

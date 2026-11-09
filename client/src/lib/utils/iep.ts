@@ -5,10 +5,12 @@ import {
   IepOutstandingHint,
   IepOutstandingLabel,
   IepPlanStatusLabel,
+  IepTabLabel,
   ClassText,
 } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
@@ -141,3 +143,27 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   effective_to: form.effective_to === "" ? null : form.effective_to,
   owner_person_ids: form.owner_person_ids,
 });
+
+// ---- Tabs of one student
+
+export type IepStudentTab = { label: IepTabLabel; href: string };
+
+// Plan is always there. Weekly evidence and reports are for a ready IEP; a single tab is not shown (the layout checks).
+export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
+  return [
+    { label: IepTabLabel.PLAN, href: iepStudentRoute(studentId) },
+    ...(ready
+      ? [
+          { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },
+          { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId) },
+        ]
+      : []),
+  ];
+}
+
+// The tab that holds a page: the longest tab address the path starts with, so a report keeps Reports lit.
+export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[]): string | undefined {
+  return tabs
+    .filter((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}

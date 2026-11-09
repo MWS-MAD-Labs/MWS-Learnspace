@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import IepReportGenerateDialog from "#lib/components/iep/IepReportGenerateDialog.svelte";
   import IepReportTable from "#lib/components/iep/IepReportTable.svelte";
-  import { Button, ErrorState, IconLink, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
+  import { Button, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepReportRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+  import { iepReportRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepReportsState } from "#lib/stores/iep-reports.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { STUDENT_REPORT_COLUMNS, canWriteReports } from "#lib/utils/iep-report.ts";
@@ -24,19 +24,18 @@
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
   });
 
+  const student = useIepStudent();
+
   onMount(() => {
+    student.markStale();
     if (allowed) state.load();
   });
 
   async function generate() {
     const report = await state.generate();
-    if (report) void goto(iepReportRoute(report.id));
+    if (report) void goto(iepReportRoute(studentId, report.id));
   }
 </script>
-
-{#snippet back()}
-  <IconLink href={iepStudentRoute(studentId)} label={IepReportText.BACK_TO_STUDENT} icon={ArrowLeft} />
-{/snippet}
 
 {#snippet actions()}
   {#if mayWrite}
@@ -46,7 +45,6 @@
 
 {#if allowed}
   <section class="page">
-    <PageHeader title={IepReportText.TITLE} action={back} />
     <div class="bar">{@render actions()}</div>
     {#if state.status === LoadStatus.OK && state.data && state.slice}
       <IepReportTable
