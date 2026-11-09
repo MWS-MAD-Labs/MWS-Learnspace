@@ -22,7 +22,7 @@
   };
   const tones: Record<AttendanceCorrectionStatus, BadgeTone> = {
     [AttendanceCorrectionStatus.PENDING]: BadgeTone.WARNING, [AttendanceCorrectionStatus.APPROVED]: BadgeTone.SUCCESS,
-    [AttendanceCorrectionStatus.REJECTED]: BadgeTone.PRIMARY, [AttendanceCorrectionStatus.CANCELLED]: BadgeTone.NEUTRAL,
+    [AttendanceCorrectionStatus.REJECTED]: BadgeTone.DANGER, [AttendanceCorrectionStatus.CANCELLED]: BadgeTone.NEUTRAL,
   };
   const actions = (item: AttendanceCorrection) => [
     { label: AttendanceRequestText.DETAILS, action: () => requests.openDetails(item) },

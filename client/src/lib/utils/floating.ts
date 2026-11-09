@@ -7,6 +7,8 @@ export type FloatingOptions = {
   trigger: () => HTMLElement | undefined;
   align?: FloatingAlign;
   matchWidth?: boolean;
+  // At least as wide as the trigger, wider when the content needs it.
+  minWidth?: boolean;
 };
 
 const VIEWPORT_GAP = 8;
@@ -34,6 +36,7 @@ export function floating(node: HTMLElement, options: FloatingOptions) {
     node.style.left = `${left}px`;
     node.style.top = `${top}px`;
     node.style.width = matchWidth ? `${anchor.width}px` : "";
+    node.style.minWidth = options.minWidth && !matchWidth ? `${anchor.width}px` : "";
     node.style.maxWidth = `${window.innerWidth - 2 * VIEWPORT_GAP}px`;
     node.style.maxHeight = `${available}px`;
     node.style.visibility = "visible";

@@ -8,7 +8,7 @@
   import { FedcFormText, ObservationText } from "#lib/constants/copy.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { FedcFormState } from "#lib/stores/fedc-form.svelte.ts";
-  import { STATUS_LABEL } from "#lib/utils/observation.ts";
+  import { STATUS_LABEL, STATUS_TONE } from "#lib/utils/observation.ts";
 
   const form = new FedcFormState(page.params.id ?? "");
 
@@ -24,7 +24,7 @@
         <IconLink href={Route.OBSERVATIONS} label={ObservationText.BACK} icon={ArrowLeft} />
       {/snippet}
       {#snippet action()}
-        <Badge label={STATUS_LABEL[form.detail!.status]} />
+        <Badge label={STATUS_LABEL[form.detail!.status]} tone={STATUS_TONE[form.detail!.status]} />
       {/snippet}
     </PageHeader>
     {#if form.locked}

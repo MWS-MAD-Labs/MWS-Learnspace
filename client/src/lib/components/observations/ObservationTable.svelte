@@ -3,7 +3,7 @@
   import { ObservationText } from "#lib/constants/copy.ts";
   import { observationRoute } from "#lib/constants/routes.ts";
   import type { ObservationListState } from "#lib/stores/observation-list.svelte.ts";
-  import { OBSERVATION_COLUMNS, ObservationColumn, STATUS_LABEL, isOpen, observationCell } from "#lib/utils/observation.ts";
+  import { OBSERVATION_COLUMNS, ObservationColumn, STATUS_LABEL, STATUS_TONE, isOpen, observationCell } from "#lib/utils/observation.ts";
   import type { ObservationAssignment } from "#lib/validation/observation.ts";
 
   let { list, canManage, canReadStudents }: { list: ObservationListState; canManage: boolean; canReadStudents: boolean } = $props();
@@ -24,7 +24,7 @@
       {#if column.key === ObservationColumn.STUDENT}
         <a class="link" href={observationRoute(item.id)}>{item.student.full_name}</a>
       {:else if column.key === ObservationColumn.STATUS}
-        <Badge label={STATUS_LABEL[item.status]} />
+        <Badge label={STATUS_LABEL[item.status]} tone={STATUS_TONE[item.status]} />
       {:else if column.key === ObservationColumn.ACTIONS}
         <ActionsMenu id="observation-actions-{item.id}" label={label(item)} items={actions(item)} />
       {:else}

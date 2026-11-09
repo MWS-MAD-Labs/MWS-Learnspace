@@ -5,7 +5,6 @@ import { LoadStatus } from "#lib/constants/academic.ts";
 import { ApiPath, attendanceOverviewPath } from "#lib/constants/api.ts";
 import { ButtonLabel, ObservationSummaryColumnLabel, ObservationSummaryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { Route } from "#lib/constants/routes.ts";
 import { summaryIsEmpty, summaryTiles, teacherCell, ObservationSummaryColumn } from "#lib/utils/observation-summary.ts";
 import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -141,7 +140,7 @@ describe("observation summary on the home page", () => {
       ["Budi Se", "budi@millennia21.id", "2", "1", "0", "5"],
     ]);
     expect(within(table).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual(Object.values(ObservationSummaryColumnLabel));
-    expect(within(region).getByRole("link", { name: ObservationSummaryText.OPEN })).toHaveAttribute("href", Route.OBSERVATIONS);
+    expect(within(region).queryByRole("link")).toBeNull();
   });
 
   it("says when only the busiest teachers are shown", async () => {

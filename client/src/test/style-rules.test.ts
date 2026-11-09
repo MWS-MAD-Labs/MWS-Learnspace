@@ -63,3 +63,13 @@ describe("component style rules", () => {
     });
   });
 });
+
+describe("select labels", () => {
+  it("never wrap the label, the value or an option", () => {
+    const style = styleOf(sources["/src/lib/components/ui/Select.svelte"] ?? "");
+    for (const selector of [".label", ".value", ".option"]) {
+      const block = style.slice(style.indexOf(`${selector} {`));
+      expect(block.slice(0, block.indexOf("}"))).toContain("white-space: nowrap");
+    }
+  });
+});

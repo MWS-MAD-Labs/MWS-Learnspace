@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Button, CheckboxGroup, Dialog, Textarea, TextInput } from "#lib/components/ui/index.ts";
-  import { ButtonLabel, IepFormText } from "#lib/constants/copy.ts";
+  import { Button, Dialog, MultiSelect, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { ButtonLabel, IepFormText, IepText } from "#lib/constants/copy.ts";
   import { ButtonType, ButtonVariant, InputType } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
 
@@ -45,9 +45,12 @@
         <TextInput id="iep-goal-to" label={IepFormText.TO_LABEL} type={InputType.DATE} value={form.effective_to} error={errors.effective_to} oninput={(value) => state.setField("effective_to", value)} />
       </div>
       {#if supports.length > 0}
-        <CheckboxGroup
+        <MultiSelect
           id="iep-goal-owners"
-          legend={IepFormText.OWNERS_LEGEND}
+          label={IepFormText.OWNERS_LEGEND}
+          placeholder={IepFormText.OWNERS_PLACEHOLDER}
+          manyLabel={IepText.OWNERS_MANY}
+          max={state.maxOwners}
           options={supports.map((person) => ({ value: person.person_id, label: person.name }))}
           values={form.owner_person_ids}
           onchange={(values) => state.setOwners(values)}

@@ -378,6 +378,11 @@ export enum TeacherRoleText {
   SUBJECT_TEACHER = "Subject Teacher",
 }
 
+export enum MultiSelectText {
+  PLACEHOLDER = "Select Options",
+  MANY = "Selected",
+}
+
 export enum SelectText {
   PLACEHOLDER = "Select an option",
 }
@@ -835,7 +840,6 @@ export enum ClockText {
 
 export enum ObservationSummaryText {
   TITLE = "Observation Summary",
-  OPEN = "Open Observations",
   LOADING = "Loading observation summary...",
   FAILED_TITLE = "Could not load the observation summary",
   EMPTY = "No observations yet.",
@@ -933,7 +937,7 @@ export enum IepText {
   CAPTION = "Students and their IEP",
   EMPTY = "No students with an IEP to show.",
   FAILED_TITLE = "Could not load the IEP",
-  STATUS_LABEL = "Plan status",
+  STATUS_LABEL = "Status",
   ALL_STATUSES = "All Statuses",
   BACK = "Back to IEP",
   NO_PLAN = "This student has no IEP yet.",
@@ -991,6 +995,7 @@ export enum IepFormText {
   FROM_LABEL = "Effective from",
   TO_LABEL = "Effective until",
   OWNERS_LEGEND = "Responsible teachers",
+  OWNERS_PLACEHOLDER = "Select Teachers",
   NO_SUPPORTS = "This student has no support teacher to choose from.",
   SAVE = "Save Goal",
   SAVE_VERSION = "Save Version",

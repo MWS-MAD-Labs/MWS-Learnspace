@@ -20,7 +20,7 @@
         <strong>{item.student.full_name}</strong>
         <span>{item.student.nis ?? ClassText.EMPTY_VALUE}</span>
       </div>
-      <Badge label={AUDIT_KIND_LABEL[item.kind]} />
+      <Badge label={AUDIT_KIND_LABEL[item.kind]} dot={false} />
     </header>
     <dl>
       <div><dt>{AuditText.CLASS_FIELD}</dt><dd>{item.class.name}</dd></div>

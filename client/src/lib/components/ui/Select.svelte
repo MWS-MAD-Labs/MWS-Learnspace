@@ -68,7 +68,7 @@
   </button>
 
   {#if select.open}
-    <ul use:floating={{ trigger: () => trigger, matchWidth: true }} class="listbox" id="{id}-listbox" role="listbox" aria-labelledby="{id}-label">
+    <ul use:floating={{ trigger: () => trigger, minWidth: true }} class="listbox" id="{id}-listbox" role="listbox" aria-labelledby="{id}-label">
       {#each options as option, index (option.value)}
         <li
           role="option"
@@ -104,6 +104,7 @@
     font-size: var(--text-sm);
     font-weight: 500;
     line-height: 1;
+    white-space: nowrap;
 
     &.hidden {
       @include visually-hidden;
@@ -115,6 +116,8 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+    min-width: 11rem;
+    max-width: 100%;
     min-height: var(--control-height);
     padding: 0 var(--space-3);
     border: 1px solid var(--color-border);
@@ -173,6 +176,7 @@
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
     font-size: var(--text-sm);
+    white-space: nowrap;
     cursor: pointer;
 
     &.active {

@@ -1,42 +1,55 @@
 <script lang="ts">
   import { BadgeTone } from "#lib/constants/ui.ts";
 
-  let { label, tone = BadgeTone.NEUTRAL }: { label: string; tone?: BadgeTone } = $props();
+  // A status is a colored dot and its name. A plain label (a duty, a kind) passes dot={false}.
+  let { label, tone = BadgeTone.NEUTRAL, dot = true }: { label: string; tone?: BadgeTone; dot?: boolean } = $props();
 </script>
 
-<span class="badge {tone}">{label}</span>
+<span class="badge {tone}" class:plain={!dot}>{label}</span>
 
 <style lang="scss">
   .badge {
+    --badge-dot: var(--color-text-muted);
     display: inline-flex;
     align-items: center;
+    gap: var(--space-2);
     min-height: 1.25rem;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    background: var(--color-accent);
     color: var(--color-text);
-    font-size: var(--text-xs);
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: 500;
     white-space: nowrap;
+
+    &::before {
+      content: "";
+      flex: none;
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: var(--badge-dot);
+    }
+
+    &.plain::before {
+      display: none;
+    }
   }
 
   .primary {
-    background: var(--color-primary-soft);
-    color: var(--color-primary);
+    --badge-dot: var(--color-primary);
   }
 
   .info {
-    background: var(--color-info-soft);
-    color: var(--color-info);
+    --badge-dot: var(--color-info);
   }
 
   .success {
-    background: var(--color-success-soft);
-    color: var(--color-success);
+    --badge-dot: var(--color-success);
   }
 
   .warning {
-    background: var(--color-warning-soft);
-    color: var(--color-warning);
+    --badge-dot: var(--color-warning);
+  }
+
+  .danger {
+    --badge-dot: var(--color-danger);
   }
 </style>

@@ -2,7 +2,7 @@
   import { ActionsMenu, Badge, EmptyState, Table } from "#lib/components/ui/index.ts";
   import { InstrumentText } from "#lib/constants/copy.ts";
   import type { InstrumentsState } from "#lib/stores/instruments.svelte.ts";
-  import { INSTRUMENT_COLUMNS, InstrumentColumn, instrumentCell } from "#lib/utils/observation.ts";
+  import { INSTRUMENT_COLUMNS, InstrumentColumn, instrumentCell, instrumentTone } from "#lib/utils/observation.ts";
 
   let { instruments }: { instruments: InstrumentsState } = $props();
 </script>
@@ -13,7 +13,7 @@
   <Table columns={INSTRUMENT_COLUMNS} rows={instruments.items} rowKey={(item) => item.id} caption={InstrumentText.CAPTION}>
     {#snippet cell(item, column)}
       {#if column.key === InstrumentColumn.STATUS}
-        <Badge label={instrumentCell(item, column.key)} />
+        <Badge label={instrumentCell(item, column.key)} tone={instrumentTone(item.published)} />
       {:else if column.key === InstrumentColumn.ACTIONS}
         <ActionsMenu
           id="instrument-actions-{item.id}"

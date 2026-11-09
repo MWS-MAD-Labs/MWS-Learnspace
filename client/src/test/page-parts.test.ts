@@ -7,7 +7,7 @@ import EmptyState from "#lib/components/ui/EmptyState.svelte";
 import ErrorState from "#lib/components/ui/ErrorState.svelte";
 import InlineLoader from "#lib/components/ui/InlineLoader.svelte";
 import PageHeader from "#lib/components/ui/PageHeader.svelte";
-import { EmptyStateVariant } from "#lib/constants/ui.ts";
+import { BadgeTone, EmptyStateVariant } from "#lib/constants/ui.ts";
 
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
@@ -90,6 +90,15 @@ describe("Badge", () => {
   it("shows its label", () => {
     render(Badge, { label: "Homeroom" });
     expect(screen.getByText("Homeroom")).toBeInTheDocument();
+  });
+
+  it("shows a status as a colored dot, and a plain label without one", () => {
+    const { rerender } = render(Badge, { label: "Active", tone: BadgeTone.SUCCESS });
+    expect(screen.getByText("Active")).toHaveClass("success");
+    expect(screen.getByText("Active")).not.toHaveClass("plain");
+
+    rerender({ label: "Active", tone: BadgeTone.SUCCESS, dot: false });
+    expect(screen.getByText("Active")).toHaveClass("plain");
   });
 });
 

@@ -4,7 +4,6 @@
   import { EmptyState, ErrorState, InlineLoader, KpiTiles, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ObservationChartText, ObservationSummaryText } from "#lib/constants/copy.ts";
-  import { Route } from "#lib/constants/routes.ts";
   import type { ObservationSummaryState } from "#lib/stores/observation-summary.svelte.ts";
   import { STATUS_LEGEND, WORKLOAD_LEGEND, statusRow, weekPoints, workloadRows } from "#lib/utils/observation-chart.ts";
   import { OBSERVATION_SUMMARY_COLUMNS, teacherCell } from "#lib/utils/observation-summary.ts";
@@ -15,7 +14,6 @@
 <section class="summary" aria-labelledby="observation-summary-title">
   <div class="head">
     <h2 id="observation-summary-title">{ObservationSummaryText.TITLE}</h2>
-    <a href={Route.OBSERVATIONS}>{ObservationSummaryText.OPEN}</a>
   </div>
 
   {#if summary.data}

@@ -212,8 +212,9 @@ describe("/iep/students/[id]", () => {
       const { dialog } = await openForm();
 
       expect(within(dialog).getByLabelText(IepFormText.FROM_LABEL)).toHaveValue("2026-11-05");
-      expect(within(dialog).getByRole("checkbox", { name: TEACHER.name })).toBeInTheDocument();
-      expect(within(dialog).getByRole("checkbox", { name: OTHER_TEACHER.name })).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepFormText.OWNERS_LEGEND) }));
+      expect(screen.getByRole("option", { name: TEACHER.name })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: OTHER_TEACHER.name })).toBeInTheDocument();
       expect(within(dialog).getByRole("button", { name: IepFormText.SAVE })).toBeDisabled();
     });
 
@@ -225,7 +226,9 @@ describe("/iep/students/[id]", () => {
       await type(dialog, IepFormText.GOAL_LABEL, " Greets a classmate by name ");
       await type(dialog, IepFormText.STRATEGY_LABEL, "Picture cards");
       await type(dialog, IepFormText.CRITERIA_LABEL, "Three a day");
-      await userEvent.click(within(dialog).getByRole("checkbox", { name: TEACHER.name }));
+      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepFormText.OWNERS_LEGEND) }));
+      await userEvent.click(screen.getByRole("option", { name: TEACHER.name }));
+      await userEvent.keyboard("{Escape}");
       await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE }));
 
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.GOAL_ADDED));
@@ -274,7 +277,7 @@ describe("/iep/students/[id]", () => {
       await userEvent.click(screen.getByRole("button", { name: IepText.NEW_VERSION }));
       const dialog = screen.getByRole("dialog", { name: IepFormText.VERSION_TITLE });
       expect(within(dialog).getByLabelText(IepFormText.GOAL_LABEL)).toHaveValue("Greets a classmate by name");
-      expect(within(dialog).getByRole("checkbox", { name: TEACHER.name })).toBeChecked();
+      expect(within(dialog).getByRole("button", { name: new RegExp(IepFormText.OWNERS_LEGEND) })).toHaveTextContent(TEACHER.name);
       await type(dialog, IepFormText.GOAL_LABEL, "Greets two classmates");
       await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE_VERSION }));
 

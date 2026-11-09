@@ -14,11 +14,11 @@
   import { IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
-  import { BadgeTone, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
-  import { PLAN_STATUS_LABEL } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE } from "#lib/utils/iep.ts";
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const state = new IepDesignState(page.params.id ?? "", schoolToday);
@@ -33,7 +33,6 @@
 
   const design = $derived(state.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
-  const tone = $derived(status === IepPlanStatus.READY ? BadgeTone.SUCCESS : status === IepPlanStatus.DRAFT ? BadgeTone.WARNING : BadgeTone.NEUTRAL);
 </script>
 
 {#snippet back()}
@@ -47,7 +46,7 @@
       <div class="bar">
         <span class="state">
           {#if design.student.class}<span>{design.student.class.name}</span>{/if}
-          {IepText.PLAN_LABEL} <Badge label={PLAN_STATUS_LABEL[status]} {tone} />
+          {IepText.PLAN_LABEL} <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         </span>
         <div class="actions">
           {#if design.can_manage && status === IepPlanStatus.DRAFT}

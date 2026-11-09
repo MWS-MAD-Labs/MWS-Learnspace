@@ -10,7 +10,7 @@
   {#if duties.length > 0}
     <span class="duties">
       {#each duties as duty (duty)}
-        <Badge label={duty} />
+        <Badge label={duty} dot={false} />
       {/each}
     </span>
   {/if}

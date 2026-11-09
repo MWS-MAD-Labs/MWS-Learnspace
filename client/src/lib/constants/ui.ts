@@ -63,6 +63,7 @@ export enum BadgeTone {
   INFO = "info",
   SUCCESS = "success",
   WARNING = "warning",
+  DANGER = "danger",
 }
 
 export type TableColumn = {

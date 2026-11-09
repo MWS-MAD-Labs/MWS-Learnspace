@@ -2,14 +2,10 @@
   import { Badge, EmptyState, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
   import { ClassText, IepText } from "#lib/constants/copy.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
-  import { BadgeTone } from "#lib/constants/ui.ts";
-  import { IepPlanStatus } from "#lib/constants/iep.ts";
   import type { IepListState } from "#lib/stores/iep-list.svelte.ts";
-  import { IEP_COLUMNS, IepColumn, PLAN_STATUS_LABEL, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
+  import { IEP_COLUMNS, IepColumn, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
 
   let { list }: { list: IepListState } = $props();
-
-  const tone = (status: IepPlanStatus) => (status === IepPlanStatus.READY ? BadgeTone.SUCCESS : status === IepPlanStatus.DRAFT ? BadgeTone.WARNING : BadgeTone.NEUTRAL);
 </script>
 
 {#if list.slice && list.slice.total === 0}
@@ -20,7 +16,7 @@
       {#if column.key === IepColumn.STUDENT}
         <a class="link" href={iepStudentRoute(item.student.id)}>{item.student.full_name}</a>
       {:else if column.key === IepColumn.STATUS}
-        <Badge label={PLAN_STATUS_LABEL[item.plan_status]} tone={tone(item.plan_status)} />
+        <Badge label={PLAN_STATUS_LABEL[item.plan_status]} tone={PLAN_STATUS_TONE[item.plan_status]} />
       {:else if column.key === IepColumn.NEEDS}
         {#if item.need_types.length === 1}
           {SPECIAL_NEED_LABEL[item.need_types[0]!]}

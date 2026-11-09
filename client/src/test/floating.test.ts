@@ -35,6 +35,20 @@ describe("floating", () => {
     action.destroy();
   });
 
+  it("opens at least as wide as the trigger, and wider when its content needs it", () => {
+    const trigger = document.createElement("button");
+    const popup = document.createElement("div");
+    document.body.appendChild(trigger);
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(rect({ top: 100, bottom: 136, left: 20, right: 220, width: 200, height: 36 }));
+    vi.spyOn(popup, "getBoundingClientRect").mockReturnValue(rect({ width: 320, height: 100 }));
+
+    const action = floating(popup, { trigger: () => trigger, minWidth: true });
+
+    expect(popup.style.minWidth).toBe("200px");
+    expect(popup.style.width).toBe("");
+    action.destroy();
+  });
+
   it("keeps a popup inside an open dialog top layer", () => {
     const dialog = document.createElement("dialog");
     dialog.setAttribute("open", "");

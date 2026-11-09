@@ -10,7 +10,7 @@ import {
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import type { TableColumn } from "#lib/constants/ui.ts";
+import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
 import { formatSchoolDateTime } from "./school-date.ts";
 
@@ -37,6 +37,17 @@ export const IEP_COLUMNS: readonly TableColumn[] = [
   { key: IepColumn.OPEN_ITEMS, label: IepColumnLabel.OPEN_ITEMS },
   { key: IepColumn.UPDATED, label: IepColumnLabel.UPDATED },
 ];
+
+export const PLAN_STATUS_TONE: Record<IepPlanStatus, BadgeTone> = {
+  [IepPlanStatus.READY]: BadgeTone.SUCCESS,
+  [IepPlanStatus.DRAFT]: BadgeTone.WARNING,
+  [IepPlanStatus.NOT_STARTED]: BadgeTone.NEUTRAL,
+};
+
+export const GOAL_STATUS_TONE: Record<IepGoalStatus, BadgeTone> = {
+  [IepGoalStatus.ACTIVE]: BadgeTone.INFO,
+  [IepGoalStatus.ACHIEVED]: BadgeTone.SUCCESS,
+};
 
 export const PLAN_STATUS_LABEL: Record<IepPlanStatus, IepPlanStatusLabel> = {
   [IepPlanStatus.NOT_STARTED]: IepPlanStatusLabel.NOT_STARTED,

@@ -32,6 +32,7 @@ export class IepDesignState {
   readonly confirmError = $derived(this.reasonTouched && !this.confirmed ? IepFormText.CONFIRM_REQUIRED : undefined);
   readonly maxText = LIMITS.IEP_TEXT_MAX;
   readonly maxReason = LIMITS.IEP_REASON_MAX;
+  readonly maxOwners = LIMITS.IEP_OWNERS_MAX;
 
   constructor(
     readonly studentId: string,

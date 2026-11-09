@@ -2,9 +2,9 @@
   import { Badge, Button } from "#lib/components/ui/index.ts";
   import { IepText } from "#lib/constants/copy.ts";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
-  import { BadgeTone, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
-  import { GOAL_STATUS_LABEL } from "#lib/utils/iep.ts";
+  import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE } from "#lib/utils/iep.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { IepGoal } from "#lib/validation/iep.ts";
 
@@ -18,7 +18,7 @@
   <header class="head">
     <h3 id="goal-{goal.id}">{current.goal_text}</h3>
     <div class="meta">
-      <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={active ? BadgeTone.INFO : BadgeTone.SUCCESS} />
+      <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
       <span class="muted">{IepText.VERSION} {current.version}</span>
     </div>
   </header>

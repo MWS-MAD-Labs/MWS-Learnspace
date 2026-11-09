@@ -8,7 +8,7 @@ import {
 } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { FedcRating, ObservationStatus, OPEN_STATUSES, type ObservationType } from "#lib/constants/observation.ts";
-import type { TableColumn } from "#lib/constants/ui.ts";
+import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import {
   fedcBodySchema,
   type AnswersBody,
@@ -18,6 +18,16 @@ import {
   type ObservationAssignment,
   type ObservationDefinition,
 } from "#lib/validation/observation.ts";
+
+// The dot of a status: waiting is yellow, under way blue, done green, and a cancelled one stays grey.
+export const STATUS_TONE: Record<ObservationStatus, BadgeTone> = {
+  [ObservationStatus.PENDING]: BadgeTone.WARNING,
+  [ObservationStatus.IN_PROGRESS]: BadgeTone.INFO,
+  [ObservationStatus.COMPLETED]: BadgeTone.SUCCESS,
+  [ObservationStatus.CANCELLED]: BadgeTone.NEUTRAL,
+};
+
+export const instrumentTone = (published: boolean) => (published ? BadgeTone.SUCCESS : BadgeTone.WARNING);
 
 export const STATUS_LABEL: Record<ObservationStatus, ObservationStatusLabel> = {
   [ObservationStatus.PENDING]: ObservationStatusLabel.PENDING,

@@ -4,7 +4,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { AttendanceText, ClassText } from "#lib/constants/copy.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonVariant } from "#lib/constants/ui.ts";
   import type { AttendanceDayState } from "#lib/stores/attendance-day.svelte.ts";
   import { HistoryKind } from "#lib/utils/attendance-history.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
@@ -23,9 +23,9 @@
         <span>{record.student.nis ?? ClassText.EMPTY_VALUE}</span>
       </div>
       <div class="badges">
-        <Badge label={record.submitted ? AttendanceText.SUBMITTED_LABEL : AttendanceText.OPEN_LABEL} />
+        <Badge label={record.submitted ? AttendanceText.SUBMITTED_LABEL : AttendanceText.OPEN_LABEL} tone={record.submitted ? BadgeTone.SUCCESS : BadgeTone.WARNING} />
         {#if record.corrected}
-          <Badge label={AttendanceText.CORRECTED} />
+          <Badge label={AttendanceText.CORRECTED} tone={BadgeTone.INFO} />
         {/if}
       </div>
     </header>
