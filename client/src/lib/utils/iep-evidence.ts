@@ -1,0 +1,159 @@
+import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText } from "#lib/constants/copy.ts";
+import { IepEvidenceState } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
+import type { Evidence, EvidenceEntry, EvidenceEntryBody, EvidenceGoal } from "#lib/validation/iep-evidence.ts";
+import { addDays, shortDateLabel, weekRange } from "./school-date.ts";
+import type { SelectOption } from "./select.ts";
+
+export const EVIDENCE_STATE_LABEL: Record<IepEvidenceState, IepEvidenceStateLabel> = {
+  [IepEvidenceState.NOT_STARTED]: IepEvidenceStateLabel.NOT_STARTED,
+  [IepEvidenceState.DRAFT]: IepEvidenceStateLabel.DRAFT,
+  [IepEvidenceState.SUBMITTED]: IepEvidenceStateLabel.SUBMITTED,
+};
+
+export const EVIDENCE_STATE_TONE: Record<IepEvidenceState, BadgeTone> = {
+  [IepEvidenceState.NOT_STARTED]: BadgeTone.NEUTRAL,
+  [IepEvidenceState.DRAFT]: BadgeTone.WARNING,
+  [IepEvidenceState.SUBMITTED]: BadgeTone.SUCCESS,
+};
+
+export const SCORES = Array.from({ length: LIMITS.IEP_SCORE_MAX - LIMITS.IEP_SCORE_MIN + 1 }, (_, index) => String(LIMITS.IEP_SCORE_MIN + index));
+
+// ---- Weeks
+
+export const mondayOf = (isoDate: string) => weekRange(isoDate).from;
+
+const WEEK_SPAN_DAYS = 6;
+
+export const weekLabel = (week: string) => `${shortDateLabel(week)} to ${shortDateLabel(addDays(week, WEEK_SPAN_DAYS))} ${week.slice(0, 4)}`;
+
+// The recent weeks, this week first, and any older week that already holds evidence.
+export function weekOptions(today: string, recent: number, withEvidence: readonly string[]): SelectOption[] {
+  const thisWeek = mondayOf(today);
+  const weeks = new Set<string>(Array.from({ length: recent }, (_, index) => addDays(thisWeek, -7 * index)));
+  for (const week of withEvidence) weeks.add(week);
+  return [...weeks]
+    .sort()
+    .reverse()
+    .map((week) => ({ value: week, label: week === thisWeek ? `${weekLabel(week)} (${IepEvidenceText.THIS_WEEK})` : weekLabel(week) }));
+}
+
+// ---- Entry form of one goal
+
+export type EntryForm = {
+  included: boolean;
+  score: string;
+  achieved: boolean;
+  strategy_support: string;
+  response_outcome: string;
+  strengths: string;
+  support_needs: string;
+  home_school_connection: string;
+  activity: string;
+  setting: string;
+  frequency: string;
+};
+
+export type EntryField = Exclude<keyof EntryForm, "included" | "achieved">;
+export type EntryErrors = Partial<Record<EntryField, string>>;
+
+export const FIELD_LIMIT: Record<EntryField, number> = {
+  score: 1,
+  strategy_support: LIMITS.IEP_EVIDENCE_TEXT_MAX,
+  response_outcome: LIMITS.IEP_EVIDENCE_OUTCOME_MAX,
+  strengths: LIMITS.IEP_EVIDENCE_TEXT_MAX,
+  support_needs: LIMITS.IEP_EVIDENCE_TEXT_MAX,
+  home_school_connection: LIMITS.IEP_EVIDENCE_TEXT_MAX,
+  activity: LIMITS.IEP_EVIDENCE_CONTEXT_MAX,
+  setting: LIMITS.IEP_EVIDENCE_CONTEXT_MAX,
+  frequency: LIMITS.IEP_EVIDENCE_CONTEXT_MAX,
+};
+
+export const emptyEntryForm = (goal: EvidenceGoal): EntryForm => ({
+  included: false,
+  score: "",
+  achieved: false,
+  // The goal's own strategy is the place to start from.
+  strategy_support: goal.strategy_support,
+  response_outcome: "",
+  strengths: "",
+  support_needs: "",
+  home_school_connection: "",
+  activity: "",
+  setting: "",
+  frequency: "",
+});
+
+export const entryFormOf = (entry: EvidenceEntry): EntryForm => ({
+  included: true,
+  score: String(entry.score),
+  achieved: entry.achievement_confirmed,
+  strategy_support: entry.strategy_support,
+  response_outcome: entry.response_outcome,
+  strengths: entry.strengths,
+  support_needs: entry.support_needs,
+  home_school_connection: entry.home_school_connection,
+  activity: entry.activity ?? "",
+  setting: entry.setting ?? "",
+  frequency: entry.frequency ?? "",
+});
+
+export type EntryForms = Record<string, EntryForm>;
+
+// Goals the caller may write in this week, each with the entry already saved or a blank form. A locked week has none.
+export function entryFormsOf(evidence: Evidence): EntryForms {
+  if (!evidence.can_write) return {};
+  const saved = new Map(evidence.entries.map((entry) => [entry.goal_id, entry]));
+  return Object.fromEntries(
+    evidence.goals
+      .filter((goal) => goal.can_write && goal.in_effect)
+      .map((goal) => {
+        const entry = saved.get(goal.id);
+        return [goal.id, entry ? entryFormOf(entry) : emptyEntryForm(goal)];
+      }),
+  );
+}
+
+export const canAchieve = (score: string) => score !== "" && Number(score) >= LIMITS.IEP_ACHIEVED_SCORE_MIN;
+
+const blankOrTooLong = (value: string, max: number) => value.trim() === "" || value.length > max;
+
+export function entryErrors(form: EntryForm): EntryErrors {
+  const errors: EntryErrors = {};
+  if (!SCORES.includes(form.score)) errors.score = IepEvidenceFormText.SCORE_REQUIRED;
+  if (blankOrTooLong(form.strategy_support, FIELD_LIMIT.strategy_support)) errors.strategy_support = IepEvidenceFormText.STRATEGY_REQUIRED;
+  if (blankOrTooLong(form.response_outcome, FIELD_LIMIT.response_outcome)) errors.response_outcome = IepEvidenceFormText.RESPONSE_REQUIRED;
+  if (blankOrTooLong(form.strengths, FIELD_LIMIT.strengths)) errors.strengths = IepEvidenceFormText.STRENGTHS_REQUIRED;
+  if (blankOrTooLong(form.support_needs, FIELD_LIMIT.support_needs)) errors.support_needs = IepEvidenceFormText.SUPPORT_NEEDS_REQUIRED;
+  if (blankOrTooLong(form.home_school_connection, FIELD_LIMIT.home_school_connection)) errors.home_school_connection = IepEvidenceFormText.HOME_SCHOOL_REQUIRED;
+  return errors;
+}
+
+export const includedGoalIds = (forms: EntryForms) => Object.keys(forms).filter((goalId) => forms[goalId]!.included);
+
+export const formsHaveErrors = (forms: EntryForms) => includedGoalIds(forms).some((goalId) => Object.keys(entryErrors(forms[goalId]!)).length > 0);
+
+const optional = (value: string) => (value.trim() === "" ? null : value.trim());
+
+export function toEntryBodies(forms: EntryForms, goals: readonly EvidenceGoal[]): EvidenceEntryBody[] {
+  return goals
+    .filter((goal) => forms[goal.id]?.included)
+    .map((goal) => {
+      const form = forms[goal.id]!;
+      return {
+        goal_id: goal.id,
+        expected_goal_lifecycle_version: goal.lifecycle_version,
+        score: Number(form.score),
+        achievement_confirmed: form.achieved && canAchieve(form.score),
+        strategy_support: form.strategy_support.trim(),
+        response_outcome: form.response_outcome.trim(),
+        strengths: form.strengths.trim(),
+        support_needs: form.support_needs.trim(),
+        home_school_connection: form.home_school_connection.trim(),
+        activity: optional(form.activity),
+        setting: optional(form.setting),
+        frequency: optional(form.frequency),
+      };
+    });
+}

@@ -1,0 +1,217 @@
+import { fetchEvidence, fetchEvidenceWeeks, reopenEvidence, saveEvidence, submitEvidence } from "#lib/api/iep-evidence-api.ts";
+import type { ChangeResult } from "#lib/api/change-result.ts";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { IepEvidenceFormText, IepEvidenceText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepEvidenceState } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import {
+  FIELD_LIMIT,
+  canAchieve,
+  entryFormsOf,
+  formsHaveErrors,
+  includedGoalIds,
+  mondayOf,
+  toEntryBodies,
+  weekOptions,
+  type EntryField,
+  type EntryForms,
+} from "#lib/utils/iep-evidence.ts";
+import type { Evidence } from "#lib/validation/iep-evidence.ts";
+import { confirm } from "./confirm.svelte.ts";
+import { toast } from "./toast.svelte.ts";
+
+const RECENT_WEEKS = 12;
+
+// State of /iep/students/[id]/evidence: one week of a student, the form of each goal the caller may write,
+// and the submit and reopen steps.
+export class IepEvidenceWeekState {
+  status = $state<LoadStatus>(LoadStatus.LOADING);
+  evidence = $state<Evidence | null>(null);
+  week = $state("");
+  weeksWithEvidence = $state<string[]>([]);
+  forms = $state<EntryForms>({});
+  // The forms as they were loaded, to tell whether there is something unsaved.
+  #baseline = "";
+  touched = $state(false);
+  saving = $state(false);
+  refusal = $state<string | null>(null);
+  reopening = $state(false);
+  reason = $state("");
+  reasonTouched = $state(false);
+  confirmed = $state(false);
+
+  readonly dirty = $derived(JSON.stringify(this.forms) !== this.#baseline);
+  readonly open = $derived(this.evidence?.can_write === true);
+  readonly writableCount = $derived(includedGoalIds(this.forms).length);
+  readonly hasErrors = $derived(formsHaveErrors(this.forms));
+  readonly canSave = $derived(this.open && !this.hasErrors && !this.saving && (this.dirty || this.writableCount > 0));
+  readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && !this.saving);
+  readonly canManage = $derived(this.evidence?.can_manage === true && this.evidence.state === IepEvidenceState.SUBMITTED);
+  readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepEvidenceFormText.REASON_REQUIRED : undefined);
+  readonly confirmError = $derived(this.reasonTouched && !this.confirmed ? IepEvidenceFormText.CONFIRM_REQUIRED : undefined);
+  readonly maxReason = LIMITS.IEP_REASON_MAX;
+
+  constructor(
+    readonly studentId: string,
+    private readonly today: () => string,
+  ) {
+    this.week = mondayOf(today());
+  }
+
+  // Computed when read, because the day comes from the constructor.
+  get options() {
+    return weekOptions(this.today(), RECENT_WEEKS, this.weeksWithEvidence);
+  }
+
+  async load(week = this.week) {
+    this.status = LoadStatus.LOADING;
+    const [result, weeks] = await Promise.all([fetchEvidence(this.studentId, week), fetchEvidenceWeeks(this.studentId)]);
+    if (result.status !== LoadStatus.OK) {
+      this.status = result.status;
+      return;
+    }
+    if (weeks.status === LoadStatus.OK) this.weeksWithEvidence = weeks.data.items.map((item) => item.week_starting);
+    this.week = week;
+    this.#show(result.data);
+    this.status = LoadStatus.OK;
+  }
+
+  #show(evidence: Evidence) {
+    this.evidence = evidence;
+    this.forms = entryFormsOf(evidence);
+    this.#baseline = JSON.stringify(this.forms);
+    this.touched = false;
+    this.refusal = null;
+  }
+
+  // Leaving a week with unsaved text asks first.
+  async selectWeek(week: string) {
+    if (week === this.week) return;
+    if (this.dirty && !(await confirm.ask({ title: IepEvidenceText.DISCARD_TITLE, message: IepEvidenceText.DISCARD_MESSAGE, confirmLabel: IepEvidenceText.DISCARD_CONFIRM }))) return;
+    await this.load(week);
+  }
+
+  // ---- The forms
+
+  setIncluded(goalId: string, included: boolean) {
+    const form = this.forms[goalId];
+    if (form) this.forms = { ...this.forms, [goalId]: { ...form, included } };
+  }
+
+  setField(goalId: string, field: EntryField, value: string) {
+    const form = this.forms[goalId];
+    if (!form) return;
+    const next = { ...form, [field]: value.slice(0, FIELD_LIMIT[field]) };
+    // A goal can only be achieved with a high score.
+    this.forms = { ...this.forms, [goalId]: field === "score" && !canAchieve(next.score) ? { ...next, achieved: false } : next };
+    this.touched = true;
+    this.refusal = null;
+  }
+
+  setAchieved(goalId: string, achieved: boolean) {
+    const form = this.forms[goalId];
+    if (form && canAchieve(form.score)) this.forms = { ...this.forms, [goalId]: { ...form, achieved } };
+  }
+
+  // ---- Save and submit
+
+  // What came back from a change: the new week, a message to show, or a week to reload.
+  async #settle(result: ChangeResult<Evidence>, success: string | null): Promise<boolean> {
+    switch (result.status) {
+      case LoadStatus.OK:
+        this.#show(result.data);
+        if (success) toast.success(success);
+        return true;
+      case LoadStatus.INVALID:
+        this.refusal = result.message;
+        toast.error(result.message);
+        return false;
+      case LoadStatus.CONFLICT:
+        toast.error(IepEvidenceText.STALE);
+        await this.load();
+        return false;
+      case LoadStatus.REDIRECTING:
+        return false;
+      case LoadStatus.FORBIDDEN:
+      case LoadStatus.NOT_FOUND:
+        await this.load();
+        return false;
+      default:
+        toast.error(ToastMessage.FAILED);
+        return false;
+    }
+  }
+
+  #body(expectedVersion: number) {
+    return { week_starting: this.week, expected_version: expectedVersion, entries: toEntryBodies(this.forms, this.evidence?.goals ?? []) };
+  }
+
+  async save() {
+    this.touched = true;
+    if (!this.evidence || !this.canSave) return false;
+    this.saving = true;
+    const result = await saveEvidence(this.studentId, this.#body(this.evidence.version));
+    this.saving = false;
+    return this.#settle(result, IepEvidenceText.SAVED);
+  }
+
+  // Submitting saves what is typed first, so there is always a draft to submit.
+  async submit() {
+    this.touched = true;
+    if (!this.evidence || !this.canSubmit) return;
+    const achieving = Object.values(this.forms).some((form) => form.included && form.achieved);
+    const sure = await confirm.ask({
+      title: IepEvidenceFormText.SUBMIT_TITLE,
+      message: achieving ? `${IepEvidenceFormText.SUBMIT_MESSAGE} ${IepEvidenceFormText.ACHIEVED_WARNING}` : IepEvidenceFormText.SUBMIT_MESSAGE,
+      confirmLabel: IepEvidenceFormText.SUBMIT_CONFIRM,
+    });
+    if (!sure) return;
+    this.saving = true;
+    let version = this.evidence.version;
+    if (this.dirty || version === 0) {
+      const saved = await saveEvidence(this.studentId, this.#body(version));
+      if (saved.status !== LoadStatus.OK) {
+        this.saving = false;
+        await this.#settle(saved, null);
+        return;
+      }
+      version = saved.data.version;
+    }
+    const result = await submitEvidence(this.studentId, this.#body(version));
+    this.saving = false;
+    await this.#settle(result, IepEvidenceText.SUBMITTED_DONE);
+  }
+
+  // ---- Reopen
+
+  openReopen() {
+    this.reopening = true;
+    this.reason = "";
+    this.reasonTouched = false;
+    this.confirmed = false;
+    this.refusal = null;
+  }
+
+  closeReopen() {
+    this.reopening = false;
+  }
+
+  setReason(value: string) {
+    this.reason = value.slice(0, LIMITS.IEP_REASON_MAX);
+    this.reasonTouched = true;
+    this.refusal = null;
+  }
+
+  setConfirmed(value: boolean) {
+    this.confirmed = value;
+  }
+
+  async confirmReopen() {
+    this.reasonTouched = true;
+    if (!this.evidence || this.reason.trim() === "" || !this.confirmed) return;
+    this.saving = true;
+    const result = await reopenEvidence(this.studentId, { week_starting: this.week, expected_version: this.evidence.version, reason: this.reason.trim(), confirmed: true });
+    this.saving = false;
+    if (await this.#settle(result, IepEvidenceText.REOPENED)) this.closeReopen();
+  }
+}

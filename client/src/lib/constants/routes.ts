@@ -15,6 +15,7 @@ export enum Route {
 
 export const observationRoute = (assignmentId: string) => `${Route.OBSERVATIONS}/${encodeURIComponent(assignmentId)}`;
 
+export const iepEvidenceRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/evidence`;
 export const iepStudentRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}`;
 export const studentObservationsRoute = (studentId: string) => `${Route.OBSERVATIONS}/students/${encodeURIComponent(studentId)}`;
 

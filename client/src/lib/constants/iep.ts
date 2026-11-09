@@ -33,5 +33,12 @@ export enum IepReadiness {
   READY = "READY",
 }
 
+// Where one week of evidence stands (same values as the server).
+export enum IepEvidenceState {
+  NOT_STARTED = "NOT_STARTED",
+  DRAFT = "DRAFT",
+  SUBMITTED = "SUBMITTED",
+}
+
 // Stands for "every plan" in the status select, which works with text values.
 export const ALL_PLAN_STATUSES = "ALL";

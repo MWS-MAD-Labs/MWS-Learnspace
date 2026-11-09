@@ -1,0 +1,81 @@
+import { z } from "zod";
+import { IepEvidenceState } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+
+// Shapes from docs/server/api-iep.md, "Bukti mingguan".
+const person = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX), email: z.string().max(LIMITS.EMAIL_MAX) });
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const text = z.string().min(1).max(LIMITS.IEP_EVIDENCE_TEXT_MAX);
+const context = z.string().min(1).max(LIMITS.IEP_EVIDENCE_CONTEXT_MAX).nullable();
+
+export const evidenceGoalSchema = z.object({
+  id: z.uuid(),
+  lifecycle_version: z.number().int().positive(),
+  goal_text: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
+  strategy_support: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
+  success_criteria: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
+  owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),
+  in_effect: z.boolean(),
+  can_write: z.boolean(),
+});
+
+export const evidenceEntrySchema = z.object({
+  id: z.uuid(),
+  goal_id: z.uuid(),
+  goal_text: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
+  goal_version: z.number().int().positive(),
+  goal_lifecycle_version: z.number().int().positive(),
+  score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX),
+  achievement_confirmed: z.boolean(),
+  strategy_support: text,
+  response_outcome: z.string().min(1).max(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
+  strengths: text,
+  support_needs: text,
+  home_school_connection: text,
+  activity: context,
+  setting: context,
+  frequency: context,
+  author: z.string().max(LIMITS.EMAIL_MAX),
+  updated_at: z.string(),
+});
+
+export const evidenceSchema = z.object({
+  student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  week_starting: date,
+  state: z.enum(IepEvidenceState),
+  version: z.number().int().min(0),
+  submitted_at: z.string().nullable(),
+  goals: z.array(evidenceGoalSchema).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
+  entries: z.array(evidenceEntrySchema).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
+  can_write: z.boolean(),
+  can_manage: z.boolean(),
+});
+
+export const evidenceWeeksSchema = z.object({
+  items: z.array(z.object({ week_starting: date, state: z.enum(IepEvidenceState), version: z.number().int().min(0), entry_count: z.number().int().min(0), submitted_at: z.string().nullable() })).max(LIMITS.IEP_WEEKS_SIZE_MAX),
+  paging: z.object({ page: z.number().int().min(1), size: z.number().int().min(1).max(LIMITS.IEP_WEEKS_SIZE_MAX), total: z.number().int().min(0), total_pages: z.number().int().min(0) }),
+});
+
+export const evidenceResponseSchema = z.object({ data: evidenceSchema });
+export const evidenceWeeksResponseSchema = z.object({ data: evidenceWeeksSchema });
+
+export type EvidenceGoal = z.infer<typeof evidenceGoalSchema>;
+export type EvidenceEntry = z.infer<typeof evidenceEntrySchema>;
+export type Evidence = z.infer<typeof evidenceSchema>;
+export type EvidenceWeeks = z.infer<typeof evidenceWeeksSchema>;
+
+// What the server takes for one goal of a week.
+export type EvidenceEntryBody = {
+  goal_id: string;
+  expected_goal_lifecycle_version: number;
+  score: number;
+  achievement_confirmed: boolean;
+  strategy_support: string;
+  response_outcome: string;
+  strengths: string;
+  support_needs: string;
+  home_school_connection: string;
+  activity: string | null;
+  setting: string | null;
+  frequency: string | null;
+};

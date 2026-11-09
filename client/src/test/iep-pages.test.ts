@@ -1,12 +1,12 @@
-import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepFormText, IepOutstandingLabel, IepPlanStatusLabel, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepEvidenceText, IepFormText, IepOutstandingLabel, IepPlanStatusLabel, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, Route } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -170,6 +170,17 @@ describe("/iep/students/[id]", () => {
     expect(screen.getByRole("heading", { name: IepText.LEARNING_CONTEXT })).toBeInTheDocument();
     expect(screen.getByText("Uses visual prompts and short instructions.")).toBeInTheDocument();
     expect(screen.getByText("Additional processing time.")).toBeInTheDocument();
+  });
+
+  it("offers Weekly Evidence only once the IEP is ready, and goes to the week", async () => {
+    await open(iepDesign({ plan_status: IepPlanStatus.DRAFT }));
+    expect(screen.queryByRole("button", { name: IepEvidenceText.OPEN })).toBeNull();
+    cleanup();
+
+    await open(iepDesign({ plan_status: IepPlanStatus.READY }));
+    await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.OPEN }));
+
+    expect(goto).toHaveBeenCalledWith(iepEvidenceRoute(IEP_STUDENT_ID));
   });
 
   it("shows a reader no button at all", async () => {

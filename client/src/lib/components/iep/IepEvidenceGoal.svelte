@@ -1,0 +1,197 @@
+<script lang="ts">
+  import { Checkbox, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { IepEvidenceFormText, IepEvidenceText, IepText } from "#lib/constants/copy.ts";
+  import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
+  import { FIELD_LIMIT, SCORES, canAchieve, entryErrors, type EntryForm } from "#lib/utils/iep-evidence.ts";
+  import type { EvidenceEntry } from "#lib/validation/iep-evidence.ts";
+
+  type Props = {
+    goalId: string;
+    title: string;
+    criteria?: string;
+    // The entry saved for this goal in this week, if any.
+    entry: EvidenceEntry | null;
+    // Present while the caller can write this goal in this week.
+    form?: EntryForm;
+    // Why there is nothing to write, when there is not.
+    note?: string;
+    state: IepEvidenceWeekState;
+  };
+
+  let { goalId, title, criteria, entry, form, note, state }: Props = $props();
+
+  const errors = $derived(form && state.touched ? entryErrors(form) : {});
+  const scoreOptions = SCORES.map((score) => ({ value: score, label: score }));
+
+  const shown = $derived(
+    entry
+      ? [
+          { label: IepEvidenceFormText.STRATEGY_LABEL, value: entry.strategy_support },
+          { label: IepEvidenceFormText.RESPONSE_LABEL, value: entry.response_outcome },
+          { label: IepEvidenceFormText.STRENGTHS_LABEL, value: entry.strengths },
+          { label: IepEvidenceFormText.SUPPORT_NEEDS_LABEL, value: entry.support_needs },
+          { label: IepEvidenceFormText.HOME_SCHOOL_LABEL, value: entry.home_school_connection },
+          ...(entry.activity ? [{ label: IepEvidenceText.ACTIVITY, value: entry.activity }] : []),
+          ...(entry.setting ? [{ label: IepEvidenceText.SETTING, value: entry.setting }] : []),
+          ...(entry.frequency ? [{ label: IepEvidenceText.FREQUENCY, value: entry.frequency }] : []),
+        ]
+      : [],
+  );
+</script>
+
+<article class="goal" aria-labelledby="evidence-goal-{goalId}">
+  <header class="head">
+    <h3 id="evidence-goal-{goalId}">{title}</h3>
+    {#if form}
+      <Checkbox id="evidence-include-{goalId}" label={IepEvidenceText.WRITE_GOAL} checked={form.included} onchange={(checked) => state.setIncluded(goalId, checked)} />
+    {/if}
+  </header>
+  {#if criteria}
+    <p class="criteria"><span class="muted">{IepText.CRITERIA}:</span> {criteria}</p>
+  {/if}
+
+  {#if form?.included}
+    <div class="fields">
+      <div class="score">
+        <Select id="evidence-score-{goalId}" label={IepEvidenceFormText.SCORE_LABEL} options={scoreOptions} value={form.score === "" ? undefined : form.score} error={errors.score} onchange={(value) => state.setField(goalId, "score", value)} />
+        <Checkbox id="evidence-achieved-{goalId}" label={IepEvidenceFormText.ACHIEVED_LABEL} checked={form.achieved} disabled={!canAchieve(form.score)} onchange={(checked) => state.setAchieved(goalId, checked)} />
+      </div>
+      <Textarea id="evidence-strategy-{goalId}" label={IepEvidenceFormText.STRATEGY_LABEL} maxlength={FIELD_LIMIT.strategy_support} value={form.strategy_support} error={errors.strategy_support} oninput={(value) => state.setField(goalId, "strategy_support", value)} />
+      <Textarea id="evidence-response-{goalId}" label={IepEvidenceFormText.RESPONSE_LABEL} maxlength={FIELD_LIMIT.response_outcome} value={form.response_outcome} error={errors.response_outcome} oninput={(value) => state.setField(goalId, "response_outcome", value)} />
+      <Textarea id="evidence-strengths-{goalId}" label={IepEvidenceFormText.STRENGTHS_LABEL} maxlength={FIELD_LIMIT.strengths} value={form.strengths} error={errors.strengths} oninput={(value) => state.setField(goalId, "strengths", value)} />
+      <Textarea id="evidence-needs-{goalId}" label={IepEvidenceFormText.SUPPORT_NEEDS_LABEL} maxlength={FIELD_LIMIT.support_needs} value={form.support_needs} error={errors.support_needs} oninput={(value) => state.setField(goalId, "support_needs", value)} />
+      <Textarea id="evidence-home-{goalId}" label={IepEvidenceFormText.HOME_SCHOOL_LABEL} maxlength={FIELD_LIMIT.home_school_connection} value={form.home_school_connection} error={errors.home_school_connection} oninput={(value) => state.setField(goalId, "home_school_connection", value)} />
+      <div class="context">
+        <TextInput id="evidence-activity-{goalId}" label={IepEvidenceFormText.ACTIVITY_LABEL} maxlength={FIELD_LIMIT.activity} showCount value={form.activity} oninput={(value) => state.setField(goalId, "activity", value)} />
+        <TextInput id="evidence-setting-{goalId}" label={IepEvidenceFormText.SETTING_LABEL} maxlength={FIELD_LIMIT.setting} showCount value={form.setting} oninput={(value) => state.setField(goalId, "setting", value)} />
+        <TextInput id="evidence-frequency-{goalId}" label={IepEvidenceFormText.FREQUENCY_LABEL} maxlength={FIELD_LIMIT.frequency} showCount value={form.frequency} oninput={(value) => state.setField(goalId, "frequency", value)} />
+      </div>
+    </div>
+  {:else if entry && !form}
+    <div class="read">
+      <p class="scoreline">
+        <span class="muted">{IepEvidenceText.SCORE}:</span> <strong>{entry.score}</strong>
+        {#if entry.achievement_confirmed}<span class="achieved">{IepEvidenceText.ACHIEVED}</span>{/if}
+      </p>
+      <dl>
+        {#each shown as item (item.label)}
+          <div>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        {/each}
+      </dl>
+      <p class="muted">{IepEvidenceText.AUTHOR} {entry.author}</p>
+    </div>
+  {:else if !form}
+    <p class="muted">{note ?? IepEvidenceText.NO_ENTRY}</p>
+  {/if}
+</article>
+
+<style lang="scss">
+  .goal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  h3 {
+    flex: 1 1 18rem;
+    margin: 0;
+    font-size: var(--text-md);
+    overflow-wrap: anywhere;
+  }
+
+  .criteria,
+  .read p {
+    margin: 0;
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .score {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-4);
+  }
+
+  .context {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .read {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .scoreline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .achieved {
+    color: var(--color-success);
+    font-weight: 600;
+  }
+
+  dl {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  dl div {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: var(--space-3);
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+</style>
