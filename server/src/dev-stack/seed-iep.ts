@@ -1,7 +1,9 @@
 import { IepReviewCommand, IepReviewStage } from "../constants/iep";
 import { IepReportType } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepEvidenceService } from "../service/iep-evidence-service";
+import { IepReportPublicationService } from "../service/iep-report-publication-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
@@ -13,7 +15,8 @@ type Args = { today: string; studentId: string; teacher: AuthPrincipal; coordina
 const WEEK = 7;
 
 // Weekly evidence and reports for a student whose IEP is ready, so the pages for them have something to show.
-// Three submitted weeks, one draft this week, and four reports at different points of the review.
+// Three submitted weeks, one draft this week, and four reports at different points of the review. The approved one is
+// shared with the guardians, one of whom has read it.
 export async function seedIep({ today, studentId, teacher, coordinator }: Args): Promise<{ evidenceWeeks: number; reports: number }> {
   const thisMonday = mondayOf(today);
   const [oldest, middle, latest] = [-3, -2, -1].map((back) => addDays(thisMonday, back * WEEK)) as [string, string, string];
@@ -58,9 +61,20 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
       coordinator,
     );
 
+  // The approved week is shared with the student's guardians, and the first of them has read it. Guardians come from the
+  // sync, so without one (a sync that has not run) the report is simply left unshared.
+  const publish = async (report: Awaited<ReturnType<typeof weekly>>) => {
+    const guardian = await prismaClient.guardian.findFirst({ where: { student_id: studentId, is_active: true }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] });
+    if (!guardian) return;
+    await IepReportPublicationService.publish(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, coordinator);
+    const publication = await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id }, select: { id: true } });
+    await prismaClient.iepReportAcknowledgment.create({ data: { publication_id: publication.id, guardian_id: guardian.id } });
+  };
+
   // The oldest week was sent back for more detail, the middle one is approved, the last one waits for the coordinator.
   await decide(await send(await weekly(oldest)), IepReviewCommand.REQUEST_REVISION, "Add what the family can do at home");
-  await decide(await send(await weekly(middle)), IepReviewCommand.APPROVE);
+  const approved = await decide(await send(await weekly(middle)), IepReviewCommand.APPROVE);
+  await publish(approved);
   await send(await weekly(latest));
   // The month of the last week, past the coordinator and now with the director.
   const monthly = await IepReportService.generate(studentId, { report_type: IepReportType.MONTHLY, period_start: `${latest.slice(0, 7)}-01`, expected_version: 0 }, teacher);
