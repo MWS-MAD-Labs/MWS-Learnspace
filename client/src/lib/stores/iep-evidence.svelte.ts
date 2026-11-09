@@ -39,7 +39,6 @@ export class IepEvidenceWeekState {
   reopening = $state(false);
   reason = $state("");
   reasonTouched = $state(false);
-  confirmed = $state(false);
 
   readonly dirty = $derived(JSON.stringify(this.forms) !== this.#baseline);
   readonly open = $derived(this.evidence?.can_write === true);
@@ -49,7 +48,6 @@ export class IepEvidenceWeekState {
   readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && !this.saving);
   readonly canManage = $derived(this.evidence?.can_manage === true && this.evidence.state === IepEvidenceState.SUBMITTED);
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepEvidenceFormText.REASON_REQUIRED : undefined);
-  readonly confirmError = $derived(this.reasonTouched && !this.confirmed ? IepEvidenceFormText.CONFIRM_REQUIRED : undefined);
   readonly maxReason = LIMITS.IEP_REASON_MAX;
 
   constructor(
@@ -200,7 +198,6 @@ export class IepEvidenceWeekState {
     this.reopening = true;
     this.reason = "";
     this.reasonTouched = false;
-    this.confirmed = false;
     this.refusal = null;
   }
 
@@ -214,13 +211,9 @@ export class IepEvidenceWeekState {
     this.refusal = null;
   }
 
-  setConfirmed(value: boolean) {
-    this.confirmed = value;
-  }
-
   async confirmReopen() {
     this.reasonTouched = true;
-    if (!this.evidence || this.reason.trim() === "" || !this.confirmed) return;
+    if (!this.evidence || this.reason.trim() === "") return;
     this.saving = true;
     const result = await reopenEvidence(this.studentId, { week_starting: this.week, expected_version: this.evidence.version, reason: this.reason.trim(), confirmed: true });
     this.saving = false;

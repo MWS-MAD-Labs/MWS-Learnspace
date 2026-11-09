@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Checkbox, Dialog, Textarea } from "#lib/components/ui/index.ts";
+  import { Button, Dialog, Textarea } from "#lib/components/ui/index.ts";
   import { IepFormText } from "#lib/constants/copy.ts";
   import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
@@ -21,12 +21,6 @@
     >
       <p class="summary">{goal.current.goal_text}</p>
       <Textarea id="iep-reopen-reason" label={IepFormText.REASON_LABEL} maxlength={state.maxReason} value={state.reason} error={state.reasonError} oninput={(value) => state.setReason(value)} />
-      <div>
-        <Checkbox id="iep-reopen-confirm" label={IepFormText.CONFIRM_LABEL} checked={state.confirmed} onchange={(checked) => state.setConfirmed(checked)} />
-        {#if state.confirmError}
-          <p class="refusal" role="alert">{state.confirmError}</p>
-        {/if}
-      </div>
       {#if state.refusal}
         <p class="refusal" role="alert">{state.refusal}</p>
       {/if}

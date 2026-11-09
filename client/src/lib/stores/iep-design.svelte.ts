@@ -23,7 +23,6 @@ export class IepDesignState {
   reopening = $state<IepGoal | null>(null);
   reason = $state("");
   reasonTouched = $state(false);
-  confirmed = $state(false);
   history = $state<IepGoal | null>(null);
   // The plan can change on another tab, such as a goal achieved by submitting a week; the Plan tab then reads it again.
   #stale = false;
@@ -32,7 +31,6 @@ export class IepDesignState {
   readonly visibleErrors = $derived(this.touched ? this.errors : {});
   readonly canSave = $derived(this.form !== null && !hasGoalFormErrors(this.errors) && !this.saving);
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepFormText.REASON_REQUIRED : undefined);
-  readonly confirmError = $derived(this.reasonTouched && !this.confirmed ? IepFormText.CONFIRM_REQUIRED : undefined);
   readonly maxText = LIMITS.IEP_TEXT_MAX;
   readonly maxReason = LIMITS.IEP_REASON_MAX;
   readonly maxOwners = LIMITS.IEP_OWNERS_MAX;
@@ -147,7 +145,6 @@ export class IepDesignState {
     this.reopening = goal;
     this.reason = "";
     this.reasonTouched = false;
-    this.confirmed = false;
     this.refusal = null;
   }
 
@@ -161,14 +158,10 @@ export class IepDesignState {
     this.refusal = null;
   }
 
-  setConfirmed(value: boolean) {
-    this.confirmed = value;
-  }
-
   async confirmReopen() {
     const goal = this.reopening;
     this.reasonTouched = true;
-    if (!goal || this.reason.trim() === "" || !this.confirmed) return;
+    if (!goal || this.reason.trim() === "") return;
     this.saving = true;
     const result = await reopenIepGoal(goal.id, { expected_lifecycle_version: goal.lifecycle_version, reason: this.reason.trim(), confirmed: true });
     this.saving = false;

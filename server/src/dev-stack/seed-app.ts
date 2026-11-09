@@ -85,7 +85,10 @@ function statusOn(studentIndex: number, dayIndex: number): { status: AttendanceS
   return { status: AttendanceStatus.PRESENT, minutes_late: null, notes: null };
 }
 
-type Seeded = { holidays: number; schoolHours: number; instruments: number; observations: number; attendanceDays: number; records: number; evidenceWeeks: number; reports: number };
+type Seeded = { holidays: number; schoolHours: number; instruments: number; observations: number; attendanceDays: number; records: number; evidenceWeeks: number; reports: number; guardianLogins: GuardianLogin[] };
+
+// Who can sign in to the guardian portal and see what was shared: the guardians of the student with the shared report.
+type GuardianLogin = { student: string; guardian: string; email: string };
 
 export async function seedApp(world: DevWorld): Promise<Seeded> {
   const today = world.today();
@@ -102,7 +105,7 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     principals.set(id, await principalOf(actor, unitCentralId.get(actor.unit)!));
   }
   const who = (id: string) => principals.get(id)!;
-  const seeded: Seeded = { holidays: 0, schoolHours: 0, instruments: 0, observations: 0, attendanceDays: 0, records: 0, evidenceWeeks: 0, reports: 0 };
+  const seeded: Seeded = { holidays: 0, schoolHours: 0, instruments: 0, observations: 0, attendanceDays: 0, records: 0, evidenceWeeks: 0, reports: 0, guardianLogins: [] };
 
   // ---- School hours: kindergarten goes home at noon, elementary at three, and a dated schedule replaces it next month.
   const units = new Map((await prismaClient.unit.findMany({ where: { central_id: { in: UNITS.map((unit) => unit.id) } } })).map((unit) => [unit.central_id, unit.id]));
@@ -229,6 +232,8 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     const iep = await seedIep({ today, studentId: first.id, teacher, coordinator });
     seeded.evidenceWeeks += iep.evidenceWeeks;
     seeded.reports += iep.reports;
+    const guardians = await prismaClient.guardian.findMany({ where: { student_id: first.id, is_active: true }, include: { student: { select: { full_name: true } } }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] });
+    seeded.guardianLogins = guardians.map((guardian) => ({ student: guardian.student.full_name, guardian: guardian.full_name, email: guardian.email }));
   }
 
   return seeded;

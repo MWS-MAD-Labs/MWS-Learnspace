@@ -330,7 +330,7 @@ describe("/iep/students/[id]/evidence", () => {
       expect(screen.queryByText(IepEvidenceText.NO_GOALS)).toBeNull();
     });
 
-    it("lets a manager reopen it with a reason and a confirmation", async () => {
+    it("lets a manager reopen it with a reason", async () => {
       const reopened = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 3, entries: [evidenceEntry()], can_manage: true });
       const fetch = await open(submitted({ can_manage: true }), MANAGER, { [REOPEN]: [ok(reopened)] });
 
@@ -338,11 +338,10 @@ describe("/iep/students/[id]/evidence", () => {
       const dialog = screen.getByRole("dialog", { name: IepEvidenceFormText.REOPEN_TITLE });
       await userEvent.click(within(dialog).getByRole("button", { name: IepEvidenceFormText.REOPEN_CONFIRM }));
       expect(await within(dialog).findByText(IepEvidenceFormText.REASON_REQUIRED)).toBeInTheDocument();
-      expect(within(dialog).getByText(IepEvidenceFormText.CONFIRM_REQUIRED)).toBeInTheDocument();
+      expect(within(dialog).queryByRole("checkbox")).toBeNull();
       expect(calls(fetch, "POST")).toHaveLength(0);
 
       await fireEvent.input(within(dialog).getByLabelText(IepEvidenceFormText.REASON_LABEL), { target: { value: "A score was wrong" } });
-      await userEvent.click(within(dialog).getByRole("checkbox", { name: IepEvidenceFormText.CONFIRM_LABEL }));
       await userEvent.click(within(dialog).getByRole("button", { name: IepEvidenceFormText.REOPEN_CONFIRM }));
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));

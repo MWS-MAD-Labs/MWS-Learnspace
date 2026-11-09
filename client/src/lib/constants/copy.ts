@@ -1173,9 +1173,7 @@ export enum IepEvidenceFormText {
   REOPEN_TITLE = "Reopen Week",
   REOPEN_CONFIRM = "Reopen Week",
   REASON_LABEL = "Reason",
-  CONFIRM_LABEL = "I confirm this week is reopened",
   REASON_REQUIRED = "A reason is required.",
-  CONFIRM_REQUIRED = "Confirm to reopen.",
 }
 
 export enum IepFormText {
@@ -1194,7 +1192,6 @@ export enum IepFormText {
   SAVE = "Save Goal",
   SAVE_VERSION = "Save Version",
   REASON_LABEL = "Reason",
-  CONFIRM_LABEL = "I confirm this goal is reopened",
   REOPEN_CONFIRM = "Reopen Goal",
   KEEP = "Keep Achieved",
   GOAL_REQUIRED = "Write the goal.",
@@ -1203,7 +1200,6 @@ export enum IepFormText {
   FROM_REQUIRED = "Pick the day the goal starts.",
   DATE_ORDER = "The end must not be before the start.",
   REASON_REQUIRED = "A reason is required.",
-  CONFIRM_REQUIRED = "Confirm to reopen.",
   CLOSE = "Close",
 }
 

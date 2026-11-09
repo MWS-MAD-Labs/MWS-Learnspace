@@ -335,7 +335,7 @@ describe("/iep/students/[id]", () => {
   describe("reopening a goal", () => {
     const achieved = () => iepDesign({ can_manage: true, goals: [iepGoal({ status: IepGoalStatus.ACHIEVED, lifecycle_version: 2 })] });
 
-    it("is for managers, on an achieved goal, and needs a reason and a confirmation", async () => {
+    it("is for managers, on an achieved goal, and needs a reason", async () => {
       await open(achieved(), MANAGER);
       const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalReopenPath(GOAL_ID)]: [ok(iepDesign({ version: 3 }))] });
 
@@ -343,11 +343,10 @@ describe("/iep/students/[id]", () => {
       const dialog = screen.getByRole("dialog", { name: IepFormText.REOPEN_TITLE });
       await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.REOPEN_CONFIRM }));
       expect(await within(dialog).findByText(IepFormText.REASON_REQUIRED)).toBeInTheDocument();
-      expect(within(dialog).getByText(IepFormText.CONFIRM_REQUIRED)).toBeInTheDocument();
+      expect(within(dialog).queryByRole("checkbox")).toBeNull();
       expect(calls(fetch, "POST")).toHaveLength(0);
 
       await type(dialog, IepFormText.REASON_LABEL, "Needs more practice");
-      await userEvent.click(within(dialog).getByRole("checkbox", { name: IepFormText.CONFIRM_LABEL }));
       await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.REOPEN_CONFIRM }));
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
