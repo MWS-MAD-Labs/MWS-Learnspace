@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { IepReportStatus, IepReportType, IepReviewDecision, Prisma } from "../generated/prisma/client";
+import { IepPublicationStatus, type IepReportStatus, type IepReportType, type IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { formatIsoDate } from "../utils/date";
 
 // What a report holds once built. It is stored as it was, so a later change to the evidence never rewrites it.
@@ -40,6 +40,71 @@ export type IepReportSnapshot = {
   entries: IepReportSnapshotEntry[];
 };
 
+// What a guardian sees of a report: the goals and how they went in words. Scores, the strategy and support, the
+// activity, setting and frequency, who wrote what, and every review comment stay with the staff.
+export type ParentSafeGoal = {
+  goal_id: string;
+  goal_text: string;
+  status: "ACTIVE" | "ACHIEVED";
+  weeks_of_evidence: number;
+  progress: string;
+  strengths: string;
+  support_needs: string;
+  home_school_connection: string;
+};
+
+export type ParentSafeReport = {
+  student: { id: string; full_name: string };
+  report_type: IepReportType;
+  period_start: string;
+  period_end: string;
+  published_at: string;
+  goals: ParentSafeGoal[];
+};
+
+// The words of the latest week of each goal stand for how it is going.
+export function toParentSafeReport(snapshot: IepReportSnapshot, publishedAt: Date): ParentSafeReport {
+  const latest = new Map<string, IepReportSnapshotEntry>();
+  for (const entry of snapshot.entries) {
+    const seen = latest.get(entry.goal_id);
+    if (!seen || entry.week_starting >= seen.week_starting) latest.set(entry.goal_id, entry);
+  }
+  return {
+    student: snapshot.student,
+    report_type: snapshot.report_type,
+    period_start: snapshot.period_start,
+    period_end: snapshot.period_end,
+    published_at: publishedAt.toISOString(),
+    goals: snapshot.goals.flatMap((goal) => {
+      const entry = latest.get(goal.goal_id);
+      return entry
+        ? [
+            {
+              goal_id: goal.goal_id,
+              goal_text: goal.goal_text,
+              status: goal.status,
+              weeks_of_evidence: goal.evidence_count,
+              progress: entry.response_outcome,
+              strengths: entry.strengths,
+              support_needs: entry.support_needs,
+              home_school_connection: entry.home_school_connection,
+            },
+          ]
+        : [];
+    }),
+  };
+}
+
+export type IepPublicationSummary = {
+  id: string;
+  number: number;
+  report_version: number;
+  published_at: string;
+  published_by: string;
+  guardian_count: number;
+  acknowledged_count: number;
+};
+
 export type IepReportReviewResponse = {
   id: string;
   report_version: number;
@@ -65,6 +130,9 @@ export type IepReportResponse = {
   can_generate: boolean;
   can_submit: boolean;
   can_review: boolean;
+  // The publication guardians see now, if any.
+  publication: IepPublicationSummary | null;
+  can_publish: boolean;
 };
 
 export type IepReportItem = {
@@ -79,6 +147,8 @@ export type IepReportItem = {
   version_number: number;
   generated_at: string;
   updated_at: string;
+  // When it was last published to guardians, if it was.
+  published_at: string | null;
 };
 
 export type IepReportListResponse = {
@@ -90,6 +160,7 @@ export const reportInclude = {
   student: { select: { id: true, nis: true, full_name: true } },
   versions: { orderBy: { version_number: "desc" }, take: 1, include: { generated_by: { select: { email: true } } } },
   reviews: { orderBy: { created_at: "asc" }, include: { report_version: { select: { version_number: true } }, actor: { select: { email: true } } } },
+  publications: { where: { status: IepPublicationStatus.PUBLISHED }, orderBy: { number: "desc" }, take: 1, include: { published_by: { select: { email: true } }, report_version: { select: { version_number: true } }, _count: { select: { acknowledgments: true } } } },
 } as const satisfies Prisma.IepReportInclude;
 
 export type ReportRow = Prisma.IepReportGetPayload<{ include: typeof reportInclude }>;

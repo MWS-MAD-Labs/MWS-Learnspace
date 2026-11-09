@@ -126,3 +126,12 @@ iepRouter.post(
   ...canApprove,
   (c) => IepController.decideReport(c, IepReviewStage.DIRECTOR),
 );
+iepRouter.post(
+  "/reports/:id/publish",
+  writeLimiterMiddleware,
+  ...canManage,
+  (c) => IepController.publishReport(c),
+);
+iepRouter.get("/reports/:id/publications", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.reportPublications(c),
+);

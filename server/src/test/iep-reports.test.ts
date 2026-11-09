@@ -138,7 +138,9 @@ describe("IEP reports", () => {
 
   const clear = async () => {
     const studentIds = Object.values(ids);
+    await prismaClient.iepReportPublication.deleteMany({ where: { report: { student_id: { in: studentIds } } } });
     await prismaClient.iepReport.deleteMany({ where: { student_id: { in: studentIds } } });
+    await prismaClient.guardian.deleteMany({ where: { student_id: { in: studentIds } } });
     await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: { in: studentIds } } });
     await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: studentIds } } });
   };
@@ -489,6 +491,158 @@ describe("IEP reports", () => {
 
       expect(again.status).toBe(200);
       expect(again.body.data).toMatchObject({ status: IepReportStatus.GENERATED, is_stale: false });
+    });
+  });
+
+  describe("publishing to guardians", () => {
+    const publish = (cookie: string, report: IepReportResponse, over: Record<string, unknown> = {}) =>
+      call<IepReportResponse>("POST", `/api/iep/reports/${report.id}/publish`, cookie, { expected_version: report.version, expected_report_version_id: report.current.id, ...over });
+    const publications = (cookie: string, reportId: string) =>
+      call<{ items: { id: string; number: number; status: string; report_version: number; guardians: { id: string; full_name: string; relationship: string; acknowledged_at: string | null }[] }[] }>("GET", `/api/iep/reports/${reportId}/publications`, cookie);
+
+    const addGuardian = (name: string, over: Record<string, unknown> = {}) =>
+      prismaClient.guardian.create({
+        data: { central_id: centralId(`pub-${name}`), student_id: ids.ana!, full_name: name, email: `${name.toLowerCase().replace(" ", ".")}@parents.example.com`, relationship: "MOTHER", is_primary: false, synced_at: new Date(), ...over },
+      });
+
+    async function approvedWeekly() {
+      const cookie = await signIn(teacher, WRITER);
+      const sent = (await submit(cookie, await weekly())).body.data!;
+      return (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+    }
+
+    it("shows the guardians a parent-safe copy of an approved report, and says how many can read it", async () => {
+      await addGuardian("Siti Ibu", { is_primary: true });
+      await addGuardian("Budi Wali", { relationship: "GUARDIAN" });
+      const report = await approvedWeekly();
+
+      const res = await publish(await signIn(coordinator, MANAGER), report);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ status: IepReportStatus.APPROVED, can_publish: false });
+      expect(res.body.data!.publication).toMatchObject({ number: 1, report_version: 1, published_by: coordinator.email, guardian_count: 2, acknowledged_count: 0 });
+      const stored = await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } });
+      const text = JSON.stringify(stored.snapshot);
+      expect(stored.snapshot).toMatchObject({ student: { full_name: "Ana" }, report_type: IepReportType.WEEKLY, period_start: WEEK_A });
+      expect(text).toContain("Greeted two classmates");
+      expect(text).toContain("Warm");
+      for (const hidden of ["Picture cards", "score", "strategy_support", "activity", "author", teacher.email, coordinator.email, "evidence_count_secret"]) expect(text).not.toContain(hidden);
+    });
+
+    it("tells the coordinator a report can be published, and nobody else", async () => {
+      await addGuardian("Siti Ibu");
+      const report = await approvedWeekly();
+
+      expect((await getReport(await signIn(coordinator, MANAGER), report.id)).body.data!.can_publish).toBe(true);
+      expect((await getReport(await signIn(teacher, WRITER), report.id)).body.data!.can_publish).toBe(false);
+    });
+
+    it("refuses a report that is not approved", async () => {
+      await addGuardian("Siti Ibu");
+      const manager = await signIn(coordinator, MANAGER);
+      const notApproved = await publish(manager, await weekly());
+      expect(notApproved.status).toBe(409);
+      expect(notApproved.body.errors).toBe(IepErrorMessage.REPORT_NOT_APPROVED);
+    });
+
+    it("refuses a stale approved report", async () => {
+      await addGuardian("Siti Ibu");
+      const report = await approvedWeekly();
+      await reopenWeekA();
+
+      const res = await publish(await signIn(coordinator, MANAGER), report);
+
+      expect(res.status).toBe(409);
+      expect(res.body.errors).toBe(IepErrorMessage.REPORT_STALE);
+    });
+
+    it("refuses a student with no guardian, and the same version twice", async () => {
+      const report = await approvedWeekly();
+      const manager = await signIn(coordinator, MANAGER);
+      const none = await publish(manager, report);
+      expect(none.status).toBe(409);
+      expect(none.body.errors).toBe(IepErrorMessage.REPORT_NO_GUARDIAN);
+      expect((await getReport(manager, report.id)).body.data!.can_publish).toBe(false);
+
+      await addGuardian("Siti Ibu");
+      expect((await publish(manager, report)).status).toBe(200);
+      const again = await publish(manager, (await getReport(manager, report.id)).body.data!);
+      expect(again.status).toBe(409);
+      expect(again.body.errors).toBe(IepErrorMessage.REPORT_ALREADY_PUBLISHED);
+    });
+
+    it("counts only guardians who are active, and refuses when none is", async () => {
+      await addGuardian("Gone", { is_active: false });
+      const report = await approvedWeekly();
+      expect((await publish(await signIn(coordinator, MANAGER), report)).body.errors).toBe(IepErrorMessage.REPORT_NO_GUARDIAN);
+    });
+
+    it("refuses old versions, and anyone who is not a manager of the unit", async () => {
+      await addGuardian("Siti Ibu");
+      const report = await approvedWeekly();
+
+      expect((await publish(await signIn(coordinator, MANAGER), report, { expected_version: 99 })).body.errors).toBe(IepErrorMessage.VERSION_CONFLICT);
+      expect((await publish(await signIn(coordinator, MANAGER), report, { expected_report_version_id: crypto.randomUUID() })).body.errors).toBe(IepErrorMessage.REPORT_VERSION_MISMATCH);
+      expect((await publish(await signIn(teacher, WRITER), report)).status).toBe(403);
+      expect((await publish(await signIn(director, DIRECTOR), report)).status).toBe(403);
+      expect((await publish(await signIn(faraway, MANAGER, FAR_UNIT), report)).status).toBe(403);
+      expect(await prismaClient.iepReportPublication.count({ where: { report_id: report.id } })).toBe(0);
+    });
+
+    it("supersedes the earlier publication when a new version is approved and published, and keeps the first", async () => {
+      await addGuardian("Siti Ibu");
+      const manager = await signIn(coordinator, MANAGER);
+      const first = await approvedWeekly();
+      await publish(manager, first);
+      await reopenWeekA();
+      const cookie = await signIn(teacher, WRITER);
+      const base = `/api/iep/students/${ids.ana}/evidence`;
+      const week = await call<{ version: number }>("GET", `${base}?week_starting=${WEEK_A}`, cookie);
+      const body = { week_starting: WEEK_A, expected_version: week.body.data!.version, entries: [entry({ score: 5, response_outcome: "Greeted everyone" })] };
+      await call("PUT", base, cookie, body);
+      await call("POST", `${base}/submit`, cookie, { ...body, expected_version: body.expected_version + 1 });
+      const rebuilt = (await generate(cookie, { expected_version: first.version })).body.data!;
+      const sent = (await submit(cookie, rebuilt)).body.data!;
+      const approved = (await decide(manager, "coordinator", sent)).body.data!;
+
+      const res = await publish(manager, approved);
+
+      expect(res.body.data!.publication).toMatchObject({ number: 2, report_version: 2 });
+      const list = (await publications(manager, first.id)).body.data!.items;
+      expect(list.map((item) => [item.number, item.status, item.report_version])).toEqual([[2, "PUBLISHED", 2], [1, "SUPERSEDED", 1]]);
+    });
+
+    it("lists each publication with the guardians and who has read it, and keeps a reader who left", async () => {
+      const mother = await addGuardian("Siti Ibu", { is_primary: true });
+      const left = await addGuardian("Dewi Bibi", { is_active: false });
+      await addGuardian("Gone Silent", { is_active: false, central_id: centralId("pub-silent") });
+      const report = await approvedWeekly();
+      const manager = await signIn(coordinator, MANAGER);
+      await publish(manager, report);
+      const stored = await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } });
+      await prismaClient.iepReportAcknowledgment.create({ data: { publication_id: stored.id, guardian_id: mother.id } });
+      await prismaClient.iepReportAcknowledgment.create({ data: { publication_id: stored.id, guardian_id: left.id } });
+
+      const res = await publications(await signIn(teacher, READER), report.id);
+      const guardians = res.body.data!.items[0]!.guardians;
+
+      expect(guardians.map((guardian) => [guardian.full_name, guardian.acknowledged_at !== null])).toEqual([["Siti Ibu", true], ["Dewi Bibi", true]]);
+      expect(JSON.stringify(res.body)).not.toContain("@parents.example.com");
+      expect((await getReport(manager, report.id)).body.data!.publication).toMatchObject({ guardian_count: 1, acknowledged_count: 2 });
+    });
+
+    it("shows when a report was published in the lists, and refuses a reader out of reach", async () => {
+      await addGuardian("Siti Ibu");
+      const report = await approvedWeekly();
+      const manager = await signIn(coordinator, MANAGER);
+      await publish(manager, report);
+
+      const list = await listReports(await signIn(teacher, WRITER));
+      const inQueue = await queue(manager, `stage=${IepReviewStage.COORDINATOR}&queue=${IepReportQueue.APPROVED}`);
+
+      expect(list.body.data!.items[0]!.published_at).not.toBeNull();
+      expect(inQueue.body.data!.items[0]!.published_at).not.toBeNull();
+      expect((await publications(await signIn(otherTeacher, READER), report.id)).status).toBe(403);
     });
   });
 

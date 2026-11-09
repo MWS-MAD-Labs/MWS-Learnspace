@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
+import { IepReportPublicationService } from "../service/iep-report-publication-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
 import type { AuthVariables } from "../type/hono-context";
@@ -111,5 +112,16 @@ export class IepController {
   static async reportQueue(c: Ctx) {
     const query = Validation.validate(IepReportValidation.QUEUE_QUERY, c.req.query());
     return c.json({ data: await IepReportReviewService.queue(query, c.get("principal")) });
+  }
+
+  static async publishReport(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepReportValidation.PUBLISH, await body(c));
+    return c.json({ data: await IepReportPublicationService.publish(params.id, request, c.get("principal")) });
+  }
+
+  static async reportPublications(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepReportPublicationService.list(params.id, c.get("principal")) });
   }
 }

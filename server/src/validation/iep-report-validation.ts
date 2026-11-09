@@ -39,6 +39,8 @@ export class IepReportValidation {
 
   static readonly SUBMIT = z.object(reviewed).strict();
 
+  static readonly PUBLISH = z.object(reviewed).strict();
+
   static readonly DECISION = decision;
 
   static readonly QUEUE_QUERY = z
@@ -53,6 +55,7 @@ export class IepReportValidation {
 
 export type IepReportListQuery = z.infer<typeof IepReportValidation.LIST_QUERY>;
 export type IepReportGenerateRequest = z.infer<typeof IepReportValidation.GENERATE>;
+export type IepReportPublishRequest = z.infer<typeof IepReportValidation.PUBLISH>;
 export type IepReportSubmitRequest = z.infer<typeof IepReportValidation.SUBMIT>;
 export type IepReportDecisionRequest = z.infer<typeof IepReportValidation.DECISION>;
 export type IepReportQueueQuery = z.infer<typeof IepReportValidation.QUEUE_QUERY>;

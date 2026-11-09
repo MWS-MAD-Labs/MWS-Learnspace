@@ -1,0 +1,88 @@
+import { IepErrorMessage } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
+import { IepPublicationStatus, IepReportStatus, type Prisma } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { AuthPrincipal } from "../model/auth-model";
+import { toParentSafeReport, type IepReportResponse, type IepReportSnapshot } from "../model/iep-report-model";
+import { serializable } from "../utils/iep-transaction";
+import type { IepReportPublishRequest } from "../validation/iep-report-validation";
+import { loadReadableReport, loadReport, reportCore, staleIds, toResponse } from "./iep-report-query";
+
+export type IepPublicationGuardian = { id: string; full_name: string; relationship: string; acknowledged_at: string | null };
+
+export type IepPublicationResponse = {
+  id: string;
+  number: number;
+  status: IepPublicationStatus;
+  report_version: number;
+  published_at: string;
+  published_by: string;
+  guardians: IepPublicationGuardian[];
+};
+
+// Showing an approved report to the guardians of the student. Publishing again, after the report was built again
+// and approved again, supersedes the earlier publication; the earlier one and its read receipts stay.
+export class IepReportPublicationService {
+  static async publish(reportId: string, request: IepReportPublishRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
+    await loadReadableReport(reportId, principal);
+    const now = new Date();
+    await serializable(async (tx) => {
+      const report = await reportCore(tx, reportId);
+      const current = report.versions[0]!;
+      if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (current.id !== request.expected_report_version_id) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
+      if (report.status !== IepReportStatus.APPROVED) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_APPROVED);
+      if ((await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
+      if (await tx.iepReportPublication.findUnique({ where: { report_version_id: current.id }, select: { id: true } })) {
+        throw new ResponseError(409, IepErrorMessage.REPORT_ALREADY_PUBLISHED);
+      }
+      if ((await tx.guardian.count({ where: { student_id: report.student_id, is_active: true } })) === 0) {
+        throw new ResponseError(409, IepErrorMessage.REPORT_NO_GUARDIAN);
+      }
+      const version = await tx.iepReportVersion.findUniqueOrThrow({ where: { id: current.id }, select: { snapshot: true } });
+      await tx.iepReportPublication.updateMany({ where: { report_id: reportId, status: IepPublicationStatus.PUBLISHED }, data: { status: IepPublicationStatus.SUPERSEDED, superseded_at: now } });
+      const last = await tx.iepReportPublication.aggregate({ where: { report_id: reportId }, _max: { number: true } });
+      await tx.iepReportPublication.create({
+        data: {
+          report_id: reportId,
+          report_version_id: current.id,
+          number: (last._max.number ?? 0) + 1,
+          snapshot: toParentSafeReport(version.snapshot as unknown as IepReportSnapshot, now) as unknown as Prisma.InputJsonValue,
+          published_by_id: principal.user.id,
+          published_at: now,
+        },
+      });
+    });
+    return toResponse(await loadReport(prismaClient, reportId), principal);
+  }
+
+  // The publications of a report, newest first, with each guardian and whether they have read it.
+  static async list(reportId: string, principal: AuthPrincipal): Promise<{ items: IepPublicationResponse[] }> {
+    const report = await loadReadableReport(reportId, principal);
+    const [publications, guardians] = await Promise.all([
+      prismaClient.iepReportPublication.findMany({
+        where: { report_id: reportId },
+        orderBy: { number: "desc" },
+        include: { published_by: { select: { email: true } }, report_version: { select: { version_number: true } }, acknowledgments: { select: { guardian_id: true, acknowledged_at: true } } },
+      }),
+      prismaClient.guardian.findMany({ where: { student_id: report.student_id }, select: { id: true, full_name: true, relationship: true, is_active: true }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] }),
+    ]);
+    return {
+      items: publications.map((publication) => {
+        const read = new Map(publication.acknowledgments.map((item) => [item.guardian_id, item.acknowledged_at]));
+        return {
+          id: publication.id,
+          number: publication.number,
+          status: publication.status,
+          report_version: publication.report_version.version_number,
+          published_at: publication.published_at.toISOString(),
+          published_by: publication.published_by.email,
+          // Those who can read it now, and those who read it before they were deactivated.
+          guardians: guardians
+            .filter((guardian) => guardian.is_active || read.has(guardian.id))
+            .map((guardian) => ({ id: guardian.id, full_name: guardian.full_name, relationship: guardian.relationship, acknowledged_at: read.get(guardian.id)?.toISOString() ?? null })),
+        };
+      }),
+    };
+  }
+}

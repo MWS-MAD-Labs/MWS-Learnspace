@@ -74,6 +74,7 @@ export const toItem = (report: ReportRow, stale: Set<string>): IepReportItem => 
   version_number: report.versions[0]!.version_number,
   generated_at: report.versions[0]!.generated_at.toISOString(),
   updated_at: report.updated_at.toISOString(),
+  published_at: report.publications[0]?.published_at.toISOString() ?? null,
 });
 
 // What a transaction needs of a report: its own columns and the latest version, nothing nested. A transaction has one
@@ -115,6 +116,8 @@ export async function loadReadableReport(reportId: string, principal: AuthPrinci
 export async function toResponse(report: ReportRow, principal: AuthPrincipal): Promise<IepReportResponse> {
   const stale = (await staleIds(prismaClient, [report])).has(report.id);
   const canWrite = await IepAccessService.canWrite(report.student_id, principal);
+  const guardianCount = await prismaClient.guardian.count({ where: { student_id: report.student_id, is_active: true } });
+  const published = report.publications[0] ?? null;
   const latest = report.versions[0]!;
   const editable = !IN_REVIEW.includes(report.status) && !(report.status === IepReportStatus.APPROVED && !stale);
   return {
@@ -146,5 +149,23 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
     can_review:
       (report.status === IepReportStatus.COORDINATOR_REVIEW && has(principal, Permission.IEP_MANAGE)) ||
       (report.status === IepReportStatus.DIRECTOR_REVIEW && has(principal, Permission.IEP_APPROVE)),
+    publication: published
+      ? {
+          id: published.id,
+          number: published.number,
+          report_version: published.report_version.version_number,
+          published_at: published.published_at.toISOString(),
+          published_by: published.published_by.email,
+          guardian_count: guardianCount,
+          acknowledged_count: published._count.acknowledgments,
+        }
+      : null,
+    // An approved report whose evidence did not change, not yet published in this version, with a guardian to show it to.
+    can_publish:
+      has(principal, Permission.IEP_MANAGE) &&
+      report.status === IepReportStatus.APPROVED &&
+      !stale &&
+      guardianCount > 0 &&
+      published?.report_version.version_number !== latest.version_number,
   };
 }

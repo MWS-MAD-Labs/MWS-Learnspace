@@ -120,6 +120,7 @@ model User {
   iep_evidence_authored       IepWeeklyEvidence[]
   iep_report_versions         IepReportVersion[]
   iep_report_reviews          IepReportReview[]
+  iep_publications            IepReportPublication[]
   iep_evidence_entries        IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
   observation_changes         ObservationChange[]
   fedc_observations           FedcObservation[]
@@ -456,6 +457,11 @@ enum IepReportStatus {
   APPROVED
 }
 
+enum IepPublicationStatus {
+  PUBLISHED
+  SUPERSEDED
+}
+
 enum IepReviewDecision {
   SUBMITTED
   COORDINATOR_APPROVED
@@ -565,6 +571,8 @@ model Guardian {
   created_at   DateTime             @default(now())
   updated_at   DateTime             @updatedAt
 
+  acknowledgments IepReportAcknowledgment[]
+
   @@index([email, is_active])
   @@index([student_id, is_active])
   @@map("guardians")
@@ -623,18 +631,19 @@ model IepEvidenceEntry {
 // A report of one student for one period, built from the weekly evidence that was submitted in it. Every build is a new
 // version with its own snapshot; version on the report rises with each change so a stale action is refused.
 model IepReport {
-  id           String             @id @default(uuid()) @db.Uuid
-  student_id   String             @db.Uuid
-  student      Student            @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  id           String                 @id @default(uuid()) @db.Uuid
+  student_id   String                 @db.Uuid
+  student      Student                @relation(fields: [student_id], references: [id], onDelete: Restrict)
   report_type  IepReportType
-  period_start DateTime           @db.Date
-  period_end   DateTime           @db.Date
-  status       IepReportStatus    @default(GENERATED)
-  version      Int                @default(1)
+  period_start DateTime               @db.Date
+  period_end   DateTime               @db.Date
+  status       IepReportStatus        @default(GENERATED)
+  version      Int                    @default(1)
   versions     IepReportVersion[]
   reviews      IepReportReview[]
-  created_at   DateTime           @default(now())
-  updated_at   DateTime           @updatedAt
+  publications IepReportPublication[]
+  created_at   DateTime               @default(now())
+  updated_at   DateTime               @updatedAt
 
   @@unique([student_id, report_type, period_start])
   @@index([status, report_type])
@@ -642,20 +651,56 @@ model IepReport {
 }
 
 model IepReportVersion {
-  id              String            @id @default(uuid()) @db.Uuid
-  report_id       String            @db.Uuid
-  report          IepReport         @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  id              String                @id @default(uuid()) @db.Uuid
+  report_id       String                @db.Uuid
+  report          IepReport             @relation(fields: [report_id], references: [id], onDelete: Cascade)
   version_number  Int
   snapshot        Json
   // Hash of the evidence entries the snapshot was built from; a different hash later means the report is stale.
-  coverage_hash   String            @db.VarChar(64)
-  generated_by_id String            @db.Uuid
-  generated_by    User              @relation(fields: [generated_by_id], references: [id], onDelete: Restrict)
-  generated_at    DateTime          @default(now())
+  coverage_hash   String                @db.VarChar(64)
+  generated_by_id String                @db.Uuid
+  generated_by    User                  @relation(fields: [generated_by_id], references: [id], onDelete: Restrict)
+  generated_at    DateTime              @default(now())
   reviews         IepReportReview[]
+  publication     IepReportPublication?
 
   @@unique([report_id, version_number])
   @@map("iep_report_versions")
+}
+
+// What guardians were shown of an approved report. The snapshot is the parent-safe copy made when it was published, so
+// later changes never rewrite it. A newer publication of the same report supersedes the one before.
+model IepReportPublication {
+  id                String                    @id @default(uuid()) @db.Uuid
+  report_id         String                    @db.Uuid
+  report            IepReport                 @relation(fields: [report_id], references: [id], onDelete: Restrict)
+  report_version_id String                    @unique @db.Uuid
+  report_version    IepReportVersion          @relation(fields: [report_version_id], references: [id], onDelete: Restrict)
+  number            Int
+  status            IepPublicationStatus      @default(PUBLISHED)
+  snapshot          Json
+  published_by_id   String                    @db.Uuid
+  published_by      User                      @relation(fields: [published_by_id], references: [id], onDelete: Restrict)
+  published_at      DateTime                  @default(now())
+  superseded_at     DateTime?
+  acknowledgments   IepReportAcknowledgment[]
+
+  @@unique([report_id, number])
+  @@index([report_id, status])
+  @@map("iep_report_publications")
+}
+
+// A guardian saying they have read a publication.
+model IepReportAcknowledgment {
+  id              String               @id @default(uuid()) @db.Uuid
+  publication_id  String               @db.Uuid
+  publication     IepReportPublication @relation(fields: [publication_id], references: [id], onDelete: Cascade)
+  guardian_id     String               @db.Uuid
+  guardian        Guardian             @relation(fields: [guardian_id], references: [id], onDelete: Restrict)
+  acknowledged_at DateTime             @default(now())
+
+  @@unique([publication_id, guardian_id])
+  @@map("iep_report_acknowledgments")
 }
 
 // The review trail of a report: who sent it, approved it or asked for a revision, and why. Never changed.
