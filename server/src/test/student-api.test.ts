@@ -13,7 +13,7 @@ import { SupportSyncService } from "../service/support-sync-service";
 import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
-import { centralStudent, centralSupport } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
@@ -52,8 +52,9 @@ describe("GET /api/classes/:id/students", () => {
       centralStudent("ana", { full_name: "Ana Lestari" }),
       centralStudent("budi", { current_class_id: centralId("b") }),
     ]);
+    FakeCentral.specialEducation([centralSpecialEducation("ana"), centralSpecialEducation("budi")]);
     await StudentSyncService.syncStudents();
-    FakeCentral.supports([centralSupport("ana", "se-b"), centralSupport("ana", "se-a"), centralSupport("budi", "se-a")]);
+    FakeCentral.supports([centralSupport("ana", "se-a"), centralSupport("budi", "se-a")]);
     await SupportSyncService.syncSupports();
 
     classIds = Object.fromEntries((await findTestClasses()).map((klass) => [klass.name.replace("Class ", ""), klass.id]));
@@ -66,6 +67,7 @@ describe("GET /api/classes/:id/students", () => {
   afterAll(async () => {
     FakeCentral.resetStudents();
     FakeCentral.resetSupports();
+    FakeCentral.specialEducation([]);
     FakeCentral.resetClasses();
     await deleteAllTestData();
     await people.cleanup();
@@ -114,11 +116,11 @@ describe("GET /api/classes/:id/students", () => {
     expect(res.body.data![0]).toMatchObject({ email: "ana@millennia21.id", gender: "FEMALE", grade: { name: "Grade 1" } });
   });
 
-  it("names the special education teachers of each student, sorted", async () => {
+  it("names the special education teacher of each student", async () => {
     const res = await get(studentsUrl(classIds.a!), await signIn(teacher));
 
     expect(res.body.data!.map((student) => student.support_teachers.map((support) => support.name))).toEqual([
-      ["Teacher se-a", "Teacher se-b"],
+      ["Teacher se-a"],
       [],
     ]);
   });

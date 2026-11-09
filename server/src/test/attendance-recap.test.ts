@@ -16,7 +16,7 @@ import { centralId } from "./academic-fixtures";
 import { addDays, beforeYear, lastSchoolDay, nextSchoolDay, previousSchoolDay, syncYearAroundToday } from "./attendance-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
-import { centralStudent, centralSupport } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
@@ -63,6 +63,7 @@ describe("GET /api/classes/:id/attendance/recap", () => {
     ]);
     await ClassSyncService.syncClasses();
     FakeCentral.students([centralStudent("zed", { full_name: "Zed" }), centralStudent("ana", { full_name: "Ana" })]);
+    FakeCentral.specialEducation([centralSpecialEducation("ana")]);
     await StudentSyncService.syncStudents();
     const support = centralSupport("ana", "se");
     FakeCentral.supports([{ ...support, workforce_member: { ...support.workforce_member, person_id: seTeacher.sub } }]);
@@ -78,6 +79,7 @@ describe("GET /api/classes/:id/attendance/recap", () => {
 
   afterAll(async () => {
     FakeCentral.resetSupports();
+    FakeCentral.specialEducation([]);
     FakeCentral.resetStudents();
     FakeCentral.resetClasses();
     await deleteAllTestData();

@@ -20,7 +20,7 @@ import { beforeYear, lastSchoolDay, nextSchoolDay, pastWeekend, previousSchoolDa
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { APPROVER, correct, decideCorrection, requestCorrection } from "./correction-fixtures";
-import { centralStudent, centralSupport } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
@@ -88,6 +88,7 @@ describe("attendance", () => {
       centralStudent("cici", { current_class_id: centralId("b") }),
       centralStudent("left", { full_name: "Left" }),
     ]);
+    FakeCentral.specialEducation([centralSpecialEducation("ana"), centralSpecialEducation("left"), centralSpecialEducation("zed"), centralSpecialEducation("cici")]);
     await StudentSyncService.syncStudents();
     FakeCentral.supports([
       supportBy("ana", "se", seTeacher),
@@ -116,6 +117,7 @@ describe("attendance", () => {
   afterAll(async () => {
     FakeCentral.resetStudents();
     FakeCentral.resetSupports();
+    FakeCentral.specialEducation([]);
     FakeCentral.resetClasses();
     await deleteAllTestData();
     await people.cleanup();

@@ -15,7 +15,7 @@ import { centralId } from "./academic-fixtures";
 import { addDays, today } from "./attendance-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
-import { centralStudent, centralSupport } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
 import { createPersonTracker, testLabel, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
@@ -82,6 +82,7 @@ describe("observation audit log", () => {
     ]);
     await ClassSyncService.syncClasses();
     FakeCentral.students([centralStudent("zara"), centralStudent("bima", { current_class_id: centralId("b"), current_class: "Class b" })]);
+    FakeCentral.specialEducation([centralSpecialEducation("zara"), centralSpecialEducation("bima")]);
     await StudentSyncService.syncStudents();
     const member = { ...centralSupport("zara", "oaud-se").workforce_member, person_id: teacher.sub, email: teacher.email };
     FakeCentral.supports([centralSupport("zara", "oaud-se", { workforce_member: member }), centralSupport("bima", "oaud-se", { workforce_member: member })]);
@@ -104,6 +105,7 @@ describe("observation audit log", () => {
 
   afterAll(async () => {
     FakeCentral.resetSupports();
+    FakeCentral.specialEducation([]);
     FakeCentral.resetStudents();
     FakeCentral.resetClasses();
     await deleteAllTestData();
