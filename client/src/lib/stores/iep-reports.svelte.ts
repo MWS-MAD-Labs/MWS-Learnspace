@@ -7,7 +7,7 @@ import { IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepEvidenceState, IepReportType } from "#lib/constants/iep.ts";
 import { DEFAULT_PAGE_SIZE, type PageSize } from "#lib/constants/ui.ts";
 import { auditSlice } from "#lib/utils/audit.ts";
-import { reportPeriodOptions } from "#lib/utils/iep-report.ts";
+import { reportBlocksGenerate, reportPeriodKey, reportPeriodOptions } from "#lib/utils/iep-report.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepReport, IepReportList } from "#lib/validation/iep-report.ts";
 import { toast } from "./toast.svelte.ts";
@@ -21,6 +21,8 @@ export class IepReportsState {
   year = $state<AcademicYear | null>(null);
   // The Mondays of the weeks that were submitted, or null while that is not known: then every started period is offered.
   mondays = $state<string[] | null>(null);
+  // The periods that already have a report that blocks building it again, as reportPeriodKey values.
+  taken = $state<string[]>([]);
   generating = $state(false);
   type = $state<IepReportType>(IepReportType.WEEKLY);
   period = $state("");
@@ -38,7 +40,17 @@ export class IepReportsState {
 
   // Read when needed, because the day comes from the constructor.
   get periods() {
-    return reportPeriodOptions(this.type, this.year, this.today(), this.mondays);
+    return this.#open(this.type);
+  }
+
+  // Started periods with evidence, leaving out the ones that already have a report in the way.
+  #open(type: IepReportType) {
+    return reportPeriodOptions(type, this.year, this.today(), this.mondays).filter((option) => !this.taken.includes(reportPeriodKey(type, option.value)));
+  }
+
+  // Of this type, every period with evidence already has a report in the way.
+  get allTaken() {
+    return reportPeriodOptions(this.type, this.year, this.today(), this.mondays).length > 0 && this.periods.length === 0;
   }
 
   // Known to have no submitted week at all.
@@ -48,7 +60,7 @@ export class IepReportsState {
 
   // The types with a period to pick. Weekly is always there.
   get typeOptions() {
-    return Object.values(IepReportType).filter((type) => type === IepReportType.WEEKLY || reportPeriodOptions(type, this.year, this.today(), this.mondays).length > 0);
+    return Object.values(IepReportType).filter((type) => type === IepReportType.WEEKLY || this.#open(type).length > 0);
   }
 
   async load() {
@@ -80,7 +92,12 @@ export class IepReportsState {
   async openGenerate() {
     this.refusal = null;
     this.generating = true;
-    const [years, weeks] = await Promise.all([this.year ? null : fetchAcademicYears(), fetchEvidenceWeeks(this.studentId)]);
+    const [years, weeks, reports] = await Promise.all([
+      this.year ? null : fetchAcademicYears(),
+      fetchEvidenceWeeks(this.studentId),
+      fetchStudentReports(this.studentId, { [IepReportQuery.SIZE]: "100" }),
+    ]);
+    this.taken = reports.status === LoadStatus.OK ? reports.data.items.filter(reportBlocksGenerate).map((item) => reportPeriodKey(item.report_type, item.period_start)) : [];
     if (years?.status === LoadStatus.OK) this.year = years.data.find((year) => year.is_active) ?? null;
     this.mondays = weeks.status === LoadStatus.OK ? weeks.data.items.filter((item) => item.state === IepEvidenceState.SUBMITTED).map((item) => item.week_starting) : null;
     this.setType(this.type);
@@ -92,7 +109,7 @@ export class IepReportsState {
 
   setType(type: IepReportType) {
     this.type = type;
-    this.period = reportPeriodOptions(type, this.year, this.today(), this.mondays)[0]?.value ?? "";
+    this.period = this.#open(type)[0]?.value ?? "";
     this.refusal = null;
   }
 

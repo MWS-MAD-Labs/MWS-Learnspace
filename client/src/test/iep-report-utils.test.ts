@@ -9,6 +9,7 @@ import {
   canReviewReports,
   canWriteReports,
   periodHasEvidence,
+  reportBlocksGenerate,
   periodLabel,
   reportCell,
   reportPeriodEnd,
@@ -84,6 +85,17 @@ describe("periods with evidence", () => {
     expect(values(reportPeriodOptions(IepReportType.MONTHLY, year, TODAY, ["2026-09-28"]))).toEqual(["2026-09-01"]);
     expect(reportPeriodOptions(IepReportType.WEEKLY, year, TODAY, [])).toEqual([]);
     expect(reportPeriodOptions(IepReportType.WEEKLY, year, TODAY, null)).toHaveLength(12);
+  });
+});
+
+describe("reports that stand in the way", () => {
+  it("blocks building again only while in review, or approved with unchanged evidence", () => {
+    expect(reportBlocksGenerate({ status: IepReportStatus.COORDINATOR_REVIEW, is_stale: false })).toBe(true);
+    expect(reportBlocksGenerate({ status: IepReportStatus.DIRECTOR_REVIEW, is_stale: true })).toBe(true);
+    expect(reportBlocksGenerate({ status: IepReportStatus.APPROVED, is_stale: false })).toBe(true);
+    expect(reportBlocksGenerate({ status: IepReportStatus.APPROVED, is_stale: true })).toBe(false);
+    expect(reportBlocksGenerate({ status: IepReportStatus.GENERATED, is_stale: false })).toBe(false);
+    expect(reportBlocksGenerate({ status: IepReportStatus.REVISION_REQUESTED, is_stale: false })).toBe(false);
   });
 });
 

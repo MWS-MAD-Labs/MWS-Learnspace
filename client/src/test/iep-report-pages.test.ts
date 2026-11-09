@@ -63,6 +63,7 @@ afterEach(() => {
 
 // Submitted weeks across the test year, so every period the dialog can offer has evidence.
 const submittedWeek = (monday: string) => ({ week_starting: monday, state: IepEvidenceState.SUBMITTED, version: 2, entry_count: 1, submitted_at: "2026-09-21T03:00:00.000Z" });
+const ALL_REPORTS = iepStudentReportsPath(IEP_STUDENT_ID, { size: "100" });
 const WEEKS_PATH = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
 const EVIDENCE_EVERYWHERE = { [WEEKS_PATH]: [ok(evidenceWeeks(["2026-07-13", "2026-08-10", "2026-09-14", "2026-10-12", "2026-11-02"].map(submittedWeek)))] };
 
@@ -116,7 +117,7 @@ describe("/iep/students/[id]/reports", () => {
 
   describe("generating a report", () => {
     const openDialog = async (routes: Record<string, ReturnType<typeof ok>[]> = {}, list = reportList([])) => {
-      const fetch = await open(WRITER, { ...EVIDENCE_EVERYWHERE, ...routes }, list);
+      const fetch = await open(WRITER, { ...EVIDENCE_EVERYWHERE, [ALL_REPORTS]: [ok(list)], ...routes }, list);
       await userEvent.click(screen.getByRole("button", { name: IepReportText.GENERATE }));
       return { fetch, dialog: await screen.findByRole("dialog", { name: IepReportFormText.GENERATE_TITLE }) };
     };
@@ -152,6 +153,31 @@ describe("/iep/students/[id]/reports", () => {
 
       expect(within(dialog).getByText(IepStepText.NO_PERIOD_WITH_EVIDENCE, { exact: false })).toBeInTheDocument();
       expect(within(dialog).getByRole("link", { name: "Weekly Evidence" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
+      expect(within(dialog).getByRole("button", { name: IepReportFormText.GENERATE_CONFIRM })).toBeDisabled();
+    });
+
+    it("leaves out a period whose report is approved or in review, and offers the ones that can be built again", async () => {
+      const approved = reportItem({ id: REPORT_ID, period_start: "2026-11-02", period_end: "2026-11-08", status: IepReportStatus.APPROVED });
+      const sentBack = reportItem({ id: SECOND_REPORT_ID, period_start: "2026-10-12", period_end: "2026-10-18", status: IepReportStatus.REVISION_REQUESTED });
+      const { dialog } = await openDialog({}, reportList([approved, sentBack]));
+
+      expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) })).toHaveTextContent("12 Oct to 18 Oct 2026");
+      await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) }));
+      expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["12 Oct to 18 Oct 2026", "14 Sept to 20 Sept 2026"]);
+    });
+
+    it("offers an approved period again when its evidence changed", async () => {
+      const stale = reportItem({ period_start: "2026-11-02", period_end: "2026-11-08", status: IepReportStatus.APPROVED, is_stale: true });
+      const { dialog } = await openDialog({}, reportList([stale]));
+
+      expect(within(dialog).getByRole("button", { name: new RegExp(IepReportFormText.PERIOD_LABEL) })).toHaveTextContent("2 Nov to 8 Nov 2026");
+    });
+
+    it("says every period already has a report when nothing is left to build, and keeps Generate off", async () => {
+      const review = reportItem({ period_start: "2026-11-02", period_end: "2026-11-08", status: IepReportStatus.COORDINATOR_REVIEW });
+      const { dialog } = await openDialog({ [WEEKS_PATH]: [ok(evidenceWeeks([submittedWeek("2026-11-02")]))] }, reportList([review]));
+
+      expect(within(dialog).getByText(IepStepText.ALL_PERIODS_TAKEN)).toBeInTheDocument();
       expect(within(dialog).getByRole("button", { name: IepReportFormText.GENERATE_CONFIRM })).toBeDisabled();
     });
 

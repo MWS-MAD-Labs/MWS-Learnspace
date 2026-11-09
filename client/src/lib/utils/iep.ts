@@ -162,8 +162,8 @@ export enum IepStepState {
 export type IepStep = { key: IepStepKey; label: IepTabLabel; href: string; state: IepStepState; reason?: IepStepText };
 
 // All three steps always show. Evidence and reports wait for a ready plan, and say so. submittedWeeks is how many weeks
-// of evidence were submitted, or null while that is not known.
-export function iepSteps(studentId: string, status: IepPlanStatus, submittedWeeks: number | null): IepStep[] {
+// of evidence were submitted and reportCount how many reports were made (approved or not), or null while not known.
+export function iepSteps(studentId: string, status: IepPlanStatus, submittedWeeks: number | null, reportCount: number | null = null): IepStep[] {
   const ready = status === IepPlanStatus.READY;
   const locked = { state: IepStepState.LOCKED, reason: IepStepText.LOCKED_PLAN } as const;
   return [
@@ -174,7 +174,7 @@ export function iepSteps(studentId: string, status: IepPlanStatus, submittedWeek
       href: iepEvidenceRoute(studentId),
       ...(ready ? { state: submittedWeeks !== null && submittedWeeks > 0 ? IepStepState.DONE : IepStepState.TODO } : locked),
     },
-    { key: IepStepKey.REPORTS, label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId), ...(ready ? { state: IepStepState.TODO } : locked) },
+    { key: IepStepKey.REPORTS, label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId), ...(ready ? { state: reportCount !== null && reportCount > 0 ? IepStepState.DONE : IepStepState.TODO } : locked) },
   ];
 }
 

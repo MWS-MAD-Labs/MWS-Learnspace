@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceWeeksPath, iepStudentPath } from "#lib/constants/api.ts";
+import { iepEvidenceWeeksPath, iepStudentPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepStepText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
@@ -164,8 +164,10 @@ describe("the layout of a student", () => {
 describe("the progress of a student", () => {
   const WEEKS = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
   const weeks = (states: string[]) => ok({ items: states.map((state, index) => ({ week_starting: `2026-10-${String(5 + index * 7).padStart(2, "0")}`, state, version: 1, entry_count: 1, submitted_at: null })), paging: { page: 1, size: 52, total: states.length, total_pages: 1 } });
-  const load = async (status: IepPlanStatus, weeksReply = weeks([])) => {
-    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: status }))], [WEEKS]: [weeksReply] });
+  const REPORTS = iepStudentReportsPath(IEP_STUDENT_ID, { size: "1" });
+  const reportsOf = (total: number) => ok({ items: [], paging: { page: 1, size: 1, total, total_pages: total } });
+  const load = async (status: IepPlanStatus, weeksReply = weeks([]), total = 0) => {
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: status }))], [WEEKS]: [weeksReply], [REPORTS]: [reportsOf(total)] });
     const state = new IepDesignState(IEP_STUDENT_ID, () => "2026-11-05");
     await state.load();
     return state;
@@ -194,4 +196,10 @@ describe("the progress of a student", () => {
     expect(state.submittedWeeks).toBeNull();
     expect(fetch.mock.calls.some(([url]) => String(url).includes("/evidence"))).toBe(false);
   });
+
+  it("counts the reports that were made, approved or not", async () => {
+    expect((await load(IepPlanStatus.READY, weeks(["SUBMITTED"]), 3)).reportCount).toBe(3);
+    expect((await load(IepPlanStatus.READY)).reportCount).toBe(0);
+  });
 });
+

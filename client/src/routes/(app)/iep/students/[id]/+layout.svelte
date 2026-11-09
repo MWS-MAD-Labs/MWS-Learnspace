@@ -35,7 +35,7 @@
 
   const design = $derived(state.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
-  const steps = $derived(iepSteps(studentId, status, state.submittedWeeks));
+  const steps = $derived(iepSteps(studentId, status, state.submittedWeeks, state.reportCount));
   const currentHref = $derived(activeStepHref(page.url.pathname, steps));
   const currentStep = $derived(steps.find((step) => step.href === currentHref));
   const next = $derived(design && currentStep ? iepNextStep(currentStep.key, design, state.submittedWeeks) : null);

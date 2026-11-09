@@ -125,6 +125,13 @@ function monthStarts(yearStart: string, today: string): string[] {
   return starts;
 }
 
+// A report that stands in the way of building the period again: one in review, or approved with its evidence unchanged.
+// The others (just generated, sent back, or out of date) can be built again.
+export const reportBlocksGenerate = (item: Pick<IepReportItem, "status" | "is_stale">) =>
+  item.status === IepReportStatus.COORDINATOR_REVIEW || item.status === IepReportStatus.DIRECTOR_REVIEW || (item.status === IepReportStatus.APPROVED && !item.is_stale);
+
+export const reportPeriodKey = (type: IepReportType, start: string) => `${type}:${start}`;
+
 // The last day of a period that starts on start, or null when the calendar does not know it.
 export function reportPeriodEnd(type: IepReportType, start: string, year: AcademicYear | null): string | null {
   switch (type) {

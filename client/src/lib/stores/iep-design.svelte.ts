@@ -1,6 +1,8 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
+import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
 import { addIepGoal, fetchIepDesign, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
+import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepFormText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -19,6 +21,8 @@ export class IepDesignState {
   // Weeks of evidence that were submitted; null while unknown, which locks and hints nothing.
   submittedWeeks = $state<number | null>(null);
   readonly noEvidenceYet = $derived(this.submittedWeeks === 0);
+  // Reports made for the student, approved or not; null while unknown.
+  reportCount = $state<number | null>(null);
   form = $state<GoalForm | null>(null);
   // The goal a new version is written for; null while adding a goal.
   revising = $state<IepGoal | null>(null);
@@ -65,10 +69,13 @@ export class IepDesignState {
   async #loadWeeks() {
     if (this.design?.plan_status !== IepPlanStatus.READY) {
       this.submittedWeeks = null;
+      this.reportCount = null;
       return;
     }
     const weeks = await fetchEvidenceWeeks(this.studentId);
     this.submittedWeeks = weeks.status === LoadStatus.OK ? weeks.data.items.filter((item) => item.state === IepEvidenceState.SUBMITTED).length : null;
+    const reports = await fetchStudentReports(this.studentId, { [IepReportQuery.SIZE]: "1" });
+    this.reportCount = reports.status === LoadStatus.OK ? reports.data.paging.total : null;
   }
 
   markStale() {

@@ -98,6 +98,13 @@ describe("the steps of a student", () => {
     expect(states(IepPlanStatus.READY, 2)[1]).toEqual([IepTabLabel.EVIDENCE, "done"]);
   });
 
+  it("marks reports done once one was made, approved or not", () => {
+    expect(iepSteps(IEP_STUDENT_ID, IepPlanStatus.READY, 2, 0)[2]!.state).toBe("todo");
+    expect(iepSteps(IEP_STUDENT_ID, IepPlanStatus.READY, 2, null)[2]!.state).toBe("todo");
+    expect(iepSteps(IEP_STUDENT_ID, IepPlanStatus.READY, 2, 1)[2]!.state).toBe("done");
+    expect(iepSteps(IEP_STUDENT_ID, IepPlanStatus.DRAFT, 0, 4)[2]!.state).toBe("locked");
+  });
+
   it("lights the step whose address holds the page, the longest one when several do", () => {
     const steps = iepSteps(IEP_STUDENT_ID, IepPlanStatus.READY, 1);
 

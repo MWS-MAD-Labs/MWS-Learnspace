@@ -26,6 +26,8 @@
       <Select id="iep-report-period" label={IepReportFormText.PERIOD_LABEL} options={state.periods} value={state.period} onchange={(value) => state.setPeriod(value)} />
     {:else if state.noEvidence}
       <p class="hint">{IepStepText.NO_PERIOD_WITH_EVIDENCE} <a href={iepEvidenceRoute(state.studentId)}>{IepTabLabel.EVIDENCE}</a></p>
+    {:else if state.allTaken}
+      <p class="hint">{IepStepText.ALL_PERIODS_TAKEN}</p>
     {:else}
       <p class="hint">{state.mondays === null ? IepReportFormText.NO_PERIODS : IepStepText.NO_PERIOD_OF_TYPE}</p>
     {/if}
