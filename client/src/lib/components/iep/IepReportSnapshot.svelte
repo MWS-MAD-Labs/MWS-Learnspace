@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { HandHelping, House, Sparkles } from "@lucide/svelte";
   import { Badge, ScoreMeter } from "#lib/components/ui/index.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -17,9 +16,9 @@
   // What the family can build on, what still needs help, and what to do at home. A point nobody wrote is left out.
   const points = (entry: ReportEntry) =>
     [
-      { label: IepReportText.WENT_WELL, text: entry.strengths, icon: Sparkles },
-      { label: IepReportText.NEEDS_SUPPORT, text: entry.support_needs, icon: HandHelping },
-      { label: IepReportText.AT_HOME, text: entry.home_school_connection, icon: House },
+      { label: IepReportText.WENT_WELL, text: entry.strengths },
+      { label: IepReportText.NEEDS_SUPPORT, text: entry.support_needs },
+      { label: IepReportText.AT_HOME, text: entry.home_school_connection },
     ].filter((point) => point.text.trim() !== "");
 </script>
 
@@ -42,7 +41,7 @@
     <ul class="points">
       {#each points(section.latest) as point (point.label)}
         <li>
-          <p class="label"><point.icon size={16} aria-hidden="true" /> {point.label}</p>
+          <p class="label">{point.label}</p>
           <p class="text">{point.text}</p>
         </li>
       {/each}
