@@ -1203,7 +1203,7 @@ export enum IepFormText {
 
 export enum GuardianText {
   BRAND = "Learnspace",
-  PORTAL = "Family Portal",
+  SIGNED_IN_AS = "Signed in as",
   SIGN_IN_HEADLINE = "Welcome",
   CODE_HEADLINE = "Check your email",
   SIGN_IN_INTRO = "Enter your email and we will send you a code.",

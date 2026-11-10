@@ -17,7 +17,7 @@
 </script>
 
 <section class="page">
-  <IconLink href={GuardianRoute.HOME} label={GuardianText.BACK} icon={ArrowLeft} />
+  <div class="back"><IconLink href={GuardianRoute.HOME} label={GuardianText.BACK} icon={ArrowLeft} /></div>
   {#if state.status === LoadStatus.OK && state.report}
     <GuardianReportView {state} report={state.report} />
   {:else if state.status === LoadStatus.NOT_FOUND || state.status === LoadStatus.FORBIDDEN}
@@ -30,6 +30,10 @@
 </section>
 
 <style lang="scss">
+  .back {
+    align-self: flex-start;
+  }
+
   .page {
     display: flex;
     flex-direction: column;

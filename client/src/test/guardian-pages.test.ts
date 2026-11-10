@@ -153,17 +153,18 @@ describe("the sign-in page without a bar", () => {
 
     expect(screen.getByRole("heading", { name: GuardianText.SIGN_IN_HEADLINE })).toBeTruthy();
     expect(screen.getByText(GuardianText.BRAND)).toBeTruthy();
-    expect(screen.queryByText(GuardianText.PORTAL)).toBeNull();
+    expect(screen.queryByText(/Family Portal/)).toBeNull();
     expect(screen.queryByRole("button", { name: GuardianText.SIGN_OUT })).toBeNull();
     expect(screen.queryByRole("banner")).toBeNull();
   });
 
-  it("keeps the bar for a guardian who is signed in", async () => {
+  it("has no bar for a guardian who is signed in either: the name and Sign Out are plain, the address is at the foot", async () => {
     render(Shell, { email: "mom@parents.example.com", onsignout: () => undefined, children: createRawSnippet(() => ({ render: () => "<p>Reports</p>" })) });
 
-    expect(screen.getByRole("banner")).toBeTruthy();
-    expect(screen.getByText(GuardianText.PORTAL)).toBeTruthy();
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(screen.getByText(GuardianText.BRAND)).toBeTruthy();
     expect(screen.getByRole("button", { name: GuardianText.SIGN_OUT })).toBeTruthy();
+    expect(screen.getByText("Signed in as mom@parents.example.com")).toBeTruthy();
   });
 });
 
@@ -358,6 +359,16 @@ describe("guardian report page", () => {
     pageState.params = { id: PUB_1 };
   });
 
+  it("keeps the way back to the left, not stretched across the page", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
+    const { container } = render(ReportPage);
+    await screen.findByText("Greets classmates");
+
+    const back = screen.getByRole("link", { name: GuardianText.BACK });
+    expect(back.parentElement?.className).toContain("back");
+    expect(container.querySelector(".page > a")).toBeNull();
+  });
+
   it("shows the goals in words, and nothing the school keeps to itself", async () => {
     mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
     render(ReportPage);
@@ -430,7 +441,7 @@ describe("guardian layout", () => {
     mount();
 
     expect(await screen.findByText("inside")).toBeTruthy();
-    expect(screen.getByText("mom@parents.example.com")).toBeTruthy();
+    expect(screen.getByText("Signed in as mom@parents.example.com")).toBeTruthy();
     expect(screen.getByRole("button", { name: GuardianText.SIGN_OUT })).toBeTruthy();
   });
 
