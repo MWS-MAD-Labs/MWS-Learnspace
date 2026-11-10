@@ -957,7 +957,7 @@ export enum IepText {
   NO_GOALS = "There are no goals yet.",
   STRATEGY = "Strategy and Support",
   CRITERIA = "Success Criteria",
-  EFFECTIVE = "Effective",
+  EFFECTIVE = "Effective Period",
   FROM = "from",
   UNTIL = "until",
   OPEN_ENDED = "no end date",
@@ -1184,6 +1184,7 @@ export enum IepFormText {
   CRITERIA_REQUIRED = "Write the success criteria.",
   FROM_REQUIRED = "Pick the day the goal starts.",
   DATE_ORDER = "The end must not be before the start.",
+  TO_REQUIRED = "Pick the day the goal ends.",
   REASON_REQUIRED = "A reason is required.",
   CLOSE = "Close",
 }
@@ -1292,6 +1293,8 @@ export enum IepOverviewText {
 export enum IepListText {
   AWAITING_REVIEW = "Awaiting Review",
   WAITING_FILTER = "Waiting for My Review",
+  ALL_STUDENTS = "All Students",
+  FILTER_LEGEND = "Show Students",
 }
 
 export enum IepProgressText {
@@ -1334,4 +1337,24 @@ export enum IepPeriodText {
   WEEK_REPORT_NONE = "No weekly report was made for this week.",
   STATUS_LABEL = "Status",
   ALL_STATUSES = "All Statuses",
+}
+
+export enum IepGoalListText {
+  FILTER_LEGEND = "Show Goals",
+  ALL = "All Goals",
+  ACTIVE = "Active",
+  ACHIEVED = "Achieved",
+  ENDED = "Ended",
+  CAPTION = "Goals of the student",
+  DELETE = "Delete Goal",
+  DELETE_MESSAGE = "The goal and its history are removed from the plan. This cannot be undone.",
+  DELETED = "Goal deleted.",
+  DISCARD = "Discard Draft",
+  DISCARD_MESSAGE = "The draft of this week is removed. Nothing was submitted yet.",
+  DISCARDED = "Draft discarded.",
+  DELETE_REPORT = "Delete Report",
+  DELETE_REPORT_MESSAGE = "The report is removed. It can be built again from the weekly evidence.",
+  REPORT_DELETED = "Report deleted.",
+  WRITE_EVIDENCE_HINT = "The plan is ready. Next, write this week's evidence.",
+  WRITE_EVIDENCE = "Write This Week's Evidence",
 }

@@ -25,8 +25,8 @@ describe("what a period asks for", () => {
   });
 
   it("says of a week still needed whether it was started", () => {
-    expect(owedLabel(coverageWeek("2026-09-14", S.DRAFT))).toBe("14 Sept to 20 Sept 2026: Draft, not submitted");
-    expect(owedLabel(coverageWeek("2026-09-28", S.MISSING))).toBe("28 Sept to 4 Oct 2026: Not written");
+    expect(owedLabel(coverageWeek("2026-09-14", S.DRAFT))).toBe("Week 2, September 2026 (14 Sept to 20 Sept): Draft, not submitted");
+    expect(owedLabel(coverageWeek("2026-09-28", S.MISSING))).toBe("Week 4, September 2026 (28 Sept to 4 Oct): Not written");
   });
 });
 
@@ -39,11 +39,16 @@ describe("when a report can be built", () => {
   });
 
   it("builds again unless the report is in review or approved with unchanged evidence", () => {
-    expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.GENERATED }) }), true)).toBe(true);
-    expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.REVISION_REQUESTED }) }), true)).toBe(true);
+    expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.GENERATED, is_stale: true }) }), true)).toBe(true);
+    expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.REVISION_REQUESTED, is_stale: true }) }), true)).toBe(true);
     expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.APPROVED, is_stale: true }) }), true)).toBe(true);
+    expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.COORDINATOR_REVIEW, is_stale: true }) }), true)).toBe(false);
+  });
+
+  it("does not build again while nothing changed", () => {
+    expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.GENERATED }) }), true)).toBe(false);
+    expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.REVISION_REQUESTED }) }), true)).toBe(false);
     expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.APPROVED }) }), true)).toBe(false);
-    expect(canGenerateRow(row({ report: reportItem({ status: IepReportStatus.COORDINATOR_REVIEW }) }), true)).toBe(false);
   });
 
   it("builds a weekly report only from a submitted week", () => {
@@ -51,6 +56,7 @@ describe("when a report can be built", () => {
     expect(canGenerateWeek(null, false, true)).toBe(false);
     expect(canGenerateWeek(null, true, false)).toBe(false);
     expect(canGenerateWeek(reportItem({ status: IepReportStatus.APPROVED }), true, true)).toBe(false);
-    expect(canGenerateWeek(reportItem({ status: IepReportStatus.GENERATED }), true, true)).toBe(true);
+    expect(canGenerateWeek(reportItem({ status: IepReportStatus.GENERATED }), true, true)).toBe(false);
+    expect(canGenerateWeek(reportItem({ status: IepReportStatus.GENERATED, is_stale: true }), true, true)).toBe(true);
   });
 });

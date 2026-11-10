@@ -1,14 +1,14 @@
 <script lang="ts">
   import { Badge, Button } from "#lib/components/ui/index.ts";
-  import { IepPeriodText } from "#lib/constants/copy.ts";
+  import { IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { iepReportRoute } from "#lib/constants/routes.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
   import type { IepReportItem } from "#lib/validation/iep-report.ts";
 
-  type Props = { studentId: string; report: IepReportItem | null; submitted: boolean; mayGenerate: boolean; saving: boolean; ongenerate: () => void };
+  type Props = { studentId: string; report: IepReportItem | null; submitted: boolean; mayGenerate: boolean; mayDelete: boolean; saving: boolean; ongenerate: () => void; ondelete: () => void };
 
-  let { studentId, report, submitted, mayGenerate, saving, ongenerate }: Props = $props();
+  let { studentId, report, submitted, mayGenerate, mayDelete, saving, ongenerate, ondelete }: Props = $props();
 </script>
 
 <section class="week-report" aria-labelledby="iep-week-report">
@@ -19,6 +19,9 @@
       <a href={iepReportRoute(studentId, report.id)}>{IepPeriodText.OPEN}</a>
       {#if mayGenerate}
         <Button label={IepPeriodText.GENERATE_AGAIN} variant={ButtonVariant.OUTLINE} loading={saving} onclick={ongenerate} />
+      {/if}
+      {#if mayDelete}
+        <Button label={IepGoalListText.DELETE_REPORT} variant={ButtonVariant.GHOST} disabled={saving} onclick={ondelete} />
       {/if}
     </p>
   {:else if !submitted}

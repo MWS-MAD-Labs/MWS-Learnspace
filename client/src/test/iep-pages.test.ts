@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceWeeksPath, iepProgressPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepEvidenceText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepProgressText, IepStepText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepEvidenceText, IepGoalListText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepProgressText, IepStepText, PaginationText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -75,7 +75,7 @@ describe("/iep", () => {
     expect(screen.getByRole("columnheader", { name: IepListText.AWAITING_REVIEW })).toBeInTheDocument();
     expect(cells(bodyRows()[0]!)[5]).toBe("2");
     expect(cells(bodyRows()[1]!)[5]).toBe("-");
-    await userEvent.click(screen.getByRole("checkbox", { name: IepListText.WAITING_FILTER }));
+    await userEvent.click(screen.getByRole("radio", { name: IepListText.WAITING_FILTER }));
 
     await vi.waitFor(() => expect(bodyRows()).toHaveLength(1));
     expect(fetch.mock.calls.some(([url]) => String(url).includes("awaiting_review=true"))).toBe(true);
@@ -88,7 +88,7 @@ describe("/iep", () => {
     await screen.findByRole("table");
 
     expect(screen.queryByRole("columnheader", { name: IepListText.AWAITING_REVIEW })).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: IepListText.WAITING_FILTER })).toBeNull();
+    expect(screen.queryByRole("radio", { name: IepListText.WAITING_FILTER })).toBeNull();
   });
 
   it("has no Report Reviews tab: the students are the page", async () => {
@@ -213,6 +213,44 @@ describe("/iep/students/[id]", () => {
     expect(screen.getByText("Additional processing time.")).toBeInTheDocument();
   });
 
+  it("marks an ended goal, and filters and pages the goals", async () => {
+    const goals = Array.from({ length: 12 }, (_, index) =>
+      iepGoal({ id: `7b3f0000-0000-4000-8000-00000001${String(index).padStart(4, "0")}`, status: index === 11 ? IepGoalStatus.ACHIEVED : IepGoalStatus.ACTIVE, current: iepVersion({ goal_text: `Goal ${index + 1}`, effective_to: index === 0 ? "2026-09-01" : "2027-06-30" }) }),
+    );
+    await open(iepDesign({ goals }));
+
+    expect(screen.getAllByRole("article")).toHaveLength(10);
+    expect(screen.getByText(IepGoalListText.ENDED)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: PaginationText.NEXT }));
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("radio", { name: IepGoalListText.ACHIEVED }));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Goal 12" })).toBeInTheDocument();
+  });
+
+  it("deletes a goal only after asking, with its lifecycle version, and reads the plan again", async () => {
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const fetch = await open(iepDesign({ can_manage: true, goals: [iepGoal({ lifecycle_version: 3 })] }), MANAGER);
+    mockApi({ [DESIGN]: [ok(iepDesign({ can_manage: true, goals: [] }))], [iepGoalPath(GOAL_ID, 3)]: [ok(iepDesign({ can_manage: true, goals: [] }))] });
+
+    await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DELETE }));
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DELETE }));
+
+    await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepGoalListText.DELETED));
+    expect(fetch).toBeDefined();
+  });
+
+  it("says why a goal with evidence cannot be deleted", async () => {
+    vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    await open(iepDesign({ can_manage: true }), MANAGER);
+    mockApi({ [DESIGN]: [ok(iepDesign({ can_manage: true }))], [iepGoalPath(GOAL_ID, 1)]: [{ status: 409, body: { errors: "This goal has evidence and cannot be deleted" } }] });
+
+    await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DELETE }));
+
+    await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("This goal has evidence and cannot be deleted"));
+  });
+
   it("keeps Weekly Evidence and Reports out of the plan bar, since the tabs of the student carry them", async () => {
     await open(iepDesign({ plan_status: IepPlanStatus.READY }));
 
@@ -269,12 +307,12 @@ describe("/iep/students/[id]", () => {
       await openReady(weeks(weekOf("2026-11-02", "DRAFT")), reports(reportItem({ period_start: "2026-10-26", period_end: "2026-11-01", status: IepReportStatus.APPROVED })));
 
       const week = screen.getByRole("region", { name: IepOverviewText.THIS_WEEK });
-      expect(within(week).getByText("2 Nov to 8 Nov 2026")).toBeInTheDocument();
+      expect(within(week).getByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
       expect(within(week).getByText("Draft")).toBeInTheDocument();
       expect(within(week).getByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
       expect(within(week).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toBeInTheDocument();
       const list = screen.getByRole("region", { name: IepOverviewText.REPORTS });
-      expect(within(list).getByRole("link", { name: /Weekly: 26 Oct to 1 Nov 2026/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
+      expect(within(list).getByRole("link", { name: /Weekly: Week 4, October 2026 \(26 Oct to 1 Nov\)/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
       expect(within(list).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
     });
 

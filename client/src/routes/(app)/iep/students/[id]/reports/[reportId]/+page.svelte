@@ -9,14 +9,14 @@
   import IepReportTrail from "#lib/components/iep/IepReportTrail.svelte";
   import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepReportText } from "#lib/constants/copy.ts";
-  import { IepReportType } from "#lib/constants/iep.ts";
+  import { IepGoalListText, IepReportText } from "#lib/constants/copy.ts";
+  import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, periodLabel, reportsListHref } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, reportPeriodLabel, reportsListHref } from "#lib/utils/iep-report.ts";
 
   const studentId = page.params.id ?? "";
   const state = new IepReportState(page.params.reportId ?? "");
@@ -26,6 +26,11 @@
   $effect(() => {
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
   });
+
+  // A report removed by mistake takes the person back to the list it was in.
+  async function leave() {
+    if (await state.remove()) void goto(reportsListHref(studentId, report?.report_type ?? IepReportType.WEEKLY));
+  }
 
   onMount(() => {
     if (allowed) state.load();
@@ -42,7 +47,7 @@
       <div class="bar">
         <span class="state">
           {@render back()}
-          {REPORT_TYPE_LABEL[report.report_type]}: {periodLabel(report.period_start, report.period_end)}
+          {REPORT_TYPE_LABEL[report.report_type]}: {reportPeriodLabel(report.report_type, report.period_start, report.period_end)}
           <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
           <span class="muted">{IepReportText.VERSION} {report.current.version_number}, {IepReportText.GENERATED_BY} {report.current.generated_by}</span>
         </span>
@@ -51,8 +56,11 @@
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.openRevision()} />
             <Button label={IepReportText.APPROVE} loading={state.saving} onclick={() => state.approve()} />
           {/if}
-          {#if report.can_generate}
+          {#if report.can_generate && report.is_stale}
             <Button label={IepReportText.GENERATE_AGAIN} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.generateAgain()} />
+          {/if}
+          {#if report.can_generate && report.status === IepReportStatus.GENERATED}
+            <Button label={IepGoalListText.DELETE_REPORT} variant={ButtonVariant.GHOST} disabled={state.saving} onclick={() => leave()} />
           {/if}
           {#if report.can_submit}
             <Button label={IepReportText.SUBMIT} loading={state.saving} onclick={() => state.submit()} />

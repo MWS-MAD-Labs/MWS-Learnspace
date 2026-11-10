@@ -3,7 +3,7 @@ import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { Evidence, EvidenceEntry, EvidenceEntryBody, EvidenceGoal } from "#lib/validation/iep-evidence.ts";
-import { addDays, shortDateLabel, weekRange } from "./school-date.ts";
+import { addDays, shortDateLabel, weekRange, monthYearLabel } from "./school-date.ts";
 import type { SelectOption } from "./select.ts";
 
 export const EVIDENCE_STATE_LABEL: Record<IepEvidenceState, IepEvidenceStateLabel> = {
@@ -32,7 +32,13 @@ export const mondayOf = (isoDate: string) => weekRange(isoDate).from;
 
 const WEEK_SPAN_DAYS = 6;
 
-export const weekLabel = (week: string) => `${shortDateLabel(week)} to ${shortDateLabel(addDays(week, WEEK_SPAN_DAYS))} ${week.slice(0, 4)}`;
+// A week belongs to the month its Monday falls in, as the server counts it, and is numbered within that month.
+const DAYS_PER_WEEK = 7;
+export const weekOfMonth = (week: string) => Math.floor((Number(week.slice(8, 10)) - 1) / DAYS_PER_WEEK) + 1;
+export const weekName = (week: string) => `Week ${weekOfMonth(week)}, ${monthYearLabel(week)}`;
+
+// "Week 2, November 2026 (9 Nov to 15 Nov)".
+export const weekLabel = (week: string) => `${weekName(week)} (${shortDateLabel(week)} to ${shortDateLabel(addDays(week, WEEK_SPAN_DAYS))})`;
 
 // The evidence of the week of today, when any was started.
 export const currentWeekItem = <T extends { week_starting: string }>(weeks: readonly T[], today: string): T | null => weeks.find((week) => week.week_starting === mondayOf(today)) ?? null;

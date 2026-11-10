@@ -2,10 +2,10 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import IepStudentTable from "#lib/components/iep/IepStudentTable.svelte";
-  import { Checkbox, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { ErrorState, InlineLoader, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepListText, IepText } from "#lib/constants/copy.ts";
-  import { ALL_PLAN_STATUSES, IepPlanStatus } from "#lib/constants/iep.ts";
+  import { ALL_PLAN_STATUSES, IepListView, IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { IepListState } from "#lib/stores/iep-list.svelte.ts";
@@ -15,6 +15,10 @@
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const list = new IepListState();
+  const viewOptions: { value: IepListView; label: string }[] = [
+    { value: IepListView.ALL, label: IepListText.ALL_STUDENTS },
+    { value: IepListView.WAITING, label: IepListText.WAITING_FILTER },
+  ];
   const reviewer = $derived(canReviewReports(session.user?.permissions ?? []));
   type StatusFilter = IepPlanStatus | typeof ALL_PLAN_STATUSES;
   const statusOptions: { value: StatusFilter; label: string }[] = [
@@ -37,7 +41,7 @@
     <div class="bar">
       <Select id="iep-status" label={IepText.STATUS_LABEL} options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />
       {#if reviewer}
-        <Checkbox id="iep-waiting" label={IepListText.WAITING_FILTER} checked={list.waiting} onchange={(checked) => list.setWaiting(checked)} />
+        <SegmentedControl id="iep-view" legend={IepListText.FILTER_LEGEND} options={viewOptions} value={list.waiting ? IepListView.WAITING : IepListView.ALL} onchange={(value) => list.setWaiting(value === IepListView.WAITING)} />
       {/if}
     </div>
     {#if list.status === LoadStatus.OK && list.data}

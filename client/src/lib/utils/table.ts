@@ -55,3 +55,12 @@ export function paginate<T>(rows: readonly T[], page: number, pageSize: number):
     end: offset + shown.length,
   };
 }
+
+// One page of rows kept in the browser. A page past the end falls back to the last one, so a delete never leaves it empty.
+export function pageOf<T>(rows: readonly T[], page: number, size: number): PageSlice<T> {
+  const totalPages = Math.max(1, Math.ceil(rows.length / size));
+  const current = Math.min(Math.max(page, 1), totalPages);
+  const from = (current - 1) * size;
+  const shown = rows.slice(from, from + size);
+  return { rows: shown, page: current, totalPages, total: rows.length, start: shown.length === 0 ? 0 : from + 1, end: from + shown.length };
+}

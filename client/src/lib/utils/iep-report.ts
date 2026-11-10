@@ -15,7 +15,7 @@ import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } fro
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
-import { weekOptions } from "./iep-evidence.ts";
+import { weekLabel, weekOptions } from "./iep-evidence.ts";
 import { addDays, formatSchoolDateTime, monthYearLabel, shortDateLabel } from "./school-date.ts";
 import type { SelectOption } from "./select.ts";
 
@@ -96,6 +96,9 @@ export const parseReportType = (value: string | null): IepReportType => Object.v
 // The list of one type of a student's reports, which is also where a report's back link goes.
 export const reportsListHref = (studentId: string, type: IepReportType) => `${iepStudentReportsRoute(studentId)}?${new URLSearchParams({ [IepReportQuery.REPORT_TYPE]: type })}`;
 
+// A weekly report is named by its week; the others by the dates they cover.
+export const reportPeriodLabel = (type: IepReportType, start: string, end: string) => (type === IepReportType.WEEKLY ? weekLabel(start) : periodLabel(start, end));
+
 export const periodLabel = (start: string, end: string) => `${shortDateLabel(start)} to ${shortDateLabel(end)} ${end.slice(0, 4)}`;
 
 export function reportCell(item: IepReportItem, key: string): string {
@@ -103,7 +106,7 @@ export function reportCell(item: IepReportItem, key: string): string {
     case ReportColumn.TYPE:
       return REPORT_TYPE_LABEL[item.report_type];
     case ReportColumn.PERIOD:
-      return periodLabel(item.period_start, item.period_end);
+      return reportPeriodLabel(item.report_type, item.period_start, item.period_end);
     case ReportColumn.SHARED:
       return item.published_at ? formatSchoolDateTime(item.published_at, SCHOOL_TIME_ZONE) : IepPublishText.NOT_SHARED_CELL;
     case ReportColumn.VERSION:

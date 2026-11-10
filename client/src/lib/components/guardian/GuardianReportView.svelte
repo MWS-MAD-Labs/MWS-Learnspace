@@ -5,7 +5,7 @@
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import type { GuardianReportState } from "#lib/stores/guardian-report.svelte.ts";
-  import { REPORT_TYPE_LABEL, periodLabel } from "#lib/utils/iep-report.ts";
+  import { REPORT_TYPE_LABEL, reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
 
@@ -22,7 +22,7 @@
 <div class="view">
   <header class="head">
     <h1>{report.student.full_name}</h1>
-    <p class="muted">{REPORT_TYPE_LABEL[report.report_type]}: {periodLabel(report.period_start, report.period_end)}</p>
+    <p class="muted">{REPORT_TYPE_LABEL[report.report_type]}: {reportPeriodLabel(report.report_type, report.period_start, report.period_end)}</p>
     <p class="muted">{GuardianText.PUBLISHED} {formatSchoolDateTime(report.published_at, SCHOOL_TIME_ZONE)}</p>
   </header>
 

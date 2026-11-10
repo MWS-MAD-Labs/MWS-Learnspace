@@ -3,7 +3,7 @@
   import { IepOverviewText, IepStepText } from "#lib/constants/copy.ts";
   import { IepReportType } from "#lib/constants/iep.ts";
   import { iepReportRoute } from "#lib/constants/routes.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, periodLabel, reportsListHref } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, reportPeriodLabel, reportsListHref } from "#lib/utils/iep-report.ts";
   import type { IepReportItem } from "#lib/validation/iep-report.ts";
 
   type Props = { studentId: string; reports: IepReportItem[]; noEvidenceYet: boolean };
@@ -22,7 +22,7 @@
       {#each reports as item (item.id)}
         <li>
           <a class="row" href={iepReportRoute(studentId, item.id)}>
-            <span>{REPORT_TYPE_LABEL[item.report_type]}: {periodLabel(item.period_start, item.period_end)}</span>
+            <span>{REPORT_TYPE_LABEL[item.report_type]}: {reportPeriodLabel(item.report_type, item.period_start, item.period_end)}</span>
             <span class="tags">
               <Badge label={REPORT_STATUS_LABEL[item.status]} tone={REPORT_STATUS_TONE[item.status]} />
               {#if item.published_at}<span class="muted">{IepOverviewText.SHARED}</span>{/if}

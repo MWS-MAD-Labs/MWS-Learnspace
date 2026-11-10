@@ -6,9 +6,12 @@
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
-  import { Button, EmptyState } from "#lib/components/ui/index.ts";
-  import { IepText } from "#lib/constants/copy.ts";
-  import { IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
+  import { Button, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
+  import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
+  import { IepGoalListText, IepText } from "#lib/constants/copy.ts";
+  import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
+  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { iepNextStep } from "#lib/utils/iep.ts";
@@ -18,6 +21,13 @@
   const design = $derived(state.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
   const next = $derived(design ? iepNextStep(design) : null);
+  // A ready plan with nothing written for this week yet: the next thing to do is the evidence.
+  const askForEvidence = $derived(status === IepPlanStatus.READY && state.progressKnown && !currentWeekItem(state.weeks, schoolToday()) && design?.can_write === true);
+  const goalFilters: { value: IepGoalStatus | typeof ALL_GOAL_STATUSES; label: string }[] = [
+    { value: ALL_GOAL_STATUSES, label: IepGoalListText.ALL },
+    { value: IepGoalStatus.ACTIVE, label: IepGoalListText.ACTIVE },
+    { value: IepGoalStatus.ACHIEVED, label: IepGoalListText.ACHIEVED },
+  ];
 
   // Coming back from another tab, the plan is read again in case a goal was achieved there.
   onMount(() => {
@@ -28,6 +38,9 @@
 {#if design}
   {#if next}
     <IepNextStep {next} />
+  {/if}
+  {#if askForEvidence}
+    <IepEvidenceHint studentId={design.student.id} />
   {/if}
   <div class="actions">
     {#if design.can_manage && status === IepPlanStatus.DRAFT}
@@ -43,11 +56,15 @@
   {#if design.goals.length === 0}
     <EmptyState title={IepText.NO_PLAN} message={design.can_write ? IepText.NO_PLAN_MESSAGE : undefined} />
   {:else}
-    <div class="goals">
-      {#each design.goals as goal (goal.id)}
+    <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
+    <div class="goals" aria-label={IepGoalListText.CAPTION}>
+      {#each state.goalRows.rows as goal (goal.id)}
         <IepGoalCard {goal} {state} canWrite={design.can_write} canManage={design.can_manage} />
       {/each}
     </div>
+    {#if state.goalRows.total > 0}
+      <Pagination id="iep-goals" slice={state.goalRows} pageSize={state.goalPageSize} onpage={(page) => state.setGoalPage(page)} onpagesize={(size) => state.setGoalPageSize(size)} />
+    {/if}
   {/if}
   <IepGoalDialog {state} />
   <IepReopenDialog {state} />

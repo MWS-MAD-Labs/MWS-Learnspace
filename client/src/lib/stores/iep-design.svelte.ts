@@ -1,12 +1,14 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepGoal, fetchIepDesign, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepGoal, deleteIepGoal, fetchIepDesign, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
-import { IepFormText, IepText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
+import { IepFormText, IepGoalListText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
+import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
+import { defaultGoalEnd, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
+import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
@@ -39,6 +41,12 @@ export class IepDesignState {
   // The goal a new version is written for; null while adding a goal.
   revising = $state<IepGoal | null>(null);
   touched = $state(false);
+  // The goals shown: by status, a page at a time.
+  goalFilter = $state<GoalFilter>(ALL_GOAL_STATUSES);
+  goalPage = $state(1);
+  goalPageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
+  // True once the person changed the end of a new goal, so moving the start no longer moves the end.
+  #endChosen = false;
   saving = $state(false);
   refusal = $state<string | null>(null);
   reopening = $state<IepGoal | null>(null);
@@ -48,6 +56,7 @@ export class IepDesignState {
   // The plan can change on another tab, such as a goal achieved by submitting a week; the Plan tab then reads it again.
   #stale = false;
 
+  readonly goalRows = $derived(pageOf(visibleGoals(this.design?.goals ?? [], this.goalFilter), this.goalPage, Number(this.goalPageSize)));
   readonly errors = $derived(this.form ? goalFormErrors(this.form) : {});
   readonly visibleErrors = $derived(this.touched ? this.errors : {});
   // A new version of a goal that changes nothing is not a new version.
@@ -141,6 +150,35 @@ export class IepDesignState {
     }
   }
 
+  // ---- Goals shown
+
+  setGoalFilter(filter: GoalFilter) {
+    this.goalFilter = filter;
+    this.goalPage = 1;
+  }
+
+  setGoalPage(page: number) {
+    this.goalPage = page;
+  }
+
+  setGoalPageSize(size: PageSize) {
+    this.goalPageSize = size;
+    this.goalPage = 1;
+  }
+
+  // ---- Deleting a goal added by mistake
+
+  async deleteGoal(goal: IepGoal) {
+    if (this.saving) return;
+    const sure = await confirm.ask({ title: IepGoalListText.DELETE, message: IepGoalListText.DELETE_MESSAGE, confirmLabel: IepGoalListText.DELETE });
+    if (!sure) return;
+    this.saving = true;
+    const result = await deleteIepGoal(goal.id, goal.lifecycle_version);
+    this.saving = false;
+    if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
+    else await this.#settle(result, () => {}, IepGoalListText.DELETED);
+  }
+
   // ---- Goal form
 
   openAdd() {
@@ -148,7 +186,7 @@ export class IepDesignState {
   }
 
   openRevise(goal: IepGoal) {
-    this.#openForm(goalFormOf(goal), goal);
+    this.#openForm(goalFormOf(goal, this.today()), goal);
   }
 
   #openForm(form: GoalForm, goal: IepGoal | null) {
@@ -156,6 +194,7 @@ export class IepDesignState {
     this.#baseline.reset();
     this.revising = goal;
     this.touched = false;
+    this.#endChosen = false;
     this.refusal = null;
   }
 
@@ -167,7 +206,11 @@ export class IepDesignState {
   setField(field: Exclude<keyof GoalForm, "owner_person_ids">, value: string) {
     if (!this.form) return;
     const limit = field === "effective_from" || field === "effective_to" ? value.length : LIMITS.IEP_TEXT_MAX;
-    this.form = { ...this.form, [field]: value.slice(0, limit) };
+    const next = { ...this.form, [field]: value.slice(0, limit) };
+    if (field === "effective_to") this.#endChosen = true;
+    // A new goal runs a week from its start until the person picks another end.
+    if (field === "effective_from" && this.revising === null && !this.#endChosen && value !== "") next.effective_to = defaultGoalEnd(value);
+    this.form = next;
     this.touched = true;
     this.refusal = null;
   }

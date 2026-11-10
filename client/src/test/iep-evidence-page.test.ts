@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidencePath, iepEvidenceReopenPath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepEvidenceFormText, IepEvidenceText, IepFormText, IepPeriodText } from "#lib/constants/copy.ts";
+import { iepEvidenceDiscardPath, iepEvidencePath, iepEvidenceReopenPath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepEvidenceFormText, IepGoalListText, IepEvidenceText, IepFormText, IepPeriodText } from "#lib/constants/copy.ts";
 import { IepEvidenceState, IepReportStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -83,7 +83,7 @@ describe("/iep/students/[id]/evidence", () => {
   it("opens on this week, with the goal and nothing to fill until it is chosen", async () => {
     await open();
 
-    expect(screen.getByRole("button", { name: new RegExp(`${IepEvidenceText.WEEK_LABEL}.*2 Nov to 8 Nov 2026`) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: new RegExp(`${IepEvidenceText.WEEK_LABEL}.*Week 1, November 2026 \\(2 Nov to 8 Nov\\)`) })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
     expect(screen.getByText(/Three greetings a day/)).toBeInTheDocument();
     expect(screen.getByText(IepEvidenceText.NO_ENTRY_YET)).toBeInTheDocument();
@@ -230,6 +230,27 @@ describe("/iep/students/[id]/evidence", () => {
 
       await fireEvent.input(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL), { target: { value: "Greeted two classmates" } });
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+    });
+  });
+
+  describe("discarding a draft", () => {
+    it("asks first, sends the version of the draft, and shows the week empty again", async () => {
+      const draft = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 2, entries: [evidenceEntry()] });
+      const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      const fetch = await open(draft, WRITER, { [iepEvidenceDiscardPath(IEP_STUDENT_ID, THIS_WEEK, 2)]: [ok(evidenceWeek())] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DISCARD }));
+      await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+      expect(calls(fetch, "DELETE")).toHaveLength(0);
+
+      await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DISCARD }));
+      await vi.waitFor(() => expect(calls(fetch, "DELETE")).toHaveLength(1));
+      expect(toast.items.map((item) => item.message)).toContain(IepGoalListText.DISCARDED);
+    });
+
+    it("offers no discard for a week that was submitted, or to a reader", async () => {
+      await open(evidenceWeek({ state: IepEvidenceState.SUBMITTED, version: 2, can_write: false, entries: [evidenceEntry()] }));
+      expect(screen.queryByRole("button", { name: IepGoalListText.DISCARD })).toBeNull();
     });
   });
 
@@ -385,7 +406,7 @@ describe("/iep/students/[id]/evidence", () => {
       const fetch = await open(evidenceWeek(), WRITER, { [LAST]: [ok(evidenceWeek({ week_starting: LAST_WEEK, state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] }))] });
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
-      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^26 Oct`) }));
+      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, October 2026`) }));
 
       await vi.waitFor(() => expect(fetch.mock.calls.some(([input]) => String(input).endsWith(LAST))).toBe(true));
       expect(await screen.findByText("Draft")).toBeInTheDocument();
@@ -398,7 +419,7 @@ describe("/iep/students/[id]/evidence", () => {
       await type(IepEvidenceFormText.RESPONSE_LABEL, "Half written");
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
-      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^26 Oct`) }));
+      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, October 2026`) }));
 
       expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepEvidenceText.DISCARD_TITLE }));
       expect(fetch.mock.calls.some(([input]) => String(input).endsWith(iepEvidenceWeekPath(IEP_STUDENT_ID, LAST_WEEK)))).toBe(false);
@@ -410,7 +431,7 @@ describe("/iep/students/[id]/evidence", () => {
       await open(evidenceWeek(), WRITER, { [LAST]: [ok(evidenceWeek({ week_starting: LAST_WEEK }))] });
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
-      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^26 Oct`) }));
+      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, October 2026`) }));
 
       expect(ask).not.toHaveBeenCalled();
     });
@@ -490,7 +511,11 @@ describe("the weekly report and the weeks without school", () => {
 
     expect(await screen.findByText("Generated")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: IepPeriodText.OPEN })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
-    expect(screen.getByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeNull();
+    cleanup();
+
+    await open(sentWeek(), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.GENERATED, is_stale: true }))] });
+    expect(await screen.findByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeInTheDocument();
     cleanup();
 
     await open(sentWeek(), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.APPROVED }))] });

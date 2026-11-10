@@ -13,6 +13,8 @@ import {
   mondayOf,
   toEntryBodies,
   weekLabel,
+  weekName,
+  weekOfMonth,
   weekOptions,
 } from "#lib/utils/iep-evidence.ts";
 import { ENTRY_ID, LAST_WEEK, THIS_WEEK, SECOND_GOAL_ID, evidenceEntry, evidenceGoal, evidenceWeek } from "./iep-evidence-fixtures.ts";
@@ -27,14 +29,21 @@ describe("weeks", () => {
     expect(mondayOf("2026-11-08")).toBe(THIS_WEEK);
   });
 
-  it("writes a week as its first and last day", () => {
-    expect(weekLabel(THIS_WEEK)).toBe("2 Nov to 8 Nov 2026");
+  it("names a week by its place in the month of its Monday, with the days beside it", () => {
+    expect(weekLabel(THIS_WEEK)).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
+    expect(weekLabel("2026-11-09")).toBe("Week 2, November 2026 (9 Nov to 15 Nov)");
+    expect(weekLabel("2026-11-30")).toBe("Week 5, November 2026 (30 Nov to 6 Dec)");
+    expect(weekLabel("2026-08-31")).toBe("Week 5, August 2026 (31 Aug to 6 Sept)");
+    expect(weekLabel("2026-09-07")).toBe("Week 1, September 2026 (7 Sept to 13 Sept)");
+    expect(weekName("2026-10-26")).toBe("Week 4, October 2026");
+    expect(weekOfMonth("2026-10-05")).toBe(1);
+    expect(weekOfMonth("2026-10-12")).toBe(2);
   });
 
   it("offers the current week first without an extra hint", () => {
     const options = weekOptions("2026-11-05", 3, []);
     expect(options.map((option) => option.value)).toEqual([THIS_WEEK, LAST_WEEK, "2026-10-19"]);
-    expect(options[0]!.label).toBe("2 Nov to 8 Nov 2026");
+    expect(options[0]!.label).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
     expect(options.every((option) => !option.label.toLowerCase().includes("this week"))).toBe(true);
   });
 

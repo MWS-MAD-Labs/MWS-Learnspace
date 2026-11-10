@@ -6,7 +6,7 @@ import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -49,3 +49,7 @@ export const fetchReportPublications = (reportId: string): Promise<ApiResult<Iep
 
 export const fetchReportCoverage = (studentId: string, type: IepReportType, periodStart: string): Promise<ApiResult<IepCoverage>> =>
   read(iepReportCoveragePath(studentId, { [IepCoverageQuery.REPORT_TYPE]: type, [IepCoverageQuery.PERIOD_START]: periodStart }), coverageResponseSchema);
+
+export async function deleteReport(reportId: string): Promise<ChangeResult<true>> {
+  return change(await deleteJsonWithRefresh(iepReportPath(reportId)), [HttpStatus.OK], () => true as const);
+}

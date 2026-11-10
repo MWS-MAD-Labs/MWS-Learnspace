@@ -1,7 +1,7 @@
-import { fetchEvidence, fetchEvidenceWeeks, reopenEvidence, saveEvidence, submitEvidence } from "#lib/api/iep-evidence-api.ts";
+import { discardEvidence, fetchEvidence, fetchEvidenceWeeks, reopenEvidence, saveEvidence, submitEvidence } from "#lib/api/iep-evidence-api.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { IepEvidenceFormText, IepEvidenceText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepEvidenceFormText, IepEvidenceText, IepGoalListText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import {
@@ -194,6 +194,21 @@ export class IepEvidenceWeekState {
     const result = await submitEvidence(this.studentId, this.#body(version));
     this.saving = false;
     if (await this.#settle(result, IepEvidenceText.SUBMITTED_DONE)) this.onSubmitted();
+  }
+
+  // ---- Discarding a draft
+
+  readonly canDiscard = $derived(this.open && this.evidence?.state === IepEvidenceState.DRAFT && !this.saving);
+
+  // Throws away a draft started by mistake, after asking. A submitted week is reopened instead.
+  async discard() {
+    if (!this.evidence || !this.canDiscard) return;
+    const sure = await confirm.ask({ title: IepGoalListText.DISCARD, message: IepGoalListText.DISCARD_MESSAGE, confirmLabel: IepGoalListText.DISCARD });
+    if (!sure) return;
+    this.saving = true;
+    const result = await discardEvidence(this.studentId, this.week, this.evidence.version);
+    this.saving = false;
+    if (await this.#settle(result, IepGoalListText.DISCARDED)) this.onSubmitted();
   }
 
   // ---- Reopen

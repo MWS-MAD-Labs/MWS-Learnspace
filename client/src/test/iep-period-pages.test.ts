@@ -1,11 +1,12 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportCoveragePath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
-import { IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
+import { iepReportCoveragePath, iepReportPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
+import { IepGoalListText, IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
 import { IepCoverageStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepReportRoute } from "#lib/constants/routes.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -39,6 +40,8 @@ const reportsOf = (type: IepReportType, items = [reportItem()]) => ({ [iepStuden
 const coverageOf = (type: IepReportType, start: string, over: Parameters<typeof coverage>[2] = {}) => ({ [iepReportCoveragePath(IEP_STUDENT_ID, { report_type: type, period_start: start })]: [ok(coverage(type, start, over))] });
 const months = (over: Record<string, Parameters<typeof coverage>[2]> = {}) => Object.assign({}, ...MONTHS.map((start) => coverageOf(IepReportType.MONTHLY, start, over[start])));
 
+const openMenu = (label: string) => userEvent.click(screen.getByRole("button", { name: `${IepPeriodText.ACTION}: ${label}` }));
+
 async function openMonthly(routes: Record<string, ReturnType<typeof ok>[]>, permissions: string[] = WRITER) {
   pageState.params = { id: IEP_STUDENT_ID };
   const fetch = mockApi({ [YEARS]: [ok([validAcademicYear()])], ...routes });
@@ -68,7 +71,7 @@ describe("/iep/students/[id]/monthly", () => {
     await openMonthly({ ...reportsOf(IepReportType.MONTHLY, []), ...months({ "2026-10-01": { weeks: [coverageWeek("2026-10-05", S.SUBMITTED), coverageWeek("2026-10-12", S.SUBMITTED), coverageWeek("2026-10-19", S.MISSING), coverageWeek("2026-10-26", S.HOLIDAY, "Break")] } }) });
 
     expect(rowsOf().map((row) => cellsOf(row)[0])).toEqual(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]);
-    expect(cellsOf(rowsOf()[1]!).slice(0, 3)).toEqual(["October 2026", "2 of 3", "19 Oct to 25 Oct 2026: Not written"]);
+    expect(cellsOf(rowsOf()[1]!).slice(0, 3)).toEqual(["October 2026", "2 of 3", "Week 3, October 2026 (19 Oct to 25 Oct): Not written"]);
     expect(cellsOf(rowsOf()[0]!).slice(1, 3)).toEqual(["-", "-"]);
   });
 
@@ -78,7 +81,7 @@ describe("/iep/students/[id]/monthly", () => {
     await userEvent.click(within(rowsOf()[2]!).getByRole("button", { name: `2 ${IepPeriodText.MISSING_MANY}` }));
 
     const list = screen.getByRole("dialog", { name: `${IepPeriodText.MISSING_LIST}: September 2026` });
-    expect(within(list).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["7 Sept to 13 Sept 2026: Draft, not submitted", "14 Sept to 20 Sept 2026: Not written"]);
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Week 1, September 2026 (7 Sept to 13 Sept): Draft, not submitted", "Week 2, September 2026 (14 Sept to 20 Sept): Not written"]);
   });
 
   it("keeps Generate off until every week of the month is submitted, and turns it on once it is", async () => {
@@ -90,8 +93,11 @@ describe("/iep/students/[id]/monthly", () => {
       }),
     });
 
-    expect(within(rowsOf()[1]!).getByRole("button", { name: IepPeriodText.GENERATE })).toBeDisabled();
-    expect(within(rowsOf()[2]!).getByRole("button", { name: IepPeriodText.GENERATE })).toBeEnabled();
+    await openMenu("October 2026");
+    expect(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    await openMenu("September 2026");
+    expect(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE })).toBeEnabled();
   });
 
   it("builds the report of a complete month with version 0, and opens it", async () => {
@@ -101,7 +107,8 @@ describe("/iep/students/[id]/monthly", () => {
       [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [ok(report({ id: REPORT_ID, report_type: IepReportType.MONTHLY }))],
     });
 
-    await userEvent.click(within(rowsOf()[2]!).getByRole("button", { name: IepPeriodText.GENERATE }));
+    await openMenu("September 2026");
+    await userEvent.click(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE }));
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     expect(JSON.parse(String((calls(fetch, "POST")[0]![1] as RequestInit).body))).toEqual({ report_type: IepReportType.MONTHLY, period_start: "2026-09-01", expected_version: 0 });
@@ -109,30 +116,31 @@ describe("/iep/students/[id]/monthly", () => {
     expect(toast.items.map((item) => item.message)).toContain(IepReportText.GENERATED);
   });
 
-  it("shows the report of a month, opens it, and offers to build it again only when that can be", async () => {
-    const generated = reportItem({ id: REPORT_ID, report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30", status: IepReportStatus.GENERATED, version: 3 });
-    const inReview = reportItem({ id: "c4d10000-0000-4000-8000-000000000009", report_type: IepReportType.MONTHLY, period_start: "2026-10-01", period_end: "2026-10-31", status: IepReportStatus.COORDINATOR_REVIEW });
-    await openMonthly({ ...reportsOf(IepReportType.MONTHLY, [generated, inReview]), ...months({ "2026-09-01": { complete: true }, "2026-10-01": { complete: true } }) });
+  it("shows the report of a month, opens it, and offers to build it again only when the evidence changed", async () => {
+    const generated = reportItem({ id: REPORT_ID, report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30", status: IepReportStatus.GENERATED, version: 3, is_stale: true });
+    const unchanged = reportItem({ id: "c4d10000-0000-4000-8000-000000000009", report_type: IepReportType.MONTHLY, period_start: "2026-10-01", period_end: "2026-10-31", status: IepReportStatus.GENERATED });
+    await openMonthly({ ...reportsOf(IepReportType.MONTHLY, [generated, unchanged]), ...months({ "2026-09-01": { complete: true }, "2026-10-01": { complete: true } }) });
 
-    const september = rowsOf()[2]!;
-    expect(cellsOf(september)[3]).toBe("Generated");
-    expect(within(september).getByRole("link", { name: IepPeriodText.OPEN })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
-    expect(within(september).getByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeEnabled();
-    const october = rowsOf()[1]!;
-    expect(within(october).getByRole("link", { name: IepPeriodText.OPEN })).toBeInTheDocument();
-    expect(within(october).queryByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeNull();
+    expect(cellsOf(rowsOf()[2]!)[3]).toBe("Generated");
+    await openMenu("September 2026");
+    expect(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE_AGAIN })).toBeEnabled();
+    await userEvent.click(screen.getByRole("menuitem", { name: IepPeriodText.OPEN }));
+    expect(goto).toHaveBeenCalledWith(iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
+    await openMenu("October 2026");
+    expect(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE_AGAIN })).toBeDisabled();
     expect(cellsOf(rowsOf()[3]!)[3]).toBe(IepPeriodText.NOT_GENERATED);
   });
 
   it("sends the version of the report when it is built again", async () => {
-    const generated = reportItem({ report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30", status: IepReportStatus.GENERATED, version: 3 });
+    const generated = reportItem({ report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30", status: IepReportStatus.GENERATED, version: 3, is_stale: true });
     const fetch = await openMonthly({
       ...reportsOf(IepReportType.MONTHLY, [generated]),
       ...months({ "2026-09-01": { complete: true } }),
       [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [ok(report())],
     });
 
-    await userEvent.click(within(rowsOf()[2]!).getByRole("button", { name: IepPeriodText.GENERATE_AGAIN }));
+    await openMenu("September 2026");
+    await userEvent.click(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE_AGAIN }));
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     expect(JSON.parse(String((calls(fetch, "POST")[0]![1] as RequestInit).body)).expected_version).toBe(3);
@@ -146,16 +154,41 @@ describe("/iep/students/[id]/monthly", () => {
       [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [{ status: 409, body: { errors: "Some weeks of this period still have no submitted evidence" } }],
     });
 
-    await userEvent.click(within(rowsOf()[2]!).getByRole("button", { name: IepPeriodText.GENERATE }));
+    await openMenu("September 2026");
+    await userEvent.click(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE }));
 
     await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("Some weeks of this period still have no submitted evidence"));
     expect(goto).not.toHaveBeenCalled();
   });
 
-  it("shows a reader the weeks and the reports, without a button to build", async () => {
+  it("offers Delete Report only for a report that was never sent for review, after asking", async () => {
+    const generated = reportItem({ id: REPORT_ID, report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30", status: IepReportStatus.GENERATED });
+    const inReview = reportItem({ id: "c4d10000-0000-4000-8000-000000000009", report_type: IepReportType.MONTHLY, period_start: "2026-10-01", period_end: "2026-10-31", status: IepReportStatus.COORDINATOR_REVIEW });
+    const fetch = await openMonthly({
+      ...reportsOf(IepReportType.MONTHLY, [generated, inReview]),
+      ...months({ "2026-09-01": { complete: true }, "2026-10-01": { complete: true } }),
+      [iepReportPath(REPORT_ID)]: [ok(null)],
+    });
+
+    await openMenu("October 2026");
+    expect(screen.queryByRole("menuitem", { name: IepGoalListText.DELETE_REPORT })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await openMenu("September 2026");
+    await userEvent.click(screen.getByRole("menuitem", { name: IepGoalListText.DELETE_REPORT }));
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    expect(calls(fetch, "DELETE")).toHaveLength(0);
+
+    await openMenu("September 2026");
+    await userEvent.click(screen.getByRole("menuitem", { name: IepGoalListText.DELETE_REPORT }));
+    await vi.waitFor(() => expect(calls(fetch, "DELETE")).toHaveLength(1));
+    expect(toast.items.map((item) => item.message)).toContain(IepGoalListText.REPORT_DELETED);
+  });
+
+  it("shows a reader the weeks and the reports, without a menu to build", async () => {
     await openMonthly({ ...reportsOf(IepReportType.MONTHLY, []), ...months({ "2026-09-01": { complete: true } }) }, READER);
 
-    expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${IepPeriodText.ACTION}`) })).toBeNull();
     expect(cellsOf(rowsOf()[2]!)[4]).toBe("-");
   });
 });

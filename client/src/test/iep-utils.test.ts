@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ClassText, IepFormText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
-import { IepGoalStatus, IepOutstanding, IepPlanStatus } from "#lib/constants/iep.ts";
+import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, defaultGoalEnd, goalEnded, goalPeriodLabel, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
 const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_text: "Goal", strategy_support: "Strategy", success_criteria: "Criteria", ...overrides });
@@ -37,10 +37,16 @@ describe("the goal form", () => {
     const errors = goalFormErrors(emptyGoalForm("2026-11-05"));
 
     expect(errors).toEqual({ goal_text: IepFormText.GOAL_REQUIRED, strategy_support: IepFormText.STRATEGY_REQUIRED, success_criteria: IepFormText.CRITERIA_REQUIRED });
-    expect(emptyGoalForm("2026-11-05")).toMatchObject({ effective_from: "2026-11-05", effective_to: "", owner_person_ids: [] });
+    expect(emptyGoalForm("2026-11-05")).toMatchObject({ effective_from: "2026-11-05", effective_to: "2026-11-11", owner_person_ids: [] });
   });
 
-  it("accepts a complete form, with an open end or the same day for both", () => {
+  it("runs a week from its start unless told otherwise, and never without an end", () => {
+    expect(defaultGoalEnd("2026-11-05")).toBe("2026-11-11");
+    expect(defaultGoalEnd("2026-12-28")).toBe("2027-01-03");
+    expect(goalFormErrors(complete({ effective_to: "" }))).toEqual({ effective_to: IepFormText.TO_REQUIRED });
+  });
+
+  it("accepts a complete form, with the same day for both", () => {
     expect(hasGoalFormErrors(goalFormErrors(complete()))).toBe(false);
     expect(hasGoalFormErrors(goalFormErrors(complete({ effective_to: "2026-11-05" })))).toBe(false);
   });
@@ -56,7 +62,7 @@ describe("the goal form", () => {
     expect(goalFormErrors(complete(change))).toHaveProperty(field);
   });
 
-  it("builds the body with trimmed texts, an empty end as null, and the chosen teachers", () => {
+  it("builds the body with trimmed texts, the end, and the chosen teachers", () => {
     const body = toGoalBody(complete({ goal_text: "  Goal  ", owner_person_ids: [TEACHER.person_id] }));
 
     expect(body).toEqual({
@@ -64,7 +70,7 @@ describe("the goal form", () => {
       strategy_support: "Strategy",
       success_criteria: "Criteria",
       effective_from: "2026-11-05",
-      effective_to: null,
+      effective_to: "2026-11-11",
       owner_person_ids: [TEACHER.person_id],
     });
   });
@@ -72,7 +78,7 @@ describe("the goal form", () => {
   it("makes the form of a goal as it stands now, to write the next version from", () => {
     const goal = iepGoal({ current: iepVersion({ version: 3, goal_text: "Now", effective_to: "2027-06-30", owners: [TEACHER] }) });
 
-    expect(goalFormOf(goal)).toEqual({
+    expect(goalFormOf(goal, "2026-11-05")).toEqual({
       goal_text: "Now",
       strategy_support: "Picture cards at the door",
       success_criteria: "Three greetings a day for two weeks",
@@ -80,6 +86,39 @@ describe("the goal form", () => {
       effective_to: "2027-06-30",
       owner_person_ids: [TEACHER.person_id],
     });
+  });
+});
+
+describe("goals of a plan", () => {
+  const active = iepGoal();
+  const achieved = iepGoal({ id: "6c2d0000-0000-4000-8000-000000000002", status: IepGoalStatus.ACHIEVED });
+
+  it("gives a goal from before every goal had an end a week from today, or from its start when that is later", () => {
+    const open = iepGoal({ current: iepVersion({ effective_from: "2026-08-03", effective_to: null }) });
+    const future = iepGoal({ current: iepVersion({ effective_from: "2026-12-01", effective_to: null }) });
+
+    expect(goalFormOf(open, "2026-11-05").effective_to).toBe("2026-11-11");
+    expect(goalFormOf(future, "2026-11-05").effective_to).toBe("2026-12-07");
+  });
+
+  it("filters the goals by status, or shows them all", () => {
+    expect(visibleGoals([active, achieved], ALL_GOAL_STATUSES)).toEqual([active, achieved]);
+    expect(visibleGoals([active, achieved], IepGoalStatus.ACTIVE)).toEqual([active]);
+    expect(visibleGoals([active, achieved], IepGoalStatus.ACHIEVED)).toEqual([achieved]);
+  });
+
+  it("says an active goal has ended once its last day is past, and not an achieved one or one with no end", () => {
+    const ending = iepGoal({ current: iepVersion({ effective_to: "2026-11-04" }) });
+
+    expect(goalEnded(ending, "2026-11-05")).toBe(true);
+    expect(goalEnded(ending, "2026-11-04")).toBe(false);
+    expect(goalEnded(iepGoal({ status: IepGoalStatus.ACHIEVED, current: iepVersion({ effective_to: "2026-11-04" }) }), "2026-11-05")).toBe(false);
+    expect(goalEnded(iepGoal({ current: iepVersion({ effective_to: null }) }), "2026-11-05")).toBe(false);
+  });
+
+  it("writes the period of a goal, with the old open form for a goal with no end", () => {
+    expect(goalPeriodLabel(iepGoal({ current: iepVersion({ effective_from: "2026-09-26", effective_to: "2026-10-02" }) }))).toBe("26 Sept to 2 Oct");
+    expect(goalPeriodLabel(iepGoal({ current: iepVersion({ effective_from: "2026-09-26", effective_to: null }) }))).toBe("from 26 Sept, no end date");
   });
 });
 

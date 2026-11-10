@@ -8,15 +8,16 @@ import {
   IepPlanStatusLabel,
   IepStepText,
   IepTabLabel,
+  IepText,
   ClassText,
 } from "#lib/constants/copy.ts";
-import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
-import { formatSchoolDateTime } from "./school-date.ts";
+import { addDays, formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 
 export enum IepColumn {
   STUDENT = "student",
@@ -118,15 +119,20 @@ export type GoalForm = {
 
 export type GoalFormErrors = { goal_text?: string; strategy_support?: string; success_criteria?: string; effective_from?: string; effective_to?: string };
 
-export const emptyGoalForm = (today: string): GoalForm => ({ goal_text: "", strategy_support: "", success_criteria: "", effective_from: today, effective_to: "", owner_person_ids: [] });
+// A goal runs a week unless the teacher says otherwise, and it never runs on without an end.
+const GOAL_DEFAULT_DAYS = 6;
+export const defaultGoalEnd = (from: string) => addDays(from, GOAL_DEFAULT_DAYS);
+
+export const emptyGoalForm = (today: string): GoalForm => ({ goal_text: "", strategy_support: "", success_criteria: "", effective_from: today, effective_to: defaultGoalEnd(today), owner_person_ids: [] });
 
 // The form of a goal as it stands now, to write the next version from.
-export const goalFormOf = (goal: IepGoal): GoalForm => ({
+export const goalFormOf = (goal: IepGoal, today: string): GoalForm => ({
   goal_text: goal.current.goal_text,
   strategy_support: goal.current.strategy_support,
   success_criteria: goal.current.success_criteria,
   effective_from: goal.current.effective_from,
-  effective_to: goal.current.effective_to ?? "",
+  // A goal from before the end was required gets a week from today (or from its start, when that is later).
+  effective_to: goal.current.effective_to ?? defaultGoalEnd(today > goal.current.effective_from ? today : goal.current.effective_from),
   owner_person_ids: goal.current.owners.map((owner) => owner.person_id),
 });
 
@@ -138,7 +144,8 @@ export function goalFormErrors(form: GoalForm): GoalFormErrors {
   if (blankOrTooLong(form.strategy_support)) errors.strategy_support = IepFormText.STRATEGY_REQUIRED;
   if (blankOrTooLong(form.success_criteria)) errors.success_criteria = IepFormText.CRITERIA_REQUIRED;
   if (form.effective_from === "") errors.effective_from = IepFormText.FROM_REQUIRED;
-  else if (form.effective_to !== "" && form.effective_to < form.effective_from) errors.effective_to = IepFormText.DATE_ORDER;
+  if (form.effective_to === "") errors.effective_to = IepFormText.TO_REQUIRED;
+  else if (form.effective_from !== "" && form.effective_to < form.effective_from) errors.effective_to = IepFormText.DATE_ORDER;
   return errors;
 }
 
@@ -149,7 +156,7 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   strategy_support: form.strategy_support.trim(),
   success_criteria: form.success_criteria.trim(),
   effective_from: form.effective_from,
-  effective_to: form.effective_to === "" ? null : form.effective_to,
+  effective_to: form.effective_to,
   owner_person_ids: form.owner_person_ids,
 });
 
@@ -201,3 +208,18 @@ export function iepNextStep(design: IepDesign): IepNextStep | null {
   if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE && goal.current.owners.length > 0)) return { message: IepStepText.ASSIGN_OWNER };
   return { message: design.can_manage ? IepStepText.MARK_READY : IepStepText.ASK_COORDINATOR };
 }
+
+// ---- Goals of a plan
+
+export type GoalFilter = IepGoalStatus | typeof ALL_GOAL_STATUSES;
+
+export const visibleGoals = (goals: readonly IepGoal[], filter: GoalFilter): IepGoal[] => (filter === ALL_GOAL_STATUSES ? [...goals] : goals.filter((goal) => goal.status === filter));
+
+// An active goal whose end has passed: it still stands, but nothing is asked for it any more.
+export const goalEnded = (goal: IepGoal, today: string) => goal.status === IepGoalStatus.ACTIVE && goal.current.effective_to !== null && goal.current.effective_to < today;
+
+// "26 Sept to 2 Oct", or the old open form for a goal from before every goal had an end.
+export const goalPeriodLabel = (goal: IepGoal) =>
+  goal.current.effective_to === null
+    ? `${IepText.FROM} ${shortDateLabel(goal.current.effective_from)}, ${IepText.OPEN_ENDED}`
+    : `${shortDateLabel(goal.current.effective_from)} to ${shortDateLabel(goal.current.effective_to)}`;

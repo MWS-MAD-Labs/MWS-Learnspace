@@ -1,12 +1,12 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { IepEvidenceQuery, iepEvidenceReopenPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
+import { IepEvidenceQuery, iepEvidenceDiscardPath, iepEvidenceReopenPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { evidenceResponseSchema, evidenceWeeksResponseSchema, type Evidence, type EvidenceEntryBody, type EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -34,4 +34,8 @@ export async function submitEvidence(studentId: string, body: WeekBody): Promise
 
 export async function reopenEvidence(studentId: string, body: { week_starting: string; expected_version: number; reason: string; confirmed: true }): Promise<ChangeResult<Evidence>> {
   return change(await postJsonWithRefresh(iepEvidenceReopenPath(studentId), body), [HttpStatus.OK], parseEvidence);
+}
+
+export async function discardEvidence(studentId: string, week: string, version: number): Promise<ChangeResult<Evidence>> {
+  return change(await deleteJsonWithRefresh(iepEvidenceDiscardPath(studentId, week, version)), [HttpStatus.OK], parseEvidence);
 }

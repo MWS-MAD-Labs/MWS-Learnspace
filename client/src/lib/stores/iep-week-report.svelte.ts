@@ -1,9 +1,10 @@
-import { fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
+import { deleteReport, fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
-import { IepReportText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepGoalListText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepReportType } from "#lib/constants/iep.ts";
 import type { IepReport, IepReportItem } from "#lib/validation/iep-report.ts";
+import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
 // The weekly reports of a student, for the weekly evidence page: the report of the week on show, and building it.
@@ -47,4 +48,20 @@ export class IepWeekReportState {
         return null;
     }
   }
+
+  // Removes the report of a week built by mistake, after asking. The server refuses one that was reviewed or published.
+  async remove(week: string) {
+    const report = this.itemOf(week);
+    if (!report || this.saving) return;
+    const sure = await confirm.ask({ title: IepGoalListText.DELETE_REPORT, message: IepGoalListText.DELETE_REPORT_MESSAGE, confirmLabel: IepGoalListText.DELETE_REPORT });
+    if (!sure) return;
+    this.saving = true;
+    const result = await deleteReport(report.id);
+    this.saving = false;
+    if (result.status === LoadStatus.OK) toast.success(IepGoalListText.REPORT_DELETED);
+    else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
+    else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
+    await this.load();
+  }
 }
+

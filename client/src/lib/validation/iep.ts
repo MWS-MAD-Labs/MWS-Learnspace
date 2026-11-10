@@ -79,7 +79,7 @@ export type IepGoalBody = {
   strategy_support: string;
   success_criteria: string;
   effective_from: string;
-  effective_to: string | null;
+  effective_to: string;
   owner_person_ids: string[];
 };
 

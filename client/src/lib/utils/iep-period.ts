@@ -1,5 +1,5 @@
 import { IepPeriodText } from "#lib/constants/copy.ts";
-import { IepCoverageStatus, IepReportType } from "#lib/constants/iep.ts";
+import { IepCoverageStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import type { IepCoverage, IepReportItem } from "#lib/validation/iep-report.ts";
 import { weekLabel } from "./iep-evidence.ts";
 import { reportBlocksGenerate } from "./iep-report.ts";
@@ -28,8 +28,14 @@ export function weeksCell(coverage: IepCoverage | null): string {
 export const owedLabel = (week: IepCoverage["weeks"][number]) =>
   `${weekLabel(week.week_starting)}: ${week.status === IepCoverageStatus.DRAFT ? IepPeriodText.WEEK_DRAFT : IepPeriodText.WEEK_MISSING}`;
 
-// A report is built once every week the period asks for is submitted, by someone who writes, unless one stands in the way.
-export const canGenerateRow = (row: PeriodRow, mayWrite: boolean) => mayWrite && row.coverage?.complete === true && (row.report === null || !reportBlocksGenerate(row.report));
+// A report is built once every week the period asks for is submitted, by someone who writes. Building it again needs a
+// change in the evidence, and no review under way.
+export const canGenerateRow = (row: PeriodRow, mayWrite: boolean) =>
+  mayWrite && row.coverage?.complete === true && (row.report === null || (row.report.is_stale && !reportBlocksGenerate(row.report)));
+
+// Only a report that was just built can be removed; the server also refuses one that was reviewed.
+export const canDeleteReport = (report: IepReportItem | null, mayWrite: boolean) => mayWrite && report?.status === IepReportStatus.GENERATED;
 
 // A weekly report is built from a submitted week, by someone who writes, unless one stands in the way.
-export const canGenerateWeek = (report: IepReportItem | null, submitted: boolean, mayWrite: boolean) => mayWrite && submitted && (report === null || !reportBlocksGenerate(report));
+export const canGenerateWeek = (report: IepReportItem | null, submitted: boolean, mayWrite: boolean) =>
+  mayWrite && submitted && (report === null || (report.is_stale && !reportBlocksGenerate(report)));

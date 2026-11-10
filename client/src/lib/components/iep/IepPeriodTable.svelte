@@ -1,15 +1,21 @@
 <script lang="ts">
-  import { Badge, Button, EmptyState, ListPopover, Table } from "#lib/components/ui/index.ts";
-  import { IepPeriodText } from "#lib/constants/copy.ts";
-  import { iepReportRoute } from "#lib/constants/routes.ts";
-  import { BadgeTone, ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
+  import { ActionsMenu, Badge, EmptyState, ListPopover, Table } from "#lib/components/ui/index.ts";
+  import { IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
+  import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
   import type { IepPeriodsState } from "#lib/stores/iep-report-periods.svelte.ts";
-  import { canGenerateRow, coverageCounts, owedLabel, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
+  import { canDeleteReport, canGenerateRow, coverageCounts, owedLabel, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
 
-  type Props = { state: IepPeriodsState; mayWrite: boolean; caption: string; ongenerate: (row: PeriodRow) => void };
+  type Props = { state: IepPeriodsState; mayWrite: boolean; caption: string; ongenerate: (row: PeriodRow) => void; onopen: (row: PeriodRow) => void };
 
-  let { state, mayWrite, caption, ongenerate }: Props = $props();
+  let { state, mayWrite, caption, ongenerate, onopen }: Props = $props();
+
+  // One menu for every row, so the actions look alike whatever the state of the report.
+  const actionsOf = (row: PeriodRow) => [
+    ...(row.report ? [{ label: IepPeriodText.OPEN, action: () => onopen(row) }] : []),
+    ...(mayWrite ? [{ label: row.report ? IepPeriodText.GENERATE_AGAIN : IepPeriodText.GENERATE, disabled: !canGenerateRow(row, mayWrite) || state.saving !== null, action: () => ongenerate(row) }] : []),
+    ...(canDeleteReport(row.report, mayWrite) ? [{ label: IepGoalListText.DELETE_REPORT, disabled: state.saving !== null, action: () => state.remove(row) }] : []),
+  ];
 
   const columns: readonly TableColumn[] = [
     { key: "period", label: IepPeriodText.PERIOD },
@@ -49,33 +55,14 @@
         {:else}
           <Badge label={IepPeriodText.NOT_GENERATED} tone={BadgeTone.NEUTRAL} />
         {/if}
-      {:else if row.report}
-        <span class="actions">
-          <a class="link" href={iepReportRoute(state.studentId, row.report.id)}>{IepPeriodText.OPEN}</a>
-          {#if canGenerateRow(row, mayWrite)}
-            <Button label={IepPeriodText.GENERATE_AGAIN} variant={ButtonVariant.OUTLINE} loading={state.saving === row.start} disabled={state.saving !== null} onclick={() => ongenerate(row)} />
-          {/if}
-        </span>
-      {:else if mayWrite}
-        <Button label={IepPeriodText.GENERATE} loading={state.saving === row.start} disabled={!canGenerateRow(row, mayWrite) || state.saving !== null} onclick={() => ongenerate(row)} />
       {:else}
-        {IepPeriodText.NONE}
+        {@const items = actionsOf(row)}
+        {#if items.length === 0}
+          {IepPeriodText.NONE}
+        {:else}
+          <ActionsMenu id="iep-period-{row.start}" label="{IepPeriodText.ACTION}: {row.label}" {items} />
+        {/if}
       {/if}
     {/snippet}
   </Table>
 {/if}
-
-<style lang="scss">
-  .actions {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .link {
-    color: var(--color-text);
-    font-weight: 500;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-</style>

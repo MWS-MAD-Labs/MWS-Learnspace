@@ -73,8 +73,8 @@ describe("/iep/students/[id]/reports", () => {
 
     await screen.findByRole("table", { name: IepReportText.CAPTION });
 
-    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "Generated", "Not shared", "2", "Out of date"]);
-    expect(screen.getByRole("link", { name: "14 Sept to 20 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
+    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Weekly", "Week 2, September 2026 (14 Sept to 20 Sept)", "Generated", "Not shared", "2", "Out of date"]);
+    expect(screen.getByRole("link", { name: "Week 2, September 2026 (14 Sept to 20 Sept)" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
   });
 
   it("shows when a report was shared with guardians, or that it was not", async () => {
@@ -162,11 +162,11 @@ describe("/iep/reports/[id]", () => {
   it("shows the period, the status, the goals with their latest score, and each week of evidence", async () => {
     await open();
 
-    expect(screen.getByText(/Weekly: 14 Sept to 20 Sept 2026/)).toBeInTheDocument();
+    expect(screen.getByText("Weekly: Week 2, September 2026 (14 Sept to 20 Sept)")).toBeInTheDocument();
     expect(screen.getByText("Generated")).toBeInTheDocument();
     const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
     expect(within(goal).getByText("4")).toBeInTheDocument();
-    expect(screen.getByRole("article", { name: "14 Sept to 20 Sept 2026 Greets a classmate by name" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Week 2, September 2026 (14 Sept to 20 Sept) Greets a classmate by name" })).toBeInTheDocument();
     expect(screen.getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     expect(screen.getByText(IepReportText.NO_REVIEWS)).toBeInTheDocument();
   });
@@ -203,7 +203,7 @@ describe("/iep/reports/[id]", () => {
 
   it("builds the report again from its period", async () => {
     const again = report({ version: 2, current: { ...report().current, version_number: 2 } });
-    const fetch = await open(report(), WRITER, { [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [ok(again)] });
+    const fetch = await open(report({ is_stale: true }), WRITER, { [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [ok(again)] });
 
     await userEvent.click(screen.getByRole("button", { name: IepReportText.GENERATE_AGAIN }));
 

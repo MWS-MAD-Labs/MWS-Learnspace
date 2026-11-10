@@ -248,3 +248,7 @@ export enum IepCoverageQuery {
 
 export const iepReportCoveragePath = (studentId: string, params: Record<IepCoverageQuery, string>): IepPath =>
   `${iepStudentPath(studentId)}/report-coverage?${new URLSearchParams(params)}`;
+
+export const iepGoalPath = (goalId: string, lifecycleVersion: number): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}?expected_lifecycle_version=${lifecycleVersion}`;
+export const iepEvidenceDiscardPath = (studentId: string, week: string, version: number): IepPath =>
+  `${iepEvidencePath(studentId)}?${new URLSearchParams({ week_starting: week, expected_version: String(version) })}`;

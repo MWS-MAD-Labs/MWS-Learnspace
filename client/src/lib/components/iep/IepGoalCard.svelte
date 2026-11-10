@@ -1,18 +1,19 @@
 <script lang="ts">
-  import { History, Pencil, RotateCcw } from "@lucide/svelte";
+  import { History, Pencil, RotateCcw, Trash2 } from "@lucide/svelte";
   import { Badge, IconButton } from "#lib/components/ui/index.ts";
-  import { IepText } from "#lib/constants/copy.ts";
+  import { IepGoalListText, IepText } from "#lib/constants/copy.ts";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
-  import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE } from "#lib/utils/iep.ts";
-  import { shortDateLabel } from "#lib/utils/school-date.ts";
+  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalEnded, goalPeriodLabel } from "#lib/utils/iep.ts";
   import type { IepGoal } from "#lib/validation/iep.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
 
   let { goal, state, canWrite, canManage }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean } = $props();
 
   const current = $derived(goal.current);
   const active = $derived(goal.status === IepGoalStatus.ACTIVE);
+  const ended = $derived(goalEnded(goal, schoolToday()));
 </script>
 
 <article class="goal" aria-labelledby="goal-{goal.id}">
@@ -21,6 +22,7 @@
     <div class="aside">
       <div class="meta">
         <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
+        {#if ended}<Badge label={IepGoalListText.ENDED} tone={BadgeTone.WARNING} />{/if}
         <span class="muted">{IepText.VERSION} {current.version}</span>
       </div>
       <div class="icons">
@@ -29,6 +31,9 @@
         {/if}
         {#if canManage && !active}
           <IconButton label={IepText.REOPEN} icon={RotateCcw} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openReopen(goal)} />
+        {/if}
+        {#if canManage}
+          <IconButton label={IepGoalListText.DELETE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.saving} onclick={() => state.deleteGoal(goal)} />
         {/if}
         {#if goal.history.length > 0}
           <IconButton label={IepText.HISTORY} icon={History} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openHistory(goal)} />
@@ -47,7 +52,7 @@
     </div>
     <div>
       <dt>{IepText.EFFECTIVE}</dt>
-      <dd>{IepText.FROM} {shortDateLabel(current.effective_from)} {current.effective_to ? `${IepText.UNTIL} ${shortDateLabel(current.effective_to)}` : IepText.OPEN_ENDED}</dd>
+      <dd>{goalPeriodLabel(goal)}</dd>
     </div>
     <div>
       <dt>{IepText.OWNERS}</dt>

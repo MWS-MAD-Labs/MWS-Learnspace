@@ -7,7 +7,7 @@
   import IepWeekReport from "#lib/components/iep/IepWeekReport.svelte";
   import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepEvidenceText, IepPeriodText } from "#lib/constants/copy.ts";
+  import { IepEvidenceText, IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
   import { IepEvidenceState } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { iepReportRoute, Route } from "#lib/constants/routes.ts";
@@ -18,7 +18,7 @@
   import { IepWeekReportState } from "#lib/stores/iep-week-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE } from "#lib/utils/iep-evidence.ts";
-  import { canGenerateWeek } from "#lib/utils/iep-period.ts";
+  import { canDeleteReport, canGenerateWeek } from "#lib/utils/iep-period.ts";
   import { canWriteReports } from "#lib/utils/iep-report.ts";
 
   const studentId = page.params.id ?? "";
@@ -73,6 +73,9 @@
           {#if state.canManage}
             <Button label={IepEvidenceText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => state.openReopen()} />
           {/if}
+          {#if state.canDiscard}
+            <Button label={IepGoalListText.DISCARD} variant={ButtonVariant.OUTLINE} onclick={() => state.discard()} />
+          {/if}
           {#if state.open}
             <Button label={IepEvidenceText.SAVE} variant={ButtonVariant.OUTLINE} disabled={!state.canSave} loading={state.saving} onclick={() => state.save()} />
             <Button label={IepEvidenceText.SUBMIT} disabled={!state.canSubmit} loading={state.saving} onclick={() => state.submit()} />
@@ -107,7 +110,7 @@
       {#if !evidence.no_school && weekReport.loaded}
         {@const report = weekReport.itemOf(state.week)}
         {@const submitted = evidence.state === IepEvidenceState.SUBMITTED}
-        <IepWeekReport {studentId} {report} {submitted} mayGenerate={canGenerateWeek(report, submitted, mayWrite)} saving={weekReport.saving} ongenerate={generateWeekReport} />
+        <IepWeekReport {studentId} {report} {submitted} mayGenerate={canGenerateWeek(report, submitted, mayWrite)} mayDelete={canDeleteReport(report, mayWrite)} saving={weekReport.saving} ongenerate={generateWeekReport} ondelete={() => weekReport.remove(state.week)} />
       {/if}
       <IepEvidenceReopenDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}

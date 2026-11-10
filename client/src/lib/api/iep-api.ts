@@ -1,12 +1,12 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepProgressPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepProgressPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepReadiness } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { iepDesignResponseSchema, iepListResponseSchema, iepProgressResponseSchema, type IepDesign, type IepGoalBody, type IepList, type IepProgress } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -29,6 +29,10 @@ export async function addIepGoal(studentId: string, body: IepGoalBody): Promise<
 
 export async function reviseIepGoal(goalId: string, body: IepGoalBody & { expected_lifecycle_version: number }): Promise<ChangeResult<IepDesign>> {
   return change(await postJsonWithRefresh(iepGoalVersionsPath(goalId), body), [HttpStatus.OK], parseDesign);
+}
+
+export async function deleteIepGoal(goalId: string, lifecycleVersion: number): Promise<ChangeResult<IepDesign>> {
+  return change(await deleteJsonWithRefresh(iepGoalPath(goalId, lifecycleVersion)), [HttpStatus.OK], parseDesign);
 }
 
 export async function reopenIepGoal(goalId: string, body: { expected_lifecycle_version: number; reason: string; confirmed: true }): Promise<ChangeResult<IepDesign>> {

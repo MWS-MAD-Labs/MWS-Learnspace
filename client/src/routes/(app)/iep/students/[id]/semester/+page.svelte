@@ -32,6 +32,10 @@
     if (allowed) state.load();
   });
 
+  function open(row: PeriodRow) {
+    if (row.report) void goto(iepReportRoute(studentId, row.report.id));
+  }
+
   async function generate(row: PeriodRow) {
     const report = await state.generate(row);
     if (report) void goto(iepReportRoute(studentId, report.id));
@@ -42,7 +46,7 @@
   <section class="page">
     <SegmentedControl id="iep-semester-type" legend={IepPeriodText.TYPES_LEGEND} {options} value={state.type} onchange={(value: IepReportType) => state.setType(value)} />
     {#if state.status === LoadStatus.OK}
-      <IepPeriodTable {state} {mayWrite} caption={IepPeriodText.CAPTION_SEMESTER} ongenerate={generate} />
+      <IepPeriodTable {state} {mayWrite} caption={IepPeriodText.CAPTION_SEMESTER} ongenerate={generate} onopen={(row) => open(row)} />
     {:else if state.status === LoadStatus.UNAVAILABLE || state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
       <ErrorState title={IepReportText.FAILED_TITLE} onretry={() => state.load()} />
     {:else}

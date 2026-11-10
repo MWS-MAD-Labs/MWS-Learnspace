@@ -1,13 +1,14 @@
 import { fetchAcademicYears } from "#lib/api/academic-api.ts";
-import { fetchReportCoverage, fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
+import { deleteReport, fetchReportCoverage, fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
-import { IepReportText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepGoalListText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import type { IepReportType } from "#lib/constants/iep.ts";
 import type { PeriodRow } from "#lib/utils/iep-period.ts";
 import { reportPeriodOptions } from "#lib/utils/iep-report.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepReport } from "#lib/validation/iep-report.ts";
+import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
 const REPORTS_SIZE = "100";
@@ -88,4 +89,19 @@ export class IepPeriodsState {
         return null;
     }
   }
+
+  // Removes a report built by mistake, after asking. The server refuses one that was reviewed or published.
+  async remove(row: PeriodRow) {
+    if (!row.report || this.saving !== null) return;
+    const sure = await confirm.ask({ title: IepGoalListText.DELETE_REPORT, message: IepGoalListText.DELETE_REPORT_MESSAGE, confirmLabel: IepGoalListText.DELETE_REPORT });
+    if (!sure) return;
+    this.saving = row.start;
+    const result = await deleteReport(row.report.id);
+    this.saving = null;
+    if (result.status === LoadStatus.OK) toast.success(IepGoalListText.REPORT_DELETED);
+    else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
+    else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
+    await this.load();
+  }
 }
+
