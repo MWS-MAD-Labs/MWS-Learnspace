@@ -79,8 +79,9 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   const approved = await decide(await send(await weekly(middle)), IepReviewCommand.APPROVE);
   await publish(approved);
   await send(await weekly(latest));
-  // The month of the last week, past the coordinator and now with the director.
-  const monthly = await IepReportService.generate(studentId, { report_type: IepReportType.MONTHLY, period_start: `${latest.slice(0, 7)}-01`, expected_version: 0 }, teacher);
+  // The month of the earliest week, whose weeks are all written or before the plan was ready, so it passes the gate.
+  // Past the coordinator and now with the director.
+  const monthly = await IepReportService.generate(studentId, { report_type: IepReportType.MONTHLY, period_start: `${earliest.slice(0, 7)}-01`, expected_version: 0 }, teacher);
   await decide(await send(monthly), IepReviewCommand.APPROVE);
 
   return { evidenceWeeks: 5, reports: 5 };
