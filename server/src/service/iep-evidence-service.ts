@@ -27,6 +27,7 @@ import type {
   IepEvidenceWeeksQuery,
 } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
+import { IepCoverageService } from "./iep-coverage-service";
 
 type Tx = Prisma.TransactionClient;
 
@@ -74,6 +75,11 @@ function inEffect(goal: LeanGoal, week: string): boolean {
 
 function assertWeekStarted(week: string) {
   if (week > mondayOf(todayIn(SCHOOL_TIME_ZONE))) throw new ResponseError(400, IepErrorMessage.WEEK_IN_FUTURE);
+}
+
+// A week with no school day has nothing to write.
+async function assertSchoolWeek(week: string) {
+  if ((await IepCoverageService.holidayNamesOfWeek(week)).length > 0) throw new ResponseError(400, IepErrorMessage.WEEK_NO_SCHOOL);
 }
 
 // Outside a transaction only: it reads several relations at once.
@@ -148,11 +154,11 @@ const log = (tx: Tx, planId: string, evidenceId: string, goalId: string | null, 
   tx.iepChange.create({ data: { plan_id: planId, evidence_id: evidenceId, goal_id: goalId, action, reason, changed_by_id: principal.user.id } });
 
 async function respond(studentId: string, week: string, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
-  const [student, evidence] = await Promise.all([loadStudent(prismaClient, studentId), findEvidence(prismaClient, studentId, week)]);
-  return toResponse(student, week, evidence, principal);
+  const [student, evidence, holidayNames] = await Promise.all([loadStudent(prismaClient, studentId), findEvidence(prismaClient, studentId, week), IepCoverageService.holidayNamesOfWeek(week)]);
+  return toResponse(student, week, evidence, principal, holidayNames);
 }
 
-function toResponse(student: Awaited<ReturnType<typeof loadStudent>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal): IepEvidenceResponse {
+function toResponse(student: Awaited<ReturnType<typeof loadStudent>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[]): IepEvidenceResponse {
   const goals = student.iep_plan?.goals ?? [];
   const state = evidenceStateOf(evidence);
   const writable = goals.some((goal) => canWriteGoal(goal, principal));
@@ -173,7 +179,9 @@ function toResponse(student: Awaited<ReturnType<typeof loadStudent>>, week: stri
       can_write: canWriteGoal(goal, principal),
     })),
     entries: (evidence?.entries ?? []).map(toEntryResponse),
-    can_write: writable && state !== "SUBMITTED" && student.iep_plan?.readiness === IepReadiness.READY,
+    no_school: holidayNames.length > 0,
+    holiday_names: holidayNames,
+    can_write: writable && state !== "SUBMITTED" && student.iep_plan?.readiness === IepReadiness.READY && holidayNames.length === 0,
     can_manage: has(principal, Permission.IEP_MANAGE),
   };
 }
@@ -205,6 +213,7 @@ export class IepEvidenceService {
   static async save(studentId: string, request: IepEvidenceSaveRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     await IepAccessService.assertCanWrite(studentId, principal);
     assertWeekStarted(request.week_starting);
+    await assertSchoolWeek(request.week_starting);
     await serializable(async (tx) => {
       const student = await studentForWrite(tx, studentId);
       assertReadyPlan(student.iep_plan);
@@ -225,6 +234,7 @@ export class IepEvidenceService {
   static async submit(studentId: string, request: IepEvidenceSubmitRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     await IepAccessService.assertCanWrite(studentId, principal);
     assertWeekStarted(request.week_starting);
+    await assertSchoolWeek(request.week_starting);
     const now = new Date();
     await serializable(async (tx) => {
       const student = await studentForWrite(tx, studentId);

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bu
 import { web } from "../application/web";
 import { AuthErrorMessage } from "../constants/auth";
 import { CacheKey, cacheKey } from "../constants/cache";
-import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { IepCoverageStatus, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
 import { GUARDIAN_NOTICE_SUBJECT, GUARDIAN_SIGN_IN_PATH } from "../constants/guardian-auth";
 import { LIMITS } from "../constants/limits";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "../generated/prisma/client";
@@ -12,7 +12,7 @@ import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import type { IepDesignResponse } from "../model/iep-model";
-import type { IepReportListResponse, IepReportResponse } from "../model/iep-report-model";
+import type { IepCoverageResponse, IepReportListResponse, IepReportResponse } from "../model/iep-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -22,7 +22,7 @@ import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
-import { createPersonTracker, type TestPerson } from "./test-utils";
+import { createPersonTracker, TEST_RUN_ID, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
 const teacher = people.create("rp-teacher");
@@ -42,6 +42,7 @@ const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
 const WEEK_A = "2026-09-14";
 const WEEK_B = "2026-10-12";
 const SEMESTER_START = "2026-07-13";
+const WEEK_SEPT_7 = "2026-09-07";
 
 let ids: Record<string, string> = {};
 let goalId = "";
@@ -107,7 +108,13 @@ async function readyPlan() {
   const ready = await call<IepDesignResponse>("PUT", `/api/iep/students/${ids.ana}/readiness`, manager, { expected_version: added.body.data!.version, readiness: "READY" });
   expect(ready.status).toBe(200);
   goalId = ready.body.data!.goals[0]!.id;
+  // Weeks before the plan was ready are not asked for. These tests use weeks of the past, so the plan is ready from far on
+  // unless a test says otherwise with readySince.
+  await readySince("2027-01-01");
 }
+
+const readySince = (date: string) =>
+  prismaClient.iepChange.updateMany({ where: { plan: { student_id: ids.ana }, action: "READINESS_CHANGED" }, data: { created_at: new Date(`${date}T03:00:00Z`) } });
 
 // Ready plan, with weeks A and B of evidence submitted.
 async function seedEvidence() {
@@ -146,6 +153,8 @@ describe("IEP reports", () => {
     await prismaClient.iepReport.deleteMany({ where: { student_id: { in: studentIds } } });
     await prismaClient.guardian.deleteMany({ where: { student_id: { in: studentIds } } });
     await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: { in: studentIds } } });
+    await prismaClient.attendanceRecord.deleteMany({ where: { student_id: { in: studentIds } } });
+    await prismaClient.schoolHoliday.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
     await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: studentIds } } });
   };
 
@@ -495,6 +504,126 @@ describe("IEP reports", () => {
 
       expect(again.status).toBe(200);
       expect(again.body.data).toMatchObject({ status: IepReportStatus.GENERATED, is_stale: false });
+    });
+  });
+
+  describe("the weeks a report asks for", () => {
+    const coverage = (cookie: string, type: string, start: string) =>
+      call<IepCoverageResponse>("GET", `/api/iep/students/${ids.ana}/report-coverage?report_type=${type}&period_start=${start}`, cookie);
+    const statuses = async (type: string, start: string) => (await coverage(await signIn(teacher, READER), type, start)).body.data!.weeks.map((week) => [week.week_starting, week.status]);
+    const holiday = async (name: string, from: string, to: string) =>
+      prismaClient.schoolHoliday.create({ data: { name: `${TEST_RUN_ID}-${name}`, start_date: new Date(`${from}T00:00:00Z`), end_date: new Date(`${to}T00:00:00Z`), created_by_id: (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: coordinator.sub } })).id } });
+    const away = async (status: "SICK" | "EXCUSED_ABSENCE", days: string[]) => {
+      const student = await prismaClient.student.findUniqueOrThrow({ where: { id: ids.ana! }, select: { class_id: true } });
+      const user = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: teacher.sub } });
+      await prismaClient.attendanceRecord.createMany({ data: days.map((day) => ({ student_id: ids.ana!, class_id: student.class_id!, date: new Date(`${day}T00:00:00Z`), status, recorded_by_id: user.id })) });
+    };
+    const SEPTEMBER = [WEEK_SEPT_7, WEEK_A, "2026-09-21", "2026-09-28"];
+    const monthly = async () => generate(await signIn(teacher, WRITER), { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" });
+
+    it("asks for every week of a month once the plan was ready, and refuses the report while one is missing", async () => {
+      await readySince("2026-08-01");
+
+      expect(await statuses(IepReportType.MONTHLY, "2026-09-01")).toEqual([[WEEK_SEPT_7, IepCoverageStatus.MISSING], [WEEK_A, IepCoverageStatus.SUBMITTED], ["2026-09-21", IepCoverageStatus.MISSING], ["2026-09-28", IepCoverageStatus.MISSING]]);
+      const res = await monthly();
+      expect(res.status).toBe(409);
+      expect(res.body.errors).toBe(IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
+      expect((await coverage(await signIn(teacher, READER), IepReportType.MONTHLY, "2026-09-01")).body.data!.complete).toBe(false);
+    });
+
+    it("counts a draft week as owed, and builds the report once every week is submitted", async () => {
+      await readySince("2026-08-01");
+      for (const week of [WEEK_SEPT_7, "2026-09-21"]) await submitWeek(week);
+      const cookie = await signIn(teacher, WRITER);
+      await call("PUT", `/api/iep/students/${ids.ana}/evidence`, cookie, { week_starting: "2026-09-28", expected_version: 0, entries: [entry()] });
+
+      expect((await statuses(IepReportType.MONTHLY, "2026-09-01")).at(-1)).toEqual(["2026-09-28", IepCoverageStatus.DRAFT]);
+      expect((await monthly()).status).toBe(409);
+
+      expect((await call("POST", `/api/iep/students/${ids.ana}/evidence/submit`, cookie, { week_starting: "2026-09-28", expected_version: 1, entries: [entry()] })).status).toBe(200);
+      const done = await monthly();
+      expect(done.status).toBe(200);
+      expect(done.body.data!.current.snapshot.entries.map((item) => item.week_starting)).toEqual(SEPTEMBER);
+      expect((await coverage(cookie, IepReportType.MONTHLY, "2026-09-01")).body.data!.complete).toBe(true);
+    });
+
+    it("does not ask for a week with no school day, and a holiday of some days still leaves the week owed", async () => {
+      await readySince("2026-08-01");
+      await holiday("break", "2026-09-21", "2026-09-25");
+      await holiday("monday", "2026-09-28", "2026-09-28");
+
+      const weeks = (await coverage(await signIn(teacher, READER), IepReportType.MONTHLY, "2026-09-01")).body.data!.weeks;
+
+      expect(weeks.map((week) => week.status)).toEqual([IepCoverageStatus.MISSING, IepCoverageStatus.SUBMITTED, IepCoverageStatus.HOLIDAY, IepCoverageStatus.MISSING]);
+      expect(weeks[2]!.note).toBe(`${TEST_RUN_ID}-break`);
+    });
+
+    it("does not ask for a week the student was away every school day, sick or excused, and still asks when one day was spent at school", async () => {
+      await readySince("2026-08-01");
+      await away("SICK", ["2026-09-07", "2026-09-08", "2026-09-09"]);
+      await away("EXCUSED_ABSENCE", ["2026-09-10", "2026-09-11"]);
+      await away("SICK", ["2026-09-21", "2026-09-22", "2026-09-23", "2026-09-24"]);
+
+      expect((await statuses(IepReportType.MONTHLY, "2026-09-01")).map(([, status]) => status)).toEqual([IepCoverageStatus.EXCUSED, IepCoverageStatus.SUBMITTED, IepCoverageStatus.MISSING, IepCoverageStatus.MISSING]);
+    });
+
+    it("does not count an unexcused absence, and lets the report through once the other weeks are done", async () => {
+      await readySince("2026-08-01");
+      await away("SICK", ["2026-09-07", "2026-09-08", "2026-09-09", "2026-09-10", "2026-09-11"]);
+      await holiday("break", "2026-09-21", "2026-09-25");
+      await submitWeek("2026-09-28");
+      const user = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: teacher.sub } });
+      const student = await prismaClient.student.findUniqueOrThrow({ where: { id: ids.ana! }, select: { class_id: true } });
+      await prismaClient.attendanceRecord.updateMany({ where: { student_id: ids.ana!, date: new Date("2026-09-11T00:00:00Z") }, data: { status: "UNEXCUSED_ABSENCE", recorded_by_id: user.id, class_id: student.class_id! } });
+      expect((await monthly()).status).toBe(409);
+
+      await prismaClient.attendanceRecord.updateMany({ where: { student_id: ids.ana!, date: new Date("2026-09-11T00:00:00Z") }, data: { status: "SICK" } });
+
+      expect((await monthly()).status).toBe(200);
+    });
+
+    it("asks for nothing before the plan was ready, or when no goal was in effect, or after the goal was achieved", async () => {
+      await readySince("2026-09-16");
+      expect((await statuses(IepReportType.MONTHLY, "2026-09-01")).map(([, status]) => status)).toEqual([IepCoverageStatus.NOT_READY, IepCoverageStatus.SUBMITTED, IepCoverageStatus.MISSING, IepCoverageStatus.MISSING]);
+
+      await readySince("2026-07-01");
+      expect((await statuses(IepReportType.MONTHLY, "2026-07-01")).map(([, status]) => status)).toEqual([IepCoverageStatus.NO_GOAL, IepCoverageStatus.NO_GOAL, IepCoverageStatus.NO_GOAL, IepCoverageStatus.MISSING]);
+
+      await prismaClient.iepGoal.update({ where: { id: goalId }, data: { achieved_at: new Date("2026-09-16T03:00:00Z") } });
+      expect((await statuses(IepReportType.MONTHLY, "2026-09-01")).map(([, status]) => status)).toEqual([IepCoverageStatus.MISSING, IepCoverageStatus.SUBMITTED, IepCoverageStatus.NO_GOAL, IepCoverageStatus.NO_GOAL]);
+    });
+
+    it("lets the report through when no week was submitted at all, so it refuses for that reason", async () => {
+      await readySince("2027-01-01");
+      await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: ids.ana! } });
+
+      const res = await generate(await signIn(teacher, WRITER), { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" });
+
+      expect(res.body.errors).toBe(IepErrorMessage.REPORT_NO_EVIDENCE);
+    });
+
+    it("refuses a weekly report and weekly evidence for a week with no school, and says why on the week", async () => {
+      await holiday("break", "2026-09-21", "2026-09-25");
+      const cookie = await signIn(teacher, WRITER);
+
+      const report = await generate(cookie, { period_start: "2026-09-21" });
+      const save = await call("PUT", `/api/iep/students/${ids.ana}/evidence`, cookie, { week_starting: "2026-09-21", expected_version: 0, entries: [entry()] });
+      const week = await call<{ no_school: boolean; holiday_names: string[]; can_write: boolean }>("GET", `/api/iep/students/${ids.ana}/evidence?week_starting=2026-09-21`, cookie);
+
+      expect(report.body.errors).toBe(IepErrorMessage.PERIOD_NO_SCHOOL);
+      expect(save.body.errors).toBe(IepErrorMessage.WEEK_NO_SCHOOL);
+      expect(week.body.data).toMatchObject({ no_school: true, holiday_names: [`${TEST_RUN_ID}-break`], can_write: false });
+      const open = await call<{ no_school: boolean; can_write: boolean }>("GET", `/api/iep/students/${ids.ana}/evidence?week_starting=${WEEK_A}`, cookie);
+      expect(open.body.data).toMatchObject({ no_school: false });
+    });
+
+    it("lets a reader see the weeks, refuses a student out of reach, and rejects bad input", async () => {
+      const reader = await signIn(teacher, READER);
+      expect((await coverage(reader, IepReportType.MONTHLY, "2026-09-01")).status).toBe(200);
+      expect((await coverage(await signIn(faraway, MANAGER, FAR_UNIT), IepReportType.MONTHLY, "2026-09-01")).status).toBe(403);
+      expect((await coverage(reader, IepReportType.MONTHLY, "2026-09-02")).body.errors).toBe(IepErrorMessage.PERIOD_NOT_MONTH);
+      expect((await coverage(reader, "NOPE", "2026-09-01")).status).toBe(400);
+      expect((await call("GET", `/api/iep/students/${ids.ana}/report-coverage?report_type=MONTHLY`, reader)).status).toBe(400);
     });
   });
 

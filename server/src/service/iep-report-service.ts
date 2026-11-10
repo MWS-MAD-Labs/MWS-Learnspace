@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepReadiness, IepReportStatus, IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepReadiness, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { buildSnapshot, coverageHash, reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
@@ -10,6 +10,7 @@ import { serializable } from "../utils/iep-transaction";
 import { reportPeriod } from "../utils/iep-report-period";
 import type { IepReportGenerateRequest, IepReportListQuery, IepReportSubmitRequest } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
+import { IepCoverageService } from "./iep-coverage-service";
 import { IN_REVIEW, loadCoverage, loadReadableReport, loadReport, reportCore, reportCoreSelect, staleIds, toItem, toResponse } from "./iep-report-query";
 
 // Reports of one student: built from the weekly evidence submitted in a period, kept as versions, sent for review.
@@ -34,6 +35,11 @@ export class IepReportService {
     await IepAccessService.assertCanWrite(studentId, principal);
     const period = await reportPeriod(request.report_type, request.period_start);
     if (period.start > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(400, IepErrorMessage.PERIOD_NOT_STARTED);
+    if (request.report_type === IepReportType.WEEKLY) {
+      if ((await IepCoverageService.holidayNamesOfWeek(period.start)).length > 0) throw new ResponseError(400, IepErrorMessage.PERIOD_NO_SCHOOL);
+    } else {
+      await IepCoverageService.assertNothingOwed(studentId, request.report_type, period);
+    }
     const range = { start: parseIsoDate(period.start), end: parseIsoDate(period.end) };
     const now = new Date();
     const reportId = await serializable(async (tx) => {

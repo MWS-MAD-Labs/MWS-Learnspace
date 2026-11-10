@@ -88,6 +88,9 @@ export enum IepErrorMessage {
   PERIOD_NO_HALF = "This semester has no mid semester date yet",
   PERIOD_NOT_STARTED = "A report cannot be made for a period that has not started",
   REPORT_NO_EVIDENCE = "No submitted weekly evidence was found in this period",
+  REPORT_COVERAGE_INCOMPLETE = "Some weeks of this period still have no submitted evidence",
+  PERIOD_NO_SCHOOL = "There is no school in this period",
+  WEEK_NO_SCHOOL = "There is no school this week",
   REPORT_NEEDS_READY_PLAN = "Reports can be made once the IEP is ready",
   REPORT_STALE = "The evidence changed since this report was generated. Generate it again",
   REPORT_NOT_APPROVED = "Only an approved report can be published",
@@ -98,4 +101,15 @@ export enum IepErrorMessage {
   REPORT_VERSION_MISMATCH = "The report was generated again. Reload and try again.",
   REPORT_IN_REVIEW = "This report is in review. Ask the reviewer for a revision first",
   REPORT_APPROVED_CURRENT = "This report is approved and its evidence has not changed",
+}
+
+// What a week of a report period came to: written, or why it is not asked for, or missing.
+export enum IepCoverageStatus {
+  SUBMITTED = "SUBMITTED",
+  DRAFT = "DRAFT",
+  MISSING = "MISSING",
+  HOLIDAY = "HOLIDAY",
+  NO_GOAL = "NO_GOAL",
+  NOT_READY = "NOT_READY",
+  EXCUSED = "EXCUSED",
 }

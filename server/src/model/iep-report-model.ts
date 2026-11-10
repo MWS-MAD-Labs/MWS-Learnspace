@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { IepCoverageStatus } from "../constants/iep";
 import { IepPublicationStatus, type IepReportStatus, type IepReportType, type IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { formatIsoDate } from "../utils/date";
 
@@ -231,3 +232,8 @@ export function buildSnapshot(
     })),
   };
 }
+
+export type IepCoverageWeek = { week_starting: string; status: IepCoverageStatus; note: string | null };
+
+// The weeks a period asks for. Complete when none is draft or missing and at least one was submitted.
+export type IepCoverageResponse = { report_type: IepReportType; period_start: string; period_end: string; complete: boolean; weeks: IepCoverageWeek[] };

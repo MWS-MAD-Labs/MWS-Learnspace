@@ -37,6 +37,8 @@ export class IepReportValidation {
 
   static readonly GENERATE = z.object({ report_type: type(), period_start: isoDate(), expected_version: z.number().int().min(0) }).strict();
 
+  static readonly COVERAGE_QUERY = z.object({ report_type: type(), period_start: isoDate() }).strict();
+
   static readonly SUBMIT = z.object(reviewed).strict();
 
   static readonly PUBLISH = z.object(reviewed).strict();
@@ -54,6 +56,7 @@ export class IepReportValidation {
 }
 
 export type IepReportListQuery = z.infer<typeof IepReportValidation.LIST_QUERY>;
+export type IepReportCoverageQuery = z.infer<typeof IepReportValidation.COVERAGE_QUERY>;
 export type IepReportGenerateRequest = z.infer<typeof IepReportValidation.GENERATE>;
 export type IepReportPublishRequest = z.infer<typeof IepReportValidation.PUBLISH>;
 export type IepReportSubmitRequest = z.infer<typeof IepReportValidation.SUBMIT>;

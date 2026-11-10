@@ -1,0 +1,107 @@
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { IepCoverageStatus, IepErrorMessage } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
+import { AttendanceStatus, IepAction, IepEvidenceStatus, type IepReportType } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { AuthPrincipal } from "../model/auth-model";
+import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
+import { addDays, formatIsoDate, mondayOf, parseIsoDate, schoolDaysBetween, todayIn } from "../utils/date";
+import { reportPeriod, type ReportPeriod } from "../utils/iep-report-period";
+import type { IepReportCoverageQuery } from "../validation/iep-report-validation";
+import { IepAccessService } from "./iep-access-service";
+
+const SCHOOL_WEEK_LAST_DAY = 4;
+const WEEK_SPAN_DAYS = 6;
+// A day the student was away for a reason the school accepts.
+const EXCUSED = [AttendanceStatus.SICK, AttendanceStatus.EXCUSED_ABSENCE];
+// Weeks that still have to be written. Everything else is not asked for.
+const OWED = [IepCoverageStatus.DRAFT, IepCoverageStatus.MISSING];
+
+// The Mondays whose week belongs to a period: the same rule that counts evidence for a report.
+function mondaysIn(period: ReportPeriod): string[] {
+  const mondays: string[] = [];
+  for (let monday = mondayOf(period.start); monday <= period.end; monday = addDays(monday, 7)) if (monday >= period.start) mondays.push(monday);
+  return mondays;
+}
+
+// Which weeks of a period a student still owes evidence for. A week is asked for when school is held, a goal is in
+// effect, the plan was ready, and the student was not away every school day for a reason the school accepts.
+export class IepCoverageService {
+  static async get(studentId: string, query: IepReportCoverageQuery, principal: AuthPrincipal): Promise<IepCoverageResponse> {
+    await IepAccessService.assertCanRead(studentId, principal);
+    const period = await reportPeriod(query.report_type, query.period_start);
+    return IepCoverageService.forPeriod(studentId, query.report_type, period);
+  }
+
+  static async forPeriod(studentId: string, type: IepReportType, period: ReportPeriod): Promise<IepCoverageResponse> {
+    const weeks = await IepCoverageService.weeks(studentId, period);
+    const complete = weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED) && !weeks.some((week) => OWED.includes(week.status));
+    return { report_type: type, period_start: period.start, period_end: period.end, complete, weeks };
+  }
+
+  // A report of several weeks is made once every week it asks for is written. With no week submitted at all, the report
+  // refuses for that reason instead, so this lets it pass.
+  static async assertNothingOwed(studentId: string, type: IepReportType, period: ReportPeriod) {
+    const { weeks } = await IepCoverageService.forPeriod(studentId, type, period);
+    if (weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
+  }
+
+  // The names of the holidays that leave a week without school days; empty when school is held.
+  static async holidayNamesOfWeek(week: string): Promise<string[]> {
+    const holidays = await IepCoverageService.holidays(week, addDays(week, WEEK_SPAN_DAYS));
+    const days = schoolDaysBetween(week, addDays(week, SCHOOL_WEEK_LAST_DAY), holidays);
+    return days.length === 0 ? [...new Set(holidays.map((holiday) => holiday.name))] : [];
+  }
+
+  private static async holidays(from: string, to: string) {
+    const rows = await prismaClient.schoolHoliday.findMany({
+      where: { start_date: { lte: parseIsoDate(to) }, end_date: { gte: parseIsoDate(from) } },
+      select: { name: true, start_date: true, end_date: true },
+    });
+    return rows.map((row) => ({ name: row.name, start_date: formatIsoDate(row.start_date), end_date: formatIsoDate(row.end_date) }));
+  }
+
+  private static async weeks(studentId: string, period: ReportPeriod): Promise<IepCoverageWeek[]> {
+    const mondays = mondaysIn(period);
+    if (mondays.length === 0) return [];
+    const from = mondays[0]!;
+    const lastDay = addDays(mondays[mondays.length - 1]!, WEEK_SPAN_DAYS);
+    const [evidence, goals, away, holidays, ready] = await Promise.all([
+      prismaClient.iepWeeklyEvidence.findMany({ where: { student_id: studentId, week_starting: { gte: parseIsoDate(from), lte: parseIsoDate(lastDay) } }, select: { week_starting: true, status: true } }),
+      prismaClient.iepGoal.findMany({
+        where: { plan: { student_id: studentId } },
+        select: { achieved_at: true, versions: { orderBy: { version: "desc" }, take: 1, select: { effective_from: true, effective_to: true } } },
+      }),
+      prismaClient.attendanceRecord.findMany({ where: { student_id: studentId, status: { in: EXCUSED }, date: { gte: parseIsoDate(from), lte: parseIsoDate(lastDay) } }, select: { date: true } }),
+      IepCoverageService.holidays(from, lastDay),
+      prismaClient.iepChange.findFirst({ where: { action: IepAction.READINESS_CHANGED, plan: { student_id: studentId } }, orderBy: { created_at: "asc" }, select: { created_at: true } }),
+    ]);
+    const written = new Map(evidence.map((row) => [formatIsoDate(row.week_starting), row.status]));
+    const awayDays = new Set(away.map((row) => formatIsoDate(row.date)));
+    const readyOn = ready ? todayIn(SCHOOL_TIME_ZONE, ready.created_at) : null;
+    const spans = goals.flatMap((goal) => {
+      const version = goal.versions[0];
+      if (!version) return [];
+      const end = version.effective_to ? formatIsoDate(version.effective_to) : null;
+      const achievedWeek = goal.achieved_at ? mondayOf(todayIn(SCHOOL_TIME_ZONE, goal.achieved_at)) : null;
+      return [{ from: formatIsoDate(version.effective_from), to: end, achievedWeek }];
+    });
+
+    return mondays.map((monday) => {
+      const state = written.get(monday);
+      if (state === IepEvidenceStatus.SUBMITTED) return { week_starting: monday, status: IepCoverageStatus.SUBMITTED, note: null };
+      if (state === IepEvidenceStatus.DRAFT) return { week_starting: monday, status: IepCoverageStatus.DRAFT, note: null };
+      const sunday = addDays(monday, WEEK_SPAN_DAYS);
+      if (readyOn !== null && sunday < readyOn) return { week_starting: monday, status: IepCoverageStatus.NOT_READY, note: null };
+      const days = schoolDaysBetween(monday, addDays(monday, SCHOOL_WEEK_LAST_DAY), holidays);
+      if (days.length === 0) {
+        const names = [...new Set(holidays.filter((holiday) => holiday.start_date <= sunday && holiday.end_date >= monday).map((holiday) => holiday.name))];
+        return { week_starting: monday, status: IepCoverageStatus.HOLIDAY, note: names.join(", ") || null };
+      }
+      const hasGoal = spans.some((span) => span.from <= sunday && (span.to === null || span.to >= monday) && (span.achievedWeek === null || monday <= span.achievedWeek));
+      if (!hasGoal) return { week_starting: monday, status: IepCoverageStatus.NO_GOAL, note: null };
+      if (days.every((day) => awayDays.has(day))) return { week_starting: monday, status: IepCoverageStatus.EXCUSED, note: null };
+      return { week_starting: monday, status: IepCoverageStatus.MISSING, note: null };
+    });
+  }
+}

@@ -96,6 +96,9 @@ iepRouter.post(
 iepRouter.get("/report-queue", readLimiterMiddleware, ...canReview, (c) =>
   IepController.reportQueue(c),
 );
+iepRouter.get("/students/:id/report-coverage", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.reportCoverage(c),
+);
 iepRouter.get("/students/:id/reports", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reports(c),
 );

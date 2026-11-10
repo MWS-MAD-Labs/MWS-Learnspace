@@ -47,6 +47,9 @@ export type IepEvidenceResponse = {
   // The active goals a week can be written against.
   goals: IepEvidenceGoalResponse[];
   entries: IepEvidenceEntryResponse[];
+  // True when every day of the week is a school holiday: nothing can be written.
+  no_school: boolean;
+  holiday_names: string[];
   // Open for writing: the caller may write at least one goal and the week is not submitted.
   can_write: boolean;
   can_manage: boolean;
