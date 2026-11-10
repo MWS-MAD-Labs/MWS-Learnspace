@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepCoverageStatus, IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { AttendanceStatus, IepAction, IepEvidenceStatus, type IepReportType } from "../generated/prisma/client";
+import { AttendanceStatus, IepAction, IepEvidenceStatus, IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
@@ -35,15 +35,23 @@ export class IepCoverageService {
 
   static async forPeriod(studentId: string, type: IepReportType, period: ReportPeriod): Promise<IepCoverageResponse> {
     const weeks = await IepCoverageService.weeks(studentId, period);
-    const complete = weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED) && !weeks.some((week) => OWED.includes(week.status));
-    return { report_type: type, period_start: period.start, period_end: period.end, complete, weeks };
+    const periodEnded = period.end < todayIn(SCHOOL_TIME_ZONE);
+    const complete = periodEnded && weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED) && !weeks.some((week) => OWED.includes(week.status));
+    return { report_type: type, period_start: period.start, period_end: period.end, period_ended: periodEnded, complete, weeks };
   }
 
-  // A report of several weeks is made once every week it asks for is written. With no week submitted at all, the report
-  // refuses for that reason instead, so this lets it pass.
-  static async assertNothingOwed(studentId: string, type: IepReportType, period: ReportPeriod) {
-    const { weeks } = await IepCoverageService.forPeriod(studentId, type, period);
+  // A report of several weeks is made, sent for review and approved once its period ended and every week it asks for is
+  // written. With no week submitted at all, the report refuses for that reason instead, so this lets it pass.
+  static async assertReady(studentId: string, type: IepReportType, period: ReportPeriod) {
+    const { weeks, period_ended: periodEnded } = await IepCoverageService.forPeriod(studentId, type, period);
+    if (!periodEnded) throw new ResponseError(409, IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
     if (weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
+  }
+
+  // The same, for a report that exists. A weekly report asks for one submitted week and needs nothing more.
+  static async assertReportReady(report: { student_id: string; report_type: IepReportType; period_start: Date; period_end: Date }) {
+    if (report.report_type === IepReportType.WEEKLY) return;
+    await IepCoverageService.assertReady(report.student_id, report.report_type, { start: formatIsoDate(report.period_start), end: formatIsoDate(report.period_end) });
   }
 
   // The names of the holidays that leave a week without school days; empty when school is held.
@@ -76,6 +84,7 @@ export class IepCoverageService {
       IepCoverageService.holidays(from, lastDay),
       prismaClient.iepChange.findFirst({ where: { action: IepAction.READINESS_CHANGED, plan: { student_id: studentId } }, orderBy: { created_at: "asc" }, select: { created_at: true } }),
     ]);
+    const today = todayIn(SCHOOL_TIME_ZONE);
     const written = new Map(evidence.map((row) => [formatIsoDate(row.week_starting), row.status]));
     const awayDays = new Set(away.map((row) => formatIsoDate(row.date)));
     const readyOn = ready ? todayIn(SCHOOL_TIME_ZONE, ready.created_at) : null;
@@ -101,6 +110,7 @@ export class IepCoverageService {
       const hasGoal = spans.some((span) => span.from <= sunday && (span.to === null || span.to >= monday) && (span.achievedWeek === null || monday <= span.achievedWeek));
       if (!hasGoal) return { week_starting: monday, status: IepCoverageStatus.NO_GOAL, note: null };
       if (days.every((day) => awayDays.has(day))) return { week_starting: monday, status: IepCoverageStatus.EXCUSED, note: null };
+      if (monday > today) return { week_starting: monday, status: IepCoverageStatus.UPCOMING, note: null };
       return { week_starting: monday, status: IepCoverageStatus.MISSING, note: null };
     });
   }

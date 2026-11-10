@@ -95,6 +95,7 @@ export enum IepErrorMessage {
   PERIOD_NOT_STARTED = "A report cannot be made for a period that has not started",
   REPORT_NO_EVIDENCE = "No submitted weekly evidence was found in this period",
   REPORT_COVERAGE_INCOMPLETE = "Some weeks of this period still have no submitted evidence",
+  REPORT_PERIOD_NOT_ENDED = "This period has not ended yet",
   PERIOD_NO_SCHOOL = "There is no school in this period",
   WEEK_NO_SCHOOL = "There is no school this week",
   REPORT_NEEDS_READY_PLAN = "Reports can be made once the IEP is ready",
@@ -120,4 +121,5 @@ export enum IepCoverageStatus {
   NO_GOAL = "NO_GOAL",
   NOT_READY = "NOT_READY",
   EXCUSED = "EXCUSED",
+  UPCOMING = "UPCOMING",
 }
