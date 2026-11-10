@@ -38,7 +38,7 @@ export class IepReportService {
     if (request.report_type === IepReportType.WEEKLY) {
       if ((await IepCoverageService.holidayNamesOfWeek(period.start)).length > 0) throw new ResponseError(400, IepErrorMessage.PERIOD_NO_SCHOOL);
     } else {
-      await IepCoverageService.assertNothingOwed(studentId, request.report_type, period);
+      await IepCoverageService.assertReady(studentId, request.report_type, period);
     }
     const range = { start: parseIsoDate(period.start), end: parseIsoDate(period.end) };
     const now = new Date();
@@ -95,6 +95,7 @@ export class IepReportService {
   static async submit(reportId: string, request: IepReportSubmitRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
     const found = await loadReadableReport(reportId, principal);
     await IepAccessService.assertCanWrite(found.student_id, principal);
+    await IepCoverageService.assertReportReady(found);
     await serializable(async (tx) => {
       const report = await reportCore(tx, reportId);
       if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);

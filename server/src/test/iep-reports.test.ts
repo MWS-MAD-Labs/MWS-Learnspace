@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { web } from "../application/web";
 import { AuthErrorMessage } from "../constants/auth";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { IepCoverageStatus, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
 import { GUARDIAN_NOTICE_SUBJECT, GUARDIAN_SIGN_IN_PATH } from "../constants/guardian-auth";
@@ -202,13 +203,23 @@ describe("IEP reports", () => {
 
     it("builds a monthly report of the weeks inside the month, and a semester report of both weeks", async () => {
       const cookie = await signIn(teacher, WRITER);
+      // A semester is made once it ended, so this one ends before today.
+      const semesterRow = { start_date: new Date(`${SEMESTER_START}T00:00:00Z`) };
+      const { end_date: semesterEnd } = await prismaClient.semester.findFirstOrThrow({ where: semesterRow, select: { end_date: true } });
+      await prismaClient.semester.updateMany({ where: semesterRow, data: { end_date: new Date("2026-10-30T00:00:00Z") } });
 
-      const month = (await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" })).body.data!;
-      const semester = (await generate(cookie, { report_type: IepReportType.SEMESTER, period_start: SEMESTER_START })).body.data!;
+      let month: IepReportResponse;
+      let semester: IepReportResponse;
+      try {
+        month = (await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" })).body.data!;
+        semester = (await generate(cookie, { report_type: IepReportType.SEMESTER, period_start: SEMESTER_START })).body.data!;
+      } finally {
+        await prismaClient.semester.updateMany({ where: semesterRow, data: { end_date: semesterEnd } });
+      }
 
       expect(month).toMatchObject({ period_start: "2026-09-01", period_end: "2026-09-30" });
       expect(month.current.snapshot.entries.map((item) => item.week_starting)).toEqual([WEEK_A]);
-      expect(semester).toMatchObject({ period_end: "2026-12-18" });
+      expect(semester).toMatchObject({ period_end: "2026-10-30" });
       expect(semester.current.snapshot.entries.map((item) => item.week_starting)).toEqual([WEEK_A, WEEK_B]);
       expect(semester.current.snapshot.goals[0]).toMatchObject({ latest_score: 5, evidence_count: 2 });
     });
@@ -620,6 +631,43 @@ describe("IEP reports", () => {
 
       await prismaClient.iepGoal.update({ where: { id: goalId }, data: { achieved_at: new Date("2026-09-16T03:00:00Z") } });
       expect((await statuses(IepReportType.MONTHLY, "2026-09-01")).map(([, status]) => status)).toEqual([IepCoverageStatus.MISSING, IepCoverageStatus.SUBMITTED, IepCoverageStatus.NO_GOAL, IepCoverageStatus.NO_GOAL]);
+    });
+
+    it("does not ask for a week that has not started, and makes no report of a period that has not ended", async () => {
+      await readySince("2026-08-01");
+      const today = todayIn(SCHOOL_TIME_ZONE);
+      const month = `${today.slice(0, 7)}-01`;
+      const cookie = await signIn(teacher, WRITER);
+
+      const { body } = await coverage(cookie, IepReportType.MONTHLY, month);
+      const upcoming = body.data!.weeks.filter((week) => week.week_starting > today);
+      const res = await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: month });
+
+      expect(body.data).toMatchObject({ period_ended: false, complete: false });
+      expect(upcoming.every((week) => week.status === IepCoverageStatus.UPCOMING)).toBe(true);
+      expect(res.status).toBe(409);
+      expect(res.body.errors).toBe(IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
+      expect((await coverage(cookie, IepReportType.MONTHLY, "2026-09-01")).body.data!.period_ended).toBe(true);
+    });
+
+    it("refuses to send a periodic report for review, or approve it, while a week of it is owed, but lets a revision be asked", async () => {
+      await readySince("2026-08-01");
+      for (const week of [WEEK_SEPT_7, "2026-09-21", "2026-09-28"]) await submitWeek(week);
+      const cookie = await signIn(teacher, WRITER);
+      const month = (await monthly()).body.data!;
+      const sent = (await submit(cookie, month)).body.data!;
+      // The week is taken back to a draft, as a report made before this rule would have it.
+      await prismaClient.iepWeeklyEvidence.updateMany({ where: { student_id: ids.ana!, week_starting: new Date(`${WEEK_SEPT_7}T00:00:00Z`) }, data: { status: "DRAFT" } });
+      const reviewer = await signIn(coordinator, MANAGER);
+
+      const approve = await decide(reviewer, "coordinator", sent);
+      const revision = await decide(reviewer, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Write the week first" });
+
+      expect(approve.status).toBe(409);
+      expect(approve.body.errors).toBe(IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
+      expect(revision.status).toBe(200);
+      const again = (await submit(cookie, revision.body.data!)).body;
+      expect(again.errors).toBe(IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
     });
 
     it("lets the report through when no week was submitted at all, so it refuses for that reason", async () => {

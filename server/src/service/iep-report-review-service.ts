@@ -9,6 +9,7 @@ import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import type { IepReportDecisionRequest, IepReportQueueQuery } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
+import { IepCoverageService } from "./iep-coverage-service";
 import { loadReadableReport, loadReport, reportCore, staleIds, toItem, toResponse } from "./iep-report-query";
 
 const PERMISSION: Record<IepReviewStage, Permission> = {
@@ -51,7 +52,8 @@ const afterCoordinator = (type: IepReportType) => (type === IepReportType.WEEKLY
 export class IepReportReviewService {
   static async decide(reportId: string, stage: IepReviewStage, request: IepReportDecisionRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
     assertMay(stage, principal);
-    await loadReadableReport(reportId, principal);
+    const found = await loadReadableReport(reportId, principal);
+    if (request.command === IepReviewCommand.APPROVE) await IepCoverageService.assertReportReady(found);
     await serializable(async (tx) => {
       const report = await reportCore(tx, reportId);
       if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
