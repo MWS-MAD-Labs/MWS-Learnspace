@@ -5,8 +5,8 @@
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import type { GuardianReportState } from "#lib/stores/guardian-report.svelte.ts";
-  import { REPORT_TYPE_LABEL, reportPeriodLabel } from "#lib/utils/iep-report.ts";
-  import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
+  import { reportPeriodLabel, reportSubtitle, reportTitle } from "#lib/utils/iep-report.ts";
+  import { formatSchoolDateTime, shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
 
   let { state, report }: { state: GuardianReportState; report: GuardianReport } = $props();
@@ -22,8 +22,8 @@
 <div class="view">
   <header class="head">
     <h1>{report.student.full_name}</h1>
-    <p class="muted">{REPORT_TYPE_LABEL[report.report_type]}: {reportPeriodLabel(report.report_type, report.period_start, report.period_end)}</p>
-    <p class="muted">{GuardianText.PUBLISHED} {formatSchoolDateTime(report.published_at, SCHOOL_TIME_ZONE)}</p>
+    <p class="muted" title={reportPeriodLabel(report.report_type, report.period_start, report.period_end)}>{reportTitle(report.report_type)}, {reportSubtitle(report.report_type, report.period_start, report.period_end)}</p>
+    <p class="muted" title={formatSchoolDateTime(report.published_at, SCHOOL_TIME_ZONE)}>{GuardianText.PUBLISHED} {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(report.published_at)))}</p>
   </header>
 
   {#if !report.is_current}
@@ -31,6 +31,7 @@
   {/if}
 
   <h2>{GuardianText.GOALS}</h2>
+  <p class="muted">{GuardianText.GOALS_INTRO}</p>
   {#each report.report.goals as goal (goal.goal_id)}
     <Card>
       <article class="goal">
@@ -38,7 +39,7 @@
           <h3>{goal.goal_text}</h3>
           <Badge label={goal.status === GuardianGoalStatus.ACHIEVED ? GuardianText.GOAL_ACHIEVED : GuardianText.GOAL_ACTIVE} tone={goal.status === GuardianGoalStatus.ACHIEVED ? BadgeTone.SUCCESS : BadgeTone.INFO} />
         </header>
-        <p class="muted">{goal.weeks_of_evidence} {GuardianText.WEEKS_OF_EVIDENCE}</p>
+        <p class="muted">{GuardianText.BASED_ON} {goal.weeks_of_evidence} {goal.weeks_of_evidence === 1 ? GuardianText.WEEK_NOTES_ONE : GuardianText.WEEK_NOTES_MANY}</p>
         <dl>
           {#each sections(goal) as section (section.title)}
             {#if section.text}

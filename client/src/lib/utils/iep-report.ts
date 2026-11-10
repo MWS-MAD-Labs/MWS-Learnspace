@@ -1,4 +1,5 @@
 import {
+  IepPeriodText,
   IepPublishText,
   IepReportColumnLabel,
   IepReportListText,
@@ -14,9 +15,9 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
-import type { IepReportItem } from "#lib/validation/iep-report.ts";
+import type { IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
 import { weekLabel, weekOptions, weekShortLabel } from "./iep-evidence.ts";
-import { addDays, formatSchoolDateTime, monthYearLabel, shortDateLabel } from "./school-date.ts";
+import { addDays, formatSchoolDateTime, monthYearLabel, shortDateLabel, todayIn } from "./school-date.ts";
 import type { SelectOption } from "./select.ts";
 
 export const REPORT_TYPE_LABEL: Record<IepReportType, IepReportTypeLabel> = {
@@ -61,7 +62,6 @@ export enum ReportColumn {
   PERIOD = "period",
   STATUS = "status",
   SHARED = "shared",
-  VERSION = "version",
   EVIDENCE = "evidence",
   UPDATED = "updated",
 }
@@ -73,7 +73,6 @@ export const STUDENT_REPORT_COLUMNS: readonly TableColumn[] = [
   column(ReportColumn.PERIOD, IepReportColumnLabel.PERIOD),
   column(ReportColumn.STATUS, IepReportColumnLabel.STATUS),
   { key: ReportColumn.SHARED, label: IepPublishText.COLUMN },
-  column(ReportColumn.VERSION, IepReportColumnLabel.VERSION),
   { key: ReportColumn.EVIDENCE, label: IepReportText.FRESHNESS },
   column(ReportColumn.UPDATED, IepReportColumnLabel.UPDATED),
 ];
@@ -102,6 +101,36 @@ export const reportPeriodLabel = (type: IepReportType, start: string, end: strin
 // The same for a column or a card: a weekly report by "Week 2, Nov", the others by their dates.
 export const reportPeriodShort = (type: IepReportType, start: string, end: string) => (type === IepReportType.WEEKLY ? weekShortLabel(start) : periodLabel(start, end));
 
+// "Weekly Report", the title of a report.
+export const reportTitle = (type: IepReportType) => `${REPORT_TYPE_LABEL[type]} ${IepReportText.REPORT_WORD}`;
+
+// What the title is about: "Week 4, Oct (26 Oct to 1 Nov 2026)" or "1 Nov to 30 Nov 2026".
+export const reportSubtitle = (type: IepReportType, start: string, end: string) =>
+  type === IepReportType.WEEKLY ? `${weekShortLabel(start)} (${shortDateLabel(start)} to ${shortDateLabel(end)} ${end.slice(0, 4)})` : periodLabel(start, end);
+
+// "Prepared by guru-se, 2 Nov", with ", update 2" from the second version on.
+export const preparedLine = (generatedBy: string, generatedAt: string, versionNumber: number) =>
+  `${IepReportText.PREPARED_BY} ${generatedBy.split("@")[0]}, ${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(generatedAt)))}${versionNumber > 1 ? `, ${IepReportText.UPDATE} ${versionNumber}` : ""}`;
+
+// "1 week of notes", "3 weeks of notes".
+export const weekNotes = (count: number) => `${count} ${count === 1 ? IepReportText.WEEK_NOTES_ONE : IepReportText.WEEK_NOTES_MANY}`;
+
+export const goalCount = (count: number) => `${count} ${count === 1 ? IepReportText.GOAL_ONE : IepReportText.GOAL_MANY}`;
+
+export type ReportEntry = IepReportSnapshot["entries"][number];
+export type ReportGoalSection = { goal: IepReportSnapshot["goals"][number]; latest: ReportEntry; earlier: ReportEntry[] };
+
+// A section for each goal that has evidence: the latest week stands for how it is going, the weeks before are kept apart.
+export function reportGoalSections(snapshot: IepReportSnapshot): ReportGoalSection[] {
+  return snapshot.goals.flatMap((goal) => {
+    const entries = snapshot.entries.filter((entry) => entry.goal_id === goal.goal_id).sort((a, b) => b.week_starting.localeCompare(a.week_starting));
+    const [latest, ...earlier] = entries;
+    return latest ? [{ goal, latest, earlier }] : [];
+  });
+}
+
+export const reportWeeksWritten = (snapshot: IepReportSnapshot) => new Set(snapshot.entries.map((entry) => entry.week_starting)).size;
+
 export const periodLabel = (start: string, end: string) => `${shortDateLabel(start)} to ${shortDateLabel(end)} ${end.slice(0, 4)}`;
 
 export function reportCell(item: IepReportItem, key: string): string {
@@ -112,12 +141,10 @@ export function reportCell(item: IepReportItem, key: string): string {
       return reportPeriodShort(item.report_type, item.period_start, item.period_end);
     case ReportColumn.SHARED:
       return item.published_at ? formatSchoolDateTime(item.published_at, SCHOOL_TIME_ZONE) : IepPublishText.NOT_SHARED_CELL;
-    case ReportColumn.VERSION:
-      return String(item.version_number);
     case ReportColumn.EVIDENCE:
-      return item.is_stale ? IepReportText.STALE_FLAG : IepReportText.CURRENT_FLAG;
+      return item.is_stale ? IepReportText.STALE_FLAG : IepPeriodText.NONE;
     case ReportColumn.UPDATED:
-      return formatSchoolDateTime(item.updated_at, SCHOOL_TIME_ZONE);
+      return shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(item.updated_at)));
     default:
       return "";
   }

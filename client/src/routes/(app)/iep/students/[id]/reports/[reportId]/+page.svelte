@@ -13,11 +13,13 @@
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, reportPeriodLabel, reportsListHref } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, reportsListHref } from "#lib/utils/iep-report.ts";
 
   const studentId = page.params.id ?? "";
+  const student = useIepStudent();
   const state = new IepReportState(page.params.reportId ?? "");
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const report = $derived(state.report);
@@ -40,11 +42,14 @@
   <section class="page">
     {#if state.status === LoadStatus.OK && report}
       <div class="bar">
-        <span class="state">
-          {REPORT_TYPE_LABEL[report.report_type]}: {reportPeriodLabel(report.report_type, report.period_start, report.period_end)}
-          <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
-          <span class="muted">{IepReportText.VERSION} {report.current.version_number}, {IepReportText.GENERATED_BY} {report.current.generated_by}</span>
-        </span>
+        <div class="title">
+          <h1 title={reportPeriodLabel(report.report_type, report.period_start, report.period_end)}>
+            {reportTitle(report.report_type)}
+            <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
+          </h1>
+          <p class="subtitle">{reportSubtitle(report.report_type, report.period_start, report.period_end)}</p>
+          <p class="muted">{preparedLine(report.current.generated_by, report.current.generated_at, report.current.version_number)}</p>
+        </div>
         <div class="actions">
           {#if report.can_review}
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.openRevision()} />
@@ -64,7 +69,7 @@
       {#if report.is_stale}
         <p class="warning" role="status">{IepReportText.STALE_REPORT}</p>
       {/if}
-      <IepReportSnapshot snapshot={report.current.snapshot} />
+      <IepReportSnapshot snapshot={report.current.snapshot} className={student.design?.student.class?.name ?? null} />
       <IepReportPublication {state} />
       <IepReportTrail reviews={report.reviews} />
       <IepReportRevisionDialog {state} />
@@ -93,16 +98,30 @@
     gap: var(--space-3);
   }
 
-  .state {
-    display: inline-flex;
+  .title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  h1 {
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
+    gap: var(--space-3);
+    margin: 0;
+    font-size: var(--text-xl);
+  }
+
+  .subtitle {
+    margin: 0;
+    font-size: var(--text-md);
   }
 
   .muted {
+    margin: 0;
     color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .actions {

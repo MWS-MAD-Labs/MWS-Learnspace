@@ -1,65 +1,101 @@
 <script lang="ts">
-  import { IepEvidenceFormText, IepEvidenceText, IepReportText } from "#lib/constants/copy.ts";
-  import { weekLabel } from "#lib/utils/iep-evidence.ts";
+  import { Badge } from "#lib/components/ui/index.ts";
+  import { IepReportText } from "#lib/constants/copy.ts";
+  import { LIMITS } from "#lib/constants/limits.ts";
+  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
+  import { goalCount, reportGoalSections, reportWeeksWritten, weekNotes, type ReportEntry } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 
-  let { snapshot }: { snapshot: IepReportSnapshot } = $props();
+  let { snapshot, className = null }: { snapshot: IepReportSnapshot; className?: string | null } = $props();
 
-  const goalText = $derived(new Map(snapshot.goals.map((goal) => [goal.goal_id, goal.goal_text])));
+  const sections = $derived(reportGoalSections(snapshot));
+  const weeks = $derived(reportWeeksWritten(snapshot));
+  const lines = (entry: ReportEntry) => [
+    { label: IepReportText.HOW_IT_WENT, text: entry.response_outcome },
+    { label: IepReportText.WENT_WELL, text: entry.strengths },
+    { label: IepReportText.NEEDS_SUPPORT, text: entry.support_needs },
+    { label: IepReportText.AT_HOME, text: entry.home_school_connection },
+  ];
 </script>
 
-<section class="block" aria-labelledby="report-goals">
-  <h2 id="report-goals">{IepReportText.GOALS}</h2>
-  {#each snapshot.goals as goal (goal.goal_id)}
-    <article class="card" aria-labelledby="report-goal-{goal.goal_id}">
-      <h3 id="report-goal-{goal.goal_id}">{goal.goal_text}</h3>
-      <dl>
-        <div>
-          <dt>{IepReportText.LATEST_SCORE}</dt>
-          <dd>{goal.latest_score}{goal.status === "ACHIEVED" ? ` (${IepReportText.ACHIEVED})` : ""}</dd>
-        </div>
-        <div>
-          <dt>{IepReportText.EVIDENCE_COUNT}</dt>
-          <dd>{goal.evidence_count}</dd>
-        </div>
-      </dl>
-    </article>
-  {/each}
+<section class="summary" aria-labelledby="report-student">
+  <h2 id="report-student">{snapshot.student.full_name}</h2>
+  <p class="muted">{#if className}{className}, {/if}{goalCount(sections.length)}, {weekNotes(weeks)}</p>
 </section>
 
-<section class="block" aria-labelledby="report-entries">
-  <h2 id="report-entries">{IepReportText.ENTRIES}</h2>
-  {#if snapshot.entries.length === 0}
-    <p class="muted">{IepReportText.NO_ENTRIES}</p>
-  {/if}
-  {#each snapshot.entries as entry (entry.entry_id)}
-    <article class="card" aria-labelledby="report-entry-period-{entry.entry_id} report-entry-{entry.entry_id}">
-      <p class="period" id="report-entry-period-{entry.entry_id}">{weekLabel(entry.week_starting)}</p>
-      <h3 id="report-entry-{entry.entry_id}">{goalText.get(entry.goal_id)}</h3>
-      <p class="score">
-        <span class="muted">{IepEvidenceText.SCORE}:</span> <strong>{entry.score}</strong>
-        {#if entry.achievement_confirmed}<span class="achieved">{IepEvidenceText.ACHIEVED}</span>{/if}
+{#if sections.length === 0}
+  <p class="muted">{IepReportText.NO_ENTRIES}</p>
+{/if}
+{#each sections as section (section.goal.goal_id)}
+  <article class="card" aria-labelledby="report-goal-{section.goal.goal_id}">
+    <header class="goal-head">
+      <h3 id="report-goal-{section.goal.goal_id}">{section.goal.goal_text}</h3>
+      <p class="tags">
+        <Badge label="{IepReportText.SCORE} {section.latest.score} {IepReportText.SCORE_OF} {LIMITS.IEP_SCORE_MAX}" tone={BadgeTone.PRIMARY} />
+        {#if section.goal.status === "ACHIEVED"}<Badge label={IepReportText.ACHIEVED} tone={BadgeTone.SUCCESS} />{/if}
       </p>
-      <dl>
-        <div><dt>{IepEvidenceFormText.RESPONSE_LABEL}</dt><dd>{entry.response_outcome}</dd></div>
-        <div><dt>{IepEvidenceFormText.STRENGTHS_LABEL}</dt><dd>{entry.strengths}</dd></div>
-        <div><dt>{IepEvidenceFormText.SUPPORT_NEEDS_LABEL}</dt><dd>{entry.support_needs}</dd></div>
-        <div><dt>{IepEvidenceFormText.HOME_SCHOOL_LABEL}</dt><dd>{entry.home_school_connection}</dd></div>
-      </dl>
-    </article>
-  {/each}
-</section>
+    </header>
+    <dl>
+      {#each lines(section.latest) as line (line.label)}
+        <div><dt>{line.label}</dt><dd>{line.text}</dd></div>
+      {/each}
+    </dl>
+    {#if section.earlier.length > 0}
+      <details class="earlier">
+        <summary>{IepReportText.EARLIER_WEEKS}</summary>
+        {#each section.earlier as entry (entry.entry_id)}
+          <div class="week">
+            <p class="period" title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}, {IepReportText.SCORE} {entry.score} {IepReportText.SCORE_OF} {LIMITS.IEP_SCORE_MAX}</p>
+            <dl>
+              {#each lines(entry) as line (line.label)}
+                <div><dt>{line.label}</dt><dd>{line.text}</dd></div>
+              {/each}
+            </dl>
+          </div>
+        {/each}
+      </details>
+    {/if}
+  </article>
+{/each}
 
 <style lang="scss">
-  .block {
+  .summary {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-1);
   }
 
   h2 {
     margin: 0;
     font-size: var(--text-lg);
+  }
+
+  .goal-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .tags {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .earlier summary {
+    cursor: pointer;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .week {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
   }
 
   .card {
@@ -89,19 +125,6 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  .score {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0;
-    font-size: var(--text-sm);
-  }
-
-  .achieved {
-    color: var(--color-success);
-    font-weight: 600;
   }
 
   dl {

@@ -138,7 +138,7 @@ describe("guardian reports list", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual([`/guardian/reports/${PUB_1}`, `/guardian/reports/${PUB_2}`]);
     expect(screen.getByText(GuardianText.NEW)).toBeTruthy();
     expect(screen.getByText(GuardianText.READ)).toBeTruthy();
-    expect(screen.getAllByText(/Weekly: /)).toHaveLength(2);
+    expect(screen.getAllByText(/Weekly Report, /)).toHaveLength(2);
   });
 
   it("shows a child filter only for a guardian of more than one child, and asks for that child", async () => {
@@ -181,7 +181,7 @@ describe("guardian report page", () => {
 
     expect(await screen.findByText("Greets classmates")).toBeTruthy();
     expect(screen.getByText("Greeted two classmates")).toBeTruthy();
-    expect(screen.getByText("3 weeks observed")).toBeTruthy();
+    expect(screen.getByText("Based on 3 weeks of notes")).toBeTruthy();
     expect(screen.getByText(GuardianText.GOAL_ACTIVE)).toBeTruthy();
     expect(screen.getByRole("link", { name: GuardianText.BACK }).getAttribute("href")).toBe(GuardianRoute.HOME);
   });
