@@ -25,6 +25,16 @@ describe("visibleNavSections", () => {
     expect(labels).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES, NavLabel.ATTENDANCE_REQUESTS, NavLabel.HOLIDAYS, NavLabel.SCHOOL_HOURS]);
   });
 
+  it("shows Family Portal, under Administration, only to someone who may read the setting", () => {
+    const sectionOf = (permissions: Permission[]) =>
+      visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.FAMILY_PORTAL))?.id;
+
+    expect(sectionOf([Permission.USE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.ATTENDANCE_MANAGE, Permission.IEP_APPROVE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.GUARDIAN_READ])).toBe(NavSectionId.ADMIN);
+    expect(sectionOf([Permission.USE, Permission.GUARDIAN_READ, Permission.GUARDIAN_MANAGE])).toBe(NavSectionId.ADMIN);
+  });
+
   it("shows School Holidays, under Administration, only to someone who manages attendance", () => {
     const sectionOf = (permissions: Permission[]) =>
       visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.HOLIDAYS))?.id;

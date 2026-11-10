@@ -34,6 +34,7 @@ export enum NavLabel {
   IEP = "IEP",
   OBSERVATION_LOG = "Observation Log",
   SCHOOL_HOURS = "School Hours",
+  FAMILY_PORTAL = "Family Portal",
 }
 
 export enum NavSectionLabel {
@@ -1387,4 +1388,44 @@ export enum IepGoalListText {
   REPORT_DELETED = "Report deleted.",
   WRITE_EVIDENCE_HINT = "The plan is ready. Next, write this week's evidence.",
   WRITE_EVIDENCE = "Write This Week's Evidence",
+}
+
+export enum PortalDayLabel {
+  MONDAY = "Monday",
+  TUESDAY = "Tuesday",
+  WEDNESDAY = "Wednesday",
+  THURSDAY = "Thursday",
+  FRIDAY = "Friday",
+  SATURDAY = "Saturday",
+  SUNDAY = "Sunday",
+}
+
+export enum FamilyPortalText {
+  TITLE = "Family Portal",
+  LOADING = "Loading the family portal...",
+  FAILED_TITLE = "Could not load the family portal",
+  INTRO = "Set when families can sign in and how long they can read what the school shares. Times are school time.",
+  OPEN_LABEL = "Portal Open",
+  OPEN_HINT = "Turn this off to close the portal for every family right away.",
+  DAYS_LEGEND = "Days Open",
+  OPENS_LABEL = "Opens At",
+  CLOSES_LABEL = "Closes At",
+  HOURS_HINT = "Families can use the portal until the end of the closing minute.",
+  REPORT_DAYS_LABEL = "Reading Period (Days)",
+  REPORT_DAYS_HINT = "A report can be read this many days after it was shared.",
+  NO_LIMIT = "No Limit",
+  SESSION_LABEL = "Sign-in Length (Hours)",
+  SESSION_HINT = "How long a family stays signed in. The longest is 7 days.",
+  SAVE = "Save",
+  SAVED = "Family portal saved.",
+  LAST_CHANGED = "Last changed by",
+  NEVER_CHANGED = "Not changed yet.",
+  YES = "Yes",
+  NO = "No",
+  READ_ONLY = "You can see these settings but not change them.",
+  DAYS_REQUIRED = "Pick at least one day.",
+  TIME_REQUIRED = "Pick the time.",
+  TIME_ORDER = "The portal must open before it closes.",
+  REPORT_DAYS_INVALID = "Enter 1 to 365 days.",
+  SESSION_INVALID = "Enter 1 to 168 hours.",
 }

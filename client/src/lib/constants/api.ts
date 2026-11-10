@@ -16,6 +16,7 @@ export enum ApiPath {
   IEP_STUDENTS = "/api/iep/students",
   AUDIT_SUMMARY = "/api/audit-summary",
   SCHOOL_HOURS = "/api/school-hours",
+  GUARDIAN_PORTAL = "/api/guardian-portal",
 }
 
 export type ClassStudentsPath = `${ApiPath.CLASSES}/${string}/students`;
