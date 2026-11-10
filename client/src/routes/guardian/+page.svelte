@@ -1,15 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import GuardianChildPicker from "#lib/components/guardian/GuardianChildPicker.svelte";
   import GuardianReportList from "#lib/components/guardian/GuardianReportList.svelte";
-  import { EmptyState, ErrorState, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { GuardianText } from "#lib/constants/copy.ts";
   import { GuardianReportsState } from "#lib/stores/guardian-reports.svelte.ts";
   import { guardianSession } from "#lib/stores/guardian-session.svelte.ts";
-  import { childOptions } from "#lib/utils/guardian.ts";
+  import { childChoices } from "#lib/utils/guardian.ts";
 
   const state = new GuardianReportsState();
-  const options = $derived(childOptions(guardianSession.me?.children ?? []));
+  const children = $derived(childChoices(guardianSession.me?.children ?? []));
 
   onMount(() => {
     void state.load();
@@ -17,17 +18,18 @@
 </script>
 
 <section class="page">
-  <PageHeader title={GuardianText.REPORTS_TITLE} />
-  {#if options.length > 0}
-    <div class="filter">
-      <Select id="guardian-child" label={GuardianText.CHILD} {options} value={state.studentId} onchange={(value) => state.setChild(value)} />
-    </div>
+  <header class="head">
+    <h1>{GuardianText.REPORTS_TITLE}</h1>
+    <p>{GuardianText.REPORTS_INTRO}</p>
+  </header>
+  {#if children.length > 0}
+    <GuardianChildPicker {children} selected={state.studentId} onselect={(id) => state.setChild(id)} />
   {/if}
   {#if state.status === LoadStatus.OK}
     {#if state.items.length === 0}
       <EmptyState title={GuardianText.NO_REPORTS_TITLE} message={GuardianText.NO_REPORTS_MESSAGE} />
     {:else}
-      <GuardianReportList items={state.items} />
+      <GuardianReportList items={state.items} showChild={children.length > 1 && state.studentId === ""} />
     {/if}
   {:else if state.status === LoadStatus.LOADING}
     <InlineLoader label={GuardianText.CHECKING} />
@@ -40,10 +42,22 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-5, var(--space-4));
   }
 
-  .filter {
-    max-width: 18rem;
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-2xl);
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-text-muted);
   }
 </style>

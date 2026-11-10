@@ -33,7 +33,7 @@
     {:else}
       <div class="head">
         <h1>{GuardianText.CODE_HEADLINE}</h1>
-        <p class="intro">{GuardianText.CODE_INTRO} <strong>{state.maskedEmail}</strong>. {GuardianText.CODE_VALID}</p>
+        <p class="intro">{GuardianText.CODE_INTRO} <strong>{state.maskedEmail}</strong></p>
       </div>
       <CodeInput
         id="guardian-code"
@@ -57,7 +57,7 @@
         />
         <Button label={GuardianText.USE_OTHER_EMAIL} variant={ButtonVariant.GHOST} disabled={state.busy} onclick={() => state.useOtherEmail()} />
       </div>
-      <p class="spam">{GuardianText.CODE_SPAM}</p>
+      <p class="spam">{GuardianText.CODE_NOTE}</p>
     {/if}
   </form>
 {/if}

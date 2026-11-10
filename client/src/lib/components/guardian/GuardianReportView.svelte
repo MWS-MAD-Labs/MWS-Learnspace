@@ -5,34 +5,40 @@
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import type { GuardianReportState } from "#lib/stores/guardian-report.svelte.ts";
-  import { reportPeriodLabel, reportSubtitle, reportTitle } from "#lib/utils/iep-report.ts";
+  import { reportPeriodLabel, reportPeriodShort, reportTitle } from "#lib/utils/iep-report.ts";
   import { formatSchoolDateTime, shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
 
   let { state, report }: { state: GuardianReportState; report: GuardianReport } = $props();
 
   // What helps, what the family can do, and what is going well, side by side. A point the school left empty is not shown.
+  // Strengths, what helps, and what to do at home, side by side, each with a colour of its own. A point left empty is not shown.
   const points = (goal: GuardianReport["report"]["goals"][number]) =>
     [
-      { title: GuardianText.STRENGTHS, text: goal.strengths },
-      { title: GuardianText.SUPPORT_NEEDS, text: goal.support_needs },
-      { title: GuardianText.HOME_SCHOOL, text: goal.home_school_connection },
+      { id: "strengths", title: GuardianText.STRENGTHS, text: goal.strengths },
+      { id: "helps", title: GuardianText.SUPPORT_NEEDS, text: goal.support_needs },
+      { id: "home", title: GuardianText.HOME_SCHOOL, text: goal.home_school_connection },
     ].filter((point) => point.text.trim() !== "");
 </script>
 
 <div class="view">
   <header class="head">
     <h1>{report.student.full_name}</h1>
-    <p class="muted" title={reportPeriodLabel(report.report_type, report.period_start, report.period_end)}>{reportTitle(report.report_type)}, {reportSubtitle(report.report_type, report.period_start, report.period_end)}</p>
-    <p class="muted" title={formatSchoolDateTime(report.published_at, SCHOOL_TIME_ZONE)}>{GuardianText.PUBLISHED} {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(report.published_at)))}</p>
+    <p class="chips">
+      <span class="chip">{reportTitle(report.report_type)}</span>
+      <span class="chip" title={reportPeriodLabel(report.report_type, report.period_start, report.period_end)}>{reportPeriodShort(report.report_type, report.period_start, report.period_end)}</span>
+    </p>
+    <p class="shared" title={formatSchoolDateTime(report.published_at, SCHOOL_TIME_ZONE)}>{GuardianText.PUBLISHED} {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(report.published_at)))}</p>
   </header>
 
   {#if !report.is_current}
     <p class="warning" role="status">{GuardianText.REPLACED}</p>
   {/if}
 
-  <h2>{GuardianText.GOALS}</h2>
-  <p class="muted">{GuardianText.GOALS_INTRO}</p>
+  <div class="intro">
+    <h2>{GuardianText.GOALS}</h2>
+    <p class="muted">{GuardianText.GOALS_INTRO}</p>
+  </div>
   {#each report.report.goals as goal (goal.goal_id)}
     <Card>
       <article class="goal">
@@ -46,8 +52,8 @@
           <p class="narrative">{goal.progress}</p>
         </div>
         <ul class="points">
-          {#each points(goal) as point (point.title)}
-            <li>
+          {#each points(goal) as point (point.id)}
+            <li class={point.id}>
               <p class="label">{point.title}</p>
               <p class="text">{point.text}</p>
             </li>
@@ -58,9 +64,9 @@
   {/each}
 
   {#if report.acknowledged_at}
-    <p class="muted" role="status">{GuardianText.READ_ON} {formatSchoolDateTime(report.acknowledged_at, SCHOOL_TIME_ZONE)}.</p>
+    <p class="read" role="status">{GuardianText.READ_ON} {formatSchoolDateTime(report.acknowledged_at, SCHOOL_TIME_ZONE)}.</p>
   {:else if report.is_current}
-    <div><Button label={GuardianText.MARK_AS_READ} loading={state.saving} onclick={() => state.markAsRead()} /></div>
+    <div class="mark"><Button label={GuardianText.MARK_AS_READ} loading={state.saving} onclick={() => state.markAsRead()} /></div>
   {/if}
 </div>
 
@@ -74,12 +80,50 @@
   h1,
   h2,
   h3,
-  .muted {
+  .muted,
+  .shared,
+  .chips {
     margin: 0;
   }
 
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-5, var(--space-4));
+    border-radius: var(--radius-lg);
+    background: var(--color-primary-soft);
+  }
+
   h1 {
-    font-size: var(--text-xl);
+    font-size: var(--text-2xl);
+    line-height: 1.2;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .chip {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .shared {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .intro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
   }
 
   h2 {
@@ -92,12 +136,6 @@
     overflow-wrap: anywhere;
   }
 
-  .head {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
   .muted {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
@@ -107,13 +145,13 @@
     margin: 0;
     padding: var(--space-3);
     border-radius: var(--radius-md);
-    background: var(--color-surface-muted);
+    background: var(--color-surface-sunken);
   }
 
   .goal {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-4);
   }
 
   .goal-head {
@@ -127,20 +165,26 @@
   .story {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    max-width: 48rem;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-left: 3px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
   }
 
   .label {
     margin: 0;
-    color: var(--color-text-muted);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 700;
+  }
+
+  .story .label {
+    color: var(--color-primary);
   }
 
   .narrative {
     margin: 0;
-    font-size: var(--text-md);
+    font-size: var(--text-lg);
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -149,7 +193,7 @@
   .points {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-4);
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -163,8 +207,20 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-border-subtle);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+  }
+
+  .strengths {
+    background: var(--color-success-soft);
+  }
+
+  .helps {
+    background: var(--color-warning-soft);
+  }
+
+  .home {
+    background: var(--color-info-soft);
   }
 
   .text {
@@ -173,5 +229,22 @@
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .read {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .mark {
+    display: flex;
+    justify-content: flex-start;
+
+    @include mobile {
+      :global(button) {
+        width: 100%;
+      }
+    }
   }
 </style>

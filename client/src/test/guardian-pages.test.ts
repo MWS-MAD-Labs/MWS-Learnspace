@@ -20,7 +20,7 @@ const { default: ListPage } = await import("../routes/guardian/+page.svelte");
 const { default: ReportPage } = await import("../routes/guardian/reports/[id]/+page.svelte");
 const { default: GuardianLayout } = await import("../routes/guardian/+layout.svelte");
 const { guardianSession } = await import("#lib/stores/guardian-session.svelte.ts");
-const { guardianRedirect, childOptions, maskEmail } = await import("#lib/utils/guardian.ts");
+const { guardianRedirect, childOptions, maskEmail, splitReports, initialsOf, childChoices } = await import("#lib/utils/guardian.ts");
 
 const ANA = "11111111-1111-4111-8111-111111111111";
 const BUDI = "22222222-2222-4222-8222-222222222222";
@@ -168,6 +168,20 @@ describe("the sign-in page without a bar", () => {
 });
 
 describe("the code boxes and the sign-in page", () => {
+  it("welcomes with few words, and says the code works for ten minutes in one small line", async () => {
+    mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
+    guardianSession.ended();
+    render(SignInPage);
+
+    expect(screen.getByRole("heading", { name: "Welcome" })).toBeTruthy();
+    expect(screen.getByText("Enter your email and we will send you a code.")).toBeTruthy();
+    await reachCodeStep();
+    expect(screen.getByRole("heading", { name: "Check your email" })).toBeTruthy();
+    expect(screen.getByText(/^We sent a code to/)).toBeTruthy();
+    expect(screen.getByText("The code works for 10 minutes. Not there? Check spam.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change email" })).toBeTruthy();
+  });
+
   it("shows the address masked, one box for each digit, and names each box", async () => {
     mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
     guardianSession.ended();
@@ -182,7 +196,7 @@ describe("the code boxes and the sign-in page", () => {
     expect(boxes()[0]!.getAttribute("autocomplete")).toBe("one-time-code");
     expect(screen.getByRole("heading", { name: GuardianText.CODE_HEADLINE })).toBeTruthy();
     expect(screen.queryByText(/Step \d of 2/)).toBeNull();
-    expect(screen.getByText(GuardianText.CODE_SPAM)).toBeTruthy();
+    expect(screen.getByText(GuardianText.CODE_NOTE)).toBeTruthy();
   });
 
   it("fills the boxes from a pasted code, and goes back with Backspace and the arrows", async () => {
@@ -214,16 +228,16 @@ describe("the code boxes and the sign-in page", () => {
       await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
       await screen.findByRole("group", { name: GuardianText.CODE });
 
-      expect(screen.getByRole("button", { name: "Send again in 60s" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
       await vi.advanceTimersByTimeAsync(15_000);
-      expect(screen.getByRole("button", { name: "Send again in 45s" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Resend in 45s" })).toBeDisabled();
       await vi.advanceTimersByTimeAsync(45_000);
       const again = screen.getByRole("button", { name: GuardianText.SEND_AGAIN });
       expect(again).toBeEnabled();
 
       await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(again);
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(2));
-      expect(screen.getByRole("button", { name: "Send again in 60s" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
     } finally {
       vi.useRealTimers();
     }
@@ -263,9 +277,12 @@ describe("guardian reports list", () => {
     const links = await screen.findAllByRole("link");
 
     expect(links.map((link) => link.getAttribute("href"))).toEqual([`/guardian/reports/${PUB_1}`, `/guardian/reports/${PUB_2}`]);
-    expect(screen.getByText(GuardianText.NEW)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: GuardianText.SECTION_NEW })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: GuardianText.SECTION_EARLIER })).toBeTruthy();
     expect(screen.getByText(GuardianText.READ)).toBeTruthy();
-    expect(screen.getAllByText(/Weekly Report, /)).toHaveLength(2);
+    expect(screen.getAllByText("Weekly Report")).toHaveLength(2);
+    expect(screen.getAllByText("Week 2, Sept")).toHaveLength(2);
+    expect(screen.getAllByText(/^Shared 21 Sept/)).toHaveLength(2);
   });
 
   it("shows a child filter only for a guardian of more than one child, and asks for that child", async () => {
@@ -274,11 +291,41 @@ describe("guardian reports list", () => {
     render(ListPage);
     await screen.findAllByRole("link");
 
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(GuardianText.CHILD) }));
-    await userEvent.click(await screen.findByRole("option", { name: "Budi" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Budi" }));
 
     await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).endsWith(guardianReportsPath(BUDI)))).toBe(true));
     expect(await screen.findByText(GuardianText.NO_REPORTS_TITLE)).toBeTruthy();
+  });
+
+  it("names a single child on a card, and lets the guardian of two choose a child or all of them", async () => {
+    mockApi({ [GuardianApiPath.REPORTS]: [ok({ items: [item(PUB_1)] })] });
+    render(ListPage);
+    await screen.findAllByRole("link");
+    expect(screen.getByText("Ana")).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
+    cleanup();
+
+    guardianSession.signedIn(me([child(ANA, "Ana"), child(BUDI, "Budi", GUARDIAN_ID_2)]));
+    const fetch = mockApi({ [GuardianApiPath.REPORTS]: [ok({ items: [item(PUB_1)] }), ok({ items: [item(PUB_1)] })], [guardianReportsPath(BUDI)]: [ok({ items: [] })] });
+    render(ListPage);
+    await screen.findAllByRole("link");
+    expect(screen.getByRole("radio", { name: GuardianText.ALL_CHILDREN })).toHaveAttribute("aria-checked", "true");
+
+    await userEvent.click(screen.getByRole("radio", { name: "Budi" }));
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).endsWith(guardianReportsPath(BUDI)))).toBe(true));
+    expect(screen.getByRole("radio", { name: "Budi" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("radio", { name: GuardianText.ALL_CHILDREN }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: GuardianText.ALL_CHILDREN })).toHaveAttribute("aria-checked", "true"));
+  });
+
+  it("puts what has not been read under New and the rest under Earlier, and leaves out an empty section", async () => {
+    mockApi({ [GuardianApiPath.REPORTS]: [ok({ items: [item(PUB_2, { id: ANA, full_name: "Ana" }, "2026-09-22T01:00:00.000Z")] })] });
+    render(ListPage);
+
+    await screen.findAllByRole("link");
+
+    expect(screen.queryByRole("heading", { name: GuardianText.SECTION_NEW })).toBeNull();
+    expect(screen.getByRole("heading", { name: GuardianText.SECTION_EARLIER })).toBeTruthy();
   });
 
   it("shows no filter for one child, and an empty state without reports", async () => {
@@ -330,6 +377,16 @@ describe("guardian report page", () => {
     expect(screen.getByText(GuardianText.STRENGTHS)).toBeTruthy();
     expect(screen.getByText(GuardianText.HOME_SCHOOL)).toBeTruthy();
     expect(screen.queryByText(GuardianText.SUPPORT_NEEDS)).toBeNull();
+  });
+
+  it("opens with the name of the child, the kind of report and its period as chips, and when it was shared", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
+    render(ReportPage);
+
+    expect(await screen.findByRole("heading", { name: "Ana" })).toBeTruthy();
+    expect(screen.getByText("Weekly Report")).toBeTruthy();
+    expect(screen.getByText("Week 2, Sept")).toBeTruthy();
+    expect(screen.getByText("Shared 21 Sept")).toBeTruthy();
   });
 
   it("marks the report as read once, and then says when", async () => {
@@ -402,6 +459,21 @@ describe("where a guardian belongs", () => {
     expect(childOptions([child(ANA, "Ana")])).toEqual([]);
     expect(childOptions([child(ANA, "Ana"), child(ANA, "Ana", GUARDIAN_ID_2)])).toEqual([]);
     expect(childOptions([child(ANA, "Ana"), child(BUDI, "Budi", GUARDIAN_ID_2)]).map((option) => option.label)).toEqual([GuardianText.ALL_CHILDREN, "Ana", "Budi"]);
+  });
+});
+
+describe("splitReports and the names of the children", () => {
+  it("splits the reports by whether they were read, each side in its order", () => {
+    const split = splitReports([{ id: 1, acknowledged_at: null }, { id: 2, acknowledged_at: "x" }, { id: 3, acknowledged_at: null }]);
+    expect(split.fresh.map((row) => row.id)).toEqual([1, 3]);
+    expect(split.earlier.map((row) => row.id)).toEqual([2]);
+  });
+
+  it("takes the first letters of the first two words as initials, and lists each child once", () => {
+    expect(initialsOf("Indra Santoso")).toBe("IS");
+    expect(initialsOf("  ana ")).toBe("A");
+    expect(initialsOf("Budi Dwi Santoso")).toBe("BD");
+    expect(childChoices([child(ANA, "Ana"), child(ANA, "Ana", GUARDIAN_ID_2), child(BUDI, "Budi")])).toEqual([{ id: ANA, name: "Ana" }, { id: BUDI, name: "Budi" }]);
   });
 });
 

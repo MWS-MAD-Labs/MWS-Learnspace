@@ -24,3 +24,20 @@ export function maskEmail(email: string): string {
   const [local = "", domain = ""] = email.trim().split("@");
   return domain === "" ? email.trim() : `${local.slice(0, 1)}***@${domain}`;
 }
+
+// "IS" for Indra Santoso: the first letters of the first two words of a name.
+export const initialsOf = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.slice(0, 1).toUpperCase())
+    .join("");
+
+// The children a guardian can choose between, one entry for each, in the order of the session.
+export const childChoices = (children: GuardianMe["children"]) => [...new Map(children.map((child) => [child.student_id, child.student_name])).entries()].map(([id, name]) => ({ id, name }));
+
+// New reports first, and the ones already read after them. Each keeps the order the server gave, newest first.
+export function splitReports<T extends { acknowledged_at: string | null }>(items: readonly T[]): { fresh: T[]; earlier: T[] } {
+  return { fresh: items.filter((item) => item.acknowledged_at === null), earlier: items.filter((item) => item.acknowledged_at !== null) };
+}
