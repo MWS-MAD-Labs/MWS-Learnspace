@@ -13,13 +13,11 @@
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, reportsListHref } from "#lib/utils/iep-report.ts";
 
   const studentId = page.params.id ?? "";
-  const student = useIepStudent();
   const state = new IepReportState(page.params.reportId ?? "");
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const report = $derived(state.report);
@@ -69,7 +67,7 @@
       {#if report.is_stale}
         <p class="warning" role="status">{IepReportText.STALE_REPORT}</p>
       {/if}
-      <IepReportSnapshot snapshot={report.current.snapshot} className={student.design?.student.class?.name ?? null} />
+      <IepReportSnapshot snapshot={report.current.snapshot} />
       <IepReportPublication {state} />
       <IepReportTrail reviews={report.reviews} />
       <IepReportRevisionDialog {state} />

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { IepReportText } from "#lib/constants/copy.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-  import { DECISION_LABEL } from "#lib/utils/iep-report.ts";
+  import { DECISION_LABEL, trailLine } from "#lib/utils/iep-report.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
@@ -16,7 +16,7 @@
     <ol>
       {#each reviews as review (review.id)}
         <li>
-          <p class="line"><strong>{DECISION_LABEL[review.decision]}</strong> <span class="muted">{review.actor}, {formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE)} ({IepReportText.VERSION} {review.report_version})</span></p>
+          <p class="line" title={formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE)}>{trailLine(DECISION_LABEL[review.decision], review.actor, review.created_at, review.report_version)}</p>
           {#if review.comment}<p class="comment">{review.comment}</p>{/if}
         </li>
       {/each}

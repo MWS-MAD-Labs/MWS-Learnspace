@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Badge } from "#lib/components/ui/index.ts";
+  import { HandHelping, House, Sparkles } from "@lucide/svelte";
+  import { Badge, ScoreMeter } from "#lib/components/ui/index.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
@@ -7,22 +8,22 @@
   import { goalCount, reportGoalSections, reportWeeksWritten, weekNotes, type ReportEntry } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 
-  let { snapshot, className = null }: { snapshot: IepReportSnapshot; className?: string | null } = $props();
+  let { snapshot }: { snapshot: IepReportSnapshot } = $props();
 
   const sections = $derived(reportGoalSections(snapshot));
   const weeks = $derived(reportWeeksWritten(snapshot));
-  const lines = (entry: ReportEntry) => [
-    { label: IepReportText.HOW_IT_WENT, text: entry.response_outcome },
-    { label: IepReportText.WENT_WELL, text: entry.strengths },
-    { label: IepReportText.NEEDS_SUPPORT, text: entry.support_needs },
-    { label: IepReportText.AT_HOME, text: entry.home_school_connection },
-  ];
+  const scoreText = (score: number) => `${score} ${IepReportText.SCORE_OF} ${LIMITS.IEP_SCORE_MAX}`;
+  const scoreLabel = (score: number) => `${IepReportText.SCORE} ${scoreText(score)}`;
+  // What the family can build on, what still needs help, and what to do at home. A point nobody wrote is left out.
+  const points = (entry: ReportEntry) =>
+    [
+      { label: IepReportText.WENT_WELL, text: entry.strengths, icon: Sparkles },
+      { label: IepReportText.NEEDS_SUPPORT, text: entry.support_needs, icon: HandHelping },
+      { label: IepReportText.AT_HOME, text: entry.home_school_connection, icon: House },
+    ].filter((point) => point.text.trim() !== "");
 </script>
 
-<section class="summary" aria-labelledby="report-student">
-  <h2 id="report-student">{snapshot.student.full_name}</h2>
-  <p class="muted">{#if className}{className}, {/if}{goalCount(sections.length)}, {weekNotes(weeks)}</p>
-</section>
+<p class="count">{goalCount(sections.length)}, {weekNotes(weeks)}</p>
 
 {#if sections.length === 0}
   <p class="muted">{IepReportText.NO_ENTRIES}</p>
@@ -31,27 +32,37 @@
   <article class="card" aria-labelledby="report-goal-{section.goal.goal_id}">
     <header class="goal-head">
       <h3 id="report-goal-{section.goal.goal_id}">{section.goal.goal_text}</h3>
-      <p class="tags">
-        <Badge label="{IepReportText.SCORE} {section.latest.score} {IepReportText.SCORE_OF} {LIMITS.IEP_SCORE_MAX}" tone={BadgeTone.PRIMARY} />
-        {#if section.goal.status === "ACHIEVED"}<Badge label={IepReportText.ACHIEVED} tone={BadgeTone.SUCCESS} />{/if}
-      </p>
+      {#if section.goal.status === "ACHIEVED"}<Badge label={IepReportText.ACHIEVED} tone={BadgeTone.SUCCESS} />{/if}
     </header>
-    <dl>
-      {#each lines(section.latest) as line (line.label)}
-        <div><dt>{line.label}</dt><dd>{line.text}</dd></div>
+    <ScoreMeter value={section.latest.score} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(section.latest.score)} text={scoreText(section.latest.score)} />
+    <div class="story">
+      <p class="label">{IepReportText.HOW_IT_WENT}</p>
+      <p class="narrative">{section.latest.response_outcome}</p>
+    </div>
+    <ul class="points">
+      {#each points(section.latest) as point (point.label)}
+        <li>
+          <p class="label"><point.icon size={16} aria-hidden="true" /> {point.label}</p>
+          <p class="text">{point.text}</p>
+        </li>
       {/each}
-    </dl>
+    </ul>
     {#if section.earlier.length > 0}
       <details class="earlier">
         <summary>{IepReportText.EARLIER_WEEKS}</summary>
         {#each section.earlier as entry (entry.entry_id)}
           <div class="week">
-            <p class="period" title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}, {IepReportText.SCORE} {entry.score} {IepReportText.SCORE_OF} {LIMITS.IEP_SCORE_MAX}</p>
-            <dl>
-              {#each lines(entry) as line (line.label)}
-                <div><dt>{line.label}</dt><dd>{line.text}</dd></div>
+            <p class="period" title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}</p>
+            <ScoreMeter value={entry.score} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(entry.score)} text={scoreText(entry.score)} compact />
+            <p class="narrative">{entry.response_outcome}</p>
+            <ul class="points small">
+              {#each points(entry) as point (point.label)}
+                <li>
+                  <p class="label">{point.label}</p>
+                  <p class="text">{point.text}</p>
+                </li>
               {/each}
-            </dl>
+            </ul>
           </div>
         {/each}
       </details>
@@ -60,15 +71,21 @@
 {/each}
 
 <style lang="scss">
-  .summary {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+  .count,
+  .muted {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
-  h2 {
-    margin: 0;
-    font-size: var(--text-lg);
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5, var(--space-4));
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
   }
 
   .goal-head {
@@ -79,10 +96,63 @@
     gap: var(--space-3);
   }
 
-  .tags {
-    display: flex;
-    gap: var(--space-2);
+  h3 {
     margin: 0;
+    font-size: var(--text-md);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .story {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-width: 48rem;
+  }
+
+  .label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .narrative {
+    margin: 0;
+    font-size: var(--text-md);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .points {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .points li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .text {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
   }
 
   .earlier summary {
@@ -98,36 +168,13 @@
     padding-top: var(--space-3);
   }
 
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-card);
-  }
-
-  h3 {
-    margin: 0;
-    font-size: var(--text-md);
-    overflow-wrap: anywhere;
-  }
-
   .period {
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     font-weight: 600;
   }
 
-  .muted {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  dl {
-    @include iep-detail-list;
+  .small .text {
+    font-size: var(--text-xs);
   }
 </style>

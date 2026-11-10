@@ -24,6 +24,8 @@ import {
   reportSubtitle,
   reportTitle,
   reportWeeksWritten,
+  scoreSegments,
+  trailLine,
   weekNotes,
 } from "#lib/utils/iep-report.ts";
 import { validAcademicYear, validSemester } from "./academic-fixtures.ts";
@@ -125,6 +127,19 @@ describe("the words of a report", () => {
     expect(section!.earlier.map((entry) => entry.week_starting)).toEqual(["2026-09-14", "2026-09-07"]);
     expect(reportWeeksWritten(snapshot)).toBe(3);
     expect(reportGoalSections(reportSnapshot({ entries: [] }))).toEqual([]);
+  });
+});
+
+describe("the meter and the trail", () => {
+  it("fills the segments up to the score, held inside the scale", () => {
+    expect(scoreSegments(4, 5)).toEqual([true, true, true, true, false]);
+    expect(scoreSegments(9, 3)).toEqual([true, true, true]);
+    expect(scoreSegments(-1, 2)).toEqual([false, false]);
+  });
+
+  it("writes a step of the review as a plain line, the update number only from the second version", () => {
+    expect(trailLine("Sent for review", "guru-se@dev.local", "2026-11-10T07:48:00.000Z", 1)).toBe("Sent for review, guru-se, 10 Nov");
+    expect(trailLine("Approved by the coordinator", "ratih@dev.local", "2026-11-11T03:00:00.000Z", 2)).toBe("Approved by the coordinator, ratih, 11 Nov, update 2");
   });
 });
 

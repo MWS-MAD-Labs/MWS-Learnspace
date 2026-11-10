@@ -178,11 +178,12 @@ describe("/iep/reports/[id]", () => {
   it("reads like a report: the student, a section for each goal with the score in words, and no table of fields", async () => {
     await open();
 
-    expect(screen.getByRole("heading", { name: "Alya Putri" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Alya Putri" })).toBeNull();
     expect(screen.getByText("1 goal, 1 week of notes")).toBeInTheDocument();
     const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
-    expect(within(goal).getByText("Score 4 of 5")).toBeInTheDocument();
+    expect(within(goal).getByRole("img", { name: "Score 4 of 5" })).toBeInTheDocument();
     expect(within(goal).getByText("How it went")).toBeInTheDocument();
+    for (const label of ["What went well", "Needs support", "At home"]) expect(within(goal).getByText(label)).toBeInTheDocument();
     expect(within(goal).getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     expect(within(goal).queryByText("Earlier Weeks")).toBeNull();
     expect(screen.queryByText(/Latest Score|Weeks of Evidence/)).toBeNull();
@@ -195,11 +196,12 @@ describe("/iep/reports/[id]", () => {
     await open(report({ report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30", current: { ...report().current, snapshot } }));
 
     const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
-    expect(within(goal).getByText("Score 5 of 5")).toBeInTheDocument();
+    expect(within(goal).getByRole("img", { name: "Score 5 of 5" })).toBeInTheDocument();
     expect(within(goal).getByText("Asked for a break every time")).toBeInTheDocument();
     expect(screen.getByText("1 goal, 2 weeks of notes")).toBeInTheDocument();
     await userEvent.click(within(goal).getByText("Earlier Weeks"));
-    expect(within(goal).getByText("Week 1, Sept, Score 2 of 5")).toBeInTheDocument();
+    expect(within(goal).getByText("Week 1, Sept")).toBeInTheDocument();
+    expect(within(goal).getByRole("img", { name: "Score 2 of 5" })).toBeInTheDocument();
     expect(within(goal).getByText("Needed help to find the card")).toBeInTheDocument();
   });
 
@@ -229,8 +231,17 @@ describe("/iep/reports/[id]", () => {
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     expect(sent(fetch, "POST")).toEqual({ expected_version: 1, expected_report_version_id: REPORT_VERSION_ID });
     expect(await screen.findByText("Coordinator Review")).toBeInTheDocument();
-    expect(screen.getByText("Sent for review")).toBeInTheDocument();
+    expect(screen.getByText(/^Sent for review, /)).toBeInTheDocument();
     expect(toast.items.map((item) => item.message)).toContain(IepReportText.SUBMITTED_DONE);
+  });
+
+  it("leaves out a point nobody wrote, and puts the update number in the trail from the second version", async () => {
+    const snapshot = reportSnapshot({ entries: [{ ...reportSnapshot().entries[0]!, support_needs: "  " }] });
+    await open(report({ current: { ...report().current, snapshot }, reviews: [reviewed(IepReviewDecision.SUBMITTED, { report_version: 2 })] }));
+
+    expect(screen.queryByText("Needs support")).toBeNull();
+    expect(screen.getByText("What went well")).toBeInTheDocument();
+    expect(screen.getByText("Sent for review, ratih, 22 Sept, update 2")).toBeInTheDocument();
   });
 
   it("builds the report again from its period", async () => {
@@ -262,7 +273,7 @@ describe("/iep/reports/[id]", () => {
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
       expect(sent(fetch, "POST")).toEqual({ command: "APPROVE", expected_version: 2, expected_report_version_id: REPORT_VERSION_ID });
-      expect(await screen.findByText("Approved by the coordinator")).toBeInTheDocument();
+      expect(await screen.findByText(/^Approved by the coordinator, /)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: IepReportText.APPROVE })).toBeNull();
     });
 
@@ -317,8 +328,9 @@ describe("/iep/reports/[id]", () => {
     it("shows the review trail with the comment of a revision", async () => {
       await open(report({ status: IepReportStatus.REVISION_REQUESTED, can_submit: true, reviews: [reviewed(IepReviewDecision.SUBMITTED), reviewed(IepReviewDecision.COORDINATOR_REVISION_REQUESTED, { id: "f6a30000-0000-4000-8000-000000000002", comment: "Too short" })] }));
 
-      expect(screen.getByText("Sent for review")).toBeInTheDocument();
-      expect(screen.getByText("Revision requested by the coordinator")).toBeInTheDocument();
+      expect(screen.getByText("Sent for review, ratih, 22 Sept")).toBeInTheDocument();
+      expect(screen.getByText(/^Revision requested by the coordinator, ratih, 22 Sept/)).toBeInTheDocument();
+      expect(screen.queryByText(/@|Version/)).toBeNull();
       expect(screen.getByText("Too short")).toBeInTheDocument();
     });
   });

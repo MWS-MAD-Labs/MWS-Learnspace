@@ -129,6 +129,13 @@ export function reportGoalSections(snapshot: IepReportSnapshot): ReportGoalSecti
   });
 }
 
+// The segments of a score meter: filled up to the value, which is held inside the scale.
+export const scoreSegments = (value: number, max: number): boolean[] => Array.from({ length: max }, (_, index) => index < Math.min(Math.max(value, 0), max));
+
+// "Sent for review, guru-se, 10 Nov", with ", update 2" from the second version on.
+export const trailLine = (decision: string, actor: string, createdAt: string, reportVersion: number) =>
+  `${decision}, ${actor.split("@")[0]}, ${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(createdAt)))}${reportVersion > 1 ? `, ${IepReportText.UPDATE} ${reportVersion}` : ""}`;
+
 export const reportWeeksWritten = (snapshot: IepReportSnapshot) => new Set(snapshot.entries.map((entry) => entry.week_starting)).size;
 
 export const periodLabel = (start: string, end: string) => `${shortDateLabel(start)} to ${shortDateLabel(end)} ${end.slice(0, 4)}`;
