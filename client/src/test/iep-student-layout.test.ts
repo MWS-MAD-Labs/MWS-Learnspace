@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { createRawSnippet } from "svelte";
+import { createRawSnippet, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepEvidenceWeeksPath, iepProgressPath, iepStudentPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
@@ -13,9 +13,9 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID, iepDesign, iepProgress } from "./iep-fixtures.ts";
 
-const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep") } }));
+const { goto, navigated, pageState } = vi.hoisted(() => ({ goto: vi.fn(), navigated: { callback: null as null | ((nav: { from: { url: URL } | null }) => void) }, pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep") } }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
-vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("$app/navigation", () => ({ goto, afterNavigate: (callback: (nav: { from: { url: URL } | null }) => void) => (navigated.callback = callback) }));
 vi.mock("$app/state", () => ({ page: pageState }));
 
 const { default: Layout } = await import("../routes/(app)/iep/students/[id]/+layout.svelte");
@@ -55,6 +55,35 @@ describe("the layout of a student", () => {
     expect(screen.getByText("Ready")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: IepText.BACK })).toHaveAttribute("href", Route.IEP);
     expect(screen.getByText("Tab content")).toBeInTheDocument();
+  });
+
+  describe("the way back", () => {
+    const cameFrom = async (from: string | null) => {
+      navigated.callback?.({ from: from ? { url: new URL(`http://app.test${from}`) } : null });
+      await tick();
+    };
+    const back = () => screen.getByRole("link", { name: IepText.BACK });
+    const REPORT = `${iepStudentRoute(IEP_STUDENT_ID)}/reports/3ad65174-c810-451f-ac0a-bf98fe937d92`;
+
+    it("goes to the list of students when the page was opened by its address", async () => {
+      await open(IepPlanStatus.READY, REPORT);
+      await cameFrom(null);
+      expect(back()).toHaveAttribute("href", Route.IEP);
+    });
+
+    it("goes one step back, with the filters, when the page before was of the same student", async () => {
+      await open(IepPlanStatus.READY, REPORT);
+      await cameFrom(`${iepStudentReportsRoute(IEP_STUDENT_ID)}?report_type=MONTHLY`);
+      expect(back()).toHaveAttribute("href", `${iepStudentReportsRoute(IEP_STUDENT_ID)}?report_type=MONTHLY`);
+    });
+
+    it("goes to the list of students when the page before was the list or another student", async () => {
+      await open(IepPlanStatus.READY, REPORT);
+      await cameFrom(Route.IEP);
+      expect(back()).toHaveAttribute("href", Route.IEP);
+      await cameFrom(`${iepStudentRoute("5d2c0000-0000-4000-8000-000000000002")}/plan`);
+      expect(back()).toHaveAttribute("href", Route.IEP);
+    });
   });
 
   it("offers Overview and Plan for a plan that is not ready, with the overview as the open tab", async () => {

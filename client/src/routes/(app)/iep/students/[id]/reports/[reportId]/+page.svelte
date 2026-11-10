@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -7,7 +6,7 @@
   import IepReportRevisionDialog from "#lib/components/iep/IepReportRevisionDialog.svelte";
   import IepReportSnapshot from "#lib/components/iep/IepReportSnapshot.svelte";
   import IepReportTrail from "#lib/components/iep/IepReportTrail.svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepGoalListText, IepReportText } from "#lib/constants/copy.ts";
   import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
@@ -37,16 +36,11 @@
   });
 </script>
 
-{#snippet back()}
-  <IconLink href={reportsListHref(studentId, report?.report_type ?? IepReportType.WEEKLY)} label={IepReportText.BACK_TO_REPORTS} icon={ArrowLeft} />
-{/snippet}
-
 {#if allowed}
   <section class="page">
     {#if state.status === LoadStatus.OK && report}
       <div class="bar">
         <span class="state">
-          {@render back()}
           {REPORT_TYPE_LABEL[report.report_type]}: {reportPeriodLabel(report.report_type, report.period_start, report.period_end)}
           <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
           <span class="muted">{IepReportText.VERSION} {report.current.version_number}, {IepReportText.GENERATED_BY} {report.current.generated_by}</span>
@@ -75,7 +69,6 @@
       <IepReportTrail reviews={report.reviews} />
       <IepReportRevisionDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
-      {@render back()}
       <EmptyState title={IepReportText.FAILED_TITLE} />
     {:else if state.status === LoadStatus.UNAVAILABLE}
       <ErrorState title={IepReportText.FAILED_TITLE} onretry={() => state.load()} />

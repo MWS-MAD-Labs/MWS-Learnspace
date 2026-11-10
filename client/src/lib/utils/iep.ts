@@ -13,7 +13,7 @@ import {
 } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
@@ -223,3 +223,11 @@ export const goalPeriodLabel = (goal: IepGoal) =>
   goal.current.effective_to === null
     ? `${IepText.FROM} ${shortDateLabel(goal.current.effective_from)}, ${IepText.OPEN_ENDED}`
     : `${shortDateLabel(goal.current.effective_from)} to ${shortDateLabel(goal.current.effective_to)}`;
+
+// Where Back goes from a page of a student: the page before it when that was another page of the same student, with its
+// filters, and the list of students otherwise (a page opened by its address, or from somewhere else).
+export function iepBackTarget(previous: { pathname: string; search: string } | null, current: string, studentId: string): string {
+  const base = iepStudentRoute(studentId);
+  const inside = previous !== null && (previous.pathname === base || previous.pathname.startsWith(`${base}/`)) && previous.pathname !== current;
+  return inside ? `${previous.pathname}${previous.search}` : Route.IEP;
+}

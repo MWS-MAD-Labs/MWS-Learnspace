@@ -3,10 +3,28 @@ import { ClassText, IepFormText, IepStepText, IepTabLabel, IepOutstandingHint, I
 import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, defaultGoalEnd, goalEnded, goalPeriodLabel, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, defaultGoalEnd, goalEnded, goalPeriodLabel, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
 const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_text: "Goal", strategy_support: "Strategy", success_criteria: "Criteria", ...overrides });
+
+describe("iepBackTarget", () => {
+  const STUDENT = "464ab1ec-b1f3-404d-a55d-d928fa82b31d";
+  const here = `/iep/students/${STUDENT}/reports/r1`;
+
+  it("returns the page before it, with its filters, when it belongs to the same student", () => {
+    expect(iepBackTarget({ pathname: `/iep/students/${STUDENT}/reports`, search: "?report_type=MONTHLY" }, here, STUDENT)).toBe(`/iep/students/${STUDENT}/reports?report_type=MONTHLY`);
+    expect(iepBackTarget({ pathname: `/iep/students/${STUDENT}`, search: "" }, here, STUDENT)).toBe(`/iep/students/${STUDENT}`);
+  });
+
+  it("returns the list of students for no page before, another student, the list, or the same page", () => {
+    expect(iepBackTarget(null, here, STUDENT)).toBe("/iep");
+    expect(iepBackTarget({ pathname: "/iep", search: "" }, here, STUDENT)).toBe("/iep");
+    expect(iepBackTarget({ pathname: "/iep/students/other/plan", search: "" }, here, STUDENT)).toBe("/iep");
+    expect(iepBackTarget({ pathname: `/iep/students/${STUDENT}2/plan`, search: "" }, here, STUDENT)).toBe("/iep");
+    expect(iepBackTarget({ pathname: here, search: "" }, here, STUDENT)).toBe("/iep");
+  });
+});
 
 describe("the IEP table", () => {
   it("has one column for each value, and open items and owners are their own columns", () => {

@@ -15,7 +15,7 @@ import { REPORT_ID, coverage, coverageWeek, report, reportItem, reportList } fro
 
 const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep") } }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
-vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: pageState }));
 
 const { default: MonthlyPage } = await import("../routes/(app)/iep/students/[id]/monthly/+page.svelte");

@@ -15,7 +15,7 @@ import { REPORT_ID, REPORT_VERSION_ID, SECOND_REPORT_ID, WEEK, report, reportIte
 
 const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep/reports") } }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
-vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: pageState }));
 
 const { default: StudentReportsRoute } = await import("../routes/(app)/iep/students/[id]/reports/+page.svelte");
@@ -174,7 +174,7 @@ describe("/iep/reports/[id]", () => {
   it("goes back to the list of the type of the report", async () => {
     await open(report({ report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30" }));
 
-    expect(screen.getByRole("link", { name: IepReportText.BACK_TO_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=MONTHLY`);
+    expect(screen.queryByRole("link", { name: /^Back/ })).toBeNull();
   });
 
   it("warns when the evidence changed after the report was generated", async () => {
