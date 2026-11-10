@@ -91,8 +91,21 @@ describe("Dialog", () => {
     await fireEvent(dialog, new Event("cancel", { cancelable: true }));
     expect(onclose).toHaveBeenCalledTimes(1);
 
-    await fireEvent.click(dialog);
+    await fireEvent.click(dialog, { clientX: -5, clientY: -5 });
     expect(onclose).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not close on a click in the padding of the dialog", async () => {
+    const onclose = vi.fn();
+    render_({ onclose });
+    const dialog = screen.getByRole("dialog");
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({ left: 100, right: 500, top: 50, bottom: 400 } as DOMRect);
+
+    await fireEvent.click(dialog, { clientX: 300, clientY: 395 });
+    expect(onclose).not.toHaveBeenCalled();
+
+    await fireEvent.click(dialog, { clientX: 300, clientY: 450 });
+    expect(onclose).toHaveBeenCalledTimes(1);
   });
 
   it("does not need a footer", () => {
