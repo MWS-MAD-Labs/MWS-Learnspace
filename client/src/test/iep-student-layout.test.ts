@@ -8,7 +8,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
-import { iepPlanRoute } from "#lib/utils/iep.ts";
+import { iepMonthlyRoute, iepPlanRoute, iepSemesterRoute } from "#lib/utils/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID, iepDesign, iepProgress } from "./iep-fixtures.ts";
@@ -73,6 +73,8 @@ describe("the layout of a student", () => {
       [IepTabLabel.OVERVIEW, iepStudentRoute(IEP_STUDENT_ID)],
       [IepTabLabel.PLAN, iepPlanRoute(IEP_STUDENT_ID)],
       [IepTabLabel.EVIDENCE, iepEvidenceRoute(IEP_STUDENT_ID)],
+      [IepTabLabel.MONTHLY, iepMonthlyRoute(IEP_STUDENT_ID)],
+      [IepTabLabel.SEMESTER, iepSemesterRoute(IEP_STUDENT_ID)],
       [IepTabLabel.REPORTS, iepStudentReportsRoute(IEP_STUDENT_ID)],
     ]);
   });
@@ -80,6 +82,8 @@ describe("the layout of a student", () => {
   it.each([
     [iepPlanRoute(IEP_STUDENT_ID), IepTabLabel.PLAN],
     [iepEvidenceRoute(IEP_STUDENT_ID), IepTabLabel.EVIDENCE],
+    [iepMonthlyRoute(IEP_STUDENT_ID), IepTabLabel.MONTHLY],
+    [iepSemesterRoute(IEP_STUDENT_ID), IepTabLabel.SEMESTER],
     [iepStudentReportsRoute(IEP_STUDENT_ID), IepTabLabel.REPORTS],
     [`${iepStudentReportsRoute(IEP_STUDENT_ID)}/c4d10000-0000-4000-8000-000000000001`, IepTabLabel.REPORTS],
   ])("keeps the tab of %s lit", async (path, label) => {

@@ -240,3 +240,11 @@ export const iepReportPublishPath = (reportId: string): IepPath => `${iepReportP
 export const iepReportPublicationsPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publications`;
 
 export const iepProgressPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/progress`;
+
+export enum IepCoverageQuery {
+  REPORT_TYPE = "report_type",
+  PERIOD_START = "period_start",
+}
+
+export const iepReportCoveragePath = (studentId: string, params: Record<IepCoverageQuery, string>): IepPath =>
+  `${iepStudentPath(studentId)}/report-coverage?${new URLSearchParams(params)}`;

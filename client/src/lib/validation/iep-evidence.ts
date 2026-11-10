@@ -47,6 +47,8 @@ export const evidenceSchema = z.object({
   submitted_at: z.string().nullable(),
   goals: z.array(evidenceGoalSchema).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
   entries: z.array(evidenceEntrySchema).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
+  no_school: z.boolean(),
+  holiday_names: z.array(z.string().max(LIMITS.HOLIDAY_NAME_MAX)).max(LIMITS.IEP_COVERAGE_HOLIDAYS_MAX),
   can_write: z.boolean(),
   can_manage: z.boolean(),
 });

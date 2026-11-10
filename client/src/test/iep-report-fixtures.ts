@@ -1,5 +1,5 @@
-import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
-import type { IepReport, IepReportItem, IepReportList, IepReportSnapshot } from "#lib/validation/iep-report.ts";
+import { IepCoverageStatus, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import type { IepCoverage, IepReport, IepReportItem, IepReportList, IepReportSnapshot } from "#lib/validation/iep-report.ts";
 import { GOAL_ID, IEP_STUDENT_ID } from "./iep-fixtures.ts";
 
 export const REPORT_ID = "c4d10000-0000-4000-8000-000000000001";
@@ -92,5 +92,16 @@ export const reviewed = (decision: IepReviewDecision, over = {}) => ({
   comment: null,
   actor: "ratih@millennia21.id",
   created_at: "2026-09-22T03:00:00.000Z",
+  ...over,
+});
+
+export const coverageWeek = (week_starting: string, status: IepCoverageStatus, note: string | null = null): IepCoverage["weeks"][number] => ({ week_starting, status, note });
+
+export const coverage = (report_type: IepReportType, period_start: string, over: Partial<IepCoverage> = {}): IepCoverage => ({
+  report_type,
+  period_start,
+  period_end: period_start,
+  complete: false,
+  weeks: [],
   ...over,
 });

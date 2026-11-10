@@ -83,3 +83,18 @@ export enum IepReportQueue {
 
 // Stands for "every plan" in the status select, which works with text values.
 export const ALL_PLAN_STATUSES = "ALL";
+
+// The same for every type and every status of report.
+export const ALL_REPORT_TYPES = "ALL";
+export const ALL_REPORT_STATUSES = "ALL";
+
+// What a week of a report period came to, as the server says it (docs/server/api-iep.md, "Kelengkapan periode").
+export enum IepCoverageStatus {
+  SUBMITTED = "SUBMITTED",
+  DRAFT = "DRAFT",
+  MISSING = "MISSING",
+  HOLIDAY = "HOLIDAY",
+  NO_GOAL = "NO_GOAL",
+  NOT_READY = "NOT_READY",
+  EXCUSED = "EXCUSED",
+}

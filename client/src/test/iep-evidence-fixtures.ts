@@ -49,6 +49,8 @@ export const evidenceWeek = (over: Partial<Evidence> = {}): Evidence => ({
   submitted_at: null,
   goals: [evidenceGoal()],
   entries: [],
+  no_school: false,
+  holiday_names: [],
   can_write: true,
   can_manage: false,
   ...over,

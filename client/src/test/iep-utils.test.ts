@@ -116,12 +116,14 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has Overview and Plan, and Weekly Evidence and Reports once the plan is ready", () => {
+  it("has Overview and Plan, and the weekly, monthly, semester and report tabs once the plan is ready", () => {
     expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN]);
     expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => [tab.label, tab.href])).toEqual([
       [IepTabLabel.OVERVIEW, base],
       [IepTabLabel.PLAN, `${base}/plan`],
       [IepTabLabel.EVIDENCE, `${base}/evidence`],
+      [IepTabLabel.MONTHLY, `${base}/monthly`],
+      [IepTabLabel.SEMESTER, `${base}/semester`],
       [IepTabLabel.REPORTS, `${base}/reports`],
     ]);
   });
@@ -139,6 +141,8 @@ describe("the tabs of a student", () => {
   it("tells the pages that wait for a ready plan from the others", () => {
     expect(needsReadyPlan(`${base}/evidence`, IEP_STUDENT_ID)).toBe(true);
     expect(needsReadyPlan(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
+    expect(needsReadyPlan(`${base}/monthly`, IEP_STUDENT_ID)).toBe(true);
+    expect(needsReadyPlan(`${base}/semester`, IEP_STUDENT_ID)).toBe(true);
     expect(needsReadyPlan(base, IEP_STUDENT_ID)).toBe(false);
     expect(needsReadyPlan(`${base}/plan`, IEP_STUDENT_ID)).toBe(false);
   });

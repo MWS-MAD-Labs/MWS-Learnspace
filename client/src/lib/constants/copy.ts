@@ -991,6 +991,8 @@ export enum IepTabLabel {
   OVERVIEW = "Overview",
   PLAN = "Plan",
   EVIDENCE = "Weekly Evidence",
+  MONTHLY = "Monthly",
+  SEMESTER = "Semester",
   REPORTS = "Reports",
 }
 
@@ -1303,4 +1305,33 @@ export enum IepProgressText {
   AWAITING_REVIEW = "Awaiting Your Review",
   OF = "of",
   UNKNOWN = "-",
+}
+
+export enum IepPeriodText {
+  PERIOD = "Period",
+  WEEKS = "Weeks Submitted",
+  MISSING = "Still Needed",
+  REPORT = "Report",
+  ACTION = "Action",
+  OF = "of",
+  NONE = "-",
+  NOT_GENERATED = "Not Generated",
+  GENERATE = "Generate",
+  GENERATE_AGAIN = "Generate Again",
+  OPEN = "Open",
+  MISSING_MANY = "weeks",
+  MISSING_LIST = "Weeks still needed",
+  WEEK_MISSING = "Not written",
+  WEEK_DRAFT = "Draft, not submitted",
+  CAPTION_MONTHLY = "Monthly reports",
+  CAPTION_SEMESTER = "Semester reports",
+  TYPES_LEGEND = "Semester report type",
+  EMPTY = "No period has started yet.",
+  NO_SCHOOL_TITLE = "No school this week",
+  NO_SCHOOL_MESSAGE = "Nothing is written for a week without school days. Holiday:",
+  WEEK_REPORT = "Weekly Report",
+  WEEK_REPORT_HINT = "Submit the week to build its weekly report.",
+  WEEK_REPORT_NONE = "No weekly report was made for this week.",
+  STATUS_LABEL = "Status",
+  ALL_STATUSES = "All Statuses",
 }

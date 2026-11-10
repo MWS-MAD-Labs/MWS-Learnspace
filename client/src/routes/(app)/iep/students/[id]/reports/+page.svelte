@@ -2,25 +2,26 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import IepReportGenerateDialog from "#lib/components/iep/IepReportGenerateDialog.svelte";
   import IepReportTable from "#lib/components/iep/IepReportTable.svelte";
-  import { Button, ErrorState, InlineLoader, SegmentedControl } from "#lib/components/ui/index.ts";
+  import { ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepReportQuery } from "#lib/constants/api.ts";
-  import { IepReportListText, IepReportText } from "#lib/constants/copy.ts";
-  import type { IepReportType } from "#lib/constants/iep.ts";
+  import { IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
+  import { ALL_REPORT_STATUSES, ALL_REPORT_TYPES, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepReportRoute, Route } from "#lib/constants/routes.ts";
-  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { Route } from "#lib/constants/routes.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepReportsState } from "#lib/stores/iep-reports.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_EMPTY_LABEL, REPORT_TYPE_OPTIONS, STUDENT_TYPE_REPORT_COLUMNS, canWriteReports, parseReportType, reportsListHref } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_TYPE_OPTIONS, STUDENT_REPORT_COLUMNS } from "#lib/utils/iep-report.ts";
 
   const studentId = page.params.id ?? "";
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
-  const mayWrite = $derived(canWriteReports(session.user?.permissions ?? []));
-  const state = new IepReportsState(studentId, schoolToday, parseReportType(page.url.searchParams.get(IepReportQuery.REPORT_TYPE)));
+  // The type a link asked for, when it names one that exists.
+  const asked = Object.values(IepReportType).find((type) => type === page.url.searchParams.get(IepReportQuery.REPORT_TYPE));
+  const state = new IepReportsState(studentId, asked ?? ALL_REPORT_TYPES);
+  const typeOptions: { value: IepReportType | typeof ALL_REPORT_TYPES; label: string }[] = [{ value: ALL_REPORT_TYPES, label: IepReportText.ALL_TYPES }, ...REPORT_TYPE_OPTIONS];
+  const statusOptions: { value: IepReportStatus | typeof ALL_REPORT_STATUSES; label: string }[] = [{ value: ALL_REPORT_STATUSES, label: IepPeriodText.ALL_STATUSES }, ...Object.values(IepReportStatus).map((value) => ({ value, label: REPORT_STATUS_LABEL[value] }))];
 
   $effect(() => {
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
@@ -32,36 +33,21 @@
     student.markStale();
     if (allowed) state.load();
   });
-
-  // The address keeps the type, so a report's back link and a reload come back to the same list.
-  function pick(type: IepReportType) {
-    void goto(reportsListHref(studentId, type), { replaceState: true });
-    void state.setListType(type);
-  }
-
-  async function generate() {
-    const report = await state.generate();
-    if (report) void goto(iepReportRoute(studentId, report.id));
-  }
 </script>
-
-{#snippet actions()}
-  <SegmentedControl id="iep-report-type" legend={IepReportListText.TYPES} options={REPORT_TYPE_OPTIONS} value={state.listType} onchange={pick} />
-  {#if mayWrite}
-    <Button label={IepReportText.GENERATE} disabled={student.noEvidenceYet} onclick={() => state.openGenerate()} />
-  {/if}
-{/snippet}
 
 {#if allowed}
   <section class="page">
-    <div class="bar">{@render actions()}</div>
+    <div class="bar">
+      <Select id="iep-reports-type" label={IepReportText.TYPE_LABEL} options={typeOptions} value={state.type} onchange={(value) => state.setType(value)} />
+      <Select id="iep-reports-status" label={IepPeriodText.STATUS_LABEL} options={statusOptions} value={state.reportStatus} onchange={(value) => state.setReportStatus(value)} />
+    </div>
     {#if state.status === LoadStatus.OK && state.data && state.slice}
       <IepReportTable
         id="iep-reports"
         items={state.data.items}
-        columns={STUDENT_TYPE_REPORT_COLUMNS}
+        columns={STUDENT_REPORT_COLUMNS}
         caption={IepReportText.CAPTION}
-        empty={REPORT_EMPTY_LABEL[state.listType]}
+        empty={IepReportText.EMPTY}
         slice={state.slice}
         pageSize={state.pageSize}
         onpage={(page) => state.goTo(page)}
@@ -72,7 +58,6 @@
     {:else}
       <InlineLoader label={IepReportText.LOADING} />
     {/if}
-    <IepReportGenerateDialog {state} ongenerate={generate} />
   </section>
 {/if}
 
@@ -86,8 +71,7 @@
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    align-items: flex-end;
     gap: var(--space-3);
   }
 </style>

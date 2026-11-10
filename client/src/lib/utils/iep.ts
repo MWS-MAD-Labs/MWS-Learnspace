@@ -158,6 +158,8 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
 export type IepStudentTab = { label: IepTabLabel; href: string };
 
 export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)}/plan`;
+export const iepMonthlyRoute = (studentId: string) => `${iepStudentRoute(studentId)}/monthly`;
+export const iepSemesterRoute = (studentId: string) => `${iepStudentRoute(studentId)}/semester`;
 
 // Overview and Plan are always there. Weekly evidence and reports are for a ready plan.
 export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
@@ -167,6 +169,8 @@ export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab
     ...(ready
       ? [
           { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },
+          { label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) },
+          { label: IepTabLabel.SEMESTER, href: iepSemesterRoute(studentId) },
           { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId) },
         ]
       : []),
@@ -182,7 +186,7 @@ export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[]):
 
 // The pages that wait for a ready plan.
 export const needsReadyPlan = (pathname: string, studentId: string) =>
-  [iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  [iepEvidenceRoute(studentId), iepMonthlyRoute(studentId), iepSemesterRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 // ---- What to do next on the plan
 

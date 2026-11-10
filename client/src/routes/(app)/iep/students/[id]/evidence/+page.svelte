@@ -4,18 +4,22 @@
   import { page } from "$app/state";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
   import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
+  import IepWeekReport from "#lib/components/iep/IepWeekReport.svelte";
   import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepEvidenceText } from "#lib/constants/copy.ts";
+  import { IepEvidenceText, IepPeriodText } from "#lib/constants/copy.ts";
   import { IepEvidenceState } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { Route } from "#lib/constants/routes.ts";
+  import { iepReportRoute, Route } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
+  import { IepWeekReportState } from "#lib/stores/iep-week-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE } from "#lib/utils/iep-evidence.ts";
+  import { canGenerateWeek } from "#lib/utils/iep-period.ts";
+  import { canWriteReports } from "#lib/utils/iep-report.ts";
 
   const studentId = page.params.id ?? "";
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
@@ -26,15 +30,26 @@
 
   // Submitting a week can achieve a goal, so the plan tab reads the plan again when it is opened.
   const student = useIepStudent();
+  const weekReport = new IepWeekReportState(studentId);
   const state = new IepEvidenceWeekState(studentId, schoolToday, () => {
     student.markStale();
     void student.refreshIfStale();
+    void weekReport.load();
   });
+  const mayWrite = $derived(canWriteReports(session.user?.permissions ?? []));
 
   onMount(() => {
     student.markStale();
-    if (allowed) state.load();
+    if (allowed) {
+      state.load();
+      void weekReport.load();
+    }
   });
+
+  async function generateWeekReport() {
+    const report = await weekReport.generate(state.week);
+    if (report) void goto(iepReportRoute(studentId, report.id));
+  }
 
   const evidence = $derived(state.evidence);
   const entryOf = (goalId: string) => evidence?.entries.find((entry) => entry.goal_id === goalId) ?? null;
@@ -67,7 +82,9 @@
       {#if locked}
         <p class="note">{evidence.can_manage ? IepEvidenceText.LOCKED_MANAGER_NOTE : IepEvidenceText.LOCKED_NOTE}</p>
       {/if}
-      {#if evidence.goals.length === 0 && closedEntries.length === 0}
+      {#if evidence.no_school}
+        <EmptyState title={IepPeriodText.NO_SCHOOL_TITLE} message="{IepPeriodText.NO_SCHOOL_MESSAGE} {evidence.holiday_names.join(', ')}" />
+      {:else if evidence.goals.length === 0 && closedEntries.length === 0}
         <EmptyState title={IepEvidenceText.NO_GOALS} />
       {:else}
         <div class="goals">
@@ -86,6 +103,11 @@
             <IepEvidenceGoal goalId={entry.goal_id} title={entry.goal_text} {entry} {state} />
           {/each}
         </div>
+      {/if}
+      {#if !evidence.no_school && weekReport.loaded}
+        {@const report = weekReport.itemOf(state.week)}
+        {@const submitted = evidence.state === IepEvidenceState.SUBMITTED}
+        <IepWeekReport {studentId} {report} {submitted} mayGenerate={canGenerateWeek(report, submitted, mayWrite)} saving={weekReport.saving} ongenerate={generateWeekReport} />
       {/if}
       <IepEvidenceReopenDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}

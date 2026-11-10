@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { IepCoverageStatus, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md, "Laporan".
@@ -118,6 +118,15 @@ export const publicationListSchema = z.object({
   ),
 });
 
+export const coverageSchema = z.object({
+  report_type: z.enum(IepReportType),
+  period_start: date,
+  period_end: date,
+  complete: z.boolean(),
+  weeks: z.array(z.object({ week_starting: date, status: z.enum(IepCoverageStatus), note: z.string().max(LIMITS.HOLIDAY_NAME_MAX * 4).nullable() })).max(LIMITS.IEP_COVERAGE_WEEKS_MAX),
+});
+export const coverageResponseSchema = z.object({ data: coverageSchema });
+
 export const reportResponseSchema = z.object({ data: reportSchema });
 export const publicationListResponseSchema = z.object({ data: publicationListSchema });
 export const reportListResponseSchema = z.object({ data: reportListSchema });
@@ -125,6 +134,7 @@ export const reportListResponseSchema = z.object({ data: reportListSchema });
 export type IepPublicationList = z.infer<typeof publicationListSchema>;
 export type IepReport = z.infer<typeof reportSchema>;
 export type IepReportItem = z.infer<typeof reportItemSchema>;
+export type IepCoverage = z.infer<typeof coverageSchema>;
 export type IepReportList = z.infer<typeof reportListSchema>;
 export type IepReportSnapshot = z.infer<typeof reportSnapshotSchema>;
 

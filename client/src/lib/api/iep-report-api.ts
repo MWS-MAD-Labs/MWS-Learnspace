@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { IepCoverageQuery, iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
 import { IepReviewStage, type IepReportType, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
+import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
@@ -46,3 +46,6 @@ export async function publishReport(reportId: string, body: Reviewed): Promise<C
 }
 
 export const fetchReportPublications = (reportId: string): Promise<ApiResult<IepPublicationList>> => read(iepReportPublicationsPath(reportId), publicationListResponseSchema);
+
+export const fetchReportCoverage = (studentId: string, type: IepReportType, periodStart: string): Promise<ApiResult<IepCoverage>> =>
+  read(iepReportCoveragePath(studentId, { [IepCoverageQuery.REPORT_TYPE]: type, [IepCoverageQuery.PERIOD_START]: periodStart }), coverageResponseSchema);
