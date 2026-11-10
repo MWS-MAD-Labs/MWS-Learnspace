@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import { isTestEnvironment } from "../constants/environment";
 import { env } from "./env";
 
-export type Mail = { to: string; subject: string; text: string };
+export type Mail = { to: string; subject: string; text: string; html?: string };
 
 // Mail sent while testing stays here, so no test needs a mail server.
 export const testOutbox: Mail[] = [];

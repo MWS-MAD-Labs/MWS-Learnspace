@@ -112,6 +112,7 @@ model User {
   correction_decisions        AttendanceCorrectionRequest[] @relation("CorrectionDecidedBy")
   school_holidays             SchoolHoliday[]
   school_hours                SchoolHour[]
+  guardian_portal_changes     GuardianPortalChange[]
   observation_definitions     ObservationDefinition[]
   observation_assignments     ObservationAssignment[]       @relation("AssignedBy")
   observation_cancellations   ObservationAssignment[]       @relation("CancelledBy")
@@ -867,4 +868,45 @@ model SchoolHour {
 
   @@index([unit_id])
   @@map("school_hours")
+}
+
+// The days of the week the family portal can be open, which include the weekend.
+enum PortalDay {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+// When guardians can open the portal and how long they can read. One row, id "default", in school time.
+model GuardianPortalSetting {
+  id            String      @id
+  is_open       Boolean     @default(true)
+  // Minutes since midnight; the portal is open from open_minute to the end of close_minute.
+  open_minute   Int         @default(0)
+  close_minute  Int         @default(1439)
+  days          PortalDay[]
+  // How many days after it was shared a guardian can read a report. Null for no limit.
+  report_days   Int?
+  session_hours Int         @default(168)
+  updated_by_id String?     @db.Uuid
+  updated_at    DateTime    @default(now()) @updatedAt
+
+  @@map("guardian_portal_settings")
+}
+
+// Every change of the setting, with what it was and what it became.
+model GuardianPortalChange {
+  id         String   @id @default(uuid()) @db.Uuid
+  actor_id   String   @db.Uuid
+  actor      User     @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+  before     Json
+  after      Json
+  created_at DateTime @default(now())
+
+  @@index([created_at])
+  @@map("guardian_portal_changes")
 }

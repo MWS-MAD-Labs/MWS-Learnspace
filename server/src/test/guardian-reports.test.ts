@@ -123,6 +123,27 @@ describe("guardian reports", () => {
     expect(JSON.stringify(list)).not.toContain("cici");
   });
 
+  it("hides a report from the family once it is older than the reading period, in the list and when opened", async () => {
+    const fresh = await publication("ana");
+    const old = await publication("ana");
+    await prismaClient.iepReportPublication.update({ where: { id: old.id }, data: { published_at: new Date(Date.now() - 40 * 86_400_000) } });
+    const cookie = await signIn(MOM);
+
+    const ids = async () => (await get<{ items: GuardianReportItem[] }>("/reports", cookie)).body.data!.items.map((item) => item.id).sort();
+    expect(await ids()).toEqual([fresh.id, old.id].sort());
+
+    await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { report_days: 30 } });
+    try {
+      expect(await ids()).toEqual([fresh.id]);
+      expect((await get(`/reports/${old.id}`, cookie)).status).toBe(404);
+      expect((await get(`/reports/${fresh.id}`, cookie)).status).toBe(200);
+      expect((await ack(old.id, cookie)).status).toBe(404);
+    } finally {
+      await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { report_days: null } });
+    }
+    expect(await ids()).toEqual([fresh.id, old.id].sort());
+  });
+
   it("filters by child, and shows nothing for a child that is not theirs", async () => {
     await publication("ana");
     await publication("budi");

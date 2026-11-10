@@ -3,6 +3,7 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { sendMail } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
+import { noticeMail } from "./guardian-mail";
 
 export class GuardianNoticeService {
   // Tells each guardian of the student, once per address, that a report is waiting. It says nothing of what the report
@@ -13,8 +14,8 @@ export class GuardianNoticeService {
     const emails = [...new Set(guardians.map((guardian) => guardian.email))];
     if (!student || emails.length === 0) return;
 
-    const text = `A new progress report about ${student.full_name} is ready. Sign in with this email address to read it: ${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}`;
-    const results = await Promise.allSettled(emails.map((to) => sendMail({ to, subject: GUARDIAN_NOTICE_SUBJECT, text })));
+    const signInUrl = `${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}`;
+    const results = await Promise.allSettled(emails.map((to) => sendMail(noticeMail({ to, subject: GUARDIAN_NOTICE_SUBJECT, studentName: student.full_name, signInUrl }))));
     for (const result of results) {
       if (result.status === "rejected") logger.error("Guardian report notice was not sent", { error: result.reason });
     }

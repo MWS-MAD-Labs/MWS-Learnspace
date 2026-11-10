@@ -8,8 +8,11 @@ import { sendMail } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import type { GuardianPrincipal } from "../model/guardian-auth-model";
+import { codeMail } from "./guardian-mail";
+import { GuardianPortalService } from "./guardian-portal-service";
 import type { GuardianRequestCodeRequest, GuardianVerifyRequest } from "../validation/guardian-auth-validation";
 
+const SECONDS_PER_HOUR = 3600;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const codeHash = (email: string, code: string) => sha256(`${email}:${code}`);
 
@@ -25,6 +28,8 @@ export class GuardianAuthService {
   // Always looks the same from outside, so nobody can learn which emails are guardians.
   static async requestCode(request: GuardianRequestCodeRequest) {
     const { email } = request;
+    // The hours are not a secret, so a closed portal can say so before it looks at the address.
+    await GuardianPortalService.assertOpen();
     const free = await redis.set(cacheKey(CacheKey.GUARDIAN_COOLDOWN, email), "1", "EX", LIMITS.GUARDIAN_CODE_COOLDOWN_SECONDS, "NX");
     if (free !== "OK") return;
     if ((await prismaClient.guardian.count({ where: { email, is_active: true } })) === 0) return;
@@ -33,20 +38,17 @@ export class GuardianAuthService {
     const key = cacheKey(CacheKey.GUARDIAN_CODE, email);
     await redis.multi().del(key).hset(key, { hash: codeHash(email, code), attempts: 0 }).expire(key, LIMITS.GUARDIAN_CODE_TTL_SECONDS).exec();
     try {
-      await sendMail({
-        to: email,
-        subject: GUARDIAN_MAIL_SUBJECT,
-        text: `Your Learnspace sign-in code is ${code}. It is valid for ${LIMITS.GUARDIAN_CODE_TTL_SECONDS / 60} minutes. If you did not ask for it, you can ignore this message.`,
-      });
+      await sendMail(codeMail({ to: email, subject: GUARDIAN_MAIL_SUBJECT, code, minutes: LIMITS.GUARDIAN_CODE_TTL_SECONDS / 60 }));
     } catch (error) {
       await redis.del(key);
       logger.error("Guardian sign-in code was not sent", { error });
     }
   }
 
-  // Returns the session token of a guardian who typed the right code.
-  static async verify(request: GuardianVerifyRequest): Promise<string> {
+  // Returns the session token of a guardian who typed the right code, and how long the session lasts.
+  static async verify(request: GuardianVerifyRequest): Promise<{ token: string; maxAge: number }> {
     const { email, code } = request;
+    const portal = await GuardianPortalService.assertOpen();
     const key = cacheKey(CacheKey.GUARDIAN_CODE, email);
     const tried = (await redis.eval(TRY_SCRIPT, 1, key)) as [number, string] | null;
     if (!tried) throw new ResponseError(401, GuardianAuthMessage.CODE_INVALID);
@@ -65,8 +67,9 @@ export class GuardianAuthService {
 
     await redis.del(key);
     const token = randomBytes(32).toString("base64url");
-    await redis.set(cacheKey(CacheKey.GUARDIAN_SESSION, sha256(token)), email, "EX", LIMITS.GUARDIAN_SESSION_TTL_SECONDS);
-    return token;
+    const maxAge = portal.session_hours * SECONDS_PER_HOUR;
+    await redis.set(cacheKey(CacheKey.GUARDIAN_SESSION, sha256(token)), email, "EX", maxAge);
+    return { token, maxAge };
   }
 
   static async logout(token: string | undefined) {
@@ -76,6 +79,8 @@ export class GuardianAuthService {
   // The children are read on every request, so a guardian Central removed loses access at the next sync.
   static async authenticate(token: string | undefined): Promise<GuardianPrincipal> {
     if (!token) throw new ResponseError(401, GuardianAuthMessage.UNAUTHORIZED);
+    // Closed hours refuse the request but keep the session, which works again when the portal opens.
+    await GuardianPortalService.assertOpen();
     const sessionKey = cacheKey(CacheKey.GUARDIAN_SESSION, sha256(token));
     const email = await redis.get(sessionKey);
     if (!email) throw new ResponseError(401, GuardianAuthMessage.UNAUTHORIZED);
