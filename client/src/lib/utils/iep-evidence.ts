@@ -3,7 +3,7 @@ import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { Evidence, EvidenceEntry, EvidenceEntryBody, EvidenceGoal } from "#lib/validation/iep-evidence.ts";
-import { addDays, shortDateLabel, weekRange, monthYearLabel } from "./school-date.ts";
+import { addDays, shortDateLabel, shortMonthLabel, weekRange, monthYearLabel } from "./school-date.ts";
 import type { SelectOption } from "./select.ts";
 
 export const EVIDENCE_STATE_LABEL: Record<IepEvidenceState, IepEvidenceStateLabel> = {
@@ -40,6 +40,9 @@ export const weekName = (week: string) => `Week ${weekOfMonth(week)}, ${monthYea
 // "Week 2, November 2026 (9 Nov to 15 Nov)".
 export const weekLabel = (week: string) => `${weekName(week)} (${shortDateLabel(week)} to ${shortDateLabel(addDays(week, WEEK_SPAN_DAYS))})`;
 
+// "Week 2, Nov", for a column or a list where the long name does not fit. The long name goes in a tooltip.
+export const weekShortLabel = (week: string) => `Week ${weekOfMonth(week)}, ${shortMonthLabel(week)}`;
+
 // The evidence of the week of today, when any was started.
 export const currentWeekItem = <T extends { week_starting: string }>(weeks: readonly T[], today: string): T | null => weeks.find((week) => week.week_starting === mondayOf(today)) ?? null;
 
@@ -51,7 +54,7 @@ export function weekOptions(today: string, recent: number, withEvidence: readonl
   return [...weeks]
     .sort()
     .reverse()
-    .map((week) => ({ value: week, label: noSchool.includes(week) ? `${weekLabel(week)}, ${IepEvidenceText.NO_SCHOOL_OPTION}` : weekLabel(week) }));
+    .map((week) => ({ value: week, label: noSchool.includes(week) ? `${weekShortLabel(week)}, ${IepEvidenceText.NO_SCHOOL_OPTION}` : weekShortLabel(week) }));
 }
 
 // ---- Entry form of one goal

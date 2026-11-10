@@ -318,7 +318,7 @@ describe("/iep/students/[id]", () => {
       expect(within(week).getByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
       expect(within(week).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toBeInTheDocument();
       const weekly = screen.getByRole("article", { name: "Weekly" });
-      expect(within(weekly).getByRole("link", { name: /Week 4, October 2026 \(26 Oct to 1 Nov\)/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
+      expect(within(weekly).getByRole("link", { name: /Week 4, Oct/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
       expect(within(weekly).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
       expect(within(screen.getByRole("article", { name: "Monthly" })).getByText(IepStepText.REPORTS_NEED_EVIDENCE)).toBeInTheDocument();
     });

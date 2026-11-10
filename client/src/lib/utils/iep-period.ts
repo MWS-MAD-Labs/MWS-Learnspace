@@ -1,7 +1,7 @@
 import { IepCoverageReasonText, IepPeriodText } from "#lib/constants/copy.ts";
 import { IepCoverageStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import type { IepCoverage, IepReportItem } from "#lib/validation/iep-report.ts";
-import { weekLabel } from "./iep-evidence.ts";
+import { weekLabel, weekShortLabel } from "./iep-evidence.ts";
 import { reportBlocksGenerate } from "./iep-report.ts";
 
 // One period of the monthly or semester list: what the calendar asks for, and the report made for it, if any.
@@ -35,17 +35,18 @@ const NOT_ASKED: Partial<Record<IepCoverageStatus, IepCoverageReasonText>> = {
 // The weeks of the period that are not asked for, each with a reason, so a count of weeks that looks short can be explained.
 export const notCounted = (coverage: IepCoverage | null) => coverage?.weeks.filter((week) => week.status in NOT_ASKED) ?? [];
 
-export const notCountedLabel = (week: IepCoverage["weeks"][number]) => {
+// The short name of the week in a cell, the long one in a list that has the room and in the tooltip of the cell.
+export const notCountedLabel = (week: IepCoverage["weeks"][number], full = false) => {
   const reason = NOT_ASKED[week.status];
-  return `${weekLabel(week.week_starting)}: ${reason}${week.status === IepCoverageStatus.HOLIDAY && week.note ? ` (${week.note})` : ""}`;
+  return `${full ? weekLabel(week.week_starting) : weekShortLabel(week.week_starting)}: ${reason}${week.status === IepCoverageStatus.HOLIDAY && week.note ? ` (${week.note})` : ""}`;
 };
 
 // A period that has not ended is still being written: its report cannot be made yet.
 export const periodInProgress = (coverage: IepCoverage | null) => coverage !== null && !coverage.period_ended;
 
 // A week still needed, with whether it was started.
-export const owedLabel = (week: IepCoverage["weeks"][number]) =>
-  `${weekLabel(week.week_starting)}: ${week.status === IepCoverageStatus.DRAFT ? IepPeriodText.WEEK_DRAFT : IepPeriodText.WEEK_MISSING}`;
+export const owedLabel = (week: IepCoverage["weeks"][number], full = false) =>
+  `${full ? weekLabel(week.week_starting) : weekShortLabel(week.week_starting)}: ${week.status === IepCoverageStatus.DRAFT ? IepPeriodText.WEEK_DRAFT : IepPeriodText.WEEK_MISSING}`;
 
 // A report is built once every week the period asks for is submitted, by someone who writes. Building it again needs a
 // change in the evidence, and no review under way.

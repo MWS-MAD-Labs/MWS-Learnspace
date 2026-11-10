@@ -83,13 +83,65 @@ describe("/iep/students/[id]/evidence", () => {
   it("opens on this week, with the goal and nothing to fill until it is chosen", async () => {
     await open();
 
-    expect(screen.getByRole("button", { name: new RegExp(`${IepEvidenceText.WEEK_LABEL}.*Week 1, November 2026 \\(2 Nov to 8 Nov\\)`) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: new RegExp(`${IepEvidenceText.WEEK_LABEL}.*Week 1, Nov`) })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
-    expect(screen.getByText(/Three greetings a day/)).toBeInTheDocument();
     expect(screen.getByText(IepEvidenceText.NO_ENTRY_YET)).toBeInTheDocument();
+    expect(screen.queryByText(/Three greetings a day/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SHOW_DETAILS }));
+    expect(screen.getByText(/Three greetings a day/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeInTheDocument();
     expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
     expect(screen.getByText("Not Started")).toBeInTheDocument();
+  });
+
+  describe("the card of a goal", () => {
+    it("is closed at first, opens and closes with the arrow, and keeps the card of each goal apart", async () => {
+      await open(evidenceWeek({ goals: [evidenceGoal(), evidenceGoal({ id: SECOND_GOAL_ID, goal_text: "Shares a toy" })] }));
+      const [first, second] = screen.getAllByRole("button", { name: IepEvidenceText.SHOW_DETAILS });
+
+      expect(first).toHaveAttribute("aria-expanded", "false");
+      await userEvent.click(first!);
+      expect(screen.getByRole("button", { name: IepEvidenceText.HIDE_DETAILS })).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getAllByRole("button", { name: IepEvidenceText.SHOW_DETAILS })).toEqual([second]);
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.HIDE_DETAILS }));
+      expect(screen.getAllByRole("button", { name: IepEvidenceText.SHOW_DETAILS })).toHaveLength(2);
+    });
+
+    it("opens the form only with Add Evidence, and Remove Evidence closes it again", async () => {
+      await open();
+
+      expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
+      await chooseGoal();
+      expect(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.REMOVE_ENTRY }));
+      expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
+      expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeInTheDocument();
+    });
+
+    it("keeps what was typed when the card is closed and opened again", async () => {
+      await open();
+      await chooseGoal();
+      await fireEvent.input(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL), { target: { value: "Greeted two" } });
+
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.HIDE_DETAILS }));
+      expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SHOW_DETAILS }));
+
+      expect(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toHaveValue("Greeted two");
+    });
+
+    it("goes back to reading once the week is saved, and shows the score in the header", async () => {
+      const saved = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry({ score: 3 })] });
+      await open(evidenceWeek(), WRITER, { [WRITE]: [ok(saved)] });
+      await fillGoal();
+
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SAVE }));
+
+      await vi.waitFor(() => expect(screen.getByRole("button", { name: IepEvidenceText.EDIT_ENTRY })).toBeInTheDocument());
+      expect(screen.getByText(`${IepEvidenceText.SCORE} 3`)).toBeInTheDocument();
+      expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
+    });
   });
 
   describe("writing a week", () => {
@@ -214,6 +266,8 @@ describe("/iep/students/[id]/evidence", () => {
       await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry({ response_outcome: "Greeted two classmates" })] }));
 
       expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
+      expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.EDIT_ENTRY }));
       expect(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toHaveValue("Greeted two classmates");
     });
   });
@@ -225,6 +279,7 @@ describe("/iep/students/[id]/evidence", () => {
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
       expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeEnabled();
 
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.EDIT_ENTRY }));
       await fireEvent.input(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL), { target: { value: "Greeted three classmates" } });
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeEnabled();
 
@@ -343,6 +398,7 @@ describe("/iep/students/[id]/evidence", () => {
       );
 
       expect(screen.getAllByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toHaveLength(1);
+      await userEvent.click(screen.getAllByRole("button", { name: IepEvidenceText.SHOW_DETAILS })[1]!);
       expect(screen.getByText("budi@millennia21.id", { exact: false })).toBeInTheDocument();
     });
   });
@@ -354,6 +410,8 @@ describe("/iep/students/[id]/evidence", () => {
     it("shows what was written, read only, with the score and the achievement", async () => {
       await open(submitted());
 
+      expect(screen.queryByText("Greeted two classmates with a prompt")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SHOW_DETAILS }));
       expect(screen.getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
       expect(screen.getByText(IepEvidenceText.ACHIEVED)).toBeInTheDocument();
       expect(screen.queryByRole("checkbox")).toBeNull();
@@ -407,7 +465,7 @@ describe("/iep/students/[id]/evidence", () => {
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
 
-      expect(screen.getByRole("option", { name: "Week 4, October 2026 (26 Oct to 1 Nov), No school" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Week 4, Oct, No school" })).toBeInTheDocument();
       expect(screen.getAllByRole("option").filter((option) => option.textContent?.includes("No school"))).toHaveLength(1);
     });
 
@@ -415,7 +473,7 @@ describe("/iep/students/[id]/evidence", () => {
       const fetch = await open(evidenceWeek(), WRITER, { [LAST]: [ok(evidenceWeek({ week_starting: LAST_WEEK, state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] }))] });
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
-      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, October 2026`) }));
+      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, Oct`) }));
 
       await vi.waitFor(() => expect(fetch.mock.calls.some(([input]) => String(input).endsWith(LAST))).toBe(true));
       expect(await screen.findByText("Draft")).toBeInTheDocument();
@@ -428,7 +486,7 @@ describe("/iep/students/[id]/evidence", () => {
       await type(IepEvidenceFormText.RESPONSE_LABEL, "Half written");
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
-      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, October 2026`) }));
+      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, Oct`) }));
 
       expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepEvidenceText.DISCARD_TITLE }));
       expect(fetch.mock.calls.some(([input]) => String(input).endsWith(iepEvidenceWeekPath(IEP_STUDENT_ID, LAST_WEEK)))).toBe(false);
@@ -440,7 +498,7 @@ describe("/iep/students/[id]/evidence", () => {
       await open(evidenceWeek(), WRITER, { [LAST]: [ok(evidenceWeek({ week_starting: LAST_WEEK }))] });
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
-      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, October 2026`) }));
+      await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, Oct`) }));
 
       expect(ask).not.toHaveBeenCalled();
     });

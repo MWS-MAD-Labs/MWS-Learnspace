@@ -33,6 +33,9 @@ export class IepEvidenceWeekState {
   weeksWithEvidence = $state<string[]>([]);
   noSchoolWeeks = $state<string[]>([]);
   forms = $state<EntryForms>({});
+  // The goals whose card is open, and those whose form is open for writing.
+  expanded = $state<string[]>([]);
+  editing = $state<string[]>([]);
   // The forms as they were loaded, to tell whether there is something unsaved.
   readonly #baseline = new Baseline(() => this.forms);
   touched = $state(false);
@@ -78,6 +81,7 @@ export class IepEvidenceWeekState {
       this.weeksWithEvidence = weeks.data.items.map((item) => item.week_starting);
       this.noSchoolWeeks = weeks.data.no_school_weeks;
     }
+    if (week !== this.week) this.expanded = [];
     this.week = week;
     this.#show(result.data);
     this.status = LoadStatus.OK;
@@ -86,6 +90,7 @@ export class IepEvidenceWeekState {
   #show(evidence: Evidence) {
     this.evidence = evidence;
     this.forms = entryFormsOf(evidence);
+    this.editing = [];
     this.#baseline.reset();
     this.touched = false;
     this.refusal = null;
@@ -99,6 +104,20 @@ export class IepEvidenceWeekState {
   }
 
   // ---- The forms
+
+  isExpanded = (goalId: string) => this.expanded.includes(goalId);
+  isEditing = (goalId: string) => this.editing.includes(goalId);
+
+  toggle(goalId: string) {
+    this.expanded = this.isExpanded(goalId) ? this.expanded.filter((id) => id !== goalId) : [...this.expanded, goalId];
+  }
+
+  // Opens the form of a goal: a new entry when there is none yet, the saved one otherwise.
+  edit(goalId: string) {
+    this.addEntry(goalId);
+    if (!this.isEditing(goalId)) this.editing = [...this.editing, goalId];
+    if (!this.isExpanded(goalId)) this.expanded = [...this.expanded, goalId];
+  }
 
   addEntry(goalId: string) {
     const form = this.forms[goalId];
@@ -114,6 +133,7 @@ export class IepEvidenceWeekState {
     const written = JSON.stringify({ ...form, included: false }) !== JSON.stringify(blank);
     if (written && !(await confirm.ask({ title: IepEvidenceText.DISCARD_ENTRY_TITLE, message: IepEvidenceText.DISCARD_ENTRY_MESSAGE, confirmLabel: IepEvidenceText.DISCARD_ENTRY_CONFIRM }))) return;
     this.forms = { ...this.forms, [goalId]: blank };
+    this.editing = this.editing.filter((id) => id !== goalId);
   }
 
   setField(goalId: string, field: EntryField, value: string) {

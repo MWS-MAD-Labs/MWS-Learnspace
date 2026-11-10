@@ -2,7 +2,7 @@
   import { Badge, EmptyState, Pagination, Table } from "#lib/components/ui/index.ts";
   import { iepReportRoute } from "#lib/constants/routes.ts";
   import type { PageSize, TableColumn } from "#lib/constants/ui.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, ReportColumn, reportPeriodLabel, reportCell } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, ReportColumn, reportPeriodLabel, reportPeriodShort, reportCell } from "#lib/utils/iep-report.ts";
   import type { PageSlice } from "#lib/utils/table.ts";
   import type { IepReportItem } from "#lib/validation/iep-report.ts";
 
@@ -29,7 +29,7 @@
       {#if column.key === ReportColumn.STUDENT}
         {item.student.full_name}
       {:else if column.key === ReportColumn.PERIOD}
-        <a class="link" href={iepReportRoute(item.student.id, item.id)}>{reportPeriodLabel(item.report_type, item.period_start, item.period_end)}</a>
+        <a class="link" href={iepReportRoute(item.student.id, item.id)}><span title={reportPeriodLabel(item.report_type, item.period_start, item.period_end)}>{reportPeriodShort(item.report_type, item.period_start, item.period_end)}</span></a>
       {:else if column.key === ReportColumn.STATUS}
         <Badge label={REPORT_STATUS_LABEL[item.status]} tone={REPORT_STATUS_TONE[item.status]} />
       {:else}

@@ -16,6 +16,7 @@ import {
   weekName,
   weekOfMonth,
   weekOptions,
+  weekShortLabel,
 } from "#lib/utils/iep-evidence.ts";
 import { ENTRY_ID, LAST_WEEK, THIS_WEEK, SECOND_GOAL_ID, evidenceEntry, evidenceGoal, evidenceWeek } from "./iep-evidence-fixtures.ts";
 import { GOAL_ID } from "./iep-fixtures.ts";
@@ -36,6 +37,8 @@ describe("weeks", () => {
     expect(weekLabel("2026-08-31")).toBe("Week 5, August 2026 (31 Aug to 6 Sept)");
     expect(weekLabel("2026-09-07")).toBe("Week 1, September 2026 (7 Sept to 13 Sept)");
     expect(weekName("2026-10-26")).toBe("Week 4, October 2026");
+    expect(weekShortLabel("2026-10-26")).toBe("Week 4, Oct");
+    expect(weekShortLabel("2026-09-07")).toBe("Week 1, Sept");
     expect(weekOfMonth("2026-10-05")).toBe(1);
     expect(weekOfMonth("2026-10-12")).toBe(2);
   });
@@ -43,13 +46,13 @@ describe("weeks", () => {
   it("offers the current week first without an extra hint", () => {
     const options = weekOptions("2026-11-05", 3, []);
     expect(options.map((option) => option.value)).toEqual([THIS_WEEK, LAST_WEEK, "2026-10-19"]);
-    expect(options[0]!.label).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
+    expect(options[0]!.label).toBe("Week 1, Nov");
     expect(options.every((option) => !option.label.toLowerCase().includes("this week"))).toBe(true);
   });
 
   it("says in the label of a week that has no school", () => {
     const options = weekOptions("2026-11-05", 2, [], [LAST_WEEK]);
-    expect(options.map((option) => option.label)).toEqual(["Week 1, November 2026 (2 Nov to 8 Nov)", "Week 4, October 2026 (26 Oct to 1 Nov), No school"]);
+    expect(options.map((option) => option.label)).toEqual(["Week 1, Nov", "Week 4, Oct, No school"]);
   });
 
   it("adds an older week that already holds evidence, once", () => {

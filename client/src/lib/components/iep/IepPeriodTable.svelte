@@ -41,13 +41,13 @@
         {#if owed.length === 0}
           {IepPeriodText.NONE}
         {:else if owed.length === 1}
-          {owedLabel(owed[0]!)}
+          <span title={owedLabel(owed[0]!, true)}>{owedLabel(owed[0]!)}</span>
         {:else}
           <ListPopover
             id="iep-owed-{row.start}"
             label="{owed.length} {IepPeriodText.MISSING_MANY}"
             dialogLabel="{IepPeriodText.MISSING_LIST}: {row.label}"
-            groups={[{ items: owed.map((week) => ({ label: owedLabel(week) })) }]}
+            groups={[{ items: owed.map((week) => ({ label: owedLabel(week, true) })) }]}
           />
         {/if}
       {:else if column.key === "notCounted"}
@@ -55,13 +55,13 @@
         {#if skipped.length === 0}
           {IepPeriodText.NONE}
         {:else if skipped.length === 1}
-          {notCountedLabel(skipped[0]!)}
+          <span title={notCountedLabel(skipped[0]!, true)}>{notCountedLabel(skipped[0]!)}</span>
         {:else}
           <ListPopover
             id="iep-not-counted-{row.start}"
             label="{skipped.length} {IepPeriodText.NOT_COUNTED_MANY}"
             dialogLabel="{IepPeriodText.NOT_COUNTED_LIST}: {row.label}"
-            groups={[{ items: skipped.map((week) => ({ label: notCountedLabel(week) })) }]}
+            groups={[{ items: skipped.map((week) => ({ label: notCountedLabel(week, true) })) }]}
           />
         {/if}
       {:else if column.key === "report"}

@@ -73,8 +73,8 @@ describe("/iep/students/[id]/reports", () => {
 
     await screen.findByRole("table", { name: IepReportText.CAPTION });
 
-    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Weekly", "Week 2, September 2026 (14 Sept to 20 Sept)", "Generated", "Not shared", "2", "Out of date"]);
-    expect(screen.getByRole("link", { name: "Week 2, September 2026 (14 Sept to 20 Sept)" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
+    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Weekly", "Week 2, Sept", "Generated", "Not shared", "2", "Out of date"]);
+    expect(screen.getByRole("link", { name: "Week 2, Sept" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
   });
 
   it("shows when a report was shared with guardians, or that it was not", async () => {

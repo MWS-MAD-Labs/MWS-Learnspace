@@ -2,7 +2,7 @@
   import { Badge } from "#lib/components/ui/index.ts";
   import { IepOverviewText, IepStepText } from "#lib/constants/copy.ts";
   import { iepReportRoute } from "#lib/constants/routes.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, latestByColumn, reportPeriodLabel, reportsListHref } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, latestByColumn, reportPeriodLabel, reportPeriodShort, reportsListHref } from "#lib/utils/iep-report.ts";
   import type { IepReportItem } from "#lib/validation/iep-report.ts";
 
   type Props = { studentId: string; reports: IepReportItem[]; noEvidenceYet: boolean };
@@ -17,7 +17,7 @@
     <article class="column" aria-labelledby="iep-col-{column.type}">
       <h3 id="iep-col-{column.type}">{column.title}</h3>
       {#if column.report}
-        <a class="period" href={iepReportRoute(studentId, column.report.id)}>{reportPeriodLabel(column.report.report_type, column.report.period_start, column.report.period_end)}</a>
+        <a class="period" href={iepReportRoute(studentId, column.report.id)}><span title={reportPeriodLabel(column.report.report_type, column.report.period_start, column.report.period_end)}>{reportPeriodShort(column.report.report_type, column.report.period_start, column.report.period_end)}</span></a>
         <p class="tags">
           <Badge label={REPORT_STATUS_LABEL[column.report.status]} tone={REPORT_STATUS_TONE[column.report.status]} />
           {#if column.report.published_at}<span class="muted">{IepOverviewText.SHARED}</span>{/if}

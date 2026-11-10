@@ -1091,6 +1091,9 @@ export enum IepEvidenceStateLabel {
 }
 
 export enum IepEvidenceText {
+  EDIT_ENTRY = "Edit Evidence",
+  SHOW_DETAILS = "Show Details",
+  HIDE_DETAILS = "Hide Details",
   NO_SCHOOL_OPTION = "No school",
   TITLE = "Weekly Evidence",
   OPEN = "Weekly Evidence",
@@ -1329,7 +1332,7 @@ export enum IepPeriodText {
   MISSING_MANY = "weeks",
   MISSING_LIST = "Weeks still needed",
   WEEK_MISSING = "Not written",
-  WEEK_DRAFT = "Draft, not submitted",
+  WEEK_DRAFT = "Draft",
   CAPTION_MONTHLY = "Monthly reports",
   CAPTION_SEMESTER = "Semester reports",
   TYPES_LEGEND = "Semester report type",
@@ -1346,9 +1349,9 @@ export enum IepPeriodText {
 // Why a week of a period is not asked for.
 export enum IepCoverageReasonText {
   HOLIDAY = "School holiday",
-  EXCUSED = "Away all week (sick or excused)",
+  EXCUSED = "Away all week",
   NO_GOAL = "No goal in effect",
-  NOT_READY = "Before the plan was ready",
+  NOT_READY = "Before plan ready",
   UPCOMING = "Not started",
 }
 
