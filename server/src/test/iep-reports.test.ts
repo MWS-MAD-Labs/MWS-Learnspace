@@ -193,7 +193,7 @@ describe("IEP reports", () => {
 
       expect(res.status).toBe(200);
       const report = res.body.data!;
-      expect(report).toMatchObject({ report_type: IepReportType.WEEKLY, period_start: WEEK_A, period_end: addDays(WEEK_A, 6), status: IepReportStatus.GENERATED, version: 1, is_stale: false, can_generate: true, can_submit: true, can_review: false });
+      expect(report).toMatchObject({ report_type: IepReportType.WEEKLY, period_start: WEEK_A, period_end: addDays(WEEK_A, 6), status: IepReportStatus.GENERATED, version: 1, is_stale: false, can_generate: false, can_submit: true, can_review: false });
       expect(report.current).toMatchObject({ version_number: 1, generated_by: teacher.email });
       expect(report.current.snapshot).toMatchObject({ student: { full_name: "Ana" }, report_type: IepReportType.WEEKLY, period_start: WEEK_A });
       expect(report.current.snapshot.goals).toMatchObject([{ goal_id: goalId, goal_text: "Greets a classmate", latest_score: 3, evidence_count: 1, status: "ACTIVE" }]);
@@ -360,7 +360,7 @@ describe("IEP reports", () => {
       const list = await listReports(cookie);
       const send = await submit(cookie, report);
 
-      expect(detail.body.data).toMatchObject({ is_stale: true, can_submit: false });
+      expect(detail.body.data).toMatchObject({ is_stale: true, can_submit: false, can_generate: true });
       expect(list.body.data!.items[0]!.is_stale).toBe(true);
       expect(send.status).toBe(409);
       expect(send.body.errors).toBe(IepErrorMessage.REPORT_STALE);

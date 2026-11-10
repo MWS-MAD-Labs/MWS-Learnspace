@@ -112,6 +112,9 @@ export enum IepErrorMessage {
   REPORT_NOT_DELETABLE = "Only a report that was never sent for review or published can be deleted",
 }
 
+// The recent weeks the pickers of weeks offer, this week first. The client offers the same number.
+export const IEP_PICKER_WEEKS = 12;
+
 // What a week of a report period came to: written, or why it is not asked for, or missing.
 export enum IepCoverageStatus {
   SUBMITTED = "SUBMITTED",

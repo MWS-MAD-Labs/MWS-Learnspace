@@ -144,7 +144,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
       actor: review.actor.email,
       created_at: review.created_at.toISOString(),
     })),
-    can_generate: canWrite && editable,
+    can_generate: canWrite && editable && stale,
     can_submit: canWrite && !stale && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
     can_review:
       (report.status === IepReportStatus.COORDINATOR_REVIEW && has(principal, Permission.IEP_MANAGE)) ||

@@ -724,6 +724,13 @@ describe("IEP design", () => {
       expect(res.body.data!.version).toBeGreaterThan(two.version);
     });
 
+    it("offers deletion to a manager for a goal with no evidence, and to nobody else", async () => {
+      await withGoal();
+
+      expect((await design("ana", await signIn(coordinator, MANAGER))).body.data!.goals[0]!.can_delete).toBe(true);
+      expect((await design("ana", await signIn(teacherOne, WRITER))).body.data!.goals[0]!.can_delete).toBe(false);
+    });
+
     it("refuses a goal that has weekly evidence", async () => {
       const created = await withGoal();
       const goalId = created.goals[0]!.id;
@@ -750,6 +757,8 @@ describe("IEP design", () => {
 
         expect(res).toEqual({ status: 409, body: { errors: IepErrorMessage.GOAL_HAS_EVIDENCE } });
         expect(await prismaClient.iepGoal.count({ where: { id: goalId } })).toBe(1);
+        // The design says so beforehand, so the button is not offered.
+        expect((await design("ana", await signIn(coordinator, MANAGER))).body.data!.goals[0]!.can_delete).toBe(false);
       } finally {
         // The evidence points at the goal, so it goes before the test data does.
         await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: ids.ana! } });
@@ -763,6 +772,7 @@ describe("IEP design", () => {
       expect(ready.status).toBe(200);
 
       expect(await remove(created.goals[0]!.id, manager)).toEqual({ status: 409, body: { errors: IepErrorMessage.GOAL_LAST_ACTIVE } });
+      expect((await design("ana", manager)).body.data!.goals[0]!.can_delete).toBe(false);
 
       await readiness("ana", manager, { expected_version: ready.body.data!.version, readiness: "DRAFT" });
       expect((await remove(created.goals[0]!.id, manager)).status).toBe(200);

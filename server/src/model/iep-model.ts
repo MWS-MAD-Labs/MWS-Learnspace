@@ -22,6 +22,8 @@ export type IepGoalResponse = {
   status: "ACTIVE" | "ACHIEVED";
   lifecycle_version: number;
   achieved_at: string | null;
+  // False when the goal holds evidence or is the last active goal with someone responsible in a ready plan.
+  can_delete: boolean;
   current: IepGoalVersionResponse;
   // Older versions, newest first.
   history: IepGoalVersionResponse[];
@@ -97,11 +99,12 @@ export const toVersionResponse = (row: VersionRow): IepGoalVersionResponse => ({
   created_by: row.created_by.email,
 });
 
-export const toGoalResponse = (goal: PlanRow["goals"][number]): IepGoalResponse => ({
+export const toGoalResponse = (goal: PlanRow["goals"][number], canDelete = false): IepGoalResponse => ({
   id: goal.id,
   status: goal.status,
   lifecycle_version: goal.lifecycle_version,
   achieved_at: goal.achieved_at?.toISOString() ?? null,
+  can_delete: canDelete,
   current: toVersionResponse(goal.versions[0]!),
   history: goal.versions.slice(1).map(toVersionResponse),
 });

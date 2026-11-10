@@ -54,6 +54,13 @@ export class IepCoverageService {
     await IepCoverageService.assertReady(report.student_id, report.report_type, { start: formatIsoDate(report.period_start), end: formatIsoDate(report.period_end) });
   }
 
+  // The weeks (Mondays) among a run of weeks that have no school day at all.
+  static async noSchoolWeeks(mondays: string[]): Promise<string[]> {
+    if (mondays.length === 0) return [];
+    const holidays = await IepCoverageService.holidays(mondays[0]!, addDays(mondays[mondays.length - 1]!, WEEK_SPAN_DAYS));
+    return mondays.filter((monday) => schoolDaysBetween(monday, addDays(monday, SCHOOL_WEEK_LAST_DAY), holidays).length === 0);
+  }
+
   // The names of the holidays that leave a week without school days; empty when school is held.
   static async holidayNamesOfWeek(week: string): Promise<string[]> {
     const holidays = await IepCoverageService.holidays(week, addDays(week, WEEK_SPAN_DAYS));

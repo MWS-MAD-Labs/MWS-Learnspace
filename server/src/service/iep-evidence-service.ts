@@ -1,6 +1,6 @@
 import { AuthErrorMessage } from "../constants/auth";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { IepErrorMessage } from "../constants/iep";
+import { IEP_PICKER_WEEKS, IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -203,7 +203,10 @@ export class IepEvidenceService {
       }),
       prismaClient.iepWeeklyEvidence.count({ where }),
     ]);
-    return { items: rows.map(toWeekItem), paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) } };
+    const thisMonday = mondayOf(todayIn(SCHOOL_TIME_ZONE));
+    const recent = Array.from({ length: IEP_PICKER_WEEKS }, (_, index) => addDays(thisMonday, -7 * index)).reverse();
+    const noSchool = await IepCoverageService.noSchoolWeeks(recent);
+    return { items: rows.map(toWeekItem), paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) }, no_school_weeks: noSchool };
   }
 
   static async get(studentId: string, query: IepEvidenceWeekQuery, principal: AuthPrincipal): Promise<IepEvidenceResponse> {

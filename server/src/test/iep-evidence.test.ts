@@ -14,12 +14,12 @@ import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
-import { addDays, mondayOf, todayIn } from "../utils/date";
+import { addDays, mondayOf, parseIsoDate, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
-import { createPersonTracker, type TestPerson } from "./test-utils";
+import { createPersonTracker, TEST_RUN_ID, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
 const teacherOne = people.create("ev-teacher-1");
@@ -585,6 +585,19 @@ describe("IEP weekly evidence", () => {
   });
 
   describe("the weeks of a student", () => {
+    it("names the recent weeks that have no school, so a picker can say so", async () => {
+      const cookie = await signIn(teacherOne, READER);
+      const holiday = await prismaClient.schoolHoliday.create({
+        data: { name: `${TEST_RUN_ID}-picker`, start_date: parseIsoDate(EARLIER_MONDAY), end_date: parseIsoDate(addDays(EARLIER_MONDAY, 4)), created_by_id: (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: teacherOne.sub } })).id },
+      });
+      try {
+        const res = await weeks("ana", cookie);
+        expect(res.body.data!.no_school_weeks).toEqual([EARLIER_MONDAY]);
+      } finally {
+        await prismaClient.schoolHoliday.delete({ where: { id: holiday.id } });
+      }
+    });
+
     it("lists the weeks newest first, with their state and how many goals were written", async () => {
       const [goalId] = await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, WRITER);

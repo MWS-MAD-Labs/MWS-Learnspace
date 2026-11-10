@@ -66,6 +66,8 @@ export type IepEvidenceWeekItem = {
 export type IepEvidenceWeeksResponse = {
   items: IepEvidenceWeekItem[];
   paging: { page: number; size: number; total: number; total_pages: number };
+  // Which of the recent weeks have no school, so a picker can say so before one is opened.
+  no_school_weeks: string[];
 };
 
 export const evidenceInclude = {

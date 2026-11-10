@@ -14,6 +14,8 @@ import {
   goalVersionInclude,
   outstandingOf,
   planInclude,
+  type IepGoalResponse,
+  type PlanRow,
   planStatusOf,
   toGoalResponse,
   toPerson,
@@ -447,6 +449,7 @@ export class IepService {
         include: planInclude,
       }),
     ]);
+    const canManage = has(principal, Permission.IEP_MANAGE) && student.supports.length > 0 && (await IepAccessService.inReach(studentId, principal));
     return {
       student: {
         id: student.id,
@@ -459,13 +462,23 @@ export class IepService {
       },
       plan_status: planStatusOf(plan),
       version: plan?.version ?? 0,
-      goals: plan?.goals.map(toGoalResponse) ?? [],
+      goals: plan ? await IepService.goalsOf(db, plan, canManage) : [],
       supports: student.supports.map(toPerson),
       can_write: await IepAccessService.canWrite(studentId, principal),
-      can_manage:
-        has(principal, Permission.IEP_MANAGE) &&
-        student.supports.length > 0 &&
-        (await IepAccessService.inReach(studentId, principal)),
+      can_manage: canManage,
     };
+  }
+
+  // The goals with whether each can be deleted: a manager, no evidence written against it, and, in a ready plan, another
+  // active goal that someone is responsible for. The same rules deleteGoal applies.
+  private static async goalsOf(db: typeof prismaClient, plan: PlanRow, canManage: boolean): Promise<IepGoalResponse[]> {
+    const withEvidence = canManage
+      ? new Set((await db.iepEvidenceEntry.groupBy({ by: ["goal_id"], where: { goal_id: { in: plan.goals.map((goal) => goal.id) } } })).map((row) => row.goal_id))
+      : new Set<string>();
+    const owned = (goal: (typeof plan.goals)[number]) => goal.status === IepGoalStatus.ACTIVE && (goal.versions[0]?.owners.length ?? 0) > 0;
+    return plan.goals.map((goal) => {
+      const lastOwned = plan.readiness === IepReadiness.READY && !plan.goals.some((other) => other.id !== goal.id && owned(other));
+      return toGoalResponse(goal, canManage && !withEvidence.has(goal.id) && !lastOwned);
+    });
   }
 }
