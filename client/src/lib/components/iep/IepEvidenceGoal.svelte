@@ -1,6 +1,6 @@
 <script lang="ts">
   import { X } from "@lucide/svelte";
-  import { Button, IconButton, RadioGroup, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { Button, IconButton, RadioGroup, Select, Textarea } from "#lib/components/ui/index.ts";
   import { IepEvidenceFormText, IepEvidenceText, IepText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
@@ -76,11 +76,9 @@
       <Textarea id="evidence-strengths-{goalId}" rows={5} label={IepEvidenceFormText.STRENGTHS_LABEL} maxlength={FIELD_LIMIT.strengths} value={form.strengths} error={errors.strengths} oninput={(value) => state.setField(goalId, "strengths", value)} />
       <Textarea id="evidence-needs-{goalId}" rows={5} label={IepEvidenceFormText.SUPPORT_NEEDS_LABEL} maxlength={FIELD_LIMIT.support_needs} value={form.support_needs} error={errors.support_needs} oninput={(value) => state.setField(goalId, "support_needs", value)} />
       <Textarea id="evidence-home-{goalId}" rows={5} label={IepEvidenceFormText.HOME_SCHOOL_LABEL} maxlength={FIELD_LIMIT.home_school_connection} value={form.home_school_connection} error={errors.home_school_connection} oninput={(value) => state.setField(goalId, "home_school_connection", value)} />
-      <Textarea id="evidence-activity-{goalId}" label={IepEvidenceFormText.ACTIVITY_LABEL} rows={3} maxlength={FIELD_LIMIT.activity} value={form.activity} oninput={(value) => state.setField(goalId, "activity", value)} />
-      <div class="context">
-        <TextInput id="evidence-setting-{goalId}" label={IepEvidenceFormText.SETTING_LABEL} maxlength={FIELD_LIMIT.setting} showCount value={form.setting} oninput={(value) => state.setField(goalId, "setting", value)} />
-        <TextInput id="evidence-frequency-{goalId}" label={IepEvidenceFormText.FREQUENCY_LABEL} maxlength={FIELD_LIMIT.frequency} showCount value={form.frequency} oninput={(value) => state.setField(goalId, "frequency", value)} />
-      </div>
+      <Textarea id="evidence-activity-{goalId}" label={IepEvidenceFormText.ACTIVITY_LABEL} rows={4} maxlength={FIELD_LIMIT.activity} value={form.activity} oninput={(value) => state.setField(goalId, "activity", value)} />
+      <Textarea id="evidence-setting-{goalId}" label={IepEvidenceFormText.SETTING_LABEL} rows={3} maxlength={FIELD_LIMIT.setting} value={form.setting} oninput={(value) => state.setField(goalId, "setting", value)} />
+      <Textarea id="evidence-frequency-{goalId}" label={IepEvidenceFormText.FREQUENCY_LABEL} rows={3} maxlength={FIELD_LIMIT.frequency} value={form.frequency} oninput={(value) => state.setField(goalId, "frequency", value)} />
     </div>
   {:else if form}
     <div class="empty">
@@ -183,16 +181,6 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--space-4);
-  }
-
-  .context {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 
   .read {
