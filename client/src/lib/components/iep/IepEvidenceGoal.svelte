@@ -71,13 +71,13 @@
         />
         <p class="hint">{IepEvidenceFormText.STATUS_HINT}</p>
       </div>
-      <Textarea id="evidence-strategy-{goalId}" label={IepEvidenceFormText.STRATEGY_LABEL} maxlength={FIELD_LIMIT.strategy_support} value={form.strategy_support} error={errors.strategy_support} oninput={(value) => state.setField(goalId, "strategy_support", value)} />
-      <Textarea id="evidence-response-{goalId}" label={IepEvidenceFormText.RESPONSE_LABEL} maxlength={FIELD_LIMIT.response_outcome} value={form.response_outcome} error={errors.response_outcome} oninput={(value) => state.setField(goalId, "response_outcome", value)} />
-      <Textarea id="evidence-strengths-{goalId}" label={IepEvidenceFormText.STRENGTHS_LABEL} maxlength={FIELD_LIMIT.strengths} value={form.strengths} error={errors.strengths} oninput={(value) => state.setField(goalId, "strengths", value)} />
-      <Textarea id="evidence-needs-{goalId}" label={IepEvidenceFormText.SUPPORT_NEEDS_LABEL} maxlength={FIELD_LIMIT.support_needs} value={form.support_needs} error={errors.support_needs} oninput={(value) => state.setField(goalId, "support_needs", value)} />
-      <Textarea id="evidence-home-{goalId}" label={IepEvidenceFormText.HOME_SCHOOL_LABEL} maxlength={FIELD_LIMIT.home_school_connection} value={form.home_school_connection} error={errors.home_school_connection} oninput={(value) => state.setField(goalId, "home_school_connection", value)} />
+      <Textarea id="evidence-strategy-{goalId}" rows={5} label={IepEvidenceFormText.STRATEGY_LABEL} maxlength={FIELD_LIMIT.strategy_support} value={form.strategy_support} error={errors.strategy_support} oninput={(value) => state.setField(goalId, "strategy_support", value)} />
+      <Textarea id="evidence-response-{goalId}" rows={5} label={IepEvidenceFormText.RESPONSE_LABEL} maxlength={FIELD_LIMIT.response_outcome} value={form.response_outcome} error={errors.response_outcome} oninput={(value) => state.setField(goalId, "response_outcome", value)} />
+      <Textarea id="evidence-strengths-{goalId}" rows={5} label={IepEvidenceFormText.STRENGTHS_LABEL} maxlength={FIELD_LIMIT.strengths} value={form.strengths} error={errors.strengths} oninput={(value) => state.setField(goalId, "strengths", value)} />
+      <Textarea id="evidence-needs-{goalId}" rows={5} label={IepEvidenceFormText.SUPPORT_NEEDS_LABEL} maxlength={FIELD_LIMIT.support_needs} value={form.support_needs} error={errors.support_needs} oninput={(value) => state.setField(goalId, "support_needs", value)} />
+      <Textarea id="evidence-home-{goalId}" rows={5} label={IepEvidenceFormText.HOME_SCHOOL_LABEL} maxlength={FIELD_LIMIT.home_school_connection} value={form.home_school_connection} error={errors.home_school_connection} oninput={(value) => state.setField(goalId, "home_school_connection", value)} />
+      <Textarea id="evidence-activity-{goalId}" label={IepEvidenceFormText.ACTIVITY_LABEL} rows={3} maxlength={FIELD_LIMIT.activity} value={form.activity} oninput={(value) => state.setField(goalId, "activity", value)} />
       <div class="context">
-        <TextInput id="evidence-activity-{goalId}" label={IepEvidenceFormText.ACTIVITY_LABEL} maxlength={FIELD_LIMIT.activity} showCount value={form.activity} oninput={(value) => state.setField(goalId, "activity", value)} />
         <TextInput id="evidence-setting-{goalId}" label={IepEvidenceFormText.SETTING_LABEL} maxlength={FIELD_LIMIT.setting} showCount value={form.setting} oninput={(value) => state.setField(goalId, "setting", value)} />
         <TextInput id="evidence-frequency-{goalId}" label={IepEvidenceFormText.FREQUENCY_LABEL} maxlength={FIELD_LIMIT.frequency} showCount value={form.frequency} oninput={(value) => state.setField(goalId, "frequency", value)} />
       </div>
@@ -187,7 +187,7 @@
 
   .context {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
 
     @include mobile {

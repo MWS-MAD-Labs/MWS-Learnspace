@@ -21,12 +21,12 @@
         state.saveGoal();
       }}
     >
-      <Textarea id="iep-goal-text" label={IepFormText.GOAL_LABEL} maxlength={state.maxText} rows={3} value={form.goal_text} error={errors.goal_text} oninput={(value) => state.setField("goal_text", value)} />
+      <Textarea id="iep-goal-text" label={IepFormText.GOAL_LABEL} maxlength={state.maxText} rows={4} value={form.goal_text} error={errors.goal_text} oninput={(value) => state.setField("goal_text", value)} />
       <Textarea
         id="iep-goal-strategy"
         label={IepFormText.STRATEGY_LABEL}
         maxlength={state.maxText}
-        rows={3}
+        rows={4}
         value={form.strategy_support}
         error={errors.strategy_support}
         oninput={(value) => state.setField("strategy_support", value)}
@@ -35,7 +35,7 @@
         id="iep-goal-criteria"
         label={IepFormText.CRITERIA_LABEL}
         maxlength={state.maxText}
-        rows={3}
+        rows={4}
         value={form.success_criteria}
         error={errors.success_criteria}
         oninput={(value) => state.setField("success_criteria", value)}
