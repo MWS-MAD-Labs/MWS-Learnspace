@@ -10,7 +10,7 @@ import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
-import { escapeHtml, noticeMail } from "../service/guardian-mail";
+import { codeMail, escapeHtml, noticeMail } from "../service/guardian-mail";
 import type { GuardianPortalResponse } from "../service/guardian-portal-service";
 import { GuardianSyncService } from "../service/guardian-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -254,6 +254,15 @@ describe("when families can open the portal", () => {
       expect(mail.html).toContain(code);
       expect(mail.html).toContain("Your sign-in code");
       expect(mail.html).toContain(`${LIMITS.GUARDIAN_CODE_TTL_SECONDS / 60} minutes`);
+    });
+
+    it("has no band of colour at the top of the code mail, and a coloured button only in the notice", () => {
+      const code = codeMail({ to: "a@b.c", subject: "s", code: "123456", minutes: 10 });
+      const notice = noticeMail({ to: "a@b.c", subject: "s", studentName: "Ana", signInUrl: "https://app.test/guardian/sign-in" });
+
+      expect(code.html!).not.toContain("background:#7e1518");
+      expect(notice.html!.match(/background:#7e1518/g)).toHaveLength(1);
+      expect(notice.html!).toContain("Sign In</a>");
     });
 
     it("puts nothing from outside into a mail unescaped", () => {
