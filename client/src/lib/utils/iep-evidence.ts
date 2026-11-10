@@ -1,4 +1,4 @@
-import { IepEvidenceFormText, IepEvidenceStateLabel } from "#lib/constants/copy.ts";
+import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
@@ -44,14 +44,14 @@ export const weekLabel = (week: string) => `${weekName(week)} (${shortDateLabel(
 export const currentWeekItem = <T extends { week_starting: string }>(weeks: readonly T[], today: string): T | null => weeks.find((week) => week.week_starting === mondayOf(today)) ?? null;
 
 // The recent weeks, this week first, and any older week that already holds evidence.
-export function weekOptions(today: string, recent: number, withEvidence: readonly string[]): SelectOption[] {
+export function weekOptions(today: string, recent: number, withEvidence: readonly string[], noSchool: readonly string[] = []): SelectOption[] {
   const thisWeek = mondayOf(today);
   const weeks = new Set<string>(Array.from({ length: recent }, (_, index) => addDays(thisWeek, -7 * index)));
   for (const week of withEvidence) weeks.add(week);
   return [...weeks]
     .sort()
     .reverse()
-    .map((week) => ({ value: week, label: weekLabel(week) }));
+    .map((week) => ({ value: week, label: noSchool.includes(week) ? `${weekLabel(week)}, ${IepEvidenceText.NO_SCHOOL_OPTION}` : weekLabel(week) }));
 }
 
 // ---- Entry form of one goal

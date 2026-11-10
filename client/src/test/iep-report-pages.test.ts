@@ -212,6 +212,12 @@ describe("/iep/reports/[id]", () => {
     expect(toast.items.map((item) => item.message)).toContain(IepReportText.GENERATED_AGAIN);
   });
 
+  it("offers to build the report again only when the server says it can, whatever the staleness", async () => {
+    await open(report({ is_stale: true, can_generate: false }), WRITER);
+
+    expect(screen.queryByRole("button", { name: IepReportText.GENERATE_AGAIN })).toBeNull();
+  });
+
   describe("reviewing", () => {
     const waiting = (status = IepReportStatus.COORDINATOR_REVIEW) => report({ status, version: 2, can_submit: false, can_generate: false, can_review: true });
 

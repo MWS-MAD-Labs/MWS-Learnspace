@@ -31,6 +31,7 @@ export class IepEvidenceWeekState {
   evidence = $state<Evidence | null>(null);
   week = $state("");
   weeksWithEvidence = $state<string[]>([]);
+  noSchoolWeeks = $state<string[]>([]);
   forms = $state<EntryForms>({});
   // The forms as they were loaded, to tell whether there is something unsaved.
   readonly #baseline = new Baseline(() => this.forms);
@@ -63,7 +64,7 @@ export class IepEvidenceWeekState {
 
   // Computed when read, because the day comes from the constructor.
   get options() {
-    return weekOptions(this.today(), RECENT_WEEKS, this.weeksWithEvidence);
+    return weekOptions(this.today(), RECENT_WEEKS, this.weeksWithEvidence, this.noSchoolWeeks);
   }
 
   async load(week = this.week) {
@@ -73,7 +74,10 @@ export class IepEvidenceWeekState {
       this.status = result.status;
       return;
     }
-    if (weeks.status === LoadStatus.OK) this.weeksWithEvidence = weeks.data.items.map((item) => item.week_starting);
+    if (weeks.status === LoadStatus.OK) {
+      this.weeksWithEvidence = weeks.data.items.map((item) => item.week_starting);
+      this.noSchoolWeeks = weeks.data.no_school_weeks;
+    }
     this.week = week;
     this.#show(result.data);
     this.status = LoadStatus.OK;

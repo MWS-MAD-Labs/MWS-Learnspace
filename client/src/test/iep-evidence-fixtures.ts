@@ -56,7 +56,8 @@ export const evidenceWeek = (over: Partial<Evidence> = {}): Evidence => ({
   ...over,
 });
 
-export const evidenceWeeks = (items: EvidenceWeeks["items"] = []): EvidenceWeeks => ({
+export const evidenceWeeks = (items: EvidenceWeeks["items"] = [], noSchool: string[] = []): EvidenceWeeks => ({
   items,
   paging: { page: 1, size: 52, total: items.length, total_pages: items.length === 0 ? 0 : 1 },
+  no_school_weeks: noSchool,
 });

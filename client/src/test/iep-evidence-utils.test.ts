@@ -47,6 +47,11 @@ describe("weeks", () => {
     expect(options.every((option) => !option.label.toLowerCase().includes("this week"))).toBe(true);
   });
 
+  it("says in the label of a week that has no school", () => {
+    const options = weekOptions("2026-11-05", 2, [], [LAST_WEEK]);
+    expect(options.map((option) => option.label)).toEqual(["Week 1, November 2026 (2 Nov to 8 Nov)", "Week 4, October 2026 (26 Oct to 1 Nov), No school"]);
+  });
+
   it("adds an older week that already holds evidence, once", () => {
     const options = weekOptions("2026-11-05", 2, ["2026-08-03", LAST_WEEK]);
     expect(options.map((option) => option.value)).toEqual([THIS_WEEK, LAST_WEEK, "2026-08-03"]);

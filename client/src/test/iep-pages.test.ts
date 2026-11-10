@@ -241,6 +241,12 @@ describe("/iep/students/[id]", () => {
     expect(fetch).toBeDefined();
   });
 
+  it("offers no Delete Goal for a goal that cannot be deleted, so there is no button that is refused", async () => {
+    await open(iepDesign({ can_manage: true, goals: [iepGoal({ can_delete: false })] }), MANAGER);
+
+    expect(screen.queryByRole("button", { name: IepGoalListText.DELETE })).toBeNull();
+  });
+
   it("says why a goal with evidence cannot be deleted", async () => {
     vi.spyOn(confirm, "ask").mockResolvedValue(true);
     await open(iepDesign({ can_manage: true }), MANAGER);
@@ -292,7 +298,7 @@ describe("/iep/students/[id]", () => {
     const RECENT = iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" });
     const PROGRESS = iepProgressPath(IEP_STUDENT_ID);
     const weekOf = (week_starting: string, state: string) => ({ week_starting, state, version: 1, entry_count: 1, submitted_at: null });
-    const weeks = (...items: ReturnType<typeof weekOf>[]) => ok({ items, paging: { page: 1, size: 52, total: items.length, total_pages: 1 } });
+    const weeks = (...items: ReturnType<typeof weekOf>[]) => ok({ items, paging: { page: 1, size: 52, total: items.length, total_pages: 1 }, no_school_weeks: [] });
     const reports = (...items: unknown[]) => ok({ items, paging: { page: 1, size: 3, total: items.length, total_pages: 1 } });
     const ready = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ plan_status: IepPlanStatus.READY, ...over });
     const openReady = async (week: ReturnType<typeof ok>, recent: ReturnType<typeof ok>, design = ready(), permissions: string[] = WRITER, progress = ok(iepProgress())) => {

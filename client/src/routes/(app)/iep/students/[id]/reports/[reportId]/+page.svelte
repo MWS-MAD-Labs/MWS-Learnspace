@@ -50,7 +50,7 @@
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.openRevision()} />
             <Button label={IepReportText.APPROVE} loading={state.saving} onclick={() => state.approve()} />
           {/if}
-          {#if report.can_generate && report.is_stale}
+          {#if report.can_generate}
             <Button label={IepReportText.GENERATE_AGAIN} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.generateAgain()} />
           {/if}
           {#if report.can_generate && report.status === IepReportStatus.GENERATED}

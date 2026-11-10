@@ -402,6 +402,15 @@ describe("/iep/students/[id]/evidence", () => {
   describe("choosing another week", () => {
     const LAST = iepEvidenceWeekPath(IEP_STUDENT_ID, LAST_WEEK);
 
+    it("says in the picker which weeks have no school", async () => {
+      await open(evidenceWeek(), WRITER, { [WEEKS]: [ok(evidenceWeeks([], [LAST_WEEK]))] });
+
+      await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
+
+      expect(screen.getByRole("option", { name: "Week 4, October 2026 (26 Oct to 1 Nov), No school" })).toBeInTheDocument();
+      expect(screen.getAllByRole("option").filter((option) => option.textContent?.includes("No school"))).toHaveLength(1);
+    });
+
     it("loads that week", async () => {
       const fetch = await open(evidenceWeek(), WRITER, { [LAST]: [ok(evidenceWeek({ week_starting: LAST_WEEK, state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] }))] });
 

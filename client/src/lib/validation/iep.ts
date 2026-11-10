@@ -25,6 +25,7 @@ export const iepGoalSchema = z.object({
   status: z.enum(IepGoalStatus),
   lifecycle_version: z.number().int().positive(),
   achieved_at: z.string().nullable(),
+  can_delete: z.boolean(),
   current: iepVersionSchema,
   history: z.array(iepVersionSchema),
 });

@@ -55,6 +55,7 @@ export const evidenceSchema = z.object({
 
 export const evidenceWeeksSchema = z.object({
   items: z.array(z.object({ week_starting: date, state: z.enum(IepEvidenceState), version: z.number().int().min(0), entry_count: z.number().int().min(0), submitted_at: z.string().nullable() })).max(LIMITS.IEP_WEEKS_SIZE_MAX),
+  no_school_weeks: z.array(date).max(LIMITS.IEP_WEEKS_SIZE_MAX),
   paging: z.object({ page: z.number().int().min(1), size: z.number().int().min(1).max(LIMITS.IEP_WEEKS_SIZE_MAX), total: z.number().int().min(0), total_pages: z.number().int().min(0) }),
 });
 

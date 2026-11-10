@@ -1091,6 +1091,7 @@ export enum IepEvidenceStateLabel {
 }
 
 export enum IepEvidenceText {
+  NO_SCHOOL_OPTION = "No school",
   TITLE = "Weekly Evidence",
   OPEN = "Weekly Evidence",
   LOADING = "Loading weekly evidence...",

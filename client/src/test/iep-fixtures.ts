@@ -25,6 +25,7 @@ export const iepGoal = (overrides: Partial<IepGoal> = {}): IepGoal => ({
   status: IepGoalStatus.ACTIVE,
   lifecycle_version: 1,
   achieved_at: null,
+  can_delete: true,
   current: iepVersion(),
   history: [],
   ...overrides,
