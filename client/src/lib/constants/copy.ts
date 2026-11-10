@@ -1282,8 +1282,8 @@ export enum IepReportListText {
 export enum IepOverviewText {
   THIS_WEEK = "This Week",
   REPORTS = "Reports",
-  WRITE_THIS_WEEK = "Write This Week's Evidence",
-  VIEW_THIS_WEEK = "View This Week",
+  WRITE_THIS_WEEK = "Write Evidence",
+  VIEW_THIS_WEEK = "View Evidence",
   SEE_ALL_WEEKS = "See All Weeks",
   SEE_ALL_REPORTS = "See All Reports",
   NO_REPORTS = "No reports yet.",
