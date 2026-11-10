@@ -1,4 +1,4 @@
-import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText } from "#lib/constants/copy.ts";
+import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText, IepPeriodText } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
@@ -43,6 +43,13 @@ export const weekLabel = (week: string) => `${weekName(week)} (${shortDateLabel(
 // "Week 2, Nov", for a column or a list where the long name does not fit. The long name goes in a tooltip.
 export const weekShortLabel = (week: string) => `Week ${weekOfMonth(week)}, ${shortMonthLabel(week)}`;
 
+// A week with a note about it: "Week 2, Nov (Not written)" in a cell, "Week 2, November 2026 (9 Nov to 15 Nov), Not written"
+// where the long name has the room.
+export const weekWithNote = (week: string, note: string, full = false) => (full ? `${weekLabel(week)}, ${note}` : `${weekShortLabel(week)} (${note})`);
+
+// The title of the report of the week that is open: "Report for Week 2, Nov".
+export const weekReportTitle = (week: string) => `${IepPeriodText.WEEK_REPORT} ${weekShortLabel(week)}`;
+
 // The evidence of the week of today, when any was started.
 export const currentWeekItem = <T extends { week_starting: string }>(weeks: readonly T[], today: string): T | null => weeks.find((week) => week.week_starting === mondayOf(today)) ?? null;
 
@@ -54,7 +61,7 @@ export function weekOptions(today: string, recent: number, withEvidence: readonl
   return [...weeks]
     .sort()
     .reverse()
-    .map((week) => ({ value: week, label: noSchool.includes(week) ? `${weekShortLabel(week)}, ${IepEvidenceText.NO_SCHOOL_OPTION}` : weekShortLabel(week) }));
+    .map((week) => ({ value: week, label: noSchool.includes(week) ? weekWithNote(week, IepEvidenceText.NO_SCHOOL_OPTION) : weekShortLabel(week) }));
 }
 
 // ---- Entry form of one goal

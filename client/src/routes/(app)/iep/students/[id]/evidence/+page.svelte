@@ -110,7 +110,7 @@
       {#if !evidence.no_school && weekReport.loaded}
         {@const report = weekReport.itemOf(state.week)}
         {@const submitted = evidence.state === IepEvidenceState.SUBMITTED}
-        <IepWeekReport {studentId} {report} {submitted} mayGenerate={canGenerateWeek(report, submitted, mayWrite)} mayDelete={canDeleteReport(report, mayWrite)} saving={weekReport.saving} ongenerate={generateWeekReport} ondelete={() => weekReport.remove(state.week)} />
+        <IepWeekReport {studentId} week={state.week} {report} {submitted} mayGenerate={canGenerateWeek(report, submitted, mayWrite)} mayDelete={canDeleteReport(report, mayWrite)} saving={weekReport.saving} ongenerate={generateWeekReport} ondelete={() => weekReport.remove(state.week)} />
       {/if}
       <IepEvidenceReopenDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}

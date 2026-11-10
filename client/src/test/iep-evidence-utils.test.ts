@@ -16,7 +16,9 @@ import {
   weekName,
   weekOfMonth,
   weekOptions,
+  weekReportTitle,
   weekShortLabel,
+  weekWithNote,
 } from "#lib/utils/iep-evidence.ts";
 import { ENTRY_ID, LAST_WEEK, THIS_WEEK, SECOND_GOAL_ID, evidenceEntry, evidenceGoal, evidenceWeek } from "./iep-evidence-fixtures.ts";
 import { GOAL_ID } from "./iep-fixtures.ts";
@@ -39,6 +41,9 @@ describe("weeks", () => {
     expect(weekName("2026-10-26")).toBe("Week 4, October 2026");
     expect(weekShortLabel("2026-10-26")).toBe("Week 4, Oct");
     expect(weekShortLabel("2026-09-07")).toBe("Week 1, Sept");
+    expect(weekWithNote("2026-09-07", "Draft")).toBe("Week 1, Sept (Draft)");
+    expect(weekWithNote("2026-09-07", "School holiday, Break", true)).toBe("Week 1, September 2026 (7 Sept to 13 Sept), School holiday, Break");
+    expect(weekReportTitle("2026-11-09")).toBe("Report for Week 2, Nov");
     expect(weekOfMonth("2026-10-05")).toBe(1);
     expect(weekOfMonth("2026-10-12")).toBe(2);
   });
@@ -52,7 +57,7 @@ describe("weeks", () => {
 
   it("says in the label of a week that has no school", () => {
     const options = weekOptions("2026-11-05", 2, [], [LAST_WEEK]);
-    expect(options.map((option) => option.label)).toEqual(["Week 1, Nov", "Week 4, Oct, No school"]);
+    expect(options.map((option) => option.label)).toEqual(["Week 1, Nov", "Week 4, Oct (No school)"]);
   });
 
   it("adds an older week that already holds evidence, once", () => {

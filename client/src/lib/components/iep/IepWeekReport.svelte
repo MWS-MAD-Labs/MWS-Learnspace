@@ -3,16 +3,17 @@
   import { IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { iepReportRoute } from "#lib/constants/routes.ts";
+  import { weekLabel, weekReportTitle } from "#lib/utils/iep-evidence.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
   import type { IepReportItem } from "#lib/validation/iep-report.ts";
 
-  type Props = { studentId: string; report: IepReportItem | null; submitted: boolean; mayGenerate: boolean; mayDelete: boolean; saving: boolean; ongenerate: () => void; ondelete: () => void };
+  type Props = { studentId: string; week: string; report: IepReportItem | null; submitted: boolean; mayGenerate: boolean; mayDelete: boolean; saving: boolean; ongenerate: () => void; ondelete: () => void };
 
-  let { studentId, report, submitted, mayGenerate, mayDelete, saving, ongenerate, ondelete }: Props = $props();
+  let { studentId, week, report, submitted, mayGenerate, mayDelete, saving, ongenerate, ondelete }: Props = $props();
 </script>
 
 <section class="week-report" aria-labelledby="iep-week-report">
-  <h2 id="iep-week-report">{IepPeriodText.WEEK_REPORT}</h2>
+  <h2 id="iep-week-report" title={weekLabel(week)}>{weekReportTitle(week)}</h2>
   <p class="muted">{IepPeriodText.WEEK_REPORT_SOURCE}</p>
   {#if report}
     <p class="line">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown, ChevronUp, Pencil, Plus, X } from "@lucide/svelte";
+  import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "@lucide/svelte";
   import { Badge, IconButton, RadioGroup, Select, Textarea } from "#lib/components/ui/index.ts";
   import { IepEvidenceFormText, IepEvidenceText, IepText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
@@ -58,7 +58,7 @@
     </div>
     <div class="tools">
       {#if editing}
-        <IconButton label={IepEvidenceText.REMOVE_ENTRY} icon={X} onclick={() => state.removeEntry(goalId)} />
+        <span class="remove"><IconButton label={IepEvidenceText.REMOVE_ENTRY} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.removeEntry(goalId)} /></span>
       {:else if form && entry}
         <IconButton label={IepEvidenceText.EDIT_ENTRY} icon={Pencil} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} onclick={() => state.edit(goalId)} />
       {:else if form}
@@ -191,6 +191,16 @@
     align-items: center;
     gap: var(--space-2);
     margin: 0;
+  }
+
+  .remove {
+    display: inline-flex;
+    color: var(--color-text-muted);
+
+    &:hover,
+    &:focus-within {
+      color: var(--color-danger);
+    }
   }
 
   .tools {

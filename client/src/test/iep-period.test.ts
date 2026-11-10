@@ -25,8 +25,8 @@ describe("what a period asks for", () => {
   });
 
   it("says of a week still needed whether it was started", () => {
-    expect(owedLabel(coverageWeek("2026-09-14", S.DRAFT))).toBe("Week 2, Sept: Draft");
-    expect(owedLabel(coverageWeek("2026-09-28", S.MISSING))).toBe("Week 4, Sept: Not written");
+    expect(owedLabel(coverageWeek("2026-09-14", S.DRAFT))).toBe("Week 2, Sept (Draft)");
+    expect(owedLabel(coverageWeek("2026-09-28", S.MISSING))).toBe("Week 4, Sept (Not written)");
   });
 });
 
@@ -71,9 +71,9 @@ describe("the weeks of a period that are not counted", () => {
   });
 
   it("gives the reason of a week, and the name of the holiday", () => {
-    expect(notCountedLabel(week("2026-09-14", IepCoverageStatus.HOLIDAY, "Break"))).toBe("Week 2, Sept: School holiday (Break)");
-    expect(notCountedLabel(week("2026-09-14", IepCoverageStatus.HOLIDAY, "Break"), true)).toBe("Week 2, September 2026 (14 Sept to 20 Sept): School holiday (Break)");
-    expect(notCountedLabel(week("2026-09-07", IepCoverageStatus.NOT_READY))).toBe("Week 1, Sept: Before plan ready");
+    expect(notCountedLabel(week("2026-09-14", IepCoverageStatus.HOLIDAY, "Break"))).toBe("Week 2, Sept (School holiday, Break)");
+    expect(notCountedLabel(week("2026-09-14", IepCoverageStatus.HOLIDAY, "Break"), true)).toBe("Week 2, September 2026 (14 Sept to 20 Sept), School holiday, Break");
+    expect(notCountedLabel(week("2026-09-07", IepCoverageStatus.NOT_READY))).toBe("Week 1, Sept (Before plan ready)");
   });
 
   it("does not count a week that has not started as submitted or owed", () => {

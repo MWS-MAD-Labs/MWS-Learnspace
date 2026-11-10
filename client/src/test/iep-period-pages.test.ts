@@ -71,7 +71,7 @@ describe("/iep/students/[id]/monthly", () => {
     await openMonthly({ ...reportsOf(IepReportType.MONTHLY, []), ...months({ "2026-10-01": { weeks: [coverageWeek("2026-10-05", S.SUBMITTED), coverageWeek("2026-10-12", S.SUBMITTED), coverageWeek("2026-10-19", S.MISSING), coverageWeek("2026-10-26", S.HOLIDAY, "Break")] } }) });
 
     expect(rowsOf().map((row) => cellsOf(row)[0])).toEqual(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]);
-    expect(cellsOf(rowsOf()[1]!).slice(0, 3)).toEqual(["October 2026", "2 of 3", "Week 3, Oct: Not written"]);
+    expect(cellsOf(rowsOf()[1]!).slice(0, 3)).toEqual(["October 2026", "2 of 3", "Week 3, Oct (Not written)"]);
     expect(cellsOf(rowsOf()[0]!).slice(1, 3)).toEqual(["-", "-"]);
   });
 
@@ -84,13 +84,13 @@ describe("/iep/students/[id]/monthly", () => {
       }),
     });
 
-    expect(cellsOf(rowsOf()[1]!)[3]).toBe("Week 2, Oct: Away all week");
+    expect(cellsOf(rowsOf()[1]!)[3]).toBe("Week 2, Oct (Away all week)");
     await userEvent.click(within(rowsOf()[2]!).getByRole("button", { name: `3 ${IepPeriodText.NOT_COUNTED_MANY}` }));
     const list = screen.getByRole("dialog", { name: `${IepPeriodText.NOT_COUNTED_LIST}: September 2026` });
     expect(within(list).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual([
-      "Week 1, September 2026 (7 Sept to 13 Sept): Before plan ready",
-      "Week 2, September 2026 (14 Sept to 20 Sept): School holiday (Break)",
-      "Week 4, September 2026 (28 Sept to 4 Oct): No goal in effect",
+      "Week 1, September 2026 (7 Sept to 13 Sept), Before plan ready",
+      "Week 2, September 2026 (14 Sept to 20 Sept), School holiday, Break",
+      "Week 4, September 2026 (28 Sept to 4 Oct), No goal in effect",
     ]);
     expect(cellsOf(rowsOf()[3]!)[3]).toBe("-");
   });
@@ -113,7 +113,7 @@ describe("/iep/students/[id]/monthly", () => {
     await userEvent.click(within(rowsOf()[2]!).getByRole("button", { name: `2 ${IepPeriodText.MISSING_MANY}` }));
 
     const list = screen.getByRole("dialog", { name: `${IepPeriodText.MISSING_LIST}: September 2026` });
-    expect(within(list).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Week 1, September 2026 (7 Sept to 13 Sept): Draft", "Week 2, September 2026 (14 Sept to 20 Sept): Not written"]);
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Week 1, September 2026 (7 Sept to 13 Sept), Draft", "Week 2, September 2026 (14 Sept to 20 Sept), Not written"]);
   });
 
   it("keeps Generate off until every week of the month is submitted, and turns it on once it is", async () => {

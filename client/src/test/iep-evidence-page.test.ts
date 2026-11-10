@@ -465,8 +465,19 @@ describe("/iep/students/[id]/evidence", () => {
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
 
-      expect(screen.getByRole("option", { name: "Week 4, Oct, No school" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Week 4, Oct (No school)" })).toBeInTheDocument();
       expect(screen.getAllByRole("option").filter((option) => option.textContent?.includes("No school"))).toHaveLength(1);
+    });
+
+    it("names the report block after the week that is open", async () => {
+      const LAST = iepEvidenceWeekPath(IEP_STUDENT_ID, LAST_WEEK);
+      await open(evidenceWeek(), WRITER, { [LAST]: [ok(evidenceWeek({ week_starting: LAST_WEEK, state: IepEvidenceState.SUBMITTED, version: 2, can_write: false, entries: [evidenceEntry()] }))], [iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "WEEKLY", size: "100" })]: [ok(reportList([]))] });
+      expect(await screen.findByRole("region", { name: "Report for Week 1, Nov" })).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
+      await userEvent.click(screen.getByRole("option", { name: /^Week 4, Oct/ }));
+
+      expect(await screen.findByRole("region", { name: "Report for Week 4, Oct" })).toBeInTheDocument();
     });
 
     it("loads that week", async () => {
@@ -594,7 +605,7 @@ describe("the weekly report and the weeks without school", () => {
     const draft = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 3, entries: [evidenceEntry()], can_manage: true });
     await open(draft, WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.REVISION_REQUESTED, is_stale: true }))] });
 
-    expect(await screen.findByRole("region", { name: "Report of This Week" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Report for Week 1, Nov" })).toBeInTheDocument();
     expect(screen.getByText(IepPeriodText.WEEK_REPORT_SOURCE)).toBeInTheDocument();
     expect(screen.getByText("Revision Requested")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: IepPeriodText.OPEN })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));

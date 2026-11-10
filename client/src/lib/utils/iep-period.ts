@@ -1,7 +1,7 @@
 import { IepCoverageReasonText, IepPeriodText } from "#lib/constants/copy.ts";
 import { IepCoverageStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import type { IepCoverage, IepReportItem } from "#lib/validation/iep-report.ts";
-import { weekLabel, weekShortLabel } from "./iep-evidence.ts";
+import { weekWithNote } from "./iep-evidence.ts";
 import { reportBlocksGenerate } from "./iep-report.ts";
 
 // One period of the monthly or semester list: what the calendar asks for, and the report made for it, if any.
@@ -38,7 +38,7 @@ export const notCounted = (coverage: IepCoverage | null) => coverage?.weeks.filt
 // The short name of the week in a cell, the long one in a list that has the room and in the tooltip of the cell.
 export const notCountedLabel = (week: IepCoverage["weeks"][number], full = false) => {
   const reason = NOT_ASKED[week.status];
-  return `${full ? weekLabel(week.week_starting) : weekShortLabel(week.week_starting)}: ${reason}${week.status === IepCoverageStatus.HOLIDAY && week.note ? ` (${week.note})` : ""}`;
+  return weekWithNote(week.week_starting, week.status === IepCoverageStatus.HOLIDAY && week.note ? `${reason}, ${week.note}` : String(reason), full);
 };
 
 // A period that has not ended is still being written: its report cannot be made yet.
@@ -46,7 +46,7 @@ export const periodInProgress = (coverage: IepCoverage | null) => coverage !== n
 
 // A week still needed, with whether it was started.
 export const owedLabel = (week: IepCoverage["weeks"][number], full = false) =>
-  `${full ? weekLabel(week.week_starting) : weekShortLabel(week.week_starting)}: ${week.status === IepCoverageStatus.DRAFT ? IepPeriodText.WEEK_DRAFT : IepPeriodText.WEEK_MISSING}`;
+  weekWithNote(week.week_starting, week.status === IepCoverageStatus.DRAFT ? IepPeriodText.WEEK_DRAFT : IepPeriodText.WEEK_MISSING, full);
 
 // A report is built once every week the period asks for is submitted, by someone who writes. Building it again needs a
 // change in the evidence, and no review under way.
