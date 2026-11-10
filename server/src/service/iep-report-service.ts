@@ -1,11 +1,11 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepReadiness, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepReadiness, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { buildSnapshot, coverageHash, reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
-import { parseIsoDate, todayIn } from "../utils/date";
+import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import { reportPeriod } from "../utils/iep-report-period";
 import type { IepReportGenerateRequest, IepReportListQuery, IepReportSubmitRequest } from "../validation/iep-report-validation";
@@ -52,8 +52,9 @@ export class IepReportService {
       });
       if ((existing?.version ?? 0) !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing && IN_REVIEW.includes(existing.status)) throw new ResponseError(409, IepErrorMessage.REPORT_IN_REVIEW);
-      if (existing?.status === IepReportStatus.APPROVED && !(await staleIds(tx, [existing])).has(existing.id)) {
-        throw new ResponseError(409, IepErrorMessage.REPORT_APPROVED_CURRENT);
+      // Building it again changes nothing unless the evidence did.
+      if (existing && !(await staleIds(tx, [existing])).has(existing.id)) {
+        throw new ResponseError(409, existing.status === IepReportStatus.APPROVED ? IepErrorMessage.REPORT_APPROVED_CURRENT : IepErrorMessage.REPORT_UNCHANGED);
       }
       const entries = await loadCoverage(tx, studentId, range);
       if (entries.length === 0) throw new ResponseError(400, IepErrorMessage.REPORT_NO_EVIDENCE);
@@ -72,6 +73,22 @@ export class IepReportService {
       return existing.id;
     });
     return toResponse(await loadReport(prismaClient, reportId), principal);
+  }
+
+  // Removes a report that was built by mistake: only one nobody has reviewed or published. The plan keeps a note of it.
+  static async delete(reportId: string, principal: AuthPrincipal): Promise<{ deleted: true }> {
+    const found = await loadReadableReport(reportId, principal);
+    await IepAccessService.assertCanWrite(found.student_id, principal);
+    await serializable(async (tx) => {
+      const report = await reportCore(tx, reportId);
+      if (report.status !== IepReportStatus.GENERATED) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_DELETABLE);
+      if ((await tx.iepReportReview.count({ where: { report_id: reportId } })) > 0) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_DELETABLE);
+      if ((await tx.iepReportPublication.count({ where: { report_id: reportId } })) > 0) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_DELETABLE);
+      const plan = await tx.iepPlan.findUnique({ where: { student_id: found.student_id }, select: { id: true } });
+      await tx.iepReport.delete({ where: { id: reportId } });
+      if (plan) await tx.iepChange.create({ data: { plan_id: plan.id, action: IepAction.REPORT_DELETED, reason: `${found.report_type} report of ${formatIsoDate(found.period_start)}`, changed_by_id: principal.user.id } });
+    });
+    return { deleted: true };
   }
 
   // Sends the report to the coordinator. A report whose evidence changed is built again first.

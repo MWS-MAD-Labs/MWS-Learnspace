@@ -85,6 +85,7 @@ async function readyPlan(student: string, owners: (TestPerson | null)[]): Promis
       strategy_support: "Visual schedule",
       success_criteria: "Four days of five",
       effective_from: "2026-08-01",
+      effective_to: "2027-12-31",
       owner_person_ids: owner ? [owner.sub] : [],
     });
     expect(res.status).toBe(201);
@@ -201,7 +202,7 @@ describe("IEP weekly evidence", () => {
     it("needs a ready IEP", async () => {
       const manager = await signIn(coordinator, MANAGER);
       const added = await call<IepDesignResponse>("POST", `/api/iep/students/${ids.ana}/goals`, manager, {
-        goal_text: "G", strategy_support: "S", success_criteria: "C", effective_from: "2026-08-01", owner_person_ids: [teacherOne.sub],
+        goal_text: "G", strategy_support: "S", success_criteria: "C", effective_from: "2026-08-01", effective_to: "2027-12-31", owner_person_ids: [teacherOne.sub],
       });
       const goalId = added.body.data!.goals[0]!.id;
 
@@ -449,6 +450,62 @@ describe("IEP weekly evidence", () => {
         expect((await prismaClient.iepWeeklyEvidence.findFirstOrThrow({ where: { student_id: ids.ana! } })).status).toBe("DRAFT");
         expect((await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId! } })).status).toBe(IepGoalStatus.ACTIVE);
       });
+    });
+  });
+
+  describe("discarding a draft", () => {
+    const discard = (student: string, cookie: string, version: number | string = 1, week_starting = LAST_MONDAY) =>
+      call<IepEvidenceResponse>("DELETE", `${evidencePath(student)}?week_starting=${week_starting}&expected_version=${version}`, cookie);
+    async function drafted() {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      return { goalId: goalId!, cookie };
+    }
+
+    it("throws away a draft started by mistake, and leaves a note in the plan", async () => {
+      const { cookie } = await drafted();
+
+      const res = await discard("ana", cookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ state: IepEvidenceState.NOT_STARTED, version: 0, entries: [] });
+      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: ids.ana! } })).toBe(0);
+      const note = await prismaClient.iepChange.findFirstOrThrow({ where: { action: IepAction.EVIDENCE_DISCARDED } });
+      expect(note.reason).toBe(`Week of ${LAST_MONDAY}`);
+    });
+
+    it("lets a manager discard it too, and the week can be written again", async () => {
+      const { goalId, cookie } = await drafted();
+
+      expect((await discard("ana", await signIn(coordinator, MANAGER))).status).toBe(200);
+      expect((await saveWeek("ana", cookie, week([entry(goalId)]))).status).toBe(200);
+    });
+
+    it("refuses a submitted week, which is reopened instead", async () => {
+      const { goalId, cookie } = await drafted();
+      await submitWeek("ana", cookie, week([entry(goalId)], { expected_version: 1 }));
+
+      const res = await discard("ana", cookie, 2);
+
+      expect(res).toEqual({ status: 409, body: { errors: IepErrorMessage.EVIDENCE_NOT_DRAFT } });
+      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: ids.ana! } })).toBe(1);
+    });
+
+    it("refuses a week with no draft, an older version, and bad input", async () => {
+      const { cookie } = await drafted();
+
+      expect((await discard("ana", cookie, 1, "2026-10-05")).status).toBe(404);
+      expect((await discard("ana", cookie, 9)).status).toBe(409);
+      expect((await discard("ana", cookie, "x")).status).toBe(400);
+      expect((await discard("ana", cookie, 1, "2026-10-06")).status).toBe(400);
+    });
+
+    it("is for someone who writes the student's goals, not a reader or a teacher of another student", async () => {
+      await drafted();
+
+      expect((await discard("ana", await signIn(teacherOne, READER))).status).toBe(403);
+      expect((await discard("ana", await signIn(teacherTwo, WRITER))).status).toBe(403);
     });
   });
 

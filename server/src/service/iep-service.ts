@@ -7,6 +7,7 @@ import {
   IepReadiness,
   Prisma,
 } from "../generated/prisma/client";
+import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
@@ -22,6 +23,7 @@ import {
 import { Permission } from "../permissions";
 import { parseIsoDate } from "../utils/date";
 import type {
+  IepDeleteGoalQuery,
   IepGoalRequest,
   IepGoalVersionRequest,
   IepListQuery,
@@ -297,6 +299,32 @@ export class IepService {
     return IepService.design(prismaClient, studentId, principal);
   }
 
+  // Removes a goal that was added by mistake: only while no weekly evidence points to it, and never the last goal that
+  // keeps a ready IEP ready. The plan keeps a note of it, since the goal's own history goes with it.
+  static async deleteGoal(goalId: string, query: IepDeleteGoalQuery, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    const studentId = await IepService.studentOfGoal(goalId);
+    await IepAccessService.assertCanRead(studentId, principal);
+    if (!has(principal, Permission.IEP_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await serializable(async (tx) => {
+      const goal = await tx.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan_id: true, status: true, lifecycle_version: true } });
+      if (goal.lifecycle_version !== query.expected_lifecycle_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if ((await tx.iepEvidenceEntry.count({ where: { goal_id: goalId } })) > 0) throw new ResponseError(409, IepErrorMessage.GOAL_HAS_EVIDENCE);
+      const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: goal.plan_id }, select: { readiness: true } });
+      if (plan.readiness === IepReadiness.READY) {
+        const others = await tx.iepGoal.findMany({
+          where: { plan_id: goal.plan_id, id: { not: goalId }, status: IepGoalStatus.ACTIVE },
+          select: { versions: { orderBy: { version: "desc" }, take: 1, select: { owners: { select: { id: true }, take: 1 } } } },
+        });
+        if (!others.some((other) => (other.versions[0]?.owners.length ?? 0) > 0)) throw new ResponseError(409, IepErrorMessage.GOAL_LAST_ACTIVE);
+      }
+      const latest = await tx.iepGoalVersion.findFirstOrThrow({ where: { goal_id: goalId }, orderBy: { version: "desc" }, select: { goal_text: true } });
+      await tx.iepGoal.delete({ where: { id: goalId } });
+      await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
+      await log(tx, goal.plan_id, null, IepAction.GOAL_DELETED, principal, `Deleted: ${latest.goal_text}`.slice(0, LIMITS.IEP_REASON_MAX));
+    });
+    return IepService.design(prismaClient, studentId, principal);
+  }
+
   static async setReadiness(
     studentId: string,
     request: IepReadinessRequest,
@@ -390,9 +418,7 @@ export class IepService {
         strategy_support: request.strategy_support,
         success_criteria: request.success_criteria,
         effective_from: parseIsoDate(request.effective_from),
-        effective_to: request.effective_to
-          ? parseIsoDate(request.effective_to)
-          : null,
+        effective_to: parseIsoDate(request.effective_to),
         created_by_id: principal.user.id,
         owners: {
           create: owners.map((owner) => ({

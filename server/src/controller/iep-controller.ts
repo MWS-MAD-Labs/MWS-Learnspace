@@ -40,6 +40,12 @@ export class IepController {
     return c.json({ data: await IepService.reviseGoal(params.id, request, c.get("principal")) });
   }
 
+  static async deleteGoal(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const query = Validation.validate(IepValidation.DELETE_GOAL_QUERY, c.req.query());
+    return c.json({ data: await IepService.deleteGoal(params.id, query, c.get("principal")) });
+  }
+
   static async reopenGoal(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.REOPEN, await body(c));
@@ -76,6 +82,12 @@ export class IepController {
     return c.json({ data: await IepEvidenceService.submit(params.id, request, c.get("principal")) });
   }
 
+  static async discardEvidence(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const query = Validation.validate(IepEvidenceValidation.DISCARD_QUERY, c.req.query());
+    return c.json({ data: await IepEvidenceService.discard(params.id, query, c.get("principal")) });
+  }
+
   static async reopenEvidence(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepEvidenceValidation.REOPEN, await body(c));
@@ -85,6 +97,11 @@ export class IepController {
   static async progress(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepProgressService.get(params.id, c.get("principal")) });
+  }
+
+  static async deleteReport(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepReportService.delete(params.id, c.get("principal")) });
   }
 
   static async reportCoverage(c: Ctx) {

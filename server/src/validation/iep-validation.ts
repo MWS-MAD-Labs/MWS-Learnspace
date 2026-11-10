@@ -19,11 +19,12 @@ const goalFields = {
   strategy_support: text(LIMITS.IEP_TEXT_MAX),
   success_criteria: text(LIMITS.IEP_TEXT_MAX),
   effective_from: isoDate(),
-  effective_to: isoDate().nullable().optional().transform((value) => value ?? null),
+  // Every goal has an end, so it never runs on without anyone deciding to keep it.
+  effective_to: z.string({ error: IepErrorMessage.EFFECTIVE_TO_REQUIRED }).pipe(isoDate()),
   owner_person_ids: z.array(text(LIMITS.CENTRAL_ID_MAX)).max(LIMITS.IEP_OWNERS_MAX).default([]),
 };
 
-const dateOrder = (goal: { effective_from: string; effective_to: string | null }) => goal.effective_to === null || goal.effective_to >= goal.effective_from;
+const dateOrder = (goal: { effective_from: string; effective_to: string }) => goal.effective_to >= goal.effective_from;
 const uniqueOwners = (goal: { owner_person_ids: string[] }) => new Set(goal.owner_person_ids).size === goal.owner_person_ids.length;
 
 export class IepValidation {
@@ -50,6 +51,8 @@ export class IepValidation {
     .refine(dateOrder, { error: IepErrorMessage.DATE_ORDER, path: ["effective_to"] })
     .refine(uniqueOwners, { error: IepErrorMessage.DUPLICATE_OWNER, path: ["owner_person_ids"] });
 
+  static readonly DELETE_GOAL_QUERY = z.object({ expected_lifecycle_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
+
   static readonly REOPEN = z
     .object({
       expected_lifecycle_version: z.number().int().positive(),
@@ -64,5 +67,6 @@ export class IepValidation {
 export type IepListQuery = z.infer<typeof IepValidation.LIST_QUERY>;
 export type IepGoalRequest = z.infer<typeof IepValidation.GOAL>;
 export type IepGoalVersionRequest = z.infer<typeof IepValidation.GOAL_VERSION>;
+export type IepDeleteGoalQuery = z.infer<typeof IepValidation.DELETE_GOAL_QUERY>;
 export type IepReopenRequest = z.infer<typeof IepValidation.REOPEN>;
 export type IepReadinessRequest = z.infer<typeof IepValidation.READINESS>;

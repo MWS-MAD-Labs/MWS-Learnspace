@@ -104,6 +104,7 @@ async function readyPlan() {
     strategy_support: "Visual schedule",
     success_criteria: "Four days of five",
     effective_from: "2026-08-01",
+    effective_to: "2027-12-31",
     owner_person_ids: [teacher.sub],
   });
   const ready = await call<IepDesignResponse>("PUT", `/api/iep/students/${ids.ana}/readiness`, manager, { expected_version: added.body.data!.version, readiness: "READY" });
@@ -125,6 +126,17 @@ async function seedEvidence() {
 }
 
 const weekly = async () => (await generate(await signIn(teacher, WRITER))).body.data!;
+// Changes the evidence of week A: the manager opens it again and the teacher submits a different score.
+const changeWeekA = async () => {
+  await reopenWeekA();
+  const cookie = await signIn(teacher, WRITER);
+  const base = `/api/iep/students/${ids.ana}/evidence`;
+  const week = await call<{ version: number }>("GET", `${base}?week_starting=${WEEK_A}`, cookie);
+  const body = { week_starting: WEEK_A, expected_version: week.body.data!.version, entries: [entry({ score: 4 })] };
+  expect((await call("PUT", base, cookie, body)).status).toBe(200);
+  expect((await call("POST", `${base}/submit`, cookie, { ...body, expected_version: body.expected_version + 1 })).status).toBe(200);
+};
+
 const reopenWeekA = async () => {
   const manager = await signIn(coordinator, MANAGER);
   const week = await call<{ version: number }>("GET", `/api/iep/students/${ids.ana}/evidence?week_starting=${WEEK_A}`, manager);
@@ -252,6 +264,7 @@ describe("IEP reports", () => {
     it("builds the same period again as a new version, and refuses a stale version number", async () => {
       const cookie = await signIn(teacher, WRITER);
       const first = (await generate(cookie)).body.data!;
+      await changeWeekA();
 
       const stale = await generate(cookie, { expected_version: 0 });
       const again = await generate(cookie, { expected_version: first.version });
@@ -261,6 +274,20 @@ describe("IEP reports", () => {
       expect(again.body.data).toMatchObject({ version: 2, status: IepReportStatus.GENERATED });
       expect(again.body.data!.current.version_number).toBe(2);
       expect(await prismaClient.iepReportVersion.count({ where: { report_id: first.id } })).toBe(2);
+    });
+
+    it("does not build a report again while nothing changed, whether it was only generated or sent back", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const first = (await generate(cookie)).body.data!;
+
+      const same = await generate(cookie, { expected_version: first.version });
+      expect(same.status).toBe(409);
+      expect(same.body.errors).toBe(IepErrorMessage.REPORT_UNCHANGED);
+
+      const sent = (await submit(cookie, first)).body.data!;
+      const asked = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Add detail" })).body.data!;
+      const afterRevision = await generate(cookie, { expected_version: asked.version });
+      expect(afterRevision.body.errors).toBe(IepErrorMessage.REPORT_UNCHANGED);
     });
 
     it("refuses a teacher who does not support the student, and a reader", async () => {
@@ -407,6 +434,7 @@ describe("IEP reports", () => {
 
       const noComment = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION });
       const asked = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Add the home connection" });
+      await changeWeekA();
       const rebuilt = await generate(cookie, { expected_version: asked.body.data!.version });
       const resent = await submit(cookie, rebuilt.body.data!);
 
@@ -625,6 +653,87 @@ describe("IEP reports", () => {
       expect((await coverage(reader, IepReportType.MONTHLY, "2026-09-02")).body.errors).toBe(IepErrorMessage.PERIOD_NOT_MONTH);
       expect((await coverage(reader, "NOPE", "2026-09-01")).status).toBe(400);
       expect((await call("GET", `/api/iep/students/${ids.ana}/report-coverage?report_type=MONTHLY`, reader)).status).toBe(400);
+    });
+  });
+
+  describe("deleting a report", () => {
+    const remove = (cookie: string, id: string) => call<{ deleted: boolean }>("DELETE", `/api/iep/reports/${id}`, cookie);
+
+    it("removes a report nobody has sent for review, so it can be built from nothing again, and keeps a note in the plan", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const first = (await generate(cookie)).body.data!;
+
+      const res = await remove(cookie, first.id);
+
+      expect(res).toEqual({ status: 200, body: { data: { deleted: true } } });
+      expect((await getReport(cookie, first.id)).status).toBe(404);
+      expect(await prismaClient.iepReportVersion.count({ where: { report_id: first.id } })).toBe(0);
+      const note = await prismaClient.iepChange.findFirstOrThrow({ where: { action: "REPORT_DELETED" } });
+      expect(note.reason).toBe(`WEEKLY report of ${WEEK_A}`);
+      expect((await generate(cookie)).body.data).toMatchObject({ version: 1, status: IepReportStatus.GENERATED });
+    });
+
+    it("lets a manager of the unit remove it too", async () => {
+      const first = await weekly();
+
+      expect((await remove(await signIn(coordinator, MANAGER), first.id)).status).toBe(200);
+    });
+
+    it("refuses a report that is in review, was sent back, or is approved", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const manager = await signIn(coordinator, MANAGER);
+      const sent = (await submit(cookie, await weekly())).body.data!;
+      expect(await remove(cookie, sent.id)).toEqual({ status: 409, body: { errors: IepErrorMessage.REPORT_NOT_DELETABLE } });
+
+      const asked = (await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "More detail" })).body.data!;
+      expect((await remove(cookie, asked.id)).status).toBe(409);
+
+      await changeWeekA();
+      const rebuilt = (await generate(cookie, { expected_version: asked.version })).body.data!;
+      const resent = (await submit(cookie, rebuilt)).body.data!;
+      const approved = (await decide(manager, "coordinator", resent)).body.data!;
+      expect((await remove(manager, approved.id)).status).toBe(409);
+      expect(await prismaClient.iepReport.count({ where: { id: approved.id } })).toBe(1);
+    });
+
+    it("refuses a report that was built again after a revision, because it has been reviewed", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const sent = (await submit(cookie, await weekly())).body.data!;
+      const asked = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "More detail" })).body.data!;
+      await changeWeekA();
+      const rebuilt = (await generate(cookie, { expected_version: asked.version })).body.data!;
+      expect(rebuilt.status).toBe(IepReportStatus.GENERATED);
+
+      expect((await remove(cookie, rebuilt.id)).body.errors).toBe(IepErrorMessage.REPORT_NOT_DELETABLE);
+    });
+
+    it("refuses a report that is not only generated, even when nothing was reviewed", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const first = await weekly();
+      await prismaClient.iepReport.update({ where: { id: first.id }, data: { status: IepReportStatus.REVISION_REQUESTED } });
+
+      expect((await remove(cookie, first.id)).status).toBe(409);
+    });
+
+    it("refuses a report that has a publication", async () => {
+      await prismaClient.guardian.create({ data: { central_id: centralId("del-guardian"), student_id: ids.ana!, full_name: "Siti Ibu", email: "siti.del@parents.example.com", relationship: "MOTHER", is_primary: true, synced_at: new Date() } });
+      const cookie = await signIn(teacher, WRITER);
+      const manager = await signIn(coordinator, MANAGER);
+      const approved = (await decide(manager, "coordinator", (await submit(cookie, await weekly())).body.data!)).body.data!;
+      await call("POST", `/api/iep/reports/${approved.id}/publish`, manager, { expected_version: approved.version, expected_report_version_id: approved.current.id });
+      await prismaClient.iepReport.update({ where: { id: approved.id }, data: { status: IepReportStatus.GENERATED } });
+
+      expect((await remove(cookie, approved.id)).body.errors).toBe(IepErrorMessage.REPORT_NOT_DELETABLE);
+    });
+
+    it("is for someone who writes reports of the student, and refuses an unknown or malformed report", async () => {
+      const first = await weekly();
+
+      expect((await remove(await signIn(otherTeacher, WRITER), first.id)).status).toBe(403);
+      expect((await remove(await signIn(teacher, READER), first.id)).status).toBe(403);
+      expect((await remove(await signIn(faraway, MANAGER, FAR_UNIT), first.id)).status).toBe(403);
+      expect((await remove(await signIn(teacher, WRITER), crypto.randomUUID())).status).toBe(404);
+      expect((await remove(await signIn(teacher, WRITER), "nope")).status).toBe(400);
     });
   });
 

@@ -47,6 +47,8 @@ const entries = z
 export class IepEvidenceValidation {
   static readonly WEEK_QUERY = z.object({ week_starting: week() }).strict();
 
+  static readonly DISCARD_QUERY = z.object({ week_starting: week(), expected_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
+
   static readonly WEEKS_QUERY = z
     .object({
       page: wholeNumber(IepErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
@@ -75,4 +77,5 @@ export type IepEvidenceWeekQuery = z.infer<typeof IepEvidenceValidation.WEEK_QUE
 export type IepEvidenceWeeksQuery = z.infer<typeof IepEvidenceValidation.WEEKS_QUERY>;
 export type IepEvidenceSaveRequest = z.infer<typeof IepEvidenceValidation.SAVE>;
 export type IepEvidenceSubmitRequest = z.infer<typeof IepEvidenceValidation.SUBMIT>;
+export type IepEvidenceDiscardQuery = z.infer<typeof IepEvidenceValidation.DISCARD_QUERY>;
 export type IepEvidenceReopenRequest = z.infer<typeof IepEvidenceValidation.REOPEN>;

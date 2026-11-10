@@ -19,6 +19,7 @@ import { Permission } from "../permissions";
 import { addDays, formatIsoDate, mondayOf, parseIsoDate, todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import type {
+  IepEvidenceDiscardQuery,
   IepEvidenceEntryRequest,
   IepEvidenceReopenRequest,
   IepEvidenceSaveRequest,
@@ -263,6 +264,23 @@ export class IepEvidenceService {
       if (achieved.length > 0) await tx.iepPlan.update({ where: { id: plan.id }, data: { version: { increment: 1 } } });
     });
     return respond(studentId, request.week_starting, principal);
+  }
+
+  // Throws away a draft that was started by mistake. A submitted week is reopened instead, which keeps its trail.
+  static async discard(studentId: string, query: IepEvidenceDiscardQuery, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+    await IepAccessService.assertCanWrite(studentId, principal);
+    await serializable(async (tx) => {
+      const student = await studentForWrite(tx, studentId);
+      const plan = student.iep_plan;
+      if (!plan || !plan.goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+      const existing = await evidenceForWrite(tx, studentId, query.week_starting);
+      if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
+      if (existing.version !== query.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (existing.status !== IepEvidenceStatus.DRAFT) throw new ResponseError(409, IepErrorMessage.EVIDENCE_NOT_DRAFT);
+      await tx.iepWeeklyEvidence.delete({ where: { id: existing.id } });
+      await tx.iepChange.create({ data: { plan_id: plan.id, action: IepAction.EVIDENCE_DISCARDED, reason: `Week of ${query.week_starting}`, changed_by_id: principal.user.id } });
+    });
+    return respond(studentId, query.week_starting, principal);
   }
 
   static async reopen(studentId: string, request: IepEvidenceReopenRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {

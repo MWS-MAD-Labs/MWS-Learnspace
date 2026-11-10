@@ -47,7 +47,9 @@ export enum IepErrorMessage {
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",
   INVALID_PLAN_STATUS = "Plan status must be NOT_STARTED, DRAFT or READY",
   INVALID_AWAITING_REVIEW = "awaiting_review must be true or false",
+  INVALID_VERSION = "The version must be a whole number",
   DATE_ORDER = "The end date must not be before the start date",
+  EFFECTIVE_TO_REQUIRED = "Pick the day the goal ends",
   DUPLICATE_OWNER = "Each responsible teacher can appear only once",
   CONFIRM_REQUIRED = "Confirm that the goal is reopened",
   REASON_REQUIRED = "A reason is required to reopen a goal",
@@ -57,6 +59,8 @@ export enum IepErrorMessage {
   OWNER_NOT_SUPPORTING = "A responsible teacher must be a support teacher of this student",
   GOAL_NOT_ACTIVE = "Only an active goal can get a new version",
   GOAL_NOT_ACHIEVED = "Only an achieved goal can be reopened",
+  GOAL_HAS_EVIDENCE = "This goal has weekly evidence. It cannot be deleted",
+  GOAL_LAST_ACTIVE = "This is the last active goal of a ready IEP. Put the IEP back to draft first",
   VERSION_CONFLICT = "The IEP was changed by someone else. Reload and try again.",
   NO_PLAN = "This student has no IEP yet",
   NOT_READY_YET = "An IEP is ready only with an active goal that has a responsible teacher",
@@ -69,6 +73,7 @@ export enum IepErrorMessage {
   EVIDENCE_NEEDS_ENTRY = "Add at least one goal before submitting",
   EVIDENCE_NOT_FOUND = "No draft was saved for this week",
   EVIDENCE_LOCKED = "This week was submitted. A manager can reopen it",
+  EVIDENCE_NOT_DRAFT = "Only a draft can be discarded. A submitted week is reopened instead",
   EVIDENCE_NOT_SUBMITTED = "Only a submitted week can be reopened",
   EVIDENCE_GOAL_UNKNOWN = "A goal in this week is not an active goal of this student",
   EVIDENCE_GOAL_OUT_OF_PERIOD = "A goal is not in effect during this week",
@@ -102,6 +107,8 @@ export enum IepErrorMessage {
   REPORT_VERSION_MISMATCH = "The report was generated again. Reload and try again.",
   REPORT_IN_REVIEW = "This report is in review. Ask the reviewer for a revision first",
   REPORT_APPROVED_CURRENT = "This report is approved and its evidence has not changed",
+  REPORT_UNCHANGED = "Nothing changed since this report was generated",
+  REPORT_NOT_DELETABLE = "Only a report that was never sent for review or published can be deleted",
 }
 
 // What a week of a report period came to: written, or why it is not asked for, or missing.

@@ -219,7 +219,7 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
       strategy_support: "Visual cues and a short routine every day",
       success_criteria: "Does it without a reminder on four days out of five",
       effective_from: addDays(today, -45),
-      effective_to: null,
+      effective_to: addDays(today, 90),
       owner_person_ids: owners,
     });
     const owner = [actorById("guru-se")!.personId];

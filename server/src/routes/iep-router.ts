@@ -63,6 +63,9 @@ iepRouter.post(
   ...canWrite,
   (c) => IepController.reviseGoal(c),
 );
+iepRouter.delete("/goals/:id", writeLimiterMiddleware, ...canManage, (c) =>
+  IepController.deleteGoal(c),
+);
 iepRouter.post("/goals/:id/reopen", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.reopenGoal(c),
 );
@@ -84,6 +87,12 @@ iepRouter.post(
   writeLimiterMiddleware,
   ...canWrite,
   (c) => IepController.submitEvidence(c),
+);
+iepRouter.delete(
+  "/students/:id/evidence",
+  writeLimiterMiddleware,
+  ...canWrite,
+  (c) => IepController.discardEvidence(c),
 );
 iepRouter.post(
   "/students/:id/evidence/reopen",
@@ -110,6 +119,9 @@ iepRouter.post(
   writeLimiterMiddleware,
   ...canWrite,
   (c) => IepController.generateReport(c),
+);
+iepRouter.delete("/reports/:id", writeLimiterMiddleware, ...canWrite, (c) =>
+  IepController.deleteReport(c),
 );
 iepRouter.get("/reports/:id", readLimiterMiddleware, ...canRead, (c) =>
   IepController.report(c),
