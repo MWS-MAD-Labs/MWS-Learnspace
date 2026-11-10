@@ -18,9 +18,9 @@
   {#if reports.length === 0}
     <p class="muted">{noEvidenceYet ? IepStepText.REPORTS_NEED_EVIDENCE : IepOverviewText.NO_REPORTS}</p>
   {:else}
-    <ul>
+    <ol>
       {#each reports as item (item.id)}
-        <li>
+        <li class="step" data-tone={REPORT_STATUS_TONE[item.status]}>
           <a class="row" href={iepReportRoute(studentId, item.id)}>
             <span>{REPORT_TYPE_LABEL[item.report_type]}: {reportPeriodLabel(item.report_type, item.period_start, item.period_end)}</span>
             <span class="tags">
@@ -30,7 +30,7 @@
           </a>
         </li>
       {/each}
-    </ul>
+    </ol>
   {/if}
   <div class="links">
     <a href={seeAll}>{IepOverviewText.SEE_ALL_REPORTS}</a>
@@ -57,13 +57,41 @@
     font-size: var(--text-md);
   }
 
-  ul {
+  ol {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .step {
+    position: relative;
+    padding-left: var(--space-4);
+  }
+
+  .step::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.45em;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--color-text-muted);
+  }
+
+  .step[data-tone="success"]::before {
+    background: var(--color-success);
+  }
+
+  .step[data-tone="warning"]::before {
+    background: var(--color-warning);
+  }
+
+  .step[data-tone="info"]::before {
+    background: var(--color-info);
   }
 
   .row {

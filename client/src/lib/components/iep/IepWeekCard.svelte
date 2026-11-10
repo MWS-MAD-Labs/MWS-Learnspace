@@ -38,6 +38,8 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
+    border-color: var(--color-primary);
+    border-width: 2px;
   }
 
   h2,

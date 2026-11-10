@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
-  import IepReportsCard from "#lib/components/iep/IepReportsCard.svelte";
+  import IepReportTimeline from "#lib/components/iep/IepReportTimeline.svelte";
+  import IepSummaryCard from "#lib/components/iep/IepSummaryCard.svelte";
   import IepScoreChart from "#lib/components/iep/IepScoreChart.svelte";
   import IepWeekCard from "#lib/components/iep/IepWeekCard.svelte";
-  import { KpiTiles } from "#lib/components/ui/index.ts";
   import { IepEvidenceState, IepPlanStatus } from "#lib/constants/iep.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
@@ -34,12 +34,12 @@
   {/if}
   {#if ready && state.progressKnown}
     {#if state.progress}
-      <KpiTiles {tiles} />
+      <IepSummaryCard name={design.student.full_name} className={design.student.class?.name ?? null} {tiles} submitted={state.progress.summary.weeks_submitted} expected={state.progress.summary.weeks_expected} />
       <IepScoreChart goals={state.progress.goals} />
     {/if}
     <div class="cards">
       <IepWeekCard studentId={design.student.id} week={mondayOf(schoolToday())} state={thisWeek?.state ?? IepEvidenceState.NOT_STARTED} canWrite={design.can_write} />
-      <IepReportsCard studentId={design.student.id} reports={state.recentReports} noEvidenceYet={state.noEvidenceYet} />
+      <IepReportTimeline studentId={design.student.id} reports={state.recentReports} noEvidenceYet={state.noEvidenceYet} />
     </div>
   {/if}
 {/if}

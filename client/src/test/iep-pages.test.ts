@@ -316,6 +316,21 @@ describe("/iep/students/[id]", () => {
       expect(within(list).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
     });
 
+    it("sums the student up with a ring of the weeks submitted, and the report steps as an ordered list", async () => {
+      await openReady(weeks(), reports(reportItem({ status: IepReportStatus.APPROVED })), ready(), WRITER, ok(iepProgress({ summary: { ...iepProgress().summary, weeks_submitted: 3, weeks_expected: 12 } })));
+
+      const summary = screen.getByRole("region", { name: "Alya Putri" });
+      expect(within(summary).getByText("Grade 1 Alpha")).toBeInTheDocument();
+      expect(within(summary).getByRole("img", { name: /Weeks Submitted: 3 of 12/ })).toHaveTextContent("25%");
+      expect(within(screen.getByRole("region", { name: IepOverviewText.REPORTS })).getByRole("list").tagName).toBe("OL");
+    });
+
+    it("shows a dash in the ring while the semester is not known", async () => {
+      await openReady(weeks(), reports(), ready(), WRITER, ok(iepProgress({ summary: { ...iepProgress().summary, weeks_submitted: null, weeks_expected: null } })));
+
+      expect(within(screen.getByRole("region", { name: "Alya Putri" })).getByRole("img")).toHaveTextContent("-");
+    });
+
     it("shows the counts and the score of each goal week by week", async () => {
       await openReady(weeks(), reports());
 
