@@ -14,6 +14,8 @@ vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({ page: pageState }));
 
 const { default: SignInPage } = await import("../routes/guardian/sign-in/+page.svelte");
+const { default: ShellHarness } = await import("./harness/GuardianBareHarness.svelte");
+const { default: Shell } = await import("#lib/components/guardian/GuardianShell.svelte");
 const { default: ListPage } = await import("../routes/guardian/+page.svelte");
 const { default: ReportPage } = await import("../routes/guardian/reports/[id]/+page.svelte");
 const { default: GuardianLayout } = await import("../routes/guardian/+layout.svelte");
@@ -102,7 +104,6 @@ describe("guardian sign in", () => {
     await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
     await screen.findByRole("group", { name: GuardianText.CODE });
     expect(sent(fetch, "POST", 0)).toEqual({ email: "Mom@Parents.example.com" });
-    expect(screen.getByText(GuardianText.CODE_SENT)).toBeTruthy();
 
     await typeCode("12ab34");
     expect(codeValue()).toBe("1234");
@@ -144,6 +145,28 @@ describe("guardian sign in", () => {
   });
 });
 
+describe("the sign-in page without a bar", () => {
+  it("has a headline, the name of the portal above it, and no bar and no card", async () => {
+    mockApi({});
+    guardianSession.ended();
+    render(ShellHarness);
+
+    expect(screen.getByRole("heading", { name: GuardianText.SIGN_IN_HEADLINE })).toBeTruthy();
+    expect(screen.getByText(GuardianText.BRAND)).toBeTruthy();
+    expect(screen.queryByText(GuardianText.PORTAL)).toBeNull();
+    expect(screen.queryByRole("button", { name: GuardianText.SIGN_OUT })).toBeNull();
+    expect(screen.queryByRole("banner")).toBeNull();
+  });
+
+  it("keeps the bar for a guardian who is signed in", async () => {
+    render(Shell, { email: "mom@parents.example.com", onsignout: () => undefined, children: createRawSnippet(() => ({ render: () => "<p>Reports</p>" })) });
+
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByText(GuardianText.PORTAL)).toBeTruthy();
+    expect(screen.getByRole("button", { name: GuardianText.SIGN_OUT })).toBeTruthy();
+  });
+});
+
 describe("the code boxes and the sign-in page", () => {
   it("shows the address masked, one box for each digit, and names each box", async () => {
     mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
@@ -157,7 +180,9 @@ describe("the code boxes and the sign-in page", () => {
     expect(boxes()).toHaveLength(6);
     expect(boxes()[1]!.getAttribute("aria-label")).toBe("Code, digit 2 of 6");
     expect(boxes()[0]!.getAttribute("autocomplete")).toBe("one-time-code");
-    expect(screen.getByText("Step 2 of 2")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: GuardianText.CODE_HEADLINE })).toBeTruthy();
+    expect(screen.queryByText(/Step \d of 2/)).toBeNull();
+    expect(screen.getByText(GuardianText.CODE_SPAM)).toBeTruthy();
   });
 
   it("fills the boxes from a pasted code, and goes back with Backspace and the arrows", async () => {

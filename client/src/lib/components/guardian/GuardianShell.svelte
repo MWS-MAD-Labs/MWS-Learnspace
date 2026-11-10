@@ -10,19 +10,25 @@
 </script>
 
 <div class="shell">
-  <header class="top">
-    <div class="brand">
-      <strong>{GuardianText.BRAND}</strong>
-      <span>{GuardianText.PORTAL}</span>
-    </div>
-    {#if email && onsignout}
+  {#if email && onsignout}
+    <header class="top">
+      <div class="brand">
+        <strong>{GuardianText.BRAND}</strong>
+        <span>{GuardianText.PORTAL}</span>
+      </div>
       <div class="who">
         <span class="email">{email}</span>
         <Button label={GuardianText.SIGN_OUT} variant={ButtonVariant.OUTLINE} onclick={onsignout} />
       </div>
-    {/if}
-  </header>
-  <main class="content">{@render children()}</main>
+    </header>
+    <main class="content">{@render children()}</main>
+  {:else}
+    <!-- Before sign-in there is no bar: the name of the portal sits above the form. -->
+    <main class="bare">
+      <p class="wordmark">{GuardianText.BRAND}</p>
+      {@render children()}
+    </main>
+  {/if}
 </div>
 
 <style lang="scss">
@@ -64,6 +70,25 @@
   .email {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .bare {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 100%;
+    max-width: 24rem;
+    margin: 0 auto;
+    padding: 14vh var(--space-4) var(--space-8);
+  }
+
+  .wordmark {
+    margin: 0;
+    color: var(--color-primary);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    text-align: center;
   }
 
   .content {

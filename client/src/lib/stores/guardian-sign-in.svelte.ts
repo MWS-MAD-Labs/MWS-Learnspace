@@ -13,7 +13,6 @@ export class GuardianSignInState {
   email = $state("");
   code = $state("");
   error = $state("");
-  notice = $state("");
   busy = $state(false);
   // Whether families can use the portal now, and when not, what the hours are.
   portalOpen = $state(true);
@@ -74,7 +73,6 @@ export class GuardianSignInState {
       this.step = GuardianStep.CODE;
       this.code = "";
       this.error = "";
-      this.notice = GuardianText.CODE_SENT;
       this.#startCooldown();
     } else if (result === GuardianSignInResult.CLOSED) {
       await this.#closed();
@@ -111,6 +109,5 @@ export class GuardianSignInState {
     this.step = GuardianStep.EMAIL;
     this.code = "";
     this.error = "";
-    this.notice = "";
   }
 }

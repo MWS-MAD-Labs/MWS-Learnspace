@@ -9,11 +9,13 @@
     length: number;
     value: string;
     disabled?: boolean;
+    // The label stays for screen readers when the heading above already says what to type.
+    hideLabel?: boolean;
     error?: string;
     oninput: (value: string) => void;
   };
 
-  let { id, label, digitLabel, of, length, value, disabled = false, error, oninput }: Props = $props();
+  let { id, label, digitLabel, of, length, value, disabled = false, hideLabel = false, error, oninput }: Props = $props();
 
   let boxes = $state<HTMLInputElement[]>([]);
   const digits = $derived(Array.from({ length }, (_, index) => value[index] ?? ""));
@@ -59,7 +61,7 @@
 </script>
 
 <div class="field">
-  <span class="label" id="{id}-label">{label}</span>
+  <span class="label" class:hidden={hideLabel} id="{id}-label">{label}</span>
   <div class="boxes" role="group" aria-labelledby="{id}-label" aria-describedby={error ? `${id}-error` : undefined}>
     {#each digits as digit, index (index)}
       <input
@@ -95,17 +97,21 @@
     font-size: var(--text-sm);
     font-weight: 500;
     line-height: 1;
+
+    &.hidden {
+      @include visually-hidden;
+    }
   }
 
   .boxes {
     display: flex;
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
 
   input {
     flex: 1 1 0;
     min-width: 0;
-    height: 3.25rem;
+    height: 3.5rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
