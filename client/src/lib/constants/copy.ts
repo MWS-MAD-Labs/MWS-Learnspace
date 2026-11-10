@@ -988,6 +988,7 @@ export enum IepText {
 
 export enum IepTabLabel {
   NAVIGATION = "Student IEP sections",
+  OVERVIEW = "Overview",
   PLAN = "Plan",
   EVIDENCE = "Weekly Evidence",
   REPORTS = "Reports",
@@ -1016,18 +1017,6 @@ export enum IepReviewDecisionLabel {
   DIRECTOR_REVISION_REQUESTED = "Revision requested by the director",
 }
 
-export enum IepReportQueueLabel {
-  AWAITING = "Awaiting Review",
-  REVISION_REQUESTED = "Revision Requested",
-  APPROVED = "Approved",
-  ALL = "All",
-}
-
-export enum IepReportStageLabel {
-  COORDINATOR = "Coordinator",
-  DIRECTOR = "Director",
-}
-
 export enum IepReportColumnLabel {
   STUDENT = "Student",
   TYPE = "Type",
@@ -1035,12 +1024,6 @@ export enum IepReportColumnLabel {
   STATUS = "Status",
   VERSION = "Version",
   UPDATED = "Updated",
-}
-
-export enum IepReportTabLabel {
-  NAVIGATION = "IEP sections",
-  STUDENTS = "Students",
-  REVIEWS = "Report Reviews",
 }
 
 export enum IepReportText {
@@ -1294,14 +1277,30 @@ export enum IepReportListText {
 }
 
 export enum IepOverviewText {
-  BACK_TO_IEP = "Back to Student IEP",
   THIS_WEEK = "This Week",
   REPORTS = "Reports",
-  PLAN = "Plan",
   WRITE_THIS_WEEK = "Write This Week's Evidence",
   VIEW_THIS_WEEK = "View This Week",
   SEE_ALL_WEEKS = "See All Weeks",
   SEE_ALL_REPORTS = "See All Reports",
   NO_REPORTS = "No reports yet.",
   SHARED = "Shared",
+}
+
+export enum IepListText {
+  AWAITING_REVIEW = "Awaiting Review",
+  WAITING_FILTER = "Waiting for My Review",
+}
+
+export enum IepProgressText {
+  CHART_TITLE = "Scores per Goal",
+  NO_POINTS = "No week has been submitted yet.",
+  SCORE = "Score",
+  ACHIEVED = "Achieved",
+  ACTIVE_GOALS = "Active Goals",
+  ACHIEVED_GOALS = "Achieved Goals",
+  WEEKS_SUBMITTED = "Weeks Submitted",
+  AWAITING_REVIEW = "Awaiting Your Review",
+  OF = "of",
+  UNKNOWN = "-",
 }

@@ -2,15 +2,17 @@ import {
   IepColumnLabel,
   IepFormText,
   IepGoalStatusLabel,
+  IepListText,
   IepOutstandingHint,
   IepOutstandingLabel,
   IepPlanStatusLabel,
   IepStepText,
+  IepTabLabel,
   ClassText,
 } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { iepStudentRoute } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
@@ -25,6 +27,7 @@ export enum IepColumn {
   GOALS = "goals",
   OWNERS = "owners",
   OPEN_ITEMS = "open-items",
+  AWAITING = "awaiting",
   UPDATED = "updated",
 }
 
@@ -39,6 +42,10 @@ export const IEP_COLUMNS: readonly TableColumn[] = [
   { key: IepColumn.OPEN_ITEMS, label: IepColumnLabel.OPEN_ITEMS },
   { key: IepColumn.UPDATED, label: IepColumnLabel.UPDATED },
 ];
+
+// Reviewers also see how many reports of each student wait for them.
+export const iepColumns = (reviewer: boolean): readonly TableColumn[] =>
+  reviewer ? IEP_COLUMNS.flatMap((column) => (column.key === IepColumn.STATUS ? [column, { key: IepColumn.AWAITING, label: IepListText.AWAITING_REVIEW }] : [column])) : IEP_COLUMNS;
 
 export const PLAN_STATUS_TONE: Record<IepPlanStatus, BadgeTone> = {
   [IepPlanStatus.READY]: BadgeTone.SUCCESS,
@@ -89,6 +96,8 @@ export function iepCell(item: IepStudent, key: string): string {
       return item.class?.name ?? ClassText.EMPTY_VALUE;
     case IepColumn.GOALS:
       return String(item.active_goal_count);
+    case IepColumn.AWAITING:
+      return item.awaiting_review > 0 ? String(item.awaiting_review) : ClassText.EMPTY_VALUE;
     case IepColumn.UPDATED:
       return item.updated_at ? formatSchoolDateTime(item.updated_at, SCHOOL_TIME_ZONE) : ClassText.EMPTY_VALUE;
     default:
@@ -144,10 +153,36 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   owner_person_ids: form.owner_person_ids,
 });
 
-// ---- Pages of one student
+// ---- Tabs of one student
 
-// Weekly evidence and the reports lie under the IEP of the student; the IEP itself is the overview.
-export const isInnerIepPage = (pathname: string, studentId: string) => pathname.startsWith(`${iepStudentRoute(studentId)}/`);
+export type IepStudentTab = { label: IepTabLabel; href: string };
+
+export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)}/plan`;
+
+// Overview and Plan are always there. Weekly evidence and reports are for a ready plan.
+export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
+  return [
+    { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) },
+    { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) },
+    ...(ready
+      ? [
+          { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },
+          { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId) },
+        ]
+      : []),
+  ];
+}
+
+// The tab that holds a page: the longest tab address the path starts with, so a report keeps Reports lit.
+export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[]): string | undefined {
+  return tabs
+    .filter((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}
+
+// The pages that wait for a ready plan.
+export const needsReadyPlan = (pathname: string, studentId: string) =>
+  [iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 // ---- What to do next on the plan
 

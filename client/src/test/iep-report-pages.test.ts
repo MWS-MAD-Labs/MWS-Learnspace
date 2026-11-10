@@ -1,9 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceWeeksPath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPublishText, IepReportFormText, IepReportListText, IepStepText, IepReportQueueLabel, IepReportStageLabel, IepReportTabLabel, IepReportText } from "#lib/constants/copy.ts";
+import { iepEvidenceWeeksPath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepPublishText, IepReportFormText, IepReportListText, IepStepText, IepReportText } from "#lib/constants/copy.ts";
 import { IepEvidenceState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -24,15 +23,12 @@ vi.mock("$app/state", () => ({ page: pageState }));
 const { default: StudentReportsRoute } = await import("../routes/(app)/iep/students/[id]/reports/+page.svelte");
 const { default: Harness } = await import("./harness/IepStudentContextHarness.svelte");
 const { default: ReportPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/+page.svelte");
-const { default: QueuePage } = await import("../routes/(app)/iep/(overview)/reports/+page.svelte");
-const { default: OverviewLayout } = await import("../routes/(app)/iep/(overview)/+layout.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const READER = [Permission.USE, Permission.IEP_READ];
 const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 const COORDINATOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
 const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
-const BOTH = [...COORDINATOR, Permission.IEP_APPROVE];
 
 const as = (permissions: string[]) => {
   session.user = validMe({ permissions });
@@ -45,7 +41,6 @@ const cellsOf = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell
 const LIST = iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "WEEKLY", page: "1", size: "10" });
 const ACADEMIC_YEARS = "/api/academic-years";
 const REPORT = iepReportPath(REPORT_ID);
-const queuePath = (over: Record<string, string> = {}) => iepReportQueuePath({ stage: "COORDINATOR", queue: "AWAITING", page: "1", size: "10", ...over });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -486,109 +481,5 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     await open(report(), WRITER);
 
     expect(screen.queryByText(IepPublishText.TITLE)).toBeNull();
-  });
-});
-
-describe("/iep/reports (the review queue)", () => {
-  const open = async (permissions: string[], routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
-    const fetch = mockApi({ [queuePath()]: [ok(reportList([reportItem({ status: IepReportStatus.COORDINATOR_REVIEW }), reportItem({ id: SECOND_REPORT_ID, student: { id: IEP_STUDENT_ID, full_name: "Budi Santoso" }, report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-09-30", status: IepReportStatus.COORDINATOR_REVIEW })]))], ...routes });
-    as(permissions);
-    render(QueuePage);
-    await screen.findByRole("table", { name: IepReportText.QUEUE_CAPTION });
-    return fetch;
-  };
-
-  it("lists what waits for review, the student first, one value in each cell", async () => {
-    await open(COORDINATOR);
-
-    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Alya Putri", "Weekly", "14 Sept to 20 Sept 2026", "Coordinator Review", "Not shared", "1"]);
-    expect(cellsOf(rowsOf()[1]!)[0]).toBe("Budi Santoso");
-    expect(screen.getByRole("link", { name: "1 Sept to 30 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, SECOND_REPORT_ID));
-  });
-
-  it("asks for the coordinator's queue, and has no stage choice for someone who is only a coordinator", async () => {
-    const fetch = await open(COORDINATOR);
-
-    expect(String(fetch.mock.calls.at(-1)![0])).toContain("stage=COORDINATOR");
-    expect(screen.queryByRole("button", { name: new RegExp(`^${IepReportText.STAGE_LABEL}`) })).toBeNull();
-  });
-
-  it("asks for the director's queue for a director", async () => {
-    const fetch = mockApi({ [queuePath({ stage: "DIRECTOR" })]: [ok(reportList([]))] });
-    as(DIRECTOR);
-    render(QueuePage);
-
-    expect(await screen.findByText(IepReportText.QUEUE_EMPTY)).toBeInTheDocument();
-    expect(String(fetch.mock.calls.at(-1)![0])).toContain("stage=DIRECTOR");
-  });
-
-  it("lets someone who is both choose the stage", async () => {
-    const fetch = await open(BOTH, { [queuePath({ stage: "DIRECTOR" })]: [ok(reportList([]))] });
-
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${IepReportText.STAGE_LABEL}`) }));
-    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual([IepReportStageLabel.COORDINATOR, IepReportStageLabel.DIRECTOR]);
-    await userEvent.click(screen.getByRole("option", { name: IepReportStageLabel.DIRECTOR }));
-
-    expect(await screen.findByText(IepReportText.QUEUE_EMPTY)).toBeInTheDocument();
-    expect(String(fetch.mock.calls.at(-1)![0])).toContain("stage=DIRECTOR");
-  });
-
-  it("filters by the state and by the type, from the first page", async () => {
-    const fetch = await open(COORDINATOR, {
-      [queuePath({ queue: "APPROVED" })]: [ok(reportList([]))],
-      [queuePath({ queue: "APPROVED", report_type: "MONTHLY" })]: [ok(reportList([]))],
-    });
-
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(IepReportText.QUEUE_LABEL) }));
-    await userEvent.click(screen.getByRole("option", { name: IepReportQueueLabel.APPROVED }));
-    await userEvent.click(await screen.findByRole("button", { name: new RegExp(IepReportText.TYPE_LABEL) }));
-    await userEvent.click(screen.getByRole("option", { name: "Monthly" }));
-
-    await vi.waitFor(() => expect(String(fetch.mock.calls.at(-1)![0])).toContain("report_type=MONTHLY"));
-    expect(String(fetch.mock.calls.at(-1)![0])).toContain("queue=APPROVED");
-    expect(String(fetch.mock.calls.at(-1)![0])).toContain("page=1");
-  });
-
-  it("tries again after a failure", async () => {
-    mockApi({ [queuePath()]: [{ status: 500, body: {} }, ok(reportList([]))] });
-    as(COORDINATOR);
-    render(QueuePage);
-
-    await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
-
-    expect(await screen.findByText(IepReportText.QUEUE_EMPTY)).toBeInTheDocument();
-  });
-
-  it("sends someone who reviews nothing back to the students, and asks the server for nothing", async () => {
-    const fetch = mockApi({});
-    as(WRITER);
-    render(QueuePage);
-
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.IEP, { replaceState: true }));
-    expect(fetch).not.toHaveBeenCalled();
-  });
-});
-
-describe("the IEP sections", () => {
-  const children = createRawSnippet(() => ({ render: () => "<p>Content</p>" }));
-  const tabs = () => screen.queryByRole("navigation", { name: IepReportTabLabel.NAVIGATION });
-
-  it("shows the Report Reviews tab only to a coordinator or a director", () => {
-    pageState.url = new URL("http://app.test/iep");
-    as(READER);
-    render(OverviewLayout, { children });
-    expect(tabs()).toBeNull();
-    expect(screen.getByText("Content")).toBeInTheDocument();
-    cleanup();
-
-    as(COORDINATOR);
-    render(OverviewLayout, { children });
-    expect(within(tabs()!).getAllByRole("link").map((link) => link.textContent)).toEqual([IepReportTabLabel.STUDENTS, IepReportTabLabel.REVIEWS]);
-    expect(within(tabs()!).getByRole("link", { name: IepReportTabLabel.STUDENTS })).toHaveAttribute("aria-current", "page");
-    cleanup();
-
-    as(DIRECTOR);
-    render(OverviewLayout, { children });
-    expect(tabs()).not.toBeNull();
   });
 });

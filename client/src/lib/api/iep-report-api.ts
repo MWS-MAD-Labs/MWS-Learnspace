@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportQueuePath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
 import { IepReviewStage, type IepReportType, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
@@ -21,8 +21,6 @@ export const fetchStudentReports = (studentId: string, params: Partial<Record<Ie
   read(iepStudentReportsPath(studentId, params), reportListResponseSchema);
 
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
-
-export const fetchReportQueue = (params: Partial<Record<IepReportQuery, string>>): Promise<ApiResult<IepReportList>> => read(iepReportQueuePath(params), reportListResponseSchema);
 
 export async function generateReport(studentId: string, body: { report_type: IepReportType; period_start: string; expected_version: number }): Promise<ChangeResult<IepReport>> {
   return change(await postJsonWithRefresh(iepStudentReportsWritePath(studentId), body), [HttpStatus.OK], parseReport);

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ClassText, IepFormText, IepStepText, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
+import { ClassText, IepFormText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, iepNextStep, isInnerIepPage, outstandingItems, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, type GoalForm } from "#lib/utils/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
 const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_text: "Goal", strategy_support: "Strategy", success_criteria: "Criteria", ...overrides });
@@ -101,14 +101,46 @@ describe("what to do next on the plan", () => {
   });
 });
 
-describe("the pages of a student", () => {
+describe("the columns of the student list", () => {
+  it("adds Awaiting Review after Status for a reviewer only", () => {
+    expect(iepColumns(false)).toEqual(IEP_COLUMNS);
+    expect(iepColumns(true).map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Awaiting Review", "Active Goals", "Responsible", "Open Items", "Updated"]);
+  });
+
+  it("shows the number of reports waiting, or a dash for none", () => {
+    expect(iepCell(iepStudent({ awaiting_review: 3 }), "awaiting")).toBe("3");
+    expect(iepCell(iepStudent({ awaiting_review: 0 }), "awaiting")).toBe(ClassText.EMPTY_VALUE);
+  });
+});
+
+describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("tells the overview from the pages under it", () => {
-    expect(isInnerIepPage(base, IEP_STUDENT_ID)).toBe(false);
-    expect(isInnerIepPage(`${base}/evidence`, IEP_STUDENT_ID)).toBe(true);
-    expect(isInnerIepPage(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
-    expect(isInnerIepPage("/iep", IEP_STUDENT_ID)).toBe(false);
+  it("has Overview and Plan, and Weekly Evidence and Reports once the plan is ready", () => {
+    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN]);
+    expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => [tab.label, tab.href])).toEqual([
+      [IepTabLabel.OVERVIEW, base],
+      [IepTabLabel.PLAN, `${base}/plan`],
+      [IepTabLabel.EVIDENCE, `${base}/evidence`],
+      [IepTabLabel.REPORTS, `${base}/reports`],
+    ]);
+  });
+
+  it("lights the tab whose address holds the page, the longest one when several do", () => {
+    const tabs = iepStudentTabs(IEP_STUDENT_ID, true);
+
+    expect(activeTabHref(base, tabs)).toBe(base);
+    expect(activeTabHref(`${base}/plan`, tabs)).toBe(`${base}/plan`);
+    expect(activeTabHref(`${base}/reports/abc`, tabs)).toBe(`${base}/reports`);
+    expect(activeTabHref("/iep", tabs)).toBeUndefined();
+    expect(activeTabHref(`${base}/reportsx`, tabs)).toBe(base);
+  });
+
+  it("tells the pages that wait for a ready plan from the others", () => {
+    expect(needsReadyPlan(`${base}/evidence`, IEP_STUDENT_ID)).toBe(true);
+    expect(needsReadyPlan(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
+    expect(needsReadyPlan(base, IEP_STUDENT_ID)).toBe(false);
+    expect(needsReadyPlan(`${base}/plan`, IEP_STUDENT_ID)).toBe(false);
   });
 });
 

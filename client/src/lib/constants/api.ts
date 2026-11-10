@@ -14,7 +14,6 @@ export enum ApiPath {
   OBSERVATION_AUDIT = "/api/observation-audit",
   OBSERVATION_SUMMARY = "/api/observation-summary",
   IEP_STUDENTS = "/api/iep/students",
-  IEP_REPORT_QUEUE = "/api/iep/report-queue",
   AUDIT_SUMMARY = "/api/audit-summary",
   SCHOOL_HOURS = "/api/school-hours",
 }
@@ -150,12 +149,12 @@ export const observationAuditPath = (params: Partial<Record<ObservationAuditQuer
 export type IepPath =
   | `${ApiPath.IEP_STUDENTS}/${string}`
   | `${ApiPath.IEP_STUDENTS}?${string}`
-  | `${ApiPath.IEP_REPORT_QUEUE}?${string}`
   | `/api/iep/goals/${string}`
   | `/api/iep/reports/${string}`;
 
 export enum IepQuery {
   PLAN_STATUS = "plan_status",
+  AWAITING_REVIEW = "awaiting_review",
   PAGE = "page",
   SIZE = "size",
 }
@@ -183,7 +182,6 @@ export const iepStudentReportsWritePath = (studentId: string): IepPath => `${iep
 export const iepReportPath = (reportId: string): IepPath => `/api/iep/reports/${encodeURIComponent(reportId)}`;
 export const iepReportSubmitPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/submit`;
 export const iepReportDecisionPath = (reportId: string, stage: "coordinator" | "director"): IepPath => `${iepReportPath(reportId)}/${stage}-decision`;
-export const iepReportQueuePath = (params: Partial<Record<IepReportQuery, string>>): IepPath => `${ApiPath.IEP_REPORT_QUEUE}?${reportQuery(params)}`;
 
 export enum IepEvidenceQuery {
   WEEK_STARTING = "week_starting",
@@ -240,3 +238,5 @@ export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianA
 
 export const iepReportPublishPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publish`;
 export const iepReportPublicationsPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publications`;
+
+export const iepProgressPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/progress`;

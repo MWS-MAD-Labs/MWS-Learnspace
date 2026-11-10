@@ -11,6 +11,8 @@ export class IepListState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   data = $state<IepList | null>(null);
   filter = $state<IepPlanStatus | typeof ALL_PLAN_STATUSES>(ALL_PLAN_STATUSES);
+  // Only the students with a report waiting for the caller.
+  waiting = $state(false);
   page = $state(1);
   pageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
   #request = 0;
@@ -22,6 +24,7 @@ export class IepListState {
     this.status = LoadStatus.LOADING;
     const result = await fetchIepStudents({
       [IepQuery.PLAN_STATUS]: this.filter === ALL_PLAN_STATUSES ? "" : this.filter,
+      [IepQuery.AWAITING_REVIEW]: this.waiting ? "true" : "",
       [IepQuery.PAGE]: String(this.page),
       [IepQuery.SIZE]: this.pageSize,
     });
@@ -36,6 +39,12 @@ export class IepListState {
 
   setFilter(filter: IepPlanStatus | typeof ALL_PLAN_STATUSES) {
     this.filter = filter;
+    this.page = 1;
+    return this.load();
+  }
+
+  setWaiting(waiting: boolean) {
+    this.waiting = waiting;
     this.page = 1;
     return this.load();
   }

@@ -3,15 +3,15 @@
   import { ClassText, IepText } from "#lib/constants/copy.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
   import type { IepListState } from "#lib/stores/iep-list.svelte.ts";
-  import { IEP_COLUMNS, IepColumn, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
+  import { IepColumn, iepColumns, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
 
-  let { list }: { list: IepListState } = $props();
+  let { list, reviewer = false }: { list: IepListState; reviewer?: boolean } = $props();
 </script>
 
 {#if list.slice && list.slice.total === 0}
   <EmptyState title={IepText.EMPTY} />
 {:else if list.slice && list.data}
-  <Table columns={IEP_COLUMNS} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
+  <Table columns={iepColumns(reviewer)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
     {#snippet cell(item, column)}
       {#if column.key === IepColumn.STUDENT}
         <a class="link" href={iepStudentRoute(item.student.id)}>{item.student.full_name}</a>

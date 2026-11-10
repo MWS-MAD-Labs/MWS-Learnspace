@@ -2,8 +2,6 @@ import {
   IepPublishText,
   IepReportColumnLabel,
   IepReportListText,
-  IepReportQueueLabel,
-  IepReportStageLabel,
   IepReportStatusLabel,
   IepReportText,
   IepReportTypeLabel,
@@ -13,7 +11,7 @@ import { IepReportQuery } from "#lib/constants/api.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { iepStudentReportsRoute } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { IepReportQueue, IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } from "#lib/constants/iep.ts";
+import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
@@ -51,18 +49,6 @@ export const DECISION_LABEL: Record<IepReviewDecision, IepReviewDecisionLabel> =
   [IepReviewDecision.COORDINATOR_REVISION_REQUESTED]: IepReviewDecisionLabel.COORDINATOR_REVISION_REQUESTED,
   [IepReviewDecision.DIRECTOR_APPROVED]: IepReviewDecisionLabel.DIRECTOR_APPROVED,
   [IepReviewDecision.DIRECTOR_REVISION_REQUESTED]: IepReviewDecisionLabel.DIRECTOR_REVISION_REQUESTED,
-};
-
-export const QUEUE_LABEL: Record<IepReportQueue, IepReportQueueLabel> = {
-  [IepReportQueue.AWAITING]: IepReportQueueLabel.AWAITING,
-  [IepReportQueue.REVISION_REQUESTED]: IepReportQueueLabel.REVISION_REQUESTED,
-  [IepReportQueue.APPROVED]: IepReportQueueLabel.APPROVED,
-  [IepReportQueue.ALL]: IepReportQueueLabel.ALL,
-};
-
-export const STAGE_LABEL: Record<IepReviewStage, IepReportStageLabel> = {
-  [IepReviewStage.COORDINATOR]: IepReportStageLabel.COORDINATOR,
-  [IepReviewStage.DIRECTOR]: IepReportStageLabel.DIRECTOR,
 };
 
 // The report is in this review, which says whose decision it waits for.
@@ -109,8 +95,6 @@ export const parseReportType = (value: string | null): IepReportType => Object.v
 
 // The list of one type of a student's reports, which is also where a report's back link goes.
 export const reportsListHref = (studentId: string, type: IepReportType) => `${iepStudentReportsRoute(studentId)}?${new URLSearchParams({ [IepReportQuery.REPORT_TYPE]: type })}`;
-
-export const QUEUE_REPORT_COLUMNS: readonly TableColumn[] = [column(ReportColumn.STUDENT, IepReportColumnLabel.STUDENT), ...STUDENT_REPORT_COLUMNS];
 
 export const periodLabel = (start: string, end: string) => `${shortDateLabel(start)} to ${shortDateLabel(end)} ${end.slice(0, 4)}`;
 

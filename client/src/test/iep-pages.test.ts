@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceWeeksPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepEvidenceText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepStepText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { iepEvidenceWeeksPath, iepProgressPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepEvidenceText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepProgressText, IepStepText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -12,7 +12,7 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { REPORT_ID, reportItem } from "./iep-report-fixtures.ts";
-import { GOAL_ID, IEP_STUDENT_ID, OTHER_TEACHER, TEACHER, iepDesign, iepGoal, iepList, iepStudent, iepVersion } from "./iep-fixtures.ts";
+import { GOAL_ID, IEP_STUDENT_ID, OTHER_TEACHER, TEACHER, iepDesign, iepGoal, iepList, iepProgress, iepStudent, iepVersion } from "./iep-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -21,6 +21,7 @@ vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-00
 
 const { default: ListPage } = await import("../routes/(app)/iep/(overview)/+page.svelte");
 const { default: DesignPage } = await import("./harness/IepStudentHarness.svelte");
+const { default: OverviewPage } = await import("./harness/IepOverviewHarness.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const READER = [Permission.USE, Permission.IEP_READ];
@@ -62,6 +63,42 @@ describe("/iep", () => {
 
     expect(cells(bodyRows()[0]!).slice(0, 7)).toEqual(["Alya Putri", "Grade 1 Alpha", `2 ${IepText.NEED_MANY}`, "Sari Se", IepPlanStatusLabel.DRAFT, "1", "Sari Se"]);
     expect(within(table).getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}`);
+  });
+
+  it("shows a reviewer how many reports of each student wait, and a filter to those students", async () => {
+    const WAITING = iepStudentsPath({ awaiting_review: "true", page: "1", size: "10" });
+    const fetch = mockApi({ [LIST]: [ok(iepList([iepStudent({ awaiting_review: 2 }), iepStudent({ student: { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" }, awaiting_review: 0 })]))], [WAITING]: [ok(iepList([iepStudent({ awaiting_review: 2 })]))] });
+    as(MANAGER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    expect(screen.getByRole("columnheader", { name: IepListText.AWAITING_REVIEW })).toBeInTheDocument();
+    expect(cells(bodyRows()[0]!)[5]).toBe("2");
+    expect(cells(bodyRows()[1]!)[5]).toBe("-");
+    await userEvent.click(screen.getByRole("checkbox", { name: IepListText.WAITING_FILTER }));
+
+    await vi.waitFor(() => expect(bodyRows()).toHaveLength(1));
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("awaiting_review=true"))).toBe(true);
+  });
+
+  it("shows no review column or filter to someone who reviews nothing", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent()]))] });
+    as(WRITER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    expect(screen.queryByRole("columnheader", { name: IepListText.AWAITING_REVIEW })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: IepListText.WAITING_FILTER })).toBeNull();
+  });
+
+  it("has no Report Reviews tab: the students are the page", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent()]))] });
+    as(MANAGER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    expect(screen.queryByRole("navigation", { name: /sections/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Report Reviews/ })).toBeNull();
   });
 
   it("opens multiple need types and shows an unassigned SE Teacher", async () => {
@@ -212,22 +249,23 @@ describe("/iep/students/[id]", () => {
     expect(screen.queryByRole("button", { name: IepText.MARK_READY })).toBeNull();
   });
 
-  describe("the IEP as one page", () => {
+  describe("the overview", () => {
     const WEEKS = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
     const RECENT = iepStudentReportsPath(IEP_STUDENT_ID, { size: "3" });
+    const PROGRESS = iepProgressPath(IEP_STUDENT_ID);
     const weekOf = (week_starting: string, state: string) => ({ week_starting, state, version: 1, entry_count: 1, submitted_at: null });
     const weeks = (...items: ReturnType<typeof weekOf>[]) => ok({ items, paging: { page: 1, size: 52, total: items.length, total_pages: 1 } });
     const reports = (...items: unknown[]) => ok({ items, paging: { page: 1, size: 3, total: items.length, total_pages: 1 } });
     const ready = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ plan_status: IepPlanStatus.READY, ...over });
-    const openReady = async (week: ReturnType<typeof ok>, recent: ReturnType<typeof ok>, design = ready(), permissions: string[] = WRITER) => {
-      mockApi({ [DESIGN]: [ok(design)], [WEEKS]: [week], [RECENT]: [recent] });
+    const openReady = async (week: ReturnType<typeof ok>, recent: ReturnType<typeof ok>, design = ready(), permissions: string[] = WRITER, progress = ok(iepProgress())) => {
+      mockApi({ [DESIGN]: [ok(design)], [WEEKS]: [week], [RECENT]: [recent], [PROGRESS]: [progress] });
       as(permissions);
-      render(DesignPage);
+      render(OverviewPage);
       await screen.findByRole("heading", { name: design.student.full_name });
       await screen.findByRole("region", { name: IepOverviewText.REPORTS });
     };
 
-    it("shows this week and the latest reports above the plan, for a ready plan", async () => {
+    it("shows this week and the latest reports for a ready plan", async () => {
       await openReady(weeks(weekOf("2026-11-02", "DRAFT")), reports(reportItem({ period_start: "2026-10-26", period_end: "2026-11-01", status: IepReportStatus.APPROVED })));
 
       const week = screen.getByRole("region", { name: IepOverviewText.THIS_WEEK });
@@ -238,7 +276,41 @@ describe("/iep/students/[id]", () => {
       const list = screen.getByRole("region", { name: IepOverviewText.REPORTS });
       expect(within(list).getByRole("link", { name: /Weekly: 26 Oct to 1 Nov 2026/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
       expect(within(list).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
-      expect(screen.getByRole("heading", { name: IepOverviewText.PLAN })).toBeInTheDocument();
+    });
+
+    it("shows the counts and the score of each goal week by week", async () => {
+      await openReady(weeks(), reports());
+
+      expect(screen.getByText(IepProgressText.ACTIVE_GOALS).nextElementSibling).toHaveTextContent("1");
+      expect(screen.getByText(IepProgressText.ACHIEVED_GOALS).nextElementSibling).toHaveTextContent("1");
+      expect(screen.getByText(IepProgressText.WEEKS_SUBMITTED).nextElementSibling).toHaveTextContent("2 of 4");
+      const chart = screen.getByRole("img", { name: /Scores per Goal/ });
+      expect(chart.getAttribute("aria-label")).toContain("Greets a classmate by name: Score 4, 2");
+      expect(chart.querySelectorAll("circle")).toHaveLength(3);
+      expect(chart.querySelectorAll("polyline")).toHaveLength(1);
+      expect(screen.getByText(IepProgressText.ACHIEVED)).toBeInTheDocument();
+    });
+
+    it("says no week was submitted instead of an empty chart", async () => {
+      await openReady(weeks(), reports(), ready(), WRITER, ok(iepProgress({ goals: [{ goal_id: GOAL_ID, goal_text: "Greets a classmate by name", status: "ACTIVE", points: [] }] })));
+
+      expect(screen.getByText(IepProgressText.NO_POINTS)).toBeInTheDocument();
+      expect(screen.queryByRole("img", { name: /Scores per Goal/ })).toBeNull();
+    });
+
+    it("shows the number of reports waiting only to a reviewer", async () => {
+      await openReady(weeks(), reports(), ready({ can_manage: true }), MANAGER, ok(iepProgress({ summary: { active_goals: 1, achieved_goals: 0, weeks_submitted: 1, weeks_expected: 1, reports_awaiting_review: 2 } })));
+      expect(screen.getByText(IepProgressText.AWAITING_REVIEW).nextElementSibling).toHaveTextContent("2");
+      cleanup();
+
+      await openReady(weeks(), reports(), ready(), WRITER);
+      expect(screen.queryByText(IepProgressText.AWAITING_REVIEW)).toBeNull();
+    });
+
+    it("shows a dash for the weeks when no semester is running", async () => {
+      await openReady(weeks(), reports(), ready(), WRITER, ok(iepProgress({ summary: { active_goals: 1, achieved_goals: 0, weeks_submitted: null, weeks_expected: null, reports_awaiting_review: 0 } })));
+
+      expect(screen.getByText(IepProgressText.WEEKS_SUBMITTED).nextElementSibling).toHaveTextContent("-");
     });
 
     it("offers to write the week when none was started, and only to view it once it is submitted", async () => {
@@ -268,8 +340,7 @@ describe("/iep/students/[id]", () => {
     it("says reports need submitted evidence when there is none yet, and points to the weeks", async () => {
       await openReady(weeks(), reports());
 
-      const list = screen.getByRole("region", { name: IepOverviewText.REPORTS });
-      expect(within(list).getByText(IepStepText.REPORTS_NEED_EVIDENCE)).toBeInTheDocument();
+      expect(within(screen.getByRole("region", { name: IepOverviewText.REPORTS })).getByText(IepStepText.REPORTS_NEED_EVIDENCE)).toBeInTheDocument();
       expect(within(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
     });
 
@@ -282,15 +353,19 @@ describe("/iep/students/[id]", () => {
     it("shows no cards until the weeks and the reports are known, so there is no guess to correct", async () => {
       mockApi({ [DESIGN]: [ok(ready())] });
       as(WRITER);
-      render(DesignPage);
+      render(OverviewPage);
       await screen.findByRole("heading", { name: ready().student.full_name });
 
       expect(screen.queryByRole("region", { name: IepOverviewText.THIS_WEEK })).toBeNull();
       expect(screen.queryByRole("region", { name: IepOverviewText.REPORTS })).toBeNull();
+      expect(screen.queryByRole("img", { name: /Scores per Goal/ })).toBeNull();
     });
 
-    it("shows the plan alone, with what it needs next, while it is not ready", async () => {
-      await open(iepDesign({ plan_status: IepPlanStatus.DRAFT, can_manage: true }));
+    it("shows only what the plan needs next while it is not ready", async () => {
+      mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT, can_manage: true }))] });
+      as(MANAGER);
+      render(OverviewPage);
+      await screen.findByRole("heading", { name: "Alya Putri" });
 
       expect(screen.queryByRole("region", { name: IepOverviewText.THIS_WEEK })).toBeNull();
       expect(screen.queryByRole("region", { name: IepOverviewText.REPORTS })).toBeNull();

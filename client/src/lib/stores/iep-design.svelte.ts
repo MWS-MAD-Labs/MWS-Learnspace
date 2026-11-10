@@ -1,6 +1,6 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepGoal, fetchIepDesign, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepGoal, fetchIepDesign, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepFormText, IepText, ToastMessage } from "#lib/constants/copy.ts";
@@ -10,7 +10,7 @@ import { emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBod
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
-import type { IepDesign, IepGoal } from "#lib/validation/iep.ts";
+import type { IepDesign, IepGoal, IepProgress } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
@@ -31,6 +31,8 @@ export class IepDesignState {
   // The weeks of evidence that exist, and the latest reports of any type, for the cards of the overview.
   weeks = $state<EvidenceWeeks["items"]>([]);
   recentReports = $state<IepReportItem[]>([]);
+  // The scores of each goal by week and the counts of the overview; null until asked for or when it cannot be.
+  progress = $state<IepProgress | null>(null);
   // True once the weeks and the reports were asked for, so the cards never show a guess.
   progressKnown = $state(false);
   form = $state<GoalForm | null>(null);
@@ -83,6 +85,7 @@ export class IepDesignState {
       this.weeks = [];
       this.recentReports = [];
       this.progressKnown = false;
+      this.progress = null;
       return;
     }
     const weeks = await fetchEvidenceWeeks(this.studentId);
@@ -91,6 +94,8 @@ export class IepDesignState {
     const reports = await fetchStudentReports(this.studentId, { [IepReportQuery.SIZE]: String(RECENT_REPORTS) });
     this.recentReports = reports.status === LoadStatus.OK ? reports.data.items : [];
     this.reportCount = reports.status === LoadStatus.OK ? reports.data.paging.total : null;
+    const progress = await fetchIepProgress(this.studentId);
+    this.progress = progress.status === LoadStatus.OK ? progress.data : null;
     this.progressKnown = true;
   }
 

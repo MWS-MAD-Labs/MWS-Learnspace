@@ -56,6 +56,7 @@ export const iepStudentSchema = z.object({
   owners: z.array(z.string().max(LIMITS.MEMBER_NAME_MAX)),
   need_types: z.array(z.enum(SpecialNeedType)),
   support_teacher: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable(),
+  awaiting_review: z.number().int().min(0),
   updated_at: z.string().nullable(),
 });
 
@@ -81,3 +82,26 @@ export type IepGoalBody = {
   effective_to: string | null;
   owner_person_ids: string[];
 };
+
+// Shapes from docs/server/api-iep.md, "Progres siswa".
+const weekDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const iepProgressSchema = z.object({
+  goals: z.array(
+    z.object({
+      goal_id: z.uuid(),
+      goal_text: z.string().max(LIMITS.IEP_TEXT_MAX),
+      status: z.enum(["ACTIVE", "ACHIEVED"]),
+      points: z.array(z.object({ week_starting: weekDate, score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX) })).max(LIMITS.IEP_PROGRESS_WEEKS),
+    }),
+  ),
+  summary: z.object({
+    active_goals: z.number().int().min(0),
+    achieved_goals: z.number().int().min(0),
+    weeks_submitted: z.number().int().min(0).nullable(),
+    weeks_expected: z.number().int().min(0).nullable(),
+    reports_awaiting_review: z.number().int().min(0),
+  }),
+});
+export const iepProgressResponseSchema = z.object({ data: iepProgressSchema });
+export type IepProgress = z.infer<typeof iepProgressSchema>;

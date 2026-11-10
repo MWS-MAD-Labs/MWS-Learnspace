@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepProgressPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepReadiness } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { iepDesignResponseSchema, iepListResponseSchema, type IepDesign, type IepGoalBody, type IepList } from "#lib/validation/iep.ts";
+import { iepDesignResponseSchema, iepListResponseSchema, iepProgressResponseSchema, type IepDesign, type IepGoalBody, type IepList, type IepProgress } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -18,6 +18,8 @@ async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema
 const parseDesign = (body: unknown): IepDesign | null => iepDesignResponseSchema.safeParse(body).data?.data ?? null;
 
 export const fetchIepStudents = (params: Partial<Record<IepQuery, string>>): Promise<ApiResult<IepList>> => read(iepStudentsPath(params), iepListResponseSchema);
+
+export const fetchIepProgress = (studentId: string): Promise<ApiResult<IepProgress>> => read(iepProgressPath(studentId), iepProgressResponseSchema);
 
 export const fetchIepDesign = (studentId: string): Promise<ApiResult<IepDesign>> => read(iepStudentPath(studentId), iepDesignResponseSchema);
 

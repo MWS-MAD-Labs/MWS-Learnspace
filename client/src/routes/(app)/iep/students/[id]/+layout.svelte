@@ -3,9 +3,9 @@
   import { onMount, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepOverviewText, IepText } from "#lib/constants/copy.ts";
+  import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { iepStudentRoute, Route } from "#lib/constants/routes.ts";
@@ -13,7 +13,7 @@
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, isInnerIepPage } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepStudentTabs, needsReadyPlan } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -33,9 +33,10 @@
 
   const design = $derived(state.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
-  const inner = $derived(isInnerIepPage(page.url.pathname, studentId));
-  // Evidence and reports are for a ready plan; for any other the address goes back to the IEP.
-  const waiting = $derived(inner && status !== IepPlanStatus.READY);
+  const ready = $derived(status === IepPlanStatus.READY);
+  const tabs = $derived(iepStudentTabs(studentId, ready));
+  // Evidence and reports are for a ready plan; for any other the address goes back to the overview.
+  const waiting = $derived(needsReadyPlan(page.url.pathname, studentId) && !ready);
 
   $effect(() => {
     if (state.status === LoadStatus.OK && waiting) void goto(iepStudentRoute(studentId), { replaceState: true });
@@ -55,9 +56,7 @@
         {IepText.PLAN_LABEL}
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
       </p>
-      {#if inner && !waiting}
-        <IconLink href={iepStudentRoute(studentId)} label={IepOverviewText.BACK_TO_IEP} icon={ArrowLeft} />
-      {/if}
+      <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={activeTabHref(page.url.pathname, tabs) ?? ""} />
       {#if !waiting}
         {@render children()}
       {/if}

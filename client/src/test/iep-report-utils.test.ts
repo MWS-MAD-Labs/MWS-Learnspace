@@ -3,7 +3,6 @@ import { IepReportStatus, IepReportType, IepReviewStage } from "#lib/constants/i
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import {
-  QUEUE_REPORT_COLUMNS,
   REPORT_STATUS_TONE,
   STUDENT_REPORT_COLUMNS,
   canReviewReports,
@@ -132,10 +131,6 @@ describe("labels and lists", () => {
     expect(STUDENT_REPORT_COLUMNS.map((column) => reportCell(item, column.key))).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "", "Not shared", "3", "Out of date", expect.stringContaining("2026")]);
     expect(reportCell(reportItem(), "evidence")).toBe("Up to date");
     expect(reportCell(reportItem({ published_at: "2026-09-22T03:00:00.000Z" }), "shared")).toContain("22 Sept 2026");
-  });
-
-  it("puts the student first in the review queue", () => {
-    expect(QUEUE_REPORT_COLUMNS.map((column) => column.key)).toEqual(["student", ...STUDENT_REPORT_COLUMNS.map((column) => column.key)]);
   });
 
   it("colors a status by where the report stands", () => {
