@@ -11,13 +11,14 @@ import * as mailer from "../lib/mailer";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
-import type { IepDesignResponse } from "../model/iep-model";
+import type { IepDesignResponse, IepProgressResponse, IepStudentListResponse } from "../model/iep-model";
 import type { IepCoverageResponse, IepReportListResponse, IepReportResponse } from "../model/iep-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
+import { IepProgressService } from "../service/iep-progress-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
-import { addDays } from "../utils/date";
+import { addDays, mondayOf, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
@@ -624,6 +625,94 @@ describe("IEP reports", () => {
       expect((await coverage(reader, IepReportType.MONTHLY, "2026-09-02")).body.errors).toBe(IepErrorMessage.PERIOD_NOT_MONTH);
       expect((await coverage(reader, "NOPE", "2026-09-01")).status).toBe(400);
       expect((await call("GET", `/api/iep/students/${ids.ana}/report-coverage?report_type=MONTHLY`, reader)).status).toBe(400);
+    });
+  });
+
+  describe("progress and the review marker", () => {
+    const progress = (cookie: string, student = "ana") => call<IepProgressResponse>("GET", `/api/iep/students/${ids[student]}/progress`, cookie);
+    const students = (cookie: string, query = "") => call<IepStudentListResponse>("GET", `/api/iep/students${query}`, cookie);
+    const awaitingOf = (list: IepStudentListResponse) => Object.fromEntries(list.items.map((item) => [item.student.full_name, item.awaiting_review]));
+    const sendWeekly = async () => (await submit(await signIn(teacher, WRITER), await weekly())).body.data!;
+
+    it("gives each goal the score of every submitted week, oldest first, and counts the goals", async () => {
+      const recent = addDays(mondayOf(todayIn("Asia/Jakarta")), -14);
+      await submitWeek(recent, { score: 4 });
+
+      const res = (await progress(await signIn(teacher, READER))).body.data!;
+
+      expect(res.goals).toHaveLength(1);
+      expect(res.goals[0]).toMatchObject({ goal_id: goalId, goal_text: "Greets a classmate", status: "ACTIVE" });
+      expect(res.goals[0]!.points.at(-1)).toEqual({ week_starting: recent, score: 4 });
+      expect(res.goals[0]!.points.map((point) => point.week_starting)).toEqual([...res.goals[0]!.points.map((point) => point.week_starting)].sort());
+      expect(res.summary).toMatchObject({ active_goals: 1, achieved_goals: 0, reports_awaiting_review: 0 });
+    });
+
+    it("leaves out a week that was only a draft, and counts a goal that was achieved", async () => {
+      const recent = addDays(mondayOf(todayIn("Asia/Jakarta")), -7);
+      const cookie = await signIn(teacher, WRITER);
+      await call("PUT", `/api/iep/students/${ids.ana}/evidence`, cookie, { week_starting: recent, expected_version: 0, entries: [entry({ score: 1 })] });
+      await prismaClient.iepGoal.update({ where: { id: goalId }, data: { status: "ACHIEVED", achieved_at: new Date() } });
+
+      const res = (await progress(cookie)).body.data!;
+
+      expect(res.goals[0]!.points.some((point) => point.week_starting === recent)).toBe(false);
+      expect(res.summary).toMatchObject({ active_goals: 0, achieved_goals: 1 });
+    });
+
+    it("counts the weeks of the semester that were written against the weeks that are asked for", async () => {
+      await readySince("2026-08-01");
+
+      expect(await IepProgressService.semesterWeeks(ids.ana!, "2026-10-14")).toEqual({ submitted: 2, expected: 12 });
+      expect(await IepProgressService.semesterWeeks(ids.ana!, "2027-08-01")).toBeNull();
+    });
+
+    it("counts the reports that wait for the stage of the caller, and nothing for anyone else", async () => {
+      await sendWeekly();
+
+      expect((await progress(await signIn(coordinator, MANAGER))).body.data!.summary.reports_awaiting_review).toBe(1);
+      expect((await progress(await signIn(teacher, WRITER))).body.data!.summary.reports_awaiting_review).toBe(0);
+      expect((await progress(await signIn(director, DIRECTOR))).body.data!.summary.reports_awaiting_review).toBe(0);
+    });
+
+    it("refuses a student out of reach, and one that does not exist", async () => {
+      expect((await progress(await signIn(faraway, MANAGER, FAR_UNIT))).status).toBe(403);
+      expect((await call("GET", `/api/iep/students/${crypto.randomUUID()}/progress`, await signIn(teacher, READER))).status).toBe(404);
+      expect((await call("GET", "/api/iep/students/nope/progress", await signIn(teacher, READER))).status).toBe(400);
+    });
+
+    it("marks in the student list the reports waiting for the stage of the caller", async () => {
+      await sendWeekly();
+
+      const coordinatorList = (await students(await signIn(coordinator, MANAGER))).body.data!;
+      const teacherList = (await students(await signIn(teacher, WRITER))).body.data!;
+
+      expect(awaitingOf(coordinatorList).Ana).toBe(1);
+      expect(awaitingOf(teacherList).Ana).toBe(0);
+    });
+
+    it("filters the student list to those with a report waiting, by stage, and to nobody for a caller who reviews nothing", async () => {
+      await sendWeekly();
+      const manager = await signIn(coordinator, MANAGER);
+
+      expect((await students(manager, "?awaiting_review=true")).body.data!.items.map((item) => item.student.full_name)).toEqual(["Ana"]);
+      expect((await students(manager, "?awaiting_review=false")).body.data!.items.length).toBeGreaterThanOrEqual(1);
+      expect((await students(await signIn(director, DIRECTOR), "?awaiting_review=true")).body.data!.items).toEqual([]);
+      expect((await students(await signIn(teacher, WRITER), "?awaiting_review=true")).body.data!.items).toEqual([]);
+      expect((await students(manager, "?awaiting_review=maybe")).status).toBe(400);
+    });
+
+    it("moves a periodic report to the director's list once the coordinator approved it", async () => {
+      const cookie = await signIn(teacher, WRITER);
+      const month = (await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" })).body.data!;
+      const sent = (await submit(cookie, month)).body.data!;
+      const manager = await signIn(coordinator, MANAGER);
+      expect(awaitingOf((await students(manager)).body.data!).Ana).toBe(1);
+
+      await decide(manager, "coordinator", sent);
+
+      expect(awaitingOf((await students(manager)).body.data!).Ana).toBe(0);
+      const director_ = await signIn(director, DIRECTOR);
+      expect((await students(director_, "?awaiting_review=true")).body.data!.items.map((item) => item.student.full_name)).toEqual(["Ana"]);
     });
   });
 

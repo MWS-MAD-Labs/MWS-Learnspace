@@ -46,6 +46,7 @@ export enum IepErrorMessage {
   INVALID_PAGE = "Page must be a positive whole number",
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",
   INVALID_PLAN_STATUS = "Plan status must be NOT_STARTED, DRAFT or READY",
+  INVALID_AWAITING_REVIEW = "awaiting_review must be true or false",
   DATE_ORDER = "The end date must not be before the start date",
   DUPLICATE_OWNER = "Each responsible teacher can appear only once",
   CONFIRM_REQUIRED = "Confirm that the goal is reopened",

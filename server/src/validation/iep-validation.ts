@@ -32,6 +32,7 @@ export class IepValidation {
   static readonly LIST_QUERY = z
     .object({
       plan_status: z.enum(IepPlanStatus, { error: IepErrorMessage.INVALID_PLAN_STATUS }).optional(),
+      awaiting_review: z.enum(["true", "false"], { error: IepErrorMessage.INVALID_AWAITING_REVIEW }).transform((value) => value === "true").optional(),
       page: wholeNumber(IepErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
       size: wholeNumber(IepErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.IEP_PAGE_SIZE_MAX).default(LIMITS.IEP_PAGE_SIZE_DEFAULT),
     })

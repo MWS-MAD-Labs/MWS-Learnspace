@@ -30,6 +30,7 @@ import type {
 } from "../validation/iep-validation";
 import { serializable } from "../utils/iep-transaction";
 import { IepAccessService } from "./iep-access-service";
+import { reviewStatusesOf } from "./iep-report-review-service";
 
 const has = (principal: AuthPrincipal, permission: Permission) =>
   principal.user.permissions.includes(permission);
@@ -87,8 +88,13 @@ export class IepService {
               },
             }
           : {};
+    const waiting = reviewStatusesOf(principal);
     const where: Prisma.StudentWhereInput = {
-      AND: [await IepAccessService.reach(principal), planWhere],
+      AND: [
+        await IepAccessService.reach(principal),
+        planWhere,
+        ...(query.awaiting_review ? [{ iep_reports: { some: { status: { in: waiting } } } }] : []),
+      ],
     };
     const [total, students] = await Promise.all([
       prismaClient.student.count({ where }),
@@ -100,6 +106,12 @@ export class IepService {
         select: { ...studentSelect, iep_plan: { include: planInclude } },
       }),
     ]);
+    const counts = await prismaClient.iepReport.groupBy({
+      by: ["student_id"],
+      where: { student_id: { in: students.map((student) => student.id) }, status: { in: waiting } },
+      _count: { _all: true },
+    });
+    const awaiting = new Map(counts.map((row) => [row.student_id, row._count._all]));
     return {
       items: students.map((student) => {
         const plan = student.iep_plan;
@@ -126,6 +138,7 @@ export class IepService {
           owners,
           need_types: student.special_need_types,
           support_teacher: student.supports[0]?.member_name ?? null,
+          awaiting_review: awaiting.get(student.id) ?? 0,
           updated_at: plan?.updated_at.toISOString() ?? null,
         };
       }),

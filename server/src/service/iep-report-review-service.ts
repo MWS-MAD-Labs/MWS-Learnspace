@@ -22,6 +22,12 @@ const WAITING: Record<IepReviewStage, IepReportStatus> = {
   [IepReviewStage.DIRECTOR]: IepReportStatus.DIRECTOR_REVIEW,
 };
 
+// The report statuses that wait for this person: the stage of each review permission they hold, none for others.
+export const reviewStatusesOf = (principal: AuthPrincipal): IepReportStatus[] =>
+  Object.values(IepReviewStage)
+    .filter((stage) => principal.user.permissions.includes(PERMISSION[stage]))
+    .map((stage) => WAITING[stage]);
+
 function assertMay(stage: IepReviewStage, principal: AuthPrincipal) {
   if (!principal.user.permissions.includes(PERMISSION[stage])) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
 }

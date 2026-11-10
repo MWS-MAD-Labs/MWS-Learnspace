@@ -56,6 +56,8 @@ export type IepStudentItem = {
   owners: string[];
   need_types: SpecialNeedType[];
   support_teacher: string | null;
+  // Reports waiting for the review stage of the caller (coordinator or director); 0 for anyone else.
+  awaiting_review: number;
   updated_at: string | null;
 };
 
@@ -118,3 +120,23 @@ export function outstandingOf(plan: PlanRow | null, hasSupportTeacher = true): I
   if (plan.readiness === "DRAFT") outstanding.push(IepOutstanding.NOT_READY);
   return [...missingSupport, ...outstanding];
 }
+
+export type IepProgressGoal = {
+  goal_id: string;
+  goal_text: string;
+  status: "ACTIVE" | "ACHIEVED";
+  // The score of each submitted week, oldest first.
+  points: { week_starting: string; score: number }[];
+};
+
+export type IepProgressResponse = {
+  goals: IepProgressGoal[];
+  summary: {
+    active_goals: number;
+    achieved_goals: number;
+    // Weeks of the semester of today up to this week: written, and asked for. Null outside a semester.
+    weeks_submitted: number | null;
+    weeks_expected: number | null;
+    reports_awaiting_review: number;
+  };
+};

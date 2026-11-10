@@ -11,6 +11,7 @@ import { IepReviewStage } from "../constants/iep";
 import { IepValidation } from "../validation/iep-validation";
 import { Validation } from "../validation/validation";
 import { IepCoverageService } from "../service/iep-coverage-service";
+import { IepProgressService } from "../service/iep-progress-service";
 
 type Ctx = Context<{ Variables: AuthVariables }>;
 
@@ -79,6 +80,11 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepEvidenceValidation.REOPEN, await body(c));
     return c.json({ data: await IepEvidenceService.reopen(params.id, request, c.get("principal")) });
+  }
+
+  static async progress(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepProgressService.get(params.id, c.get("principal")) });
   }
 
   static async reportCoverage(c: Ctx) {
