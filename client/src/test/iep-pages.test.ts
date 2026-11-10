@@ -289,7 +289,7 @@ describe("/iep/students/[id]", () => {
 
   describe("the overview", () => {
     const WEEKS = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
-    const RECENT = iepStudentReportsPath(IEP_STUDENT_ID, { size: "3" });
+    const RECENT = iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" });
     const PROGRESS = iepProgressPath(IEP_STUDENT_ID);
     const weekOf = (week_starting: string, state: string) => ({ week_starting, state, version: 1, entry_count: 1, submitted_at: null });
     const weeks = (...items: ReturnType<typeof weekOf>[]) => ok({ items, paging: { page: 1, size: 52, total: items.length, total_pages: 1 } });
@@ -300,7 +300,7 @@ describe("/iep/students/[id]", () => {
       as(permissions);
       render(OverviewPage);
       await screen.findByRole("heading", { name: design.student.full_name });
-      await screen.findByRole("region", { name: IepOverviewText.REPORTS });
+      await screen.findByRole("article", { name: "Weekly" });
     };
 
     it("shows this week and the latest reports for a ready plan", async () => {
@@ -311,18 +311,19 @@ describe("/iep/students/[id]", () => {
       expect(within(week).getByText("Draft")).toBeInTheDocument();
       expect(within(week).getByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
       expect(within(week).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toBeInTheDocument();
-      const list = screen.getByRole("region", { name: IepOverviewText.REPORTS });
-      expect(within(list).getByRole("link", { name: /Weekly: Week 4, October 2026 \(26 Oct to 1 Nov\)/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
-      expect(within(list).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
+      const weekly = screen.getByRole("article", { name: "Weekly" });
+      expect(within(weekly).getByRole("link", { name: /Week 4, October 2026 \(26 Oct to 1 Nov\)/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
+      expect(within(weekly).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
+      expect(within(screen.getByRole("article", { name: "Monthly" })).getByText(IepStepText.REPORTS_NEED_EVIDENCE)).toBeInTheDocument();
     });
 
-    it("sums the student up with a ring of the weeks submitted, and the report steps as an ordered list", async () => {
+    it("sums the student up with a ring of the weeks submitted, and a column for each kind of report", async () => {
       await openReady(weeks(), reports(reportItem({ status: IepReportStatus.APPROVED })), ready(), WRITER, ok(iepProgress({ summary: { ...iepProgress().summary, weeks_submitted: 3, weeks_expected: 12 } })));
 
       const summary = screen.getByRole("region", { name: "Alya Putri" });
       expect(within(summary).getByText("Grade 1 Alpha")).toBeInTheDocument();
       expect(within(summary).getByRole("img", { name: /Weeks Submitted: 3 of 12/ })).toHaveTextContent("25%");
-      expect(within(screen.getByRole("region", { name: IepOverviewText.REPORTS })).getByRole("list").tagName).toBe("OL");
+      expect(screen.getAllByRole("article").map((column) => within(column).getByRole("heading").textContent)).toEqual(["Weekly", "Monthly", "Semester"]);
     });
 
     it("shows a dash in the ring while the semester is not known", async () => {
@@ -387,20 +388,21 @@ describe("/iep/students/[id]", () => {
     it("opens the list of the type of the latest report", async () => {
       await openReady(weeks(), reports(reportItem({ report_type: IepReportType.MONTHLY, period_start: "2026-10-01", period_end: "2026-10-31" })));
 
-      expect(screen.getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=MONTHLY`);
+      expect(within(screen.getByRole("article", { name: "Monthly" })).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=MONTHLY`);
+      expect(within(screen.getByRole("article", { name: "Monthly" })).getByRole("link", { name: /1 Nov to 31 Oct|October 2026|1 Oct/ })).toBeInTheDocument();
     });
 
     it("says reports need submitted evidence when there is none yet, and points to the weeks", async () => {
       await openReady(weeks(), reports());
 
-      expect(within(screen.getByRole("region", { name: IepOverviewText.REPORTS })).getByText(IepStepText.REPORTS_NEED_EVIDENCE)).toBeInTheDocument();
+      expect(screen.getAllByText(IepStepText.REPORTS_NEED_EVIDENCE)).toHaveLength(3);
       expect(within(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
     });
 
     it("says there are no reports yet once evidence was submitted", async () => {
       await openReady(weeks(weekOf("2026-10-26", "SUBMITTED")), reports());
 
-      expect(within(screen.getByRole("region", { name: IepOverviewText.REPORTS })).getByText(IepOverviewText.NO_REPORTS)).toBeInTheDocument();
+      expect(screen.getAllByText(IepOverviewText.NO_REPORTS)).toHaveLength(3);
     });
 
     it("shows no cards until the weeks and the reports are known, so there is no guess to correct", async () => {

@@ -166,3 +166,15 @@ export const canReviewReports = (permissions: readonly string[]) => reviewStages
 
 // Writing a report is for the teacher of the student and the manager of the unit; the server checks which students.
 export const canWriteReports = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE) || permissions.includes(Permission.IEP_MANAGE);
+
+export type OverviewColumn = { type: IepReportType; title: string; report: IepReportItem | null };
+
+// The newest report of Weekly, Monthly and Semester (a mid semester counts with the semester), for the overview.
+export function latestByColumn(reports: readonly IepReportItem[]): OverviewColumn[] {
+  const newest = (types: IepReportType[]) => [...reports].filter((item) => types.includes(item.report_type)).sort((a, b) => b.period_start.localeCompare(a.period_start))[0] ?? null;
+  return [
+    { type: IepReportType.WEEKLY, title: REPORT_TYPE_LABEL[IepReportType.WEEKLY], report: newest([IepReportType.WEEKLY]) },
+    { type: IepReportType.MONTHLY, title: REPORT_TYPE_LABEL[IepReportType.MONTHLY], report: newest([IepReportType.MONTHLY]) },
+    { type: IepReportType.SEMESTER, title: REPORT_TYPE_LABEL[IepReportType.SEMESTER], report: newest([IepReportType.MID_SEMESTER, IepReportType.SEMESTER]) },
+  ];
+}

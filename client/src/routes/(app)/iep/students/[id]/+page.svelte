@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
-  import IepReportTimeline from "#lib/components/iep/IepReportTimeline.svelte";
+  import IepReportColumns from "#lib/components/iep/IepReportColumns.svelte";
   import IepSummaryCard from "#lib/components/iep/IepSummaryCard.svelte";
   import IepScoreChart from "#lib/components/iep/IepScoreChart.svelte";
   import IepWeekCard from "#lib/components/iep/IepWeekCard.svelte";
@@ -39,15 +39,15 @@
     {/if}
     <div class="cards">
       <IepWeekCard studentId={design.student.id} week={mondayOf(schoolToday())} state={thisWeek?.state ?? IepEvidenceState.NOT_STARTED} canWrite={design.can_write} />
-      <IepReportTimeline studentId={design.student.id} reports={state.recentReports} noEvidenceYet={state.noEvidenceYet} />
+      <IepReportColumns studentId={design.student.id} reports={state.recentReports} noEvidenceYet={state.noEvidenceYet} />
     </div>
   {/if}
 {/if}
 
 <style lang="scss">
   .cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: var(--space-4);
   }
 </style>

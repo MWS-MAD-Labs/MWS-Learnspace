@@ -18,7 +18,7 @@ import { toast } from "./toast.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
 
 // How many of the latest reports the overview lists.
-const RECENT_REPORTS = 3;
+const RECENT_REPORTS = 20;
 
 // State of /iep/students/[id]: the plan with its goals, the goal form (new goal or new version), the reopen dialog
 // and the version history.
