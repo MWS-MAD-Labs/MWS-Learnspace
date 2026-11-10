@@ -7,6 +7,7 @@ export enum GuardianSessionStatus {
   LOADING = "loading",
   SIGNED_IN = "signed-in",
   SIGNED_OUT = "signed-out",
+  CLOSED = "closed",
   UNAVAILABLE = "unavailable",
 }
 
@@ -15,6 +16,7 @@ export enum GuardianSignInResult {
   INVALID = "invalid",
   WRONG_CODE = "wrong-code",
   TOO_MANY = "too-many",
+  CLOSED = "closed",
   UNAVAILABLE = "unavailable",
 }
 

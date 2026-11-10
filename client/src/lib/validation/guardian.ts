@@ -15,6 +15,8 @@ export const guardianMeSchema = z.object({
 });
 export const guardianMeResponseSchema = z.object({ data: guardianMeSchema });
 
+export const guardianPortalStatusResponseSchema = z.object({ data: z.object({ open: z.boolean(), message: z.string().max(LIMITS.GUARDIAN_PORTAL_MESSAGE_MAX).nullable() }) });
+
 const item = {
   id: z.uuid(),
   student: z.object({ id: z.uuid(), full_name: studentName }),

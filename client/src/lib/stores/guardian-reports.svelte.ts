@@ -19,6 +19,8 @@ export class GuardianReportsState {
       this.status = LoadStatus.OK;
     } else if (result.status === LoadStatus.REDIRECTING) {
       guardianSession.ended();
+    } else if (result.status === LoadStatus.FORBIDDEN) {
+      void guardianSession.closed();
     } else {
       this.status = result.status;
     }

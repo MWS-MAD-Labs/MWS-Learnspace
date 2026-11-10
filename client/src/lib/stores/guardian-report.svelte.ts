@@ -20,6 +20,8 @@ export class GuardianReportState {
       this.status = LoadStatus.OK;
     } else if (result.status === LoadStatus.REDIRECTING) {
       guardianSession.ended();
+    } else if (result.status === LoadStatus.FORBIDDEN) {
+      void guardianSession.closed();
     } else {
       this.status = result.status;
     }
@@ -34,6 +36,8 @@ export class GuardianReportState {
       toast.success(GuardianText.MARKED_READ);
     } else if (result.status === LoadStatus.REDIRECTING) {
       guardianSession.ended();
+    } else if (result.status === LoadStatus.FORBIDDEN) {
+      void guardianSession.closed();
     } else {
       toast.error(GuardianText.MARK_FAILED);
     }

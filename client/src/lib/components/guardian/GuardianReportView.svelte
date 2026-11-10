@@ -11,12 +11,13 @@
 
   let { state, report }: { state: GuardianReportState; report: GuardianReport } = $props();
 
-  const sections = (goal: GuardianReport["report"]["goals"][number]) => [
-    { title: GuardianText.PROGRESS, text: goal.progress },
-    { title: GuardianText.STRENGTHS, text: goal.strengths },
-    { title: GuardianText.SUPPORT_NEEDS, text: goal.support_needs },
-    { title: GuardianText.HOME_SCHOOL, text: goal.home_school_connection },
-  ];
+  // What helps, what the family can do, and what is going well, side by side. A point the school left empty is not shown.
+  const points = (goal: GuardianReport["report"]["goals"][number]) =>
+    [
+      { title: GuardianText.STRENGTHS, text: goal.strengths },
+      { title: GuardianText.SUPPORT_NEEDS, text: goal.support_needs },
+      { title: GuardianText.HOME_SCHOOL, text: goal.home_school_connection },
+    ].filter((point) => point.text.trim() !== "");
 </script>
 
 <div class="view">
@@ -40,16 +41,18 @@
           <Badge label={goal.status === GuardianGoalStatus.ACHIEVED ? GuardianText.GOAL_ACHIEVED : GuardianText.GOAL_ACTIVE} tone={goal.status === GuardianGoalStatus.ACHIEVED ? BadgeTone.SUCCESS : BadgeTone.INFO} />
         </header>
         <p class="muted">{GuardianText.BASED_ON} {goal.weeks_of_evidence} {goal.weeks_of_evidence === 1 ? GuardianText.WEEK_NOTES_ONE : GuardianText.WEEK_NOTES_MANY}</p>
-        <dl>
-          {#each sections(goal) as section (section.title)}
-            {#if section.text}
-              <div>
-                <dt>{section.title}</dt>
-                <dd>{section.text}</dd>
-              </div>
-            {/if}
+        <div class="story">
+          <p class="label">{GuardianText.PROGRESS}</p>
+          <p class="narrative">{goal.progress}</p>
+        </div>
+        <ul class="points">
+          {#each points(goal) as point (point.title)}
+            <li>
+              <p class="label">{point.title}</p>
+              <p class="text">{point.text}</p>
+            </li>
           {/each}
-        </dl>
+        </ul>
       </article>
     </Card>
   {/each}
@@ -75,13 +78,24 @@
     margin: 0;
   }
 
+  h1 {
+    font-size: var(--text-xl);
+  }
+
   h2 {
-    font-size: var(--text-md);
+    font-size: var(--text-lg);
   }
 
   h3 {
     font-size: var(--text-md);
+    font-weight: 700;
     overflow-wrap: anywhere;
+  }
+
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
   }
 
   .muted {
@@ -110,19 +124,53 @@
     gap: var(--space-3);
   }
 
-  dl {
+  .story {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    margin: 0;
+    gap: var(--space-1);
+    max-width: 48rem;
   }
 
-  dt {
+  .label {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
     font-weight: 600;
   }
 
-  dd {
+  .narrative {
     margin: 0;
+    font-size: var(--text-md);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .points {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .points li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .text {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

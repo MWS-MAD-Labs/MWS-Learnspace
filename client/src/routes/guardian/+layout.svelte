@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import GuardianClosedNotice from "#lib/components/guardian/GuardianClosedNotice.svelte";
   import GuardianShell from "#lib/components/guardian/GuardianShell.svelte";
   import { ErrorState, FullPageLoader } from "#lib/components/ui/index.ts";
   import { GuardianText } from "#lib/constants/copy.ts";
@@ -24,6 +25,10 @@
 
 {#if guardianSession.status === GuardianSessionStatus.UNAVAILABLE}
   <ErrorState title={GuardianText.LOAD_FAILED_TITLE} message={GuardianText.LOAD_FAILED_MESSAGE} fullPage onretry={() => guardianSession.load()} />
+{:else if guardianSession.status === GuardianSessionStatus.CLOSED}
+  <GuardianShell>
+    <GuardianClosedNotice message={guardianSession.closedMessage} onretry={() => guardianSession.load()} />
+  </GuardianShell>
 {:else if guardianSession.status === GuardianSessionStatus.LOADING || target}
   <FullPageLoader label={GuardianText.CHECKING} />
 {:else}

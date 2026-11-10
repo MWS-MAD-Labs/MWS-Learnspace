@@ -18,7 +18,7 @@ const { default: ListPage } = await import("../routes/guardian/+page.svelte");
 const { default: ReportPage } = await import("../routes/guardian/reports/[id]/+page.svelte");
 const { default: GuardianLayout } = await import("../routes/guardian/+layout.svelte");
 const { guardianSession } = await import("#lib/stores/guardian-session.svelte.ts");
-const { guardianRedirect, childOptions } = await import("#lib/utils/guardian.ts");
+const { guardianRedirect, childOptions, maskEmail } = await import("#lib/utils/guardian.ts");
 
 const ANA = "11111111-1111-4111-8111-111111111111";
 const BUDI = "22222222-2222-4222-8222-222222222222";
@@ -44,6 +44,20 @@ const detail = (over: Record<string, unknown> = {}) => ({ ...item(PUB_1), is_cur
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
 
+const boxes = () => screen.getAllByRole("textbox", { name: new RegExp(`^${GuardianText.CODE_DIGIT}`) }) as HTMLInputElement[];
+const codeValue = () => boxes().map((box) => box.value).join("");
+// Types into the boxes of the code, from the first empty one.
+const typeCode = async (text: string) => {
+  const empty = boxes().find((box) => box.value === "") ?? boxes()[0]!;
+  await userEvent.click(empty);
+  await userEvent.keyboard(text);
+};
+const reachCodeStep = async () => {
+  await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
+  await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
+  await screen.findByRole("group", { name: GuardianText.CODE });
+};
+
 beforeEach(() => {
   goto.mockReset();
   pageState.params = {};
@@ -66,7 +80,7 @@ describe("guardian sign in", () => {
     await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
 
     expect(screen.getByText(GuardianText.EMAIL_INVALID)).toBeTruthy();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(calls(fetch, "POST")).toHaveLength(0);
   });
 
   it("keeps Send Code off until an email is typed", async () => {
@@ -86,13 +100,13 @@ describe("guardian sign in", () => {
 
     await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), " Mom@Parents.example.com ");
     await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
-    await screen.findByLabelText(GuardianText.CODE);
+    await screen.findByRole("group", { name: GuardianText.CODE });
     expect(sent(fetch, "POST", 0)).toEqual({ email: "Mom@Parents.example.com" });
     expect(screen.getByText(GuardianText.CODE_SENT)).toBeTruthy();
 
-    await userEvent.type(screen.getByLabelText(GuardianText.CODE), "12ab34");
-    expect((screen.getByLabelText(GuardianText.CODE) as HTMLInputElement).value).toBe("1234");
-    await userEvent.type(screen.getByLabelText(GuardianText.CODE), "56");
+    await typeCode("12ab34");
+    expect(codeValue()).toBe("1234");
+    await typeCode("56");
     await userEvent.click(screen.getByRole("button", { name: GuardianText.SIGN_IN }));
 
     await waitFor(() => expect(guardianSession.status).toBe(GuardianSessionStatus.SIGNED_IN));
@@ -105,12 +119,13 @@ describe("guardian sign in", () => {
     render(SignInPage);
     await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
     await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
-    await userEvent.type(await screen.findByLabelText(GuardianText.CODE), "000000");
+    await screen.findByRole("group", { name: GuardianText.CODE });
+    await typeCode("000000");
 
     await userEvent.click(screen.getByRole("button", { name: GuardianText.SIGN_IN }));
 
     expect(await screen.findByText(GuardianText.CODE_WRONG)).toBeTruthy();
-    expect((screen.getByLabelText(GuardianText.CODE) as HTMLInputElement).value).toBe("");
+    expect(codeValue()).toBe("");
     expect(guardianSession.status).toBe(GuardianSessionStatus.SIGNED_OUT);
     await userEvent.click(screen.getByRole("button", { name: GuardianText.USE_OTHER_EMAIL }));
     expect(screen.getByLabelText(GuardianText.EMAIL)).toBeTruthy();
@@ -121,10 +136,97 @@ describe("guardian sign in", () => {
     render(SignInPage);
     await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
     await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
-    await userEvent.type(await screen.findByLabelText(GuardianText.CODE), "123");
+    await screen.findByRole("group", { name: GuardianText.CODE });
+    await typeCode("123");
 
     expect(screen.getByRole("button", { name: GuardianText.SIGN_IN })).toBeDisabled();
     expect(calls(fetch, "POST")).toHaveLength(1);
+  });
+});
+
+describe("the code boxes and the sign-in page", () => {
+  it("shows the address masked, one box for each digit, and names each box", async () => {
+    mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
+    guardianSession.ended();
+    render(SignInPage);
+
+    await reachCodeStep();
+
+    expect(screen.getByText("m***@parents.example.com")).toBeTruthy();
+    expect(screen.queryByText("mom@parents.example.com")).toBeNull();
+    expect(boxes()).toHaveLength(6);
+    expect(boxes()[1]!.getAttribute("aria-label")).toBe("Code, digit 2 of 6");
+    expect(boxes()[0]!.getAttribute("autocomplete")).toBe("one-time-code");
+    expect(screen.getByText("Step 2 of 2")).toBeTruthy();
+  });
+
+  it("fills the boxes from a pasted code, and goes back with Backspace and the arrows", async () => {
+    mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
+    guardianSession.ended();
+    render(SignInPage);
+    await reachCodeStep();
+
+    await userEvent.click(boxes()[0]!);
+    await userEvent.paste("12 34-56");
+    expect(codeValue()).toBe("123456");
+
+    await userEvent.click(boxes()[5]!);
+    await userEvent.keyboard("{Backspace}");
+    expect(codeValue()).toBe("12345");
+    await userEvent.keyboard("{Backspace}");
+    expect(codeValue()).toBe("1234");
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(boxes()[3]);
+  });
+
+  it("counts down before a code can be asked for again, then offers it", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const fetch = mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true }), ok({ sent: true })] });
+      guardianSession.ended();
+      render(SignInPage);
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
+      await screen.findByRole("group", { name: GuardianText.CODE });
+
+      expect(screen.getByRole("button", { name: "Send again in 60s" })).toBeDisabled();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(screen.getByRole("button", { name: "Send again in 45s" })).toBeDisabled();
+      await vi.advanceTimersByTimeAsync(45_000);
+      const again = screen.getByRole("button", { name: GuardianText.SEND_AGAIN });
+      expect(again).toBeEnabled();
+
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(again);
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(2));
+      expect(screen.getByRole("button", { name: "Send again in 60s" })).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says the portal is closed, with its hours, and offers no form", async () => {
+    mockApi({ [GuardianApiPath.PORTAL_STATUS]: [ok({ open: false, message: "The family portal is closed right now. It opens Monday to Saturday, 06:00 to 21:00." })] });
+    guardianSession.ended();
+    render(SignInPage);
+
+    expect(await screen.findByText(/Monday to Saturday, 06:00 to 21:00/)).toBeTruthy();
+    expect(screen.getByText(GuardianText.CLOSED_TITLE)).toBeTruthy();
+    expect(screen.queryByLabelText(GuardianText.EMAIL)).toBeNull();
+    expect(screen.getByRole("button", { name: GuardianText.TRY_AGAIN })).toBeTruthy();
+  });
+
+  it("closes the form when the server refuses the code because of the hours", async () => {
+    mockApi({
+      [GuardianApiPath.CODE]: [{ status: 403, body: { errors: "closed" } }],
+      [GuardianApiPath.PORTAL_STATUS]: [ok({ open: true, message: null }), ok({ open: false, message: "The family portal is closed right now. Please try again later." })],
+    });
+    guardianSession.ended();
+    render(SignInPage);
+    await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
+    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
+
+    expect(await screen.findByText(/Please try again later/)).toBeTruthy();
+    expect(screen.queryByLabelText(GuardianText.EMAIL)).toBeNull();
   });
 });
 
@@ -162,6 +264,15 @@ describe("guardian reports list", () => {
     expect(screen.queryByText(GuardianText.CHILD)).toBeNull();
   });
 
+  it("keeps the session and says the portal is closed when the server refuses because of the hours", async () => {
+    mockApi({ [GuardianApiPath.REPORTS]: [{ status: 403, body: { errors: "closed" } }], [GuardianApiPath.PORTAL_STATUS]: [ok({ open: false, message: "The family portal is closed right now. It opens every day, 06:00 to 21:00." })] });
+    render(ListPage);
+
+    await waitFor(() => expect(guardianSession.status).toBe(GuardianSessionStatus.CLOSED));
+    await waitFor(() => expect(guardianSession.closedMessage).toContain("06:00 to 21:00"));
+    expect(guardianSession.me).not.toBeNull();
+  });
+
   it("sends the guardian to sign in when the session has ended", async () => {
     mockApi({ [GuardianApiPath.REPORTS]: [{ status: 401, body: { errors: "Unauthorized" } }] });
     render(ListPage);
@@ -184,6 +295,16 @@ describe("guardian report page", () => {
     expect(screen.getByText("Based on 3 weeks of notes")).toBeTruthy();
     expect(screen.getByText(GuardianText.GOAL_ACTIVE)).toBeTruthy();
     expect(screen.getByRole("link", { name: GuardianText.BACK }).getAttribute("href")).toBe(GuardianRoute.HOME);
+  });
+
+  it("shows the narrative first and the three points beside it, and leaves out a point the school left empty", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, support_needs: "  " }] } }))] });
+    render(ReportPage);
+
+    expect(await screen.findByText(GuardianText.PROGRESS)).toBeTruthy();
+    expect(screen.getByText(GuardianText.STRENGTHS)).toBeTruthy();
+    expect(screen.getByText(GuardianText.HOME_SCHOOL)).toBeTruthy();
+    expect(screen.queryByText(GuardianText.SUPPORT_NEEDS)).toBeNull();
   });
 
   it("marks the report as read once, and then says when", async () => {
@@ -256,5 +377,13 @@ describe("where a guardian belongs", () => {
     expect(childOptions([child(ANA, "Ana")])).toEqual([]);
     expect(childOptions([child(ANA, "Ana"), child(ANA, "Ana", GUARDIAN_ID_2)])).toEqual([]);
     expect(childOptions([child(ANA, "Ana"), child(BUDI, "Budi", GUARDIAN_ID_2)]).map((option) => option.label)).toEqual([GuardianText.ALL_CHILDREN, "Ana", "Budi"]);
+  });
+});
+
+describe("maskEmail", () => {
+  it("keeps the first letter and the domain, and shows nothing of the rest", () => {
+    expect(maskEmail("mom@parents.example.com")).toBe("m***@parents.example.com");
+    expect(maskEmail("  A@b.co ")).toBe("A***@b.co");
+    expect(maskEmail("not-an-email")).toBe("not-an-email");
   });
 });

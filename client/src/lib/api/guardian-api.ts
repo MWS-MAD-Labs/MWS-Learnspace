@@ -4,6 +4,7 @@ import { GuardianSignInResult } from "#lib/constants/guardian.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   guardianMeResponseSchema,
+  guardianPortalStatusResponseSchema,
   guardianReportListResponseSchema,
   guardianReportResponseSchema,
   type GuardianMe,
@@ -24,6 +25,9 @@ function read<T>(response: JsonResponse, schema: { safeParse: (value: unknown) =
     }
     case HttpStatus.UNAUTHORIZED:
       return { status: LoadStatus.REDIRECTING };
+    // Outside the hours of the portal, the session is kept.
+    case HttpStatus.FORBIDDEN:
+      return { status: LoadStatus.FORBIDDEN };
     case HttpStatus.NOT_FOUND:
     case HttpStatus.BAD_REQUEST:
       return { status: LoadStatus.NOT_FOUND };
@@ -42,9 +46,19 @@ export const fetchGuardianReport = async (id: string): Promise<ApiResult<Guardia
 export const acknowledgeGuardianReport = async (id: string): Promise<ApiResult<GuardianReport>> =>
   read(await postJson(guardianAcknowledgePath(id), {}), guardianReportResponseSchema);
 
+export type PortalStatus = { open: boolean; message: string | null };
+
+// Whether families can use the portal now. When it cannot be read the portal is taken as open, and the server says no.
+export async function fetchGuardianPortalStatus(): Promise<PortalStatus> {
+  const response = await getJson(GuardianApiPath.PORTAL_STATUS);
+  const parsed = guardianPortalStatusResponseSchema.safeParse(response.body);
+  return response.status === HttpStatus.OK && parsed.success ? parsed.data.data : { open: true, message: null };
+}
+
 export async function requestGuardianCode(email: string): Promise<GuardianSignInResult> {
   const response = await postJson(GuardianApiPath.CODE, { email: email.trim() });
   if (response.status === HttpStatus.OK) return GuardianSignInResult.OK;
+  if (response.status === HttpStatus.FORBIDDEN) return GuardianSignInResult.CLOSED;
   return response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE;
 }
 
@@ -58,6 +72,7 @@ export async function verifyGuardianCode(email: string, code: string): Promise<V
   }
   if (response.status === HttpStatus.UNAUTHORIZED) return { result: GuardianSignInResult.WRONG_CODE };
   if (response.status === TOO_MANY) return { result: GuardianSignInResult.TOO_MANY };
+  if (response.status === HttpStatus.FORBIDDEN) return { result: GuardianSignInResult.CLOSED };
   return { result: response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE };
 }
 

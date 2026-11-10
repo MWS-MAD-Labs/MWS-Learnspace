@@ -227,6 +227,7 @@ export enum GuardianApiPath {
   VERIFY = "/api/guardian-auth/verify",
   LOGOUT = "/api/guardian-auth/logout",
   ME = "/api/guardian-auth/me",
+  PORTAL_STATUS = "/api/guardian-auth/portal-status",
   REPORTS = "/api/guardian/reports",
 }
 

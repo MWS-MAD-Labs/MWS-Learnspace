@@ -14,7 +14,7 @@
     <li>
       <a class="row" href={guardianReportRoute(item.id)}>
         <span class="main">
-          <strong>{item.student.full_name}</strong>
+          <strong class="name">{item.student.full_name}</strong>
           <span class="muted" title={reportPeriodLabel(item.report_type, item.period_start, item.period_end)}>{reportTitle(item.report_type)}, {reportPeriodShort(item.report_type, item.period_start, item.period_end)}</span>
         </span>
         {#if item.acknowledged_at}
@@ -51,7 +51,11 @@
   }
 
   .row:hover {
-    border-color: var(--color-border);
+    border-color: var(--color-primary);
+  }
+
+  .name {
+    font-size: var(--text-md);
   }
 
   .main {

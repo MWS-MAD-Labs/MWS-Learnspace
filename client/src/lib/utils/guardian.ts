@@ -18,3 +18,9 @@ export function childOptions(children: GuardianMe["children"]): SelectOption[] {
   if (seen.size < 2) return [];
   return [{ value: "", label: GuardianText.ALL_CHILDREN }, ...[...seen].map(([value, label]) => ({ value, label }))];
 }
+
+// "m***@parents.example.com": enough to recognise the address, not enough for someone looking over a shoulder.
+export function maskEmail(email: string): string {
+  const [local = "", domain = ""] = email.trim().split("@");
+  return domain === "" ? email.trim() : `${local.slice(0, 1)}***@${domain}`;
+}
