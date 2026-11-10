@@ -1318,6 +1318,10 @@ export enum IepPeriodText {
   OF = "of",
   NONE = "-",
   NOT_GENERATED = "Not Generated",
+  IN_PROGRESS = "In Progress",
+  NOT_COUNTED = "Not Counted",
+  NOT_COUNTED_MANY = "weeks",
+  NOT_COUNTED_LIST = "Weeks not counted",
   GENERATE = "Generate",
   GENERATE_AGAIN = "Generate Again",
   OPEN = "Open",
@@ -1336,6 +1340,15 @@ export enum IepPeriodText {
   WEEK_REPORT_NONE = "No weekly report was made for this week.",
   STATUS_LABEL = "Status",
   ALL_STATUSES = "All Statuses",
+}
+
+// Why a week of a period is not asked for.
+export enum IepCoverageReasonText {
+  HOLIDAY = "School holiday",
+  EXCUSED = "Away all week (sick or excused)",
+  NO_GOAL = "No goal in effect",
+  NOT_READY = "Before the plan was ready",
+  UPCOMING = "Not started",
 }
 
 export enum IepGoalListText {

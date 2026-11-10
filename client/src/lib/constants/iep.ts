@@ -106,4 +106,5 @@ export enum IepCoverageStatus {
   NO_GOAL = "NO_GOAL",
   NOT_READY = "NOT_READY",
   EXCUSED = "EXCUSED",
+  UPCOMING = "UPCOMING",
 }

@@ -3,7 +3,7 @@
   import { IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
   import type { IepPeriodsState } from "#lib/stores/iep-report-periods.svelte.ts";
-  import { canDeleteReport, canGenerateRow, coverageCounts, owedLabel, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
+  import { canDeleteReport, canGenerateRow, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
 
   type Props = { state: IepPeriodsState; mayWrite: boolean; caption: string; ongenerate: (row: PeriodRow) => void; onopen: (row: PeriodRow) => void };
@@ -21,6 +21,7 @@
     { key: "period", label: IepPeriodText.PERIOD },
     { key: "weeks", label: IepPeriodText.WEEKS },
     { key: "needed", label: IepPeriodText.MISSING },
+    { key: "notCounted", label: IepPeriodText.NOT_COUNTED },
     { key: "report", label: IepPeriodText.REPORT },
     { key: "action", label: IepPeriodText.ACTION },
   ];
@@ -49,9 +50,25 @@
             groups={[{ items: owed.map((week) => ({ label: owedLabel(week) })) }]}
           />
         {/if}
+      {:else if column.key === "notCounted"}
+        {@const skipped = notCounted(row.coverage)}
+        {#if skipped.length === 0}
+          {IepPeriodText.NONE}
+        {:else if skipped.length === 1}
+          {notCountedLabel(skipped[0]!)}
+        {:else}
+          <ListPopover
+            id="iep-not-counted-{row.start}"
+            label="{skipped.length} {IepPeriodText.NOT_COUNTED_MANY}"
+            dialogLabel="{IepPeriodText.NOT_COUNTED_LIST}: {row.label}"
+            groups={[{ items: skipped.map((week) => ({ label: notCountedLabel(week) })) }]}
+          />
+        {/if}
       {:else if column.key === "report"}
         {#if row.report}
           <Badge label={REPORT_STATUS_LABEL[row.report.status]} tone={REPORT_STATUS_TONE[row.report.status]} />
+        {:else if periodInProgress(row.coverage)}
+          <Badge label={IepPeriodText.IN_PROGRESS} tone={BadgeTone.INFO} />
         {:else}
           <Badge label={IepPeriodText.NOT_GENERATED} tone={BadgeTone.NEUTRAL} />
         {/if}

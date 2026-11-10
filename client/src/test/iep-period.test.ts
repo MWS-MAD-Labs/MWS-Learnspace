@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepCoverageStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-import { canGenerateRow, canGenerateWeek, coverageCounts, owedLabel, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
+import { canGenerateRow, canGenerateWeek, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
 import { coverage, coverageWeek, reportItem } from "./iep-report-fixtures.ts";
 
 const S = IepCoverageStatus;
@@ -58,5 +58,31 @@ describe("when a report can be built", () => {
     expect(canGenerateWeek(reportItem({ status: IepReportStatus.APPROVED }), true, true)).toBe(false);
     expect(canGenerateWeek(reportItem({ status: IepReportStatus.GENERATED }), true, true)).toBe(false);
     expect(canGenerateWeek(reportItem({ status: IepReportStatus.GENERATED, is_stale: true }), true, true)).toBe(true);
+  });
+});
+
+describe("the weeks of a period that are not counted", () => {
+  const week = (start: string, status: IepCoverageStatus, note: string | null = null) => ({ week_starting: start, status, note });
+
+  it("lists the weeks that are not asked for, and leaves the written and the owed ones out", () => {
+    const weeks = [week("2026-10-05", IepCoverageStatus.SUBMITTED), week("2026-10-12", IepCoverageStatus.MISSING), week("2026-10-19", IepCoverageStatus.UPCOMING), week("2026-10-26", IepCoverageStatus.EXCUSED)];
+    expect(notCounted(coverage(IepReportType.MONTHLY, "2026-10-01", { weeks })).map((item) => item.week_starting)).toEqual(["2026-10-19", "2026-10-26"]);
+    expect(notCounted(null)).toEqual([]);
+  });
+
+  it("gives the reason of a week, and the name of the holiday", () => {
+    expect(notCountedLabel(week("2026-09-14", IepCoverageStatus.HOLIDAY, "Break"))).toBe("Week 2, September 2026 (14 Sept to 20 Sept): School holiday (Break)");
+    expect(notCountedLabel(week("2026-09-07", IepCoverageStatus.NOT_READY))).toBe("Week 1, September 2026 (7 Sept to 13 Sept): Before the plan was ready");
+  });
+
+  it("does not count a week that has not started as submitted or owed", () => {
+    const counts = coverageCounts(coverage(IepReportType.MONTHLY, "2026-11-01", { weeks: [week("2026-11-02", IepCoverageStatus.SUBMITTED), week("2026-11-09", IepCoverageStatus.UPCOMING)] }));
+    expect(counts).toMatchObject({ asked: 1, submitted: 1, owed: [] });
+  });
+
+  it("is in progress until the period ended", () => {
+    expect(periodInProgress(coverage(IepReportType.MONTHLY, "2026-11-01", { period_ended: false }))).toBe(true);
+    expect(periodInProgress(coverage(IepReportType.MONTHLY, "2026-10-01"))).toBe(false);
+    expect(periodInProgress(null)).toBe(false);
   });
 });

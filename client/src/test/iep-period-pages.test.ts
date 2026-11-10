@@ -75,6 +75,38 @@ describe("/iep/students/[id]/monthly", () => {
     expect(cellsOf(rowsOf()[0]!).slice(1, 3)).toEqual(["-", "-"]);
   });
 
+  it("says which weeks are not counted and why, one in words and several from a count", async () => {
+    await openMonthly({
+      ...reportsOf(IepReportType.MONTHLY, []),
+      ...months({
+        "2026-10-01": { weeks: [coverageWeek("2026-10-05", S.SUBMITTED), coverageWeek("2026-10-12", S.EXCUSED), coverageWeek("2026-10-19", S.SUBMITTED), coverageWeek("2026-10-26", S.SUBMITTED)] },
+        "2026-09-01": { weeks: [coverageWeek("2026-09-07", S.NOT_READY), coverageWeek("2026-09-14", S.HOLIDAY, "Break"), coverageWeek("2026-09-21", S.SUBMITTED), coverageWeek("2026-09-28", S.NO_GOAL)] },
+      }),
+    });
+
+    expect(cellsOf(rowsOf()[1]!)[3]).toBe("Week 2, October 2026 (12 Oct to 18 Oct): Away all week (sick or excused)");
+    await userEvent.click(within(rowsOf()[2]!).getByRole("button", { name: `3 ${IepPeriodText.NOT_COUNTED_MANY}` }));
+    const list = screen.getByRole("dialog", { name: `${IepPeriodText.NOT_COUNTED_LIST}: September 2026` });
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual([
+      "Week 1, September 2026 (7 Sept to 13 Sept): Before the plan was ready",
+      "Week 2, September 2026 (14 Sept to 20 Sept): School holiday (Break)",
+      "Week 4, September 2026 (28 Sept to 4 Oct): No goal in effect",
+    ]);
+    expect(cellsOf(rowsOf()[3]!)[3]).toBe("-");
+  });
+
+  it("shows a month that has not ended as in progress, without counting the weeks that have not started", async () => {
+    await openMonthly({
+      ...reportsOf(IepReportType.MONTHLY, []),
+      ...months({ "2026-11-01": { period_ended: false, weeks: [coverageWeek("2026-11-02", S.SUBMITTED), coverageWeek("2026-11-09", S.UPCOMING), coverageWeek("2026-11-16", S.UPCOMING)] } }),
+    });
+
+    const november = rowsOf()[0]!;
+    expect(cellsOf(november).slice(0, 5)).toEqual(["November 2026", "1 of 1", "-", "2 weeks", IepPeriodText.IN_PROGRESS]);
+    await openMenu("November 2026");
+    expect(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE })).toBeDisabled();
+  });
+
   it("opens the weeks still needed from a count when there are several", async () => {
     await openMonthly({ ...reportsOf(IepReportType.MONTHLY, []), ...months({ "2026-09-01": { weeks: [coverageWeek("2026-09-07", S.DRAFT), coverageWeek("2026-09-14", S.MISSING), coverageWeek("2026-09-21", S.SUBMITTED)] } }) });
 
@@ -121,14 +153,14 @@ describe("/iep/students/[id]/monthly", () => {
     const unchanged = reportItem({ id: "c4d10000-0000-4000-8000-000000000009", report_type: IepReportType.MONTHLY, period_start: "2026-10-01", period_end: "2026-10-31", status: IepReportStatus.GENERATED });
     await openMonthly({ ...reportsOf(IepReportType.MONTHLY, [generated, unchanged]), ...months({ "2026-09-01": { complete: true }, "2026-10-01": { complete: true } }) });
 
-    expect(cellsOf(rowsOf()[2]!)[3]).toBe("Generated");
+    expect(cellsOf(rowsOf()[2]!)[4]).toBe("Generated");
     await openMenu("September 2026");
     expect(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE_AGAIN })).toBeEnabled();
     await userEvent.click(screen.getByRole("menuitem", { name: IepPeriodText.OPEN }));
     expect(goto).toHaveBeenCalledWith(iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
     await openMenu("October 2026");
     expect(screen.getByRole("menuitem", { name: IepPeriodText.GENERATE_AGAIN })).toBeDisabled();
-    expect(cellsOf(rowsOf()[3]!)[3]).toBe(IepPeriodText.NOT_GENERATED);
+    expect(cellsOf(rowsOf()[3]!)[4]).toBe(IepPeriodText.NOT_GENERATED);
   });
 
   it("sends the version of the report when it is built again", async () => {
@@ -189,7 +221,7 @@ describe("/iep/students/[id]/monthly", () => {
     await openMonthly({ ...reportsOf(IepReportType.MONTHLY, []), ...months({ "2026-09-01": { complete: true } }) }, READER);
 
     expect(screen.queryByRole("button", { name: new RegExp(`^${IepPeriodText.ACTION}`) })).toBeNull();
-    expect(cellsOf(rowsOf()[2]!)[4]).toBe("-");
+    expect(cellsOf(rowsOf()[2]!)[5]).toBe("-");
   });
 });
 

@@ -122,6 +122,7 @@ export const coverageSchema = z.object({
   report_type: z.enum(IepReportType),
   period_start: date,
   period_end: date,
+  period_ended: z.boolean(),
   complete: z.boolean(),
   weeks: z.array(z.object({ week_starting: date, status: z.enum(IepCoverageStatus), note: z.string().max(LIMITS.HOLIDAY_NAME_MAX * 4).nullable() })).max(LIMITS.IEP_COVERAGE_WEEKS_MAX),
 });
