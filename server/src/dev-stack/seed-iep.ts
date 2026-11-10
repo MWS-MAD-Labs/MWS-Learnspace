@@ -1,5 +1,5 @@
 import { IepReviewCommand, IepReviewStage } from "../constants/iep";
-import { IepReportType } from "../generated/prisma/client";
+import { AttendanceStatus, IepAction, IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepEvidenceService } from "../service/iep-evidence-service";
@@ -7,7 +7,7 @@ import { IepReportPublicationService } from "../service/iep-report-publication-s
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
-import { addDays, mondayOf } from "../utils/date";
+import { addDays, mondayOf, parseIsoDate } from "../utils/date";
 import type { IepEvidenceEntryRequest } from "../validation/iep-evidence-validation";
 
 type Args = { today: string; studentId: string; teacher: AuthPrincipal; coordinator: AuthPrincipal };
@@ -15,7 +15,7 @@ type Args = { today: string; studentId: string; teacher: AuthPrincipal; coordina
 const WEEK = 7;
 
 // Weekly evidence and reports for a student whose IEP is ready, so the pages for them have something to show.
-// Four submitted weeks, one draft this week, and five reports at different points of the review. Two are approved: one is
+// A holiday week and a sick week, then four submitted weeks, one draft this week, and five reports at different points of the review. Two are approved: one is
 // shared with the guardians, one of whom has read it, and the other waits to be shared.
 export async function seedIep({ today, studentId, teacher, coordinator }: Args): Promise<{ evidenceWeeks: number; reports: number }> {
   const thisMonday = mondayOf(today);
@@ -23,6 +23,19 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   const design = await IepService.get(studentId, teacher);
   const [steady, quick] = design.goals;
   if (!steady || !quick) return { evidenceWeeks: 0, reports: 0 };
+
+  // The plan was ready six weeks ago, so the weeks before it are not asked for. The week after is a school holiday and the
+  // next one is a sick week of the student (no day attended), so neither needs evidence and the month still passes the gate.
+  const holidayWeek = addDays(thisMonday, -6 * WEEK);
+  const sickWeek = addDays(thisMonday, -5 * WEEK);
+  await prismaClient.iepChange.updateMany({ where: { action: IepAction.READINESS_CHANGED, plan: { student_id: studentId } }, data: { created_at: new Date(`${holidayWeek}T01:00:00.000Z`) } });
+  await prismaClient.schoolHoliday.create({ data: { name: "Libur Pertengahan Semester", start_date: parseIsoDate(holidayWeek), end_date: parseIsoDate(addDays(holidayWeek, 6)), created_by_id: teacher.user.id } });
+  const student = await prismaClient.student.findUnique({ where: { id: studentId }, select: { class_id: true } });
+  if (student?.class_id) {
+    await prismaClient.attendanceRecord.createMany({
+      data: [0, 1, 2, 3, 4].map((day) => ({ student_id: studentId, class_id: student.class_id!, date: parseIsoDate(addDays(sickWeek, day)), status: AttendanceStatus.SICK, notes: "Fever", recorded_by_id: teacher.user.id })),
+    });
+  }
 
   const entry = (goal: typeof steady, score: number, outcome: string, achieved = false): IepEvidenceEntryRequest => ({
     goal_id: goal.id,
