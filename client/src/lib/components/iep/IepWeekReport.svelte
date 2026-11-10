@@ -13,17 +13,21 @@
 
 <section class="week-report" aria-labelledby="iep-week-report">
   <h2 id="iep-week-report">{IepPeriodText.WEEK_REPORT}</h2>
+  <p class="muted">{IepPeriodText.WEEK_REPORT_SOURCE}</p>
   {#if report}
     <p class="line">
       <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
       <a href={iepReportRoute(studentId, report.id)}>{IepPeriodText.OPEN}</a>
-      {#if mayGenerate}
+      {#if submitted && mayGenerate}
         <Button label={IepPeriodText.GENERATE_AGAIN} variant={ButtonVariant.OUTLINE} loading={saving} onclick={ongenerate} />
       {/if}
-      {#if mayDelete}
+      {#if submitted && mayDelete}
         <Button label={IepGoalListText.DELETE_REPORT} variant={ButtonVariant.GHOST} disabled={saving} onclick={ondelete} />
       {/if}
     </p>
+    {#if !submitted}
+      <p class="muted">{IepPeriodText.WEEK_REPORT_OPEN_AGAIN}</p>
+    {/if}
   {:else if !submitted}
     <p class="muted">{IepPeriodText.WEEK_REPORT_HINT}</p>
   {:else if mayGenerate}

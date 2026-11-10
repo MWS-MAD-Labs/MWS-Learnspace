@@ -590,6 +590,33 @@ describe("the weekly report and the weeks without school", () => {
     expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeNull();
   });
 
+  it("names the block as built from the evidence, and shows an old report beside an open week without buttons", async () => {
+    const draft = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 3, entries: [evidenceEntry()], can_manage: true });
+    await open(draft, WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.REVISION_REQUESTED, is_stale: true }))] });
+
+    expect(await screen.findByRole("region", { name: "Report of This Week" })).toBeInTheDocument();
+    expect(screen.getByText(IepPeriodText.WEEK_REPORT_SOURCE)).toBeInTheDocument();
+    expect(screen.getByText("Revision Requested")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: IepPeriodText.OPEN })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
+    expect(screen.getByText(IepPeriodText.WEEK_REPORT_OPEN_AGAIN)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeNull();
+    expect(screen.queryByRole("button", { name: IepGoalListText.DELETE_REPORT })).toBeNull();
+  });
+
+  it("offers no Delete Report for a generated report while the week is a draft", async () => {
+    await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 3, entries: [evidenceEntry()] }), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.GENERATED }))] });
+
+    expect(await screen.findByText("Generated")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepGoalListText.DELETE_REPORT })).toBeNull();
+  });
+
+  it("offers Delete Report for a report that was only generated, once the week is submitted", async () => {
+    await open(sentWeek(), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.GENERATED }))] });
+
+    expect(await screen.findByRole("button", { name: IepGoalListText.DELETE_REPORT })).toBeInTheDocument();
+    expect(screen.queryByText(IepPeriodText.WEEK_REPORT_OPEN_AGAIN)).toBeNull();
+  });
+
   it("shows a reader the report of the week, or that there is none, without a button", async () => {
     await open(sentWeek(), READER, { [WEEKLY]: [reports()] });
 
