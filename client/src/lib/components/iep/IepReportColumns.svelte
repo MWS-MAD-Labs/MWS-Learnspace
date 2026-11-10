@@ -57,16 +57,15 @@
   }
 
   h3 {
-    font-family: var(--font-heading);
-    font-size: var(--text-lg);
-    font-weight: 700;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
   }
 
   .period {
     color: var(--color-text);
     font-size: var(--text-md);
     font-weight: 600;
-    line-height: 1.4;
     text-decoration: none;
   }
 

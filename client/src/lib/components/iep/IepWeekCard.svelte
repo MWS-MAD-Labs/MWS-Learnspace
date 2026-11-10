@@ -56,16 +56,13 @@
 
   h2 {
     color: var(--color-primary);
-    font-family: var(--font-heading);
-    font-size: var(--text-md);
-    font-weight: 700;
+    font-size: var(--text-sm);
+    font-weight: 600;
   }
 
   .week {
-    font-family: var(--font-heading);
-    font-size: var(--text-xl);
-    font-weight: 700;
-    line-height: 1.3;
+    font-size: var(--text-md);
+    font-weight: 600;
   }
 
   .links {
@@ -76,11 +73,12 @@
   }
 
   .main {
-    padding: var(--space-2) var(--space-4);
+    padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-md);
     background: var(--color-primary);
     color: var(--color-text-inverse);
-    font-weight: 700;
+    font-size: var(--text-sm);
+    font-weight: 600;
     text-decoration: none;
   }
 
@@ -89,6 +87,7 @@
   }
 
   .plain {
+    font-size: var(--text-sm);
     color: var(--color-text);
     text-decoration: underline;
     text-underline-offset: 2px;
