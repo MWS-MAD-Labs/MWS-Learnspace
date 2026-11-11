@@ -85,9 +85,9 @@ async function call<T>(
 }
 
 const goal = (overrides: Record<string, unknown> = {}) => ({
-  goal_text: "Greets a classmate by name",
-  strategy_support: "Picture cards at the door",
-  success_criteria: "Three greetings a day for two weeks",
+  goal_points: ["Greets a classmate by name"],
+  strategy_points: ["Picture cards at the door"],
+  criteria_points: ["Three greetings a day for two weeks"],
   effective_from: "2026-08-01",
   effective_to: "2027-06-30",
   ...overrides,
@@ -353,7 +353,9 @@ describe("IEP design", () => {
       });
       expect(data.goals[0]!.current).toMatchObject({
         version: 1,
-        goal_text: "Greets a classmate by name",
+        goal_points: ["Greets a classmate by name"],
+        strategy_points: ["Picture cards at the door"],
+        criteria_points: ["Three greetings a day for two weeks"],
         effective_from: "2026-08-01",
         effective_to: "2027-06-30",
         owners: [
@@ -374,7 +376,7 @@ describe("IEP design", () => {
       const second = await addGoal(
         "ana",
         cookie,
-        goal({ goal_text: "Asks for a break" }),
+        goal({ goal_points: ["Asks for a break"] }),
       );
 
       expect(second.body.data).toMatchObject({ version: 2 });
@@ -442,20 +444,17 @@ describe("IEP design", () => {
     });
 
     it.each([
-      ["no goal text", { goal_text: undefined }],
-      ["a blank goal text", { goal_text: "  " }],
-      [
-        "a goal text over the limit",
-        { goal_text: "g".repeat(LIMITS.IEP_TEXT_MAX + 1) },
-      ],
-      [
-        "a strategy over the limit",
-        { strategy_support: "s".repeat(LIMITS.IEP_TEXT_MAX + 1) },
-      ],
-      [
-        "criteria over the limit",
-        { success_criteria: "c".repeat(LIMITS.IEP_TEXT_MAX + 1) },
-      ],
+      ["no goal points", { goal_points: undefined }],
+      ["an empty list of goal points", { goal_points: [] }],
+      ["a blank goal point", { goal_points: ["  "] }],
+      ["a goal point over the limit", { goal_points: ["g".repeat(LIMITS.IEP_POINT_MAX + 1)] }],
+      ["a goal point of two lines", { goal_points: ["one\ntwo"] }],
+      ["too many goal points", { goal_points: Array.from({ length: LIMITS.IEP_POINTS_MAX + 1 }, (_, i) => `Point ${i}`) }],
+      ["a strategy point over the limit", { strategy_points: ["s".repeat(LIMITS.IEP_POINT_MAX + 1)] }],
+      ["no strategy points", { strategy_points: [] }],
+      ["a criteria point over the limit", { criteria_points: ["c".repeat(LIMITS.IEP_POINT_MAX + 1)] }],
+      ["no criteria points", { criteria_points: [] }],
+      ["the goal as one text, the way it was before points", { goal_text: "Greets a classmate" }],
       ["a date that is not a date", { effective_from: "2026-02-30" }],
       [
         "an end before the start",
@@ -531,7 +530,7 @@ describe("IEP design", () => {
       const { cookie, goalId } = await start();
 
       const res = await reviseGoal(goalId, cookie, {
-        ...goal({ goal_text: "Greets three classmates" }),
+        ...goal({ goal_points: ["Greets three classmates"] }),
         expected_lifecycle_version: 1,
       });
 
@@ -540,10 +539,10 @@ describe("IEP design", () => {
       expect(changed).toMatchObject({ lifecycle_version: 2 });
       expect(changed!.current).toMatchObject({
         version: 2,
-        goal_text: "Greets three classmates",
+        goal_points: ["Greets three classmates"],
       });
       expect(
-        changed!.history.map((version) => [version.version, version.goal_text]),
+        changed!.history.map((version) => [version.version, version.goal_points[0]]),
       ).toEqual([[1, "Greets a classmate by name"]]);
       expect(res.body.data!.version).toBe(2);
     });
@@ -598,7 +597,7 @@ describe("IEP design", () => {
       const results = await Promise.all(
         [1, 2].map((n) =>
           reviseGoal(goalId, cookie, {
-            ...goal({ goal_text: `Version ${n}` }),
+            ...goal({ goal_points: [`Version ${n}`] }),
             expected_lifecycle_version: 1,
           }),
         ),
@@ -709,12 +708,12 @@ describe("IEP design", () => {
     it("keeps the other goals, and the version of the plan moves on", async () => {
       const cookie = await signIn(teacherOne, WRITER);
       await addGoal("ana", cookie);
-      const two = (await addGoal("ana", cookie, goal({ goal_text: "Second goal" }))).body.data!;
-      const second = two.goals.find((item) => item.current.goal_text === "Second goal")!;
+      const two = (await addGoal("ana", cookie, goal({ goal_points: ["Second goal"] }))).body.data!;
+      const second = two.goals.find((item) => item.current.goal_points[0] === "Second goal")!;
 
       const res = await remove(second.id, await signIn(coordinator, MANAGER));
 
-      expect(res.body.data!.goals.map((item) => item.current.goal_text)).toEqual(["Greets a classmate by name"]);
+      expect(res.body.data!.goals.map((item) => item.current.goal_points[0])).toEqual(["Greets a classmate by name"]);
       expect(res.body.data!.version).toBeGreaterThan(two.version);
     });
 
@@ -729,22 +728,22 @@ describe("IEP design", () => {
     it("lets the SE teacher delete one goal of a draft plan and keeps the others", async () => {
       const cookie = await signIn(teacherOne, WRITER);
       await addGoal("ana", cookie);
-      const two = (await addGoal("ana", cookie, goal({ goal_text: "Second goal" }))).body.data!;
-      const second = two.goals.find((item) => item.current.goal_text === "Second goal")!;
+      const two = (await addGoal("ana", cookie, goal({ goal_points: ["Second goal"] }))).body.data!;
+      const second = two.goals.find((item) => item.current.goal_points[0] === "Second goal")!;
 
       const res = await remove(second.id, cookie);
 
       expect(res.status).toBe(200);
-      expect(res.body.data!.goals.map((item) => item.current.goal_text)).toEqual(["Greets a classmate by name"]);
+      expect(res.body.data!.goals.map((item) => item.current.goal_points[0])).toEqual(["Greets a classmate by name"]);
     });
 
     it("keeps a goal of a ready plan from the SE teacher, who is told so, while the coordinator may still delete it", async () => {
       const cookie = await signIn(teacherOne, WRITER);
       await addGoal("ana", cookie);
-      const two = (await addGoal("ana", cookie, goal({ goal_text: "Second goal" }))).body.data!;
+      const two = (await addGoal("ana", cookie, goal({ goal_points: ["Second goal"] }))).body.data!;
       const coordinatorCookie = await signIn(coordinator, MANAGER);
       await readiness("ana", coordinatorCookie, { expected_version: two.version, readiness: "READY" });
-      const second = (await design("ana", cookie)).body.data!.goals.find((item) => item.current.goal_text === "Second goal")!;
+      const second = (await design("ana", cookie)).body.data!.goals.find((item) => item.current.goal_points[0] === "Second goal")!;
 
       expect((await design("ana", cookie)).body.data!.goals.map((item) => item.can_delete)).toEqual([false, false]);
       expect(await remove(second.id, cookie)).toEqual({ status: 403, body: { errors: IepErrorMessage.GOAL_DELETE_DENIED } });
@@ -811,7 +810,7 @@ describe("IEP design", () => {
     it("lets a ready IEP lose a goal while another active goal with a teacher remains", async () => {
       const cookie = await signIn(teacherOne, WRITER);
       await addGoal("ana", cookie);
-      const two = (await addGoal("ana", cookie, goal({ goal_text: "Second goal" }))).body.data!;
+      const two = (await addGoal("ana", cookie, goal({ goal_points: ["Second goal"] }))).body.data!;
       const manager = await signIn(coordinator, MANAGER);
       await readiness("ana", manager, { expected_version: two.version, readiness: "READY" });
 
@@ -1026,7 +1025,7 @@ describe("IEP design", () => {
       await addGoal(
         "ana",
         await signIn(teacherOne, WRITER),
-        goal({ goal_text: "Another" }),
+        goal({ goal_points: ["Another"] }),
       );
 
       expect(
@@ -1143,6 +1142,63 @@ describe("IEP design", () => {
         expect((await list(cookie, query)).status).toBe(400);
     });
   });
+  describe("goals written in points", () => {
+    it("keeps every point, in order, for the goal, the strategy and the criteria", async () => {
+      const res = await addGoal(
+        "ana",
+        await signIn(teacherOne, WRITER),
+        goal({ goal_points: ["Greets a classmate", "Waits for a turn"], strategy_points: ["Picture cards", "A short routine", "A reminder at the door"], criteria_points: ["Four days of five", "For two weeks"] }),
+      );
+
+      expect(res.status).toBe(201);
+      expect(res.body.data!.goals[0]!.current).toMatchObject({
+        goal_points: ["Greets a classmate", "Waits for a turn"],
+        strategy_points: ["Picture cards", "A short routine", "A reminder at the door"],
+        criteria_points: ["Four days of five", "For two weeks"],
+      });
+      const row = await prismaClient.iepGoalVersion.findFirstOrThrow({ where: { goal: { plan: { student_id: ids.ana } } } });
+      expect(row).toMatchObject({ goal_text: "Greets a classmate\nWaits for a turn", strategy_support: "Picture cards\nA short routine\nA reminder at the door" });
+    });
+
+    it("trims each point and accepts the most points and the longest point", async () => {
+      const longest = "p".repeat(LIMITS.IEP_POINT_MAX);
+      const res = await addGoal(
+        "ana",
+        await signIn(teacherOne, WRITER),
+        goal({ goal_points: ["  Trimmed  "], strategy_points: Array.from({ length: LIMITS.IEP_POINTS_MAX }, (_, i) => (i === 0 ? longest : `Point ${i}`)) }),
+      );
+
+      expect(res.status).toBe(201);
+      expect(res.body.data!.goals[0]!.current.goal_points).toEqual(["Trimmed"]);
+      expect(res.body.data!.goals[0]!.current.strategy_points).toHaveLength(LIMITS.IEP_POINTS_MAX);
+    });
+
+    it("reads a goal written before points as one point for each line, and lets it get a version in points", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      const created = (await addGoal("ana", cookie)).body.data!;
+      const goalId = created.goals[0]!.id;
+      await prismaClient.iepGoalVersion.updateMany({
+        where: { goal_id: goalId },
+        data: { goal_text: "A long paragraph written the old way, with commas, that is one point.", strategy_support: "First idea\nSecond idea" },
+      });
+
+      const old = (await design("ana", cookie)).body.data!.goals[0]!.current;
+      expect(old.goal_points).toEqual(["A long paragraph written the old way, with commas, that is one point."]);
+      expect(old.strategy_points).toEqual(["First idea", "Second idea"]);
+      const res = await reviseGoal(goalId, cookie, { ...goal({ strategy_points: ["First idea", "Second idea", "Third idea"] }), expected_lifecycle_version: 1 });
+      expect(res.status).toBe(200);
+      expect(res.body.data!.goals[0]!.history[0]!.strategy_points).toEqual(["First idea", "Second idea"]);
+    });
+
+    it("puts the points of the goal on lines in the snapshot of a report, as text", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      await addGoal("ana", cookie, goal({ goal_points: ["Greets a classmate", "Waits for a turn"] }));
+      const row = await prismaClient.iepGoalVersion.findFirstOrThrow({ where: { goal: { plan: { student_id: ids.ana } } } });
+
+      expect(row.goal_text.split("\n")).toEqual(["Greets a classmate", "Waits for a turn"]);
+    });
+  });
+
   describe("the same goal twice", () => {
     it("refuses a goal with the same words over days that overlap one that is active, and says to change that one", async () => {
       const cookie = await signIn(teacherOne, WRITER);
@@ -1154,11 +1210,21 @@ describe("IEP design", () => {
       expect(await prismaClient.iepGoal.count({ where: { plan: { student_id: ids.ana } } })).toBe(1);
     });
 
+    it("takes the same points in another order for the same goal", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      await addGoal("ana", cookie, goal({ goal_points: ["Greets a classmate", "Waits for a turn"] }));
+
+      const res = await addGoal("ana", cookie, goal({ goal_points: ["waits for a TURN", "Greets a classmate"] }));
+
+      expect(res).toEqual({ status: 400, body: { errors: IepErrorMessage.GOAL_DUPLICATE } });
+      expect((await addGoal("ana", cookie, goal({ goal_points: ["Greets a classmate"] }))).status).toBe(201);
+    });
+
     it("compares the words without capitals or extra spaces", async () => {
       const cookie = await signIn(teacherOne, WRITER);
       await addGoal("ana", cookie);
 
-      const res = await addGoal("ana", cookie, goal({ goal_text: "  GREETS a   classmate by name " }));
+      const res = await addGoal("ana", cookie, goal({ goal_points: ["  GREETS a   classmate by name "] }));
 
       expect(res.status).toBe(400);
     });
@@ -1167,7 +1233,7 @@ describe("IEP design", () => {
       const cookie = await signIn(teacherOne, WRITER);
       const first = (await addGoal("ana", cookie)).body.data!;
 
-      expect((await addGoal("ana", cookie, goal({ goal_text: "Asks for a break" }))).status).toBe(201);
+      expect((await addGoal("ana", cookie, goal({ goal_points: ["Asks for a break"] }))).status).toBe(201);
       expect((await addGoal("ana", cookie, goal({ effective_from: "2027-07-01", effective_to: "2027-12-31" }))).status).toBe(201);
       await prismaClient.iepGoal.update({ where: { id: first.goals[0]!.id }, data: { status: "ACHIEVED" } });
       expect((await addGoal("ana", cookie, goal({ effective_from: "2026-09-01", effective_to: "2026-09-30" }))).status).toBe(201);
@@ -1187,10 +1253,10 @@ describe("IEP design", () => {
     it("refuses a new version that turns a goal into one that is already there, but not one that only keeps its own words", async () => {
       const cookie = await signIn(teacherOne, WRITER);
       const created = (await addGoal("ana", cookie)).body.data!;
-      const second = (await addGoal("ana", cookie, goal({ goal_text: "Asks for a break" }))).body.data!.goals[1]!;
+      const second = (await addGoal("ana", cookie, goal({ goal_points: ["Asks for a break"] }))).body.data!.goals[1]!;
 
-      expect((await reviseGoal(second.id, cookie, { ...goal({ goal_text: "greets a classmate by name" }), expected_lifecycle_version: 1 })).status).toBe(400);
-      expect((await reviseGoal(created.goals[0]!.id, cookie, { ...goal({ strategy_support: "Picture cards and a song" }), expected_lifecycle_version: 1 })).status).toBe(200);
+      expect((await reviseGoal(second.id, cookie, { ...goal({ goal_points: ["greets a classmate by name"] }), expected_lifecycle_version: 1 })).status).toBe(400);
+      expect((await reviseGoal(created.goals[0]!.id, cookie, { ...goal({ strategy_points: ["Picture cards and a song"] }), expected_lifecycle_version: 1 })).status).toBe(200);
     });
   });
 
@@ -1273,7 +1339,7 @@ describe("IEP design", () => {
     it("refuses a plan read at an older version, a student with no plan, and a bad version", async () => {
       const version = await planned();
       const cookie = await signIn(teacherOne, WRITER);
-      await addGoal("ana", cookie, goal({ goal_text: "Asks for a break" }));
+      await addGoal("ana", cookie, goal({ goal_points: ["Asks for a break"] }));
 
       expect(await remove("ana", cookie, version)).toEqual({ status: 409, body: { errors: IepErrorMessage.VERSION_CONFLICT } });
       expect((await remove("ana", cookie, 0)).status).toBe(400);

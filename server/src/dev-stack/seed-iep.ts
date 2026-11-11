@@ -42,7 +42,7 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
     expected_goal_lifecycle_version: goal.lifecycle_version,
     score,
     achievement_confirmed: achieved,
-    strategy_support: goal.current.strategy_support,
+    strategy_support: goal.current.strategy_points.join("\n"),
     response_outcome: outcome,
     strengths: "Warm and eager to join in",
     support_needs: "A short reminder at the door",

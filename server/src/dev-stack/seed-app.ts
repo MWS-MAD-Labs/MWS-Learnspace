@@ -232,9 +232,9 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     if (process.env.UAT_IEP === "sample") {
       const teacher = who("guru-se");
       const goal = (text: string) => ({
-        goal_text: text,
-        strategy_support: "Visual cues and a short routine every day",
-        success_criteria: "Does it without a reminder on four days out of five",
+        goal_points: [text],
+        strategy_points: ["Visual cues at the door", "A short routine every day"],
+        criteria_points: ["Does it without a reminder on four days out of five", "Keeps it up for two weeks"],
         effective_from: addDays(today, -45),
         effective_to: addDays(today, 90),
       });

@@ -14,10 +14,17 @@ const wholeNumber = (message: string, min: number, max: number) =>
     .transform(Number)
     .refine((value) => value >= min && value <= max, message);
 
+// One to eight points of one line each.
+const points = () =>
+  z
+    .array(text(LIMITS.IEP_POINT_MAX).refine((point) => !/[\r\n]/.test(point), IepErrorMessage.POINT_ONE_LINE))
+    .min(1)
+    .max(LIMITS.IEP_POINTS_MAX);
+
 const goalFields = {
-  goal_text: text(LIMITS.IEP_TEXT_MAX),
-  strategy_support: text(LIMITS.IEP_TEXT_MAX),
-  success_criteria: text(LIMITS.IEP_TEXT_MAX),
+  goal_points: points(),
+  strategy_points: points(),
+  criteria_points: points(),
   effective_from: isoDate(),
   // Every goal has an end, so it never runs on without anyone deciding to keep it.
   effective_to: z.string({ error: IepErrorMessage.EFFECTIVE_TO_REQUIRED }).pipe(isoDate()),

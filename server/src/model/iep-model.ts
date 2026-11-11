@@ -1,15 +1,17 @@
 import type { Prisma, SpecialNeedType } from "../generated/prisma/client";
 import { IepOutstanding, IepPlanStatus } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
+import { splitPoints } from "../utils/iep-points";
 
 type Person = { person_id: string; name: string; email: string };
 
 export type IepGoalVersionResponse = {
   id: string;
   version: number;
-  goal_text: string;
-  strategy_support: string;
-  success_criteria: string;
+  // One entry for each point, in the order they were written.
+  goal_points: string[];
+  strategy_points: string[];
+  criteria_points: string[];
   effective_from: string;
   effective_to: string | null;
   owners: Person[];
@@ -93,9 +95,9 @@ export const toPerson = (member: { member_person_id: string; member_name: string
 export const toVersionResponse = (row: VersionRow): IepGoalVersionResponse => ({
   id: row.id,
   version: row.version,
-  goal_text: row.goal_text,
-  strategy_support: row.strategy_support,
-  success_criteria: row.success_criteria,
+  goal_points: splitPoints(row.goal_text),
+  strategy_points: splitPoints(row.strategy_support),
+  criteria_points: splitPoints(row.success_criteria),
   effective_from: formatIsoDate(row.effective_from),
   effective_to: row.effective_to ? formatIsoDate(row.effective_to) : null,
   owners: row.owners.map(toPerson),

@@ -103,9 +103,9 @@ async function submitWeek(week: string, over: Record<string, unknown> = {}) {
 async function readyPlan() {
   const manager = await signIn(coordinator, MANAGER);
   const added = await call<IepDesignResponse>("POST", `/api/iep/students/${ids.ana}/goals`, manager, {
-    goal_text: "Greets a classmate",
-    strategy_support: "Visual schedule",
-    success_criteria: "Four days of five",
+    goal_points: ["Greets a classmate"],
+    strategy_points: ["Visual schedule"],
+    criteria_points: ["Four days of five"],
     effective_from: "2026-08-01",
     effective_to: "2027-12-31",
   });

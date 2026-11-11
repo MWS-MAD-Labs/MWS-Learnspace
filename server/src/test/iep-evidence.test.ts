@@ -82,9 +82,9 @@ async function readyPlan(student: string, owners: (TestPerson | null)[]): Promis
   const manager = await signIn(coordinator, MANAGER);
   for (const index of owners.keys()) {
     const res = await call<IepDesignResponse>("POST", `/api/iep/students/${ids[student]}/goals`, manager, {
-      goal_text: `Goal ${index + 1} (${++goalNumber})`,
-      strategy_support: "Visual schedule",
-      success_criteria: "Four days of five",
+      goal_points: [`Goal ${index + 1} (${++goalNumber})`],
+      strategy_points: ["Visual schedule"],
+      criteria_points: ["Four days of five"],
       effective_from: "2026-08-01",
       effective_to: "2027-12-31",
     });
@@ -211,7 +211,7 @@ describe("IEP weekly evidence", () => {
     it("needs a ready IEP", async () => {
       const manager = await signIn(coordinator, MANAGER);
       const added = await call<IepDesignResponse>("POST", `/api/iep/students/${ids.ana}/goals`, manager, {
-        goal_text: "G", strategy_support: "S", success_criteria: "C", effective_from: "2026-08-01", effective_to: "2027-12-31",
+        goal_points: ["G"], strategy_points: ["S"], criteria_points: ["C"], effective_from: "2026-08-01", effective_to: "2027-12-31",
       });
       const goalId = added.body.data!.goals[0]!.id;
 

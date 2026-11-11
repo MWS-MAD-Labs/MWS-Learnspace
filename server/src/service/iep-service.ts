@@ -26,6 +26,7 @@ import {
 import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { sameGoal } from "../utils/iep-goal";
+import { joinPoints, splitPoints } from "../utils/iep-points";
 import type {
   IepDeleteGoalQuery,
   IepDeletePlanQuery,
@@ -347,7 +348,7 @@ export class IepService {
       const latest = await tx.iepGoalVersion.findFirstOrThrow({ where: { goal_id: goalId }, orderBy: { version: "desc" }, select: { goal_text: true } });
       await tx.iepGoal.delete({ where: { id: goalId } });
       await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
-      await log(tx, goal.plan_id, null, IepAction.GOAL_DELETED, principal, `Deleted: ${latest.goal_text}`.slice(0, LIMITS.IEP_REASON_MAX));
+      await log(tx, goal.plan_id, null, IepAction.GOAL_DELETED, principal, `Deleted: ${splitPoints(latest.goal_text)[0] ?? ""}`.slice(0, LIMITS.IEP_REASON_MAX));
     });
     return IepService.design(prismaClient, studentId, principal);
   }
@@ -443,7 +444,7 @@ export class IepService {
     const clash = others.some((other) => {
       const current = other.versions[0];
       // A goal from before every goal had an end runs on, so it overlaps every later day.
-      return current !== undefined && sameGoal(request, { goal_text: current.goal_text, effective_from: formatIsoDate(current.effective_from), effective_to: current.effective_to ? formatIsoDate(current.effective_to) : "9999-12-31" });
+      return current !== undefined && sameGoal({ ...request, goal_points: request.goal_points }, { goal_points: splitPoints(current.goal_text), effective_from: formatIsoDate(current.effective_from), effective_to: current.effective_to ? formatIsoDate(current.effective_to) : "9999-12-31" });
     });
     if (clash) throw new ResponseError(400, IepErrorMessage.GOAL_DUPLICATE);
   }
@@ -464,9 +465,9 @@ export class IepService {
       data: {
         goal_id: goalId,
         version,
-        goal_text: request.goal_text,
-        strategy_support: request.strategy_support,
-        success_criteria: request.success_criteria,
+        goal_text: joinPoints(request.goal_points),
+        strategy_support: joinPoints(request.strategy_points),
+        success_criteria: joinPoints(request.criteria_points),
         effective_from: parseIsoDate(request.effective_from),
         effective_to: parseIsoDate(request.effective_to),
         created_by_id: principal.user.id,

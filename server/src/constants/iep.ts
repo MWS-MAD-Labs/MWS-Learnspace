@@ -55,6 +55,7 @@ export enum IepErrorMessage {
   STUDENT_NOT_FOUND = "Student not found",
   GOAL_NOT_FOUND = "Goal not found",
   NO_SUPPORT_TEACHER = "Assign an SE Teacher in Central before writing this IEP",
+  POINT_ONE_LINE = "A point is one line",
   GOAL_DUPLICATE = "A goal like this already exists for these dates. Change it with New Version.",
   PLAN_HAS_ACTIVITY = "Evidence or reports were already made. The plan cannot be deleted.",
   GOAL_DELETE_DENIED = "Only the SE coordinator can delete a goal of a plan that is ready",

@@ -6,6 +6,7 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepProgressResponse } from "../model/iep-model";
 import { addDays, formatIsoDate, mondayOf, parseIsoDate, todayIn } from "../utils/date";
+import { splitPoints } from "../utils/iep-points";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { reviewStatusesOf } from "./iep-report-review-service";
@@ -46,7 +47,7 @@ export class IepProgressService {
     return {
       goals: goals.map((goal) => ({
         goal_id: goal.id,
-        goal_text: goal.versions[0]?.goal_text ?? "",
+        goal_text: splitPoints(goal.versions[0]?.goal_text ?? "")[0] ?? "",
         status: goal.status,
         points: (byGoal.get(goal.id) ?? []).sort((a, b) => a.week_starting.localeCompare(b.week_starting)),
       })),
