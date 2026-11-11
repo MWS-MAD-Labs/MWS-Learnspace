@@ -17,6 +17,21 @@ describe("visibleNavSections", () => {
     expect(labels([Permission.USE, Permission.IEP_READ])).toContain(NavLabel.IEP);
   });
 
+  it("groups Observations and IEP under Special Education, apart from Learning", () => {
+    const sectionOf = (permissions: Permission[], label: NavLabel) =>
+      visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === label))?.id;
+    const all = [Permission.USE, Permission.IEP_READ, Permission.OBSERVATION_READ, Permission.ATTENDANCE_RECORD];
+    expect(sectionOf(all, NavLabel.OBSERVATIONS)).toBe(NavSectionId.SPECIAL_EDUCATION);
+    expect(sectionOf(all, NavLabel.IEP)).toBe(NavSectionId.SPECIAL_EDUCATION);
+    expect(sectionOf(all, NavLabel.CLASSES)).toBe(NavSectionId.LEARNING);
+    expect(sectionOf(all, NavLabel.ATTENDANCE_REQUESTS)).toBe(NavSectionId.LEARNING);
+  });
+
+  it("hides the Special Education group from someone with neither IEP nor observation access", () => {
+    const ids = visibleNavSections([Permission.USE, Permission.ATTENDANCE_RECORD]).map((section) => section.id);
+    expect(ids).not.toContain(NavSectionId.SPECIAL_EDUCATION);
+  });
+
   it("has no separate Attendance menu, since attendance is part of Classes", () => {
     const labels = visibleNavSections([Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]).flatMap((section) =>
       section.items.map((item) => item.label),

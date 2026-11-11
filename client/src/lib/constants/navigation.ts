@@ -7,6 +7,7 @@ import { Route } from "./routes.ts";
 export enum NavSectionId {
   MAIN = "main",
   LEARNING = "learning",
+  SPECIAL_EDUCATION = "special-education",
   ADMIN = "admin",
 }
 
@@ -42,13 +43,19 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: ClipboardCheck,
         permission: [Permission.ATTENDANCE_RECORD, Permission.ATTENDANCE_MANAGE, Permission.ATTENDANCE_APPROVE],
       },
-      { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ },
+    ],
+  },
+  {
+    id: NavSectionId.SPECIAL_EDUCATION,
+    label: NavSectionLabel.SPECIAL_EDUCATION,
+    items: [
       {
         label: NavLabel.OBSERVATIONS,
         href: Route.OBSERVATIONS,
         icon: ClipboardList,
         permission: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD],
       },
+      { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ },
     ],
   },
   {

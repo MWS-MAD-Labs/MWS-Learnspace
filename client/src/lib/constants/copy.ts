@@ -39,6 +39,7 @@ export enum NavLabel {
 
 export enum NavSectionLabel {
   LEARNING = "Learning",
+  SPECIAL_EDUCATION = "Special Education",
   ADMIN = "Administration",
 }
 
