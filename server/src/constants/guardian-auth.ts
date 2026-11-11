@@ -11,11 +11,16 @@ export enum GuardianAuthMessage {
 }
 
 export enum GuardianPortalMessage {
-  INVALID_TIME = "Time must be HH:MM, from 00:00 to 23:59",
-  INVALID_DAY = "Days must be Monday to Sunday",
-  DAYS_REQUIRED = "Pick at least one day",
-  DUPLICATE_DAY = "Each day can appear only once",
-  TIME_ORDER = "The portal must open before it closes",
+  INVALID_ID = "Invalid period id",
+  NAME_REQUIRED = "Give the period a name",
+  DATE_ORDER = "The portal must close on or after the day it opens",
+  PERIOD_TOO_LONG = "A period can last at most 62 days",
+  DEADLINE_ORDER = "The deadline for the notes must come before the portal opens",
+  COVERS_TOGETHER = "Give both days the reports cover, or neither",
+  COVERS_ORDER = "The first day covered must not be after the last",
+  COVERS_BEFORE_DEADLINE = "The days covered must end by the deadline",
+  OVERLAP = "Another period already shares a day with this one",
+  NOT_FOUND = "Period not found",
 }
 
 export const GUARDIAN_PORTAL_ID = "default";

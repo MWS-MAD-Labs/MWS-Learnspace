@@ -14,6 +14,7 @@ import { StudentSyncService } from "../service/student-sync-service";
 import { centralClass, deleteAllTestData, deleteTestClassData, syncTestYear } from "./class-fixtures";
 import { FakeCentral } from "./fake-hub";
 import { centralGuardian, centralStudent } from "./student-fixtures";
+import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { clearRedisKeys, TEST_RUN_ID } from "./test-utils";
 
 const MOM = `${TEST_RUN_ID}-mom@parents.example.com`;
@@ -50,6 +51,7 @@ const clearKeys = async () => {
 
 describe("guardian sign-in with an email code", () => {
   beforeAll(async () => {
+    await openPortalToday();
     await deleteTestClassData();
     await syncTestYear();
     FakeCentral.classes([centralClass("a")]);
@@ -74,6 +76,7 @@ describe("guardian sign-in with an email code", () => {
   });
 
   afterAll(async () => {
+    await closePortalFixture();
     await clearKeys();
     await deleteAllTestData();
   });

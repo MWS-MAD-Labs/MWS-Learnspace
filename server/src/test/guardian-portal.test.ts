@@ -4,19 +4,21 @@ import { web } from "../application/web";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { GUARDIAN_SESSION_COOKIE, GuardianAuthMessage, GuardianPortalMessage } from "../constants/guardian-auth";
 import { LIMITS } from "../constants/limits";
-import { PortalDay } from "../generated/prisma/client";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { codeMail, escapeHtml, noticeMail } from "../service/guardian-mail";
-import type { GuardianPortalResponse } from "../service/guardian-portal-service";
+import type { GuardianPeriodResponse, GuardianPortalResponse } from "../service/guardian-portal-service";
 import { GuardianSyncService } from "../service/guardian-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
-import { describeDays, describeSchedule, portalIsOpen, schoolClock } from "../utils/guardian-portal";
+import { describePeriod, nextPeriodAfter, openPeriodOn, periodsOverlap, periodState, PeriodState, shortDate } from "../utils/guardian-portal";
+import { addDays, todayIn } from "../utils/date";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { centralClass, deleteAllTestData, deleteTestClassData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
+import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { centralGuardian, centralStudent } from "./student-fixtures";
 import { clearRedisKeys, createPersonTracker, TEST_RUN_ID, type TestPerson } from "./test-utils";
 
@@ -29,8 +31,8 @@ const ORIGIN = (process.env.CORS_ORIGINS ?? "http://localhost:5181").split(",")[
 const MOM = `${TEST_RUN_ID}-portal-mom@parents.example.com`;
 const READ = [Permission.USE, Permission.GUARDIAN_READ];
 const MANAGE = [Permission.USE, Permission.GUARDIAN_READ, Permission.GUARDIAN_MANAGE];
-const ALL_DAYS = Object.values(PortalDay);
-const DEFAULT_SETTING = { id: "default", is_open: true, open_minute: 0, close_minute: 1439, days: ALL_DAYS, report_days: null, session_hours: 168 };
+const DEFAULT_SETTING = { id: "default", is_open: true, report_days: null, session_hours: 168 };
+const TODAY = todayIn(SCHOOL_TIME_ZONE);
 
 const sessionKeys = new Set<string>();
 
@@ -63,24 +65,36 @@ async function guardianSignIn() {
   return { res, cookie: `${GUARDIAN_SESSION_COOKIE}=${token}` };
 }
 
-// A setting that is closed now: today is left out of the days.
-const closedToday = async () => {
-  const today = schoolClock(new Date()).day;
-  await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { days: ALL_DAYS.filter((day) => day !== today) } });
-};
 const setting = (data: Record<string, unknown>) => prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data });
 
-const body = (overrides: Record<string, unknown> = {}) => ({ is_open: true, open_time: "06:00", close_time: "21:00", days: ALL_DAYS, report_days: 30, session_hours: 12, ...overrides });
+const body = (overrides: Record<string, unknown> = {}) => ({ is_open: true, report_days: 30, session_hours: 12, ...overrides });
 const put = async (overrides: Record<string, unknown> = {}, permissions = MANAGE) => call<GuardianPortalResponse>("PUT", "/api/guardian-portal", await staff(manager, permissions), body(overrides));
+
+const period = (overrides: Record<string, unknown> = {}) => ({
+  name: `${TEST_RUN_ID} October`,
+  opens_on: addDays(TODAY, 10),
+  closes_on: addDays(TODAY, 14),
+  fill_deadline: addDays(TODAY, 8),
+  covers_from: null,
+  covers_to: null,
+  ...overrides,
+});
+const addPeriod = async (overrides: Record<string, unknown> = {}, permissions = MANAGE) => call<GuardianPeriodResponse>("POST", "/api/guardian-portal/periods", await staff(manager, permissions), period(overrides));
+const periodRows = () => prismaClient.guardianAccessPeriod.findMany({ where: { name: { startsWith: TEST_RUN_ID } } });
 
 const reset = async () => {
   await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { ...DEFAULT_SETTING, updated_by_id: null } });
+  await prismaClient.guardianAccessPeriod.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
+  await closePortalFixture();
   await prismaClient.guardianPortalChange.deleteMany({ where: { actor: { central_person_id: { in: [manager.sub, reader.sub] } } } });
   await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_CODE, TEST_RUN_ID));
   await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_COOLDOWN, TEST_RUN_ID));
   if (sessionKeys.size > 0) await redis.del(...sessionKeys);
   sessionKeys.clear();
 };
+
+type Status = { open: boolean; message: string | null };
+const status = () => call<Status>("GET", "/api/guardian-auth/portal-status");
 
 describe("when families can open the portal", () => {
   beforeAll(async () => {
@@ -109,45 +123,37 @@ describe("when families can open the portal", () => {
   });
 
   describe("the setting", () => {
-    it("starts as the portal has always been, open all day every day, with no limit on reading", async () => {
+    it("starts with the portal on, no limit on reading, and a week of sign in", async () => {
       const res = await call<GuardianPortalResponse>("GET", "/api/guardian-portal", await staff(reader, READ));
 
-      expect(res.body.data).toMatchObject({ is_open: true, open_time: "00:00", close_time: "23:59", days: ALL_DAYS, report_days: null, session_hours: 168, updated_by: null });
+      expect(res.body.data).toMatchObject({ is_open: true, report_days: null, session_hours: 168, updated_by: null });
     });
 
     it("is read with the right to read it, and changed only with the right to manage it", async () => {
       expect((await call("GET", "/api/guardian-portal", await staff(plain, [Permission.USE]))).status).toBe(403);
       expect((await call("GET", "/api/guardian-portal")).status).toBe(401);
       expect((await put({}, READ)).status).toBe(403);
-      expect(await prismaClient.guardianPortalSetting.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ open_minute: 0, report_days: null });
+      expect(await prismaClient.guardianPortalSetting.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ report_days: null, session_hours: 168 });
     });
 
     it("saves what was sent, says who changed it, and keeps the change as it was and as it became", async () => {
-      const res = await put({ days: [PortalDay.MONDAY, PortalDay.SATURDAY], report_days: 30 });
+      const res = await put({ report_days: 30, session_hours: 12 });
 
       expect(res.status).toBe(200);
-      expect(res.body.data).toMatchObject({ open_time: "06:00", close_time: "21:00", days: [PortalDay.MONDAY, PortalDay.SATURDAY], report_days: 30, session_hours: 12, updated_by: manager.email });
-      expect((await call<GuardianPortalResponse>("GET", "/api/guardian-portal", await staff(reader, READ))).body.data).toMatchObject({ session_hours: 12, updated_by: manager.email });
+      expect(res.body.data).toMatchObject({ report_days: 30, session_hours: 12, updated_by: manager.email });
       const change = await prismaClient.guardianPortalChange.findFirstOrThrow({ where: { actor: { central_person_id: manager.sub } } });
       expect(change.before).toMatchObject({ session_hours: 168, report_days: null });
-      expect(change.after).toMatchObject({ session_hours: 12, report_days: 30, open_minute: 360, close_minute: 1260 });
+      expect(change.after).toMatchObject({ session_hours: 12, report_days: 30 });
     });
 
     it("refuses what cannot work", async () => {
       const refused = async (overrides: Record<string, unknown>) => (await put(overrides)).status;
 
-      expect(await refused({ open_time: "21:00", close_time: "06:00" })).toBe(400);
-      expect(await refused({ open_time: "6:00" })).toBe(400);
-      expect(await refused({ days: [] })).toBe(400);
-      expect(await refused({ days: [PortalDay.MONDAY, PortalDay.MONDAY] })).toBe(400);
-      expect(await refused({ days: ["FUNDAY"] })).toBe(400);
       expect(await refused({ session_hours: 0 })).toBe(400);
       expect(await refused({ session_hours: LIMITS.GUARDIAN_PORTAL_SESSION_HOURS_MAX + 1 })).toBe(400);
       expect(await refused({ report_days: 0 })).toBe(400);
       expect(await refused({ report_days: LIMITS.GUARDIAN_PORTAL_REPORT_DAYS_MAX + 1 })).toBe(400);
-      expect(await refused({ extra: true })).toBe(400);
-      expect((await put({ close_time: "05:00" })).body.errors).toBe(GuardianPortalMessage.TIME_ORDER);
-      expect((await put({ days: [] })).body.errors).toBe(GuardianPortalMessage.DAYS_REQUIRED);
+      expect(await refused({ days: ["MONDAY"] })).toBe(400);
       expect(await prismaClient.guardianPortalChange.count({ where: { actor: { central_person_id: manager.sub } } })).toBe(0);
     });
 
@@ -156,29 +162,119 @@ describe("when families can open the portal", () => {
     });
   });
 
-  describe("the hours", () => {
-    it("says to anyone, signed in or not, whether the portal is open", async () => {
-      const open = await call<{ open: boolean; message: string | null }>("GET", "/api/guardian-auth/portal-status");
-      expect(open.body.data).toEqual({ open: true, message: null });
+  describe("the periods", () => {
+    it("adds a period, lists it newest first with its state, and is seen by readers", async () => {
+      const added = await addPeriod();
+      await addPeriod({ name: `${TEST_RUN_ID} November`, opens_on: addDays(TODAY, 40), closes_on: addDays(TODAY, 44), fill_deadline: addDays(TODAY, 38) });
 
-      await setting({ is_open: false });
-      const closed = await call<{ open: boolean; message: string | null }>("GET", "/api/guardian-auth/portal-status");
-      expect(closed.body.data).toEqual({ open: false, message: `${GuardianAuthMessage.PORTAL_CLOSED}. Please try again later.` });
+      const list = await call<GuardianPeriodResponse[]>("GET", "/api/guardian-portal/periods", await staff(reader, READ));
+
+      expect(added.status).toBe(201);
+      expect(added.body.data).toMatchObject({ name: `${TEST_RUN_ID} October`, opens_on: addDays(TODAY, 10), closes_on: addDays(TODAY, 14), fill_deadline: addDays(TODAY, 8), state: PeriodState.UPCOMING });
+      expect(list.body.data!.filter((item) => item.name.startsWith(TEST_RUN_ID)).map((item) => item.name)).toEqual([`${TEST_RUN_ID} November`, `${TEST_RUN_ID} October`]);
     });
 
-    it("names the hours when it is closed by the clock", async () => {
-      await closedToday();
+    it("says whether a period is upcoming, open, or closed", async () => {
+      await addPeriod({ name: `${TEST_RUN_ID} past`, opens_on: addDays(TODAY, -20), closes_on: addDays(TODAY, -15), fill_deadline: addDays(TODAY, -22) });
+      await addPeriod({ name: `${TEST_RUN_ID} now`, opens_on: addDays(TODAY, -1), closes_on: addDays(TODAY, 1), fill_deadline: addDays(TODAY, -3) });
 
-      const res = await call<{ open: boolean; message: string | null }>("GET", "/api/guardian-auth/portal-status");
+      const list = (await call<GuardianPeriodResponse[]>("GET", "/api/guardian-portal/periods", await staff(reader, READ))).body.data!.filter((item) => item.name.startsWith(TEST_RUN_ID));
 
-      expect(res.body.data!.open).toBe(false);
-      expect(res.body.data!.message).toContain("It opens");
-      expect(res.body.data!.message).toContain("00:00 to 23:59");
+      expect(Object.fromEntries(list.map((item) => [item.name.replace(`${TEST_RUN_ID} `, ""), item.state]))).toEqual({ past: PeriodState.CLOSED, now: PeriodState.OPEN });
+    });
+
+    it("changes and removes a period, with the right to manage, and keeps each change", async () => {
+      const added = (await addPeriod()).body.data!;
+      const cookie = await staff(manager, MANAGE);
+
+      const changed = await call<GuardianPeriodResponse>("PUT", `/api/guardian-portal/periods/${added.id}`, cookie, period({ closes_on: addDays(TODAY, 15) }));
+      expect(changed.body.data!.closes_on).toBe(addDays(TODAY, 15));
+      expect((await call("PUT", `/api/guardian-portal/periods/${added.id}`, await staff(reader, READ), period())).status).toBe(403);
+      expect((await call("DELETE", `/api/guardian-portal/periods/${added.id}`, await staff(reader, READ))).status).toBe(403);
+      expect((await call("DELETE", `/api/guardian-portal/periods/${added.id}`, cookie)).status).toBe(200);
+      expect((await call("DELETE", `/api/guardian-portal/periods/${added.id}`, cookie)).status).toBe(404);
+
+      expect(await periodRows()).toHaveLength(0);
+      const kept = await prismaClient.guardianPortalChange.findMany({ where: { actor: { central_person_id: manager.sub } }, orderBy: { created_at: "asc" } });
+      expect(kept.map((item) => Object.keys(item.after as object)[0] ?? Object.keys(item.before as object)[0])).toEqual(["added", "changed", "removed"]);
+    });
+
+    it("refuses what cannot work", async () => {
+      const refused = async (overrides: Record<string, unknown>) => (await addPeriod(overrides)).status;
+
+      expect(await refused({ name: "  " })).toBe(400);
+      expect(await refused({ closes_on: addDays(TODAY, 9) })).toBe(400);
+      expect(await refused({ closes_on: addDays(TODAY, 10 + LIMITS.GUARDIAN_PERIOD_DAYS_MAX) })).toBe(400);
+      expect(await refused({ fill_deadline: addDays(TODAY, 10) })).toBe(400);
+      expect(await refused({ covers_from: addDays(TODAY, 1) })).toBe(400);
+      expect(await refused({ covers_from: addDays(TODAY, 5), covers_to: addDays(TODAY, 2) })).toBe(400);
+      expect(await refused({ covers_from: addDays(TODAY, 1), covers_to: addDays(TODAY, 9) })).toBe(400);
+      expect(await refused({ extra: true })).toBe(400);
+      expect(await refused({ opens_on: "2026-13-40" })).toBe(400);
+      expect((await addPeriod({}, READ)).status).toBe(403);
+      expect(await periodRows()).toHaveLength(0);
+    });
+
+    it("keeps the days covered by the reports, and refuses a second period that shares a day", async () => {
+      const added = await addPeriod({ covers_from: addDays(TODAY, -20), covers_to: addDays(TODAY, 8) });
+      expect(added.body.data).toMatchObject({ covers_from: addDays(TODAY, -20), covers_to: addDays(TODAY, 8) });
+
+      const clash = await addPeriod({ name: `${TEST_RUN_ID} clash`, opens_on: addDays(TODAY, 14), closes_on: addDays(TODAY, 20), fill_deadline: addDays(TODAY, 12) });
+      expect(clash.status).toBe(409);
+      expect(clash.body.errors).toBe(GuardianPortalMessage.OVERLAP);
+      expect((await addPeriod({ name: `${TEST_RUN_ID} next`, opens_on: addDays(TODAY, 15), closes_on: addDays(TODAY, 20), fill_deadline: addDays(TODAY, 12) })).status).toBe(201);
+    });
+
+    it("lets a period be changed without clashing with itself, and clears its mail marks when its days move", async () => {
+      const added = (await addPeriod()).body.data!;
+      await prismaClient.guardianAccessPeriod.update({ where: { id: added.id }, data: { opened_notice_sent_at: new Date(), closing_notice_sent_at: new Date() } });
+      const cookie = await staff(manager, MANAGE);
+
+      await call("PUT", `/api/guardian-portal/periods/${added.id}`, cookie, period({ name: `${TEST_RUN_ID} renamed` }));
+      expect(await prismaClient.guardianAccessPeriod.findUniqueOrThrow({ where: { id: added.id } })).toMatchObject({ name: `${TEST_RUN_ID} renamed`, opened_notice_sent_at: expect.any(Date) });
+
+      await call("PUT", `/api/guardian-portal/periods/${added.id}`, cookie, period({ closes_on: addDays(TODAY, 20) }));
+      expect(await prismaClient.guardianAccessPeriod.findUniqueOrThrow({ where: { id: added.id } })).toMatchObject({ opened_notice_sent_at: null, closing_notice_sent_at: null });
+    });
+  });
+
+  describe("opening and closing", () => {
+    it("is closed with no period, and says to try again later", async () => {
+      expect((await status()).body.data).toEqual({ open: false, message: `${GuardianAuthMessage.PORTAL_CLOSED}. Please try again later.` });
+    });
+
+    it("names the next period while it is closed, and is open inside one", async () => {
+      await addPeriod({ opens_on: addDays(TODAY, 10), closes_on: addDays(TODAY, 14), fill_deadline: addDays(TODAY, 8) });
+
+      const closed = (await status()).body.data!;
+      expect(closed.open).toBe(false);
+      expect(closed.message).toBe(`${GuardianAuthMessage.PORTAL_CLOSED}. It opens ${describePeriod({ opens_on: addDays(TODAY, 10), closes_on: addDays(TODAY, 14) })}.`);
+
+      await addPeriod({ name: `${TEST_RUN_ID} now`, opens_on: addDays(TODAY, -1), closes_on: addDays(TODAY, 1), fill_deadline: addDays(TODAY, -3) });
+      expect((await status()).body.data).toEqual({ open: true, message: null });
+    });
+
+    it("is open on the first and the last day of a period, and closed the day after", async () => {
+      await addPeriod({ name: `${TEST_RUN_ID} first`, opens_on: TODAY, closes_on: addDays(TODAY, 3), fill_deadline: addDays(TODAY, -2) });
+      expect((await status()).body.data!.open).toBe(true);
+      await prismaClient.guardianAccessPeriod.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
+
+      await addPeriod({ name: `${TEST_RUN_ID} last`, opens_on: addDays(TODAY, -3), closes_on: TODAY, fill_deadline: addDays(TODAY, -5) });
+      expect((await status()).body.data!.open).toBe(true);
+      await prismaClient.guardianAccessPeriod.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
+
+      await addPeriod({ name: `${TEST_RUN_ID} over`, opens_on: addDays(TODAY, -5), closes_on: addDays(TODAY, -1), fill_deadline: addDays(TODAY, -7) });
+      expect((await status()).body.data!.open).toBe(false);
+    });
+
+    it("can be switched off even inside a period", async () => {
+      await addPeriod({ opens_on: addDays(TODAY, -1), closes_on: addDays(TODAY, 1), fill_deadline: addDays(TODAY, -3) });
+      await setting({ is_open: false });
+
+      expect((await status()).body.data).toEqual({ open: false, message: `${GuardianAuthMessage.PORTAL_CLOSED}. Please try again later.` });
     });
 
     it("sends no code and checks none while the portal is closed", async () => {
-      await setting({ is_open: false });
-
       const asked = await post("/code", { email: MOM });
       const tried = await post("/verify", { email: MOM, code: "123456" });
 
@@ -188,20 +284,21 @@ describe("when families can open the portal", () => {
       expect(testOutbox.filter((item) => item.to === MOM)).toHaveLength(0);
     });
 
-    it("refuses a guardian who is signed in while it is closed, keeps the session, and lets them in when it opens", async () => {
+    it("refuses a guardian who is signed in once the period is over, keeps the session, and lets them in when a period opens", async () => {
+      await openPortalToday();
       const { cookie } = await guardianSignIn();
       expect((await web.request("/api/guardian-auth/me", { headers: { cookie } })).status).toBe(200);
 
-      await closedToday();
-      const closed = await web.request("/api/guardian/reports", { headers: { cookie } });
-      expect(closed.status).toBe(403);
+      await closePortalFixture();
+      expect((await web.request("/api/guardian/reports", { headers: { cookie } })).status).toBe(403);
       expect(await redis.exists([...sessionKeys][0]!)).toBe(1);
 
-      await setting({ days: ALL_DAYS });
+      await openPortalToday();
       expect((await web.request("/api/guardian/reports", { headers: { cookie } })).status).toBe(200);
     });
 
     it("makes the session as long as the setting says", async () => {
+      await openPortalToday();
       await setting({ session_hours: 2 });
 
       const { res } = await guardianSignIn();
@@ -212,39 +309,40 @@ describe("when families can open the portal", () => {
     });
   });
 
-  describe("the rule of the hours", () => {
-    const rule = { is_open: true, open_minute: 6 * 60, close_minute: 21 * 60, days: [PortalDay.MONDAY, PortalDay.TUESDAY, PortalDay.WEDNESDAY, PortalDay.THURSDAY, PortalDay.FRIDAY, PortalDay.SATURDAY] };
-    // 12 Nov 2026 is a Thursday; school time is UTC+7.
-    const at = (isoUtc: string) => new Date(isoUtc);
+  describe("the rule of the periods", () => {
+    const october = { opens_on: "2026-10-26", closes_on: "2026-10-30" };
+    const november = { opens_on: "2026-11-26", closes_on: "2026-11-30" };
 
-    it("is open on a named day from the opening minute to the end of the closing minute", () => {
-      expect(portalIsOpen(rule, at("2026-11-12T00:00:00Z"))).toBe(true);
-      expect(portalIsOpen(rule, at("2026-11-11T22:59:00Z"))).toBe(false);
-      expect(portalIsOpen(rule, at("2026-11-11T23:00:00Z"))).toBe(true);
-      expect(portalIsOpen(rule, at("2026-11-12T14:00:59Z"))).toBe(true);
-      expect(portalIsOpen(rule, at("2026-11-12T14:01:00Z"))).toBe(false);
+    it("tells where a day stands against a period", () => {
+      expect(periodState(october, "2026-10-25")).toBe(PeriodState.UPCOMING);
+      expect(periodState(october, "2026-10-26")).toBe(PeriodState.OPEN);
+      expect(periodState(october, "2026-10-30")).toBe(PeriodState.OPEN);
+      expect(periodState(october, "2026-10-31")).toBe(PeriodState.CLOSED);
     });
 
-    it("is closed on a day it does not name, and when it is switched off", () => {
-      expect(portalIsOpen(rule, at("2026-11-15T03:00:00Z"))).toBe(false);
-      expect(portalIsOpen({ ...rule, is_open: false }, at("2026-11-12T03:00:00Z"))).toBe(false);
+    it("finds the open period and the next one", () => {
+      expect(openPeriodOn([october, november], "2026-11-27")).toEqual(november);
+      expect(openPeriodOn([october, november], "2026-11-01")).toBeNull();
+      expect(nextPeriodAfter([november, october], "2026-11-01")).toEqual(november);
+      expect(nextPeriodAfter([october], "2026-11-01")).toBeNull();
     });
 
-    it("counts the day by school time, not by the clock of the server", () => {
-      expect(schoolClock(at("2026-11-12T20:00:00Z"))).toEqual({ day: PortalDay.FRIDAY, minute: 3 * 60 });
+    it("sees whether two periods share a day", () => {
+      expect(periodsOverlap(october, { opens_on: "2026-10-30", closes_on: "2026-11-02" })).toBe(true);
+      expect(periodsOverlap(october, november)).toBe(false);
     });
 
-    it("describes the hours in words", () => {
-      expect(describeDays(rule.days)).toBe("Monday to Saturday");
-      expect(describeDays([PortalDay.MONDAY, PortalDay.WEDNESDAY, PortalDay.FRIDAY])).toBe("Monday, Wednesday and Friday");
-      expect(describeDays([PortalDay.SUNDAY])).toBe("Sunday");
-      expect(describeDays(ALL_DAYS)).toBe("every day");
-      expect(describeSchedule(rule)).toBe("Monday to Saturday, 06:00 to 21:00");
+    it("writes a period the short way, and across two months", () => {
+      expect(describePeriod(october)).toBe("26 to 30 Oct");
+      expect(describePeriod({ opens_on: "2026-10-28", closes_on: "2026-11-02" })).toBe("28 Oct to 2 Nov");
+      expect(describePeriod({ opens_on: "2026-10-28", closes_on: "2026-10-28" })).toBe("28 Oct");
+      expect(shortDate("2026-01-05")).toBe("5 Jan");
     });
   });
 
   describe("the mails", () => {
     it("mails the code as a small page and as text, the same code in both", async () => {
+      await openPortalToday();
       await post("/code", { email: MOM });
 
       const mail = testOutbox.find((item) => item.to === MOM)!;

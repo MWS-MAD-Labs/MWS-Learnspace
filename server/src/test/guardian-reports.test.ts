@@ -14,6 +14,7 @@ import { centralClass, deleteAllTestData, deleteTestClassData, syncTestYear } fr
 import { FakeCentral } from "./fake-hub";
 import { centralGuardian, centralStudent } from "./student-fixtures";
 import { addDays } from "../utils/date";
+import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { clearRedisKeys, createPersonTracker, TEST_RUN_ID } from "./test-utils";
 
 const MOM = `${TEST_RUN_ID}-gr-mom@parents.example.com`;
@@ -70,6 +71,7 @@ async function publication(student: string, over: { status?: IepPublicationStatu
 
 describe("guardian reports", () => {
   beforeAll(async () => {
+    await openPortalToday();
     await deleteTestClassData();
     await syncTestYear();
     FakeCentral.classes([centralClass("a")]);
@@ -97,6 +99,7 @@ describe("guardian reports", () => {
   });
 
   afterAll(async () => {
+    await closePortalFixture();
     await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_CODE, TEST_RUN_ID));
     await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_COOLDOWN, TEST_RUN_ID));
     if (sessionKeys.length > 0) await redis.del(...sessionKeys);

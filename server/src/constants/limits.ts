@@ -84,6 +84,8 @@ export const LIMITS = {
   GUARDIAN_PORTAL_SESSION_HOURS_MAX: 7 * 24,
   GUARDIAN_PORTAL_REPORT_DAYS_MIN: 1,
   GUARDIAN_PORTAL_REPORT_DAYS_MAX: 365,
+  GUARDIAN_PERIOD_NAME_MAX: 100,
+  GUARDIAN_PERIOD_DAYS_MAX: 62,
   CENTRAL_PAGE_SIZE: 100,
   CENTRAL_PAGES_MAX: 50,
   // A school has more guardians than students, so their list may run longer than the others.

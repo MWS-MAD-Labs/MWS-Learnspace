@@ -1,0 +1,30 @@
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { prismaClient } from "../lib/prisma";
+import { addDays, parseIsoDate, todayIn } from "../utils/date";
+import { TEST_RUN_ID } from "./test-utils";
+
+const PERIOD_NAME = `${TEST_RUN_ID}-portal-period`;
+const OWNER_PERSON = `${TEST_RUN_ID}-portal-fixture-owner`;
+
+// The family portal opens only in an access period, so a test that signs a guardian in needs one around today.
+export async function openPortalToday(over: { opensOn?: string; closesOn?: string; deadline?: string; name?: string } = {}) {
+  const today = todayIn(SCHOOL_TIME_ZONE);
+  const owner =
+    (await prismaClient.user.findFirst({ where: { central_person_id: OWNER_PERSON } })) ??
+    (await prismaClient.user.create({ data: { central_person_id: OWNER_PERSON, email: `${OWNER_PERSON}@test.local`, role: "t", permissions: [], entitlement_version: 1, last_login_at: new Date() } }));
+  const opensOn = over.opensOn ?? addDays(today, -1);
+  return prismaClient.guardianAccessPeriod.create({
+    data: {
+      name: over.name ?? PERIOD_NAME,
+      opens_on: parseIsoDate(opensOn),
+      closes_on: parseIsoDate(over.closesOn ?? addDays(today, 1)),
+      fill_deadline: parseIsoDate(over.deadline ?? addDays(opensOn, -2)),
+      created_by_id: owner.id,
+    },
+  });
+}
+
+export async function closePortalFixture() {
+  await prismaClient.guardianAccessPeriod.deleteMany({ where: { created_by: { central_person_id: OWNER_PERSON } } });
+  await prismaClient.user.deleteMany({ where: { central_person_id: OWNER_PERSON } });
+}

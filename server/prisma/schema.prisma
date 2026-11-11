@@ -113,6 +113,7 @@ model User {
   school_holidays             SchoolHoliday[]
   school_hours                SchoolHour[]
   guardian_portal_changes     GuardianPortalChange[]
+  guardian_access_periods     GuardianAccessPeriod[]
   observation_definitions     ObservationDefinition[]
   observation_assignments     ObservationAssignment[]       @relation("AssignedBy")
   observation_cancellations   ObservationAssignment[]       @relation("CancelledBy")
@@ -436,6 +437,7 @@ enum IepAction {
   EVIDENCE_REOPENED
   GOAL_ACHIEVED
   GOAL_DELETED
+  REPORT_INCOMPLETE_ACKNOWLEDGED
   EVIDENCE_DISCARDED
   REPORT_DELETED
 }
@@ -870,25 +872,11 @@ model SchoolHour {
   @@map("school_hours")
 }
 
-// The days of the week the family portal can be open, which include the weekend.
-enum PortalDay {
-  MONDAY
-  TUESDAY
-  WEDNESDAY
-  THURSDAY
-  FRIDAY
-  SATURDAY
-  SUNDAY
-}
-
-// When guardians can open the portal and how long they can read. One row, id "default", in school time.
+// How long guardians can read and stay signed in, and whether the portal is on at all. One row, id "default". The days it can
+// be opened are the access periods.
 model GuardianPortalSetting {
   id            String      @id
   is_open       Boolean     @default(true)
-  // Minutes since midnight; the portal is open from open_minute to the end of close_minute.
-  open_minute   Int         @default(0)
-  close_minute  Int         @default(1439)
-  days          PortalDay[]
   // How many days after it was shared a guardian can read a report. Null for no limit.
   report_days   Int?
   session_hours Int         @default(168)
@@ -909,4 +897,27 @@ model GuardianPortalChange {
 
   @@index([created_at])
   @@map("guardian_portal_changes")
+}
+
+// A stretch of days in which families can open the portal, such as the last days of a month when its reports are shared.
+// fill_deadline is the day the teachers have to finish the notes the reports are made of; covers_from and covers_to are the
+// days those notes are about, which tell what is still owed after the deadline.
+model GuardianAccessPeriod {
+  id                     String    @id @default(uuid()) @db.Uuid
+  name                   String    @db.VarChar(100)
+  opens_on               DateTime  @db.Date
+  closes_on              DateTime  @db.Date
+  fill_deadline          DateTime  @db.Date
+  covers_from            DateTime? @db.Date
+  covers_to              DateTime? @db.Date
+  // Set once the mail for the day the period opened, and the reminder before it closes, were sent.
+  opened_notice_sent_at  DateTime?
+  closing_notice_sent_at DateTime?
+  created_by_id          String    @db.Uuid
+  created_by             User      @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
+
+  @@index([opens_on, closes_on])
+  @@map("guardian_access_periods")
 }

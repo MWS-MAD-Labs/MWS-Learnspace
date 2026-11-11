@@ -1,48 +1,38 @@
-import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { PortalDay } from "../generated/prisma/client";
-import { parseIsoDate, todayIn } from "./date";
+import { addDays, daysBetween } from "./date";
 
-export type PortalRule = { is_open: boolean; open_minute: number; close_minute: number; days: PortalDay[] };
+// A stretch of days, as ISO dates, in which the portal can be opened.
+export type PortalPeriod = { opens_on: string; closes_on: string };
 
-const WEEK: PortalDay[] = [PortalDay.SUNDAY, PortalDay.MONDAY, PortalDay.TUESDAY, PortalDay.WEDNESDAY, PortalDay.THURSDAY, PortalDay.FRIDAY, PortalDay.SATURDAY];
-const MINUTES_PER_HOUR = 60;
-const DAY_NAME: Record<PortalDay, string> = {
-  MONDAY: "Monday",
-  TUESDAY: "Tuesday",
-  WEDNESDAY: "Wednesday",
-  THURSDAY: "Thursday",
-  FRIDAY: "Friday",
-  SATURDAY: "Saturday",
-  SUNDAY: "Sunday",
-};
-
-// The weekday and the minute of the day at school, at a given moment.
-export function schoolClock(now: Date): { day: PortalDay; minute: number } {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: SCHOOL_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
-  const part = (type: string) => Number(parts.find((item) => item.type === type)!.value);
-  return { day: WEEK[parseIsoDate(todayIn(SCHOOL_TIME_ZONE, now)).getUTCDay()]!, minute: part("hour") * MINUTES_PER_HOUR + part("minute") };
+export enum PeriodState {
+  UPCOMING = "UPCOMING",
+  OPEN = "OPEN",
+  CLOSED = "CLOSED",
 }
 
-// Open on a day it names, from the opening minute to the end of the closing minute.
-export function portalIsOpen(rule: PortalRule, now: Date): boolean {
-  if (!rule.is_open) return false;
-  const { day, minute } = schoolClock(now);
-  return rule.days.includes(day) && minute >= rule.open_minute && minute <= rule.close_minute;
+export const periodState = (period: PortalPeriod, today: string): PeriodState =>
+  today < period.opens_on ? PeriodState.UPCOMING : today > period.closes_on ? PeriodState.CLOSED : PeriodState.OPEN;
+
+export const openPeriodOn = <T extends PortalPeriod>(periods: readonly T[], today: string): T | null => periods.find((period) => periodState(period, today) === PeriodState.OPEN) ?? null;
+
+// The period that opens next, the nearest first.
+export const nextPeriodAfter = <T extends PortalPeriod>(periods: readonly T[], today: string): T | null =>
+  [...periods].filter((period) => period.opens_on > today).sort((left, right) => left.opens_on.localeCompare(right.opens_on))[0] ?? null;
+
+// Whether two periods share a day.
+export const periodsOverlap = (left: PortalPeriod, right: PortalPeriod) => left.opens_on <= right.closes_on && right.opens_on <= left.closes_on;
+
+export const periodDays = (period: PortalPeriod) => daysBetween(period.opens_on, period.closes_on) + 1;
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// "26 Oct".
+export const shortDate = (isoDate: string) => `${Number(isoDate.slice(8, 10))} ${MONTHS[Number(isoDate.slice(5, 7)) - 1]}`;
+
+// "26 to 30 Oct", or "28 Oct to 2 Nov" when the months differ, or one day when it is one.
+export function describePeriod(period: PortalPeriod): string {
+  if (period.opens_on === period.closes_on) return shortDate(period.opens_on);
+  const sameMonth = period.opens_on.slice(0, 7) === period.closes_on.slice(0, 7);
+  return sameMonth ? `${Number(period.opens_on.slice(8, 10))} to ${shortDate(period.closes_on)}` : `${shortDate(period.opens_on)} to ${shortDate(period.closes_on)}`;
 }
 
-export const formatMinute = (minute: number) => `${String(Math.floor(minute / MINUTES_PER_HOUR)).padStart(2, "0")}:${String(minute % MINUTES_PER_HOUR).padStart(2, "0")}`;
-
-// "Monday to Saturday", or "Monday, Wednesday and Friday" when the days are not one run.
-export function describeDays(days: PortalDay[]): string {
-  const order = [PortalDay.MONDAY, PortalDay.TUESDAY, PortalDay.WEDNESDAY, PortalDay.THURSDAY, PortalDay.FRIDAY, PortalDay.SATURDAY, PortalDay.SUNDAY];
-  const picked = order.filter((day) => days.includes(day));
-  if (picked.length === order.length) return "every day";
-  const first = order.indexOf(picked[0]!);
-  const run = picked.length > 2 && picked.every((day, index) => order.indexOf(day) === first + index);
-  if (run) return `${DAY_NAME[picked[0]!]} to ${DAY_NAME[picked[picked.length - 1]!]}`;
-  const names = picked.map((day) => DAY_NAME[day]);
-  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
-// "Monday to Saturday, 06:00 to 21:00".
-export const describeSchedule = (rule: PortalRule) => `${describeDays(rule.days)}, ${formatMinute(rule.open_minute)} to ${formatMinute(rule.close_minute)}`;
+// Whether a day is the given number of days before another.
+export const isDaysBefore = (today: string, target: string, days: number) => today === addDays(target, -days);
