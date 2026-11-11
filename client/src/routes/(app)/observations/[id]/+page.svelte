@@ -6,11 +6,17 @@
   import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { FedcFormText, ObservationText } from "#lib/constants/copy.ts";
+  import { BadgeTone } from "#lib/constants/ui.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { FedcFormState } from "#lib/stores/fedc-form.svelte.ts";
-  import { STATUS_LABEL, STATUS_TONE } from "#lib/utils/observation.ts";
+  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { shortDateLabel } from "#lib/utils/school-date.ts";
+  import { dueTone, STATUS_LABEL, STATUS_TONE } from "#lib/utils/observation.ts";
 
   const form = new FedcFormState(page.params.id ?? "");
+
+  const detail = $derived(form.detail!);
+  const late = $derived(dueTone(detail.due_date, detail.status, schoolToday()) === BadgeTone.DANGER);
 
   onMount(() => {
     form.load();
@@ -27,6 +33,13 @@
         <Badge label={STATUS_LABEL[form.detail!.status]} tone={STATUS_TONE[form.detail!.status]} />
       {/snippet}
     </PageHeader>
+    <div class="facts">
+      <Badge label={detail.assigned_to.name} tone={BadgeTone.PRIMARY} dot={false} />
+      <Badge
+        label="{late ? FedcFormText.OVERDUE_SINCE : FedcFormText.DUE} {shortDateLabel(detail.due_date)}"
+        tone={dueTone(detail.due_date, detail.status, schoolToday())}
+      />
+    </div>
     {#if form.locked}
       <p class="note">{FedcFormText.LOCKED}</p>
     {:else if form.cancelled}
@@ -48,6 +61,13 @@
   .page {
     display: flex;
     flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-4);
   }
 

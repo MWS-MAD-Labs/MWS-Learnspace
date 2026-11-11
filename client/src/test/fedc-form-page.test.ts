@@ -56,6 +56,19 @@ describe("/observations/[id]", () => {
     expect(screen.getByLabelText(FedcFormText.DATE_LABEL)).toHaveValue("2026-11-03");
   });
 
+  it("shows who it is for and when it is due, and says so when an open one is late", async () => {
+    mockApi({ [DETAIL]: [ok(detailItem())] });
+    const first = render(ObservationPage);
+    expect(await screen.findByText("Rina Teacher")).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`^${FedcFormText.DUE} `))).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(FedcFormText.OVERDUE_SINCE))).toBeNull();
+    first.unmount();
+
+    mockApi({ [DETAIL]: [ok(detailItem({ due_date: "2026-11-01" }))] });
+    render(ObservationPage);
+    expect(await screen.findByText(new RegExp(`^${FedcFormText.OVERDUE_SINCE} `))).toBeInTheDocument();
+  });
+
   it("offers the four ratings for each question", async () => {
     mockApi({ [DETAIL]: [ok(detailItem())] });
     render(ObservationPage);

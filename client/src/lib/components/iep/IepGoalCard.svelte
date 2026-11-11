@@ -5,9 +5,9 @@
   import { IepGoalStatus } from "#lib/constants/iep.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
-  import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalEnded, goalPeriodLabel } from "#lib/utils/iep.ts";
+  import { ENDED_TONE, GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalCardTone, goalEnded, goalPeriodLabel } from "#lib/utils/iep.ts";
   import type { IepGoal } from "#lib/validation/iep.ts";
-  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
 
   let { goal, state, canWrite, canManage }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean } = $props();
 
@@ -16,13 +16,13 @@
   const ended = $derived(goalEnded(goal, schoolToday()));
 </script>
 
-<article class="goal" aria-labelledby="goal-{goal.id}">
+<article class="goal {goalCardTone(goal.status, ended)}" aria-labelledby="goal-{goal.id}">
   <header class="head">
     <h3 id="goal-{goal.id}">{current.goal_text}</h3>
     <div class="aside">
       <div class="meta">
         <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
-        {#if ended}<Badge label={IepGoalListText.ENDED} tone={BadgeTone.WARNING} />{/if}
+        {#if ended}<Badge label={IepGoalListText.ENDED} tone={ENDED_TONE} />{/if}
         <span class="muted">{IepText.VERSION} {current.version}</span>
       </div>
       <div class="icons">
@@ -79,7 +79,20 @@
     padding: var(--space-4);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
+    border-inline-start: 3px solid var(--goal-accent, var(--color-border));
     background: var(--color-surface-card);
+  }
+
+  .info {
+    --goal-accent: var(--color-info);
+  }
+
+  .success {
+    --goal-accent: var(--color-success);
+  }
+
+  .danger {
+    --goal-accent: var(--color-danger);
   }
 
   .head {

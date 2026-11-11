@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Button, RadioGroup, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { Badge, Button, RadioGroup, Textarea, TextInput } from "#lib/components/ui/index.ts";
   import { FedcFormText } from "#lib/constants/copy.ts";
   import { FEDC_RATINGS } from "#lib/constants/observation.ts";
-  import { ButtonVariant, InputType } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonVariant, InputType } from "#lib/constants/ui.ts";
   import type { FedcFormState } from "#lib/stores/fedc-form.svelte.ts";
-  import { RATING_LABEL } from "#lib/utils/observation.ts";
+  import { progressTone, RATING_LABEL } from "#lib/utils/observation.ts";
 
   let { form }: { form: FedcFormState } = $props();
 
@@ -25,14 +25,14 @@
       error={form.dateError}
       oninput={(value) => form.setDate(value)}
     />
-    <p class="progress" aria-live="polite">{form.answered}/{form.total} {FedcFormText.PROGRESS}</p>
+    <div class="progress" aria-live="polite"><Badge label="{form.answered}/{form.total} {FedcFormText.PROGRESS}" tone={progressTone(form.answered, form.total)} /></div>
   </div>
 
   {#each detail.definition.body.milestones as milestone (milestone.id)}
     <section class="milestone" aria-labelledby="milestone-{milestone.id}">
         <h2 id="milestone-{milestone.id}" class="milestone-title">{milestone.title}</h2>
         {#if scoreOf(milestone.id) !== undefined}
-          <p class="score">{FedcFormText.SCORE}: {scoreOf(milestone.id)}</p>
+          <p class="score"><Badge label="{FedcFormText.SCORE}: {scoreOf(milestone.id)}" tone={BadgeTone.PRIMARY} /></p>
         {/if}
         <ol class="items">
           {#each milestone.items as item (item.id)}

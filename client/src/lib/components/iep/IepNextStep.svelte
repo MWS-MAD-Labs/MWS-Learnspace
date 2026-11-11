@@ -10,9 +10,9 @@
   .next {
     margin: 0;
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid transparent;
     border-radius: var(--radius-md);
-    background: var(--color-surface-muted);
+    background: var(--color-primary-soft);
     font-size: var(--text-sm);
   }
 </style>

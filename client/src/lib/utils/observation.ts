@@ -19,13 +19,19 @@ import {
   type ObservationDefinition,
 } from "#lib/validation/observation.ts";
 
-// The dot of a status: waiting is yellow, under way blue, done green, and a cancelled one stays grey.
+// The dot of a status: not started grey, under way blue, done green, cancelled red. Yellow is kept for what needs a look.
 export const STATUS_TONE: Record<ObservationStatus, BadgeTone> = {
-  [ObservationStatus.PENDING]: BadgeTone.WARNING,
+  [ObservationStatus.PENDING]: BadgeTone.NEUTRAL,
   [ObservationStatus.IN_PROGRESS]: BadgeTone.INFO,
   [ObservationStatus.COMPLETED]: BadgeTone.SUCCESS,
-  [ObservationStatus.CANCELLED]: BadgeTone.NEUTRAL,
+  [ObservationStatus.CANCELLED]: BadgeTone.DANGER,
 };
+
+// An open observation past its due date is red; any other due date is plain.
+export const dueTone = (due: string, status: ObservationStatus, today: string) => (isOpen(status) && due < today ? BadgeTone.DANGER : BadgeTone.NEUTRAL);
+
+// Blue while questions are left, green once every one is answered.
+export const progressTone = (answered: number, total: number) => (total > 0 && answered === total ? BadgeTone.SUCCESS : BadgeTone.INFO);
 
 export const instrumentTone = (published: boolean) => (published ? BadgeTone.SUCCESS : BadgeTone.WARNING);
 

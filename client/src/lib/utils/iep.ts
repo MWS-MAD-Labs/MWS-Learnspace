@@ -56,7 +56,7 @@ export const iepColumns = (reviewer: boolean): readonly TableColumn[] =>
 
 export const PLAN_STATUS_TONE: Record<IepPlanStatus, BadgeTone> = {
   [IepPlanStatus.READY]: BadgeTone.SUCCESS,
-  [IepPlanStatus.DRAFT]: BadgeTone.WARNING,
+  [IepPlanStatus.DRAFT]: BadgeTone.INFO,
   [IepPlanStatus.NOT_STARTED]: BadgeTone.NEUTRAL,
 };
 
@@ -64,6 +64,10 @@ export const GOAL_STATUS_TONE: Record<IepGoalStatus, BadgeTone> = {
   [IepGoalStatus.ACTIVE]: BadgeTone.INFO,
   [IepGoalStatus.ACHIEVED]: BadgeTone.SUCCESS,
 };
+
+// A goal whose period is over without being achieved is red. The edge of its card follows its state.
+export const ENDED_TONE = BadgeTone.DANGER;
+export const goalCardTone = (status: IepGoalStatus, ended: boolean) => (ended ? ENDED_TONE : GOAL_STATUS_TONE[status]);
 
 export const PLAN_STATUS_LABEL: Record<IepPlanStatus, IepPlanStatusLabel> = {
   [IepPlanStatus.NOT_STARTED]: IepPlanStatusLabel.NOT_STARTED,

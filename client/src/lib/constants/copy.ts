@@ -621,6 +621,8 @@ export enum FedcFormText {
   DATE_LABEL = "Observation Date",
   NOTES_LABEL = "Notes",
   PROGRESS = "answered",
+  DUE = "Due",
+  OVERDUE_SINCE = "Overdue since",
   SAVE_DRAFT = "Save Draft",
   COMPLETE = "Complete Observation",
   COMPLETE_TITLE = "Complete Observation?",
