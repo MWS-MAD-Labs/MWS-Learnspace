@@ -32,7 +32,7 @@
         {#if canManage && !active}
           <IconButton label={IepText.REOPEN} icon={RotateCcw} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openReopen(goal)} />
         {/if}
-        {#if canManage && goal.can_delete}
+        {#if goal.can_delete}
           <IconButton label={IepGoalListText.DELETE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.saving} onclick={() => state.deleteGoal(goal)} />
         {/if}
         {#if goal.history.length > 0}

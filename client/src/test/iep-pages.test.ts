@@ -247,6 +247,21 @@ describe("/iep/students/[id]", () => {
     expect(screen.queryByRole("button", { name: IepGoalListText.DELETE })).toBeNull();
   });
 
+  it("lets the SE teacher delete a goal the server says may go, and shows no button when it does not", async () => {
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    await open(iepDesign({ can_manage: false, goals: [iepGoal({ lifecycle_version: 2, can_delete: true })] }), WRITER);
+    const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ goals: [] }))], [iepGoalPath(GOAL_ID, 2)]: [ok(iepDesign({ goals: [] }))] });
+
+    await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DELETE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "DELETE")).toHaveLength(1));
+    expect(ask).toHaveBeenCalled();
+    await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepGoalListText.DELETED));
+    cleanup();
+    await open(iepDesign({ can_manage: false, goals: [iepGoal({ can_delete: false })] }), WRITER);
+    expect(screen.queryByRole("button", { name: IepGoalListText.DELETE })).toBeNull();
+  });
+
   it("says why a goal with evidence cannot be deleted", async () => {
     vi.spyOn(confirm, "ask").mockResolvedValue(true);
     await open(iepDesign({ can_manage: true }), MANAGER);
