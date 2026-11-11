@@ -100,7 +100,7 @@
               criteria={splitPoints(goal.success_criteria)}
               entry={entryOf(goal.id)}
               form={state.forms[goal.id]}
-              note={!goal.in_effect ? IepEvidenceText.NOT_IN_EFFECT : !goal.can_write ? IepEvidenceText.NOT_YOURS : undefined}
+              note={!goal.in_effect ? IepEvidenceText.NOT_IN_EFFECT : !goal.can_write && mayWrite ? IepEvidenceText.NOT_YOURS : undefined}
               {state}
             />
           {/each}

@@ -379,7 +379,14 @@ describe("/iep/students/[id]/evidence", () => {
 
       for (const name of [IepEvidenceText.SAVE, IepEvidenceText.SUBMIT, IepEvidenceText.REOPEN]) expect(screen.queryByRole("button", { name })).toBeNull();
       expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
-      expect(screen.getByText(IepEvidenceText.NOT_YOURS)).toBeInTheDocument();
+      expect(screen.queryByText(IepEvidenceText.NOT_YOURS)).toBeNull();
+    });
+
+    it("shows the coordinator the week as it is, without telling them a goal is not theirs", async () => {
+      await open(evidenceWeek({ can_write: false, can_manage: true, goals: [evidenceGoal({ can_write: false })] }), MANAGER);
+
+      expect(screen.queryByText(IepEvidenceText.NOT_YOURS)).toBeNull();
+      expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
     });
 
     it("says why a goal cannot be written: not in effect this week", async () => {
