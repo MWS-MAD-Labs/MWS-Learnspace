@@ -5,8 +5,7 @@
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { canAddPoint, canRemovePoint, enterAddsPoint, withPointAdded, withPointChanged, withPointRemoved } from "#lib/utils/points.ts";
-  import Button from "./Button.svelte";
-  import IconButton from "./IconButton.svelte";
+    import IconButton from "./IconButton.svelte";
   import TextInput from "./TextInput.svelte";
 
   type Props = { id: string; label: string; points: readonly string[]; error?: string; onchange: (points: string[]) => void };
@@ -47,12 +46,17 @@
           oninput={(value) => onchange(withPointChanged(points, index, value))}
         />
       </div>
-      <IconButton label="{PointsText.REMOVE} {label} {index + 1}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canRemovePoint(points)} onclick={() => onchange(withPointRemoved(points, index))} />
+      <div class="tools">
+        <!-- Only the last row offers a new point; the others keep the room so the rows line up. -->
+        {#if index === points.length - 1}
+          <IconButton label="{PointsText.ADD} {label}" icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canAddPoint(points)} onclick={add} />
+        {:else}
+          <span class="room" aria-hidden="true"></span>
+        {/if}
+        <IconButton label="{PointsText.REMOVE} {label} {index + 1}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canRemovePoint(points)} onclick={() => onchange(withPointRemoved(points, index))} />
+      </div>
     </div>
   {/each}
-  <div class="add">
-    <Button label={PointsText.ADD} icon={Plus} variant={ButtonVariant.GHOST} disabled={!canAddPoint(points)} onclick={add} />
-  </div>
 </fieldset>
 
 <style lang="scss">
@@ -84,9 +88,16 @@
     min-width: 0;
   }
 
-  .add {
+  .tools {
     display: flex;
-    justify-content: flex-end;
+    flex: none;
+    gap: var(--space-1);
+  }
+
+  /* As wide as an icon button, so the rows line up. */
+  .room {
+    flex: none;
+    width: 1.75rem;
   }
 
   .limit {

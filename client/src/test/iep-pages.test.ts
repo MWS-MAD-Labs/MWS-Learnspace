@@ -510,12 +510,12 @@ describe("/iep/students/[id]", () => {
     it("adds points one at a time, up to the most, and takes one away, and sends them in order", async () => {
       const { dialog } = await openForm(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }));
       const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }] });
-      const goal = within(dialog).getAllByRole("button", { name: PointsText.ADD })[0]!;
+      const goal = () => within(dialog).getByRole("button", { name: `${PointsText.ADD} ${IepFormText.GOAL_LABEL}` });
 
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "Greets a classmate");
-      await userEvent.click(goal);
+      await userEvent.click(goal());
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL, 2), "Waits for a turn");
-      await userEvent.click(goal);
+      await userEvent.click(goal());
       await userEvent.click(within(dialog).getByRole("button", { name: `${PointsText.REMOVE} ${IepFormText.GOAL_LABEL} 3` }));
       await type(dialog, pointLabel(IepFormText.STRATEGY_LABEL), "Picture cards");
       await type(dialog, pointLabel(IepFormText.CRITERIA_LABEL), "Three a day");
@@ -528,17 +528,28 @@ describe("/iep/students/[id]", () => {
     it("stops adding at the most points, and leaves an empty row when the last point is taken away", async () => {
       const { dialog } = await openForm();
       const group = within(within(dialog).getByRole("group", { name: new RegExp(`^${IepFormText.GOAL_LABEL}`) }));
-      const add = group.getByRole("button", { name: PointsText.ADD });
+      const add = () => group.getByRole("button", { name: `${PointsText.ADD} ${IepFormText.GOAL_LABEL}` });
 
-      for (let i = 1; i < LIMITS.IEP_POINTS_MAX; i += 1) await userEvent.click(add);
-      expect(add).toBeDisabled();
+      for (let i = 1; i < LIMITS.IEP_POINTS_MAX; i += 1) await userEvent.click(add());
+      expect(add()).toBeDisabled();
       expect(group.getByText(`${LIMITS.IEP_POINTS_MAX}/${LIMITS.IEP_POINTS_MAX}`)).toBeInTheDocument();
       for (let i = LIMITS.IEP_POINTS_MAX; i >= 2; i -= 1) await userEvent.click(group.getByRole("button", { name: `${PointsText.REMOVE} ${IepFormText.GOAL_LABEL} ${i}` }));
       expect(group.getByRole("button", { name: `${PointsText.REMOVE} ${IepFormText.GOAL_LABEL} 1` })).toBeDisabled();
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "x");
       await userEvent.click(group.getByRole("button", { name: `${PointsText.REMOVE} ${IepFormText.GOAL_LABEL} 1` }));
       expect(group.getByLabelText(pointLabel(IepFormText.GOAL_LABEL))).toHaveValue("");
-      expect(add).toBeEnabled();
+      expect(add()).toBeEnabled();
+    });
+
+    it("offers a new point as an icon beside the remove icon of the last row only", async () => {
+      const { dialog } = await openForm();
+      const group = within(within(dialog).getByRole("group", { name: new RegExp(`^${IepFormText.GOAL_LABEL}`) }));
+
+      expect(group.getAllByRole("button", { name: `${PointsText.ADD} ${IepFormText.GOAL_LABEL}` })).toHaveLength(1);
+      await userEvent.click(group.getByRole("button", { name: `${PointsText.ADD} ${IepFormText.GOAL_LABEL}` }));
+
+      expect(group.getAllByRole("button", { name: `${PointsText.ADD} ${IepFormText.GOAL_LABEL}` })).toHaveLength(1);
+      expect(group.queryByText(PointsText.ADD)).toBeNull();
     });
 
     it("makes the next point on Enter instead of saving the form", async () => {
