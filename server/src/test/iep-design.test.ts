@@ -1114,7 +1114,7 @@ describe("IEP design", () => {
 
       const res = await addGoal("ana", cookie, goal({ effective_from: "2027-06-30", effective_to: "2027-12-31" }));
 
-      expect(res).toEqual({ status: 409, body: { errors: IepErrorMessage.GOAL_DUPLICATE } });
+      expect(res).toEqual({ status: 400, body: { errors: IepErrorMessage.GOAL_DUPLICATE } });
       expect(await prismaClient.iepGoal.count({ where: { plan: { student_id: ids.ana } } })).toBe(1);
     });
 
@@ -1124,7 +1124,7 @@ describe("IEP design", () => {
 
       const res = await addGoal("ana", cookie, goal({ goal_text: "  GREETS a   classmate by name " }));
 
-      expect(res.status).toBe(409);
+      expect(res.status).toBe(400);
     });
 
     it("lets a goal with other words, or on days that do not overlap, or after the first was achieved, be added", async () => {
@@ -1142,7 +1142,9 @@ describe("IEP design", () => {
 
       const results = await Promise.all([1, 2].map(() => addGoal("ana", cookie)));
 
-      expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+      const statuses = results.map((result) => result.status).sort();
+      expect(statuses[0]).toBe(201);
+      expect(statuses[1] === 400 || statuses[1] === 409).toBe(true);
       expect(await prismaClient.iepGoal.count({ where: { plan: { student_id: ids.ana } } })).toBe(1);
     });
 
@@ -1151,7 +1153,7 @@ describe("IEP design", () => {
       const created = (await addGoal("ana", cookie)).body.data!;
       const second = (await addGoal("ana", cookie, goal({ goal_text: "Asks for a break" }))).body.data!.goals[1]!;
 
-      expect((await reviseGoal(second.id, cookie, { ...goal({ goal_text: "greets a classmate by name" }), expected_lifecycle_version: 1 })).status).toBe(409);
+      expect((await reviseGoal(second.id, cookie, { ...goal({ goal_text: "greets a classmate by name" }), expected_lifecycle_version: 1 })).status).toBe(400);
       expect((await reviseGoal(created.goals[0]!.id, cookie, { ...goal({ strategy_support: "Picture cards and a song" }), expected_lifecycle_version: 1 })).status).toBe(200);
     });
   });

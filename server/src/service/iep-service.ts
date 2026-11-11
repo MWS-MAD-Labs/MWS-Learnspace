@@ -442,7 +442,7 @@ export class IepService {
       // A goal from before every goal had an end runs on, so it overlaps every later day.
       return current !== undefined && sameGoal(request, { goal_text: current.goal_text, effective_from: formatIsoDate(current.effective_from), effective_to: current.effective_to ? formatIsoDate(current.effective_to) : "9999-12-31" });
     });
-    if (clash) throw new ResponseError(409, IepErrorMessage.GOAL_DUPLICATE);
+    if (clash) throw new ResponseError(400, IepErrorMessage.GOAL_DUPLICATE);
   }
 
   private static createVersion(
