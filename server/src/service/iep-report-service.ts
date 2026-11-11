@@ -1,12 +1,10 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
 import { IepAction, IepReadiness, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import { Permission } from "../permissions";
 import { buildSnapshot, coverageHash, reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
@@ -42,10 +40,10 @@ export class IepReportService {
     if (request.report_type === IepReportType.WEEKLY) {
       if ((await IepCoverageService.holidayNamesOfWeek(period.start)).length > 0) throw new ResponseError(400, IepErrorMessage.PERIOD_NO_SCHOOL);
     } else {
-      // Going on before every week was written is for a coordinator, with a reason.
-      if (request.incomplete_reason && !principal.user.permissions.includes(Permission.IEP_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-      const ready = await IepCoverageService.assertReady(studentId, request.report_type, period, request.incomplete_reason !== undefined);
-      weeks = { expected: ready.expected, written: ready.written, incompleteReason: ready.owed ? (request.incomplete_reason ?? null) : null };
+      // Going on before every week was written takes the coordinator's permission, with the reason they gave.
+      const allowance = await IepCoverageService.allowanceOf(studentId, request.report_type, period.start);
+      const ready = await IepCoverageService.assertReady(studentId, request.report_type, period, allowance !== null);
+      weeks = { expected: ready.expected, written: ready.written, incompleteReason: ready.owed ? (allowance?.reason ?? null) : null };
     }
     const range = { start: parseIsoDate(period.start), end: parseIsoDate(period.end) };
     const now = new Date();

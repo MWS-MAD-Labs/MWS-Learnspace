@@ -63,9 +63,9 @@ const planForWrite = {
 
 type LeanGoal = Prisma.IepGoalGetPayload<{ select: (typeof planForWrite)["goals"]["select"] }>;
 
-// A manager writes every goal of the unit's students; a teacher only the goals they are responsible for.
+// Only the teacher responsible for a goal writes its evidence.
 const canWriteGoal = (goal: LeanGoal, principal: AuthPrincipal) =>
-  has(principal, Permission.IEP_MANAGE) || (has(principal, Permission.IEP_WRITE) && goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub));
+  has(principal, Permission.IEP_WRITE) && goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub);
 
 // A goal counts in a week when its period overlaps the week, Monday to Sunday.
 function inEffect(goal: LeanGoal, week: string): boolean {
@@ -287,7 +287,7 @@ export class IepEvidenceService {
   }
 
   static async reopen(studentId: string, request: IepEvidenceReopenRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
-    await IepAccessService.assertCanWrite(studentId, principal);
+    await IepAccessService.assertCanGuide(studentId, principal);
     await serializable(async (tx) => {
       const student = await studentForWrite(tx, studentId);
       const existing = await evidenceForWrite(tx, studentId, request.week_starting);

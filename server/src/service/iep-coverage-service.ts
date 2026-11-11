@@ -2,12 +2,13 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepCoverageStatus, IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { AttendanceStatus, IepAction, IepEvidenceStatus, IepReportType } from "../generated/prisma/client";
+import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
+import type { IepCoverageResponse, IepCoverageWeek, IepIncompleteAllowance } from "../model/iep-report-model";
 import { addDays, formatIsoDate, mondayOf, parseIsoDate, schoolDaysBetween, todayIn } from "../utils/date";
 import { reportPeriod, type ReportPeriod } from "../utils/iep-report-period";
-import type { IepReportCoverageQuery } from "../validation/iep-report-validation";
+import type { IepReportAllowRequest, IepReportCoverageQuery } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
 
 const SCHOOL_WEEK_LAST_DAY = 4;
@@ -39,11 +40,54 @@ export class IepCoverageService {
     const weeks = await IepCoverageService.weeks(studentId, period);
     const periodEnded = period.end < todayIn(SCHOOL_TIME_ZONE);
     const complete = periodEnded && weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED) && !weeks.some((week) => OWED.includes(week.status));
-    return { report_type: type, period_start: period.start, period_end: period.end, period_ended: periodEnded, complete, weeks };
+    const allowance = type === IepReportType.WEEKLY ? null : await IepCoverageService.allowanceOf(studentId, type, period.start);
+    return { report_type: type, period_start: period.start, period_end: period.end, period_ended: periodEnded, complete, weeks, incomplete_allowance: allowance };
+  }
+
+  // The coordinator's permission to build the report of a period before every week was written, if there is one.
+  static async allowanceOf(studentId: string, type: IepReportType, periodStart: string): Promise<IepIncompleteAllowance | null> {
+    const row = await prismaClient.iepIncompleteAllowance.findUnique({
+      where: { student_id_report_type_period_start: { student_id: studentId, report_type: type, period_start: parseIsoDate(periodStart) } },
+      select: { reason: true, created_at: true, granted_by: { select: { email: true } } },
+    });
+    return row ? { reason: row.reason, granted_by: row.granted_by.email, granted_at: row.created_at.toISOString() } : null;
+  }
+
+  // The coordinator lets the SE teacher go on before every week was written, and says why. It needs a period that is over,
+  // a week that was written, and a week that was not; saying it again changes the reason.
+  static async allow(studentId: string, request: IepReportAllowRequest, principal: AuthPrincipal): Promise<IepCoverageResponse> {
+    await IepAccessService.assertCanGuide(studentId, principal);
+    if (request.report_type === IepReportType.WEEKLY) throw new ResponseError(400, IepErrorMessage.ALLOWANCE_WEEKLY);
+    const period = await reportPeriod(request.report_type, request.period_start);
+    const { weeks, period_ended: ended } = await IepCoverageService.forPeriod(studentId, request.report_type, period);
+    if (!ended) throw new ResponseError(409, IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
+    const written = weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED);
+    if (!written || !weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.ALLOWANCE_NOT_NEEDED);
+    const where = { student_id_report_type_period_start: { student_id: studentId, report_type: request.report_type, period_start: parseIsoDate(period.start) } };
+    await prismaClient.iepIncompleteAllowance.upsert({
+      where,
+      create: { student_id: studentId, report_type: request.report_type, period_start: parseIsoDate(period.start), reason: request.reason, granted_by_id: principal.user.id },
+      update: { reason: request.reason, granted_by_id: principal.user.id },
+    });
+    await IepCoverageService.note(studentId, IepAction.INCOMPLETE_ALLOWED, `${request.report_type} ${period.start}: ${request.reason}`, principal);
+    return IepCoverageService.forPeriod(studentId, request.report_type, period);
+  }
+
+  // Takes the permission back. A report that was already built keeps its standing; only the next build is affected.
+  static async revoke(studentId: string, query: IepReportCoverageQuery, principal: AuthPrincipal): Promise<IepCoverageResponse> {
+    await IepAccessService.assertCanGuide(studentId, principal);
+    const period = await reportPeriod(query.report_type, query.period_start);
+    const removed = await prismaClient.iepIncompleteAllowance.deleteMany({ where: { student_id: studentId, report_type: query.report_type, period_start: parseIsoDate(period.start) } });
+    if (removed.count > 0) await IepCoverageService.note(studentId, IepAction.INCOMPLETE_REVOKED, `${query.report_type} ${period.start}`, principal);
+    return IepCoverageService.forPeriod(studentId, query.report_type, period);
+  }
+
+  private static note(studentId: string, action: IepAction, reason: string, principal: AuthPrincipal) {
+    return prismaClient.iepChange.create({ data: { student_id: studentId, action, reason: reason.slice(0, LIMITS.IEP_REASON_MAX), changed_by_id: principal.user.id } });
   }
 
   // A report of several weeks is made, sent for review and approved once its period ended and every week it asks for is
-  // written, unless the coordinator went on without them and said why. With no week submitted at all, the report refuses
+  // written, unless the coordinator allowed going on without them and said why. With no week submitted at all, the report refuses
   // for that reason instead, so this lets it pass. It returns how many weeks were asked for and written.
   static async assertReady(studentId: string, type: IepReportType, period: ReportPeriod, allowIncomplete = false) {
     const { weeks, period_ended: periodEnded } = await IepCoverageService.forPeriod(studentId, type, period);

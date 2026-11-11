@@ -248,4 +248,15 @@ export function buildSnapshot(
 export type IepCoverageWeek = { week_starting: string; status: IepCoverageStatus; note: string | null };
 
 // The weeks a period asks for. Complete once the period ended, none is draft or missing, and at least one was submitted.
-export type IepCoverageResponse = { report_type: IepReportType; period_start: string; period_end: string; period_ended: boolean; complete: boolean; weeks: IepCoverageWeek[] };
+export type IepIncompleteAllowance = { reason: string; granted_by: string; granted_at: string };
+
+// `incomplete_allowance` is the coordinator's permission to build the report before every week was written; null without it.
+export type IepCoverageResponse = {
+  report_type: IepReportType;
+  period_start: string;
+  period_end: string;
+  period_ended: boolean;
+  complete: boolean;
+  weeks: IepCoverageWeek[];
+  incomplete_allowance: IepIncompleteAllowance | null;
+};

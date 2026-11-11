@@ -67,6 +67,7 @@ async function clearAppData() {
   await prismaClient.iepReport.deleteMany();
   await prismaClient.iepWeeklyEvidence.deleteMany();
   await prismaClient.iepChange.deleteMany();
+  await prismaClient.iepIncompleteAllowance.deleteMany();
   await prismaClient.iepPlan.deleteMany();
   await prismaClient.attendanceCorrectionRequest.deleteMany();
   await prismaClient.attendanceChange.deleteMany();

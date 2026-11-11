@@ -116,6 +116,18 @@ export class IepController {
     return c.json({ data: await IepCoverageService.get(params.id, query, c.get("principal")) });
   }
 
+  static async allowIncomplete(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepReportValidation.ALLOW, await body(c));
+    return c.json({ data: await IepCoverageService.allow(params.id, request, c.get("principal")) });
+  }
+
+  static async revokeIncomplete(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const query = Validation.validate(IepReportValidation.COVERAGE_QUERY, c.req.query());
+    return c.json({ data: await IepCoverageService.revoke(params.id, query, c.get("principal")) });
+  }
+
   static async reports(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const query = Validation.validate(IepReportValidation.LIST_QUERY, c.req.query());

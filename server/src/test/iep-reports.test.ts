@@ -102,7 +102,7 @@ async function submitWeek(week: string, over: Record<string, unknown> = {}) {
 
 async function readyPlan() {
   const manager = await signIn(coordinator, MANAGER);
-  const added = await call<IepDesignResponse>("POST", `/api/iep/students/${ids.ana}/goals`, manager, {
+  const added = await call<IepDesignResponse>("POST", `/api/iep/students/${ids.ana}/goals`, await signIn(teacher, WRITER), {
     goal_points: ["Greets a classmate"],
     strategy_points: ["Visual schedule"],
     criteria_points: ["Four days of five"],
@@ -172,6 +172,7 @@ describe("IEP reports", () => {
     await prismaClient.schoolHoliday.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
     await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: studentIds } } });
     await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
+    await prismaClient.iepIncompleteAllowance.deleteMany();
   };
 
   beforeEach(async () => {
@@ -309,8 +310,9 @@ describe("IEP reports", () => {
       expect((await generate(await signIn(teacher, READER))).status).toBe(403);
     });
 
-    it("lets a manager of the unit build it", async () => {
-      expect((await generate(await signIn(coordinator, MANAGER))).status).toBe(200);
+    it("keeps the coordinator from building it, who reviews what the teacher builds", async () => {
+      expect((await generate(await signIn(coordinator, MANAGER))).status).toBe(403);
+      expect(await prismaClient.iepReport.count({ where: { student_id: ids.ana! } })).toBe(0);
     });
 
     it("rejects an unknown field, a bad type and a bad date", async () => {
@@ -448,13 +450,15 @@ describe("IEP reports", () => {
 
       const noComment = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION });
       const asked = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Add the home connection" });
+      const teacherView = (await getReport(cookie, sent.id)).body.data!;
       await changeWeekA();
       const rebuilt = await generate(cookie, { expected_version: asked.body.data!.version });
       const resent = await submit(cookie, rebuilt.body.data!);
 
+      expect(teacherView).toMatchObject({ can_submit: true });
       expect(noComment.status).toBe(400);
       expect(noComment.body.errors).toContain(IepErrorMessage.COMMENT_REQUIRED);
-      expect(asked.body.data).toMatchObject({ status: IepReportStatus.REVISION_REQUESTED, can_submit: true });
+      expect(asked.body.data).toMatchObject({ status: IepReportStatus.REVISION_REQUESTED, can_submit: false });
       expect(asked.body.data!.reviews.at(-1)).toMatchObject({ decision: IepReviewDecision.COORDINATOR_REVISION_REQUESTED, comment: "Add the home connection" });
       expect(resent.body.data!.status).toBe(IepReportStatus.COORDINATOR_REVIEW);
       expect(resent.body.data!.reviews.map((review) => review.report_version)).toEqual([1, 1, 2]);
@@ -591,24 +595,69 @@ describe("IEP reports", () => {
     });
 
     describe("going on before every week was written", () => {
-      const MANAGE_AND_WRITE = [...WRITER, Permission.IEP_MANAGE];
       const REASON = "The teacher was away for two weeks";
-      const incomplete = async (cookie: string, over: Record<string, unknown> = {}) => generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01", incomplete_reason: REASON, ...over });
+      const MONTHLY = { report_type: IepReportType.MONTHLY, period_start: "2026-09-01" };
+      const allow = (cookie: string, over: Record<string, unknown> = {}) => call<IepCoverageResponse>("POST", `/api/iep/students/${ids.ana}/incomplete-allowance`, cookie, { ...MONTHLY, reason: REASON, ...over });
+      const revoke = (cookie: string, query = "report_type=MONTHLY&period_start=2026-09-01") => call<IepCoverageResponse>("DELETE", `/api/iep/students/${ids.ana}/incomplete-allowance?${query}`, cookie);
+      const build = (cookie: string, over: Record<string, unknown> = {}) => generate(cookie, { ...MONTHLY, ...over });
 
-      it("is for a coordinator: the same request from a teacher without the right is refused", async () => {
+      it("refuses a build before every week was written, unless the coordinator allowed it", async () => {
         await readySince("2026-08-01");
 
-        const refused = await incomplete(await signIn(teacher, WRITER));
+        const refused = await build(await signIn(teacher, WRITER));
 
-        expect(refused.status).toBe(403);
+        expect(refused.status).toBe(409);
+        expect(refused.body.errors).toBe(IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
         expect(await prismaClient.iepReport.count({ where: { student_id: ids.ana!, report_type: IepReportType.MONTHLY } })).toBe(0);
       });
 
-      it("builds the report with how many weeks were written of those asked for, and why it went on", async () => {
+      it("no longer takes the reason in the build: the coordinator gives it with the permission", async () => {
+        await readySince("2026-08-01");
+
+        const res = await build(await signIn(teacher, WRITER), { incomplete_reason: REASON });
+
+        expect(res.status).toBe(400);
+      });
+
+      it("lets the coordinator allow it with a reason, and shows the permission in the coverage of the period", async () => {
+        await readySince("2026-08-01");
+
+        const res = await allow(await signIn(coordinator, MANAGER));
+
+        expect(res.status).toBe(200);
+        expect(res.body.data!.incomplete_allowance).toMatchObject({ reason: REASON, granted_by: coordinator.email });
+        const seen = await coverage(await signIn(teacher, WRITER), IepReportType.MONTHLY, "2026-09-01");
+        expect(seen.body.data!.incomplete_allowance).toMatchObject({ reason: REASON });
+        expect(await prismaClient.iepChange.count({ where: { action: "INCOMPLETE_ALLOWED", student_id: ids.ana! } })).toBe(1);
+      });
+
+      it("is the coordinator's to give: not the teacher, not a reader", async () => {
+        await readySince("2026-08-01");
+
+        expect((await allow(await signIn(teacher, WRITER))).status).toBe(403);
+        expect((await allow(await signIn(teacher, READER))).status).toBe(403);
+        expect(await prismaClient.iepIncompleteAllowance.count({ where: { student_id: ids.ana! } })).toBe(0);
+      });
+
+      it("needs a reason, a monthly or semester period that is over, a week written, and a week owed", async () => {
+        await readySince("2026-08-01");
+        const cookie = await signIn(coordinator, MANAGER);
+
+        expect((await allow(cookie, { reason: "  " })).status).toBe(400);
+        expect((await allow(cookie, { reason: undefined })).body.errors).toBe(IepErrorMessage.ALLOWANCE_REASON_REQUIRED);
+        expect((await allow(cookie, { report_type: IepReportType.WEEKLY, period_start: WEEK_A })).body.errors).toBe(IepErrorMessage.ALLOWANCE_WEEKLY);
+        const now = todayIn(SCHOOL_TIME_ZONE);
+        expect((await allow(cookie, { period_start: `${now.slice(0, 7)}-01` })).body.errors).toBe(IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
+        for (const week of [WEEK_SEPT_7, "2026-09-14", "2026-09-21", "2026-09-28"]) await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: ids.ana!, week_starting: new Date(`${week}T00:00:00Z`) } });
+        expect((await allow(cookie)).body.errors).toBe(IepErrorMessage.ALLOWANCE_NOT_NEEDED);
+      });
+
+      it("builds the report with how many weeks were written of those asked for, and the reason of the coordinator", async () => {
         await readySince("2026-08-01");
         await submitWeek("2026-09-28");
+        await allow(await signIn(coordinator, MANAGER));
 
-        const res = await incomplete(await signIn(teacher, MANAGE_AND_WRITE));
+        const res = await build(await signIn(teacher, WRITER));
 
         expect(res.status).toBe(200);
         expect(res.body.data!.current.snapshot).toMatchObject({ weeks_expected: 4, weeks_written: 2, incomplete: { reason: REASON } });
@@ -616,10 +665,26 @@ describe("IEP reports", () => {
         expect(note.reason).toContain(REASON);
       });
 
-      it("lets it go to review and be approved, since the coordinator already went on, and still waits for the period to end", async () => {
+      it("changes the reason when the coordinator allows it again, and takes the permission back", async () => {
         await readySince("2026-08-01");
-        const cookie = await signIn(teacher, MANAGE_AND_WRITE);
-        const report = (await incomplete(cookie)).body.data!;
+        const cookie = await signIn(coordinator, MANAGER);
+        await allow(cookie);
+
+        expect((await allow(cookie, { reason: "A new reason" })).body.data!.incomplete_allowance).toMatchObject({ reason: "A new reason" });
+        expect(await prismaClient.iepIncompleteAllowance.count({ where: { student_id: ids.ana! } })).toBe(1);
+        const taken = await revoke(cookie);
+
+        expect(taken.body.data!.incomplete_allowance).toBeNull();
+        expect((await build(await signIn(teacher, WRITER))).status).toBe(409);
+        expect(await prismaClient.iepChange.count({ where: { action: "INCOMPLETE_REVOKED", student_id: ids.ana! } })).toBe(1);
+        expect((await revoke(await signIn(teacher, WRITER))).status).toBe(403);
+      });
+
+      it("lets it go to review and be approved, since the coordinator already allowed it, and still waits for the period to end", async () => {
+        await readySince("2026-08-01");
+        await allow(await signIn(coordinator, MANAGER));
+        const cookie = await signIn(teacher, WRITER);
+        const report = (await build(cookie)).body.data!;
 
         const sent = await submit(cookie, report);
         expect(sent.status).toBe(200);
@@ -627,17 +692,17 @@ describe("IEP reports", () => {
         expect(approved.status).toBe(200);
 
         const now = todayIn(SCHOOL_TIME_ZONE);
-        const running = await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: `${now.slice(0, 7)}-01`, incomplete_reason: REASON });
+        const running = await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: `${now.slice(0, 7)}-01` });
         expect(running.status).toBe(409);
         expect(running.body.errors).toBe(IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
       });
 
-      it("leaves no mark when every week was written after all, and a report built the usual way has no mark either", async () => {
+      it("leaves no mark when every week was written after all, even with a permission", async () => {
         await readySince("2026-08-01");
         for (const week of [WEEK_SEPT_7, "2026-09-21", "2026-09-28"]) await submitWeek(week);
-        const cookie = await signIn(teacher, MANAGE_AND_WRITE);
+        await prismaClient.iepIncompleteAllowance.create({ data: { student_id: ids.ana!, report_type: IepReportType.MONTHLY, period_start: new Date("2026-09-01T00:00:00Z"), reason: REASON, granted_by_id: (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: coordinator.sub } })).id } });
 
-        const complete = (await incomplete(cookie)).body.data!;
+        const complete = (await build(await signIn(teacher, WRITER))).body.data!;
 
         expect(complete.current.snapshot).toMatchObject({ weeks_expected: 4, weeks_written: 4 });
         expect(complete.current.snapshot.incomplete).toBeUndefined();
@@ -646,7 +711,8 @@ describe("IEP reports", () => {
 
       it("hands the guardian only the count of weeks, not the reason", async () => {
         await readySince("2026-08-01");
-        const report = (await incomplete(await signIn(teacher, MANAGE_AND_WRITE))).body.data!;
+        await allow(await signIn(coordinator, MANAGER));
+        const report = (await build(await signIn(teacher, WRITER))).body.data!;
 
         const safe = toParentSafeReport(report.current.snapshot, new Date());
 
@@ -831,10 +897,10 @@ describe("IEP reports", () => {
       expect((await generate(cookie)).body.data).toMatchObject({ version: 1, status: IepReportStatus.GENERATED });
     });
 
-    it("lets a manager of the unit remove it too", async () => {
+    it("keeps the coordinator from removing it", async () => {
       const first = await weekly();
 
-      expect((await remove(await signIn(coordinator, MANAGER), first.id)).status).toBe(200);
+      expect((await remove(await signIn(coordinator, MANAGER), first.id)).status).toBe(403);
     });
 
     it("refuses a report that is in review, was sent back, or is approved", async () => {
@@ -850,7 +916,7 @@ describe("IEP reports", () => {
       const rebuilt = (await generate(cookie, { expected_version: asked.version })).body.data!;
       const resent = (await submit(cookie, rebuilt)).body.data!;
       const approved = (await decide(manager, "coordinator", resent)).body.data!;
-      expect((await remove(manager, approved.id)).status).toBe(409);
+      expect((await remove(cookie, approved.id)).status).toBe(409);
       expect(await prismaClient.iepReport.count({ where: { id: approved.id } })).toBe(1);
     });
 

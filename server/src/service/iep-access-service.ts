@@ -32,21 +32,11 @@ export class IepAccessService {
     };
   }
 
-  // A manager writes for the unit; a teacher with write only for the students they support.
+  // Only the SE teacher of a student writes: goals, weekly evidence and reports. The coordinator guides and reviews.
   static async canWrite(
     studentId: string,
     principal: AuthPrincipal,
   ): Promise<boolean> {
-    if (has(principal, Permission.IEP_MANAGE))
-      return (
-        (await prismaClient.student.count({
-          where: {
-            id: studentId,
-            ...(await IepAccessService.reach(principal)),
-            supports: { some: {} },
-          },
-        })) > 0
-      );
     if (!has(principal, Permission.IEP_WRITE)) return false;
     return (
       (await prismaClient.student.count({
@@ -54,6 +44,23 @@ export class IepAccessService {
           id: studentId,
           is_active: true,
           supports: { some: { member_person_id: principal.claims.sub } },
+        },
+      })) > 0
+    );
+  }
+
+  // The coordinator of the unit guides a student who has an SE teacher: readiness, notes, reopening, what is allowed late.
+  static async canGuide(
+    studentId: string,
+    principal: AuthPrincipal,
+  ): Promise<boolean> {
+    if (!has(principal, Permission.IEP_MANAGE)) return false;
+    return (
+      (await prismaClient.student.count({
+        where: {
+          id: studentId,
+          ...(await IepAccessService.reach(principal)),
+          supports: { some: {} },
         },
       })) > 0
     );
@@ -86,5 +93,11 @@ export class IepAccessService {
     await IepAccessService.assertCanRead(studentId, principal);
     if (!(await IepAccessService.canWrite(studentId, principal)))
       throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+  }
+
+  static async assertCanGuide(studentId: string, principal: AuthPrincipal) {
+    await IepAccessService.assertCanRead(studentId, principal);
+    if (!(await IepAccessService.canGuide(studentId, principal)))
+      throw new ResponseError(has(principal, Permission.IEP_MANAGE) ? 400 : 403, has(principal, Permission.IEP_MANAGE) ? IepErrorMessage.NO_SUPPORT_TEACHER : AuthErrorMessage.ACCESS_DENIED);
   }
 }

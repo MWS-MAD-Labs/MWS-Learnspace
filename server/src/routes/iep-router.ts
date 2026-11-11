@@ -19,11 +19,10 @@ const canRead = [
   authMiddleware,
   requirePermission(Permission.USE, Permission.IEP_READ),
 ] as const;
-// Writing a goal takes write (for the students a teacher supports) or manage (for the unit); the service checks which students.
+// Writing a goal, evidence or a report is for the SE teacher of the student; the service checks which students.
 const canWrite = [
   authMiddleware,
-  requirePermission(Permission.USE),
-  requireAnyPermission(Permission.IEP_WRITE, Permission.IEP_MANAGE),
+  requirePermission(Permission.USE, Permission.IEP_WRITE),
 ] as const;
 const canApprove = [
   authMiddleware,
@@ -113,6 +112,12 @@ iepRouter.get("/students/:id/progress", readLimiterMiddleware, ...canRead, (c) =
 );
 iepRouter.get("/students/:id/report-coverage", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportCoverage(c),
+);
+iepRouter.post("/students/:id/incomplete-allowance", writeLimiterMiddleware, ...canManage, (c) =>
+  IepController.allowIncomplete(c),
+);
+iepRouter.delete("/students/:id/incomplete-allowance", writeLimiterMiddleware, ...canManage, (c) =>
+  IepController.revokeIncomplete(c),
 );
 iepRouter.get("/students/:id/reports", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reports(c),

@@ -35,7 +35,11 @@ export class IepReportValidation {
     })
     .strict();
 
-  static readonly GENERATE = z.object({ report_type: type(), period_start: isoDate(), expected_version: z.number().int().min(0), incomplete_reason: z.string().trim().min(1).max(LIMITS.IEP_REASON_MAX).optional() }).strict();
+  static readonly GENERATE = z.object({ report_type: type(), period_start: isoDate(), expected_version: z.number().int().min(0) }).strict();
+
+  static readonly ALLOW = z
+    .object({ report_type: type(), period_start: isoDate(), reason: z.string({ error: IepErrorMessage.ALLOWANCE_REASON_REQUIRED }).trim().min(1, IepErrorMessage.ALLOWANCE_REASON_REQUIRED).max(LIMITS.IEP_REASON_MAX) })
+    .strict();
 
   static readonly COVERAGE_QUERY = z.object({ report_type: type(), period_start: isoDate() }).strict();
 
@@ -62,3 +66,4 @@ export type IepReportPublishRequest = z.infer<typeof IepReportValidation.PUBLISH
 export type IepReportSubmitRequest = z.infer<typeof IepReportValidation.SUBMIT>;
 export type IepReportDecisionRequest = z.infer<typeof IepReportValidation.DECISION>;
 export type IepReportQueueQuery = z.infer<typeof IepReportValidation.QUEUE_QUERY>;
+export type IepReportAllowRequest = z.infer<typeof IepReportValidation.ALLOW>;

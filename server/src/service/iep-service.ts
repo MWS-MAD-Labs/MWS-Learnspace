@@ -1,4 +1,3 @@
-import { AuthErrorMessage } from "../constants/auth";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage, IepPlanStatus } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
@@ -287,11 +286,7 @@ export class IepService {
     principal: AuthPrincipal,
   ): Promise<IepDesignResponse> {
     const studentId = await IepService.studentOfGoal(goalId);
-    await IepAccessService.assertCanRead(studentId, principal);
-    if (!has(principal, Permission.IEP_MANAGE))
-      throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-    if (!(await IepAccessService.canWrite(studentId, principal)))
-      throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
+    await IepAccessService.assertCanGuide(studentId, principal);
     await serializable(async (tx) => {
       const goal = await tx.iepGoal.findUniqueOrThrow({
         where: { id: goalId },
@@ -324,27 +319,19 @@ export class IepService {
     return IepService.design(prismaClient, studentId, principal);
   }
 
-  // Removes a goal that was added by mistake: by the coordinator at any time, by the SE teacher while the plan is a draft,
-  // only while no weekly evidence points to it, and never the last goal that keeps a ready IEP ready. The plan keeps a note
-  // of it, since the goal's own history goes with it.
+  // Removes a goal that was added by mistake: by the SE teacher while the plan is a draft (the coordinator puts it back to
+  // draft first), only while no weekly evidence points to it, and never the last goal that keeps a ready IEP ready. The plan
+  // keeps a note of it, since the goal's own history goes with it.
   static async deleteGoal(goalId: string, query: IepDeleteGoalQuery, principal: AuthPrincipal): Promise<IepDesignResponse> {
     const studentId = await IepService.studentOfGoal(goalId);
     await IepAccessService.assertCanRead(studentId, principal);
-    const manager = has(principal, Permission.IEP_MANAGE);
-    if (!manager && !(await IepAccessService.canWrite(studentId, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await IepAccessService.assertCanWrite(studentId, principal);
     await serializable(async (tx) => {
       const goal = await tx.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan_id: true, status: true, lifecycle_version: true } });
       if (goal.lifecycle_version !== query.expected_lifecycle_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: goal.plan_id }, select: { readiness: true } });
-      if (!manager && plan.readiness === IepReadiness.READY) throw new ResponseError(403, IepErrorMessage.GOAL_DELETE_DENIED);
+      if (plan.readiness === IepReadiness.READY) throw new ResponseError(403, IepErrorMessage.GOAL_DELETE_DENIED);
       if ((await tx.iepEvidenceEntry.count({ where: { goal_id: goalId } })) > 0) throw new ResponseError(409, IepErrorMessage.GOAL_HAS_EVIDENCE);
-      if (plan.readiness === IepReadiness.READY) {
-        const others = await tx.iepGoal.findMany({
-          where: { plan_id: goal.plan_id, id: { not: goalId }, status: IepGoalStatus.ACTIVE },
-          select: { versions: { orderBy: { version: "desc" }, take: 1, select: { owners: { select: { id: true }, take: 1 } } } },
-        });
-        if (!others.some((other) => (other.versions[0]?.owners.length ?? 0) > 0)) throw new ResponseError(409, IepErrorMessage.GOAL_LAST_ACTIVE);
-      }
       const latest = await tx.iepGoalVersion.findFirstOrThrow({ where: { goal_id: goalId }, orderBy: { version: "desc" }, select: { goal_text: true } });
       await tx.iepGoal.delete({ where: { id: goalId } });
       await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
@@ -353,17 +340,14 @@ export class IepService {
     return IepService.design(prismaClient, studentId, principal);
   }
 
-  // Removes a whole plan made by mistake. The SE teacher may while it is a draft, the coordinator at any time, and nobody once
-  // evidence or a report exists. The log keeps a note with the student, since the plan's own log goes with it.
+  // Removes a whole plan made by mistake. The SE teacher may while it is a draft, and nobody once evidence or a report exists. The log keeps a note with the student, since the plan's own log goes with it.
   static async deletePlan(studentId: string, query: IepDeletePlanQuery, principal: AuthPrincipal): Promise<IepDesignResponse> {
-    await IepAccessService.assertCanRead(studentId, principal);
-    const manager = has(principal, Permission.IEP_MANAGE) && (await IepAccessService.inReach(studentId, principal));
-    if (!manager && !(await IepAccessService.canWrite(studentId, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await IepAccessService.assertCanWrite(studentId, principal);
     await serializable(async (tx) => {
       const plan = await tx.iepPlan.findUnique({ where: { student_id: studentId }, select: { id: true, version: true, readiness: true } });
       if (!plan) throw new ResponseError(404, IepErrorMessage.NO_PLAN);
       if (plan.version !== query.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-      if (!manager && plan.readiness === IepReadiness.READY) throw new ResponseError(403, IepErrorMessage.PLAN_DELETE_DENIED);
+      if (plan.readiness === IepReadiness.READY) throw new ResponseError(403, IepErrorMessage.PLAN_DELETE_DENIED);
       if (await IepService.hasActivity(tx, studentId)) throw new ResponseError(409, IepErrorMessage.PLAN_HAS_ACTIVITY);
       const goals = await tx.iepGoal.count({ where: { plan_id: plan.id } });
       await tx.iepChange.updateMany({ where: { plan_id: plan.id }, data: { student_id: studentId } });
@@ -386,11 +370,7 @@ export class IepService {
     request: IepReadinessRequest,
     principal: AuthPrincipal,
   ): Promise<IepDesignResponse> {
-    await IepAccessService.assertCanRead(studentId, principal);
-    if (!has(principal, Permission.IEP_MANAGE))
-      throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-    if (!(await IepAccessService.canWrite(studentId, principal)))
-      throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
+    await IepAccessService.assertCanGuide(studentId, principal);
     await serializable(async (tx) => {
       // Only what the rule needs, one relation per level: a transaction has one connection.
       const plan = await tx.iepPlan.findUnique({
@@ -512,7 +492,7 @@ export class IepService {
       },
       plan_status: planStatusOf(plan),
       version: plan?.version ?? 0,
-      goals: plan ? await IepService.goalsOf(db, plan, await IepService.mayDeleteGoals(studentId, plan.readiness, principal, canManage)) : [],
+      goals: plan ? await IepService.goalsOf(db, plan, await IepService.mayDeleteGoals(studentId, plan.readiness, principal)) : [],
       supports: student.supports.map(toPerson),
       can_write: await IepAccessService.canWrite(studentId, principal),
       can_manage: canManage,
@@ -522,27 +502,20 @@ export class IepService {
 
   // The rules deletePlan applies, for the button: who, in which state, and nothing written yet.
   private static async mayDeletePlan(db: typeof prismaClient, studentId: string, readiness: IepReadiness, principal: AuthPrincipal): Promise<boolean> {
-    const manager = has(principal, Permission.IEP_MANAGE) && (await IepAccessService.inReach(studentId, principal));
-    if (!manager && (readiness === IepReadiness.READY || !(await IepAccessService.canWrite(studentId, principal)))) return false;
+    if (readiness === IepReadiness.READY || !(await IepAccessService.canWrite(studentId, principal))) return false;
     return !(await IepService.hasActivity(db, studentId));
   }
 
-  // Who may delete a goal of this plan: the coordinator always, the SE teacher while it is a draft. The same rule deleteGoal applies.
-  private static async mayDeleteGoals(studentId: string, readiness: IepReadiness, principal: AuthPrincipal, canManage: boolean): Promise<boolean> {
-    if (canManage) return true;
-    return readiness === IepReadiness.DRAFT && has(principal, Permission.IEP_WRITE) && (await IepAccessService.canWrite(studentId, principal));
+  // Who may delete a goal of this plan: the SE teacher while it is a draft. The same rule deleteGoal applies.
+  private static async mayDeleteGoals(studentId: string, readiness: IepReadiness, principal: AuthPrincipal): Promise<boolean> {
+    return readiness === IepReadiness.DRAFT && (await IepAccessService.canWrite(studentId, principal));
   }
 
-  // The goals with whether each can be deleted: the caller may, no evidence written against it, and, in a ready plan, another
-  // active goal that someone is responsible for. The same rules deleteGoal applies.
+  // The goals with whether each can be deleted: the caller may and no evidence was written against it. The same rules deleteGoal applies.
   private static async goalsOf(db: typeof prismaClient, plan: PlanRow, mayDelete: boolean): Promise<IepGoalResponse[]> {
     const withEvidence = mayDelete
       ? new Set((await db.iepEvidenceEntry.groupBy({ by: ["goal_id"], where: { goal_id: { in: plan.goals.map((goal) => goal.id) } } })).map((row) => row.goal_id))
       : new Set<string>();
-    const owned = (goal: (typeof plan.goals)[number]) => goal.status === IepGoalStatus.ACTIVE && (goal.versions[0]?.owners.length ?? 0) > 0;
-    return plan.goals.map((goal) => {
-      const lastOwned = plan.readiness === IepReadiness.READY && !plan.goals.some((other) => other.id !== goal.id && owned(other));
-      return toGoalResponse(goal, mayDelete && !withEvidence.has(goal.id) && !lastOwned);
-    });
+    return plan.goals.map((goal) => toGoalResponse(goal, mayDelete && !withEvidence.has(goal.id)));
   }
 }
