@@ -1,9 +1,12 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage } from "../constants/iep";
+import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
 import { IepAction, IepReadiness, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
+import { Permission } from "../permissions";
 import { buildSnapshot, coverageHash, reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
@@ -35,15 +38,19 @@ export class IepReportService {
     await IepAccessService.assertCanWrite(studentId, principal);
     const period = await reportPeriod(request.report_type, request.period_start);
     if (period.start > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(400, IepErrorMessage.PERIOD_NOT_STARTED);
+    let weeks: { expected: number; written: number; incompleteReason: string | null } | null = null;
     if (request.report_type === IepReportType.WEEKLY) {
       if ((await IepCoverageService.holidayNamesOfWeek(period.start)).length > 0) throw new ResponseError(400, IepErrorMessage.PERIOD_NO_SCHOOL);
     } else {
-      await IepCoverageService.assertReady(studentId, request.report_type, period);
+      // Going on before every week was written is for a coordinator, with a reason.
+      if (request.incomplete_reason && !principal.user.permissions.includes(Permission.IEP_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+      const ready = await IepCoverageService.assertReady(studentId, request.report_type, period, request.incomplete_reason !== undefined);
+      weeks = { expected: ready.expected, written: ready.written, incompleteReason: ready.owed ? (request.incomplete_reason ?? null) : null };
     }
     const range = { start: parseIsoDate(period.start), end: parseIsoDate(period.end) };
     const now = new Date();
     const reportId = await serializable(async (tx) => {
-      const student = await tx.student.findUnique({ where: { id: studentId }, select: { id: true, full_name: true, iep_plan: { select: { readiness: true } } } });
+      const student = await tx.student.findUnique({ where: { id: studentId }, select: { id: true, full_name: true, iep_plan: { select: { id: true, readiness: true } } } });
       if (!student) throw new ResponseError(404, IepErrorMessage.STUDENT_NOT_FOUND);
       if (student.iep_plan?.readiness !== IepReadiness.READY) throw new ResponseError(409, IepErrorMessage.REPORT_NEEDS_READY_PLAN);
       const existing = await tx.iepReport.findUnique({
@@ -58,19 +65,24 @@ export class IepReportService {
       }
       const entries = await loadCoverage(tx, studentId, range);
       if (entries.length === 0) throw new ResponseError(400, IepErrorMessage.REPORT_NO_EVIDENCE);
-      const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, request.report_type, period, entries, now);
+      const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, request.report_type, period, entries, now, weeks);
       const version = { snapshot: snapshot as unknown as Prisma.InputJsonValue, coverage_hash: coverageHash(entries), generated_by_id: principal.user.id, generated_at: now };
+      const acknowledged = weeks?.incompleteReason ?? null;
+      const note = (reportId: string) =>
+        acknowledged && student.iep_plan
+          ? tx.iepChange.create({ data: { plan_id: student.iep_plan.id, action: IepAction.REPORT_INCOMPLETE_ACKNOWLEDGED, reason: `${request.report_type} ${period.start}: ${acknowledged}`.slice(0, LIMITS.IEP_REASON_MAX), changed_by_id: principal.user.id } }).then(() => reportId)
+          : Promise.resolve(reportId);
       if (!existing) {
         const created = await tx.iepReport.create({
           data: { student_id: studentId, report_type: request.report_type, period_start: range.start, period_end: range.end, versions: { create: { version_number: 1, ...version } } },
         });
-        return created.id;
+        return note(created.id);
       }
       await tx.iepReport.update({
         where: { id: existing.id },
         data: { status: IepReportStatus.GENERATED, version: { increment: 1 }, versions: { create: { version_number: existing.versions[0]!.version_number + 1, ...version } } },
       });
-      return existing.id;
+      return note(existing.id);
     });
     return toResponse(await loadReport(prismaClient, reportId), principal);
   }

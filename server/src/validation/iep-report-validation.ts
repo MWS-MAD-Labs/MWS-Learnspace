@@ -35,7 +35,7 @@ export class IepReportValidation {
     })
     .strict();
 
-  static readonly GENERATE = z.object({ report_type: type(), period_start: isoDate(), expected_version: z.number().int().min(0) }).strict();
+  static readonly GENERATE = z.object({ report_type: type(), period_start: isoDate(), expected_version: z.number().int().min(0), incomplete_reason: z.string().trim().min(1).max(LIMITS.IEP_REASON_MAX).optional() }).strict();
 
   static readonly COVERAGE_QUERY = z.object({ report_type: type(), period_start: isoDate() }).strict();
 

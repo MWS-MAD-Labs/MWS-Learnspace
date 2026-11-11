@@ -60,6 +60,8 @@ export type IepStudentItem = {
   support_teacher: string | null;
   // Reports waiting for the review stage of the caller (coordinator or director); 0 for anyone else.
   awaiting_review: number;
+  // Weeks still empty in the days of a period whose deadline for the notes passed while its portal is yet to close.
+  overdue_weeks: number;
   updated_at: string | null;
 };
 

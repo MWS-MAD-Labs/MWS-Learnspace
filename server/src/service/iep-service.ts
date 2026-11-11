@@ -1,4 +1,5 @@
 import { AuthErrorMessage } from "../constants/auth";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage, IepPlanStatus } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import {
@@ -23,7 +24,7 @@ import {
   type IepStudentListResponse,
 } from "../model/iep-model";
 import { Permission } from "../permissions";
-import { parseIsoDate } from "../utils/date";
+import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import type {
   IepDeleteGoalQuery,
   IepGoalRequest,
@@ -34,6 +35,7 @@ import type {
 } from "../validation/iep-validation";
 import { serializable } from "../utils/iep-transaction";
 import { IepAccessService } from "./iep-access-service";
+import { IepCoverageService } from "./iep-coverage-service";
 import { reviewStatusesOf } from "./iep-report-review-service";
 
 const has = (principal: AuthPrincipal, permission: Permission) =>
@@ -116,6 +118,7 @@ export class IepService {
       _count: { _all: true },
     });
     const awaiting = new Map(counts.map((row) => [row.student_id, row._count._all]));
+    const overdue = await IepService.overdueWeeks(students);
     return {
       items: students.map((student) => {
         const plan = student.iep_plan;
@@ -143,6 +146,7 @@ export class IepService {
           need_types: student.special_need_types,
           support_teacher: student.supports[0]?.member_name ?? null,
           awaiting_review: awaiting.get(student.id) ?? 0,
+          overdue_weeks: overdue.get(student.id) ?? 0,
           updated_at: plan?.updated_at.toISOString() ?? null,
         };
       }),
@@ -153,6 +157,25 @@ export class IepService {
         total_pages: Math.max(1, Math.ceil(total / query.size)),
       },
     };
+  }
+
+  // For each ready student, the weeks still empty in the days of every period whose deadline for the notes has passed and
+  // whose portal has not closed yet.
+  private static async overdueWeeks(students: { id: string; iep_plan: { readiness: IepReadiness } | null }[]): Promise<Map<string, number>> {
+    const today = parseIsoDate(todayIn(SCHOOL_TIME_ZONE));
+    const late = await prismaClient.guardianAccessPeriod.findMany({
+      where: { fill_deadline: { lt: today }, closes_on: { gte: today }, covers_from: { not: null }, covers_to: { not: null } },
+      select: { covers_from: true, covers_to: true },
+    });
+    const overdue = new Map<string, number>();
+    if (late.length === 0) return overdue;
+    for (const student of students) {
+      if (student.iep_plan?.readiness !== IepReadiness.READY) continue;
+      let weeks = 0;
+      for (const period of late) weeks += await IepCoverageService.owedWeeks(student.id, { start: formatIsoDate(period.covers_from!), end: formatIsoDate(period.covers_to!) });
+      overdue.set(student.id, weeks);
+    }
+    return overdue;
   }
 
   static async get(

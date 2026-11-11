@@ -73,6 +73,7 @@ async function clearAppData() {
   await prismaClient.attendanceRecord.deleteMany();
   await prismaClient.schoolHour.deleteMany();
   await prismaClient.schoolHoliday.deleteMany();
+  await prismaClient.guardianAccessPeriod.deleteMany();
 }
 
 // A small, repeatable spread of statuses: most come, a few do not. The same student on the same day gets the same status every run.
@@ -136,6 +137,20 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     await HolidayService.create(holiday, who("admin-absensi"));
     seeded.holidays += 1;
   }
+
+  // ---- The family portal opens for a week around today, so the reports that were shared can be read, and the notes they are
+  // made of were due before it opened.
+  await prismaClient.guardianAccessPeriod.create({
+    data: {
+      name: "Laporan bulan ini",
+      opens_on: new Date(`${addDays(today, -1)}T00:00:00.000Z`),
+      closes_on: new Date(`${addDays(today, 5)}T00:00:00.000Z`),
+      fill_deadline: new Date(`${addDays(today, -3)}T00:00:00.000Z`),
+      covers_from: new Date(`${addDays(today, -35)}T00:00:00.000Z`),
+      covers_to: new Date(`${addDays(today, -4)}T00:00:00.000Z`),
+      created_by_id: who("admin-absensi").user.id,
+    },
+  });
 
   // ---- Attendance: ten school days of history for every class, today for most of them.
   const holidayRanges = await HolidayService.rangesBetween(addDays(today, -40), today);

@@ -37,6 +37,11 @@ export type IepReportSnapshot = {
   period_start: string;
   period_end: string;
   generated_at: string;
+  // How many weeks the period asks for and how many were written. Older snapshots do not have them.
+  weeks_expected?: number;
+  weeks_written?: number;
+  // Set when the report was made before every week was written: why the coordinator went on.
+  incomplete?: { reason: string };
   goals: IepReportSnapshotGoal[];
   entries: IepReportSnapshotEntry[];
 };
@@ -61,6 +66,8 @@ export type ParentSafeReport = {
   period_end: string;
   published_at: string;
   goals: ParentSafeGoal[];
+  weeks_expected: number | null;
+  weeks_written: number | null;
 };
 
 // The words of the latest week of each goal stand for how it is going.
@@ -76,6 +83,8 @@ export function toParentSafeReport(snapshot: IepReportSnapshot, publishedAt: Dat
     period_start: snapshot.period_start,
     period_end: snapshot.period_end,
     published_at: publishedAt.toISOString(),
+    weeks_expected: snapshot.weeks_expected ?? null,
+    weeks_written: snapshot.weeks_written ?? null,
     goals: snapshot.goals.flatMap((goal) => {
       const entry = latest.get(goal.goal_id);
       return entry
@@ -192,6 +201,7 @@ export function buildSnapshot(
   period: { start: string; end: string },
   entries: readonly CoverageEntry[],
   now: Date,
+  weeks: { expected: number; written: number; incompleteReason: string | null } | null = null,
 ): IepReportSnapshot {
   const ordered = [...entries].sort((a, b) => a.evidence.week_starting.getTime() - b.evidence.week_starting.getTime());
   const byGoal = new Map<string, CoverageEntry[]>();
@@ -202,6 +212,8 @@ export function buildSnapshot(
     period_start: period.start,
     period_end: period.end,
     generated_at: now.toISOString(),
+    ...(weeks ? { weeks_expected: weeks.expected, weeks_written: weeks.written } : {}),
+    ...(weeks?.incompleteReason ? { incomplete: { reason: weeks.incompleteReason } } : {}),
     goals: [...byGoal.values()].map((goalEntries) => {
       const latest = goalEntries[goalEntries.length - 1]!;
       return {

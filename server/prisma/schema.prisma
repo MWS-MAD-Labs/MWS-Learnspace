@@ -913,6 +913,9 @@ model GuardianAccessPeriod {
   // Set once the mail for the day the period opened, and the reminder before it closes, were sent.
   opened_notice_sent_at  DateTime?
   closing_notice_sent_at DateTime?
+  // The same for the reminders to the teachers, three days before the deadline and on it.
+  deadline_soon_sent_at  DateTime?
+  deadline_day_sent_at   DateTime?
   created_by_id          String    @db.Uuid
   created_by             User      @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
   created_at             DateTime  @default(now())

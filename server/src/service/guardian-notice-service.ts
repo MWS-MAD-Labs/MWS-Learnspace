@@ -4,11 +4,14 @@ import { logger } from "../lib/logger";
 import { sendMail } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { noticeMail } from "./guardian-mail";
+import { GuardianPortalService } from "./guardian-portal-service";
 
 export class GuardianNoticeService {
   // Tells each guardian of the student, once per address, that a report is waiting. It says nothing of what the report
   // holds: they sign in with the same address to read it.
+  // While the portal is closed it says nothing: the mail for the day it opens covers the report.
   static async reportPublished(studentId: string) {
+    if (!(await GuardianPortalService.status()).open) return;
     const student = await prismaClient.student.findUnique({ where: { id: studentId }, select: { full_name: true } });
     const guardians = await prismaClient.guardian.findMany({ where: { student_id: studentId, is_active: true }, select: { email: true } });
     const emails = [...new Set(guardians.map((guardian) => guardian.email))];

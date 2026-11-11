@@ -1,28 +1,8 @@
 import type { Mail } from "../lib/mailer";
 
-// The two mails a guardian gets. A mail has its words twice, as plain text and as a small page, and the page has only
-// inline styles because mail programs drop the rest. Whatever comes from outside goes through escapeHtml.
-const BRAND = "Learnspace";
-const COLOR = { brand: "#7e1518", text: "#09090b", muted: "#71717a", border: "#e4e4e7", box: "#f4f4f5", page: "#ffffff" };
+import { COLOR, escapeHtml, page, paragraph } from "./mail-layout";
 
-export const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-// Plain white, with the name of the portal as small text: no band of colour.
-function page(title: string, body: string): string {
-  return `<!doctype html>
-<html lang="en"><body style="margin:0;padding:32px 16px;background:${COLOR.page};font-family:Arial,Helvetica,sans-serif;color:${COLOR.text};">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;margin:0 auto;">
-<tr><td style="padding:0 0 24px;color:${COLOR.brand};font-size:16px;font-weight:bold;">${BRAND}</td></tr>
-<tr><td>
-<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;">${escapeHtml(title)}</h1>
-${body}
-</td></tr>
-<tr><td style="padding:24px 0 0;border-top:1px solid ${COLOR.border};color:${COLOR.muted};font-size:12px;">This message was sent by ${BRAND} on behalf of your child's school.</td></tr>
-</table>
-</body></html>`;
-}
-
-const paragraph = (text: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;">${text}</p>`;
+export { escapeHtml };
 
 export function codeMail(args: { to: string; subject: string; code: string; minutes: number }): Mail {
   const { to, subject, code, minutes } = args;
@@ -50,6 +30,39 @@ export function noticeMail(args: { to: string; subject: string; studentName: str
       `<p style="margin:0 0 16px;"><a href="${escapeHtml(signInUrl)}" style="display:inline-block;padding:12px 24px;background:${COLOR.brand};border-radius:8px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;">Sign In</a></p>`,
       `<p style="margin:0;color:${COLOR.muted};font-size:13px;line-height:1.5;">If the button does not work, copy this address into your browser: ${escapeHtml(signInUrl)}</p>`,
     ].join("\n"),
+  );
+  return { to, subject, text, html };
+}
+
+const button = (href: string, label: string) =>
+  `<p style="margin:0 0 16px;"><a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 24px;background:${COLOR.brand};border-radius:8px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;">${escapeHtml(label)}</a></p>`;
+
+// "Ana", "Ana and Budi", "Ana, Budi and Cici".
+export const nameList = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+// Sent on the day the portal opens, to a family that has a report to read. when is "26 to 30 Oct".
+export function periodOpenMail(args: { to: string; subject: string; names: readonly string[]; when: string; signInUrl: string }): Mail {
+  const { to, subject, names, when, signInUrl } = args;
+  const text = `The report about ${nameList(names)} is ready. You can read it from ${when}. Sign in with this email address: ${signInUrl}`;
+  const html = page(
+    "Your child's report is ready",
+    [
+      paragraph(`The report about <strong>${escapeHtml(nameList(names))}</strong> is ready.`),
+      paragraph(`You can read it from <strong>${escapeHtml(when)}</strong>.`),
+      button(signInUrl, "Sign In"),
+      `<p style="margin:0;color:${COLOR.muted};font-size:13px;line-height:1.5;">After this the portal closes until the next reports.</p>`,
+    ].join("\n"),
+  );
+  return { to, subject, text, html };
+}
+
+// Sent two days before the portal closes, to a family that has not opened the report yet.
+export function periodClosingMail(args: { to: string; subject: string; names: readonly string[]; closesOn: string; signInUrl: string }): Mail {
+  const { to, subject, names, closesOn, signInUrl } = args;
+  const text = `You have not opened the report about ${nameList(names)} yet. The portal closes on ${closesOn}. Sign in with this email address: ${signInUrl}`;
+  const html = page(
+    "The portal closes soon",
+    [paragraph(`You have not opened the report about <strong>${escapeHtml(nameList(names))}</strong> yet.`), paragraph(`The portal closes on <strong>${escapeHtml(closesOn)}</strong>.`), button(signInUrl, "Sign In")].join("\n"),
   );
   return { to, subject, text, html };
 }

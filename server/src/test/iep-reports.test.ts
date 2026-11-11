@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { web } from "../application/web";
 import { AuthErrorMessage } from "../constants/auth";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
@@ -13,6 +13,7 @@ import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import type { IepDesignResponse, IepProgressResponse, IepStudentListResponse } from "../model/iep-model";
+import { toParentSafeReport } from "../model/iep-report-model";
 import type { IepCoverageResponse, IepReportListResponse, IepReportResponse } from "../model/iep-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
@@ -21,6 +22,7 @@ import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
 import { addDays, mondayOf, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
+import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
@@ -178,6 +180,7 @@ describe("IEP reports", () => {
   });
 
   afterAll(async () => {
+    await closePortalFixture();
     FakeCentral.resetStudents();
     FakeCentral.specialEducation([]);
     FakeCentral.resetSupports();
@@ -587,6 +590,113 @@ describe("IEP reports", () => {
       expect((await coverage(cookie, IepReportType.MONTHLY, "2026-09-01")).body.data!.complete).toBe(true);
     });
 
+    describe("going on before every week was written", () => {
+      const MANAGE_AND_WRITE = [...WRITER, Permission.IEP_MANAGE];
+      const REASON = "The teacher was away for two weeks";
+      const incomplete = async (cookie: string, over: Record<string, unknown> = {}) => generate(cookie, { report_type: IepReportType.MONTHLY, period_start: "2026-09-01", incomplete_reason: REASON, ...over });
+
+      it("is for a coordinator: the same request from a teacher without the right is refused", async () => {
+        await readySince("2026-08-01");
+
+        const refused = await incomplete(await signIn(teacher, WRITER));
+
+        expect(refused.status).toBe(403);
+        expect(await prismaClient.iepReport.count({ where: { student_id: ids.ana!, report_type: IepReportType.MONTHLY } })).toBe(0);
+      });
+
+      it("builds the report with how many weeks were written of those asked for, and why it went on", async () => {
+        await readySince("2026-08-01");
+        await submitWeek("2026-09-28");
+
+        const res = await incomplete(await signIn(teacher, MANAGE_AND_WRITE));
+
+        expect(res.status).toBe(200);
+        expect(res.body.data!.current.snapshot).toMatchObject({ weeks_expected: 4, weeks_written: 2, incomplete: { reason: REASON } });
+        const note = await prismaClient.iepChange.findFirstOrThrow({ where: { action: "REPORT_INCOMPLETE_ACKNOWLEDGED" } });
+        expect(note.reason).toContain(REASON);
+      });
+
+      it("lets it go to review and be approved, since the coordinator already went on, and still waits for the period to end", async () => {
+        await readySince("2026-08-01");
+        const cookie = await signIn(teacher, MANAGE_AND_WRITE);
+        const report = (await incomplete(cookie)).body.data!;
+
+        const sent = await submit(cookie, report);
+        expect(sent.status).toBe(200);
+        const approved = await decide(await signIn(coordinator, MANAGER), "coordinator", sent.body.data!);
+        expect(approved.status).toBe(200);
+
+        const now = todayIn(SCHOOL_TIME_ZONE);
+        const running = await generate(cookie, { report_type: IepReportType.MONTHLY, period_start: `${now.slice(0, 7)}-01`, incomplete_reason: REASON });
+        expect(running.status).toBe(409);
+        expect(running.body.errors).toBe(IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
+      });
+
+      it("leaves no mark when every week was written after all, and a report built the usual way has no mark either", async () => {
+        await readySince("2026-08-01");
+        for (const week of [WEEK_SEPT_7, "2026-09-21", "2026-09-28"]) await submitWeek(week);
+        const cookie = await signIn(teacher, MANAGE_AND_WRITE);
+
+        const complete = (await incomplete(cookie)).body.data!;
+
+        expect(complete.current.snapshot).toMatchObject({ weeks_expected: 4, weeks_written: 4 });
+        expect(complete.current.snapshot.incomplete).toBeUndefined();
+        expect(await prismaClient.iepChange.count({ where: { action: "REPORT_INCOMPLETE_ACKNOWLEDGED" } })).toBe(0);
+      });
+
+      it("hands the guardian only the count of weeks, not the reason", async () => {
+        await readySince("2026-08-01");
+        const report = (await incomplete(await signIn(teacher, MANAGE_AND_WRITE))).body.data!;
+
+        const safe = toParentSafeReport(report.current.snapshot, new Date());
+
+        expect(safe).toMatchObject({ weeks_expected: 4, weeks_written: 1 });
+        expect(JSON.stringify(safe)).not.toContain(REASON);
+      });
+    });
+
+    describe("the students whose notes are late", () => {
+      const students = (cookie: string) => call<IepStudentListResponse>("GET", "/api/iep/students", cookie);
+      const periodRow = async (over: Record<string, unknown>) => {
+        const user = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: coordinator.sub } });
+        return prismaClient.guardianAccessPeriod.create({
+          data: { name: `${TEST_RUN_ID} late`, opens_on: new Date(`${addDays(todayIn(SCHOOL_TIME_ZONE), 1)}T00:00:00Z`), closes_on: new Date(`${addDays(todayIn(SCHOOL_TIME_ZONE), 5)}T00:00:00Z`), fill_deadline: new Date(`${addDays(todayIn(SCHOOL_TIME_ZONE), -1)}T00:00:00Z`), created_by_id: user.id, ...over },
+        });
+      };
+      afterEach(async () => {
+        await prismaClient.guardianAccessPeriod.deleteMany({ where: { name: `${TEST_RUN_ID} late` } });
+      });
+
+      it("counts the weeks still empty in the days the period covers, once the deadline has passed", async () => {
+        await readySince("2026-08-01");
+        await signIn(coordinator, MANAGER);
+        await periodRow({ covers_from: new Date("2026-09-07T00:00:00Z"), covers_to: new Date("2026-09-27T00:00:00Z") });
+
+        const list = (await students(await signIn(coordinator, MANAGER))).body.data!.items;
+
+        // Weeks of 7, 14 and 21 September: the 14th was written.
+        expect(list.find((item) => item.student.full_name === "Ana")!.overdue_weeks).toBe(2);
+      });
+
+      it("counts nothing before the deadline, after the portal closed, or when the period covers no days", async () => {
+        await readySince("2026-08-01");
+        await signIn(coordinator, MANAGER);
+        const covers = { covers_from: new Date("2026-09-07T00:00:00Z"), covers_to: new Date("2026-09-27T00:00:00Z") };
+        const overdueOf = async () => (await students(await signIn(coordinator, MANAGER))).body.data!.items.find((item) => item.student.full_name === "Ana")!.overdue_weeks;
+
+        const before = await periodRow({ ...covers, fill_deadline: new Date(`${addDays(todayIn(SCHOOL_TIME_ZONE), 1)}T00:00:00Z`), opens_on: new Date(`${addDays(todayIn(SCHOOL_TIME_ZONE), 3)}T00:00:00Z`) });
+        expect(await overdueOf()).toBe(0);
+        await prismaClient.guardianAccessPeriod.delete({ where: { id: before.id } });
+
+        await periodRow({ ...covers, opens_on: new Date(`${addDays(todayIn(SCHOOL_TIME_ZONE), -9)}T00:00:00Z`), closes_on: new Date(`${addDays(todayIn(SCHOOL_TIME_ZONE), -5)}T00:00:00Z`), fill_deadline: new Date(`${addDays(todayIn(SCHOOL_TIME_ZONE), -11)}T00:00:00Z`) });
+        expect(await overdueOf()).toBe(0);
+        await prismaClient.guardianAccessPeriod.deleteMany({ where: { name: `${TEST_RUN_ID} late` } });
+
+        await periodRow({});
+        expect(await overdueOf()).toBe(0);
+      });
+    });
+
     it("does not ask for a week with no school day, and a holiday of some days still leaves the week owed", async () => {
       await readySince("2026-08-01");
       await holiday("break", "2026-09-21", "2026-09-25");
@@ -909,6 +1019,7 @@ describe("IEP reports", () => {
     });
 
     it("mails each guardian address once that a report is ready, without saying what is in it", async () => {
+      await openPortalToday();
       await addGuardian("Siti Ibu");
       await addGuardian("Budi Wali");
       await addGuardian("Siti Ibu Dua", { email: "siti.ibu@parents.example.com" });
@@ -926,6 +1037,18 @@ describe("IEP reports", () => {
       for (const hidden of ["Greeted two classmates", "Warm", "score", teacher.email]) expect(mail.text).not.toContain(hidden);
     });
 
+    it("sends no mail for a report shared while the portal is closed, since the mail of the day it opens covers it", async () => {
+      await closePortalFixture();
+      await addGuardian("Siti Ibu");
+      const report = await approvedWeekly();
+      testOutbox.length = 0;
+
+      const res = await publish(await signIn(coordinator, MANAGER), report);
+
+      expect(res.status).toBe(200);
+      expect(testOutbox).toHaveLength(0);
+    });
+
     it("sends no mail for a publish that was refused", async () => {
       await addGuardian("Siti Ibu");
       const report = await approvedWeekly();
@@ -937,6 +1060,7 @@ describe("IEP reports", () => {
     });
 
     it("still publishes when the mail cannot be sent", async () => {
+      await openPortalToday();
       await addGuardian("Siti Ibu");
       const report = await approvedWeekly();
       const failing = spyOn(mailer, "sendMail").mockRejectedValue(new Error("smtp down"));

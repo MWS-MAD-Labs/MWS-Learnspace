@@ -28,3 +28,6 @@ export const GUARDIAN_PORTAL_ID = "default";
 export const GUARDIAN_MAIL_SUBJECT = "Your Learnspace sign-in code";
 export const GUARDIAN_NOTICE_SUBJECT = "A new report is ready on Learnspace";
 export const GUARDIAN_SIGN_IN_PATH = "/guardian/sign-in";
+export const GUARDIAN_PERIOD_OPEN_SUBJECT = "Your child's report is ready on Learnspace";
+export const GUARDIAN_PERIOD_CLOSING_SUBJECT = "The Learnspace report portal closes soon";
+export const STAFF_DEADLINE_SUBJECT = "Notes for the reports are due soon";

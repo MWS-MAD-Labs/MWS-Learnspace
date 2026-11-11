@@ -12,6 +12,7 @@ export async function openPortalToday(over: { opensOn?: string; closesOn?: strin
   const owner =
     (await prismaClient.user.findFirst({ where: { central_person_id: OWNER_PERSON } })) ??
     (await prismaClient.user.create({ data: { central_person_id: OWNER_PERSON, email: `${OWNER_PERSON}@test.local`, role: "t", permissions: [], entitlement_version: 1, last_login_at: new Date() } }));
+  await prismaClient.guardianAccessPeriod.deleteMany({ where: { created_by_id: owner.id } });
   const opensOn = over.opensOn ?? addDays(today, -1);
   return prismaClient.guardianAccessPeriod.create({
     data: {

@@ -16,6 +16,8 @@ const WEEK_SPAN_DAYS = 6;
 const EXCUSED = [AttendanceStatus.SICK, AttendanceStatus.EXCUSED_ABSENCE];
 // Weeks that still have to be written. Everything else is not asked for.
 const OWED = [IepCoverageStatus.DRAFT, IepCoverageStatus.MISSING];
+// The weeks a report counts: written, started, or still owed.
+const ASKED = [IepCoverageStatus.SUBMITTED, IepCoverageStatus.DRAFT, IepCoverageStatus.MISSING];
 
 // The Mondays whose week belongs to a period: the same rule that counts evidence for a report.
 function mondaysIn(period: ReportPeriod): string[] {
@@ -41,17 +43,28 @@ export class IepCoverageService {
   }
 
   // A report of several weeks is made, sent for review and approved once its period ended and every week it asks for is
-  // written. With no week submitted at all, the report refuses for that reason instead, so this lets it pass.
-  static async assertReady(studentId: string, type: IepReportType, period: ReportPeriod) {
+  // written, unless the coordinator went on without them and said why. With no week submitted at all, the report refuses
+  // for that reason instead, so this lets it pass. It returns how many weeks were asked for and written.
+  static async assertReady(studentId: string, type: IepReportType, period: ReportPeriod, allowIncomplete = false) {
     const { weeks, period_ended: periodEnded } = await IepCoverageService.forPeriod(studentId, type, period);
     if (!periodEnded) throw new ResponseError(409, IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
-    if (weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
+    if (!allowIncomplete && weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
+    const asked = weeks.filter((week) => ASKED.includes(week.status));
+    return { expected: asked.length, written: asked.filter((week) => week.status === IepCoverageStatus.SUBMITTED).length, owed: weeks.some((week) => OWED.includes(week.status)) };
   }
 
-  // The same, for a report that exists. A weekly report asks for one submitted week and needs nothing more.
-  static async assertReportReady(report: { student_id: string; report_type: IepReportType; period_start: Date; period_end: Date }) {
+  // The same, for a report that exists. A weekly report asks for one submitted week and needs nothing more. A report made on
+  // purpose before every week was written keeps that standing, the period still has to be over.
+  static async assertReportReady(report: { student_id: string; report_type: IepReportType; period_start: Date; period_end: Date; versions?: { snapshot: unknown }[] }) {
     if (report.report_type === IepReportType.WEEKLY) return;
-    await IepCoverageService.assertReady(report.student_id, report.report_type, { start: formatIsoDate(report.period_start), end: formatIsoDate(report.period_end) });
+    const incomplete = Boolean((report.versions?.[0]?.snapshot as { incomplete?: unknown } | undefined)?.incomplete);
+    await IepCoverageService.assertReady(report.student_id, report.report_type, { start: formatIsoDate(report.period_start), end: formatIsoDate(report.period_end) }, incomplete);
+  }
+
+  // How many weeks are still empty in the days a deadline was about, for the list of students.
+  static async owedWeeks(studentId: string, covers: ReportPeriod): Promise<number> {
+    const { weeks } = await IepCoverageService.forPeriod(studentId, IepReportType.MONTHLY, covers);
+    return weeks.filter((week) => OWED.includes(week.status)).length;
   }
 
   // The weeks (Mondays) among a run of weeks that have no school day at all.
