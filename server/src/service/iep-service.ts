@@ -25,8 +25,10 @@ import {
 } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
+import { sameGoal } from "../utils/iep-goal";
 import type {
   IepDeleteGoalQuery,
+  IepDeletePlanQuery,
   IepGoalRequest,
   IepGoalVersionRequest,
   IepListQuery,
@@ -199,13 +201,12 @@ export class IepService {
       });
       if (student.supports.length === 0)
         throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
-      const owners = IepService.owners(
-        student.supports,
-        request.owner_person_ids,
-      );
+      // The student has one SE teacher, and the goal is theirs whoever writes it.
+      const owners = student.supports;
       let plan = await tx.iepPlan.findUnique({
         where: { student_id: studentId },
       });
+      if (plan) await IepService.assertNotDuplicate(tx, plan.id, null, request);
       if (!plan) {
         plan = await tx.iepPlan.create({ data: { student_id: studentId } });
         await log(tx, plan.id, null, IepAction.PLAN_CREATED, principal);
@@ -255,10 +256,8 @@ export class IepService {
         where: { id: studentId },
         select: studentSelect,
       });
-      const owners = IepService.owners(
-        student.supports,
-        request.owner_person_ids,
-      );
+      const owners = student.supports;
+      await IepService.assertNotDuplicate(tx, goal.plan_id, goalId, request);
       await IepService.createVersion(
         tx,
         goalId,
@@ -350,6 +349,34 @@ export class IepService {
     return IepService.design(prismaClient, studentId, principal);
   }
 
+  // Removes a whole plan made by mistake. The SE teacher may while it is a draft, the coordinator at any time, and nobody once
+  // evidence or a report exists. The log keeps a note with the student, since the plan's own log goes with it.
+  static async deletePlan(studentId: string, query: IepDeletePlanQuery, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    await IepAccessService.assertCanRead(studentId, principal);
+    const manager = has(principal, Permission.IEP_MANAGE) && (await IepAccessService.inReach(studentId, principal));
+    if (!manager && !(await IepAccessService.canWrite(studentId, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await serializable(async (tx) => {
+      const plan = await tx.iepPlan.findUnique({ where: { student_id: studentId }, select: { id: true, version: true, readiness: true } });
+      if (!plan) throw new ResponseError(404, IepErrorMessage.NO_PLAN);
+      if (plan.version !== query.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (!manager && plan.readiness === IepReadiness.READY) throw new ResponseError(403, IepErrorMessage.PLAN_DELETE_DENIED);
+      if (await IepService.hasActivity(tx, studentId)) throw new ResponseError(409, IepErrorMessage.PLAN_HAS_ACTIVITY);
+      const goals = await tx.iepGoal.count({ where: { plan_id: plan.id } });
+      await tx.iepChange.updateMany({ where: { plan_id: plan.id }, data: { student_id: studentId } });
+      await tx.iepChange.create({
+        data: { student_id: studentId, action: IepAction.PLAN_DELETED, reason: `Deleted a plan with ${goals} ${goals === 1 ? "goal" : "goals"}`, changed_by_id: principal.user.id },
+      });
+      await tx.iepPlan.delete({ where: { id: plan.id } });
+    });
+    return IepService.design(prismaClient, studentId, principal);
+  }
+
+  // Weekly evidence or a report of the student: what a plan cannot be taken away from.
+  private static async hasActivity(db: Tx | typeof prismaClient, studentId: string): Promise<boolean> {
+    if ((await db.iepWeeklyEvidence.count({ where: { student_id: studentId } })) > 0) return true;
+    return (await db.iepReport.count({ where: { student_id: studentId } })) > 0;
+  }
+
   static async setReadiness(
     studentId: string,
     request: IepReadinessRequest,
@@ -404,23 +431,18 @@ export class IepService {
     return goal.plan.student_id;
   }
 
-  // The people a goal is given to, taken from the teachers who support the student, never from the request.
-  private static owners(
-    supports: {
-      member_person_id: string;
-      member_name: string;
-      member_email: string;
-    }[],
-    personIds: string[],
-  ) {
-    return personIds.map((personId) => {
-      const support = supports.find(
-        (item) => item.member_person_id === personId,
-      );
-      if (!support)
-        throw new ResponseError(400, IepErrorMessage.OWNER_NOT_SUPPORTING);
-      return support;
+  // A goal with the same words over days that overlap another active goal is refused: the one there is changed with New Version.
+  private static async assertNotDuplicate(tx: Tx, planId: string, exceptGoalId: string | null, request: IepGoalRequest) {
+    const others = await tx.iepGoal.findMany({
+      where: { plan_id: planId, status: IepGoalStatus.ACTIVE, ...(exceptGoalId ? { id: { not: exceptGoalId } } : {}) },
+      select: { versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, effective_from: true, effective_to: true } } },
     });
+    const clash = others.some((other) => {
+      const current = other.versions[0];
+      // A goal from before every goal had an end runs on, so it overlaps every later day.
+      return current !== undefined && sameGoal(request, { goal_text: current.goal_text, effective_from: formatIsoDate(current.effective_from), effective_to: current.effective_to ? formatIsoDate(current.effective_to) : "9999-12-31" });
+    });
+    if (clash) throw new ResponseError(409, IepErrorMessage.GOAL_DUPLICATE);
   }
 
   private static createVersion(
@@ -473,6 +495,7 @@ export class IepService {
       }),
     ]);
     const canManage = has(principal, Permission.IEP_MANAGE) && student.supports.length > 0 && (await IepAccessService.inReach(studentId, principal));
+    const canDeletePlan = plan !== null && (await IepService.mayDeletePlan(db, studentId, plan.readiness, principal));
     return {
       student: {
         id: student.id,
@@ -489,7 +512,15 @@ export class IepService {
       supports: student.supports.map(toPerson),
       can_write: await IepAccessService.canWrite(studentId, principal),
       can_manage: canManage,
+      can_delete_plan: canDeletePlan,
     };
+  }
+
+  // The rules deletePlan applies, for the button: who, in which state, and nothing written yet.
+  private static async mayDeletePlan(db: typeof prismaClient, studentId: string, readiness: IepReadiness, principal: AuthPrincipal): Promise<boolean> {
+    const manager = has(principal, Permission.IEP_MANAGE) && (await IepAccessService.inReach(studentId, principal));
+    if (!manager && (readiness === IepReadiness.READY || !(await IepAccessService.canWrite(studentId, principal)))) return false;
+    return !(await IepService.hasActivity(db, studentId));
   }
 
   // The goals with whether each can be deleted: a manager, no evidence written against it, and, in a ready plan, another

@@ -65,6 +65,7 @@ const cleanData = async () => {
   await prismaClient.iepReport.deleteMany({ where: { student_id: { in: ids } } });
   await prismaClient.studentSupport.deleteMany({ where: { student_id: { in: ids } } });
   await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: ids } } });
+  await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
 };
 
 describe("what the portal tells people on its own", () => {

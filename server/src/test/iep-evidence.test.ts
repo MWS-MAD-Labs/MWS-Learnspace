@@ -77,18 +77,25 @@ const entry = (goalId: string, over: Record<string, unknown> = {}) => ({
 const week = (entries: unknown[], over: Record<string, unknown> = {}) => ({ week_starting: LAST_MONDAY, expected_version: 0, entries, ...over });
 
 // A ready plan with one goal for each owner, null for a goal nobody is responsible for. Returns the goal ids in order.
+let goalNumber = 0;
 async function readyPlan(student: string, owners: (TestPerson | null)[]): Promise<string[]> {
   const manager = await signIn(coordinator, MANAGER);
-  for (const [index, owner] of owners.entries()) {
+  for (const index of owners.keys()) {
     const res = await call<IepDesignResponse>("POST", `/api/iep/students/${ids[student]}/goals`, manager, {
-      goal_text: `Goal ${index + 1}`,
+      goal_text: `Goal ${index + 1} (${++goalNumber})`,
       strategy_support: "Visual schedule",
       success_criteria: "Four days of five",
       effective_from: "2026-08-01",
       effective_to: "2027-12-31",
-      owner_person_ids: owner ? [owner.sub] : [],
     });
     expect(res.status).toBe(201);
+  }
+  // Goals are given to the SE teacher of the student when they are made; a test that needs another owner, or none, sets it here.
+  const made = await prismaClient.iepGoal.findMany({ where: { plan: { student_id: ids[student] } }, orderBy: { created_at: "asc" }, select: { versions: { select: { id: true } } } });
+  for (const [index, owner] of owners.entries()) {
+    const versionId = made[index]!.versions[0]!.id;
+    await prismaClient.iepGoalOwner.deleteMany({ where: { version_id: versionId } });
+    if (owner) await prismaClient.iepGoalOwner.create({ data: { version_id: versionId, member_person_id: owner.sub, member_name: "Teacher", member_email: owner.email } });
   }
   const design = await call<IepDesignResponse>("GET", `/api/iep/students/${ids[student]}`, manager);
   const ready = await call<IepDesignResponse>("PUT", `/api/iep/students/${ids[student]}/readiness`, manager, { expected_version: design.body.data!.version, readiness: "READY" });
@@ -119,6 +126,7 @@ describe("IEP weekly evidence", () => {
   beforeEach(async () => {
     await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
     await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
+    await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
   });
 
   afterAll(async () => {
@@ -128,6 +136,7 @@ describe("IEP weekly evidence", () => {
     FakeCentral.resetClasses();
     await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
     await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
+    await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
     await deleteAllTestData();
     await people.cleanup();
   });
@@ -202,7 +211,7 @@ describe("IEP weekly evidence", () => {
     it("needs a ready IEP", async () => {
       const manager = await signIn(coordinator, MANAGER);
       const added = await call<IepDesignResponse>("POST", `/api/iep/students/${ids.ana}/goals`, manager, {
-        goal_text: "G", strategy_support: "S", success_criteria: "C", effective_from: "2026-08-01", effective_to: "2027-12-31", owner_person_ids: [teacherOne.sub],
+        goal_text: "G", strategy_support: "S", success_criteria: "C", effective_from: "2026-08-01", effective_to: "2027-12-31",
       });
       const goalId = added.body.data!.goals[0]!.id;
 

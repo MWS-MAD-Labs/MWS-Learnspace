@@ -90,7 +90,6 @@ const goal = (overrides: Record<string, unknown> = {}) => ({
   success_criteria: "Three greetings a day for two weeks",
   effective_from: "2026-08-01",
   effective_to: "2027-06-30",
-  owner_person_ids: [teacherOne.sub],
   ...overrides,
 });
 
@@ -206,6 +205,7 @@ describe("IEP design", () => {
     await prismaClient.iepPlan.deleteMany({
       where: { student_id: { in: Object.values(ids) } },
     });
+    await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
   });
 
   afterAll(async () => {
@@ -216,6 +216,7 @@ describe("IEP design", () => {
     await prismaClient.iepPlan.deleteMany({
       where: { student_id: { in: Object.values(ids) } },
     });
+    await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
     await deleteAllTestData();
     await people.cleanup();
   });
@@ -386,7 +387,7 @@ describe("IEP design", () => {
           await addGoal(
             "dee",
             await signIn(coordinator, MANAGER),
-            goal({ owner_person_ids: [teacherTwo.sub] }),
+            goal(),
           )
         ).status,
       ).toBe(201);
@@ -410,10 +411,19 @@ describe("IEP design", () => {
       });
     });
 
-    it("keeps a goal without a responsible teacher, as a draft with something left to do", async () => {
-      const cookie = await signIn(teacherOne, WRITER);
+    it("gives the goal to the SE teacher of the student, whoever writes it", async () => {
+      await addGoal("ana", await signIn(teacherOne, WRITER));
+      await addGoal("dee", await signIn(coordinator, MANAGER));
 
-      await addGoal("ana", cookie, goal({ owner_person_ids: [] }));
+      const owned = async (student: string) =>
+        (await design(student, await signIn(coordinatorWide, WIDE, null))).body.data!.goals[0]!.current.owners.map((owner) => owner.person_id);
+      expect(await owned("ana")).toEqual([teacherOne.sub]);
+      expect(await owned("dee")).toEqual([teacherTwo.sub]);
+    });
+
+    it("tells a goal nobody is responsible for, one from before owners were automatic, as something left to do", async () => {
+      await addGoal("ana", await signIn(teacherOne, WRITER));
+      await prismaClient.iepGoalOwner.deleteMany({ where: { version: { goal: { plan: { student_id: ids.ana } } } } });
 
       const item = (
         await list(await signIn(coordinator, MANAGER))
@@ -424,20 +434,11 @@ describe("IEP design", () => {
       ]);
     });
 
-    it("refuses a responsible teacher who does not support the student", async () => {
-      const res = await addGoal(
-        "ana",
-        await signIn(teacherOne, WRITER),
-        goal({ owner_person_ids: [teacherTwo.sub] }),
-      );
+    it("refuses a body that names the responsible teachers, since they are not chosen", async () => {
+      const res = await addGoal("ana", await signIn(teacherOne, WRITER), goal({ owner_person_ids: [teacherOne.sub] }));
 
-      expect(res).toEqual({
-        status: 400,
-        body: { errors: IepErrorMessage.OWNER_NOT_SUPPORTING },
-      });
-      expect(
-        await prismaClient.iepPlan.count({ where: { student_id: ids.ana } }),
-      ).toBe(0);
+      expect(res.status).toBe(400);
+      expect(await prismaClient.iepPlan.count({ where: { student_id: ids.ana } })).toBe(0);
     });
 
     it.each([
@@ -459,19 +460,6 @@ describe("IEP design", () => {
       [
         "an end before the start",
         { effective_from: "2026-09-01", effective_to: "2026-08-31" },
-      ],
-      [
-        "the same teacher twice",
-        { owner_person_ids: [teacherOne.sub, teacherOne.sub] },
-      ],
-      [
-        "too many teachers",
-        {
-          owner_person_ids: Array.from(
-            { length: LIMITS.IEP_OWNERS_MAX + 1 },
-            (_, i) => `p${i}`,
-          ),
-        },
       ],
       ["a field it does not know", { status: "ACHIEVED" }],
     ])("refuses %s", async (_label, change) => {
@@ -560,24 +548,30 @@ describe("IEP design", () => {
       expect(res.body.data!.version).toBe(2);
     });
 
-    it("can change who is responsible, within the support teachers of the student", async () => {
-      const { cookie, goalId } = await start();
-
-      const res = await reviseGoal(goalId, cookie, {
-        ...goal({ owner_person_ids: [] }),
-        expected_lifecycle_version: 1,
+    it("hands the new version to the SE teacher the student has now", async () => {
+      const { goalId } = await start();
+      await prismaClient.studentSupport.updateMany({
+        where: { student_id: ids.ana },
+        data: { member_person_id: teacherTwo.sub, member_name: "Teacher Two", member_email: teacherTwo.email },
       });
 
-      expect(res.body.data!.goals[0]!.current.owners).toEqual([]);
-      expect(res.body.data!.goals[0]!.history[0]!.owners).toHaveLength(1);
-      expect(
-        (
-          await reviseGoal(goalId, cookie, {
-            ...goal({ owner_person_ids: [teacherTwo.sub] }),
-            expected_lifecycle_version: 2,
-          })
-        ).status,
-      ).toBe(400);
+      const res = await reviseGoal(goalId, await signIn(coordinator, MANAGER), { ...goal(), expected_lifecycle_version: 1 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data!.goals[0]!.current.owners.map((owner) => owner.person_id)).toEqual([teacherTwo.sub]);
+      expect(res.body.data!.goals[0]!.history[0]!.owners.map((owner) => owner.person_id)).toEqual([teacherOne.sub]);
+      await prismaClient.studentSupport.updateMany({
+        where: { student_id: ids.ana },
+        data: { member_person_id: teacherOne.sub, member_name: "Teacher One", member_email: teacherOne.email },
+      });
+    });
+
+    it("refuses a body that names the responsible teachers", async () => {
+      const { cookie, goalId } = await start();
+
+      const res = await reviseGoal(goalId, cookie, { ...goal({ owner_person_ids: [teacherOne.sub] }), expected_lifecycle_version: 1 });
+
+      expect(res.status).toBe(400);
     });
 
     it("refuses a version made from an older read, and says to reload", async () => {
@@ -906,12 +900,10 @@ describe("IEP design", () => {
   });
 
   describe("readiness", () => {
-    const withGoal = async (owners = [teacherOne.sub]) => {
-      await addGoal(
-        "ana",
-        await signIn(teacherOne, WRITER),
-        goal({ owner_person_ids: owners }),
-      );
+    // A goal made the usual way, with its teacher; `owned = false` strips the teacher, as a goal from before owners were automatic.
+    const withGoal = async (owned = true) => {
+      await addGoal("ana", await signIn(teacherOne, WRITER));
+      if (!owned) await prismaClient.iepGoalOwner.deleteMany({ where: { version: { goal: { plan: { student_id: ids.ana } } } } });
       return signIn(coordinator, MANAGER);
     };
 
@@ -940,7 +932,7 @@ describe("IEP design", () => {
     });
 
     it("refuses a plan that has no active goal with someone responsible", async () => {
-      const cookie = await withGoal([]);
+      const cookie = await withGoal(false);
 
       expect(
         await readiness("ana", cookie, {
@@ -1113,6 +1105,142 @@ describe("IEP design", () => {
       });
       for (const query of ["?page=0", "?size=101", "?plan_status=OPEN", "?x=1"])
         expect((await list(cookie, query)).status).toBe(400);
+    });
+  });
+  describe("the same goal twice", () => {
+    it("refuses a goal with the same words over days that overlap one that is active, and says to change that one", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      await addGoal("ana", cookie);
+
+      const res = await addGoal("ana", cookie, goal({ effective_from: "2027-06-30", effective_to: "2027-12-31" }));
+
+      expect(res).toEqual({ status: 409, body: { errors: IepErrorMessage.GOAL_DUPLICATE } });
+      expect(await prismaClient.iepGoal.count({ where: { plan: { student_id: ids.ana } } })).toBe(1);
+    });
+
+    it("compares the words without capitals or extra spaces", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      await addGoal("ana", cookie);
+
+      const res = await addGoal("ana", cookie, goal({ goal_text: "  GREETS a   classmate by name " }));
+
+      expect(res.status).toBe(409);
+    });
+
+    it("lets a goal with other words, or on days that do not overlap, or after the first was achieved, be added", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      const first = (await addGoal("ana", cookie)).body.data!;
+
+      expect((await addGoal("ana", cookie, goal({ goal_text: "Asks for a break" }))).status).toBe(201);
+      expect((await addGoal("ana", cookie, goal({ effective_from: "2027-07-01", effective_to: "2027-12-31" }))).status).toBe(201);
+      await prismaClient.iepGoal.update({ where: { id: first.goals[0]!.id }, data: { status: "ACHIEVED" } });
+      expect((await addGoal("ana", cookie, goal({ effective_from: "2026-09-01", effective_to: "2026-09-30" }))).status).toBe(201);
+    });
+
+    it("lets only one of two identical goals sent at the same time in", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+
+      const results = await Promise.all([1, 2].map(() => addGoal("ana", cookie)));
+
+      expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+      expect(await prismaClient.iepGoal.count({ where: { plan: { student_id: ids.ana } } })).toBe(1);
+    });
+
+    it("refuses a new version that turns a goal into one that is already there, but not one that only keeps its own words", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      const created = (await addGoal("ana", cookie)).body.data!;
+      const second = (await addGoal("ana", cookie, goal({ goal_text: "Asks for a break" }))).body.data!.goals[1]!;
+
+      expect((await reviseGoal(second.id, cookie, { ...goal({ goal_text: "greets a classmate by name" }), expected_lifecycle_version: 1 })).status).toBe(409);
+      expect((await reviseGoal(created.goals[0]!.id, cookie, { ...goal({ strategy_support: "Picture cards and a song" }), expected_lifecycle_version: 1 })).status).toBe(200);
+    });
+  });
+
+  describe("deleting a plan", () => {
+    const remove = (student: string, cookie: string, version: number) => call<IepDesignResponse>("DELETE", `/api/iep/students/${ids[student]}/plan?expected_version=${version}`, cookie);
+    const planned = async (ready = false) => {
+      const created = (await addGoal("ana", await signIn(teacherOne, WRITER))).body.data!;
+      if (!ready) return created.version;
+      return (await readiness("ana", await signIn(coordinator, MANAGER), { expected_version: created.version, readiness: "READY" })).body.data!.version;
+    };
+    const write = async () => {
+      const author = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: teacherOne.sub } });
+      await prismaClient.iepWeeklyEvidence.create({ data: { student_id: ids.ana!, week_starting: new Date("2026-09-14T00:00:00Z"), author_id: author.id } });
+    };
+
+    it("lets the SE teacher delete a draft plan with all its goals, and the student starts again at no plan", async () => {
+      const version = await planned();
+
+      const res = await remove("ana", await signIn(teacherOne, WRITER), version);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ plan_status: IepPlanStatus.NOT_STARTED, version: 0, goals: [], can_delete_plan: false });
+      expect(await prismaClient.iepPlan.count({ where: { student_id: ids.ana } })).toBe(0);
+      expect(await prismaClient.iepGoal.count({ where: { plan: { student_id: ids.ana } } })).toBe(0);
+    });
+
+    it("keeps a note with the student, with the earlier log of the plan", async () => {
+      const version = await planned();
+      const coordinatorCookie = await signIn(coordinator, MANAGER);
+
+      await remove("ana", coordinatorCookie, version);
+
+      const notes = await prismaClient.iepChange.findMany({ where: { student_id: ids.ana }, orderBy: { created_at: "asc" } });
+      expect(notes.map((note) => note.action)).toContain("PLAN_CREATED");
+      const deleted = notes.find((note) => note.action === "PLAN_DELETED")!;
+      expect(deleted).toMatchObject({ plan_id: null, reason: "Deleted a plan with 1 goal" });
+    });
+
+    it("lets the coordinator delete a plan that is ready, but not the teacher", async () => {
+      const version = await planned(true);
+
+      expect(await remove("ana", await signIn(teacherOne, WRITER), version)).toEqual({ status: 403, body: { errors: IepErrorMessage.PLAN_DELETE_DENIED } });
+      expect((await remove("ana", await signIn(coordinator, MANAGER), version)).status).toBe(200);
+    });
+
+    it("says beforehand who may, and not for a plan that is ready for a teacher", async () => {
+      await planned();
+      expect((await design("ana", await signIn(teacherOne, WRITER))).body.data!.can_delete_plan).toBe(true);
+      expect((await design("ana", await signIn(coordinator, MANAGER))).body.data!.can_delete_plan).toBe(true);
+      expect((await design("ana", await signIn(teacherOne, READER))).body.data!.can_delete_plan).toBe(false);
+
+      await readiness("ana", await signIn(coordinator, MANAGER), { expected_version: 1, readiness: "READY" });
+      expect((await design("ana", await signIn(teacherOne, WRITER))).body.data!.can_delete_plan).toBe(false);
+      expect((await design("ana", await signIn(coordinator, MANAGER))).body.data!.can_delete_plan).toBe(true);
+    });
+
+    it("refuses someone who may not write for the student", async () => {
+      const version = await planned();
+
+      expect((await remove("ana", await signIn(teacherTwo, WRITER), version)).status).toBe(403);
+      expect((await remove("ana", await signIn(teacherOne, READER), version)).status).toBe(403);
+      expect((await remove("ana", await signIn(coordinatorSecondary, MANAGER, SECONDARY), version)).status).toBe(403);
+      expect(await prismaClient.iepPlan.count({ where: { student_id: ids.ana } })).toBe(1);
+    });
+
+    it("refuses once weekly evidence exists, for the coordinator too, and the design stops offering it", async () => {
+      const version = await planned();
+      await write();
+      try {
+        const coordinatorCookie = await signIn(coordinator, MANAGER);
+
+        expect(await remove("ana", coordinatorCookie, version)).toEqual({ status: 409, body: { errors: IepErrorMessage.PLAN_HAS_ACTIVITY } });
+        expect((await design("ana", coordinatorCookie)).body.data!.can_delete_plan).toBe(false);
+        expect(await prismaClient.iepPlan.count({ where: { student_id: ids.ana } })).toBe(1);
+      } finally {
+        await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: ids.ana! } });
+      }
+    });
+
+    it("refuses a plan read at an older version, a student with no plan, and a bad version", async () => {
+      const version = await planned();
+      const cookie = await signIn(teacherOne, WRITER);
+      await addGoal("ana", cookie, goal({ goal_text: "Asks for a break" }));
+
+      expect(await remove("ana", cookie, version)).toEqual({ status: 409, body: { errors: IepErrorMessage.VERSION_CONFLICT } });
+      expect((await remove("ana", cookie, 0)).status).toBe(400);
+      await prismaClient.iepPlan.deleteMany({ where: { student_id: ids.ana } });
+      expect(await remove("ana", cookie, 1)).toEqual({ status: 404, body: { errors: IepErrorMessage.NO_PLAN } });
     });
   });
 });

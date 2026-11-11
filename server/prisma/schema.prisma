@@ -296,6 +296,7 @@ model Student {
   class_periods            StudentClassPeriod[]
   observation_assignments  ObservationAssignment[]
   iep_plan                 IepPlan?
+  iep_changes              IepChange[]
   iep_evidence             IepWeeklyEvidence[]
   iep_reports              IepReport[]
   guardians                Guardian[]
@@ -440,6 +441,7 @@ enum IepAction {
   REPORT_INCOMPLETE_ACKNOWLEDGED
   EVIDENCE_DISCARDED
   REPORT_DELETED
+  PLAN_DELETED
 }
 
 enum IepEvidenceStatus {
@@ -544,8 +546,11 @@ model IepGoalOwner {
 
 model IepChange {
   id            String             @id @default(uuid()) @db.Uuid
-  plan_id       String             @db.Uuid
-  plan          IepPlan            @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  // Null once the plan was deleted; student_id then keeps the note with the student.
+  plan_id       String?            @db.Uuid
+  plan          IepPlan?           @relation(fields: [plan_id], references: [id], onDelete: SetNull)
+  student_id    String?            @db.Uuid
+  student       Student?           @relation(fields: [student_id], references: [id], onDelete: SetNull)
   goal_id       String?            @db.Uuid
   goal          IepGoal?           @relation(fields: [goal_id], references: [id], onDelete: Cascade)
   action        IepAction
@@ -557,6 +562,7 @@ model IepChange {
   created_at    DateTime           @default(now())
 
   @@index([plan_id, created_at])
+  @@index([student_id, created_at])
   @@map("iep_changes")
 }
 

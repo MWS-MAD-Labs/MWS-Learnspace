@@ -108,7 +108,6 @@ async function readyPlan() {
     success_criteria: "Four days of five",
     effective_from: "2026-08-01",
     effective_to: "2027-12-31",
-    owner_person_ids: [teacher.sub],
   });
   const ready = await call<IepDesignResponse>("PUT", `/api/iep/students/${ids.ana}/readiness`, manager, { expected_version: added.body.data!.version, readiness: "READY" });
   expect(ready.status).toBe(200);
@@ -172,6 +171,7 @@ describe("IEP reports", () => {
     await prismaClient.attendanceRecord.deleteMany({ where: { student_id: { in: studentIds } } });
     await prismaClient.schoolHoliday.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
     await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: studentIds } } });
+    await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
   };
 
   beforeEach(async () => {

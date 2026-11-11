@@ -46,6 +46,12 @@ export class IepController {
     return c.json({ data: await IepService.deleteGoal(params.id, query, c.get("principal")) });
   }
 
+  static async deletePlan(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const query = Validation.validate(IepValidation.DELETE_PLAN_QUERY, c.req.query());
+    return c.json({ data: await IepService.deletePlan(params.id, query, c.get("principal")) });
+  }
+
   static async reopenGoal(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.REOPEN, await body(c));

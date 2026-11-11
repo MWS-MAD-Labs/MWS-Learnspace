@@ -51,6 +51,9 @@ iepRouter.post(
   ...canWrite,
   (c) => IepController.addGoal(c),
 );
+iepRouter.delete("/students/:id/plan", writeLimiterMiddleware, ...canWrite, (c) =>
+  IepController.deletePlan(c),
+);
 iepRouter.put(
   "/students/:id/readiness",
   writeLimiterMiddleware,

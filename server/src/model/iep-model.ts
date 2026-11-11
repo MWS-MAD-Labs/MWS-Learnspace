@@ -47,6 +47,8 @@ export type IepDesignResponse = {
   supports: Person[];
   can_write: boolean;
   can_manage: boolean;
+  // The plan can be deleted by the caller: allowed for them, in its state, and nothing written against it yet.
+  can_delete_plan: boolean;
 };
 
 export type IepStudentItem = {

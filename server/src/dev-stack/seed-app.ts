@@ -228,22 +228,20 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     seeded.observations += 4;
 
     // ---- IEP starts empty so the flow can be walked from "No Plan". UAT_IEP=sample fills one student with goals, a ready plan,
-    // five weeks of evidence and reports at different review stages, and a second one with a goal nobody is responsible for.
+    // five weeks of evidence and reports at different review stages, and a second one with a draft plan.
     if (process.env.UAT_IEP === "sample") {
       const teacher = who("guru-se");
-      const goal = (text: string, owners: string[]) => ({
+      const goal = (text: string) => ({
         goal_text: text,
         strategy_support: "Visual cues and a short routine every day",
         success_criteria: "Does it without a reminder on four days out of five",
         effective_from: addDays(today, -45),
         effective_to: addDays(today, 90),
-        owner_person_ids: owners,
       });
-      const owner = [actorById("guru-se")!.personId];
-      await IepService.addGoal(first.id, goal("Greets a classmate by name", owner), teacher);
-      await IepService.addGoal(first.id, goal("Asks for a break with a card", owner), teacher);
+      await IepService.addGoal(first.id, goal("Greets a classmate by name"), teacher);
+      await IepService.addGoal(first.id, goal("Asks for a break with a card"), teacher);
       await IepService.setReadiness(first.id, { expected_version: 2, readiness: "READY" }, coordinator);
-      await IepService.addGoal(second.id, goal("Stays seated during a short activity", []), teacher);
+      await IepService.addGoal(second.id, goal("Stays seated during a short activity"), teacher);
       const iep = await seedIep({ today, studentId: first.id, teacher, coordinator });
       seeded.evidenceWeeks += iep.evidenceWeeks;
       seeded.reports += iep.reports;
