@@ -52,4 +52,8 @@
   .danger {
     --badge-dot: var(--color-danger);
   }
+
+  .accent {
+    --badge-dot: var(--color-secondary);
+  }
 </style>

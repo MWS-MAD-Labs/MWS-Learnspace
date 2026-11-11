@@ -47,7 +47,7 @@
       <article class="goal">
         <header class="goal-head">
           <h3>{goal.goal_text}</h3>
-          <Badge label={goal.status === GuardianGoalStatus.ACHIEVED ? GuardianText.GOAL_ACHIEVED : GuardianText.GOAL_ACTIVE} tone={goal.status === GuardianGoalStatus.ACHIEVED ? BadgeTone.SUCCESS : BadgeTone.INFO} />
+          <Badge label={goal.status === GuardianGoalStatus.ACHIEVED ? GuardianText.GOAL_ACHIEVED : GuardianText.GOAL_ACTIVE} tone={goal.status === GuardianGoalStatus.ACHIEVED ? BadgeTone.ACCENT : BadgeTone.INFO} />
         </header>
         <p class="muted">{GuardianText.BASED_ON} {goal.weeks_of_evidence} {goal.weeks_of_evidence === 1 ? GuardianText.WEEK_NOTES_ONE : GuardianText.WEEK_NOTES_MANY}</p>
         <div class="story">
@@ -96,6 +96,14 @@
     padding: var(--space-5, var(--space-4));
     border-radius: var(--radius-lg);
     background: var(--color-primary-soft);
+
+    &::before {
+      width: 2.5rem;
+      height: 3px;
+      border-radius: var(--radius-sm);
+      background: var(--color-secondary);
+      content: "";
+    }
   }
 
   h1 {

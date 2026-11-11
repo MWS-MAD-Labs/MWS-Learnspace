@@ -9,7 +9,7 @@
   const segments = $derived(scoreSegments(value, max));
 </script>
 
-<span class="meter" class:compact role="img" aria-label={label}>
+<span class="meter" class:compact class:full={value >= max} role="img" aria-label={label}>
   <span class="segments" aria-hidden="true">
     {#each segments as filled, index (index)}
       <span class="segment" class:filled></span>
@@ -39,6 +39,10 @@
 
   .segment.filled {
     background: var(--color-primary);
+  }
+
+  .full .segment.filled {
+    background: var(--color-secondary);
   }
 
   .text {

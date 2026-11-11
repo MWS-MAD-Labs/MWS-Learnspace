@@ -69,6 +69,8 @@ export enum BadgeTone {
   SUCCESS = "success",
   WARNING = "warning",
   DANGER = "danger",
+  // The gold of the brand, for something reached or new. Never for a warning.
+  ACCENT = "accent",
 }
 
 export type TableColumn = {

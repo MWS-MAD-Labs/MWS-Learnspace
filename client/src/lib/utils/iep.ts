@@ -62,10 +62,10 @@ export const PLAN_STATUS_TONE: Record<IepPlanStatus, BadgeTone> = {
 
 export const GOAL_STATUS_TONE: Record<IepGoalStatus, BadgeTone> = {
   [IepGoalStatus.ACTIVE]: BadgeTone.INFO,
-  [IepGoalStatus.ACHIEVED]: BadgeTone.SUCCESS,
+  [IepGoalStatus.ACHIEVED]: BadgeTone.ACCENT,
 };
 
-// A goal whose period is over without being achieved is red. The edge of its card follows its state.
+// A goal whose period is over without being achieved is red, one that was achieved is gold. The edge of its card follows its state.
 export const ENDED_TONE = BadgeTone.DANGER;
 export const goalCardTone = (status: IepGoalStatus, ended: boolean) => (ended ? ENDED_TONE : GOAL_STATUS_TONE[status]);
 

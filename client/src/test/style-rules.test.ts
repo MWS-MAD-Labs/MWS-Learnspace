@@ -6,6 +6,17 @@ const sources = import.meta.glob("/src/**/*.svelte", { query: "?raw", import: "d
 // Round shapes that are meant to be round: avatars, spinners, and the dot of a toast.
 const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/components/ui/Switch.svelte", "/src/lib/components/ui/Spinner.svelte", "/src/lib/components/ui/Toaster.svelte", "/src/lib/components/ui/RoleBadge.svelte"];
 
+// Where the gold of the brand may be seen: a mark of something reached, new, or the identity itself.
+const GOLD_ALLOWED = [
+  "/src/lib/components/ui/Badge.svelte",
+  "/src/lib/components/ui/Tabs.svelte",
+  "/src/lib/components/ui/PageHeader.svelte",
+  "/src/lib/components/ui/ScoreMeter.svelte",
+  "/src/lib/components/guardian/GuardianReportList.svelte",
+  "/src/lib/components/guardian/GuardianReportView.svelte",
+  "/src/lib/components/iep/IepGoalCard.svelte",
+];
+
 type Rule = { name: string; pattern: RegExp; allowedIn?: string[] };
 
 const RULES: Rule[] = [
@@ -13,7 +24,7 @@ const RULES: Rule[] = [
   { name: "upper case text", pattern: /text-transform:\s*uppercase/ },
   { name: "letter spacing", pattern: /letter-spacing:/ },
   { name: "a heavy font weight (800 or 900)", pattern: /font-weight:\s*(800|900)/ },
-  { name: "the gold brand color (it is not for hover or focus)", pattern: /var\(--color-secondary/ },
+  { name: "the gold brand color (it is not for hover or focus)", pattern: /var\(--color-secondary/, allowedIn: GOLD_ALLOWED },
   { name: "a fully round shape", pattern: /var\(--radius-full\)|border-radius:\s*999px/, allowedIn: ROUND_ALLOWED },
 ];
 
@@ -48,6 +59,11 @@ describe("component style rules", () => {
       ["border-radius: 999px;", "a fully round shape"],
     ])("catches %s", (css, rule) => {
       expect(style(css).join()).toContain(rule);
+    });
+
+    it("lets the gold stay where it marks something reached or new, and nowhere else", () => {
+      expect(style("background: var(--color-secondary);", "/src/lib/components/ui/Badge.svelte")).toEqual([]);
+      expect(style("background: var(--color-secondary);", "/src/lib/components/ui/Button.svelte").join()).toContain("the gold brand color");
     });
 
     it("lets round shapes stay round where they belong", () => {

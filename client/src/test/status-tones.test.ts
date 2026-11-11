@@ -21,7 +21,7 @@ describe("status tones", () => {
     expect(PLAN_STATUS_TONE[IepPlanStatus.DRAFT]).toBe(BadgeTone.INFO);
     expect(PLAN_STATUS_TONE[IepPlanStatus.NOT_STARTED]).toBe(BadgeTone.NEUTRAL);
     expect(GOAL_STATUS_TONE[IepGoalStatus.ACTIVE]).toBe(BadgeTone.INFO);
-    expect(GOAL_STATUS_TONE[IepGoalStatus.ACHIEVED]).toBe(BadgeTone.SUCCESS);
+    expect(GOAL_STATUS_TONE[IepGoalStatus.ACHIEVED]).toBe(BadgeTone.ACCENT);
   });
 
   it("colors an instrument draft yellow and a published one green", () => {
@@ -46,9 +46,15 @@ describe("status tones", () => {
 
   it("colors a goal card by its state, red when its period is over", () => {
     expect(goalCardTone(IepGoalStatus.ACTIVE, false)).toBe(BadgeTone.INFO);
-    expect(goalCardTone(IepGoalStatus.ACHIEVED, false)).toBe(BadgeTone.SUCCESS);
+    expect(goalCardTone(IepGoalStatus.ACHIEVED, false)).toBe(BadgeTone.ACCENT);
     expect(goalCardTone(IepGoalStatus.ACTIVE, true)).toBe(ENDED_TONE);
     expect(ENDED_TONE).toBe(BadgeTone.DANGER);
+  });
+
+  it("keeps the gold for a goal that was achieved", () => {
+    expect(Object.values(STATUS_TONE)).not.toContain(BadgeTone.ACCENT);
+    expect(Object.values(PLAN_STATUS_TONE)).not.toContain(BadgeTone.ACCENT);
+    expect(Object.entries(GOAL_STATUS_TONE).filter(([, tone]) => tone === BadgeTone.ACCENT)).toEqual([[IepGoalStatus.ACHIEVED, BadgeTone.ACCENT]]);
   });
 
   it("uses yellow for no observation or plan status", () => {

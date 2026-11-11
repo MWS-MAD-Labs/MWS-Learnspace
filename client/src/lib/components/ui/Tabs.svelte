@@ -51,7 +51,7 @@
         bottom: -1px;
         left: 0;
         height: 2px;
-        background: var(--color-primary);
+        background: var(--color-secondary);
         content: "";
       }
     }

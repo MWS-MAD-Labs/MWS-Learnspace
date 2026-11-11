@@ -35,7 +35,7 @@
               <span class="muted">{#if showChild}{item.student.full_name}, {/if}{shared(item)}</span>
             </span>
             <span class="tail">
-              <Badge label={section.fresh ? GuardianText.NEW : GuardianText.READ} tone={section.fresh ? BadgeTone.PRIMARY : BadgeTone.NEUTRAL} />
+              <Badge label={section.fresh ? GuardianText.NEW : GuardianText.READ} tone={section.fresh ? BadgeTone.ACCENT : BadgeTone.NEUTRAL} />
               <ChevronRight size={20} aria-hidden="true" />
             </span>
           </a>
@@ -87,7 +87,7 @@
   }
 
   .row.fresh {
-    border-left: 4px solid var(--color-primary);
+    border-left: 4px solid var(--color-secondary);
     color: var(--color-text);
   }
 

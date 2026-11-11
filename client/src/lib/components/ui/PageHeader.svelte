@@ -23,6 +23,7 @@
         <div class="action">{@render action()}</div>
       {/if}
     </div>
+    <span class="rule" aria-hidden="true"></span>
     {#if subtitle}
       <p class="subtitle">{subtitle}</p>
     {/if}
@@ -58,6 +59,14 @@
 
   h1 {
     font-size: var(--text-2xl);
+  }
+
+  .rule {
+    width: 2.5rem;
+    height: 3px;
+    margin-top: var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-secondary);
   }
 
   .subtitle {

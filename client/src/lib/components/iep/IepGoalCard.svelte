@@ -87,8 +87,8 @@
     --goal-accent: var(--color-info);
   }
 
-  .success {
-    --goal-accent: var(--color-success);
+  .accent {
+    --goal-accent: var(--color-secondary);
   }
 
   .danger {
