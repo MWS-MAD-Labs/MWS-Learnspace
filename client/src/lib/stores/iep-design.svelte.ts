@@ -1,9 +1,9 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepGoal, deleteIepGoal, deleteIepPlan, fetchIepDesign, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepGoal, addIepNote, deleteIepGoal, deleteIepPlan, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
-import { IepFormText, IepGoalListText, IepPlanText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepFormText, IepGoalListText, IepNoteText, IepPlanText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
@@ -12,7 +12,7 @@ import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
-import type { IepDesign, IepGoal, IepProgress } from "#lib/validation/iep.ts";
+import type { IepDesign, IepGoal, IepNote, IepProgress } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
@@ -51,6 +51,10 @@ export class IepDesignState {
   #endChosen = false;
   saving = $state(false);
   refusal = $state<string | null>(null);
+  // The note being written: for a goal, or for the plan as a whole when goalId is null.
+  noting = $state<{ goalId: string | null } | null>(null);
+  noteText = $state("");
+  noteTouched = $state(false);
   reopening = $state<IepGoal | null>(null);
   reason = $state("");
   reasonTouched = $state(false);
@@ -67,6 +71,9 @@ export class IepDesignState {
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepFormText.REASON_REQUIRED : undefined);
   readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
   readonly maxReason = LIMITS.IEP_REASON_MAX;
+  readonly maxNote = LIMITS.IEP_NOTE_MAX;
+  readonly noteError = $derived(this.noteTouched && this.noteText.trim() === "" ? IepNoteText.REQUIRED : undefined);
+  readonly canSaveNote = $derived(this.noting !== null && this.noteText.trim() !== "" && !this.saving);
 
   constructor(
     readonly studentId: string,
@@ -255,6 +262,57 @@ export class IepDesignState {
     await this.#settle(result, () => this.closeForm(), goal ? IepText.GOAL_REVISED : IepText.GOAL_ADDED);
   }
 
+  // ---- Notes of the coordinator
+
+  openNote(goalId: string | null) {
+    this.noting = { goalId };
+    this.noteText = "";
+    this.noteTouched = false;
+    this.refusal = null;
+  }
+
+  closeNote() {
+    this.noting = null;
+  }
+
+  setNoteText(value: string) {
+    this.noteText = value.slice(0, LIMITS.IEP_NOTE_MAX);
+    this.noteTouched = true;
+    this.refusal = null;
+  }
+
+  async saveNote() {
+    const noting = this.noting;
+    this.noteTouched = true;
+    if (!noting || !this.canSaveNote) return;
+    this.saving = true;
+    const result = await addIepNote(this.studentId, { goal_id: noting.goalId, text: this.noteText.trim() });
+    this.saving = false;
+    await this.#settle(result, () => this.closeNote(), IepNoteText.ADDED);
+  }
+
+  // The SE Teacher says a note was dealt with.
+  async resolveNote(note: IepNote) {
+    if (this.saving) return;
+    this.saving = true;
+    const result = await resolveIepNote(note.id);
+    this.saving = false;
+    if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
+    else await this.#settle(result, () => {}, IepNoteText.RESOLVED_DONE);
+  }
+
+  // The coordinator who wrote an open note takes it back, after asking.
+  async withdrawNote(note: IepNote) {
+    if (this.saving) return;
+    const sure = await confirm.ask({ title: IepNoteText.WITHDRAW_TITLE, message: IepNoteText.WITHDRAW_MESSAGE, confirmLabel: IepNoteText.WITHDRAW });
+    if (!sure) return;
+    this.saving = true;
+    const result = await withdrawIepNote(note.id);
+    this.saving = false;
+    if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
+    else await this.#settle(result, () => {}, IepNoteText.WITHDRAWN);
+  }
+
   // ---- Reopen
 
   openReopen(goal: IepGoal) {
@@ -299,6 +357,8 @@ export class IepDesignState {
   async setReadiness(readiness: IepReadiness) {
     const design = this.design;
     if (!design || this.saving) return;
+    // A plan with a note left open is not marked ready, so nothing is sent.
+    if (readiness === IepReadiness.READY && design.open_note_count > 0) return;
     // Taking the IEP back to a draft pauses what depends on it, so it is asked first.
     if (readiness === IepReadiness.DRAFT && !(await confirm.ask({ title: IepText.DRAFT_TITLE, message: IepText.DRAFT_MESSAGE, confirmLabel: IepText.DRAFT_TITLE }))) return;
     this.saving = true;

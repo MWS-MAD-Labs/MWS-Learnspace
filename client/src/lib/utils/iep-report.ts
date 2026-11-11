@@ -202,7 +202,8 @@ export const reviewStages = (permissions: readonly string[]): IepReviewStage[] =
 export const canReviewReports = (permissions: readonly string[]) => reviewStages(permissions).length > 0;
 
 // Writing a report is for the teacher of the student and the manager of the unit; the server checks which students.
-export const canWriteReports = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE) || permissions.includes(Permission.IEP_MANAGE);
+// Only the SE Teacher writes reports; the coordinator reviews them.
+export const canWriteReports = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE);
 
 export type OverviewColumn = { type: IepReportType; title: string; report: IepReportItem | null };
 

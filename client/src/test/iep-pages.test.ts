@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepPlanPath, iepReadinessPath, iepStudentPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepEvidenceText, IepGoalListText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanPath, iepReadinessPath, iepStudentPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -27,6 +27,7 @@ const { session } = await import("#lib/stores/session.svelte.ts");
 const READER = [Permission.USE, Permission.IEP_READ];
 const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
+const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
 const LIST = iepStudentsPath({ page: "1", size: "10" });
 const DESIGN = iepStudentPath(IEP_STUDENT_ID);
 
@@ -67,9 +68,11 @@ describe("/iep", () => {
     expect(within(table).getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}`);
   });
 
-  it("shows a reviewer how many reports of each student wait, and a filter to those students", async () => {
-    const WAITING = iepStudentsPath({ awaiting_review: "true", page: "1", size: "10" });
-    const fetch = mockApi({ [LIST]: [ok(iepList([iepStudent({ awaiting_review: 2 }), iepStudent({ student: { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" }, awaiting_review: 0 })]))], [WAITING]: [ok(iepList([iepStudent({ awaiting_review: 2 })]))] });
+  const COUNTS = { all: 12, ready_to_mark: 2, reports_to_review: 3 };
+  const BUDI = { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" };
+
+  it("shows a reviewer how many reports of each student wait", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent({ awaiting_review: 2 }), iepStudent({ student: BUDI, awaiting_review: 0 })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
     as(MANAGER);
     render(ListPage);
     await screen.findByRole("table");
@@ -77,20 +80,95 @@ describe("/iep", () => {
     expect(screen.getByRole("columnheader", { name: IepListText.AWAITING_REVIEW })).toBeInTheDocument();
     expect(cells(bodyRows()[0]!)[5]).toBe("2");
     expect(cells(bodyRows()[1]!)[5]).toBe("-");
-    await userEvent.click(screen.getByRole("radio", { name: IepListText.WAITING_FILTER }));
-
-    await vi.waitFor(() => expect(bodyRows()).toHaveLength(1));
-    expect(fetch.mock.calls.some(([url]) => String(url).includes("awaiting_review=true"))).toBe(true);
   });
 
-  it("shows no review column or filter to someone who reviews nothing", async () => {
+  it("gives the coordinator tabs with how many each list holds, and asks the server for the list that was chosen", async () => {
+    const REPORTS = iepStudentsPath({ queue: "REPORTS_TO_REVIEW", page: "1", size: "10" });
+    const fetch = mockApi({ [LIST]: [ok(iepList([iepStudent(), iepStudent({ student: BUDI })]))], [REPORTS]: [ok(iepList([iepStudent({ awaiting_review: 2 })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
+    as(MANAGER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s+/g, " ").trim())).toEqual([`${IepListText.ALL_STUDENTS} 12`, `${IepListText.READY_TO_MARK} 2`, `${IepListText.REPORTS_TO_REVIEW} 3`]);
+    expect(screen.getByRole("tab", { name: new RegExp(IepListText.ALL_STUDENTS) })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) }));
+
+    await vi.waitFor(() => expect(bodyRows()).toHaveLength(1));
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("queue=REPORTS_TO_REVIEW"))).toBe(true);
+    expect(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("gives the director two lists, without the one to mark ready", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent()]))], [iepQueueCountsPath()]: [ok({ ...COUNTS, ready_to_mark: 0 })] });
+    as(DIRECTOR);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s+/g, " ").trim())).toEqual([`${IepListText.ALL_STUDENTS} 12`, `${IepListText.REPORTS_TO_REVIEW} 3`]);
+    expect(screen.queryByRole("columnheader", { name: IepColumnLabel.ACTIONS })).toBeNull();
+  });
+
+  it("marks a draft that is ready to be marked in its status, with Mark Ready beside it for the coordinator", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan_version: 3 }), iepStudent({ student: BUDI })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
+    as(MANAGER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    expect(cells(bodyRows()[0]!)[4]).toBe(IepListText.READY_TO_MARK);
+    expect(cells(bodyRows()[1]!)[4]).toBe(IepPlanStatusLabel.DRAFT);
+    expect(screen.getAllByRole("button", { name: new RegExp(`^${IepText.MARK_READY}`) })).toHaveLength(1);
+  });
+
+  it("marks the plan ready from the list, after asking, with the version of the list, and reads the list and the counts again", async () => {
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const fetch = mockApi({
+      [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan_version: 3 })])), ok(iepList([iepStudent({ plan_status: IepPlanStatus.READY, plan_version: 4 })]))],
+      [iepQueueCountsPath()]: [ok(COUNTS), ok({ ...COUNTS, ready_to_mark: 1 })],
+      [iepReadinessPath(IEP_STUDENT_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 4 }))],
+    });
+    as(MANAGER);
+    render(ListPage);
+    await screen.findByRole("table");
+    const mark = () => screen.getByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` });
+
+    await userEvent.click(mark());
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    expect(calls(fetch, "PUT")).toHaveLength(0);
+    await userEvent.click(mark());
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT")).toEqual({ expected_version: 3, readiness: "READY" });
+    await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.READY_MARKED));
+    await vi.waitFor(() => expect(screen.getByRole("tab", { name: new RegExp(IepListText.READY_TO_MARK) }).textContent).toContain("1"));
+    expect(screen.queryByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` })).toBeNull();
+  });
+
+  it("shows the reason when the server refuses to mark the plan, and reads the list again", async () => {
+    vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    mockApi({
+      [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true })])), ok(iepList([iepStudent()]))],
+      [iepQueueCountsPath()]: [ok(COUNTS), ok({ ...COUNTS, ready_to_mark: 0 })],
+      [iepReadinessPath(IEP_STUDENT_ID)]: [{ status: 409, body: { errors: "The plan has notes that are not resolved yet. The SE Teacher resolves them first" } }],
+    });
+    as(MANAGER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    await userEvent.click(screen.getByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` }));
+
+    await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("The plan has notes that are not resolved yet. The SE Teacher resolves them first"));
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` })).toBeNull());
+  });
+
+  it("shows no review column, tabs or action to someone who reviews nothing", async () => {
     mockApi({ [LIST]: [ok(iepList([iepStudent()]))] });
     as(WRITER);
     render(ListPage);
     await screen.findByRole("table");
 
     expect(screen.queryByRole("columnheader", { name: IepListText.AWAITING_REVIEW })).toBeNull();
-    expect(screen.queryByRole("radio", { name: IepListText.WAITING_FILTER })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: IepColumnLabel.ACTIONS })).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 
   it("has no Report Reviews tab: the students are the page", async () => {
@@ -752,6 +830,114 @@ describe("/iep/students/[id]", () => {
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("Evidence or reports were already made. The plan cannot be deleted."));
       await vi.waitFor(() => expect(screen.queryByRole("button", { name: IepPlanText.DELETE })).toBeNull());
       expect(screen.getByText("Greets a classmate by name")).toBeInTheDocument();
+    });
+  });
+
+  describe("notes of the coordinator", () => {
+    const OTHER_GOAL_NOTE = { id: "9b1e0000-0000-4000-8000-000000000001", goal_id: GOAL_ID, text: "Say how many greetings a day", author: "teacher@millennia21.id", created_at: "2026-11-04T01:00:00.000Z", resolved_at: null };
+    const PLAN_NOTE = { id: "9b1e0000-0000-4000-8000-000000000002", goal_id: null, text: "Add a goal about turn taking", author: "someone.else@millennia21.id", created_at: "2026-11-04T02:00:00.000Z", resolved_at: null };
+    const withNotes = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ notes: [PLAN_NOTE, OTHER_GOAL_NOTE], open_note_count: 2, ...over });
+
+    it("lets the coordinator add a note to the plan or to a goal, and nobody else", async () => {
+      await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
+      expect(screen.getByRole("button", { name: IepNoteText.ADD_PLAN })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: IepNoteText.ADD })).toBeInTheDocument();
+      cleanup();
+      await open(iepDesign(), WRITER);
+      expect(screen.queryByRole("button", { name: IepNoteText.ADD_PLAN })).toBeNull();
+      expect(screen.queryByRole("button", { name: IepNoteText.ADD })).toBeNull();
+    });
+
+    it("sends the note with its goal, limits and counts it, and shows the plan that comes back", async () => {
+      await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
+      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotesPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: withNotes({ can_manage: true }) } }] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepNoteText.ADD }));
+      const dialog = screen.getByRole("dialog", { name: IepNoteText.TITLE_GOAL });
+      expect(within(dialog).getByRole("button", { name: IepNoteText.SAVE })).toBeDisabled();
+      expect(within(dialog).getByLabelText(IepNoteText.LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_NOTE_MAX));
+      expect(within(dialog).getByText(`0/${LIMITS.IEP_NOTE_MAX}`)).toBeInTheDocument();
+      await fireEvent.input(within(dialog).getByLabelText(IepNoteText.LABEL), { target: { value: " Say how many greetings a day " } });
+      await userEvent.click(within(dialog).getByRole("button", { name: IepNoteText.SAVE }));
+
+      await vi.waitFor(() => expect(calls(sentTo, "POST")).toHaveLength(1));
+      expect(sent(sentTo, "POST")).toEqual({ goal_id: GOAL_ID, text: "Say how many greetings a day" });
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepNoteText.ADDED));
+      expect(screen.getByText("Say how many greetings a day")).toBeInTheDocument();
+    });
+
+    it("sends a note on the whole plan without a goal", async () => {
+      await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
+      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotesPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: withNotes() } }] });
+
+      await userEvent.click(screen.getByRole("button", { name: IepNoteText.ADD_PLAN }));
+      const dialog = screen.getByRole("dialog", { name: IepNoteText.TITLE });
+      await fireEvent.input(within(dialog).getByLabelText(IepNoteText.LABEL), { target: { value: "Add a goal about turn taking" } });
+      await userEvent.click(within(dialog).getByRole("button", { name: IepNoteText.SAVE }));
+
+      await vi.waitFor(() => expect(sent(sentTo, "POST")).toEqual({ goal_id: null, text: "Add a goal about turn taking" }));
+    });
+
+    it("shows the notes of the plan above the goals and the notes of a goal on its card, to everyone", async () => {
+      await open(withNotes(), READER);
+
+      const plan = screen.getByRole("region", { name: IepNoteText.PLAN_NOTES });
+      expect(within(plan).getByText("Add a goal about turn taking")).toBeInTheDocument();
+      const card = screen.getByRole("article");
+      expect(within(card).getByText("Say how many greetings a day")).toBeInTheDocument();
+      expect(within(card).getByText(IepNoteText.OPEN)).toBeInTheDocument();
+    });
+
+    it("lets the SE Teacher resolve a note, and only an open one", async () => {
+      const resolved = { ...OTHER_GOAL_NOTE, resolved_at: "2026-11-05T01:00:00.000Z" };
+      await open(withNotes({ notes: [PLAN_NOTE, resolved], open_note_count: 1, can_write: true }), WRITER);
+      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNoteResolvePath(PLAN_NOTE.id)]: [ok(withNotes({ notes: [{ ...PLAN_NOTE, resolved_at: "2026-11-05T02:00:00.000Z" }, resolved], open_note_count: 0 }))] });
+
+      expect(screen.getAllByRole("button", { name: IepNoteText.RESOLVE })).toHaveLength(1);
+      await userEvent.click(screen.getByRole("button", { name: IepNoteText.RESOLVE }));
+
+      await vi.waitFor(() => expect(calls(sentTo, "PUT")).toHaveLength(1));
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepNoteText.RESOLVED_DONE));
+      expect(screen.queryByRole("button", { name: IepNoteText.RESOLVE })).toBeNull();
+    });
+
+    it("lets only the coordinator who wrote an open note withdraw it, after asking", async () => {
+      const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      await open(withNotes({ can_manage: true, can_write: false }), MANAGER);
+      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotePath(OTHER_GOAL_NOTE.id)]: [ok(withNotes({ notes: [PLAN_NOTE], open_note_count: 1, can_manage: true }))] });
+
+      expect(screen.getAllByRole("button", { name: IepNoteText.WITHDRAW })).toHaveLength(1);
+      await userEvent.click(screen.getByRole("button", { name: IepNoteText.WITHDRAW }));
+      await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+      expect(calls(sentTo, "DELETE")).toHaveLength(0);
+      await userEvent.click(screen.getByRole("button", { name: IepNoteText.WITHDRAW }));
+
+      await vi.waitFor(() => expect(calls(sentTo, "DELETE")).toHaveLength(1));
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepNoteText.WITHDRAWN));
+    });
+
+    it("keeps Mark Ready off while a note is open, and tells each person what is left to do", async () => {
+      await open(withNotes({ can_manage: true, can_write: false }), MANAGER);
+      expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent(IepStepText.WAIT_FOR_NOTES);
+      cleanup();
+      await open(withNotes({ can_write: true }), WRITER);
+      expect(screen.getByRole("status")).toHaveTextContent(IepStepText.RESOLVE_NOTES);
+      cleanup();
+      await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
+      expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeEnabled();
+    });
+  });
+
+  describe("the coordinator guides and reads", () => {
+    it("shows the coordinator the plan without any control to write it", async () => {
+      await open(iepDesign({ can_manage: true, can_write: false, goals: [iepGoal({ can_delete: false })] }), MANAGER);
+
+      expect(screen.queryByRole("button", { name: IepText.ADD_GOAL })).toBeNull();
+      expect(screen.queryByRole("button", { name: IepText.NEW_VERSION })).toBeNull();
+      expect(screen.queryByRole("button", { name: IepGoalListText.DELETE })).toBeNull();
+      expect(screen.queryByRole("button", { name: IepPlanText.DELETE })).toBeNull();
+      expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeInTheDocument();
     });
   });
 

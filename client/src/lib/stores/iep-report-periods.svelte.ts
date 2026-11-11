@@ -1,5 +1,5 @@
 import { fetchAcademicYears } from "#lib/api/academic-api.ts";
-import { deleteReport, fetchReportCoverage, fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
+import { allowIncomplete, deleteReport, fetchReportCoverage, fetchStudentReports, generateReport, revokeIncomplete } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepGoalListText, IepIncompleteText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
@@ -22,12 +22,12 @@ export class IepPeriodsState {
   // The start of the period being built, so its button shows it works.
   saving = $state<string | null>(null);
   year = $state<AcademicYear | null>(null);
-  // The period a coordinator is going on with before every week was written, and why.
-  anyway = $state<PeriodRow | null>(null);
+  // The period a coordinator allows going on with before every week was written, and why.
+  allowing = $state<PeriodRow | null>(null);
   reason = $state("");
   reasonTouched = $state(false);
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepIncompleteText.REASON_REQUIRED : undefined);
-  readonly canGoOn = $derived(this.anyway !== null && this.reason.trim() !== "" && this.saving === null);
+  readonly canAllow = $derived(this.allowing !== null && this.reason.trim() !== "" && this.saving === null);
   readonly maxReason = LIMITS.IEP_REASON_MAX;
   #request = 0;
 
@@ -74,14 +74,14 @@ export class IepPeriodsState {
     return this.load();
   }
 
-  openAnyway(row: PeriodRow) {
-    this.anyway = row;
+  openAllow(row: PeriodRow) {
+    this.allowing = row;
     this.reason = "";
     this.reasonTouched = false;
   }
 
-  closeAnyway() {
-    this.anyway = null;
+  closeAllow() {
+    this.allowing = null;
   }
 
   setReason(value: string) {
@@ -89,21 +89,44 @@ export class IepPeriodsState {
     this.reasonTouched = true;
   }
 
-  // Goes on with the weeks that were written, with the reason said. Returns the report like generate does.
-  async generateAnyway(): Promise<IepReport | null> {
-    const row = this.anyway;
+  // The coordinator lets the SE Teacher build the report from the weeks that were written, with the reason said.
+  async allow() {
+    const row = this.allowing;
     this.reasonTouched = true;
-    if (!row || !this.canGoOn) return null;
-    const report = await this.generate(row, this.reason.trim());
-    if (report) this.anyway = null;
-    return report;
+    if (!row || !this.canAllow) return;
+    this.saving = row.start;
+    const result = await allowIncomplete(this.studentId, { report_type: this.type!, period_start: row.start, reason: this.reason.trim() });
+    this.saving = null;
+    if (result.status === LoadStatus.OK) {
+      this.allowing = null;
+      toast.success(IepIncompleteText.ALLOWED);
+    } else this.#refused(result);
+    await this.load();
+  }
+
+  // Takes the permission back, after asking.
+  async takeBack(row: PeriodRow) {
+    if (this.saving !== null) return;
+    const sure = await confirm.ask({ title: IepIncompleteText.TAKE_BACK_TITLE, message: IepIncompleteText.TAKE_BACK_MESSAGE, confirmLabel: IepIncompleteText.TAKE_BACK });
+    if (!sure) return;
+    this.saving = row.start;
+    const result = await revokeIncomplete(this.studentId, { report_type: this.type!, period_start: row.start });
+    this.saving = null;
+    if (result.status === LoadStatus.OK) toast.success(IepIncompleteText.TAKEN_BACK);
+    else this.#refused(result);
+    await this.load();
+  }
+
+  #refused(result: { status: LoadStatus; message?: string }) {
+    if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message ?? ToastMessage.FAILED);
+    else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
   }
 
   // Returns the report when it was built, so the page can open it.
-  async generate(row: PeriodRow, incompleteReason?: string): Promise<IepReport | null> {
+  async generate(row: PeriodRow): Promise<IepReport | null> {
     if (this.saving !== null) return null;
     this.saving = row.start;
-    const result = await generateReport(this.studentId, { report_type: this.type!, period_start: row.start, expected_version: row.report?.version ?? 0, ...(incompleteReason ? { incomplete_reason: incompleteReason } : {}) });
+    const result = await generateReport(this.studentId, { report_type: this.type!, period_start: row.start, expected_version: row.report?.version ?? 0 });
     this.saving = null;
     switch (result.status) {
       case LoadStatus.OK:

@@ -3,7 +3,7 @@
   import { IepGoalListText, IepIncompleteText, IepPeriodText } from "#lib/constants/copy.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
   import type { IepPeriodsState } from "#lib/stores/iep-report-periods.svelte.ts";
-  import { canDeleteReport, canGenerateAnyway, canGenerateRow, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
+  import { canAllowIncomplete, canDeleteReport, canGenerateRow, canTakeBackAllowance, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
 
   type Props = { state: IepPeriodsState; mayWrite: boolean; mayManage: boolean; caption: string; ongenerate: (row: PeriodRow) => void; onopen: (row: PeriodRow) => void };
@@ -14,7 +14,8 @@
   const actionsOf = (row: PeriodRow) => [
     ...(row.report ? [{ label: IepPeriodText.OPEN, action: () => onopen(row) }] : []),
     ...(mayWrite ? [{ label: row.report ? IepPeriodText.GENERATE_AGAIN : IepPeriodText.GENERATE, disabled: !canGenerateRow(row, mayWrite) || state.saving !== null, action: () => ongenerate(row) }] : []),
-    ...(canGenerateAnyway(row, mayManage) ? [{ label: IepIncompleteText.GENERATE_ANYWAY, disabled: state.saving !== null, action: () => state.openAnyway(row) }] : []),
+    ...(canAllowIncomplete(row, mayManage) ? [{ label: IepIncompleteText.ALLOW, disabled: state.saving !== null, action: () => state.openAllow(row) }] : []),
+    ...(canTakeBackAllowance(row, mayManage) ? [{ label: IepIncompleteText.TAKE_BACK, disabled: state.saving !== null, action: () => state.takeBack(row) }] : []),
     ...(canDeleteReport(row.report, mayWrite) ? [{ label: IepGoalListText.DELETE_REPORT, disabled: state.saving !== null, action: () => state.remove(row) }] : []),
   ];
 
@@ -23,6 +24,7 @@
     { key: "weeks", label: IepPeriodText.WEEKS },
     { key: "needed", label: IepPeriodText.MISSING },
     { key: "notCounted", label: IepPeriodText.NOT_COUNTED },
+    { key: "permission", label: IepIncompleteText.PERMISSION },
     { key: "report", label: IepPeriodText.REPORT },
     { key: "action", label: IepPeriodText.ACTION },
   ];
@@ -64,6 +66,18 @@
             dialogLabel="{IepPeriodText.NOT_COUNTED_LIST}: {row.label}"
             groups={[{ items: skipped.map((week) => ({ label: notCountedLabel(week, true) })) }]}
           />
+        {/if}
+      {:else if column.key === "permission"}
+        {@const allowance = row.coverage?.incomplete_allowance}
+        {#if allowance}
+          <ListPopover
+            id="iep-allowance-{row.start}"
+            label={IepIncompleteText.PERMISSION_GIVEN}
+            dialogLabel="{IepIncompleteText.PERMISSION}: {row.label}"
+            groups={[{ items: [{ label: allowance.reason, hint: `${IepIncompleteText.PERMISSION_FROM} ${allowance.granted_by}` }] }]}
+          />
+        {:else}
+          {IepPeriodText.NONE}
         {/if}
       {:else if column.key === "report"}
         {#if row.report}

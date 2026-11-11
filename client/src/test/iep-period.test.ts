@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepCoverageStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-import { canGenerateAnyway, canGenerateRow, canGenerateWeek, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
+import { canAllowIncomplete, canGenerateRow, canGenerateWeek, canTakeBackAllowance, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
 import { coverage, coverageWeek, reportItem } from "./iep-report-fixtures.ts";
 
 const S = IepCoverageStatus;
@@ -89,24 +89,46 @@ describe("the weeks of a period that are not counted", () => {
 });
 
 describe("going on before every week was written", () => {
-  const late = row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-07", S.SUBMITTED), coverageWeek("2026-09-14", S.MISSING)] }) });
+  const ALLOWANCE = { reason: "The teacher was away", granted_by: "coordinator@school.test", granted_at: "2026-11-05T01:00:00.000Z" };
+  const weeks = [coverageWeek("2026-09-07", S.SUBMITTED), coverageWeek("2026-09-14", S.MISSING)];
+  const late = row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks }) });
+  const allowed = row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks, incomplete_allowance: ALLOWANCE }) });
 
-  it("is for a coordinator, once the period is over, with a week written and one owed", () => {
-    expect(canGenerateAnyway(late, true)).toBe(true);
-    expect(canGenerateAnyway(late, false)).toBe(false);
+  it("is the coordinator's to allow, once the period is over, with a week written and one owed", () => {
+    expect(canAllowIncomplete(late, true)).toBe(true);
+    expect(canAllowIncomplete(late, false)).toBe(false);
   });
 
-  it("is not offered while the period runs, when nothing is owed, or when no week was written", () => {
-    const weeks = late.coverage!.weeks;
-    expect(canGenerateAnyway(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: false, weeks }) }), true)).toBe(false);
-    expect(canGenerateAnyway(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-07", S.SUBMITTED)] }) }), true)).toBe(false);
-    expect(canGenerateAnyway(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-14", S.MISSING)] }) }), true)).toBe(false);
-    expect(canGenerateAnyway(row({ coverage: null }), true)).toBe(false);
+  it("is not offered while the period runs, when nothing is owed, when no week was written, or when it is already allowed", () => {
+    expect(canAllowIncomplete(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: false, weeks }) }), true)).toBe(false);
+    expect(canAllowIncomplete(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-07", S.SUBMITTED)] }) }), true)).toBe(false);
+    expect(canAllowIncomplete(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-14", S.MISSING)] }) }), true)).toBe(false);
+    expect(canAllowIncomplete(row({ coverage: null }), true)).toBe(false);
+    expect(canAllowIncomplete(allowed, true)).toBe(false);
   });
 
   it("is not offered over a report in review, or one that is up to date, but over one that is out of date", () => {
-    expect(canGenerateAnyway({ ...late, report: reportItem({ status: IepReportStatus.COORDINATOR_REVIEW, is_stale: true }) }, true)).toBe(false);
-    expect(canGenerateAnyway({ ...late, report: reportItem({ status: IepReportStatus.GENERATED }) }, true)).toBe(false);
-    expect(canGenerateAnyway({ ...late, report: reportItem({ status: IepReportStatus.GENERATED, is_stale: true }) }, true)).toBe(true);
+    expect(canAllowIncomplete({ ...late, report: reportItem({ status: IepReportStatus.COORDINATOR_REVIEW, is_stale: true }) }, true)).toBe(false);
+    expect(canAllowIncomplete({ ...late, report: reportItem({ status: IepReportStatus.GENERATED }) }, true)).toBe(false);
+    expect(canAllowIncomplete({ ...late, report: reportItem({ status: IepReportStatus.GENERATED, is_stale: true }) }, true)).toBe(true);
+  });
+
+  it("can be taken back by the coordinator while it stands", () => {
+    expect(canTakeBackAllowance(allowed, true)).toBe(true);
+    expect(canTakeBackAllowance(allowed, false)).toBe(false);
+    expect(canTakeBackAllowance(late, true)).toBe(false);
+  });
+
+  it("lets the SE Teacher build the report with the permission, and not without it", () => {
+    expect(canGenerateRow(allowed, true)).toBe(true);
+    expect(canGenerateRow(late, true)).toBe(false);
+    expect(canGenerateRow(allowed, false)).toBe(false);
+  });
+
+  it("counts a permission only once the period is over and a week was written", () => {
+    const early = row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: false, weeks, incomplete_allowance: ALLOWANCE }) });
+    const none = row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-14", S.MISSING)], incomplete_allowance: ALLOWANCE }) });
+    expect(canGenerateRow(early, true)).toBe(false);
+    expect(canGenerateRow(none, true)).toBe(false);
   });
 });

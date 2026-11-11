@@ -183,9 +183,9 @@ describe("who does what", () => {
     expect(canReviewReports([Permission.IEP_APPROVE])).toBe(true);
   });
 
-  it("writes reports with write or manage", () => {
+  it("writes reports with write only: the coordinator reviews them", () => {
     expect(canWriteReports([Permission.IEP_READ])).toBe(false);
     expect(canWriteReports([Permission.IEP_WRITE])).toBe(true);
-    expect(canWriteReports([Permission.IEP_MANAGE])).toBe(true);
+    expect(canWriteReports([Permission.IEP_MANAGE])).toBe(false);
   });
 });

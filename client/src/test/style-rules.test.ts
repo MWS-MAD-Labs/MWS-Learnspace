@@ -10,6 +10,7 @@ const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/compone
 const GOLD_ALLOWED = [
   "/src/lib/components/ui/Badge.svelte",
   "/src/lib/components/ui/Tabs.svelte",
+  "/src/lib/components/ui/TabList.svelte",
   "/src/lib/components/ui/PageHeader.svelte",
   "/src/lib/components/ui/ScoreMeter.svelte",
   "/src/lib/components/guardian/GuardianReportList.svelte",

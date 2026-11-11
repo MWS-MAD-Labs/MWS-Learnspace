@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ClassText, IepFormText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
-import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus } from "#lib/constants/iep.ts";
+import { ClassText, IepFormText, IepListText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
+import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, defaultGoalEnd, goalEnded, goalPeriodLabel, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, defaultGoalEnd, iepListStatus, iepQueueTabs, notesOf, goalEnded, goalPeriodLabel, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
 const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_points: ["Goal"], strategy_points: ["Strategy"], criteria_points: ["Criteria"], ...overrides });
@@ -218,5 +221,64 @@ describe("this week", () => {
     expect(currentWeekItem(weeks, "2026-11-02")).toBe(weeks[1]);
     expect(currentWeekItem(weeks, "2026-11-09")).toBeNull();
     expect(currentWeekItem([], "2026-11-05")).toBeNull();
+  });
+});
+
+describe("the lists of the coordinator and the director", () => {
+  const COUNTS = { all: 9, ready_to_mark: 2, reports_to_review: 1 };
+
+  it("gives the coordinator three lists with their counts, and the director two, in that order", () => {
+    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], COUNTS)).toEqual([
+      { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: 9 },
+      { value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: 2 },
+      { value: IepQueue.REPORTS_TO_REVIEW, label: IepListText.REPORTS_TO_REVIEW, count: 1 },
+    ]);
+    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_APPROVE], COUNTS).map((tab) => tab.value)).toEqual([IepQueue.ALL, IepQueue.REPORTS_TO_REVIEW]);
+  });
+
+  it("gives the SE Teacher and a reader no lists, and counts nothing before the counts are known", () => {
+    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_WRITE], COUNTS)).toEqual([]);
+    expect(iepQueueTabs([Permission.IEP_READ], COUNTS)).toEqual([]);
+    expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.count)).toEqual([0, 0, 0]);
+  });
+
+  it("says Ready to Mark in the status of a draft that can be marked, and the state of the plan for every other", () => {
+    expect(iepListStatus(iepStudent({ ready_to_mark: true }))).toEqual({ label: IepListText.READY_TO_MARK, tone: BadgeTone.PRIMARY });
+    expect(iepListStatus(iepStudent({ plan_status: IepPlanStatus.DRAFT }))).toMatchObject({ label: "Draft", tone: BadgeTone.INFO });
+    expect(iepListStatus(iepStudent({ plan_status: IepPlanStatus.READY }))).toMatchObject({ label: "Ready", tone: BadgeTone.SUCCESS });
+  });
+
+  it("gives the coordinator the action column and nobody else", () => {
+    expect(iepColumns(true, true).at(-1)!.key).toBe("actions");
+    expect(iepColumns(true, false).some((column) => column.key === "actions")).toBe(false);
+    expect(iepColumns(false).some((column) => column.key === "actions")).toBe(false);
+  });
+});
+
+describe("notes of the coordinator", () => {
+  const note = (over: Partial<IepNote> = {}): IepNote => ({ id: "9b1e0000-0000-4000-8000-000000000001", goal_id: null, text: "Say it better", author: "boss@school.test", created_at: "2026-11-04T01:00:00.000Z", resolved_at: null, ...over });
+
+  it("sorts the notes of the plan from those of a goal", () => {
+    const all = [note({ id: "a" }), note({ id: "b", goal_id: "g1" }), note({ id: "c", goal_id: "g2" })];
+    expect(notesOf(all, null).map((item) => item.id)).toEqual(["a"]);
+    expect(notesOf(all, "g1").map((item) => item.id)).toEqual(["b"]);
+  });
+
+  it("lets the SE Teacher resolve an open note, and the coordinator who wrote it take it back", () => {
+    expect(canResolveNote(note(), true)).toBe(true);
+    expect(canResolveNote(note(), false)).toBe(false);
+    expect(canResolveNote(note({ resolved_at: "2026-11-05T01:00:00.000Z" }), true)).toBe(false);
+    expect(canWithdrawNote(note(), true, "boss@school.test")).toBe(true);
+    expect(canWithdrawNote(note(), true, "another@school.test")).toBe(false);
+    expect(canWithdrawNote(note(), false, "boss@school.test")).toBe(false);
+    expect(canWithdrawNote(note({ resolved_at: "2026-11-05T01:00:00.000Z" }), true, "boss@school.test")).toBe(false);
+    expect(canWithdrawNote(note(), true, undefined)).toBe(false);
+  });
+
+  it("tells the next step with open notes: the SE Teacher resolves them, the coordinator waits", () => {
+    const open = iepDesign({ goals: [iepGoal()], open_note_count: 1 });
+    expect(iepNextStep({ ...open, can_write: true, can_manage: false })?.message).toBe(IepStepText.RESOLVE_NOTES);
+    expect(iepNextStep({ ...open, can_write: false, can_manage: true })?.message).toBe(IepStepText.WAIT_FOR_NOTES);
+    expect(iepNextStep({ ...open, open_note_count: 0, can_write: false, can_manage: true })?.message).toBe(IepStepText.MARK_READY);
   });
 });

@@ -48,6 +48,8 @@ export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
   can_write: true,
   can_manage: false,
   can_delete_plan: false,
+  notes: [],
+  open_note_count: 0,
   ...overrides,
 });
 
@@ -55,6 +57,9 @@ export const iepStudent = (overrides: Partial<IepStudent> = {}): IepStudent => (
   student: { id: IEP_STUDENT_ID, nis: "2400001", full_name: "Alya Putri" },
   class: { id: "7c1e0000-0000-4000-8000-000000000001", name: "Grade 1 Alpha" },
   plan_status: IepPlanStatus.DRAFT,
+  plan_version: 1,
+  ready_to_mark: false,
+  open_note_count: 0,
   active_goal_count: 1,
   outstanding_actions: [IepOutstanding.NOT_READY],
   owners: ["Sari Se"],

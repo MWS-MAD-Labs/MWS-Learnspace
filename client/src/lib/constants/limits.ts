@@ -51,6 +51,9 @@ export const LIMITS = {
   // A goal, its strategy and its criteria are written in points, as many as this and as long as this.
   IEP_POINTS_MAX: 8,
   IEP_POINT_MAX: 240,
+  // A note of the coordinator on a plan or one of its goals, and the most a plan is read with.
+  IEP_NOTE_MAX: 500,
+  IEP_NOTES_READ_MAX: 500,
   LEARNING_SUPPORT_SUMMARY_MAX: 500,
   CLASSROOM_ACCOMMODATIONS_MAX: 1000,
   IEP_REASON_MAX: 500,

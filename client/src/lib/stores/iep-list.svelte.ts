@@ -1,18 +1,27 @@
-import { fetchIepStudents } from "#lib/api/iep-api.ts";
+import { fetchIepQueueCounts, fetchIepStudents, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepQuery } from "#lib/constants/api.ts";
-import { ALL_PLAN_STATUSES, type IepPlanStatus } from "#lib/constants/iep.ts";
+import { IepListText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { ALL_PLAN_STATUSES, IepQueue, IepReadiness, type IepPlanStatus } from "#lib/constants/iep.ts";
 import { DEFAULT_PAGE_SIZE, type PageSize } from "#lib/constants/ui.ts";
 import { auditSlice } from "#lib/utils/audit.ts";
-import type { IepList } from "#lib/validation/iep.ts";
+import type { IepList, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
+import { confirm } from "./confirm.svelte.ts";
+import { toast } from "./toast.svelte.ts";
 
 // State of /iep: the students a person may reach, filtered by the state of the plan and paged by the server.
 export class IepListState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   data = $state<IepList | null>(null);
   filter = $state<IepPlanStatus | typeof ALL_PLAN_STATUSES>(ALL_PLAN_STATUSES);
-  // Only the students with a report waiting for the caller.
-  waiting = $state(false);
+  // The list of students that is shown: everyone, those to mark ready, or those with a report waiting for the caller.
+  queue = $state<IepQueue>(IepQueue.ALL);
+  // How many each list holds, for the tabs; null until asked for or when the person has no such lists.
+  counts = $state<IepQueueCounts | null>(null);
+  // A coordinator or a director has the tabs and so the counts.
+  showCounts = false;
+  // The student whose plan is being marked ready.
+  marking = $state<string | null>(null);
   page = $state(1);
   pageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
   #request = 0;
@@ -24,7 +33,7 @@ export class IepListState {
     this.status = LoadStatus.LOADING;
     const result = await fetchIepStudents({
       [IepQuery.PLAN_STATUS]: this.filter === ALL_PLAN_STATUSES ? "" : this.filter,
-      [IepQuery.AWAITING_REVIEW]: this.waiting ? "true" : "",
+      [IepQuery.QUEUE]: this.queue === IepQueue.ALL ? "" : this.queue,
       [IepQuery.PAGE]: String(this.page),
       [IepQuery.SIZE]: this.pageSize,
     });
@@ -43,10 +52,30 @@ export class IepListState {
     return this.load();
   }
 
-  setWaiting(waiting: boolean) {
-    this.waiting = waiting;
+  setQueue(queue: IepQueue) {
+    this.queue = queue;
     this.page = 1;
     return this.load();
+  }
+
+  async loadCounts() {
+    if (!this.showCounts) return;
+    const result = await fetchIepQueueCounts();
+    if (result.status === LoadStatus.OK) this.counts = result.data;
+  }
+
+  // Marks a plan ready from the list, after asking, with the version the list was read at.
+  async markReady(item: IepStudent) {
+    if (this.marking !== null) return;
+    const sure = await confirm.ask({ title: IepListText.MARK_READY_TITLE, message: `${item.student.full_name}. ${IepListText.MARK_READY_MESSAGE}`, confirmLabel: IepText.MARK_READY });
+    if (!sure) return;
+    this.marking = item.student.id;
+    const result = await setIepReadiness(item.student.id, { expected_version: item.plan_version, readiness: IepReadiness.READY });
+    this.marking = null;
+    if (result.status === LoadStatus.OK) toast.success(IepText.READY_MARKED);
+    else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
+    else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
+    await Promise.all([this.load(), this.loadCounts()]);
   }
 
   goTo(page: number) {

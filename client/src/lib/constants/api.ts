@@ -155,21 +155,29 @@ export type IepPath =
   | `${ApiPath.IEP_STUDENTS}/${string}`
   | `${ApiPath.IEP_STUDENTS}?${string}`
   | `/api/iep/goals/${string}`
+  | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`;
 
 export enum IepQuery {
   PLAN_STATUS = "plan_status",
-  AWAITING_REVIEW = "awaiting_review",
+  QUEUE = "queue",
   PAGE = "page",
   SIZE = "size",
 }
 
+export type IepCountsPath = "/api/iep/queue-counts";
+export const iepQueueCountsPath = (): IepCountsPath => "/api/iep/queue-counts";
 export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepPath =>
   `${ApiPath.IEP_STUDENTS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STUDENTS}/${encodeURIComponent(studentId)}`;
 export const iepGoalsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/goals`;
 export const iepReadinessPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/readiness`;
 export const iepGoalVersionsPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/versions`;
+export const iepNotesPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/notes`;
+export const iepNotePath = (noteId: string): IepPath => `/api/iep/notes/${encodeURIComponent(noteId)}`;
+export const iepNoteResolvePath = (noteId: string): IepPath => `${iepNotePath(noteId)}/resolve`;
+export const iepAllowancePath = (studentId: string, params: { report_type: string; period_start: string } | null = null): IepPath =>
+  `${iepStudentPath(studentId)}/incomplete-allowance${params ? `?${new URLSearchParams(params)}` : ""}`;
 export const iepGoalReopenPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/reopen`;
 
 export enum IepReportQuery {
@@ -204,6 +212,7 @@ export const iepEvidenceReopenPath = (studentId: string): IepPath => `${iepEvide
 export type ApiUrl =
   | ApiPath
   | IepPath
+  | IepCountsPath
   | ClassesPath
   | ClassStudentsPath
   | ClassAttendancePath

@@ -12,12 +12,13 @@ import {
   IepText,
   ClassText,
 } from "#lib/constants/copy.ts";
-import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { IepDesign, IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
+import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
 import { addDays, formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 
@@ -33,6 +34,7 @@ export enum IepColumn {
   AWAITING = "awaiting",
   OVERDUE = "overdue",
   UPDATED = "updated",
+  ACTIONS = "actions",
 }
 
 export const IEP_COLUMNS: readonly TableColumn[] = [
@@ -47,13 +49,34 @@ export const IEP_COLUMNS: readonly TableColumn[] = [
   { key: IepColumn.UPDATED, label: IepColumnLabel.UPDATED },
 ];
 
-// Reviewers also see how many reports of each student wait for them.
-export const iepColumns = (reviewer: boolean): readonly TableColumn[] =>
-  reviewer
+// Reviewers also see how many reports of each student wait for them, and the coordinator gets the action to mark a plan ready.
+export const iepColumns = (reviewer: boolean, coordinator = false): readonly TableColumn[] => {
+  const columns = reviewer
     ? IEP_COLUMNS.flatMap((column) =>
         column.key === IepColumn.STATUS ? [column, { key: IepColumn.AWAITING, label: IepListText.AWAITING_REVIEW }, { key: IepColumn.OVERDUE, label: IepIncompleteText.OVERDUE }] : [column],
       )
     : IEP_COLUMNS;
+  return coordinator ? [...columns, { key: IepColumn.ACTIONS, label: IepColumnLabel.ACTIONS }] : columns;
+};
+
+// A draft that can be marked ready says so in its status; every other plan keeps the name of its state.
+export const iepListStatus = (item: IepStudent): { label: string; tone: BadgeTone } =>
+  item.ready_to_mark ? { label: IepListText.READY_TO_MARK, tone: BadgeTone.PRIMARY } : { label: PLAN_STATUS_LABEL[item.plan_status], tone: PLAN_STATUS_TONE[item.plan_status] };
+
+export type IepQueueTab = { value: IepQueue; label: string; count: number };
+
+// The lists a person works from: the coordinator marks plans ready and reviews reports, the director only reviews. Someone who
+// has only one list has no tabs.
+export function iepQueueTabs(permissions: readonly string[], counts: IepQueueCounts | null): IepQueueTab[] {
+  const manager = permissions.includes(Permission.IEP_MANAGE);
+  const reviewer = manager || permissions.includes(Permission.IEP_APPROVE);
+  if (!reviewer) return [];
+  return [
+    { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: counts?.all ?? 0 },
+    ...(manager ? [{ value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: counts?.ready_to_mark ?? 0 }] : []),
+    { value: IepQueue.REPORTS_TO_REVIEW, label: IepListText.REPORTS_TO_REVIEW, count: counts?.reports_to_review ?? 0 },
+  ];
+}
 
 export const PLAN_STATUS_TONE: Record<IepPlanStatus, BadgeTone> = {
   [IepPlanStatus.READY]: BadgeTone.SUCCESS,
@@ -217,6 +240,7 @@ export function iepNextStep(design: IepDesign): IepNextStep | null {
   if (design.goals.length === 0) return { message: IepStepText.ADD_GOAL };
   if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE)) return { message: IepStepText.ALL_ACHIEVED };
   if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE && goal.current.owners.length > 0)) return { message: IepStepText.ASSIGN_OWNER };
+  if (design.open_note_count > 0) return { message: design.can_write ? IepStepText.RESOLVE_NOTES : IepStepText.WAIT_FOR_NOTES };
   return { message: design.can_manage ? IepStepText.MARK_READY : IepStepText.ASK_COORDINATOR };
 }
 
@@ -242,3 +266,12 @@ export function iepBackTarget(previous: { pathname: string; search: string } | n
   const inside = previous !== null && (previous.pathname === base || previous.pathname.startsWith(`${base}/`)) && previous.pathname !== current;
   return inside ? `${previous.pathname}${previous.search}` : Route.IEP;
 }
+
+// ---- Notes of the coordinator
+
+// The notes of one goal, or of the plan as a whole when no goal is given.
+export const notesOf = (notes: readonly IepNote[], goalId: string | null) => notes.filter((note) => note.goal_id === goalId);
+
+// The SE Teacher resolves an open note; the coordinator who wrote it can take it back while it is open.
+export const canResolveNote = (note: IepNote, canWrite: boolean) => canWrite && note.resolved_at === null;
+export const canWithdrawNote = (note: IepNote, canManage: boolean, email: string | undefined) => canManage && note.resolved_at === null && email !== undefined && note.author === email;

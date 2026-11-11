@@ -1,15 +1,16 @@
 <script lang="ts">
-  import { History, Pencil, RotateCcw, Trash2 } from "@lucide/svelte";
+  import { History, MessageSquarePlus, Pencil, RotateCcw, Trash2 } from "@lucide/svelte";
   import { Badge, IconButton, PointList } from "#lib/components/ui/index.ts";
-  import { IepGoalListText, IepText } from "#lib/constants/copy.ts";
+  import { IepGoalListText, IepNoteText, IepText } from "#lib/constants/copy.ts";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ENDED_TONE, GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalCardTone, goalEnded, goalPeriodLabel } from "#lib/utils/iep.ts";
-  import type { IepGoal } from "#lib/validation/iep.ts";
+  import type { IepGoal, IepNote } from "#lib/validation/iep.ts";
+  import IepNoteList from "./IepNoteList.svelte";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
 
-  let { goal, state, canWrite, canManage }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean } = $props();
+  let { goal, state, canWrite, canManage, notes = [] }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean; notes?: readonly IepNote[] } = $props();
 
   const current = $derived(goal.current);
   const active = $derived(goal.status === IepGoalStatus.ACTIVE);
@@ -31,6 +32,9 @@
       <div class="icons">
         {#if canWrite && active}
           <IconButton label={IepText.NEW_VERSION} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openRevise(goal)} />
+        {/if}
+        {#if canManage}
+          <IconButton label={IepNoteText.ADD} icon={MessageSquarePlus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openNote(goal.id)} />
         {/if}
         {#if canManage && !active}
           <IconButton label={IepText.REOPEN} icon={RotateCcw} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openReopen(goal)} />
@@ -72,6 +76,7 @@
       </dd>
     </div>
   </dl>
+  <IepNoteList {notes} {state} {canWrite} {canManage} />
 </article>
 
 <style lang="scss">

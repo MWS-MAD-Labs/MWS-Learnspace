@@ -933,6 +933,29 @@ export enum IepColumnLabel {
   OWNERS = "Responsible",
   OPEN_ITEMS = "Open Items",
   UPDATED = "Updated",
+  ACTIONS = "Action",
+}
+
+export enum IepNoteText {
+  ADD = "Add Note",
+  ADD_PLAN = "Add Note to the Plan",
+  TITLE = "Add a Note",
+  TITLE_GOAL = "Note on a Goal",
+  LABEL = "Note",
+  REQUIRED = "Write the note.",
+  SAVE = "Save Note",
+  PLAN_NOTES = "Notes on the Plan",
+  OPEN = "Open",
+  RESOLVED = "Resolved",
+  RESOLVE = "Resolve Note",
+  WITHDRAW = "Withdraw Note",
+  WITHDRAW_TITLE = "Withdraw Note?",
+  WITHDRAW_MESSAGE = "The note is taken away. The SE Teacher no longer sees it.",
+  ADDED = "Note added.",
+  RESOLVED_DONE = "Note resolved.",
+  WITHDRAWN = "Note withdrawn.",
+  BY = "by",
+  CAPTION = "Notes of the coordinator",
 }
 
 export enum IepPlanText {
@@ -1307,6 +1330,8 @@ export enum IepStepText {
   ASSIGN_OWNER = "Save a New Version of a goal so the SE Teacher is responsible for it.",
   MARK_READY = "Mark the plan ready to start weekly evidence.",
   ASK_COORDINATOR = "Ask the SE coordinator to mark the plan ready.",
+  RESOLVE_NOTES = "The coordinator left notes. Change the plan, then resolve each note.",
+  WAIT_FOR_NOTES = "Waiting for the SE Teacher to resolve the notes.",
   REPORTS_NEED_EVIDENCE = "Reports are built from submitted weekly evidence. Submit a week first.",
   NO_PERIOD_WITH_EVIDENCE = "No submitted evidence yet. Submit a week of weekly evidence first.",
   NO_PERIOD_OF_TYPE = "No period of this type has submitted evidence yet.",
@@ -1335,9 +1360,15 @@ export enum IepOverviewText {
 
 export enum IepListText {
   AWAITING_REVIEW = "Awaiting Review",
-  WAITING_FILTER = "Waiting for My Review",
   ALL_STUDENTS = "All Students",
-  FILTER_LEGEND = "Show Students",
+  READY_TO_MARK = "Ready to Mark",
+  REPORTS_TO_REVIEW = "Reports to Review",
+  TABS_LABEL = "Lists of students",
+  ACTIONS = "Action",
+  MARK_READY_TITLE = "Mark Ready?",
+  MARK_READY_MESSAGE = "Weekly evidence and reports can start for this student. You can put the plan back to draft later.",
+  EMPTY_READY = "No plan is waiting to be marked ready.",
+  EMPTY_REVIEW = "No report is waiting for your review.",
 }
 
 export enum IepProgressText {
@@ -1487,12 +1518,20 @@ export enum FamilyPortalText {
 }
 
 export enum IepIncompleteText {
-  GENERATE_ANYWAY = "Generate Anyway",
-  TITLE = "Generate Without All Weeks",
-  MESSAGE = "Some weeks have no submitted notes. The report will say how many weeks it is based on.",
+  ALLOW = "Allow Incomplete",
+  TAKE_BACK = "Take Back Permission",
+  TITLE = "Allow an Incomplete Report",
+  MESSAGE = "Some weeks have no submitted notes. The SE Teacher can then build the report from the weeks that were written, and it will say how many weeks it is based on.",
   REASON_LABEL = "Why Go On",
   REASON_REQUIRED = "Write why.",
-  CONFIRM = "Generate Report",
+  CONFIRM = "Allow",
+  ALLOWED = "Permission given.",
+  TAKEN_BACK = "Permission taken back.",
+  TAKE_BACK_TITLE = "Take Back Permission?",
+  TAKE_BACK_MESSAGE = "The SE Teacher can no longer build this report before every week is written. A report that was already built stays as it is.",
+  PERMISSION = "Permission",
+  PERMISSION_GIVEN = "Allowed",
+  PERMISSION_FROM = "Allowed by",
   OVERDUE = "Overdue",
   OVERDUE_WEEKS = "weeks late",
   OVERDUE_ONE = "week late",

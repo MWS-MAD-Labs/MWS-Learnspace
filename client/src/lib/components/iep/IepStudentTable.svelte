@@ -1,22 +1,32 @@
 <script lang="ts">
-  import { Badge, EmptyState, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
-  import { ClassText, IepText } from "#lib/constants/copy.ts";
+  import { Check } from "@lucide/svelte";
+  import { Badge, EmptyState, IconButton, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
+  import { ClassText, IepListText, IepText } from "#lib/constants/copy.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { IepQueue } from "#lib/constants/iep.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
   import type { IepListState } from "#lib/stores/iep-list.svelte.ts";
-  import { IepColumn, iepColumns, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
+  import { IepColumn, iepColumns, iepListStatus, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
 
-  let { list, reviewer = false }: { list: IepListState; reviewer?: boolean } = $props();
+  let { list, reviewer = false, coordinator = false }: { list: IepListState; reviewer?: boolean; coordinator?: boolean } = $props();
 </script>
 
 {#if list.slice && list.slice.total === 0}
-  <EmptyState title={IepText.EMPTY} />
+  <EmptyState title={list.queue === IepQueue.READY_TO_MARK ? IepListText.EMPTY_READY : list.queue === IepQueue.REPORTS_TO_REVIEW ? IepListText.EMPTY_REVIEW : IepText.EMPTY} />
 {:else if list.slice && list.data}
-  <Table columns={iepColumns(reviewer)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
+  <Table columns={iepColumns(reviewer, coordinator)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
     {#snippet cell(item, column)}
       {#if column.key === IepColumn.STUDENT}
         <a class="link" href={iepStudentRoute(item.student.id)}>{item.student.full_name}</a>
       {:else if column.key === IepColumn.STATUS}
-        <Badge label={PLAN_STATUS_LABEL[item.plan_status]} tone={PLAN_STATUS_TONE[item.plan_status]} />
+        {@const status = iepListStatus(item)}
+        <Badge label={status.label} tone={status.tone} />
+      {:else if column.key === IepColumn.ACTIONS}
+        {#if item.ready_to_mark}
+          <IconButton label="{IepText.MARK_READY}: {item.student.full_name}" icon={Check} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={list.marking !== null} onclick={() => list.markReady(item)} />
+        {:else}
+          {ClassText.EMPTY_VALUE}
+        {/if}
       {:else if column.key === IepColumn.NEEDS}
         {#if item.need_types.length === 1}
           {SPECIAL_NEED_LABEL[item.need_types[0]!]}

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import IepGenerateAnywayDialog from "#lib/components/iep/IepGenerateAnywayDialog.svelte";
+  import IepAllowIncompleteDialog from "#lib/components/iep/IepAllowIncompleteDialog.svelte";
   import IepPeriodTable from "#lib/components/iep/IepPeriodTable.svelte";
   import { ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -47,7 +47,7 @@
   <section class="page">
     {#if state.status === LoadStatus.OK}
       <IepPeriodTable {state} {mayWrite} {mayManage} caption={IepPeriodText.CAPTION_MONTHLY} ongenerate={generate} onopen={(row) => open(row)} />
-      <IepGenerateAnywayDialog {state} ongenerated={(id) => void goto(iepReportRoute(studentId, id))} />
+      <IepAllowIncompleteDialog {state} />
     {:else if state.status === LoadStatus.UNAVAILABLE || state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
       <ErrorState title={IepReportText.FAILED_TITLE} onretry={() => state.load()} />
     {:else}

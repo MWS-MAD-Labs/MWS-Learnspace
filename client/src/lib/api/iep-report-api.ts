@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { IepCoverageQuery, iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { IepCoverageQuery, iepAllowancePath, iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepStudentReportsWritePath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
 import { IepReviewStage, type IepReportType, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
@@ -15,6 +15,8 @@ async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema
   return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
 }
 
+const parseCoverage = (body: unknown): IepCoverage | null => coverageResponseSchema.safeParse(body).data?.data ?? null;
+
 const parseReport = (body: unknown): IepReport | null => reportResponseSchema.safeParse(body).data?.data ?? null;
 
 export const fetchStudentReports = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): Promise<ApiResult<IepReportList>> =>
@@ -22,7 +24,7 @@ export const fetchStudentReports = (studentId: string, params: Partial<Record<Ie
 
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
 
-export async function generateReport(studentId: string, body: { report_type: IepReportType; period_start: string; expected_version: number; incomplete_reason?: string }): Promise<ChangeResult<IepReport>> {
+export async function generateReport(studentId: string, body: { report_type: IepReportType; period_start: string; expected_version: number }): Promise<ChangeResult<IepReport>> {
   return change(await postJsonWithRefresh(iepStudentReportsWritePath(studentId), body), [HttpStatus.OK], parseReport);
 }
 
@@ -52,4 +54,13 @@ export const fetchReportCoverage = (studentId: string, type: IepReportType, peri
 
 export async function deleteReport(reportId: string): Promise<ChangeResult<true>> {
   return change(await deleteJsonWithRefresh(iepReportPath(reportId)), [HttpStatus.OK], () => true as const);
+}
+
+// The coordinator lets the SE Teacher build the report of a period before every week was written, and takes it back.
+export async function allowIncomplete(studentId: string, body: { report_type: IepReportType; period_start: string; reason: string }): Promise<ChangeResult<IepCoverage>> {
+  return change(await postJsonWithRefresh(iepAllowancePath(studentId), body), [HttpStatus.OK], parseCoverage);
+}
+
+export async function revokeIncomplete(studentId: string, params: { report_type: IepReportType; period_start: string }): Promise<ChangeResult<IepCoverage>> {
+  return change(await deleteJsonWithRefresh(iepAllowancePath(studentId, params)), [HttpStatus.OK], parseCoverage);
 }

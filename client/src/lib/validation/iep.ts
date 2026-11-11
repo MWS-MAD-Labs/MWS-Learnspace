@@ -31,6 +31,15 @@ export const iepGoalSchema = z.object({
   history: z.array(iepVersionSchema),
 });
 
+export const iepNoteSchema = z.object({
+  id: z.uuid(),
+  goal_id: z.uuid().nullable(),
+  text: z.string().min(1).max(LIMITS.IEP_NOTE_MAX),
+  author: z.string().max(LIMITS.EMAIL_MAX),
+  created_at: z.string(),
+  resolved_at: z.string().nullable(),
+});
+
 export const iepDesignSchema = z.object({
   student: z.object({
     id: z.uuid(),
@@ -48,12 +57,17 @@ export const iepDesignSchema = z.object({
   can_write: z.boolean(),
   can_manage: z.boolean(),
   can_delete_plan: z.boolean(),
+  notes: z.array(iepNoteSchema).max(LIMITS.IEP_NOTES_READ_MAX),
+  open_note_count: z.number().int().min(0),
 });
 
 export const iepStudentSchema = z.object({
   student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
   class: z.object({ id: z.uuid(), name: z.string().min(1).max(LIMITS.CLASS_NAME_MAX) }).nullable(),
   plan_status: z.enum(IepPlanStatus),
+  plan_version: z.number().int().min(0),
+  ready_to_mark: z.boolean(),
+  open_note_count: z.number().int().min(0),
   active_goal_count: z.number().int().min(0),
   outstanding_actions: z.array(z.enum(IepOutstanding)),
   owners: z.array(z.string().max(LIMITS.MEMBER_NAME_MAX)),
@@ -72,11 +86,16 @@ export const iepListSchema = z.object({
 export const iepDesignResponseSchema = z.object({ data: iepDesignSchema });
 export const iepListResponseSchema = z.object({ data: iepListSchema });
 
+export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), ready_to_mark: z.number().int().min(0), reports_to_review: z.number().int().min(0) });
+export const iepQueueCountsResponseSchema = z.object({ data: iepQueueCountsSchema });
+
 export type IepVersion = z.infer<typeof iepVersionSchema>;
 export type IepGoal = z.infer<typeof iepGoalSchema>;
 export type IepDesign = z.infer<typeof iepDesignSchema>;
 export type IepStudent = z.infer<typeof iepStudentSchema>;
 export type IepList = z.infer<typeof iepListSchema>;
+export type IepQueueCounts = z.infer<typeof iepQueueCountsSchema>;
+export type IepNote = z.infer<typeof iepNoteSchema>;
 
 export type IepGoalBody = {
   goal_points: string[];

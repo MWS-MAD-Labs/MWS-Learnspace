@@ -102,6 +102,7 @@ export const coverage = (report_type: IepReportType, period_start: string, over:
   period_start,
   period_end: period_start,
   period_ended: true,
+  incomplete_allowance: null,
   complete: false,
   weeks: [],
   ...over,

@@ -5,16 +5,18 @@
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
+  import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
+  import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
   import { Button, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
-  import { IepGoalListText, IepPlanText, IepText } from "#lib/constants/copy.ts";
+  import { IepGoalListText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
   import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
-  import { iepNextStep } from "#lib/utils/iep.ts";
+  import { iepNextStep, notesOf } from "#lib/utils/iep.ts";
 
   // The student comes from the layout; this tab is the plan, with its goals.
   const state = useIepStudent();
@@ -44,9 +46,12 @@
   {/if}
   <div class="actions">
     {#if design.can_manage && status === IepPlanStatus.DRAFT}
-      <Button label={IepText.MARK_READY} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.setReadiness(IepReadiness.READY)} />
+      <Button label={IepText.MARK_READY} variant={ButtonVariant.OUTLINE} loading={state.saving} disabled={design.open_note_count > 0} onclick={() => state.setReadiness(IepReadiness.READY)} />
     {:else if design.can_manage && status === IepPlanStatus.READY}
       <Button label={IepText.BACK_TO_DRAFT} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.setReadiness(IepReadiness.DRAFT)} />
+    {/if}
+    {#if design.can_manage && design.version > 0}
+      <Button label={IepNoteText.ADD_PLAN} variant={ButtonVariant.OUTLINE} onclick={() => state.openNote(null)} />
     {/if}
     {#if design.can_delete_plan}
       <Button label={IepPlanText.DELETE} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.deletePlan()} />
@@ -55,6 +60,12 @@
       <Button label={IepText.ADD_GOAL} onclick={() => state.openAdd()} />
     {/if}
   </div>
+  {#if notesOf(design.notes, null).length > 0}
+    <section class="plan-notes" aria-labelledby="plan-notes-title">
+      <h2 id="plan-notes-title">{IepNoteText.PLAN_NOTES}</h2>
+      <IepNoteList notes={notesOf(design.notes, null)} {state} canWrite={design.can_write} canManage={design.can_manage} />
+    </section>
+  {/if}
   <IepLearningContext student={design.student} hasSupportTeacher={design.supports.length > 0} />
   {#if design.goals.length === 0}
     <EmptyState title={IepText.NO_PLAN} message={design.can_write ? IepText.NO_PLAN_MESSAGE : undefined} />
@@ -62,7 +73,7 @@
     <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
     <div class="goals" aria-label={IepGoalListText.CAPTION}>
       {#each state.goalRows.rows as goal (goal.id)}
-        <IepGoalCard {goal} {state} canWrite={design.can_write} canManage={design.can_manage} />
+        <IepGoalCard {goal} {state} canWrite={design.can_write} canManage={design.can_manage} notes={notesOf(design.notes, goal.id)} />
       {/each}
     </div>
     {#if state.goalRows.total > 0}
@@ -70,6 +81,7 @@
     {/if}
   {/if}
   <IepGoalDialog {state} />
+  <IepNoteDialog {state} />
   <IepReopenDialog {state} />
   <IepHistoryDialog {state} />
 {/if}
@@ -80,6 +92,16 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-2);
+  }
+
+  .plan-notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  h2 {
+    font-size: var(--text-md);
   }
 
   .goals {

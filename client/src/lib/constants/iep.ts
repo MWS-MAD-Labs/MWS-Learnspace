@@ -84,10 +84,11 @@ export enum IepReportQueue {
 // Stands for "every plan" in the status select, which works with text values.
 export const ALL_PLAN_STATUSES = "ALL";
 
-// The two views of the student list for someone who reviews: everyone, or those with a report waiting.
-export enum IepListView {
-  ALL = "all",
-  WAITING = "waiting",
+// The lists of students a coordinator or a director works from, as the server names them.
+export enum IepQueue {
+  ALL = "ALL",
+  READY_TO_MARK = "READY_TO_MARK",
+  REPORTS_TO_REVIEW = "REPORTS_TO_REVIEW",
 }
 
 // The same for every type and every status of report.
