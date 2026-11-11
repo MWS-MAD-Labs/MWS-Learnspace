@@ -123,6 +123,8 @@ model User {
   iep_report_versions         IepReportVersion[]
   iep_report_reviews          IepReportReview[]
   iep_allowances_granted      IepIncompleteAllowance[]
+  iep_notes_written           IepPlanNote[]                 @relation("IepNoteAuthor")
+  iep_notes_resolved          IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications            IepReportPublication[]
   iep_evidence_entries        IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
   observation_changes         ObservationChange[]
@@ -446,6 +448,9 @@ enum IepAction {
   PLAN_DELETED
   INCOMPLETE_ALLOWED
   INCOMPLETE_REVOKED
+  NOTE_ADDED
+  NOTE_RESOLVED
+  NOTE_WITHDRAWN
 }
 
 enum IepEvidenceStatus {
@@ -491,6 +496,7 @@ model IepPlan {
   version    Int          @default(1)
   goals      IepGoal[]
   changes    IepChange[]
+  notes      IepPlanNote[]
   created_at DateTime     @default(now())
   updated_at DateTime     @updatedAt
 
@@ -507,6 +513,7 @@ model IepGoal {
   achieved_at       DateTime?
   versions          IepGoalVersion[]
   changes           IepChange[]
+  notes             IepPlanNote[]
   evidence_entries  IepEvidenceEntry[]
   created_at        DateTime           @default(now())
   updated_at        DateTime           @updatedAt
@@ -642,6 +649,26 @@ model IepEvidenceEntry {
 
   @@unique([evidence_id, goal_id])
   @@map("iep_evidence_entries")
+}
+
+// What the coordinator suggests about a plan, or about one goal of it. The SE teacher marks it resolved once it was dealt
+// with; a plan with a note still open is not marked ready.
+model IepPlanNote {
+  id             String    @id @default(uuid()) @db.Uuid
+  plan_id        String    @db.Uuid
+  plan           IepPlan   @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  goal_id        String?   @db.Uuid
+  goal           IepGoal?  @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  text           String    @db.VarChar(500)
+  author_id      String    @db.Uuid
+  author         User      @relation("IepNoteAuthor", fields: [author_id], references: [id], onDelete: Restrict)
+  resolved_at    DateTime?
+  resolved_by_id String?   @db.Uuid
+  resolved_by    User?     @relation("IepNoteResolver", fields: [resolved_by_id], references: [id], onDelete: Restrict)
+  created_at     DateTime  @default(now())
+
+  @@index([plan_id, resolved_at])
+  @@map("iep_plan_notes")
 }
 
 // The coordinator lets the SE teacher build the report of a period before every week was written, and says why. It lasts

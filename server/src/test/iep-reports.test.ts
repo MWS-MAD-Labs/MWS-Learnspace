@@ -1027,11 +1027,11 @@ describe("IEP reports", () => {
       await sendWeekly();
       const manager = await signIn(coordinator, MANAGER);
 
-      expect((await students(manager, "?awaiting_review=true")).body.data!.items.map((item) => item.student.full_name)).toEqual(["Ana"]);
-      expect((await students(manager, "?awaiting_review=false")).body.data!.items.length).toBeGreaterThanOrEqual(1);
-      expect((await students(await signIn(director, DIRECTOR), "?awaiting_review=true")).body.data!.items).toEqual([]);
-      expect((await students(await signIn(teacher, WRITER), "?awaiting_review=true")).body.data!.items).toEqual([]);
-      expect((await students(manager, "?awaiting_review=maybe")).status).toBe(400);
+      expect((await students(manager, "?queue=REPORTS_TO_REVIEW")).body.data!.items.map((item) => item.student.full_name)).toEqual(["Ana"]);
+      expect((await students(manager, "?queue=ALL")).body.data!.items.length).toBeGreaterThanOrEqual(1);
+      expect((await students(await signIn(director, DIRECTOR), "?queue=REPORTS_TO_REVIEW")).body.data!.items).toEqual([]);
+      expect((await students(await signIn(teacher, WRITER), "?queue=REPORTS_TO_REVIEW")).body.data!.items).toEqual([]);
+      expect((await students(manager, "?queue=maybe")).status).toBe(400);
     });
 
     it("moves a periodic report to the director's list once the coordinator approved it", async () => {
@@ -1045,7 +1045,7 @@ describe("IEP reports", () => {
 
       expect(awaitingOf((await students(manager)).body.data!).Ana).toBe(0);
       const director_ = await signIn(director, DIRECTOR);
-      expect((await students(director_, "?awaiting_review=true")).body.data!.items.map((item) => item.student.full_name)).toEqual(["Ana"]);
+      expect((await students(director_, "?queue=REPORTS_TO_REVIEW")).body.data!.items.map((item) => item.student.full_name)).toEqual(["Ana"]);
     });
   });
 

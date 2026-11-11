@@ -31,6 +31,16 @@ export type IepGoalResponse = {
   history: IepGoalVersionResponse[];
 };
 
+export type IepNoteResponse = {
+  id: string;
+  // Null for a note on the whole plan.
+  goal_id: string | null;
+  text: string;
+  author: string;
+  created_at: string;
+  resolved_at: string | null;
+};
+
 export type IepDesignResponse = {
   student: {
     id: string;
@@ -51,12 +61,20 @@ export type IepDesignResponse = {
   can_manage: boolean;
   // The plan can be deleted by the caller: allowed for them, in its state, and nothing written against it yet.
   can_delete_plan: boolean;
+  // The coordinator's notes, oldest first, and how many of them are not resolved yet.
+  notes: IepNoteResponse[];
+  open_note_count: number;
 };
 
 export type IepStudentItem = {
   student: { id: string; nis: string | null; full_name: string };
   class: { id: string; name: string } | null;
   plan_status: IepPlanStatus;
+  // The version of the plan, for marking it ready from the list.
+  plan_version: number;
+  // A draft with an active goal someone is responsible for and no note left open: the coordinator can mark it ready.
+  ready_to_mark: boolean;
+  open_note_count: number;
   active_goal_count: number;
   outstanding_actions: IepOutstanding[];
   owners: string[];
@@ -68,6 +86,8 @@ export type IepStudentItem = {
   overdue_weeks: number;
   updated_at: string | null;
 };
+
+export type IepQueueCountsResponse = { all: number; ready_to_mark: number; reports_to_review: number };
 
 export type IepStudentListResponse = {
   items: IepStudentItem[];

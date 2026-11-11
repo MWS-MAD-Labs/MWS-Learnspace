@@ -1,5 +1,5 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { IepErrorMessage, IepPlanStatus } from "../constants/iep";
+import { IepErrorMessage, IepPlanStatus, IepQueue } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import {
   IepAction,
@@ -20,6 +20,7 @@ import {
   toGoalResponse,
   toPerson,
   type IepDesignResponse,
+  type IepQueueCountsResponse,
   type IepStudentListResponse,
 } from "../model/iep-model";
 import { Permission } from "../permissions";
@@ -97,11 +98,13 @@ export class IepService {
             }
           : {};
     const waiting = reviewStatusesOf(principal);
+    const queue = query.queue ?? IepQueue.ALL;
     const where: Prisma.StudentWhereInput = {
       AND: [
         await IepAccessService.reach(principal),
         planWhere,
-        ...(query.awaiting_review ? [{ iep_reports: { some: { status: { in: waiting } } } }] : []),
+        ...(queue === IepQueue.REPORTS_TO_REVIEW ? [{ iep_reports: { some: { status: { in: waiting } } } }] : []),
+        ...(queue === IepQueue.READY_TO_MARK ? [{ id: { in: await IepService.readyToMarkIds(principal) } }] : []),
       ],
     };
     const [total, students] = await Promise.all([
@@ -120,6 +123,10 @@ export class IepService {
       _count: { _all: true },
     });
     const awaiting = new Map(counts.map((row) => [row.student_id, row._count._all]));
+    const planIds = students.flatMap((student) => (student.iep_plan ? [student.iep_plan.id] : []));
+    const openNotes = new Map(
+      (await prismaClient.iepPlanNote.groupBy({ by: ["plan_id"], where: { plan_id: { in: planIds }, resolved_at: null }, _count: { _all: true } })).map((row) => [row.plan_id, row._count._all]),
+    );
     const overdue = await IepService.overdueWeeks(students);
     return {
       items: students.map((student) => {
@@ -142,6 +149,9 @@ export class IepService {
           },
           class: student.class,
           plan_status: planStatusOf(plan),
+          plan_version: plan?.version ?? 0,
+          ready_to_mark: plan !== null && student.supports.length > 0 && IepService.markable(plan, openNotes.get(plan.id) ?? 0),
+          open_note_count: plan ? (openNotes.get(plan.id) ?? 0) : 0,
           active_goal_count: active.length,
           outstanding_actions: outstandingOf(plan, student.supports.length > 0),
           owners,
@@ -159,6 +169,37 @@ export class IepService {
         total_pages: Math.max(1, Math.ceil(total / query.size)),
       },
     };
+  }
+
+  // A draft that has an active goal someone is responsible for and no note left open: the coordinator can mark it ready.
+  private static markable(plan: PlanRow, openNotes: number): boolean {
+    return plan.readiness === IepReadiness.DRAFT && openNotes === 0 && IepService.isReady(plan);
+  }
+
+  // The students whose plan is ready to be marked ready, among those the coordinator reaches. Nobody else has such a list.
+  private static async readyToMarkIds(principal: AuthPrincipal): Promise<string[]> {
+    if (!has(principal, Permission.IEP_MANAGE)) return [];
+    const plans = await prismaClient.iepPlan.findMany({
+      where: {
+        readiness: IepReadiness.DRAFT,
+        student: { AND: [await IepAccessService.reach(principal), { supports: { some: {} } }] },
+        notes: { none: { resolved_at: null } },
+        goals: { some: { status: IepGoalStatus.ACTIVE } },
+      },
+      select: { student_id: true, goals: { where: { status: IepGoalStatus.ACTIVE }, select: { status: true, versions: { orderBy: { version: "desc" }, take: 1, select: { owners: { select: { id: true } } } } } } },
+    });
+    return plans.filter((plan) => IepService.isReady(plan)).map((plan) => plan.student_id);
+  }
+
+  // How many students each list of the coordinator or the director holds.
+  static async queueCounts(principal: AuthPrincipal): Promise<IepQueueCountsResponse> {
+    const reach = await IepAccessService.reach(principal);
+    const [all, reports, ready] = await Promise.all([
+      prismaClient.student.count({ where: reach }),
+      prismaClient.student.count({ where: { AND: [reach, { iep_reports: { some: { status: { in: reviewStatusesOf(principal) } } } }] } }),
+      IepService.readyToMarkIds(principal),
+    ]);
+    return { all, ready_to_mark: ready.length, reports_to_review: reports };
   }
 
   // For each ready student, the weeks still empty in the days of every period whose deadline for the notes has passed and
@@ -388,6 +429,8 @@ export class IepService {
       if (plan.readiness === request.readiness) return;
       if (request.readiness === IepReadiness.READY && !IepService.isReady(plan))
         throw new ResponseError(409, IepErrorMessage.NOT_READY_YET);
+      if (request.readiness === IepReadiness.READY && (await tx.iepPlanNote.count({ where: { plan_id: plan.id, resolved_at: null } })) > 0)
+        throw new ResponseError(409, IepErrorMessage.PLAN_HAS_OPEN_NOTES);
       await tx.iepPlan.update({
         where: { id: plan.id },
         data: { readiness: request.readiness, version: { increment: 1 } },
@@ -468,7 +511,7 @@ export class IepService {
     studentId: string,
     principal: AuthPrincipal,
   ): Promise<IepDesignResponse> {
-    const [student, plan] = await Promise.all([
+    const [student, plan, notes] = await Promise.all([
       db.student.findUniqueOrThrow({
         where: { id: studentId },
         select: studentSelect,
@@ -477,6 +520,7 @@ export class IepService {
         where: { student_id: studentId },
         include: planInclude,
       }),
+      db.iepPlanNote.findMany({ where: { plan: { student_id: studentId } }, orderBy: { created_at: "asc" }, select: { id: true, goal_id: true, text: true, created_at: true, resolved_at: true, author: { select: { email: true } } } }),
     ]);
     const canManage = has(principal, Permission.IEP_MANAGE) && student.supports.length > 0 && (await IepAccessService.inReach(studentId, principal));
     const canDeletePlan = plan !== null && (await IepService.mayDeletePlan(db, studentId, plan.readiness, principal));
@@ -497,6 +541,8 @@ export class IepService {
       can_write: await IepAccessService.canWrite(studentId, principal),
       can_manage: canManage,
       can_delete_plan: canDeletePlan,
+      notes: notes.map((note) => ({ id: note.id, goal_id: note.goal_id, text: note.text, author: note.author.email, created_at: note.created_at.toISOString(), resolved_at: note.resolved_at?.toISOString() ?? null })),
+      open_note_count: notes.filter((note) => note.resolved_at === null).length,
     };
   }
 

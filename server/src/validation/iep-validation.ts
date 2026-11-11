@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepErrorMessage, IepPlanStatus } from "../constants/iep";
+import { IepErrorMessage, IepPlanStatus, IepQueue } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepReadiness } from "../generated/prisma/client";
 import { isoDate } from "./date-validation";
@@ -38,7 +38,7 @@ export class IepValidation {
   static readonly LIST_QUERY = z
     .object({
       plan_status: z.enum(IepPlanStatus, { error: IepErrorMessage.INVALID_PLAN_STATUS }).optional(),
-      awaiting_review: z.enum(["true", "false"], { error: IepErrorMessage.INVALID_AWAITING_REVIEW }).transform((value) => value === "true").optional(),
+      queue: z.enum(IepQueue, { error: IepErrorMessage.INVALID_QUEUE }).optional(),
       page: wholeNumber(IepErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
       size: wholeNumber(IepErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.IEP_PAGE_SIZE_MAX).default(LIMITS.IEP_PAGE_SIZE_DEFAULT),
     })
@@ -58,6 +58,10 @@ export class IepValidation {
 
   static readonly DELETE_PLAN_QUERY = z.object({ expected_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
 
+  static readonly NOTE = z
+    .object({ goal_id: id().nullable().default(null), text: z.string({ error: IepErrorMessage.NOTE_TEXT_REQUIRED }).trim().min(1, IepErrorMessage.NOTE_TEXT_REQUIRED).max(LIMITS.IEP_NOTE_MAX) })
+    .strict();
+
   static readonly REOPEN = z
     .object({
       expected_lifecycle_version: z.number().int().positive(),
@@ -74,5 +78,6 @@ export type IepGoalRequest = z.infer<typeof IepValidation.GOAL>;
 export type IepGoalVersionRequest = z.infer<typeof IepValidation.GOAL_VERSION>;
 export type IepDeleteGoalQuery = z.infer<typeof IepValidation.DELETE_GOAL_QUERY>;
 export type IepDeletePlanQuery = z.infer<typeof IepValidation.DELETE_PLAN_QUERY>;
+export type IepNoteRequest = z.infer<typeof IepValidation.NOTE>;
 export type IepReopenRequest = z.infer<typeof IepValidation.REOPEN>;
 export type IepReadinessRequest = z.infer<typeof IepValidation.READINESS>;

@@ -5,6 +5,13 @@ export enum IepPlanStatus {
   READY = "READY",
 }
 
+// The lists of /iep a coordinator or a director works from.
+export enum IepQueue {
+  ALL = "ALL",
+  READY_TO_MARK = "READY_TO_MARK",
+  REPORTS_TO_REVIEW = "REPORTS_TO_REVIEW",
+}
+
 // What is still to do for a student, shown in the list.
 export enum IepOutstanding {
   NO_SUPPORT_TEACHER = "NO_SUPPORT_TEACHER",
@@ -46,7 +53,7 @@ export enum IepErrorMessage {
   INVALID_PAGE = "Page must be a positive whole number",
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",
   INVALID_PLAN_STATUS = "Plan status must be NOT_STARTED, DRAFT or READY",
-  INVALID_AWAITING_REVIEW = "awaiting_review must be true or false",
+  INVALID_QUEUE = "Queue must be ALL, READY_TO_MARK or REPORTS_TO_REVIEW",
   INVALID_VERSION = "The version must be a whole number",
   DATE_ORDER = "The end date must not be before the start date",
   EFFECTIVE_TO_REQUIRED = "Pick the day the goal ends",
@@ -54,6 +61,11 @@ export enum IepErrorMessage {
   REASON_REQUIRED = "A reason is required to reopen a goal",
   STUDENT_NOT_FOUND = "Student not found",
   GOAL_NOT_FOUND = "Goal not found",
+  NOTE_NOT_FOUND = "Note not found",
+  NOTE_TEXT_REQUIRED = "Write the note",
+  NOTE_RESOLVED = "This note was already resolved",
+  NOTE_NOT_YOURS = "Only the coordinator who wrote a note can withdraw it",
+  PLAN_HAS_OPEN_NOTES = "The plan has notes that are not resolved yet. The SE Teacher resolves them first",
   NO_SUPPORT_TEACHER = "Assign an SE Teacher in Central before writing this IEP",
   POINT_ONE_LINE = "A point is one line",
   GOAL_DUPLICATE = "A goal like this already exists for these dates. Change it with New Version.",

@@ -50,6 +50,18 @@ iepRouter.post(
   ...canWrite,
   (c) => IepController.addGoal(c),
 );
+iepRouter.get("/queue-counts", readLimiterMiddleware, ...canReview, (c) =>
+  IepController.queueCounts(c),
+);
+iepRouter.post("/students/:id/notes", writeLimiterMiddleware, ...canManage, (c) =>
+  IepController.addNote(c),
+);
+iepRouter.put("/notes/:id/resolve", writeLimiterMiddleware, ...canWrite, (c) =>
+  IepController.resolveNote(c),
+);
+iepRouter.delete("/notes/:id", writeLimiterMiddleware, ...canManage, (c) =>
+  IepController.withdrawNote(c),
+);
 iepRouter.delete("/students/:id/plan", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.deletePlan(c),
 );

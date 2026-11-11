@@ -11,6 +11,7 @@ import { IepReviewStage } from "../constants/iep";
 import { IepValidation } from "../validation/iep-validation";
 import { Validation } from "../validation/validation";
 import { IepCoverageService } from "../service/iep-coverage-service";
+import { IepNoteService } from "../service/iep-note-service";
 import { IepProgressService } from "../service/iep-progress-service";
 
 type Ctx = Context<{ Variables: AuthVariables }>;
@@ -44,6 +45,26 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const query = Validation.validate(IepValidation.DELETE_GOAL_QUERY, c.req.query());
     return c.json({ data: await IepService.deleteGoal(params.id, query, c.get("principal")) });
+  }
+
+  static async addNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepValidation.NOTE, await body(c));
+    return c.json({ data: await IepNoteService.add(params.id, request, c.get("principal")) }, 201);
+  }
+
+  static async resolveNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepNoteService.resolve(params.id, c.get("principal")) });
+  }
+
+  static async withdrawNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepNoteService.withdraw(params.id, c.get("principal")) });
+  }
+
+  static async queueCounts(c: Ctx) {
+    return c.json({ data: await IepService.queueCounts(c.get("principal")) });
   }
 
   static async deletePlan(c: Ctx) {
