@@ -57,6 +57,7 @@ export enum IepErrorMessage {
   NO_SUPPORT_TEACHER = "Assign an SE Teacher in Central before writing this IEP",
   GOAL_DUPLICATE = "A goal like this already exists for these dates. Change it with New Version.",
   PLAN_HAS_ACTIVITY = "Evidence or reports were already made. The plan cannot be deleted.",
+  GOAL_DELETE_DENIED = "Only the SE coordinator can delete a goal of a plan that is ready",
   PLAN_DELETE_DENIED = "Only the SE coordinator can delete a plan that is ready",
   GOAL_NOT_ACTIVE = "Only an active goal can get a new version",
   GOAL_NOT_ACHIEVED = "Only an achieved goal can be reopened",

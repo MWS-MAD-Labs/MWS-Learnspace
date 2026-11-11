@@ -718,11 +718,46 @@ describe("IEP design", () => {
       expect(res.body.data!.version).toBeGreaterThan(two.version);
     });
 
-    it("offers deletion to a manager for a goal with no evidence, and to nobody else", async () => {
+    it("offers deletion to the coordinator for a goal with no evidence, and to the SE teacher while the plan is a draft", async () => {
       await withGoal();
 
       expect((await design("ana", await signIn(coordinator, MANAGER))).body.data!.goals[0]!.can_delete).toBe(true);
-      expect((await design("ana", await signIn(teacherOne, WRITER))).body.data!.goals[0]!.can_delete).toBe(false);
+      expect((await design("ana", await signIn(teacherOne, WRITER))).body.data!.goals[0]!.can_delete).toBe(true);
+      expect((await design("ana", await signIn(teacherOne, READER))).body.data!.goals[0]!.can_delete).toBe(false);
+    });
+
+    it("lets the SE teacher delete one goal of a draft plan and keeps the others", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      await addGoal("ana", cookie);
+      const two = (await addGoal("ana", cookie, goal({ goal_text: "Second goal" }))).body.data!;
+      const second = two.goals.find((item) => item.current.goal_text === "Second goal")!;
+
+      const res = await remove(second.id, cookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data!.goals.map((item) => item.current.goal_text)).toEqual(["Greets a classmate by name"]);
+    });
+
+    it("keeps a goal of a ready plan from the SE teacher, who is told so, while the coordinator may still delete it", async () => {
+      const cookie = await signIn(teacherOne, WRITER);
+      await addGoal("ana", cookie);
+      const two = (await addGoal("ana", cookie, goal({ goal_text: "Second goal" }))).body.data!;
+      const coordinatorCookie = await signIn(coordinator, MANAGER);
+      await readiness("ana", coordinatorCookie, { expected_version: two.version, readiness: "READY" });
+      const second = (await design("ana", cookie)).body.data!.goals.find((item) => item.current.goal_text === "Second goal")!;
+
+      expect((await design("ana", cookie)).body.data!.goals.map((item) => item.can_delete)).toEqual([false, false]);
+      expect(await remove(second.id, cookie)).toEqual({ status: 403, body: { errors: IepErrorMessage.GOAL_DELETE_DENIED } });
+      expect((await remove(second.id, coordinatorCookie)).status).toBe(200);
+    });
+
+    it("refuses a teacher of another student and someone who may only read", async () => {
+      const created = await withGoal();
+      const goalId = created.goals[0]!.id;
+
+      expect((await remove(goalId, await signIn(teacherTwo, WRITER))).status).toBe(403);
+      expect((await remove(goalId, await signIn(teacherOne, READER))).status).toBe(403);
+      expect(await prismaClient.iepGoal.count({ where: { id: goalId } })).toBe(1);
     });
 
     it("refuses a goal that has weekly evidence", async () => {
@@ -747,6 +782,7 @@ describe("IEP design", () => {
       });
 
       try {
+        expect(await remove(goalId, await signIn(teacherOne, WRITER))).toEqual({ status: 409, body: { errors: IepErrorMessage.GOAL_HAS_EVIDENCE } });
         const res = await remove(goalId, await signIn(coordinator, MANAGER));
 
         expect(res).toEqual({ status: 409, body: { errors: IepErrorMessage.GOAL_HAS_EVIDENCE } });
@@ -782,11 +818,11 @@ describe("IEP design", () => {
       expect((await remove(two.goals[1]!.id, manager)).status).toBe(200);
     });
 
-    it("is for managers of the unit only, and refuses an older read", async () => {
+    it("stays in the unit of the coordinator, and refuses an older read and a goal that is not there", async () => {
       const created = await withGoal();
       const goalId = created.goals[0]!.id;
 
-      expect(await remove(goalId, await signIn(teacherOne, WRITER))).toEqual({ status: 403, body: { errors: AuthErrorMessage.ACCESS_DENIED } });
+      expect(await remove(goalId, await signIn(noIep, [Permission.USE, Permission.IEP_READ]))).toEqual({ status: 403, body: { errors: AuthErrorMessage.ACCESS_DENIED } });
       expect((await remove(goalId, await signIn(coordinatorSecondary, MANAGER, SECONDARY))).status).toBe(403);
       expect((await remove(goalId, await signIn(coordinator, MANAGER), 7)).status).toBe(409);
       expect((await remove(goalId, await signIn(coordinator, MANAGER), "x")).status).toBe(400);

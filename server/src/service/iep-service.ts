@@ -323,17 +323,20 @@ export class IepService {
     return IepService.design(prismaClient, studentId, principal);
   }
 
-  // Removes a goal that was added by mistake: only while no weekly evidence points to it, and never the last goal that
-  // keeps a ready IEP ready. The plan keeps a note of it, since the goal's own history goes with it.
+  // Removes a goal that was added by mistake: by the coordinator at any time, by the SE teacher while the plan is a draft,
+  // only while no weekly evidence points to it, and never the last goal that keeps a ready IEP ready. The plan keeps a note
+  // of it, since the goal's own history goes with it.
   static async deleteGoal(goalId: string, query: IepDeleteGoalQuery, principal: AuthPrincipal): Promise<IepDesignResponse> {
     const studentId = await IepService.studentOfGoal(goalId);
     await IepAccessService.assertCanRead(studentId, principal);
-    if (!has(principal, Permission.IEP_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    const manager = has(principal, Permission.IEP_MANAGE);
+    if (!manager && !(await IepAccessService.canWrite(studentId, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     await serializable(async (tx) => {
       const goal = await tx.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan_id: true, status: true, lifecycle_version: true } });
       if (goal.lifecycle_version !== query.expected_lifecycle_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-      if ((await tx.iepEvidenceEntry.count({ where: { goal_id: goalId } })) > 0) throw new ResponseError(409, IepErrorMessage.GOAL_HAS_EVIDENCE);
       const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: goal.plan_id }, select: { readiness: true } });
+      if (!manager && plan.readiness === IepReadiness.READY) throw new ResponseError(403, IepErrorMessage.GOAL_DELETE_DENIED);
+      if ((await tx.iepEvidenceEntry.count({ where: { goal_id: goalId } })) > 0) throw new ResponseError(409, IepErrorMessage.GOAL_HAS_EVIDENCE);
       if (plan.readiness === IepReadiness.READY) {
         const others = await tx.iepGoal.findMany({
           where: { plan_id: goal.plan_id, id: { not: goalId }, status: IepGoalStatus.ACTIVE },
@@ -508,7 +511,7 @@ export class IepService {
       },
       plan_status: planStatusOf(plan),
       version: plan?.version ?? 0,
-      goals: plan ? await IepService.goalsOf(db, plan, canManage) : [],
+      goals: plan ? await IepService.goalsOf(db, plan, await IepService.mayDeleteGoals(studentId, plan.readiness, principal, canManage)) : [],
       supports: student.supports.map(toPerson),
       can_write: await IepAccessService.canWrite(studentId, principal),
       can_manage: canManage,
@@ -523,16 +526,22 @@ export class IepService {
     return !(await IepService.hasActivity(db, studentId));
   }
 
-  // The goals with whether each can be deleted: a manager, no evidence written against it, and, in a ready plan, another
+  // Who may delete a goal of this plan: the coordinator always, the SE teacher while it is a draft. The same rule deleteGoal applies.
+  private static async mayDeleteGoals(studentId: string, readiness: IepReadiness, principal: AuthPrincipal, canManage: boolean): Promise<boolean> {
+    if (canManage) return true;
+    return readiness === IepReadiness.DRAFT && has(principal, Permission.IEP_WRITE) && (await IepAccessService.canWrite(studentId, principal));
+  }
+
+  // The goals with whether each can be deleted: the caller may, no evidence written against it, and, in a ready plan, another
   // active goal that someone is responsible for. The same rules deleteGoal applies.
-  private static async goalsOf(db: typeof prismaClient, plan: PlanRow, canManage: boolean): Promise<IepGoalResponse[]> {
-    const withEvidence = canManage
+  private static async goalsOf(db: typeof prismaClient, plan: PlanRow, mayDelete: boolean): Promise<IepGoalResponse[]> {
+    const withEvidence = mayDelete
       ? new Set((await db.iepEvidenceEntry.groupBy({ by: ["goal_id"], where: { goal_id: { in: plan.goals.map((goal) => goal.id) } } })).map((row) => row.goal_id))
       : new Set<string>();
     const owned = (goal: (typeof plan.goals)[number]) => goal.status === IepGoalStatus.ACTIVE && (goal.versions[0]?.owners.length ?? 0) > 0;
     return plan.goals.map((goal) => {
       const lastOwned = plan.readiness === IepReadiness.READY && !plan.goals.some((other) => other.id !== goal.id && owned(other));
-      return toGoalResponse(goal, canManage && !withEvidence.has(goal.id) && !lastOwned);
+      return toGoalResponse(goal, mayDelete && !withEvidence.has(goal.id) && !lastOwned);
     });
   }
 }

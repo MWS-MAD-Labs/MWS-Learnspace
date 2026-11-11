@@ -66,7 +66,7 @@ iepRouter.post(
   ...canWrite,
   (c) => IepController.reviseGoal(c),
 );
-iepRouter.delete("/goals/:id", writeLimiterMiddleware, ...canManage, (c) =>
+iepRouter.delete("/goals/:id", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.deleteGoal(c),
 );
 iepRouter.post("/goals/:id/reopen", writeLimiterMiddleware, ...canManage, (c) =>
