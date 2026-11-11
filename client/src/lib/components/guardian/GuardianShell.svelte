@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { Button } from "#lib/components/ui/index.ts";
+  import { BrandLogo, Button } from "#lib/components/ui/index.ts";
   import { GuardianText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
 
@@ -14,7 +14,7 @@
     <!-- No bar: the name of the portal and Sign Out are plain text on the page, and the address is at the foot. -->
     <main class="content">
       <div class="line">
-        <p class="wordmark">{GuardianText.BRAND}</p>
+        <BrandLogo label={GuardianText.BRAND} />
         <Button label={GuardianText.SIGN_OUT} variant={ButtonVariant.GHOST} onclick={onsignout} />
       </div>
       {@render children()}
@@ -23,7 +23,7 @@
   {:else}
     <!-- Before sign-in there is no bar: the name of the portal sits above the form. -->
     <main class="bare">
-      <p class="wordmark">{GuardianText.BRAND}</p>
+      <div class="logo"><BrandLogo label={GuardianText.BRAND} /></div>
       {@render children()}
     </main>
   {/if}
@@ -35,7 +35,7 @@
     background: var(--color-surface-page);
   }
 
-    .bare {
+  .bare {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
@@ -45,13 +45,9 @@
     padding: 14vh var(--space-4) var(--space-8);
   }
 
-  .wordmark {
-    margin: 0;
-    color: var(--color-primary);
-    font-family: var(--font-heading);
-    font-size: var(--text-lg);
-    font-weight: 700;
-    text-align: center;
+  .logo {
+    display: flex;
+    justify-content: center;
   }
 
   .content {
@@ -62,10 +58,6 @@
     max-width: 48rem;
     margin: 0 auto;
     padding: var(--space-4);
-  }
-
-  .line .wordmark {
-    text-align: left;
   }
 
   .line {

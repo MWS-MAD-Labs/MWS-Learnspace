@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BrandLogo } from "#lib/components/ui/index.ts";
   import { ShellText } from "#lib/constants/copy.ts";
   import { NAV_SECTIONS, type NavSection as Section } from "#lib/constants/navigation.ts";
   import { visibleNavSections } from "#lib/utils/navigation.ts";
@@ -14,8 +15,7 @@
 
 <div class="sidebar">
   <div class="brand">
-    <span class="mark" aria-hidden="true">{ShellText.BRAND_MARK}</span>
-    <span class="name">{ShellText.BRAND}</span>
+    <BrandLogo label={ShellText.BRAND} />
   </div>
 
   <nav class="nav" aria-label={ShellText.NAVIGATION}>
@@ -40,28 +40,7 @@
   }
 
   .brand {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--space-4) var(--space-2);
-  }
-
-  .mark {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-md);
-    background: var(--color-primary);
-    color: var(--color-text-inverse);
-    font-family: var(--font-heading);
-    font-weight: 600;
-  }
-
-  .name {
-    font-family: var(--font-heading);
-    font-size: var(--text-md);
-    font-weight: 600;
+    padding: var(--space-2) var(--space-2) 0;
   }
 
   .nav {

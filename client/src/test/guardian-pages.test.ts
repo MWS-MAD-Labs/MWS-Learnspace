@@ -152,7 +152,7 @@ describe("the sign-in page without a bar", () => {
     render(ShellHarness);
 
     expect(screen.getByRole("heading", { name: GuardianText.SIGN_IN_HEADLINE })).toBeTruthy();
-    expect(screen.getByText(GuardianText.BRAND)).toBeTruthy();
+    expect(screen.getByAltText(GuardianText.BRAND)).toBeTruthy();
     expect(screen.queryByText(/Family Portal/)).toBeNull();
     expect(screen.queryByRole("button", { name: GuardianText.SIGN_OUT })).toBeNull();
     expect(screen.queryByRole("banner")).toBeNull();
@@ -162,7 +162,7 @@ describe("the sign-in page without a bar", () => {
     render(Shell, { email: "mom@parents.example.com", onsignout: () => undefined, children: createRawSnippet(() => ({ render: () => "<p>Reports</p>" })) });
 
     expect(screen.queryByRole("banner")).toBeNull();
-    expect(screen.getByText(GuardianText.BRAND)).toBeTruthy();
+    expect(screen.getByAltText(GuardianText.BRAND)).toBeTruthy();
     expect(screen.getByRole("button", { name: GuardianText.SIGN_OUT })).toBeTruthy();
     expect(screen.getByText("Signed in as mom@parents.example.com")).toBeTruthy();
   });
