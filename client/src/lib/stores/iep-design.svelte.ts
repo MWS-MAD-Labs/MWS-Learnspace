@@ -1,9 +1,9 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepGoal, deleteIepGoal, fetchIepDesign, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepGoal, deleteIepGoal, deleteIepPlan, fetchIepDesign, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
-import { IepFormText, IepGoalListText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepFormText, IepGoalListText, IepPlanText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
@@ -66,7 +66,6 @@ export class IepDesignState {
   readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
   readonly maxText = LIMITS.IEP_TEXT_MAX;
   readonly maxReason = LIMITS.IEP_REASON_MAX;
-  readonly maxOwners = LIMITS.IEP_OWNERS_MAX;
 
   constructor(
     readonly studentId: string,
@@ -179,6 +178,23 @@ export class IepDesignState {
     else await this.#settle(result, () => {}, IepGoalListText.DELETED);
   }
 
+  // ---- Deleting the whole plan, made by mistake: the goals go with it and the student starts again.
+
+  async deletePlan() {
+    const design = this.design;
+    if (!design || this.saving) return;
+    const sure = await confirm.ask({ title: IepPlanText.DELETE_TITLE, message: IepPlanText.DELETE_MESSAGE, confirmLabel: IepPlanText.DELETE });
+    if (!sure) return;
+    this.saving = true;
+    const result = await deleteIepPlan(this.studentId, design.version);
+    this.saving = false;
+    if (result.status === LoadStatus.INVALID) toast.error(result.message);
+    else if (result.status === LoadStatus.CONFLICT) {
+      toast.error(result.message);
+      await this.load();
+    } else await this.#settle(result, () => {}, IepPlanText.DELETED);
+  }
+
   // ---- Goal form
 
   openAdd() {
@@ -203,7 +219,7 @@ export class IepDesignState {
     this.revising = null;
   }
 
-  setField(field: Exclude<keyof GoalForm, "owner_person_ids">, value: string) {
+  setField(field: keyof GoalForm, value: string) {
     if (!this.form) return;
     const limit = field === "effective_from" || field === "effective_to" ? value.length : LIMITS.IEP_TEXT_MAX;
     const next = { ...this.form, [field]: value.slice(0, limit) };
@@ -213,10 +229,6 @@ export class IepDesignState {
     this.form = next;
     this.touched = true;
     this.refusal = null;
-  }
-
-  setOwners(personIds: string[]) {
-    if (this.form) this.form = { ...this.form, owner_person_ids: personIds.slice(0, LIMITS.IEP_OWNERS_MAX) };
   }
 
   async saveGoal() {

@@ -55,7 +55,7 @@ describe("the goal form", () => {
     const errors = goalFormErrors(emptyGoalForm("2026-11-05"));
 
     expect(errors).toEqual({ goal_text: IepFormText.GOAL_REQUIRED, strategy_support: IepFormText.STRATEGY_REQUIRED, success_criteria: IepFormText.CRITERIA_REQUIRED });
-    expect(emptyGoalForm("2026-11-05")).toMatchObject({ effective_from: "2026-11-05", effective_to: "2026-11-11", owner_person_ids: [] });
+    expect(emptyGoalForm("2026-11-05")).toMatchObject({ effective_from: "2026-11-05", effective_to: "2026-11-11" });
   });
 
   it("runs a week from its start unless told otherwise, and never without an end", () => {
@@ -80,8 +80,8 @@ describe("the goal form", () => {
     expect(goalFormErrors(complete(change))).toHaveProperty(field);
   });
 
-  it("builds the body with trimmed texts, the end, and the chosen teachers", () => {
-    const body = toGoalBody(complete({ goal_text: "  Goal  ", owner_person_ids: [TEACHER.person_id] }));
+  it("builds the body with trimmed texts and the end, and no teachers, since the SE Teacher takes the goal", () => {
+    const body = toGoalBody(complete({ goal_text: "  Goal  " }));
 
     expect(body).toEqual({
       goal_text: "Goal",
@@ -89,7 +89,6 @@ describe("the goal form", () => {
       success_criteria: "Criteria",
       effective_from: "2026-11-05",
       effective_to: "2026-11-11",
-      owner_person_ids: [TEACHER.person_id],
     });
   });
 
@@ -102,7 +101,6 @@ describe("the goal form", () => {
       success_criteria: "Three greetings a day for two weeks",
       effective_from: "2026-08-03",
       effective_to: "2027-06-30",
-      owner_person_ids: [TEACHER.person_id],
     });
   });
 });

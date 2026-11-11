@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Button, Dialog, MultiSelect, Textarea, TextInput } from "#lib/components/ui/index.ts";
-  import { ButtonLabel, IepFormText, IepText } from "#lib/constants/copy.ts";
+  import { Button, Dialog, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { ButtonLabel, IepFormText } from "#lib/constants/copy.ts";
   import { ButtonType, ButtonVariant, InputType } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
 
@@ -44,20 +44,14 @@
         <TextInput id="iep-goal-from" label={IepFormText.FROM_LABEL} type={InputType.DATE} value={form.effective_from} error={errors.effective_from} oninput={(value) => state.setField("effective_from", value)} />
         <TextInput id="iep-goal-to" label={IepFormText.TO_LABEL} type={InputType.DATE} value={form.effective_to} error={errors.effective_to} oninput={(value) => state.setField("effective_to", value)} />
       </div>
-      {#if supports.length > 0}
-        <MultiSelect
-          id="iep-goal-owners"
-          label={IepFormText.OWNERS_LEGEND}
-          placeholder={IepFormText.OWNERS_PLACEHOLDER}
-          manyLabel={IepText.OWNERS_MANY}
-          max={state.maxOwners}
-          options={supports.map((person) => ({ value: person.person_id, label: person.name }))}
-          values={form.owner_person_ids}
-          onchange={(values) => state.setOwners(values)}
-        />
-      {:else}
-        <p class="hint">{IepFormText.NO_SUPPORTS}</p>
-      {/if}
+      <p class="owner">
+        <span class="owner-label">{IepFormText.OWNERS_LEGEND}</span>
+        {#if supports.length > 0}
+          {supports.map((person) => person.name).join(", ")}
+        {:else}
+          <span class="hint">{IepFormText.NO_SUPPORTS}</span>
+        {/if}
+      </p>
       {#if state.refusal}
         <p class="refusal" role="alert">{state.refusal}</p>
       {/if}
@@ -84,6 +78,18 @@
     @include mobile {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+
+  .owner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  .owner-label {
+    color: var(--color-text-muted);
   }
 
   .hint {

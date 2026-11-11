@@ -8,7 +8,7 @@
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
   import { Button, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
-  import { IepGoalListText, IepText } from "#lib/constants/copy.ts";
+  import { IepGoalListText, IepPlanText, IepText } from "#lib/constants/copy.ts";
   import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
@@ -47,6 +47,9 @@
       <Button label={IepText.MARK_READY} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.setReadiness(IepReadiness.READY)} />
     {:else if design.can_manage && status === IepPlanStatus.READY}
       <Button label={IepText.BACK_TO_DRAFT} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.setReadiness(IepReadiness.DRAFT)} />
+    {/if}
+    {#if design.can_delete_plan}
+      <Button label={IepPlanText.DELETE} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.deletePlan()} />
     {/if}
     {#if design.can_write}
       <Button label={IepText.ADD_GOAL} onclick={() => state.openAdd()} />

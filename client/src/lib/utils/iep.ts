@@ -126,7 +126,6 @@ export type GoalForm = {
   success_criteria: string;
   effective_from: string;
   effective_to: string;
-  owner_person_ids: string[];
 };
 
 export type GoalFormErrors = { goal_text?: string; strategy_support?: string; success_criteria?: string; effective_from?: string; effective_to?: string };
@@ -135,7 +134,7 @@ export type GoalFormErrors = { goal_text?: string; strategy_support?: string; su
 const GOAL_DEFAULT_DAYS = 6;
 export const defaultGoalEnd = (from: string) => addDays(from, GOAL_DEFAULT_DAYS);
 
-export const emptyGoalForm = (today: string): GoalForm => ({ goal_text: "", strategy_support: "", success_criteria: "", effective_from: today, effective_to: defaultGoalEnd(today), owner_person_ids: [] });
+export const emptyGoalForm = (today: string): GoalForm => ({ goal_text: "", strategy_support: "", success_criteria: "", effective_from: today, effective_to: defaultGoalEnd(today) });
 
 // The form of a goal as it stands now, to write the next version from.
 export const goalFormOf = (goal: IepGoal, today: string): GoalForm => ({
@@ -145,7 +144,6 @@ export const goalFormOf = (goal: IepGoal, today: string): GoalForm => ({
   effective_from: goal.current.effective_from,
   // A goal from before the end was required gets a week from today (or from its start, when that is later).
   effective_to: goal.current.effective_to ?? defaultGoalEnd(today > goal.current.effective_from ? today : goal.current.effective_from),
-  owner_person_ids: goal.current.owners.map((owner) => owner.person_id),
 });
 
 const blankOrTooLong = (value: string) => value.trim() === "" || value.length > LIMITS.IEP_TEXT_MAX;
@@ -169,7 +167,6 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   success_criteria: form.success_criteria.trim(),
   effective_from: form.effective_from,
   effective_to: form.effective_to,
-  owner_person_ids: form.owner_person_ids,
 });
 
 // ---- Tabs of one student

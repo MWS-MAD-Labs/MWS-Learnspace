@@ -46,6 +46,7 @@ export const iepDesignSchema = z.object({
   supports: z.array(person),
   can_write: z.boolean(),
   can_manage: z.boolean(),
+  can_delete_plan: z.boolean(),
 });
 
 export const iepStudentSchema = z.object({
@@ -82,7 +83,6 @@ export type IepGoalBody = {
   success_criteria: string;
   effective_from: string;
   effective_to: string;
-  owner_person_ids: string[];
 };
 
 // Shapes from docs/server/api-iep.md, "Progres siswa".

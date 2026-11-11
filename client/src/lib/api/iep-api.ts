@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepProgressPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepPlanPath, iepGoalVersionsPath, iepProgressPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepReadiness } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { iepDesignResponseSchema, iepListResponseSchema, iepProgressResponseSchema, type IepDesign, type IepGoalBody, type IepList, type IepProgress } from "#lib/validation/iep.ts";
@@ -41,4 +41,8 @@ export async function reopenIepGoal(goalId: string, body: { expected_lifecycle_v
 
 export async function setIepReadiness(studentId: string, body: { expected_version: number; readiness: IepReadiness }): Promise<ChangeResult<IepDesign>> {
   return change(await putJsonWithRefresh(iepReadinessPath(studentId), body), [HttpStatus.OK], parseDesign);
+}
+
+export async function deleteIepPlan(studentId: string, version: number): Promise<ChangeResult<IepDesign>> {
+  return change(await deleteJsonWithRefresh(iepPlanPath(studentId, version)), [HttpStatus.OK], parseDesign);
 }

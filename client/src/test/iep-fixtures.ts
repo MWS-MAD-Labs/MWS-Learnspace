@@ -47,6 +47,7 @@ export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
   supports: [TEACHER, OTHER_TEACHER],
   can_write: true,
   can_manage: false,
+  can_delete_plan: false,
   ...overrides,
 });
 

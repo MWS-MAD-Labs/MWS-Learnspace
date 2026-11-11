@@ -935,6 +935,13 @@ export enum IepColumnLabel {
   UPDATED = "Updated",
 }
 
+export enum IepPlanText {
+  DELETE = "Delete Plan",
+  DELETE_TITLE = "Delete Plan?",
+  DELETE_MESSAGE = "The plan and all of its goals are removed and the student starts again without a plan. This cannot be undone.",
+  DELETED = "Plan deleted.",
+}
+
 export enum IepText {
   TITLE = "IEP",
   LOADING = "Loading IEP...",
@@ -1186,9 +1193,8 @@ export enum IepFormText {
   CRITERIA_LABEL = "Success Criteria",
   FROM_LABEL = "Effective From",
   TO_LABEL = "Effective Until",
-  OWNERS_LEGEND = "Responsible Teachers",
-  OWNERS_PLACEHOLDER = "Select Teachers",
-  NO_SUPPORTS = "This student has no support teacher to choose from.",
+  OWNERS_LEGEND = "Responsible Teacher",
+  NO_SUPPORTS = "This student has no SE Teacher yet. Assign one in Central first.",
   SAVE = "Save Goal",
   SAVE_VERSION = "Save Version",
   REASON_LABEL = "Reason",
@@ -1292,7 +1298,7 @@ export enum IepPublishText {
 export enum IepStepText {
   ADD_GOAL = "Add the first goal to start the plan.",
   ALL_ACHIEVED = "Every goal is achieved. Add a goal or reopen one.",
-  ASSIGN_OWNER = "Give an active goal a responsible teacher.",
+  ASSIGN_OWNER = "Save a New Version of a goal so the SE Teacher is responsible for it.",
   MARK_READY = "Mark the plan ready to start weekly evidence.",
   ASK_COORDINATOR = "Ask the SE coordinator to mark the plan ready.",
   REPORTS_NEED_EVIDENCE = "Reports are built from submitted weekly evidence. Submit a week first.",
