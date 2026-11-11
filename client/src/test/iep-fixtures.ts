@@ -60,6 +60,7 @@ export const iepStudent = (overrides: Partial<IepStudent> = {}): IepStudent => (
   need_types: [SpecialNeedType.LEARNING, SpecialNeedType.SENSORY],
   support_teacher: "Sari Se",
   awaiting_review: 0,
+  overdue_weeks: 0,
   updated_at: "2026-11-04T03:00:00.000Z",
   ...overrides,
 });

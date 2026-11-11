@@ -2,6 +2,7 @@ import {
   IepColumnLabel,
   IepFormText,
   IepGoalStatusLabel,
+  IepIncompleteText,
   IepListText,
   IepOutstandingHint,
   IepOutstandingLabel,
@@ -29,6 +30,7 @@ export enum IepColumn {
   OWNERS = "owners",
   OPEN_ITEMS = "open-items",
   AWAITING = "awaiting",
+  OVERDUE = "overdue",
   UPDATED = "updated",
 }
 
@@ -46,7 +48,11 @@ export const IEP_COLUMNS: readonly TableColumn[] = [
 
 // Reviewers also see how many reports of each student wait for them.
 export const iepColumns = (reviewer: boolean): readonly TableColumn[] =>
-  reviewer ? IEP_COLUMNS.flatMap((column) => (column.key === IepColumn.STATUS ? [column, { key: IepColumn.AWAITING, label: IepListText.AWAITING_REVIEW }] : [column])) : IEP_COLUMNS;
+  reviewer
+    ? IEP_COLUMNS.flatMap((column) =>
+        column.key === IepColumn.STATUS ? [column, { key: IepColumn.AWAITING, label: IepListText.AWAITING_REVIEW }, { key: IepColumn.OVERDUE, label: IepIncompleteText.OVERDUE }] : [column],
+      )
+    : IEP_COLUMNS;
 
 export const PLAN_STATUS_TONE: Record<IepPlanStatus, BadgeTone> = {
   [IepPlanStatus.READY]: BadgeTone.SUCCESS,
@@ -99,6 +105,8 @@ export function iepCell(item: IepStudent, key: string): string {
       return String(item.active_goal_count);
     case IepColumn.AWAITING:
       return item.awaiting_review > 0 ? String(item.awaiting_review) : ClassText.EMPTY_VALUE;
+    case IepColumn.OVERDUE:
+      return item.overdue_weeks > 0 ? `${item.overdue_weeks} ${item.overdue_weeks === 1 ? IepIncompleteText.OVERDUE_ONE : IepIncompleteText.OVERDUE_WEEKS}` : ClassText.EMPTY_VALUE;
     case IepColumn.UPDATED:
       return item.updated_at ? formatSchoolDateTime(item.updated_at, SCHOOL_TIME_ZONE) : ClassText.EMPTY_VALUE;
     default:

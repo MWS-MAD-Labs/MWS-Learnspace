@@ -1,19 +1,20 @@
 <script lang="ts">
   import { ActionsMenu, Badge, EmptyState, ListPopover, Table } from "#lib/components/ui/index.ts";
-  import { IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
+  import { IepGoalListText, IepIncompleteText, IepPeriodText } from "#lib/constants/copy.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
   import type { IepPeriodsState } from "#lib/stores/iep-report-periods.svelte.ts";
-  import { canDeleteReport, canGenerateRow, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
+  import { canDeleteReport, canGenerateAnyway, canGenerateRow, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
 
-  type Props = { state: IepPeriodsState; mayWrite: boolean; caption: string; ongenerate: (row: PeriodRow) => void; onopen: (row: PeriodRow) => void };
+  type Props = { state: IepPeriodsState; mayWrite: boolean; mayManage: boolean; caption: string; ongenerate: (row: PeriodRow) => void; onopen: (row: PeriodRow) => void };
 
-  let { state, mayWrite, caption, ongenerate, onopen }: Props = $props();
+  let { state, mayWrite, mayManage, caption, ongenerate, onopen }: Props = $props();
 
   // One menu for every row, so the actions look alike whatever the state of the report.
   const actionsOf = (row: PeriodRow) => [
     ...(row.report ? [{ label: IepPeriodText.OPEN, action: () => onopen(row) }] : []),
     ...(mayWrite ? [{ label: row.report ? IepPeriodText.GENERATE_AGAIN : IepPeriodText.GENERATE, disabled: !canGenerateRow(row, mayWrite) || state.saving !== null, action: () => ongenerate(row) }] : []),
+    ...(canGenerateAnyway(row, mayManage) ? [{ label: IepIncompleteText.GENERATE_ANYWAY, disabled: state.saving !== null, action: () => state.openAnyway(row) }] : []),
     ...(canDeleteReport(row.report, mayWrite) ? [{ label: IepGoalListText.DELETE_REPORT, disabled: state.saving !== null, action: () => state.remove(row) }] : []),
   ];
 

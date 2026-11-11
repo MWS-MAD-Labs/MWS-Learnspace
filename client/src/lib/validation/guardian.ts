@@ -43,7 +43,7 @@ export const guardianGoalSchema = z.object({
 export const guardianReportSchema = z.object({
   ...item,
   is_current: z.boolean(),
-  report: z.object({ student: z.object({ id: z.uuid(), full_name: studentName }), goals: z.array(guardianGoalSchema) }),
+  report: z.object({ student: z.object({ id: z.uuid(), full_name: studentName }), goals: z.array(guardianGoalSchema), weeks_expected: z.number().int().min(0).nullable(), weeks_written: z.number().int().min(0).nullable() }),
 });
 export const guardianReportResponseSchema = z.object({ data: guardianReportSchema });
 

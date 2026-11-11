@@ -25,6 +25,7 @@ export { default as SegmentedControl } from "./SegmentedControl.svelte";
 export { default as MultiSelect } from "./MultiSelect.svelte";
 export { default as ScoreMeter } from "./ScoreMeter.svelte";
 export { default as Select } from "./Select.svelte";
+export { default as Switch } from "./Switch.svelte";
 export { default as SearchInput } from "./SearchInput.svelte";
 export { default as Spinner } from "./Spinner.svelte";
 export { default as StatusScreen } from "./StatusScreen.svelte";

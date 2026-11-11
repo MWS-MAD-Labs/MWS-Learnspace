@@ -1,12 +1,6 @@
-// Same values as the PortalDay enum on the server: the family portal can be open on any day of the week.
-export enum PortalDay {
-  MONDAY = "MONDAY",
-  TUESDAY = "TUESDAY",
-  WEDNESDAY = "WEDNESDAY",
-  THURSDAY = "THURSDAY",
-  FRIDAY = "FRIDAY",
-  SATURDAY = "SATURDAY",
-  SUNDAY = "SUNDAY",
+// Same values as PeriodState on the server: where today stands against an access period.
+export enum PortalPeriodState {
+  UPCOMING = "UPCOMING",
+  OPEN = "OPEN",
+  CLOSED = "CLOSED",
 }
-
-export const PORTAL_DAYS: readonly PortalDay[] = Object.values(PortalDay);

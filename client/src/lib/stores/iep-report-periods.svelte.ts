@@ -2,8 +2,9 @@ import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { deleteReport, fetchReportCoverage, fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
-import { IepGoalListText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepGoalListText, IepIncompleteText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import type { IepReportType } from "#lib/constants/iep.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import type { PeriodRow } from "#lib/utils/iep-period.ts";
 import { reportPeriodOptions } from "#lib/utils/iep-report.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
@@ -21,6 +22,13 @@ export class IepPeriodsState {
   // The start of the period being built, so its button shows it works.
   saving = $state<string | null>(null);
   year = $state<AcademicYear | null>(null);
+  // The period a coordinator is going on with before every week was written, and why.
+  anyway = $state<PeriodRow | null>(null);
+  reason = $state("");
+  reasonTouched = $state(false);
+  readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepIncompleteText.REASON_REQUIRED : undefined);
+  readonly canGoOn = $derived(this.anyway !== null && this.reason.trim() !== "" && this.saving === null);
+  readonly maxReason = LIMITS.IEP_REASON_MAX;
   #request = 0;
 
   constructor(
@@ -66,11 +74,36 @@ export class IepPeriodsState {
     return this.load();
   }
 
+  openAnyway(row: PeriodRow) {
+    this.anyway = row;
+    this.reason = "";
+    this.reasonTouched = false;
+  }
+
+  closeAnyway() {
+    this.anyway = null;
+  }
+
+  setReason(value: string) {
+    this.reason = value.slice(0, LIMITS.IEP_REASON_MAX);
+    this.reasonTouched = true;
+  }
+
+  // Goes on with the weeks that were written, with the reason said. Returns the report like generate does.
+  async generateAnyway(): Promise<IepReport | null> {
+    const row = this.anyway;
+    this.reasonTouched = true;
+    if (!row || !this.canGoOn) return null;
+    const report = await this.generate(row, this.reason.trim());
+    if (report) this.anyway = null;
+    return report;
+  }
+
   // Returns the report when it was built, so the page can open it.
-  async generate(row: PeriodRow): Promise<IepReport | null> {
+  async generate(row: PeriodRow, incompleteReason?: string): Promise<IepReport | null> {
     if (this.saving !== null) return null;
     this.saving = row.start;
-    const result = await generateReport(this.studentId, { report_type: this.type!, period_start: row.start, expected_version: row.report?.version ?? 0 });
+    const result = await generateReport(this.studentId, { report_type: this.type!, period_start: row.start, expected_version: row.report?.version ?? 0, ...(incompleteReason ? { incomplete_reason: incompleteReason } : {}) });
     this.saving = null;
     switch (result.status) {
       case LoadStatus.OK:

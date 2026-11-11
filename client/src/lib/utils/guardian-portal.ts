@@ -1,74 +1,132 @@
-import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import { FamilyPortalText, PortalDayLabel } from "#lib/constants/copy.ts";
-import { PORTAL_DAYS, PortalDay } from "#lib/constants/guardian-portal.ts";
+import { FamilyPortalChoice, FamilyPortalText, PeriodStateLabel } from "#lib/constants/copy.ts";
+import { PortalPeriodState } from "#lib/constants/guardian-portal.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { shortDateLabel, todayIn } from "./school-date.ts";
-import type { GuardianPortal, GuardianPortalBody } from "#lib/validation/guardian-portal.ts";
-import { TIME_PATTERN } from "#lib/validation/school-hour.ts";
+import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
+import type { PortalPeriod, PortalPeriodBody } from "#lib/validation/guardian-portal.ts";
+import { daysBetween, shortDateLabel } from "./school-date.ts";
+import type { SelectOption } from "./select.ts";
 
-export type PortalForm = {
-  open: boolean;
-  opens: string;
-  closes: string;
-  days: PortalDay[];
-  reportDays: string;
-  // The reading period has no end when this is on, whatever the number says.
-  noLimit: boolean;
-  sessionHours: string;
+// ---- The two selects. Each value is the hours or the days it stands for, "none" for no limit.
+
+export const SESSION_OPTIONS: SelectOption[] = [
+  { value: "1", label: FamilyPortalChoice.SESSION_HOUR },
+  { value: "12", label: FamilyPortalChoice.SESSION_HALF_DAY },
+  { value: "24", label: FamilyPortalChoice.SESSION_DAY },
+  { value: "168", label: FamilyPortalChoice.SESSION_WEEK },
+];
+
+export const NO_LIMIT = "none";
+
+export const READING_OPTIONS: SelectOption[] = [
+  { value: "30", label: FamilyPortalChoice.READ_MONTH },
+  { value: "90", label: FamilyPortalChoice.READ_QUARTER },
+  { value: NO_LIMIT, label: FamilyPortalChoice.READ_ALWAYS },
+];
+
+// A setting saved with a number that is not a choice (set another way) is still shown, by its number.
+export const sessionChoice = (hours: number): string => String(hours);
+export const readingChoice = (days: number | null): string => (days === null ? NO_LIMIT : String(days));
+
+export const sessionOptionsFor = (hours: number): SelectOption[] => (SESSION_OPTIONS.some((option) => option.value === String(hours)) ? SESSION_OPTIONS : [...SESSION_OPTIONS, { value: String(hours), label: `${hours} hours` }]);
+export const readingOptionsFor = (days: number | null): SelectOption[] =>
+  days === null || READING_OPTIONS.some((option) => option.value === String(days)) ? READING_OPTIONS : [{ value: String(days), label: `${days} days` }, ...READING_OPTIONS];
+
+export const readingDaysOf = (value: string): number | null => (value === NO_LIMIT ? null : Number(value));
+
+// ---- The periods
+
+export enum PeriodColumn {
+  NAME = "name",
+  OPENS = "opens",
+  CLOSES = "closes",
+  DUE = "due",
+  STATUS = "status",
+  ACTIONS = "actions",
+}
+
+export const PERIOD_COLUMNS: readonly TableColumn[] = [
+  { key: PeriodColumn.NAME, label: FamilyPortalText.COLUMN_NAME },
+  { key: PeriodColumn.OPENS, label: FamilyPortalText.COLUMN_OPENS },
+  { key: PeriodColumn.CLOSES, label: FamilyPortalText.COLUMN_CLOSES },
+  { key: PeriodColumn.DUE, label: FamilyPortalText.COLUMN_DUE },
+  { key: PeriodColumn.STATUS, label: FamilyPortalText.COLUMN_STATUS },
+  { key: PeriodColumn.ACTIONS, label: FamilyPortalText.COLUMN_ACTIONS },
+];
+
+// "26 Oct 2026".
+export const periodDay = (isoDate: string) => `${shortDateLabel(isoDate)} ${isoDate.slice(0, 4)}`;
+
+export const PERIOD_STATE_LABEL: Record<PortalPeriodState, PeriodStateLabel> = {
+  [PortalPeriodState.UPCOMING]: PeriodStateLabel.UPCOMING,
+  [PortalPeriodState.OPEN]: PeriodStateLabel.OPEN,
+  [PortalPeriodState.CLOSED]: PeriodStateLabel.CLOSED,
 };
 
-export const PORTAL_DAY_OPTIONS = PORTAL_DAYS.map((value) => ({ value, label: PortalDayLabel[value] }));
+export const PERIOD_STATE_TONE: Record<PortalPeriodState, BadgeTone> = {
+  [PortalPeriodState.UPCOMING]: BadgeTone.INFO,
+  [PortalPeriodState.OPEN]: BadgeTone.SUCCESS,
+  [PortalPeriodState.CLOSED]: BadgeTone.NEUTRAL,
+};
 
-export const portalFormOf = (portal: GuardianPortal): PortalForm => ({
-  open: portal.is_open,
-  opens: portal.open_time,
-  closes: portal.close_time,
-  days: [...portal.days],
-  reportDays: portal.report_days === null ? "" : String(portal.report_days),
-  noLimit: portal.report_days === null,
-  sessionHours: String(portal.session_hours),
+export function periodCell(period: PortalPeriod, key: string): string {
+  switch (key) {
+    case PeriodColumn.NAME:
+      return period.name;
+    case PeriodColumn.OPENS:
+      return periodDay(period.opens_on);
+    case PeriodColumn.CLOSES:
+      return periodDay(period.closes_on);
+    case PeriodColumn.DUE:
+      return periodDay(period.fill_deadline);
+    default:
+      return "";
+  }
+}
+
+// ---- The form of a period
+
+export type PeriodForm = { id: string | null; name: string; opens: string; closes: string; due: string; coversFrom: string; coversTo: string };
+
+export const emptyPeriodForm = (): PeriodForm => ({ id: null, name: "", opens: "", closes: "", due: "", coversFrom: "", coversTo: "" });
+
+export const periodFormOf = (period: PortalPeriod): PeriodForm => ({
+  id: period.id,
+  name: period.name,
+  opens: period.opens_on,
+  closes: period.closes_on,
+  due: period.fill_deadline,
+  coversFrom: period.covers_from ?? "",
+  coversTo: period.covers_to ?? "",
 });
 
-const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-const whole = (value: string, min: number, max: number) => /^\d+$/.test(value.trim()) && Number(value) >= min && Number(value) <= max;
+export const toPeriodBody = (form: PeriodForm): PortalPeriodBody => ({
+  name: form.name.trim(),
+  opens_on: form.opens,
+  closes_on: form.closes,
+  fill_deadline: form.due,
+  covers_from: form.coversFrom === "" ? null : form.coversFrom,
+  covers_to: form.coversTo === "" ? null : form.coversTo,
+});
 
-export type PortalErrors = Partial<Record<"days" | "opens" | "closes" | "reportDays" | "sessionHours", FamilyPortalText>>;
+export type PeriodErrors = Partial<Record<"name" | "opens" | "closes" | "due" | "covers", FamilyPortalText>>;
 
-export function portalErrors(form: PortalForm): PortalErrors {
-  const errors: PortalErrors = {};
-  if (form.days.length === 0) errors.days = FamilyPortalText.DAYS_REQUIRED;
-  if (!TIME_PATTERN.test(form.opens)) errors.opens = FamilyPortalText.TIME_REQUIRED;
-  if (!TIME_PATTERN.test(form.closes)) errors.closes = FamilyPortalText.TIME_REQUIRED;
-  else if (!errors.opens && minutes(form.opens) >= minutes(form.closes)) errors.closes = FamilyPortalText.TIME_ORDER;
-  if (!form.noLimit && !whole(form.reportDays, LIMITS.GUARDIAN_PORTAL_REPORT_DAYS_MIN, LIMITS.GUARDIAN_PORTAL_REPORT_DAYS_MAX)) errors.reportDays = FamilyPortalText.REPORT_DAYS_INVALID;
-  if (!whole(form.sessionHours, LIMITS.GUARDIAN_PORTAL_SESSION_HOURS_MIN, LIMITS.GUARDIAN_PORTAL_SESSION_HOURS_MAX)) errors.sessionHours = FamilyPortalText.SESSION_INVALID;
+const shares = (left: { opens: string; closes: string }, other: PortalPeriod) => left.opens <= other.closes_on && other.opens_on <= left.closes;
+
+// The same rules the server holds to, with the other periods to check against, so most mistakes are said before Save.
+export function periodErrors(form: PeriodForm, others: readonly PortalPeriod[]): PeriodErrors {
+  const errors: PeriodErrors = {};
+  if (form.name.trim() === "") errors.name = FamilyPortalText.NAME_REQUIRED;
+  if (form.opens === "") errors.opens = FamilyPortalText.DATE_REQUIRED;
+  if (form.closes === "") errors.closes = FamilyPortalText.DATE_REQUIRED;
+  else if (form.opens !== "" && form.closes < form.opens) errors.closes = FamilyPortalText.DATE_ORDER;
+  else if (form.opens !== "" && daysBetween(form.opens, form.closes) + 1 > LIMITS.GUARDIAN_PERIOD_DAYS_MAX) errors.closes = FamilyPortalText.TOO_LONG;
+  else if (form.opens !== "" && others.some((other) => other.id !== form.id && shares(form, other))) errors.closes = FamilyPortalText.OVERLAP;
+  if (form.due === "") errors.due = FamilyPortalText.DATE_REQUIRED;
+  else if (form.opens !== "" && form.due >= form.opens) errors.due = FamilyPortalText.DUE_ORDER;
+  if ((form.coversFrom === "") !== (form.coversTo === "")) errors.covers = FamilyPortalText.COVERS_TOGETHER;
+  else if (form.coversFrom !== "" && form.coversTo < form.coversFrom) errors.covers = FamilyPortalText.COVERS_ORDER;
+  else if (form.coversTo !== "" && form.due !== "" && form.coversTo > form.due) errors.covers = FamilyPortalText.COVERS_DEADLINE;
   return errors;
 }
 
-export const hasPortalErrors = (errors: PortalErrors) => Object.keys(errors).length > 0;
-
-export const toPortalBody = (form: PortalForm): GuardianPortalBody => ({
-  is_open: form.open,
-  open_time: form.opens,
-  close_time: form.closes,
-  days: PORTAL_DAYS.filter((day) => form.days.includes(day)),
-  report_days: form.noLimit ? null : Number(form.reportDays),
-  session_hours: Number(form.sessionHours),
-});
-
-// The setting in words, for someone who may look but not change.
-export function portalSummary(portal: GuardianPortal): { label: string; value: string }[] {
-  const picked = PORTAL_DAY_OPTIONS.filter((option) => portal.days.includes(option.value)).map((option) => option.label);
-  return [
-    { label: FamilyPortalText.OPEN_LABEL, value: portal.is_open ? FamilyPortalText.YES : FamilyPortalText.NO },
-    { label: FamilyPortalText.DAYS_LEGEND, value: picked.join(", ") },
-    { label: FamilyPortalText.OPENS_LABEL, value: portal.open_time },
-    { label: FamilyPortalText.CLOSES_LABEL, value: portal.close_time },
-    { label: FamilyPortalText.REPORT_DAYS_LABEL, value: portal.report_days === null ? FamilyPortalText.NO_LIMIT : String(portal.report_days) },
-    { label: FamilyPortalText.SESSION_LABEL, value: String(portal.session_hours) },
-  ];
-}
-
-// "Last changed by sari@school.id, 12 Nov", or that it never was.
-export const lastChanged = (portal: GuardianPortal) =>
-  portal.updated_by === null ? FamilyPortalText.NEVER_CHANGED : `${FamilyPortalText.LAST_CHANGED} ${portal.updated_by}, ${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(portal.updated_at)))}`;
+export const hasPeriodErrors = (errors: PeriodErrors) => Object.keys(errors).length > 0;

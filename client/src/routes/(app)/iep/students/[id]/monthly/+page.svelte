@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import IepGenerateAnywayDialog from "#lib/components/iep/IepGenerateAnywayDialog.svelte";
   import IepPeriodTable from "#lib/components/iep/IepPeriodTable.svelte";
   import { ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -19,6 +20,7 @@
   const studentId = page.params.id ?? "";
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const mayWrite = $derived(canWriteReports(session.user?.permissions ?? []));
+  const mayManage = $derived(session.user?.permissions.includes(Permission.IEP_MANAGE) ?? false);
   const state = new IepPeriodsState(studentId, schoolToday, [IepReportType.MONTHLY]);
   const student = useIepStudent();
 
@@ -44,7 +46,8 @@
 {#if allowed}
   <section class="page">
     {#if state.status === LoadStatus.OK}
-      <IepPeriodTable {state} {mayWrite} caption={IepPeriodText.CAPTION_MONTHLY} ongenerate={generate} onopen={(row) => open(row)} />
+      <IepPeriodTable {state} {mayWrite} {mayManage} caption={IepPeriodText.CAPTION_MONTHLY} ongenerate={generate} onopen={(row) => open(row)} />
+      <IepGenerateAnywayDialog {state} ongenerated={(id) => void goto(iepReportRoute(studentId, id))} />
     {:else if state.status === LoadStatus.UNAVAILABLE || state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
       <ErrorState title={IepReportText.FAILED_TITLE} onretry={() => state.load()} />
     {:else}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepCoverageStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-import { canGenerateRow, canGenerateWeek, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
+import { canGenerateAnyway, canGenerateRow, canGenerateWeek, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-period.ts";
 import { coverage, coverageWeek, reportItem } from "./iep-report-fixtures.ts";
 
 const S = IepCoverageStatus;
@@ -85,5 +85,28 @@ describe("the weeks of a period that are not counted", () => {
     expect(periodInProgress(coverage(IepReportType.MONTHLY, "2026-11-01", { period_ended: false }))).toBe(true);
     expect(periodInProgress(coverage(IepReportType.MONTHLY, "2026-10-01"))).toBe(false);
     expect(periodInProgress(null)).toBe(false);
+  });
+});
+
+describe("going on before every week was written", () => {
+  const late = row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-07", S.SUBMITTED), coverageWeek("2026-09-14", S.MISSING)] }) });
+
+  it("is for a coordinator, once the period is over, with a week written and one owed", () => {
+    expect(canGenerateAnyway(late, true)).toBe(true);
+    expect(canGenerateAnyway(late, false)).toBe(false);
+  });
+
+  it("is not offered while the period runs, when nothing is owed, or when no week was written", () => {
+    const weeks = late.coverage!.weeks;
+    expect(canGenerateAnyway(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: false, weeks }) }), true)).toBe(false);
+    expect(canGenerateAnyway(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-07", S.SUBMITTED)] }) }), true)).toBe(false);
+    expect(canGenerateAnyway(row({ coverage: coverage(IepReportType.MONTHLY, "2026-09-01", { period_ended: true, weeks: [coverageWeek("2026-09-14", S.MISSING)] }) }), true)).toBe(false);
+    expect(canGenerateAnyway(row({ coverage: null }), true)).toBe(false);
+  });
+
+  it("is not offered over a report in review, or one that is up to date, but over one that is out of date", () => {
+    expect(canGenerateAnyway({ ...late, report: reportItem({ status: IepReportStatus.COORDINATOR_REVIEW, is_stale: true }) }, true)).toBe(false);
+    expect(canGenerateAnyway({ ...late, report: reportItem({ status: IepReportStatus.GENERATED }) }, true)).toBe(false);
+    expect(canGenerateAnyway({ ...late, report: reportItem({ status: IepReportStatus.GENERATED, is_stale: true }) }, true)).toBe(true);
   });
 });

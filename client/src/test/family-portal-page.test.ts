@@ -1,14 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiPath } from "#lib/constants/api.ts";
+import { ApiPath, guardianPortalPeriodPath } from "#lib/constants/api.ts";
 import { ClassText, FamilyPortalText } from "#lib/constants/copy.ts";
-import { PortalDay } from "#lib/constants/guardian-portal.ts";
+import { PortalPeriodState } from "#lib/constants/guardian-portal.ts";
 import { Permission } from "#lib/constants/permissions.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { portalFixture } from "./guardian-portal-fixtures.ts";
+import { OTHER_PERIOD_ID, PERIOD_ID, periodFixture, portalFixture } from "./guardian-portal-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
@@ -16,17 +17,22 @@ vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 const { default: FamilyPortalPage } = await import("../routes/(app)/family-portal/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
-const PATH = ApiPath.GUARDIAN_PORTAL;
+const PORTAL = ApiPath.GUARDIAN_PORTAL;
+const PERIODS = ApiPath.GUARDIAN_PORTAL_PERIODS;
 const READ = [Permission.USE, Permission.GUARDIAN_READ];
 const MANAGE = [...READ, Permission.GUARDIAN_MANAGE];
+const october = periodFixture();
+const november = periodFixture({ id: OTHER_PERIOD_ID, name: "Reports for November", opens_on: "2026-11-26", closes_on: "2026-11-30", fill_deadline: "2026-11-24", state: PortalPeriodState.UPCOMING });
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const bodyOf = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).body));
+const dialog = () => screen.getByRole("dialog");
+const type = (label: string, value: string) => fireEvent.input(within(dialog()).getByLabelText(label), { target: { value } });
 
-const open = async (permissions: string[] = MANAGE, routes: Record<string, ReturnType<typeof ok>[]> = { [PATH]: [ok(portalFixture())] }) => {
-  const fetch = mockApi(routes);
+const open = async (permissions: string[] = MANAGE, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
+  const fetch = mockApi({ [PORTAL]: [ok(portalFixture())], [PERIODS]: [ok([november, october])], ...routes });
   session.user = validMe({ permissions });
   render(FamilyPortalPage);
-  await screen.findByText(FamilyPortalText.INTRO);
+  await screen.findByRole("heading", { name: FamilyPortalText.PERIODS_HEADING });
   return fetch;
 };
 
@@ -38,84 +44,166 @@ afterEach(() => {
 });
 
 describe("/family-portal", () => {
-  it("shows a manager the setting in a form, with Save off until something changes", async () => {
+  it("shows the switch with how it is set, the two choices, and the periods newest first", async () => {
     await open();
 
-    expect(screen.getByLabelText(FamilyPortalText.OPENS_LABEL)).toHaveValue("06:00");
-    expect(screen.getByLabelText(FamilyPortalText.CLOSES_LABEL)).toHaveValue("21:00");
-    expect(screen.getByLabelText(FamilyPortalText.REPORT_DAYS_LABEL)).toHaveValue(30);
-    expect(screen.getByLabelText(FamilyPortalText.SESSION_LABEL)).toHaveValue(12);
-    expect(screen.getByRole("checkbox", { name: "Saturday" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Sunday" })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: FamilyPortalText.SAVE })).toBeDisabled();
-    expect(screen.getByText(FamilyPortalText.NEVER_CHANGED)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL })).toBeChecked();
+    expect(screen.getByText(FamilyPortalText.ON)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.SESSION_LABEL}`) })).toHaveTextContent("12 hours");
+    expect(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.READING_LABEL}`) })).toHaveTextContent("30 days");
+    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()).slice(0, 5))).toEqual([
+      ["Reports for November", "26 Nov 2026", "30 Nov 2026", "24 Nov 2026", "Upcoming"],
+      ["Reports for October", "26 Oct 2026", "30 Oct 2026", "24 Oct 2026", "Closed"],
+    ]);
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("saves what was changed, the days in the order of the week, and shows who saved it", async () => {
-    const saved = portalFixture({ close_time: "20:00", days: [PortalDay.MONDAY, PortalDay.SUNDAY], updated_by: "sari@school.id" });
-    const fetch = await open(MANAGE, { [PATH]: [ok(portalFixture()), ok(saved)] });
+  it("closes the portal only after asking, and saves the switch at once", async () => {
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const fetch = await open(MANAGE, { [PORTAL]: [ok(portalFixture()), ok(portalFixture({ is_open: false }))] });
 
-    await fireEvent.input(screen.getByLabelText(FamilyPortalText.CLOSES_LABEL), { target: { value: "20:00" } });
-    await userEvent.click(screen.getByRole("checkbox", { name: "Sunday" }));
-    for (const day of ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) await userEvent.click(screen.getByRole("checkbox", { name: day }));
-    await userEvent.click(screen.getByRole("button", { name: FamilyPortalText.SAVE }));
+    await userEvent.click(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL }));
+    expect(calls(fetch, "PUT")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(bodyOf(calls(fetch, "PUT")[0]!)).toEqual({ is_open: true, open_time: "06:00", close_time: "20:00", days: [PortalDay.MONDAY, PortalDay.SUNDAY], report_days: 30, session_hours: 12 });
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(bodyOf(calls(fetch, "PUT")[0]!)).toEqual({ is_open: false, report_days: 30, session_hours: 12 });
+    await vi.waitFor(() => expect(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL })).not.toBeChecked());
     expect(toast.items.map((item) => item.message)).toContain(FamilyPortalText.SAVED);
-    expect(await screen.findByText(/Last changed by sari@school.id/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: FamilyPortalText.SAVE })).toBeDisabled();
   });
 
-  it("sends no limit as null, and turns the number off while there is none", async () => {
-    const fetch = await open(MANAGE, { [PATH]: [ok(portalFixture()), ok(portalFixture({ report_days: null }))] });
+  it("opens the portal without asking", async () => {
+    const ask = vi.spyOn(confirm, "ask");
+    const fetch = await open(MANAGE, { [PORTAL]: [ok(portalFixture({ is_open: false })), ok(portalFixture())] });
 
-    await userEvent.click(screen.getByRole("checkbox", { name: FamilyPortalText.NO_LIMIT }));
-    expect(screen.getByLabelText(FamilyPortalText.REPORT_DAYS_LABEL)).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: FamilyPortalText.SAVE }));
+    await userEvent.click(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(bodyOf(calls(fetch, "PUT")[0]!).report_days).toBeNull();
+    expect(ask).not.toHaveBeenCalled();
+    expect(bodyOf(calls(fetch, "PUT")[0]!).is_open).toBe(true);
   });
 
-  it("says what is wrong once a field was touched, and keeps Save off", async () => {
+  it("saves a choice of the sign in and the reading period as soon as it is made", async () => {
+    const fetch = await open(MANAGE, { [PORTAL]: [ok(portalFixture()), ok(portalFixture({ session_hours: 24 })), ok(portalFixture({ session_hours: 24, report_days: null }))] });
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.SESSION_LABEL}`) }));
+    await userEvent.click(screen.getByRole("option", { name: "1 day" }));
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(bodyOf(calls(fetch, "PUT")[0]!)).toEqual({ is_open: true, report_days: 30, session_hours: 24 });
+
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(`^${FamilyPortalText.READING_LABEL}`) }));
+    await userEvent.click(screen.getByRole("option", { name: "No limit" }));
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(2));
+    expect(bodyOf(calls(fetch, "PUT")[1]!)).toEqual({ is_open: true, report_days: null, session_hours: 24 });
+  });
+
+  it("adds a period with Save off until it works, and sends the days as typed", async () => {
+    const added = periodFixture({ id: "9a1b0000-0000-4000-8000-000000000003", name: "Reports for December", opens_on: "2026-12-14", closes_on: "2026-12-18", fill_deadline: "2026-12-10", state: PortalPeriodState.UPCOMING });
+    const fetch = await open(MANAGE, { [PERIODS]: [ok([november, october]), { status: 201, body: { data: added } }] });
+
+    await userEvent.click(screen.getByRole("button", { name: FamilyPortalText.ADD_PERIOD }));
+    expect(within(dialog()).getByRole("button", { name: FamilyPortalText.SAVE })).toBeDisabled();
+    await type(FamilyPortalText.NAME_LABEL, "Reports for December");
+    await type(FamilyPortalText.OPENS_LABEL, "2026-12-14");
+    await type(FamilyPortalText.CLOSES_LABEL, "2026-12-18");
+    await type(FamilyPortalText.DUE_LABEL, "2026-12-10");
+    await userEvent.click(within(dialog()).getByRole("button", { name: FamilyPortalText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(bodyOf(calls(fetch, "POST")[0]!)).toEqual({ name: "Reports for December", opens_on: "2026-12-14", closes_on: "2026-12-18", fill_deadline: "2026-12-10", covers_from: null, covers_to: null });
+    expect(await screen.findByText("Reports for December")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says what is wrong once a field was touched, before Save", async () => {
     await open();
+    await userEvent.click(screen.getByRole("button", { name: FamilyPortalText.ADD_PERIOD }));
 
-    await fireEvent.input(screen.getByLabelText(FamilyPortalText.CLOSES_LABEL), { target: { value: "05:00" } });
-    await fireEvent.input(screen.getByLabelText(FamilyPortalText.SESSION_LABEL), { target: { value: "0" } });
-    await userEvent.click(screen.getByRole("checkbox", { name: "Saturday" }));
-    for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) await userEvent.click(screen.getByRole("checkbox", { name: day }));
+    await type(FamilyPortalText.NAME_LABEL, "Reports");
+    await type(FamilyPortalText.OPENS_LABEL, "2026-12-14");
+    await type(FamilyPortalText.CLOSES_LABEL, "2026-12-10");
+    await type(FamilyPortalText.DUE_LABEL, "2026-12-14");
 
-    expect(screen.getByText(FamilyPortalText.TIME_ORDER)).toBeInTheDocument();
-    expect(screen.getByText(FamilyPortalText.SESSION_INVALID)).toBeInTheDocument();
-    expect(screen.getByText(FamilyPortalText.DAYS_REQUIRED)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: FamilyPortalText.SAVE })).toBeDisabled();
+    expect(within(dialog()).getByText(FamilyPortalText.DATE_ORDER)).toBeInTheDocument();
+    expect(within(dialog()).getByText(FamilyPortalText.DUE_ORDER)).toBeInTheDocument();
+    expect(within(dialog()).getByRole("button", { name: FamilyPortalText.SAVE })).toBeDisabled();
   });
 
-  it("keeps a number to three digits", async () => {
-    await open();
+  it("refuses a period that shares a day with another before it is sent", async () => {
+    const fetch = await open();
+    await userEvent.click(screen.getByRole("button", { name: FamilyPortalText.ADD_PERIOD }));
 
-    await fireEvent.input(screen.getByLabelText(FamilyPortalText.SESSION_LABEL), { target: { value: "12345" } });
+    await type(FamilyPortalText.NAME_LABEL, "Clash");
+    await type(FamilyPortalText.OPENS_LABEL, "2026-11-28");
+    await type(FamilyPortalText.CLOSES_LABEL, "2026-12-02");
+    await type(FamilyPortalText.DUE_LABEL, "2026-11-25");
 
-    expect(screen.getByLabelText(FamilyPortalText.SESSION_LABEL)).toHaveValue(123);
+    expect(within(dialog()).getByText(FamilyPortalText.OVERLAP)).toBeInTheDocument();
+    expect(calls(fetch, "POST")).toHaveLength(0);
   });
 
-  it("shows what the server refused", async () => {
-    await open(MANAGE, { [PATH]: [ok(portalFixture()), { status: 400, body: { errors: "The portal must open before it closes" } }] });
+  it("shows what the server refused and keeps the dialog", async () => {
+    await open(MANAGE, { [PERIODS]: [ok([november, october]), { status: 409, body: { errors: "Another period already shares a day with this one" } }] });
+    await userEvent.click(screen.getByRole("button", { name: FamilyPortalText.ADD_PERIOD }));
+    await type(FamilyPortalText.NAME_LABEL, "Reports");
+    await type(FamilyPortalText.OPENS_LABEL, "2026-12-14");
+    await type(FamilyPortalText.CLOSES_LABEL, "2026-12-18");
+    await type(FamilyPortalText.DUE_LABEL, "2026-12-10");
 
-    await fireEvent.input(screen.getByLabelText(FamilyPortalText.SESSION_LABEL), { target: { value: "24" } });
-    await userEvent.click(screen.getByRole("button", { name: FamilyPortalText.SAVE }));
+    await userEvent.click(within(dialog()).getByRole("button", { name: FamilyPortalText.SAVE }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("The portal must open before it closes");
+    expect(await within(dialog()).findByRole("alert")).toHaveTextContent("Another period already shares a day with this one");
   });
 
-  it("shows someone who may only look the setting in words, without a form or a button", async () => {
+  it("opens a period to change it, with Save off until it differs", async () => {
+    const fetch = await open(MANAGE, { [guardianPortalPeriodPath(PERIOD_ID)]: [ok({ ...october, closes_on: "2026-10-31" })] });
+    await userEvent.click(screen.getByRole("button", { name: `${FamilyPortalText.ROW_ACTIONS}: Reports for October` }));
+    await userEvent.click(screen.getByRole("menuitem", { name: FamilyPortalText.EDIT }));
+
+    expect(within(dialog()).getByLabelText(FamilyPortalText.NAME_LABEL)).toHaveValue("Reports for October");
+    expect(within(dialog()).getByRole("button", { name: FamilyPortalText.SAVE })).toBeDisabled();
+    await type(FamilyPortalText.CLOSES_LABEL, "2026-10-31");
+    await userEvent.click(within(dialog()).getByRole("button", { name: FamilyPortalText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(bodyOf(calls(fetch, "PUT")[0]!).closes_on).toBe("2026-10-31");
+  });
+
+  it("deletes a period after asking", async () => {
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const fetch = await open(MANAGE, { [guardianPortalPeriodPath(PERIOD_ID)]: [ok({ id: PERIOD_ID })] });
+    const remove = async () => {
+      await userEvent.click(screen.getByRole("button", { name: `${FamilyPortalText.ROW_ACTIONS}: Reports for October` }));
+      await userEvent.click(screen.getByRole("menuitem", { name: FamilyPortalText.DELETE }));
+    };
+
+    await remove();
+    expect(calls(fetch, "DELETE")).toHaveLength(0);
+    await remove();
+
+    await vi.waitFor(() => expect(calls(fetch, "DELETE")).toHaveLength(1));
+    expect(ask).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(screen.queryByText("Reports for October")).toBeNull());
+  });
+
+  it("says there is no period yet, and offers the first", async () => {
+    await open(MANAGE, { [PERIODS]: [ok([])] });
+
+    expect(screen.getByText(FamilyPortalText.EMPTY_TITLE)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: FamilyPortalText.ADD_PERIOD }));
+    expect(screen.getByRole("dialog", { name: FamilyPortalText.ADD_TITLE })).toBeInTheDocument();
+  });
+
+  it("shows someone who may only look the settings and the periods, with nothing to press", async () => {
     await open(READ);
 
-    expect(screen.getByText("Monday, Tuesday, Wednesday, Thursday, Friday, Saturday")).toBeInTheDocument();
-    expect(screen.getByText(FamilyPortalText.READ_ONLY)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: FamilyPortalText.SAVE })).toBeNull();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL })).toBeDisabled();
+    expect(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.SESSION_LABEL}`) })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: FamilyPortalText.ADD_PERIOD })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: FamilyPortalText.COLUMN_ACTIONS })).toBeNull();
+    expect(screen.getByText("Reports for October")).toBeInTheDocument();
   });
 
   it("is closed to someone with no right to see it, and asks the server for nothing", async () => {
@@ -128,17 +216,13 @@ describe("/family-portal", () => {
   });
 
   it("offers to try again after a failure", async () => {
-    const fetch = await openFailing();
+    const fetch = mockApi({ [PORTAL]: [{ status: 500, body: { errors: "x" } }, ok(portalFixture())], [PERIODS]: [ok([october]), ok([october])] });
+    session.user = validMe({ permissions: MANAGE });
+    render(FamilyPortalPage);
 
     await userEvent.click(await screen.findByRole("button", { name: /try again/i }));
 
-    await vi.waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThan(1));
+    await vi.waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThan(2));
+    expect(await screen.findByRole("heading", { name: FamilyPortalText.PERIODS_HEADING })).toBeInTheDocument();
   });
 });
-
-async function openFailing() {
-  const fetch = mockApi({ [PATH]: [{ status: 500, body: { errors: "x" } }, ok(portalFixture())] });
-  session.user = validMe({ permissions: MANAGE });
-  render(FamilyPortalPage);
-  return fetch;
-}

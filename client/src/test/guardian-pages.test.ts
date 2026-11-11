@@ -41,7 +41,7 @@ const item = (id: string, student = { id: ANA, full_name: "Ana" }, acknowledged_
   acknowledged_at,
 });
 const goal = { goal_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", goal_text: "Greets classmates", status: "ACTIVE", weeks_of_evidence: 3, progress: "Greeted two classmates", strengths: "Warm", support_needs: "Picture cards", home_school_connection: "Practice at home" };
-const detail = (over: Record<string, unknown> = {}) => ({ ...item(PUB_1), is_current: true, report: { student: { id: ANA, full_name: "Ana" }, goals: [goal] }, ...over });
+const detail = (over: Record<string, unknown> = {}) => ({ ...item(PUB_1), is_current: true, report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], weeks_expected: null, weeks_written: null }, ...over });
 
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
@@ -381,7 +381,7 @@ describe("guardian report page", () => {
   });
 
   it("shows the narrative first and the three points beside it, and leaves out a point the school left empty", async () => {
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, support_needs: "  " }] } }))] });
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, support_needs: "  " }], weeks_expected: null, weeks_written: null } }))] });
     render(ReportPage);
 
     expect(await screen.findByText(GuardianText.PROGRESS)).toBeTruthy();
@@ -398,6 +398,18 @@ describe("guardian report page", () => {
     expect(screen.getByText("Weekly Report")).toBeTruthy();
     expect(screen.getByText("Week 2, Sept")).toBeTruthy();
     expect(screen.getByText("Shared 21 Sept")).toBeTruthy();
+  });
+
+  it("says how many weeks of notes it is based on when it was made before all were written, and nothing otherwise", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], weeks_expected: 4, weeks_written: 3 } }))] });
+    render(ReportPage);
+    expect(await screen.findByText("Based on 3 of 4 weeks of notes")).toBeTruthy();
+    cleanup();
+
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], weeks_expected: 4, weeks_written: 4 } }))] });
+    render(ReportPage);
+    await screen.findByText("Greets classmates");
+    expect(screen.queryByText(/of 4 weeks of notes/)).toBeNull();
   });
 
   it("marks the report as read once, and then says when", async () => {

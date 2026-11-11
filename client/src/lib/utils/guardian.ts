@@ -41,3 +41,9 @@ export const childChoices = (children: GuardianMe["children"]) => [...new Map(ch
 export function splitReports<T extends { acknowledged_at: string | null }>(items: readonly T[]): { fresh: T[]; earlier: T[] } {
   return { fresh: items.filter((item) => item.acknowledged_at === null), earlier: items.filter((item) => item.acknowledged_at !== null) };
 }
+
+// "Based on 3 of 4 weeks of notes" when the report was made before every week was written, nothing otherwise.
+export function incompleteNote(report: { weeks_expected: number | null; weeks_written: number | null }): string | null {
+  const { weeks_expected: expected, weeks_written: written } = report;
+  return expected !== null && written !== null && written < expected ? `${GuardianText.BASED_ON} ${written} ${GuardianText.BASED_OF} ${expected} ${GuardianText.WEEK_NOTES_MANY}` : null;
+}

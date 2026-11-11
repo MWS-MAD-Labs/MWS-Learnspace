@@ -1,8 +1,8 @@
-import { cleanup, render, screen, within } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportCoveragePath, iepReportPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
-import { IepGoalListText, IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
+import { IepGoalListText, IepIncompleteText, IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
 import { IepCoverageStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepReportRoute } from "#lib/constants/routes.ts";
@@ -215,6 +215,36 @@ describe("/iep/students/[id]/monthly", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: IepGoalListText.DELETE_REPORT }));
     await vi.waitFor(() => expect(calls(fetch, "DELETE")).toHaveLength(1));
     expect(toast.items.map((item) => item.message)).toContain(IepGoalListText.REPORT_DELETED);
+  });
+
+  it("lets a coordinator go on with the weeks that were written, with the reason, once the period is over", async () => {
+    const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE, Permission.IEP_MANAGE];
+    const fetch = await openMonthly(
+      {
+        ...reportsOf(IepReportType.MONTHLY, []),
+        ...months({ "2026-09-01": { period_ended: true, weeks: [coverageWeek("2026-09-07", S.SUBMITTED), coverageWeek("2026-09-14", S.MISSING)] } }),
+        [iepStudentReportsWritePath(IEP_STUDENT_ID)]: [ok(report({ id: REPORT_ID, report_type: IepReportType.MONTHLY }))],
+      },
+      MANAGER,
+    );
+
+    await openMenu("September 2026");
+    await userEvent.click(screen.getByRole("menuitem", { name: IepIncompleteText.GENERATE_ANYWAY }));
+    const dialog = screen.getByRole("dialog", { name: IepIncompleteText.TITLE });
+    expect(within(dialog).getByRole("button", { name: IepIncompleteText.CONFIRM })).toBeDisabled();
+    await fireEvent.input(within(dialog).getByLabelText(IepIncompleteText.REASON_LABEL), { target: { value: "The teacher was away" } });
+    await userEvent.click(within(dialog).getByRole("button", { name: IepIncompleteText.CONFIRM }));
+
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(JSON.parse(String((calls(fetch, "POST")[0]![1] as RequestInit).body))).toEqual({ report_type: IepReportType.MONTHLY, period_start: "2026-09-01", expected_version: 0, incomplete_reason: "The teacher was away" });
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepReportRoute(IEP_STUDENT_ID, REPORT_ID)));
+  });
+
+  it("does not offer it to someone who only writes, or while the weeks are all there", async () => {
+    await openMonthly({ ...reportsOf(IepReportType.MONTHLY, []), ...months({ "2026-09-01": { period_ended: true, weeks: [coverageWeek("2026-09-07", S.SUBMITTED), coverageWeek("2026-09-14", S.MISSING)] }, "2026-10-01": { complete: true, weeks: [coverageWeek("2026-10-05", S.SUBMITTED)] } }) });
+
+    await openMenu("September 2026");
+    expect(screen.queryByRole("menuitem", { name: IepIncompleteText.GENERATE_ANYWAY })).toBeNull();
   });
 
   it("shows a reader the weeks and the reports, without a menu to build", async () => {

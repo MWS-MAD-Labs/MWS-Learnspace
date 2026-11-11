@@ -59,3 +59,10 @@ export const canDeleteReport = (report: IepReportItem | null, mayWrite: boolean)
 // A weekly report is built from a submitted week, by someone who writes, unless one stands in the way.
 export const canGenerateWeek = (report: IepReportItem | null, submitted: boolean, mayWrite: boolean) =>
   mayWrite && submitted && (report === null || (report.is_stale && !reportBlocksGenerate(report)));
+
+// A coordinator can go on before every week was written once the period is over, when at least one week was submitted and a
+// report is not already made, in review or up to date.
+export const canGenerateAnyway = (row: PeriodRow, mayManage: boolean) => {
+  const { owed, submitted } = coverageCounts(row.coverage);
+  return mayManage && row.coverage?.period_ended === true && owed.length > 0 && submitted > 0 && (row.report === null || (row.report.is_stale && !reportBlocksGenerate(row.report)));
+};

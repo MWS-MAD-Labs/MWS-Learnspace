@@ -5,6 +5,7 @@
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import type { GuardianReportState } from "#lib/stores/guardian-report.svelte.ts";
+  import { incompleteNote } from "#lib/utils/guardian.ts";
   import { reportPeriodLabel, reportPeriodShort, reportTitle } from "#lib/utils/iep-report.ts";
   import { formatSchoolDateTime, shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
@@ -13,6 +14,7 @@
 
   // What helps, what the family can do, and what is going well, side by side. A point the school left empty is not shown.
   // Strengths, what helps, and what to do at home, side by side, each with a colour of its own. A point left empty is not shown.
+  const note = $derived(incompleteNote(report.report));
   const points = (goal: GuardianReport["report"]["goals"][number]) =>
     [
       { id: "strengths", title: GuardianText.STRENGTHS, text: goal.strengths },
@@ -28,6 +30,7 @@
       <span class="chip">{reportTitle(report.report_type)}</span>
       <span class="chip" title={reportPeriodLabel(report.report_type, report.period_start, report.period_end)}>{reportPeriodShort(report.report_type, report.period_start, report.period_end)}</span>
     </p>
+    {#if note}<p class="shared">{note}</p>{/if}
     <p class="shared" title={formatSchoolDateTime(report.published_at, SCHOOL_TIME_ZONE)}>{GuardianText.PUBLISHED} {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(report.published_at)))}</p>
   </header>
 

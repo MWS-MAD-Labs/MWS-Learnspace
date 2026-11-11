@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const sources = import.meta.glob("/src/**/*.svelte", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 // Round shapes that are meant to be round: avatars, spinners, and the dot of a toast.
-const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/components/ui/Spinner.svelte", "/src/lib/components/ui/Toaster.svelte", "/src/lib/components/ui/RoleBadge.svelte"];
+const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/components/ui/Switch.svelte", "/src/lib/components/ui/Spinner.svelte", "/src/lib/components/ui/Toaster.svelte", "/src/lib/components/ui/RoleBadge.svelte"];
 
 type Rule = { name: string; pattern: RegExp; allowedIn?: string[] };
 

@@ -17,6 +17,7 @@ export enum ApiPath {
   AUDIT_SUMMARY = "/api/audit-summary",
   SCHOOL_HOURS = "/api/school-hours",
   GUARDIAN_PORTAL = "/api/guardian-portal",
+  GUARDIAN_PORTAL_PERIODS = "/api/guardian-portal/periods",
 }
 
 export type ClassStudentsPath = `${ApiPath.CLASSES}/${string}/students`;
@@ -101,6 +102,9 @@ export const attendanceAuditPath = (params: Partial<Record<AttendanceQuery, stri
 export type HolidayPath = `${ApiPath.SCHOOL_HOLIDAYS}/${string}`;
 
 export const holidayPath = (id: string): HolidayPath => `${ApiPath.SCHOOL_HOLIDAYS}/${encodeURIComponent(id)}`;
+
+export type GuardianPortalPeriodPath = `${ApiPath.GUARDIAN_PORTAL_PERIODS}/${string}`;
+export const guardianPortalPeriodPath = (id: string): GuardianPortalPeriodPath => `${ApiPath.GUARDIAN_PORTAL_PERIODS}/${encodeURIComponent(id)}`;
 
 export type SchoolHourPath = `${ApiPath.SCHOOL_HOURS}/${string}`;
 
@@ -208,6 +212,7 @@ export type ApiUrl =
   | AttendanceCorrectionPath
   | HolidayPath
   | SchoolHourPath
+  | GuardianPortalPeriodPath
   | ObservationPath;
 
 export enum SsoQuery {

@@ -58,6 +58,7 @@ export const iepStudentSchema = z.object({
   need_types: z.array(z.enum(SpecialNeedType)),
   support_teacher: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable(),
   awaiting_review: z.number().int().min(0),
+  overdue_weeks: z.number().int().min(0),
   updated_at: z.string().nullable(),
 });
 

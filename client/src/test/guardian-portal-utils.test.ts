@@ -1,53 +1,91 @@
 import { describe, expect, it } from "vitest";
-import { FamilyPortalText } from "#lib/constants/copy.ts";
-import { PortalDay } from "#lib/constants/guardian-portal.ts";
-import { hasPortalErrors, lastChanged, portalErrors, portalFormOf, portalSummary, toPortalBody, type PortalForm } from "#lib/utils/guardian-portal.ts";
-import { portalFixture } from "./guardian-portal-fixtures.ts";
+import { FamilyPortalText, PeriodStateLabel } from "#lib/constants/copy.ts";
+import { PortalPeriodState } from "#lib/constants/guardian-portal.ts";
+import {
+  NO_LIMIT,
+  PERIOD_STATE_LABEL,
+  PeriodColumn,
+  emptyPeriodForm,
+  hasPeriodErrors,
+  periodCell,
+  periodDay,
+  periodErrors,
+  periodFormOf,
+  readingChoice,
+  readingDaysOf,
+  readingOptionsFor,
+  sessionChoice,
+  sessionOptionsFor,
+  toPeriodBody,
+  type PeriodForm,
+} from "#lib/utils/guardian-portal.ts";
+import { OTHER_PERIOD_ID, periodFixture } from "./guardian-portal-fixtures.ts";
 
-const form = (over: Partial<PortalForm> = {}): PortalForm => ({ ...portalFormOf(portalFixture()), ...over });
+const valid = (over: Partial<PeriodForm> = {}): PeriodForm => ({ id: null, name: "Reports for November", opens: "2026-11-26", closes: "2026-11-30", due: "2026-11-24", coversFrom: "", coversTo: "", ...over });
 
-describe("the form of the family portal", () => {
-  it("is made of the setting, with no limit when the reading period has none", () => {
-    expect(portalFormOf(portalFixture({ report_days: null }))).toMatchObject({ noLimit: true, reportDays: "", opens: "06:00", closes: "21:00", sessionHours: "12" });
-    expect(portalFormOf(portalFixture({ report_days: 30 }))).toMatchObject({ noLimit: false, reportDays: "30" });
+describe("the choices of the portal", () => {
+  it("turns a setting into the value of its select and back", () => {
+    expect(sessionChoice(24)).toBe("24");
+    expect(readingChoice(30)).toBe("30");
+    expect(readingChoice(null)).toBe(NO_LIMIT);
+    expect(readingDaysOf("90")).toBe(90);
+    expect(readingDaysOf(NO_LIMIT)).toBeNull();
   });
 
-  it("is sent as the setting, the days in the order of the week and no limit as null", () => {
-    const body = toPortalBody(form({ days: [PortalDay.SUNDAY, PortalDay.MONDAY], noLimit: true, reportDays: "99", sessionHours: "24" }));
+  it("still shows a number that is not one of the choices", () => {
+    expect(sessionOptionsFor(12).map((option) => option.label)).toEqual(["1 hour", "12 hours", "1 day", "7 days"]);
+    expect(sessionOptionsFor(5).at(-1)).toEqual({ value: "5", label: "5 hours" });
+    expect(readingOptionsFor(null).map((option) => option.label)).toEqual(["30 days", "90 days", "No limit"]);
+    expect(readingOptionsFor(45)[0]).toEqual({ value: "45", label: "45 days" });
+  });
+});
 
-    expect(body).toEqual({ is_open: true, open_time: "06:00", close_time: "21:00", days: [PortalDay.MONDAY, PortalDay.SUNDAY], report_days: null, session_hours: 24 });
-    expect(toPortalBody(form({ noLimit: false, reportDays: "45" })).report_days).toBe(45);
+describe("the periods", () => {
+  it("writes a day with its year, and names the cells", () => {
+    expect(periodDay("2026-10-26")).toBe("26 Oct 2026");
+    const period = periodFixture();
+    expect([PeriodColumn.NAME, PeriodColumn.OPENS, PeriodColumn.CLOSES, PeriodColumn.DUE].map((key) => periodCell(period, key))).toEqual(["Reports for October", "26 Oct 2026", "30 Oct 2026", "24 Oct 2026"]);
+    expect(PERIOD_STATE_LABEL[PortalPeriodState.OPEN]).toBe(PeriodStateLabel.OPEN);
   });
 
-  it("finds nothing wrong with a setting that works", () => {
-    expect(hasPortalErrors(portalErrors(form()))).toBe(false);
+  it("makes the form of a period and sends it back, with nothing covered as null", () => {
+    const form = periodFormOf(periodFixture({ covers_from: "2026-10-01", covers_to: "2026-10-23" }));
+
+    expect(form).toMatchObject({ id: periodFixture().id, coversFrom: "2026-10-01", coversTo: "2026-10-23" });
+    expect(toPeriodBody(form)).toEqual({ name: "Reports for October", opens_on: "2026-10-26", closes_on: "2026-10-30", fill_deadline: "2026-10-24", covers_from: "2026-10-01", covers_to: "2026-10-23" });
+    expect(toPeriodBody(valid({ name: "  Reports  " }))).toMatchObject({ name: "Reports", covers_from: null, covers_to: null });
+    expect(emptyPeriodForm()).toMatchObject({ id: null, name: "", opens: "" });
   });
 
-  it("asks for a day, for times in order, and for numbers inside the limits", () => {
-    expect(portalErrors(form({ days: [] })).days).toBe(FamilyPortalText.DAYS_REQUIRED);
-    expect(portalErrors(form({ opens: "" })).opens).toBe(FamilyPortalText.TIME_REQUIRED);
-    expect(portalErrors(form({ opens: "21:00", closes: "06:00" })).closes).toBe(FamilyPortalText.TIME_ORDER);
-    expect(portalErrors(form({ opens: "06:00", closes: "06:00" })).closes).toBe(FamilyPortalText.TIME_ORDER);
-    expect(portalErrors(form({ noLimit: false, reportDays: "0" })).reportDays).toBe(FamilyPortalText.REPORT_DAYS_INVALID);
-    expect(portalErrors(form({ noLimit: false, reportDays: "366" })).reportDays).toBe(FamilyPortalText.REPORT_DAYS_INVALID);
-    expect(portalErrors(form({ noLimit: true, reportDays: "" })).reportDays).toBeUndefined();
-    expect(portalErrors(form({ sessionHours: "0" })).sessionHours).toBe(FamilyPortalText.SESSION_INVALID);
-    expect(portalErrors(form({ sessionHours: "169" })).sessionHours).toBe(FamilyPortalText.SESSION_INVALID);
-    expect(portalErrors(form({ sessionHours: "" })).sessionHours).toBe(FamilyPortalText.SESSION_INVALID);
+  it("finds nothing wrong with a period that works", () => {
+    expect(hasPeriodErrors(periodErrors(valid(), []))).toBe(false);
+    expect(hasPeriodErrors(periodErrors(valid({ coversFrom: "2026-11-01", coversTo: "2026-11-23" }), []))).toBe(false);
   });
 
-  it("says the setting in words, and who changed it last", () => {
-    const lines = portalSummary(portalFixture({ days: [PortalDay.MONDAY, PortalDay.TUESDAY], report_days: null }));
+  it("asks for a name and the three days", () => {
+    const errors = periodErrors(emptyPeriodForm(), []);
 
-    expect(lines.map((line) => [line.label, line.value])).toEqual([
-      ["Portal Open", "Yes"],
-      ["Days Open", "Monday, Tuesday"],
-      ["Opens At", "06:00"],
-      ["Closes At", "21:00"],
-      ["Reading Period (Days)", "No Limit"],
-      ["Sign-in Length (Hours)", "12"],
-    ]);
-    expect(lastChanged(portalFixture({ updated_by: "sari@school.id", updated_at: "2026-11-12T03:00:00.000Z" }))).toBe("Last changed by sari@school.id, 12 Nov");
-    expect(lastChanged(portalFixture({ updated_by: null }))).toBe("Not changed yet.");
+    expect(errors).toMatchObject({ name: FamilyPortalText.NAME_REQUIRED, opens: FamilyPortalText.DATE_REQUIRED, closes: FamilyPortalText.DATE_REQUIRED, due: FamilyPortalText.DATE_REQUIRED });
+  });
+
+  it("holds to the order of the days and the length of a period", () => {
+    expect(periodErrors(valid({ closes: "2026-11-25" }), []).closes).toBe(FamilyPortalText.DATE_ORDER);
+    expect(periodErrors(valid({ opens: "2026-11-01", closes: "2027-01-31" }), []).closes).toBe(FamilyPortalText.TOO_LONG);
+    expect(periodErrors(valid({ due: "2026-11-26" }), []).due).toBe(FamilyPortalText.DUE_ORDER);
+    expect(periodErrors(valid({ due: "2026-11-27" }), []).due).toBe(FamilyPortalText.DUE_ORDER);
+  });
+
+  it("asks for both days covered or neither, in order, and ending by the deadline", () => {
+    expect(periodErrors(valid({ coversFrom: "2026-11-01" }), []).covers).toBe(FamilyPortalText.COVERS_TOGETHER);
+    expect(periodErrors(valid({ coversFrom: "2026-11-20", coversTo: "2026-11-10" }), []).covers).toBe(FamilyPortalText.COVERS_ORDER);
+    expect(periodErrors(valid({ coversFrom: "2026-11-01", coversTo: "2026-11-25" }), []).covers).toBe(FamilyPortalText.COVERS_DEADLINE);
+  });
+
+  it("refuses a period that shares a day with another, but not with itself", () => {
+    const other = periodFixture({ id: OTHER_PERIOD_ID, opens_on: "2026-11-28", closes_on: "2026-12-02", fill_deadline: "2026-11-26" });
+
+    expect(periodErrors(valid(), [other]).closes).toBe(FamilyPortalText.OVERLAP);
+    expect(periodErrors(valid({ id: OTHER_PERIOD_ID }), [other]).closes).toBeUndefined();
+    expect(periodErrors(valid({ closes: "2026-11-27" }), [other]).closes).toBeUndefined();
   });
 });

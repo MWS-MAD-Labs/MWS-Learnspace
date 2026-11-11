@@ -159,9 +159,15 @@ describe("what to do next on the plan", () => {
 });
 
 describe("the columns of the student list", () => {
-  it("adds Awaiting Review after Status for a reviewer only", () => {
+  it("adds Awaiting Review and Overdue after Status for a reviewer only", () => {
     expect(iepColumns(false)).toEqual(IEP_COLUMNS);
-    expect(iepColumns(true).map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Awaiting Review", "Active Goals", "Responsible", "Open Items", "Updated"]);
+    expect(iepColumns(true).map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Awaiting Review", "Overdue", "Active Goals", "Responsible", "Open Items", "Updated"]);
+  });
+
+  it("shows how many weeks are late in words, or a dash for none", () => {
+    expect(iepCell(iepStudent({ overdue_weeks: 3 }), "overdue")).toBe("3 weeks late");
+    expect(iepCell(iepStudent({ overdue_weeks: 1 }), "overdue")).toBe("1 week late");
+    expect(iepCell(iepStudent({ overdue_weeks: 0 }), "overdue")).toBe(ClassText.EMPTY_VALUE);
   });
 
   it("shows the number of reports waiting, or a dash for none", () => {

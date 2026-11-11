@@ -1,0 +1,83 @@
+<script lang="ts">
+  // An on and off switch for a setting that takes effect at once. The text beside it says what it is, and the one next to
+  // that says which way it is set.
+  type Props = { id: string; label: string; checked: boolean; stateLabel?: string; disabled?: boolean; onchange?: (checked: boolean) => void };
+
+  let { id, label, checked, stateLabel, disabled = false, onchange }: Props = $props();
+</script>
+
+<div class="switch">
+  <button {id} type="button" role="switch" aria-checked={checked} aria-label={label} {disabled} class:on={checked} onclick={() => onchange?.(!checked)}>
+    <span class="thumb" aria-hidden="true"></span>
+  </button>
+  <span class="text">
+    <span class="label">{label}</span>
+    {#if stateLabel}<span class="state">{stateLabel}</span>{/if}
+  </span>
+</div>
+
+<style lang="scss">
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  button {
+    position: relative;
+    flex: none;
+    width: 2.75rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-sunken);
+    cursor: pointer;
+    @include transition(background-color, border-color);
+
+    &.on {
+      border-color: var(--color-primary);
+      background: var(--color-primary);
+    }
+
+    &:focus-visible {
+      @include field-focus;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  .thumb {
+    position: absolute;
+    top: 50%;
+    left: 0.1875rem;
+    width: 1.0625rem;
+    height: 1.0625rem;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-card);
+    box-shadow: var(--shadow-xs);
+    transform: translateY(-50%);
+    @include transition(left);
+  }
+
+  button.on .thumb {
+    left: 1.5rem;
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .label {
+    font-weight: 600;
+  }
+
+  .state {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+</style>

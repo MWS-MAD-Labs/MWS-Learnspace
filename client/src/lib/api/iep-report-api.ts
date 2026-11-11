@@ -22,7 +22,7 @@ export const fetchStudentReports = (studentId: string, params: Partial<Record<Ie
 
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
 
-export async function generateReport(studentId: string, body: { report_type: IepReportType; period_start: string; expected_version: number }): Promise<ChangeResult<IepReport>> {
+export async function generateReport(studentId: string, body: { report_type: IepReportType; period_start: string; expected_version: number; incomplete_reason?: string }): Promise<ChangeResult<IepReport>> {
   return change(await postJsonWithRefresh(iepStudentReportsWritePath(studentId), body), [HttpStatus.OK], parseReport);
 }
 
