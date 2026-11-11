@@ -45,8 +45,8 @@ const DECIDED: Record<IepReviewStage, Record<IepReviewCommand, IepReviewDecision
   },
 };
 
-// A weekly report ends with the coordinator; the periodic ones go on to the director.
-const afterCoordinator = (type: IepReportType) => (type === IepReportType.WEEKLY ? IepReportStatus.APPROVED : IepReportStatus.DIRECTOR_REVIEW);
+// The report of a plan of one week ends with the coordinator; the longer ones and the semester ones go on to the director.
+const afterCoordinator = (report: { plan: { weeks: number } | null }) => (report.plan !== null && report.plan.weeks === 1 ? IepReportStatus.APPROVED : IepReportStatus.DIRECTOR_REVIEW);
 
 // The review of reports: the coordinator first, then the director for the periodic ones.
 export class IepReportReviewService {
@@ -62,7 +62,7 @@ export class IepReportReviewService {
       const approving = request.command === IepReviewCommand.APPROVE;
       // A report whose evidence changed cannot be approved, but a revision can still be asked.
       if (approving && (await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
-      const next = !approving ? IepReportStatus.REVISION_REQUESTED : stage === IepReviewStage.COORDINATOR ? afterCoordinator(report.report_type) : IepReportStatus.APPROVED;
+      const next = !approving ? IepReportStatus.REVISION_REQUESTED : stage === IepReviewStage.COORDINATOR ? afterCoordinator(report) : IepReportStatus.APPROVED;
       await tx.iepReport.update({ where: { id: reportId }, data: { status: next, version: { increment: 1 } } });
       await tx.iepReportReview.create({
         data: {
@@ -92,7 +92,7 @@ export class IepReportReviewService {
       ...status,
       student: await IepAccessService.reach(principal),
       ...(query.report_type ? { report_type: query.report_type } : {}),
-      ...(query.stage === IepReviewStage.DIRECTOR ? { AND: [{ report_type: { not: IepReportType.WEEKLY } }] } : {}),
+      ...(query.stage === IepReviewStage.DIRECTOR ? { AND: [{ OR: [{ report_type: { not: IepReportType.PLAN } }, { plan: { weeks: { gt: 1 } } }] }] } : {}),
     };
     const [rows, total] = await Promise.all([
       prismaClient.iepReport.findMany({ where, include: reportInclude, orderBy: [{ updated_at: "asc" }, { id: "asc" }], skip: (query.page - 1) * query.size, take: query.size }),

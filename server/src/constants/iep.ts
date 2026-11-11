@@ -1,8 +1,9 @@
-// Where a student stands: no plan yet, a plan being written, or a plan that is ready.
+// Where a plan stands: none yet, being written, ready (marked by the coordinator), or closed (its report was made).
 export enum IepPlanStatus {
   NOT_STARTED = "NOT_STARTED",
   DRAFT = "DRAFT",
   READY = "READY",
+  CLOSED = "CLOSED",
 }
 
 // The lists of /iep a coordinator or a director works from.
@@ -52,11 +53,9 @@ export enum IepErrorMessage {
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a positive whole number",
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",
-  INVALID_PLAN_STATUS = "Plan status must be NOT_STARTED, DRAFT or READY",
+  INVALID_PLAN_STATUS = "Plan status must be NOT_STARTED, DRAFT, READY or CLOSED",
   INVALID_QUEUE = "Queue must be ALL, READY_TO_MARK or REPORTS_TO_REVIEW",
   INVALID_VERSION = "The version must be a whole number",
-  DATE_ORDER = "The end date must not be before the start date",
-  EFFECTIVE_TO_REQUIRED = "Pick the day the goal ends",
   CONFIRM_REQUIRED = "Confirm that the goal is reopened",
   REASON_REQUIRED = "A reason is required to reopen a goal",
   STUDENT_NOT_FOUND = "Student not found",
@@ -68,7 +67,6 @@ export enum IepErrorMessage {
   PLAN_HAS_OPEN_NOTES = "The plan has notes that are not resolved yet. The SE Teacher resolves them first",
   NO_SUPPORT_TEACHER = "Assign an SE Teacher in Central before writing this IEP",
   POINT_ONE_LINE = "A point is one line",
-  GOAL_DUPLICATE = "A goal like this already exists for these dates. Change it with New Version.",
   PLAN_HAS_ACTIVITY = "Evidence or reports were already made. The plan cannot be deleted.",
   GOAL_DELETE_DENIED = "A goal of a plan that is ready cannot be deleted. Ask the SE coordinator to put the plan back to draft first",
   PLAN_DELETE_DENIED = "A plan that is ready cannot be deleted. Ask the SE coordinator to put it back to draft first",
@@ -77,6 +75,16 @@ export enum IepErrorMessage {
   GOAL_HAS_EVIDENCE = "This goal has weekly evidence. It cannot be deleted",
   VERSION_CONFLICT = "The IEP was changed by someone else. Reload and try again.",
   NO_PLAN = "This student has no IEP yet",
+  PLAN_NOT_FOUND = "Plan not found",
+  PLAN_START_NOT_MONDAY = "A plan starts on a Monday",
+  PLAN_WEEKS = "A plan lasts from 1 to 6 weeks",
+  PLAN_OVERLAP = "This student already has a plan in these weeks",
+  PLAN_CLOSED = "This plan is closed: its report was made",
+  PLAN_NOT_DRAFT = "A plan that is ready cannot be changed. Ask the SE coordinator to put it back to draft first",
+  NO_PLAN_TO_COPY = "There is no earlier plan to copy goals from",
+  NO_GOAL_TO_COPY = "The earlier plan has no active goal to copy",
+  PLAN_NOT_ENDED = "The report is made once the weeks of the plan are over",
+  EVIDENCE_WEEK_OUTSIDE_PLAN = "This week is not one of the weeks of the plan",
   NOT_READY_YET = "An IEP is ready only with an active goal that has a responsible teacher",
   INVALID_WEEK = "Week starting must be a Monday, written as YYYY-MM-DD",
   WEEK_IN_FUTURE = "Evidence cannot be written for a week that has not started",
@@ -90,30 +98,21 @@ export enum IepErrorMessage {
   EVIDENCE_NOT_DRAFT = "Only a draft can be discarded. A submitted week is reopened instead",
   EVIDENCE_NOT_SUBMITTED = "Only a submitted week can be reopened",
   EVIDENCE_GOAL_UNKNOWN = "A goal in this week is not an active goal of this student",
-  EVIDENCE_GOAL_OUT_OF_PERIOD = "A goal is not in effect during this week",
   EVIDENCE_GOAL_STALE = "A goal was changed after you opened it. Reload and try again.",
   EVIDENCE_GOAL_NOT_YOURS = "You are not responsible for one of these goals",
   EVIDENCE_REOPEN_ACHIEVED = "This week achieved a goal that is still achieved. Reopen the goal first",
-  INVALID_WEEKS_SIZE = "Size must be a whole number from 1 to 52",
-  INVALID_REPORT_TYPE = "Report type must be WEEKLY, MONTHLY, MID_SEMESTER or SEMESTER",
+  INVALID_REPORT_TYPE = "Report type must be PLAN, MID_SEMESTER or SEMESTER",
   INVALID_REPORT_STATUS = "Status must be GENERATED, COORDINATOR_REVIEW, REVISION_REQUESTED, DIRECTOR_REVIEW or APPROVED",
   INVALID_REPORT_QUEUE = "Queue must be AWAITING, REVISION_REQUESTED, APPROVED or ALL",
   INVALID_REPORT_STAGE = "Stage must be COORDINATOR or DIRECTOR",
   INVALID_REPORT_SIZE = "Size must be a whole number from 1 to 100",
   COMMENT_REQUIRED = "A comment is required to ask for a revision",
   REPORT_NOT_FOUND = "Report not found",
-  PERIOD_NOT_WEEK = "A weekly report starts on a Monday",
-  PERIOD_NOT_MONTH = "A monthly report starts on the first day of a month",
-  PERIOD_NOT_SEMESTER = "No semester starts on this date",
-  PERIOD_NO_HALF = "This semester has no mid semester date yet",
-  PERIOD_NOT_STARTED = "A report cannot be made for a period that has not started",
   REPORT_NO_EVIDENCE = "No submitted weekly evidence was found in this period",
-  ALLOWANCE_WEEKLY = "A weekly report asks for one submitted week, so there is nothing to allow",
   ALLOWANCE_NOT_NEEDED = "Nothing to allow: every week asked for is written, or none was written yet",
   ALLOWANCE_REASON_REQUIRED = "Say why the report goes on before every week was written",
   REPORT_COVERAGE_INCOMPLETE = "Some weeks of this period still have no submitted evidence",
   REPORT_PERIOD_NOT_ENDED = "This period has not ended yet",
-  PERIOD_NO_SCHOOL = "There is no school in this period",
   WEEK_NO_SCHOOL = "There is no school this week",
   REPORT_NEEDS_READY_PLAN = "Reports can be made once the IEP is ready",
   REPORT_STALE = "The evidence changed since this report was generated. Generate it again",
@@ -129,9 +128,6 @@ export enum IepErrorMessage {
   REPORT_NOT_DELETABLE = "Only a report that was never sent for review or published can be deleted",
 }
 
-// The recent weeks the pickers of weeks offer, this week first. The client offers the same number.
-export const IEP_PICKER_WEEKS = 12;
-
 // What a week of a report period came to: written, or why it is not asked for, or missing.
 export enum IepCoverageStatus {
   SUBMITTED = "SUBMITTED",
@@ -139,7 +135,6 @@ export enum IepCoverageStatus {
   MISSING = "MISSING",
   HOLIDAY = "HOLIDAY",
   NO_GOAL = "NO_GOAL",
-  NOT_READY = "NOT_READY",
   EXCUSED = "EXCUSED",
   UPCOMING = "UPCOMING",
 }

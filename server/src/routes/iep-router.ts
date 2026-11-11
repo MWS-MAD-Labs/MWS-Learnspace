@@ -44,8 +44,17 @@ iepRouter.get("/students", readLimiterMiddleware, ...canRead, (c) =>
 iepRouter.get("/students/:id", readLimiterMiddleware, ...canRead, (c) =>
   IepController.get(c),
 );
+iepRouter.get("/students/:id/plans", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.plans(c),
+);
+iepRouter.post("/students/:id/plans", writeLimiterMiddleware, ...canWrite, (c) =>
+  IepController.createPlan(c),
+);
+iepRouter.get("/plans/:id", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.getPlan(c),
+);
 iepRouter.post(
-  "/students/:id/goals",
+  "/plans/:id/goals",
   writeLimiterMiddleware,
   ...canWrite,
   (c) => IepController.addGoal(c),
@@ -53,7 +62,7 @@ iepRouter.post(
 iepRouter.get("/queue-counts", readLimiterMiddleware, ...canReview, (c) =>
   IepController.queueCounts(c),
 );
-iepRouter.post("/students/:id/notes", writeLimiterMiddleware, ...canManage, (c) =>
+iepRouter.post("/plans/:id/notes", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.addNote(c),
 );
 iepRouter.put("/notes/:id/resolve", writeLimiterMiddleware, ...canWrite, (c) =>
@@ -62,11 +71,11 @@ iepRouter.put("/notes/:id/resolve", writeLimiterMiddleware, ...canWrite, (c) =>
 iepRouter.delete("/notes/:id", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.withdrawNote(c),
 );
-iepRouter.delete("/students/:id/plan", writeLimiterMiddleware, ...canWrite, (c) =>
+iepRouter.delete("/plans/:id", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.deletePlan(c),
 );
 iepRouter.put(
-  "/students/:id/readiness",
+  "/plans/:id/readiness",
   writeLimiterMiddleware,
   ...canManage,
   (c) => IepController.setReadiness(c),
@@ -84,32 +93,32 @@ iepRouter.post("/goals/:id/reopen", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.reopenGoal(c),
 );
 
-iepRouter.get("/students/:id/evidence/weeks", readLimiterMiddleware, ...canRead, (c) =>
+iepRouter.get("/plans/:id/evidence/weeks", readLimiterMiddleware, ...canRead, (c) =>
   IepController.evidenceWeeks(c),
 );
-iepRouter.get("/students/:id/evidence", readLimiterMiddleware, ...canRead, (c) =>
+iepRouter.get("/plans/:id/evidence", readLimiterMiddleware, ...canRead, (c) =>
   IepController.evidence(c),
 );
 iepRouter.put(
-  "/students/:id/evidence",
+  "/plans/:id/evidence",
   writeLimiterMiddleware,
   ...canWrite,
   (c) => IepController.saveEvidence(c),
 );
 iepRouter.post(
-  "/students/:id/evidence/submit",
+  "/plans/:id/evidence/submit",
   writeLimiterMiddleware,
   ...canWrite,
   (c) => IepController.submitEvidence(c),
 );
 iepRouter.delete(
-  "/students/:id/evidence",
+  "/plans/:id/evidence",
   writeLimiterMiddleware,
   ...canWrite,
   (c) => IepController.discardEvidence(c),
 );
 iepRouter.post(
-  "/students/:id/evidence/reopen",
+  "/plans/:id/evidence/reopen",
   writeLimiterMiddleware,
   ...canManage,
   (c) => IepController.reopenEvidence(c),
@@ -119,23 +128,23 @@ iepRouter.post(
 iepRouter.get("/report-queue", readLimiterMiddleware, ...canReview, (c) =>
   IepController.reportQueue(c),
 );
-iepRouter.get("/students/:id/progress", readLimiterMiddleware, ...canRead, (c) =>
+iepRouter.get("/plans/:id/progress", readLimiterMiddleware, ...canRead, (c) =>
   IepController.progress(c),
 );
-iepRouter.get("/students/:id/report-coverage", readLimiterMiddleware, ...canRead, (c) =>
+iepRouter.get("/plans/:id/coverage", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportCoverage(c),
 );
-iepRouter.post("/students/:id/incomplete-allowance", writeLimiterMiddleware, ...canManage, (c) =>
+iepRouter.post("/plans/:id/incomplete-allowance", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.allowIncomplete(c),
 );
-iepRouter.delete("/students/:id/incomplete-allowance", writeLimiterMiddleware, ...canManage, (c) =>
+iepRouter.delete("/plans/:id/incomplete-allowance", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.revokeIncomplete(c),
 );
 iepRouter.get("/students/:id/reports", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reports(c),
 );
 iepRouter.post(
-  "/students/:id/reports",
+  "/plans/:id/report",
   writeLimiterMiddleware,
   ...canWrite,
   (c) => IepController.generateReport(c),

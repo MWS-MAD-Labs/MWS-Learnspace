@@ -2,7 +2,7 @@ import { LIMITS } from "../constants/limits";
 import { ObservationStatus, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ObservationSummaryResponse, ObservationSummaryTeacher, ObservationWeekCount } from "../model/observation-model";
+import type { ObservationSummaryResponse, ObservationWeekCount } from "../model/observation-model";
 import { SCHOOL_TIME_ZONE, SCHOOL_UTC_OFFSET } from "../constants/attendance";
 import { addDays, parseIsoDate, todayIn, weekStartOf } from "../utils/date";
 import { ObservationAccessService } from "./observation-access-service";
@@ -40,16 +40,10 @@ export class ObservationSummaryService {
     const todayIso = todayIn(SCHOOL_TIME_ZONE);
     const trendStart = new Date(`${addDays(weekStartOf(todayIso), -(LIMITS.OBSERVATION_TREND_WEEKS - 1) * 7)}T00:00:00${SCHOOL_UTC_OFFSET}`);
 
-    const [statuses, overdueCount, dueSoon, perTeacher, overduePerTeacher, withoutAssignment, completed] = await Promise.all([
+    const [statuses, overdueCount, dueSoon, withoutAssignment, completed] = await Promise.all([
       prismaClient.observationAssignment.groupBy({ by: ["status"], where: reach, _count: { _all: true } }),
       prismaClient.observationAssignment.count({ where: overdue }),
       prismaClient.observationAssignment.count({ where: { AND: [open, { due_date: { gte: today, lte: weekEnd } }] } }),
-      prismaClient.observationAssignment.groupBy({
-        by: ["assigned_to_person_id", "assigned_to_name", "assigned_to_email", "status"],
-        where: reach,
-        _count: { _all: true },
-      }),
-      prismaClient.observationAssignment.groupBy({ by: ["assigned_to_person_id"], where: overdue, _count: { _all: true } }),
       prismaClient.student.count({
         where: {
           ...(unit ?? {}),
@@ -67,35 +61,11 @@ export class ObservationSummaryService {
     const byStatus = emptyByStatus();
     for (const row of statuses) byStatus[row.status] = row._count._all;
 
-    const late = new Map(overduePerTeacher.map((row) => [row.assigned_to_person_id, row._count._all]));
-    const teachers = new Map<string, ObservationSummaryTeacher>();
-    for (const row of perTeacher) {
-      const teacher = teachers.get(row.assigned_to_person_id) ?? {
-        person_id: row.assigned_to_person_id,
-        name: row.assigned_to_name,
-        email: row.assigned_to_email,
-        pending: 0,
-        in_progress: 0,
-        overdue: late.get(row.assigned_to_person_id) ?? 0,
-        completed: 0,
-      };
-      if (row.status === ObservationStatus.PENDING) teacher.pending += row._count._all;
-      if (row.status === ObservationStatus.IN_PROGRESS) teacher.in_progress += row._count._all;
-      if (row.status === ObservationStatus.COMPLETED) teacher.completed += row._count._all;
-      teachers.set(row.assigned_to_person_id, teacher);
-    }
-    // Teachers with nothing open are not a workload; the busiest come first.
-    const busy = [...teachers.values()]
-      .filter((teacher) => teacher.pending + teacher.in_progress + teacher.completed > 0)
-      .sort((a, b) => b.pending + b.in_progress - (a.pending + a.in_progress) || b.overdue - a.overdue || a.name.localeCompare(b.name));
-
     return {
       by_status: byStatus,
       overdue: overdueCount,
       due_this_week: dueSoon,
       students_without_assignment: withoutAssignment,
-      teachers: busy.slice(0, LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX),
-      truncated: busy.length > LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX,
       completed_per_week: weekCounts(todayIso, completed.flatMap((row) => (row.completed_at ? [row.completed_at] : []))),
     };
   }

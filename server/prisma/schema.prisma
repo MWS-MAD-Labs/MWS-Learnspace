@@ -298,9 +298,8 @@ model Student {
   attendance               AttendanceRecord[]
   class_periods            StudentClassPeriod[]
   observation_assignments  ObservationAssignment[]
-  iep_plan                 IepPlan?
+  iep_plans                IepPlan[]
   iep_changes              IepChange[]
-  iep_allowances           IepIncompleteAllowance[]
   iep_evidence             IepWeeklyEvidence[]
   iep_reports              IepReport[]
   guardians                Guardian[]
@@ -458,10 +457,9 @@ enum IepEvidenceStatus {
   SUBMITTED
 }
 
-// The period a report covers. Weekly is a Monday week, monthly a calendar month, the others follow a semester.
+// What a report is made of: the evidence of one plan, or the reports of the plans of a semester.
 enum IepReportType {
-  WEEKLY
-  MONTHLY
+  PLAN
   MID_SEMESTER
   SEMESTER
 }
@@ -487,19 +485,33 @@ enum IepReviewDecision {
   DIRECTOR_REVISION_REQUESTED
 }
 
-// The IEP of one student. Created by the first goal. version rises on every change, so a stale save is refused.
+// The IEP of one student for one period of one to six weeks, from a Monday to a Sunday. Plans of a student never overlap. It
+// is written, marked ready by the coordinator, filled with weekly evidence, and closed when its report is made. version rises
+// on every change, so a stale save is refused.
 model IepPlan {
-  id         String       @id @default(uuid()) @db.Uuid
-  student_id String       @unique @db.Uuid
-  student    Student      @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  readiness  IepReadiness @default(DRAFT)
-  version    Int          @default(1)
-  goals      IepGoal[]
-  changes    IepChange[]
-  notes      IepPlanNote[]
-  created_at DateTime     @default(now())
-  updated_at DateTime     @updatedAt
+  id             String                  @id @default(uuid()) @db.Uuid
+  student_id     String                  @db.Uuid
+  student        Student                 @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  period_start   DateTime                @db.Date
+  weeks          Int
+  period_end     DateTime                @db.Date
+  readiness      IepReadiness            @default(DRAFT)
+  // Set when the report of the plan is made: the goals are not changed any more.
+  closed_at      DateTime?
+  copied_from_id String?                 @db.Uuid
+  copied_from    IepPlan?                @relation("IepPlanCopy", fields: [copied_from_id], references: [id], onDelete: SetNull)
+  copies         IepPlan[]               @relation("IepPlanCopy")
+  version        Int                     @default(1)
+  goals          IepGoal[]
+  changes        IepChange[]
+  notes          IepPlanNote[]
+  evidence       IepWeeklyEvidence[]
+  report         IepReport?
+  allowance      IepIncompleteAllowance?
+  created_at     DateTime                @default(now())
+  updated_at     DateTime                @updatedAt
 
+  @@index([student_id, period_start])
   @@map("iep_plans")
 }
 
@@ -530,8 +542,6 @@ model IepGoalVersion {
   goal_text        String             @db.VarChar(2000)
   strategy_support String             @db.VarChar(2000)
   success_criteria String             @db.VarChar(2000)
-  effective_from   DateTime           @db.Date
-  effective_to     DateTime?          @db.Date
   created_by_id    String             @db.Uuid
   created_by       User               @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
   owners           IepGoalOwner[]
@@ -607,6 +617,8 @@ model IepWeeklyEvidence {
   id            String             @id @default(uuid()) @db.Uuid
   student_id    String             @db.Uuid
   student       Student            @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  plan_id       String             @db.Uuid
+  plan          IepPlan            @relation(fields: [plan_id], references: [id], onDelete: Restrict)
   week_starting DateTime           @db.Date
   status        IepEvidenceStatus  @default(DRAFT)
   version       Int                @default(1)
@@ -618,7 +630,8 @@ model IepWeeklyEvidence {
   created_at    DateTime           @default(now())
   updated_at    DateTime           @updatedAt
 
-  @@unique([student_id, week_starting])
+  @@unique([plan_id, week_starting])
+  @@index([student_id, week_starting])
   @@map("iep_weekly_evidence")
 }
 
@@ -671,29 +684,29 @@ model IepPlanNote {
   @@map("iep_plan_notes")
 }
 
-// The coordinator lets the SE teacher build the report of a period before every week was written, and says why. It lasts
-// until the report is built or the permission is taken back.
+// The coordinator lets the SE teacher make the report of a plan before every week was written, and says why. It lasts
+// until the permission is taken back.
 model IepIncompleteAllowance {
-  id            String        @id @default(uuid()) @db.Uuid
-  student_id    String        @db.Uuid
-  student       Student       @relation(fields: [student_id], references: [id], onDelete: Cascade)
-  report_type   IepReportType
-  period_start  DateTime      @db.Date
-  reason        String        @db.VarChar(500)
-  granted_by_id String        @db.Uuid
-  granted_by    User          @relation(fields: [granted_by_id], references: [id], onDelete: Restrict)
-  created_at    DateTime      @default(now())
+  id            String   @id @default(uuid()) @db.Uuid
+  plan_id       String   @unique @db.Uuid
+  plan          IepPlan  @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  reason        String   @db.VarChar(500)
+  granted_by_id String   @db.Uuid
+  granted_by    User     @relation(fields: [granted_by_id], references: [id], onDelete: Restrict)
+  created_at    DateTime @default(now())
 
-  @@unique([student_id, report_type, period_start])
   @@map("iep_incomplete_allowances")
 }
 
-// A report of one student for one period, built from the weekly evidence that was submitted in it. Every build is a new
-// version with its own snapshot; version on the report rises with each change so a stale action is refused.
+// A report of one student for one period. A PLAN report is built from the weekly evidence of its plan and has no other plan;
+// the semester reports have none. Every build is a new version with its own snapshot; version on the report rises with each
+// change so a stale action is refused.
 model IepReport {
   id           String                 @id @default(uuid()) @db.Uuid
   student_id   String                 @db.Uuid
   student      Student                @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  plan_id      String?                @unique @db.Uuid
+  plan         IepPlan?               @relation(fields: [plan_id], references: [id], onDelete: Restrict)
   report_type  IepReportType
   period_start DateTime               @db.Date
   period_end   DateTime               @db.Date

@@ -11,8 +11,6 @@ export type IepEvidenceGoalResponse = {
   strategy_support: string;
   success_criteria: string;
   owners: Person[];
-  // The goal's period overlaps the week; only a goal in effect can get an entry.
-  in_effect: boolean;
   // Whether the caller may write this goal's entry.
   can_write: boolean;
 };
@@ -38,6 +36,7 @@ export type IepEvidenceEntryResponse = {
 };
 
 export type IepEvidenceResponse = {
+  plan_id: string;
   student: { id: string; nis: string | null; full_name: string };
   week_starting: string;
   state: IepEvidenceState;
@@ -64,9 +63,9 @@ export type IepEvidenceWeekItem = {
 };
 
 export type IepEvidenceWeeksResponse = {
+  // Every week of the plan, first to last, with how it stands.
   items: IepEvidenceWeekItem[];
-  paging: { page: number; size: number; total: number; total_pages: number };
-  // Which of the recent weeks have no school, so a picker can say so before one is opened.
+  // Which of them have no school.
   no_school_weeks: string[];
 };
 

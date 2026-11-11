@@ -12,7 +12,7 @@ import { ObservationAssignmentService } from "../service/observation-assignment-
 import { ObservationDefinitionService } from "../service/observation-definition-service";
 import { SchoolHourService } from "../service/school-hour-service";
 import { UserService } from "../service/user-service";
-import { addDays, schoolDaysBetween } from "../utils/date";
+import { addDays, mondayOf, schoolDaysBetween } from "../utils/date";
 import { actorById, type DevActor } from "./actors";
 import { UNITS, type DevWorld } from "./world";
 
@@ -228,24 +228,15 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     await assign(third.id, "guru-se-dua");
     seeded.observations += 4;
 
-    // ---- IEP starts empty so the flow can be walked from "No Plan". UAT_IEP=sample fills one student with goals, a ready plan,
-    // five weeks of evidence and reports at different review stages, and a second one with a draft plan.
+    // ---- IEP starts empty so the flow can be walked from "No Plan". UAT_IEP=sample gives one student a finished plan with its
+    // report at the director and a plan that runs now, and a second student a draft plan.
     if (process.env.UAT_IEP === "sample") {
       const teacher = who("guru-se");
-      const goal = (text: string) => ({
-        goal_points: [text],
-        strategy_points: ["Visual cues at the door", "A short routine every day"],
-        criteria_points: ["Does it without a reminder on four days out of five", "Keeps it up for two weeks"],
-        effective_from: addDays(today, -45),
-        effective_to: addDays(today, 90),
-      });
-      await IepService.addGoal(first.id, goal("Greets a classmate by name"), teacher);
-      await IepService.addGoal(first.id, goal("Asks for a break with a card"), teacher);
-      await IepService.setReadiness(first.id, { expected_version: 2, readiness: "READY" }, coordinator);
-      await IepService.addGoal(second.id, goal("Stays seated during a short activity"), teacher);
       const iep = await seedIep({ today, studentId: first.id, teacher, coordinator });
       seeded.evidenceWeeks += iep.evidenceWeeks;
       seeded.reports += iep.reports;
+      const draft = await IepService.createPlan(second.id, { period_start: mondayOf(today), weeks: 2, copy_goals: false }, teacher);
+      await IepService.addGoal(draft.plan!.id, { goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"], criteria_points: ["Stays for five minutes"] }, teacher);
     }
     const guardians = await prismaClient.guardian.findMany({ where: { student_id: first.id, is_active: true }, include: { student: { select: { full_name: true } } }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] });
     seeded.guardianLogins = guardians.map((guardian) => ({ student: guardian.student.full_name, guardian: guardian.full_name, email: guardian.email }));

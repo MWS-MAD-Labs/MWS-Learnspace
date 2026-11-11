@@ -1,7 +1,6 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { GUARDIAN_PERIOD_CLOSING_SUBJECT, GUARDIAN_PERIOD_OPEN_SUBJECT, GUARDIAN_SIGN_IN_PATH, STAFF_DEADLINE_SUBJECT } from "../constants/guardian-auth";
-import { IepCoverageStatus } from "../constants/iep";
-import { IepPublicationStatus, IepReadiness, IepReportType, type GuardianAccessPeriod } from "../generated/prisma/client";
+import { IepPublicationStatus, IepReadiness, type GuardianAccessPeriod } from "../generated/prisma/client";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { sendMail, type Mail } from "../lib/mailer";
@@ -16,7 +15,6 @@ import { deadlineMail, type OwedStudent } from "./staff-mail";
 const MS_PER_DAY = 86_400_000;
 const CLOSING_NOTICE_DAYS = 2;
 const DEADLINE_SOON_DAYS = 3;
-const OWED = [IepCoverageStatus.DRAFT, IepCoverageStatus.MISSING];
 
 type Family = { email: string; children: { studentId: string; name: string; unread: boolean }[] };
 
@@ -104,14 +102,13 @@ export class PortalNoticeService {
   private static async remindTeachers(period: GuardianAccessPeriod): Promise<number> {
     const covers = { start: formatIsoDate(period.covers_from!), end: formatIsoDate(period.covers_to!) };
     const students = await prismaClient.student.findMany({
-      where: { is_active: true, iep_plan: { readiness: IepReadiness.READY } },
+      where: { is_active: true, iep_plans: { some: { readiness: IepReadiness.READY, period_start: { lte: period.covers_to! }, period_end: { gte: period.covers_from! } } } },
       select: { id: true, full_name: true, supports: { select: { member_email: true } } },
       orderBy: { full_name: "asc" },
     });
     const byTeacher = new Map<string, OwedStudent[]>();
     for (const student of students) {
-      const { weeks } = await IepCoverageService.forPeriod(student.id, IepReportType.MONTHLY, covers);
-      const owed = weeks.filter((week) => OWED.includes(week.status)).map((week) => `week of ${shortDate(week.week_starting)}`);
+      const owed = (await IepCoverageService.owedWeekStarts(student.id, covers.start, covers.end)).map((week) => `week of ${shortDate(week)}`);
       if (owed.length === 0) continue;
       for (const email of new Set(student.supports.map((support) => support.member_email))) byTeacher.set(email, [...(byTeacher.get(email) ?? []), { name: student.full_name, weeks: owed }]);
     }

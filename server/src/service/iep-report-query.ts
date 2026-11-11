@@ -82,6 +82,8 @@ export const toItem = (report: ReportRow, stale: Set<string>): IepReportItem => 
 export const reportCoreSelect = {
   id: true,
   student_id: true,
+  plan_id: true,
+  plan: { select: { weeks: true } },
   report_type: true,
   period_start: true,
   period_end: true,

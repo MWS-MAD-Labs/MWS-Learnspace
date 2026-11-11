@@ -12,8 +12,6 @@ export type IepGoalVersionResponse = {
   goal_points: string[];
   strategy_points: string[];
   criteria_points: string[];
-  effective_from: string;
-  effective_to: string | null;
   owners: Person[];
   created_at: string;
   created_by: string;
@@ -42,6 +40,8 @@ export type IepNoteResponse = {
 };
 
 export type IepDesignResponse = {
+  // The plan this is the design of; null while the student has none.
+  plan: IepPlanInfo | null;
   student: {
     id: string;
     nis: string | null;
@@ -58,6 +58,8 @@ export type IepDesignResponse = {
   // The teachers a goal can be given to.
   supports: Person[];
   can_write: boolean;
+  // The SE teacher of the student can start a plan for a period, whatever the state of this one.
+  can_create_plan: boolean;
   can_manage: boolean;
   // The plan can be deleted by the caller: allowed for them, in its state, and nothing written against it yet.
   can_delete_plan: boolean;
@@ -67,6 +69,8 @@ export type IepDesignResponse = {
 };
 
 export type IepStudentItem = {
+  // The plan of today, or the next one, or the last one.
+  plan: IepPlanInfo | null;
   student: { id: string; nis: string | null; full_name: string };
   class: { id: string; name: string } | null;
   plan_status: IepPlanStatus;
@@ -118,8 +122,6 @@ export const toVersionResponse = (row: VersionRow): IepGoalVersionResponse => ({
   goal_points: splitPoints(row.goal_text),
   strategy_points: splitPoints(row.strategy_support),
   criteria_points: splitPoints(row.success_criteria),
-  effective_from: formatIsoDate(row.effective_from),
-  effective_to: row.effective_to ? formatIsoDate(row.effective_to) : null,
   owners: row.owners.map(toPerson),
   created_at: row.created_at.toISOString(),
   created_by: row.created_by.email,
@@ -135,8 +137,23 @@ export const toGoalResponse = (goal: PlanRow["goals"][number], canDelete = false
   history: goal.versions.slice(1).map(toVersionResponse),
 });
 
-export const planStatusOf = (plan: { readiness: "DRAFT" | "READY" } | null): IepPlanStatus =>
-  plan === null ? IepPlanStatus.NOT_STARTED : plan.readiness === "READY" ? IepPlanStatus.READY : IepPlanStatus.DRAFT;
+export const planStatusOf = (plan: { readiness: "DRAFT" | "READY"; closed_at: Date | null } | null): IepPlanStatus =>
+  plan === null ? IepPlanStatus.NOT_STARTED : plan.closed_at !== null ? IepPlanStatus.CLOSED : plan.readiness === "READY" ? IepPlanStatus.READY : IepPlanStatus.DRAFT;
+
+// The period of a plan, as every response names it.
+export type IepPlanInfo = { id: string; period_start: string; period_end: string; weeks: number; copied_from_id: string | null };
+
+export const toPlanInfo = (plan: { id: string; period_start: Date; period_end: Date; weeks: number; copied_from_id: string | null }): IepPlanInfo => ({
+  id: plan.id,
+  period_start: formatIsoDate(plan.period_start),
+  period_end: formatIsoDate(plan.period_end),
+  weeks: plan.weeks,
+  copied_from_id: plan.copied_from_id,
+});
+
+// One plan of a student in the list of their plans, newest period first.
+export type IepPlanItem = IepPlanInfo & { plan_status: IepPlanStatus; goal_count: number; report: { id: string; status: string } | null };
+export type IepPlanListResponse = { items: IepPlanItem[] };
 
 // What is still to do. Late work is named by the first thing missing, never twice.
 export function outstandingOf(plan: PlanRow | null, hasSupportTeacher = true): IepOutstanding[] {
@@ -163,9 +180,9 @@ export type IepProgressResponse = {
   summary: {
     active_goals: number;
     achieved_goals: number;
-    // Weeks of the semester of today up to this week: written, and asked for. Null outside a semester.
-    weeks_submitted: number | null;
-    weeks_expected: number | null;
+    // Weeks of the plan up to this week: written, and asked for.
+    weeks_submitted: number;
+    weeks_expected: number;
     reports_awaiting_review: number;
   };
 };

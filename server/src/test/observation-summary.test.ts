@@ -16,7 +16,7 @@ import { weekStartOf } from "../utils/date";
 import { addDays, today } from "./attendance-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
-import { centralStudent, centralSupport } from "./student-fixtures";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
 import { createPersonTracker, testLabel, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
@@ -90,6 +90,10 @@ describe("GET /api/observation-summary", () => {
       centralStudent("gus"),
       centralStudent("bima", inB),
     ]);
+    FakeCentral.specialEducation([
+      centralSpecialEducation("zara"), centralSpecialEducation("cy"), centralSpecialEducation("dan"),
+      centralSpecialEducation("eli"), centralSpecialEducation("fay"), centralSpecialEducation("bima", inB),
+    ]);
     await StudentSyncService.syncStudents();
     const supportBy = (student: string, teacher: TestPerson) => {
       const member = { ...centralSupport(student, `osum-${student}`).workforce_member, person_id: teacher.sub, email: teacher.email };
@@ -130,6 +134,7 @@ describe("GET /api/observation-summary", () => {
 
   afterAll(async () => {
     FakeCentral.resetStudents();
+    FakeCentral.specialEducation([]);
     FakeCentral.resetSupports();
     FakeCentral.resetClasses();
     if (definitionId) await prismaClient.observationAssignment.deleteMany({ where: { definition_id: definitionId } });
@@ -163,29 +168,12 @@ describe("GET /api/observation-summary", () => {
     expect(data.students_without_assignment).toBe(2);
   });
 
-  it("lists the teachers with their own counts, the busiest first", async () => {
-    const data = (await summary(await signIn(coordinator, MANAGE))).body.data!;
-    const own = data.teachers.filter((teacher) => [teacherOne.sub, teacherTwo.sub].includes(teacher.person_id));
-
-    expect(own.map((teacher) => teacher.person_id)).toEqual([teacherOne.sub, teacherTwo.sub]);
-    expect(own[0]).toMatchObject({ email: teacherOne.email, pending: 1, in_progress: 1, overdue: 1, completed: 0 });
-    expect(own[1]).toMatchObject({ pending: 0, in_progress: 0, overdue: 0, completed: 1 });
-    expect(data.truncated).toBe(false);
-  });
-
-  it("leaves out teachers whose observations are all in another unit", async () => {
-    const data = (await summary(await signIn(coordinator, MANAGE))).body.data!;
-
-    expect(data.teachers.some((teacher) => teacher.person_id === teacherOther.sub)).toBe(false);
-  });
-
   it("shows another unit only its own observations", async () => {
     const data = (await summary(await signIn(coordinatorSecondary, MANAGE, SECONDARY))).body.data!;
 
     expect(data.by_status).toEqual({ PENDING: 1, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0 });
     expect(data.overdue).toBe(0);
     expect(data.students_without_assignment).toBe(0);
-    expect(data.teachers.map((teacher) => teacher.person_id)).toEqual([teacherOther.sub]);
   });
 
   it("shows every unit with scope.organization", async () => {
@@ -252,18 +240,6 @@ describe("GET /api/observation-summary", () => {
       // zara waiting, cy in progress, eli cancelled: only dan counts.
       expect(list.reduce((sum, week) => sum + week.completed, 0)).toBe(1);
     });
-  });
-
-  it("is limited to the teachers that fit, and says when some were left out", async () => {
-    const cookie = await signIn(coordinator, MANAGE);
-    const extra = Array.from({ length: LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX }, (_, index) => people.create(`osum-extra-${index}`));
-    for (const [index, teacher] of extra.entries()) await assignment(index % 2 === 0 ? "zara" : "cy", teacher, ObservationStatus.PENDING, addDays(today(), 3));
-
-    const data = (await summary(cookie)).body.data!;
-
-    expect(data.teachers).toHaveLength(LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX);
-    expect(data.truncated).toBe(true);
-    await prismaClient.observationAssignment.deleteMany({ where: { assigned_to_person_id: { in: extra.map((teacher) => teacher.sub) } } });
   });
 
   it("is refused without observation.manage, and without a cookie", async () => {

@@ -25,12 +25,8 @@ const goalFields = {
   goal_points: points(),
   strategy_points: points(),
   criteria_points: points(),
-  effective_from: isoDate(),
-  // Every goal has an end, so it never runs on without anyone deciding to keep it.
-  effective_to: z.string({ error: IepErrorMessage.EFFECTIVE_TO_REQUIRED }).pipe(isoDate()),
 };
 
-const dateOrder = (goal: { effective_from: string; effective_to: string }) => goal.effective_to >= goal.effective_from;
 
 export class IepValidation {
   static readonly PARAMS = z.object({ id: id() }).strict();
@@ -44,15 +40,22 @@ export class IepValidation {
     })
     .strict();
 
+  // A new plan: the Monday it starts, how many weeks it lasts, and whether the active goals of the plan before it are copied.
+  static readonly PLAN = z
+    .object({
+      period_start: isoDate(),
+      weeks: z.number({ error: IepErrorMessage.PLAN_WEEKS }).int(IepErrorMessage.PLAN_WEEKS).min(1, IepErrorMessage.PLAN_WEEKS).max(LIMITS.IEP_PLAN_WEEKS_MAX, IepErrorMessage.PLAN_WEEKS),
+      copy_goals: z.boolean().default(false),
+    })
+    .strict();
+
   static readonly GOAL = z
     .object(goalFields)
-    .strict()
-    .refine(dateOrder, { error: IepErrorMessage.DATE_ORDER, path: ["effective_to"] });
+    .strict();
 
   static readonly GOAL_VERSION = z
     .object({ expected_lifecycle_version: z.number().int().positive(), ...goalFields })
-    .strict()
-    .refine(dateOrder, { error: IepErrorMessage.DATE_ORDER, path: ["effective_to"] });
+    .strict();
 
   static readonly DELETE_GOAL_QUERY = z.object({ expected_lifecycle_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
 
@@ -74,6 +77,7 @@ export class IepValidation {
 }
 
 export type IepListQuery = z.infer<typeof IepValidation.LIST_QUERY>;
+export type IepPlanRequest = z.infer<typeof IepValidation.PLAN>;
 export type IepGoalRequest = z.infer<typeof IepValidation.GOAL>;
 export type IepGoalVersionRequest = z.infer<typeof IepValidation.GOAL_VERSION>;
 export type IepDeleteGoalQuery = z.infer<typeof IepValidation.DELETE_GOAL_QUERY>;

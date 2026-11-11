@@ -252,7 +252,7 @@ export type IepIncompleteAllowance = { reason: string; granted_by: string; grant
 
 // `incomplete_allowance` is the coordinator's permission to build the report before every week was written; null without it.
 export type IepCoverageResponse = {
-  report_type: IepReportType;
+  plan_id: string;
   period_start: string;
   period_end: string;
   period_ended: boolean;

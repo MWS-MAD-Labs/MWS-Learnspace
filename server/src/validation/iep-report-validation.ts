@@ -2,7 +2,6 @@ import { z } from "zod";
 import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepReportStatus, IepReportType } from "../generated/prisma/client";
-import { isoDate } from "./date-validation";
 
 const id = () => z.uuid(IepErrorMessage.INVALID_ID);
 const type = () => z.enum(IepReportType, { error: IepErrorMessage.INVALID_REPORT_TYPE });
@@ -35,13 +34,11 @@ export class IepReportValidation {
     })
     .strict();
 
-  static readonly GENERATE = z.object({ report_type: type(), period_start: isoDate(), expected_version: z.number().int().min(0) }).strict();
+  static readonly GENERATE = z.object({ expected_version: z.number().int().min(0) }).strict();
 
   static readonly ALLOW = z
-    .object({ report_type: type(), period_start: isoDate(), reason: z.string({ error: IepErrorMessage.ALLOWANCE_REASON_REQUIRED }).trim().min(1, IepErrorMessage.ALLOWANCE_REASON_REQUIRED).max(LIMITS.IEP_REASON_MAX) })
+    .object({ reason: z.string({ error: IepErrorMessage.ALLOWANCE_REASON_REQUIRED }).trim().min(1, IepErrorMessage.ALLOWANCE_REASON_REQUIRED).max(LIMITS.IEP_REASON_MAX) })
     .strict();
-
-  static readonly COVERAGE_QUERY = z.object({ report_type: type(), period_start: isoDate() }).strict();
 
   static readonly SUBMIT = z.object(reviewed).strict();
 
@@ -60,7 +57,6 @@ export class IepReportValidation {
 }
 
 export type IepReportListQuery = z.infer<typeof IepReportValidation.LIST_QUERY>;
-export type IepReportCoverageQuery = z.infer<typeof IepReportValidation.COVERAGE_QUERY>;
 export type IepReportGenerateRequest = z.infer<typeof IepReportValidation.GENERATE>;
 export type IepReportPublishRequest = z.infer<typeof IepReportValidation.PUBLISH>;
 export type IepReportSubmitRequest = z.infer<typeof IepReportValidation.SUBMIT>;

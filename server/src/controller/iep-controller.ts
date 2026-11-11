@@ -29,6 +29,22 @@ export class IepController {
     return c.json({ data: await IepService.get(params.id, c.get("principal")) });
   }
 
+  static async plans(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepService.plans(params.id, c.get("principal")) });
+  }
+
+  static async getPlan(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepService.getPlan(params.id, c.get("principal")) });
+  }
+
+  static async createPlan(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepValidation.PLAN, await body(c));
+    return c.json({ data: await IepService.createPlan(params.id, request, c.get("principal")) }, 201);
+  }
+
   static async addGoal(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.GOAL, await body(c));
@@ -87,8 +103,7 @@ export class IepController {
 
   static async evidenceWeeks(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const query = Validation.validate(IepEvidenceValidation.WEEKS_QUERY, c.req.query());
-    return c.json({ data: await IepEvidenceService.weeks(params.id, query, c.get("principal")) });
+    return c.json({ data: await IepEvidenceService.weeks(params.id, c.get("principal")) });
   }
 
   static async evidence(c: Ctx) {
@@ -133,8 +148,7 @@ export class IepController {
 
   static async reportCoverage(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const query = Validation.validate(IepReportValidation.COVERAGE_QUERY, c.req.query());
-    return c.json({ data: await IepCoverageService.get(params.id, query, c.get("principal")) });
+    return c.json({ data: await IepCoverageService.get(params.id, c.get("principal")) });
   }
 
   static async allowIncomplete(c: Ctx) {
@@ -145,8 +159,7 @@ export class IepController {
 
   static async revokeIncomplete(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const query = Validation.validate(IepReportValidation.COVERAGE_QUERY, c.req.query());
-    return c.json({ data: await IepCoverageService.revoke(params.id, query, c.get("principal")) });
+    return c.json({ data: await IepCoverageService.revoke(params.id, c.get("principal")) });
   }
 
   static async reports(c: Ctx) {

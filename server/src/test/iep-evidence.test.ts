@@ -1,65 +1,33 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { web } from "../application/web";
 import { AuthErrorMessage } from "../constants/auth";
-import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { CacheKey, cacheKey } from "../constants/cache";
 import { IepErrorMessage, IepEvidenceState } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepAction, IepGoalStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
-import { redis } from "../lib/redis";
 import type { IepEvidenceResponse, IepEvidenceWeeksResponse } from "../model/iep-evidence-model";
-import type { IepDesignResponse } from "../model/iep-model";
-import { Permission } from "../permissions";
-import { ClassSyncService } from "../service/class-sync-service";
-import { StudentSyncService } from "../service/student-sync-service";
-import { SupportSyncService } from "../service/support-sync-service";
-import { addDays, mondayOf, parseIsoDate, todayIn } from "../utils/date";
-import { centralId } from "./academic-fixtures";
-import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
-import { FakeCentral, hubCookie } from "./fake-hub";
-import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
-import { createPersonTracker, TEST_RUN_ID, type TestPerson } from "./test-utils";
+import { addDays, parseIsoDate } from "../utils/date";
+import { goal as goalBody, iepWorld, MANAGER, monday, READER, THIS_MONDAY, WRITER } from "./iep-world";
+import { TEST_RUN_ID, type TestPerson } from "./test-utils";
 
-const people = createPersonTracker();
-const teacherOne = people.create("ev-teacher-1");
-const teacherTwo = people.create("ev-teacher-2");
-const coordinator = people.create("ev-coordinator");
-const reader = people.create("ev-reader");
+const world = iepWorld("ev");
+const { api, signIn, call, teacherOne, teacherTwo, coordinator } = world;
+const reader = world.noIep;
 
-const UNIT = centralId("primary");
-const READER = [Permission.USE, Permission.IEP_READ];
-const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
-const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
+const LAST_MONDAY = monday(-1);
+const EARLIER_MONDAY = monday(-2);
+// The plans of these tests run from two weeks ago for four weeks: the last of them has not started yet.
+const PLAN_START = EARLIER_MONDAY;
+const PLAN_WEEKS = 4;
 
-const THIS_MONDAY = mondayOf(todayIn(SCHOOL_TIME_ZONE));
-const LAST_MONDAY = addDays(THIS_MONDAY, -7);
-const EARLIER_MONDAY = addDays(THIS_MONDAY, -14);
+// The plan each student works in, set when the test makes it ready.
+const planOf: Record<string, string> = {};
 
-let ids: Record<string, string> = {};
-
-async function signIn(person: TestPerson, permissions: Permission[]) {
-  await redis.del(cacheKey(CacheKey.AUTH_PRINCIPAL, person.sub));
-  FakeCentral.grant(person.sub, { permissions });
-  FakeCentral.employeeUnit(person.sub, UNIT);
-  return hubCookie(person);
-}
-
-async function call<T>(method: string, path: string, cookie: string, body: unknown = {}) {
-  const res = await web.request(path, {
-    method,
-    headers: { cookie, ...(method === "GET" ? {} : { "content-type": "application/json" }) },
-    ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
-  });
-  return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
-}
-
-const evidencePath = (student: string) => `/api/iep/students/${ids[student]}/evidence`;
+const evidencePath = (student: string) => `/api/iep/plans/${planOf[student]}/evidence`;
 const getWeek = (student: string, cookie: string, week = LAST_MONDAY) => call<IepEvidenceResponse>("GET", `${evidencePath(student)}?week_starting=${week}`, cookie);
 const saveWeek = (student: string, cookie: string, body: Record<string, unknown>) => call<IepEvidenceResponse>("PUT", evidencePath(student), cookie, body);
 const submitWeek = (student: string, cookie: string, body: Record<string, unknown>) => call<IepEvidenceResponse>("POST", `${evidencePath(student)}/submit`, cookie, body);
 const reopenWeek = (student: string, cookie: string, body: Record<string, unknown>) => call<IepEvidenceResponse>("POST", `${evidencePath(student)}/reopen`, cookie, body);
-const weeks = (student: string, cookie: string, query = "") => call<IepEvidenceWeeksResponse>("GET", `${evidencePath(student)}/weeks${query}`, cookie);
+const weeks = (student: string, cookie: string) => call<IepEvidenceWeeksResponse>("GET", `${evidencePath(student)}/weeks`, cookie);
 
 const entry = (goalId: string, over: Record<string, unknown> = {}) => ({
   goal_id: goalId,
@@ -81,66 +49,31 @@ let goalNumber = 0;
 async function readyPlan(student: string, owners: (TestPerson | null)[]): Promise<string[]> {
   const manager = await signIn(coordinator, MANAGER);
   const author = await signIn(student === "dee" ? teacherTwo : teacherOne, WRITER);
+  const created = await api.createPlan(student, author, { period_start: PLAN_START, weeks: PLAN_WEEKS });
+  expect(created.status).toBe(201);
+  const planId = created.body.data!.plan!.id;
+  planOf[student] = planId;
   for (const index of owners.keys()) {
-    const res = await call<IepDesignResponse>("POST", `/api/iep/students/${ids[student]}/goals`, author, {
-      goal_points: [`Goal ${index + 1} (${++goalNumber})`],
-      strategy_points: ["Visual schedule"],
-      criteria_points: ["Four days of five"],
-      effective_from: "2026-08-01",
-      effective_to: "2027-12-31",
-    });
+    const res = await api.addGoal(planId, author, goalBody({ goal_points: [`Goal ${index + 1} (${++goalNumber})`] }));
     expect(res.status).toBe(201);
   }
   // Goals are given to the SE teacher of the student when they are made; a test that needs another owner, or none, sets it here.
-  const made = await prismaClient.iepGoal.findMany({ where: { plan: { student_id: ids[student] } }, orderBy: { created_at: "asc" }, select: { versions: { select: { id: true } } } });
+  const made = await prismaClient.iepGoal.findMany({ where: { plan_id: planId }, orderBy: { created_at: "asc" }, select: { versions: { select: { id: true } } } });
   for (const [index, owner] of owners.entries()) {
     const versionId = made[index]!.versions[0]!.id;
     await prismaClient.iepGoalOwner.deleteMany({ where: { version_id: versionId } });
     if (owner) await prismaClient.iepGoalOwner.create({ data: { version_id: versionId, member_person_id: owner.sub, member_name: "Teacher", member_email: owner.email } });
   }
-  const design = await call<IepDesignResponse>("GET", `/api/iep/students/${ids[student]}`, manager);
-  const ready = await call<IepDesignResponse>("PUT", `/api/iep/students/${ids[student]}/readiness`, manager, { expected_version: design.body.data!.version, readiness: "READY" });
+  const design = await api.plan(planId, manager);
+  const ready = await api.readiness(planId, manager, { expected_version: design.body.data!.version, readiness: "READY" });
   expect(ready.status).toBe(200);
   return ready.body.data!.goals.map((goal) => goal.id);
 }
 
 describe("IEP weekly evidence", () => {
-  beforeAll(async () => {
-    await deleteAllTestData();
-    await syncTestYear();
-    FakeCentral.classes([centralClass("a")]);
-    await ClassSyncService.syncClasses();
-    FakeCentral.students([centralStudent("ana", { full_name: "Ana" }), centralStudent("dee", { full_name: "Dee" })]);
-    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["LEARNING"] }), centralSpecialEducation("dee", { need_types: ["SENSORY"] })]);
-    await StudentSyncService.syncStudents();
-    const supportBy = (student: string, teacher: TestPerson) =>
-      centralSupport(student, `ev-${student}`, {
-        workforce_member: { ...centralSupport(student, `ev-${student}`).workforce_member, person_id: teacher.sub, email: teacher.email },
-      });
-    // One SE teacher each: teacher one for Ana, teacher two for Dee.
-    FakeCentral.supports([supportBy("ana", teacherOne), supportBy("dee", teacherTwo)]);
-    await SupportSyncService.syncSupports();
-    const students = await prismaClient.student.findMany({ where: { central_id: { in: ["ana", "dee"].map((label) => centralId(label)) } } });
-    ids = Object.fromEntries(students.map((student) => [student.nick_name, student.id]));
-  });
-
-  beforeEach(async () => {
-    await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
-    await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
-    await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
-  });
-
-  afterAll(async () => {
-    FakeCentral.resetStudents();
-    FakeCentral.specialEducation([]);
-    FakeCentral.resetSupports();
-    FakeCentral.resetClasses();
-    await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
-    await prismaClient.iepPlan.deleteMany({ where: { student_id: { in: Object.values(ids) } } });
-    await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
-    await deleteAllTestData();
-    await people.cleanup();
-  });
+  beforeAll(() => world.setup());
+  afterAll(() => world.teardown());
+  beforeEach(() => world.reset());
 
   describe("reading a week", () => {
     it("says a week is not started, with the active goals to write against", async () => {
@@ -163,16 +96,20 @@ describe("IEP weekly evidence", () => {
       expect(res.body.data!.goals[0]!.can_write).toBe(false);
     });
 
-    it("refuses a student out of reach, and says 404 for one that does not exist", async () => {
+    it("refuses a student out of reach, and says 404 for a plan that does not exist", async () => {
+      await readyPlan("dee", [teacherTwo]);
       expect((await getWeek("dee", await signIn(teacherOne, READER))).status).toBe(403);
-      const res = await call("GET", `/api/iep/students/${crypto.randomUUID()}/evidence?week_starting=${LAST_MONDAY}`, await signIn(teacherOne, READER));
+      const res = await call("GET", `/api/iep/plans/${crypto.randomUUID()}/evidence?week_starting=${LAST_MONDAY}`, await signIn(teacherOne, READER));
       expect(res.status).toBe(404);
     });
 
-    it("refuses a week that is not a Monday, or is missing", async () => {
+    it("refuses a week that is not a Monday, is missing, or is not one of the weeks of the plan", async () => {
+      await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, READER);
       expect((await getWeek("ana", cookie, addDays(LAST_MONDAY, 1))).status).toBe(400);
       expect((await call("GET", evidencePath("ana"), cookie)).status).toBe(400);
+      expect(await getWeek("ana", cookie, addDays(PLAN_START, -7))).toEqual({ status: 400, body: { errors: IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN } });
+      expect((await getWeek("ana", cookie, addDays(PLAN_START, 7 * PLAN_WEEKS))).status).toBe(400);
     });
   });
 
@@ -209,13 +146,11 @@ describe("IEP weekly evidence", () => {
       expect(res.body.errors).toBe(IepErrorMessage.VERSION_CONFLICT);
     });
 
-    it("needs a ready IEP", async () => {
-      const added = await call<IepDesignResponse>("POST", `/api/iep/students/${ids.ana}/goals`, await signIn(teacherOne, WRITER), {
-        goal_points: ["G"], strategy_points: ["S"], criteria_points: ["C"], effective_from: "2026-08-01", effective_to: "2027-12-31",
-      });
-      const goalId = added.body.data!.goals[0]!.id;
+    it("needs a ready plan", async () => {
+      const draft = await api.draftPlan("ana", teacherOne, { period_start: PLAN_START, weeks: PLAN_WEEKS });
+      planOf.ana = draft.planId;
 
-      const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(goalId)]));
+      const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(draft.design.goals[0]!.id)]));
 
       expect(res.status).toBe(409);
       expect(res.body.errors).toBe(IepErrorMessage.EVIDENCE_NEEDS_READY_PLAN);
@@ -230,44 +165,16 @@ describe("IEP weekly evidence", () => {
       expect(res.body.errors).toBe(IepErrorMessage.WEEK_IN_FUTURE);
     });
 
-    describe("the period of a goal", () => {
-      const setPeriod = (goalId: string, from: string, to: string | null) =>
-        prismaClient.iepGoalVersion.updateMany({ where: { goal_id: goalId }, data: { effective_from: new Date(`${from}T00:00:00Z`), effective_to: to ? new Date(`${to}T00:00:00Z`) : null } });
+    it("refuses a week outside the plan, before or after it, and accepts the first and the last week", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
 
-      it("refuses a week before the goal was in effect, and accepts the week it starts in", async () => {
-        const [goalId] = await readyPlan("ana", [teacherOne]);
-        const cookie = await signIn(teacherOne, WRITER);
-        const startsMidWeek = addDays(EARLIER_MONDAY, 3);
-        await setPeriod(goalId!, startsMidWeek, null);
+      const before = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: addDays(PLAN_START, -7) }));
+      const first = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: PLAN_START }));
 
-        const before = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: addDays(EARLIER_MONDAY, -7) }));
-        const during = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }));
-
-        expect(before.status).toBe(400);
-        expect(before.body.errors).toBe(IepErrorMessage.EVIDENCE_GOAL_OUT_OF_PERIOD);
-        expect(during.status).toBe(200);
-      });
-
-      it("refuses a week after the goal ended, and accepts the week it ends in", async () => {
-        const [goalId] = await readyPlan("ana", [teacherOne]);
-        const cookie = await signIn(teacherOne, WRITER);
-        await setPeriod(goalId!, "2026-08-01", addDays(EARLIER_MONDAY, 2));
-
-        const after = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: LAST_MONDAY }));
-        const during = await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }));
-
-        expect(after.status).toBe(400);
-        expect(during.status).toBe(200);
-      });
-
-      it("says per goal whether it is in effect in the week", async () => {
-        const [first, second] = await readyPlan("ana", [teacherOne, teacherOne]);
-        await setPeriod(second!, THIS_MONDAY, null);
-
-        const res = await getWeek("ana", await signIn(teacherOne, WRITER), EARLIER_MONDAY);
-
-        expect(res.body.data!.goals.map((goal) => [goal.id, goal.in_effect])).toEqual([[first!, true], [second!, false]]);
-      });
+      expect(before).toEqual({ status: 400, body: { errors: IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN } });
+      expect(first.status).toBe(200);
+      expect(first.body.data!.plan_id).toBe(planOf.ana!);
     });
 
     it("refuses a goal that is not an active goal of this student", async () => {
@@ -302,7 +209,7 @@ describe("IEP weekly evidence", () => {
 
       expect(res.status).toBe(403);
       expect((await getWeek("ana", await signIn(coordinator, MANAGER))).body.data).toMatchObject({ can_write: false, can_manage: true });
-      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: ids.ana! } })).toBe(0);
+      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: world.id("ana") } })).toBe(0);
     });
 
     it("refuses a reader, and a teacher who does not support the student", async () => {
@@ -313,6 +220,7 @@ describe("IEP weekly evidence", () => {
 
     describe("validation", () => {
       const rejects = async (over: Record<string, unknown>, entries?: unknown[]) => {
+        await world.reset();
         const [goalId] = await readyPlan("ana", [teacherOne]);
         const res = await saveWeek("ana", await signIn(teacherOne, WRITER), entries ? week(entries) : week([entry(goalId!, over)]));
         expect(res.status).toBe(400);
@@ -368,7 +276,7 @@ describe("IEP weekly evidence", () => {
       expect(res.body.data).toMatchObject({ state: IepEvidenceState.SUBMITTED, version: 2, can_write: false });
       expect(res.body.data!.submitted_at).not.toBeNull();
       expect(res.body.data!.entries[0]!.score).toBe(4);
-      const changes = await prismaClient.iepChange.findMany({ where: { action: IepAction.EVIDENCE_SUBMITTED, plan: { student_id: ids.ana } } });
+      const changes = await prismaClient.iepChange.findMany({ where: { action: IepAction.EVIDENCE_SUBMITTED, plan: { student_id: world.id("ana") } } });
       expect(changes).toHaveLength(1);
       expect(changes[0]!.evidence_id).not.toBeNull();
     });
@@ -412,7 +320,7 @@ describe("IEP weekly evidence", () => {
       it("turns the goal into achieved, raises its version and the plan's, and logs it", async () => {
         const [goalId] = await readyPlan("ana", [teacherOne]);
         const cookie = await signIn(teacherOne, WRITER);
-        const planBefore = await prismaClient.iepPlan.findUniqueOrThrow({ where: { student_id: ids.ana! } });
+        const planBefore = await prismaClient.iepPlan.findUniqueOrThrow({ where: { id: planOf.ana! } });
         await saveWeek("ana", cookie, week([entry(goalId!, { score: 5, achievement_confirmed: true })]));
 
         const res = await submitWeek("ana", cookie, week([entry(goalId!, { score: 5, achievement_confirmed: true })], { expected_version: 1 }));
@@ -421,7 +329,7 @@ describe("IEP weekly evidence", () => {
         const stored = await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId! } });
         expect(stored).toMatchObject({ status: IepGoalStatus.ACHIEVED, lifecycle_version: 2 });
         expect(stored.achieved_at).not.toBeNull();
-        const planAfter = await prismaClient.iepPlan.findUniqueOrThrow({ where: { student_id: ids.ana! } });
+        const planAfter = await prismaClient.iepPlan.findUniqueOrThrow({ where: { id: planOf.ana! } });
         expect(planAfter.version).toBe(planBefore.version + 1);
         expect(await prismaClient.iepChange.count({ where: { action: IepAction.GOAL_ACHIEVED, goal_id: goalId! } })).toBe(1);
         expect(res.body.data!.goals).toEqual([]);
@@ -437,7 +345,7 @@ describe("IEP weekly evidence", () => {
         const res = await submitWeek("ana", cookie, week([entry(goalId!, { score: 5, achievement_confirmed: true })], { expected_version: 1 }));
 
         expect(res.status).toBe(409);
-        expect((await prismaClient.iepWeeklyEvidence.findFirstOrThrow({ where: { student_id: ids.ana! } })).status).toBe("DRAFT");
+        expect((await prismaClient.iepWeeklyEvidence.findFirstOrThrow({ where: { student_id: world.id("ana") } })).status).toBe("DRAFT");
         expect((await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId! } })).status).toBe(IepGoalStatus.ACTIVE);
       });
     });
@@ -460,7 +368,7 @@ describe("IEP weekly evidence", () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data).toMatchObject({ state: IepEvidenceState.NOT_STARTED, version: 0, entries: [] });
-      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: ids.ana! } })).toBe(0);
+      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: world.id("ana") } })).toBe(0);
       const note = await prismaClient.iepChange.findFirstOrThrow({ where: { action: IepAction.EVIDENCE_DISCARDED } });
       expect(note.reason).toBe(`Week of ${LAST_MONDAY}`);
     });
@@ -469,7 +377,7 @@ describe("IEP weekly evidence", () => {
       await drafted();
 
       expect((await discard("ana", await signIn(coordinator, MANAGER))).status).toBe(403);
-      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: ids.ana! } })).toBe(1);
+      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: world.id("ana") } })).toBe(1);
     });
 
     it("refuses a submitted week, which is reopened instead", async () => {
@@ -479,13 +387,13 @@ describe("IEP weekly evidence", () => {
       const res = await discard("ana", cookie, 2);
 
       expect(res).toEqual({ status: 409, body: { errors: IepErrorMessage.EVIDENCE_NOT_DRAFT } });
-      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: ids.ana! } })).toBe(1);
+      expect(await prismaClient.iepWeeklyEvidence.count({ where: { student_id: world.id("ana") } })).toBe(1);
     });
 
     it("refuses a week with no draft, an older version, and bad input", async () => {
       const { cookie } = await drafted();
 
-      expect((await discard("ana", cookie, 1, "2026-10-05")).status).toBe(404);
+      expect((await discard("ana", cookie, 1, THIS_MONDAY)).status).toBe(404);
       expect((await discard("ana", cookie, 9)).status).toBe(409);
       expect((await discard("ana", cookie, "x")).status).toBe(400);
       expect((await discard("ana", cookie, 1, "2026-10-06")).status).toBe(400);
@@ -574,8 +482,9 @@ describe("IEP weekly evidence", () => {
     });
   });
 
-  describe("the weeks of a student", () => {
-    it("names the recent weeks that have no school, so a picker can say so", async () => {
+  describe("the weeks of a plan", () => {
+    it("names the weeks that have no school, so a picker can say so", async () => {
+      await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, READER);
       const holiday = await prismaClient.schoolHoliday.create({
         data: { name: `${TEST_RUN_ID}-picker`, start_date: parseIsoDate(EARLIER_MONDAY), end_date: parseIsoDate(addDays(EARLIER_MONDAY, 4)), created_by_id: (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: teacherOne.sub } })).id },
@@ -588,7 +497,7 @@ describe("IEP weekly evidence", () => {
       }
     });
 
-    it("lists the weeks newest first, with their state and how many goals were written", async () => {
+    it("lists every week of the plan first to last, with their state and how many goals were written", async () => {
       const [goalId] = await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, WRITER);
       await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }));
@@ -598,26 +507,30 @@ describe("IEP weekly evidence", () => {
       const res = await weeks("ana", cookie);
 
       expect(res.body.data!.items.map((item) => [item.week_starting, item.state, item.entry_count])).toEqual([
-        [LAST_MONDAY, IepEvidenceState.SUBMITTED, 1],
         [EARLIER_MONDAY, IepEvidenceState.DRAFT, 1],
+        [LAST_MONDAY, IepEvidenceState.SUBMITTED, 1],
+        [THIS_MONDAY, IepEvidenceState.NOT_STARTED, 0],
+        [monday(1), IepEvidenceState.NOT_STARTED, 0],
       ]);
-      expect(res.body.data!.paging).toEqual({ page: 1, size: LIMITS.IEP_WEEKS_SIZE_DEFAULT, total: 2, total_pages: 1 });
-    });
-
-    it("pages the list, and refuses a size beyond the limit", async () => {
-      const [goalId] = await readyPlan("ana", [teacherOne]);
-      const cookie = await signIn(teacherOne, WRITER);
-      await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }));
-      await saveWeek("ana", cookie, week([entry(goalId!)]));
-
-      const second = await weeks("ana", cookie, "?page=2&size=1");
-
-      expect(second.body.data!.items.map((item) => item.week_starting)).toEqual([EARLIER_MONDAY]);
-      expect((await weeks("ana", cookie, `?size=${LIMITS.IEP_WEEKS_SIZE_MAX + 1}`)).status).toBe(400);
     });
 
     it("refuses a student out of reach", async () => {
+      await readyPlan("dee", [teacherTwo]);
       expect((await weeks("dee", await signIn(teacherOne, READER))).status).toBe(403);
+    });
+  });
+
+  describe("a closed plan", () => {
+    it("takes no new week, and takes a week the coordinator reopened", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }));
+      await prismaClient.iepPlan.update({ where: { id: planOf.ana! }, data: { closed_at: new Date() } });
+
+      expect((await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }))).status).toBe(409);
+      expect((await reopenWeek("ana", await signIn(coordinator, MANAGER), { week_starting: LAST_MONDAY, expected_version: 2, reason: "A score was wrong", confirmed: true })).status).toBe(200);
+      expect((await saveWeek("ana", cookie, week([entry(goalId!, { score: 2 })], { expected_version: 3 }))).status).toBe(200);
     });
   });
 });

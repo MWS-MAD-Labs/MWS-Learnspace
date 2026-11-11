@@ -1,0 +1,153 @@
+import { web } from "../application/web";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { CacheKey, cacheKey } from "../constants/cache";
+import { prismaClient } from "../lib/prisma";
+import { redis } from "../lib/redis";
+import type { IepDesignResponse } from "../model/iep-model";
+import { Permission } from "../permissions";
+import { ClassSyncService } from "../service/class-sync-service";
+import { StudentSyncService } from "../service/student-sync-service";
+import { SupportSyncService } from "../service/support-sync-service";
+import { addDays, mondayOf, todayIn } from "../utils/date";
+import { centralId } from "./academic-fixtures";
+import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
+import { FakeCentral, hubCookie } from "./fake-hub";
+import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
+import { createPersonTracker, type TestPerson } from "./test-utils";
+
+export const PRIMARY = centralId("primary");
+export const SECONDARY = centralId("secondary");
+export const READER = [Permission.USE, Permission.IEP_READ];
+export const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
+export const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
+export const WIDE = [...MANAGER, Permission.SCOPE_ORGANIZATION];
+export const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
+
+// The Mondays the tests build plans on, relative to today so that they never overlap by accident.
+export const THIS_MONDAY = mondayOf(todayIn(SCHOOL_TIME_ZONE));
+export const monday = (weeksFromNow: number) => addDays(THIS_MONDAY, 7 * weeksFromNow);
+
+export type Result<T> = { status: number; body: { data?: T; errors?: string } };
+
+export const goal = (overrides: Record<string, unknown> = {}) => ({
+  goal_points: ["Greets a classmate by name"],
+  strategy_points: ["Picture cards at the door"],
+  criteria_points: ["Three greetings a day for two weeks"],
+  ...overrides,
+});
+
+// People, students and support teachers of the IEP tests: Ana is supported by teacher one, Dee and Bo by teacher two, Cy by nobody.
+export function iepWorld(label: string) {
+  const people = createPersonTracker();
+  const person = {
+    teacherOne: people.create(`${label}-teacher-1`),
+    teacherTwo: people.create(`${label}-teacher-2`),
+    coordinator: people.create(`${label}-coordinator`),
+    coordinatorTwo: people.create(`${label}-coordinator-2`),
+    coordinatorSecondary: people.create(`${label}-coordinator-b`),
+    coordinatorWide: people.create(`${label}-coordinator-wide`),
+    director: people.create(`${label}-director`),
+    noIep: people.create(`${label}-none`),
+  };
+  let ids: Record<string, string> = {};
+
+  async function signIn(who: TestPerson, permissions: Permission[], unit: string | null = PRIMARY) {
+    await redis.del(cacheKey(CacheKey.AUTH_PRINCIPAL, who.sub));
+    FakeCentral.grant(who.sub, { permissions });
+    if (unit) FakeCentral.employeeUnit(who.sub, unit);
+    return hubCookie(who);
+  }
+
+  async function call<T>(method: string, path: string, cookie: string, body: unknown = {}): Promise<Result<T>> {
+    const res = await web.request(path, {
+      method,
+      headers: { cookie, ...(method === "GET" ? {} : { "content-type": "application/json" }) },
+      ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
+  }
+
+  const api = {
+    createPlan: (student: string, cookie: string, over: Record<string, unknown> = {}) =>
+      call<IepDesignResponse>("POST", `/api/iep/students/${ids[student]}/plans`, cookie, { period_start: monday(0), weeks: 2, copy_goals: false, ...over }),
+    addGoal: (planId: string, cookie: string, body: Record<string, unknown> = goal()) => call<IepDesignResponse>("POST", `/api/iep/plans/${planId}/goals`, cookie, body),
+    reviseGoal: (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/versions`, cookie, body),
+    reopenGoal: (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/reopen`, cookie, body),
+    deleteGoal: (goalId: string, cookie: string, version: number | string = 1) => call<IepDesignResponse>("DELETE", `/api/iep/goals/${goalId}?expected_lifecycle_version=${version}`, cookie),
+    deletePlan: (planId: string, cookie: string, version: number | string) => call<IepDesignResponse>("DELETE", `/api/iep/plans/${planId}?expected_version=${version}`, cookie),
+    readiness: (planId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("PUT", `/api/iep/plans/${planId}/readiness`, cookie, body),
+    student: (student: string, cookie: string) => call<IepDesignResponse>("GET", `/api/iep/students/${ids[student]}`, cookie),
+    plan: (planId: string, cookie: string) => call<IepDesignResponse>("GET", `/api/iep/plans/${planId}`, cookie),
+    // A plan with one goal for the student, written by their SE teacher. Returns the plan id and the design.
+    draftPlan: async (student: string, teacher: TestPerson, over: Record<string, unknown> = {}) => {
+      const cookie = await signIn(teacher, WRITER);
+      const created = await api.createPlan(student, cookie, over);
+      const added = await api.addGoal(created.body.data!.plan!.id, cookie);
+      return { planId: created.body.data!.plan!.id, design: added.body.data! };
+    },
+    // The same, marked ready by the coordinator.
+    readyPlan: async (student: string, teacher: TestPerson, over: Record<string, unknown> = {}) => {
+      const draft = await api.draftPlan(student, teacher, over);
+      const ready = await api.readiness(draft.planId, await signIn(person.coordinator, MANAGER), { expected_version: draft.design.version, readiness: "READY" });
+      return { planId: draft.planId, design: ready.body.data! };
+    },
+  };
+
+  return {
+    ...person,
+    people,
+    api,
+    signIn,
+    call,
+    ids: () => ids,
+    id: (student: string) => ids[student]!,
+    async setup() {
+      await deleteAllTestData();
+      await syncTestYear();
+      FakeCentral.classes([
+        centralClass("a"),
+        centralClass("b", { unit_id: SECONDARY, unit_name: "Secondary", grade_id: centralId("grade-7"), grade_name: "Grade 7" }),
+      ]);
+      await ClassSyncService.syncClasses();
+      const inB = { current_class_id: centralId("b"), current_class: "Class b" };
+      FakeCentral.students([
+        centralStudent("ana", { full_name: "Ana" }),
+        centralStudent("cy", { full_name: "Cy" }),
+        centralStudent("dee", { full_name: "Dee" }),
+        centralStudent("bo", { full_name: "Bo", ...inB }),
+      ]);
+      FakeCentral.specialEducation([
+        centralSpecialEducation("ana", { need_types: ["LEARNING"], learning_support_summary: "Uses visual prompts.", accommodations: "Additional processing time." }),
+        centralSpecialEducation("cy", { need_types: ["COMMUNICATION"], learning_support_summary: "Needs short instructions." }),
+        centralSpecialEducation("dee", { need_types: ["SENSORY"] }),
+        centralSpecialEducation("bo", { need_types: ["PHYSICAL"], current_class_id: centralId("b"), current_class: "Class b" }),
+      ]);
+      await StudentSyncService.syncStudents();
+      const supportBy = (student: string, teacher: TestPerson) =>
+        centralSupport(student, `${label}-${student}`, { workforce_member: { ...centralSupport(student, `${label}-${student}`).workforce_member, person_id: teacher.sub, email: teacher.email } });
+      // Cy is eligible but has no support teacher yet.
+      FakeCentral.supports([supportBy("ana", person.teacherOne), supportBy("dee", person.teacherTwo), supportBy("bo", person.teacherTwo)]);
+      await SupportSyncService.syncSupports();
+      const students = await prismaClient.student.findMany({ where: { central_id: { in: ["ana", "cy", "dee", "bo"].map((name) => centralId(name)) } } });
+      ids = Object.fromEntries(students.map((student) => [student.nick_name, student.id]));
+    },
+    async reset() {
+      const studentIds = { in: Object.values(ids) };
+      await prismaClient.iepIncompleteAllowance.deleteMany();
+      await prismaClient.iepReportPublication.deleteMany({ where: { report: { student_id: studentIds } } });
+      await prismaClient.iepReport.deleteMany({ where: { student_id: studentIds } });
+      await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: studentIds } });
+      await prismaClient.iepPlan.deleteMany({ where: { student_id: studentIds } });
+      await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
+    },
+    async teardown() {
+      FakeCentral.resetStudents();
+      FakeCentral.specialEducation([]);
+      FakeCentral.resetSupports();
+      FakeCentral.resetClasses();
+      await this.reset();
+      await deleteAllTestData();
+      await people.cleanup();
+    },
+  };
+}

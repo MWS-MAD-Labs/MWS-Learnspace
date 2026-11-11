@@ -28,7 +28,7 @@ let counter = 0;
 async function publication(student: string, acknowledgedBy?: string) {
   counter += 1;
   const start = addDays("2026-03-02", 7 * counter);
-  const report = await prismaClient.iepReport.create({ data: { student_id: studentIds[student]!, report_type: IepReportType.WEEKLY, period_start: parseIsoDate(start), period_end: parseIsoDate(start), status: IepReportStatus.APPROVED } });
+  const report = await prismaClient.iepReport.create({ data: { student_id: studentIds[student]!, report_type: IepReportType.PLAN, period_start: parseIsoDate(start), period_end: parseIsoDate(start), status: IepReportStatus.APPROVED } });
   const version = await prismaClient.iepReportVersion.create({ data: { report_id: report.id, version_number: 1, snapshot: {}, coverage_hash: "x", generated_by_id: userId } });
   const row = await prismaClient.iepReportPublication.create({
     data: { report_id: report.id, report_version_id: version.id, number: 1, status: IepPublicationStatus.PUBLISHED, snapshot: {}, published_by_id: userId },
@@ -46,10 +46,10 @@ const mailsTo = (to: string) => testOutbox.filter((mail) => mail.to === to);
 
 // A student with a ready plan, a goal that has run for months, a teacher, and no evidence at all.
 async function readyStudent(student: string, readiness: IepReadiness = IepReadiness.READY) {
-  const plan = await prismaClient.iepPlan.create({ data: { student_id: studentIds[student]!, readiness } });
+  const plan = await prismaClient.iepPlan.create({ data: { student_id: studentIds[student]!, readiness, period_start: parseIsoDate("2026-01-05"), weeks: 100, period_end: parseIsoDate("2027-11-28") } });
   const goal = await prismaClient.iepGoal.create({ data: { plan_id: plan.id } });
   await prismaClient.iepGoalVersion.create({
-    data: { goal_id: goal.id, version: 1, goal_text: "Greets a classmate", strategy_support: "Cards", success_criteria: "Daily", effective_from: parseIsoDate("2026-01-05"), created_by_id: userId },
+    data: { goal_id: goal.id, version: 1, goal_text: "Greets a classmate", strategy_support: "Cards", success_criteria: "Daily", created_by_id: userId },
   });
   await prismaClient.studentSupport.create({
     data: { student_id: studentIds[student]!, role: SupportRole.SPECIAL_ED, member_type: WorkforceMemberType.EMPLOYEE, member_central_id: `${TEST_RUN_ID}-t`, member_person_id: `${TEST_RUN_ID}-t`, member_email: TEACHER, member_name: "Teacher", synced_at: new Date() },

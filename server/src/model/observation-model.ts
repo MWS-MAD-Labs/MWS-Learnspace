@@ -123,16 +123,6 @@ export const toAssignmentResponse = (row: AssignmentRow): AssignmentResponse => 
 });
 
 // What a coordinator watches: how far the observations of the unit are, and who carries them.
-export type ObservationSummaryTeacher = {
-  person_id: string;
-  name: string;
-  email: string;
-  pending: number;
-  in_progress: number;
-  overdue: number;
-  completed: number;
-};
-
 // A week runs Monday to Sunday; week_start is its Monday.
 export type ObservationWeekCount = { week_start: string; completed: number };
 
@@ -144,9 +134,6 @@ export type ObservationSummaryResponse = {
   due_this_week: number;
   // Students with a support teacher in reach who have no observation except cancelled ones.
   students_without_assignment: number;
-  teachers: ObservationSummaryTeacher[];
-  // More teachers than fit: the rest are left out, the busiest come first.
-  truncated: boolean;
   // Observations completed in each of the last weeks, oldest first, empty weeks as zero.
   completed_per_week: ObservationWeekCount[];
 };
