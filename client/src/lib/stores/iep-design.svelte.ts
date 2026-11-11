@@ -40,7 +40,9 @@ export class IepDesignState {
   form = $state<GoalForm | null>(null);
   // The goal a new version is written for; null while adding a goal.
   revising = $state<IepGoal | null>(null);
+  // True once Save was pressed, so every error shows; before that only the fields that were written in.
   touched = $state(false);
+  touchedFields = $state<string[]>([]);
   // The goals shown: by status, a page at a time.
   goalFilter = $state<GoalFilter>(ALL_GOAL_STATUSES);
   goalPage = $state(1);
@@ -58,7 +60,7 @@ export class IepDesignState {
 
   readonly goalRows = $derived(pageOf(visibleGoals(this.design?.goals ?? [], this.goalFilter), this.goalPage, Number(this.goalPageSize)));
   readonly errors = $derived(this.form ? goalFormErrors(this.form) : {});
-  readonly visibleErrors = $derived(this.touched ? this.errors : {});
+  readonly visibleErrors = $derived(this.touched ? this.errors : Object.fromEntries(Object.entries(this.errors).filter(([field]) => this.touchedFields.includes(field))));
   // A new version of a goal that changes nothing is not a new version.
   readonly #baseline = new Baseline(() => this.form);
   readonly canSave = $derived(this.form !== null && !hasGoalFormErrors(this.errors) && !this.saving && (this.revising === null || this.#baseline.dirty));
@@ -209,6 +211,7 @@ export class IepDesignState {
     this.#baseline.reset();
     this.revising = goal;
     this.touched = false;
+    this.touchedFields = [];
     this.#endChosen = false;
     this.refusal = null;
   }
@@ -221,7 +224,7 @@ export class IepDesignState {
   setPoints(field: "goal_points" | "strategy_points" | "criteria_points", points: string[]) {
     if (!this.form) return;
     this.form = { ...this.form, [field]: points };
-    this.touched = true;
+    this.#touch(field);
     this.refusal = null;
   }
 
@@ -232,8 +235,12 @@ export class IepDesignState {
     // A new goal runs a week from its start until the person picks another end.
     if (field === "effective_from" && this.revising === null && !this.#endChosen && value !== "") next.effective_to = defaultGoalEnd(value);
     this.form = next;
-    this.touched = true;
+    this.#touch(field);
     this.refusal = null;
+  }
+
+  #touch(field: string) {
+    if (!this.touchedFields.includes(field)) this.touchedFields = [...this.touchedFields, field];
   }
 
   async saveGoal() {

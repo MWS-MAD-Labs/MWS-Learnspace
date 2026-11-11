@@ -25,7 +25,6 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <fieldset
   class="points"
-  aria-describedby={error ? `${id}-error` : undefined}
   onkeydown={(event) => {
     if (enterAddsPoint(event.key, points) && event.target instanceof HTMLInputElement) {
       event.preventDefault();
@@ -44,15 +43,13 @@
           value={point}
           maxlength={LIMITS.IEP_POINT_MAX}
           showCount
+          error={index === 0 ? error : undefined}
           oninput={(value) => onchange(withPointChanged(points, index, value))}
         />
       </div>
       <IconButton label="{PointsText.REMOVE} {label} {index + 1}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canRemovePoint(points)} onclick={() => onchange(withPointRemoved(points, index))} />
     </div>
   {/each}
-  {#if error}
-    <p class="error" id="{id}-error" role="alert">{error}</p>
-  {/if}
   <div class="add">
     <Button label={PointsText.ADD} icon={Plus} variant={ButtonVariant.GHOST} disabled={!canAddPoint(points)} onclick={add} />
   </div>
@@ -89,7 +86,7 @@
 
   .add {
     display: flex;
-    margin-left: calc(var(--space-3) * -1);
+    justify-content: flex-end;
   }
 
   .limit {
@@ -99,9 +96,4 @@
     font-weight: 400;
   }
 
-  .error {
-    margin: 0;
-    color: var(--color-danger);
-    font-size: var(--text-sm);
-  }
 </style>

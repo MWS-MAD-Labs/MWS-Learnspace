@@ -59,11 +59,15 @@
     aria-describedby={[showCount ? `${id}-count` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
     oninput={(event) => oninput?.(event.currentTarget.value)}
   />
-  {#if showCount && maxlength !== undefined}
-    <p class="count" id="{id}-count">{value.length}/{maxlength}</p>
-  {/if}
-  {#if error}
-    <p class="error" id="{id}-error">{error}</p>
+  {#if (showCount && maxlength !== undefined) || error}
+    <div class="foot">
+      {#if error}
+        <p class="error" id="{id}-error">{error}</p>
+      {/if}
+      {#if showCount && maxlength !== undefined}
+        <p class="count" id="{id}-count">{value.length}/{maxlength}</p>
+      {/if}
+    </div>
   {/if}
 </div>
 
@@ -125,7 +129,15 @@
     }
   }
 
+  .foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
   .count {
+    margin-left: auto;
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     text-align: right;

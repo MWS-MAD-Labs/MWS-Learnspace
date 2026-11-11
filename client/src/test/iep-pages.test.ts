@@ -562,6 +562,27 @@ describe("/iep/students/[id]", () => {
       expect(await within(again).findByText(IepFormText.DATE_ORDER)).toBeInTheDocument();
     });
 
+    it("shows an error only for the field that was written in, not for the ones left alone", async () => {
+      const { dialog } = await openForm();
+
+      await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "x");
+      await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "");
+
+      expect(await within(dialog).findByText(IepFormText.GOAL_REQUIRED)).toBeInTheDocument();
+      expect(within(dialog).queryByText(IepFormText.STRATEGY_REQUIRED)).toBeNull();
+      expect(within(dialog).queryByText(IepFormText.CRITERIA_REQUIRED)).toBeNull();
+    });
+
+    it("puts the message on the line of the character count of the point", async () => {
+      const { dialog } = await openForm();
+
+      await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "x");
+      await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "");
+
+      const message = await within(dialog).findByText(IepFormText.GOAL_REQUIRED);
+      expect(message.parentElement).toContainElement(within(dialog).getByLabelText(pointLabel(IepFormText.GOAL_LABEL)).parentElement!.querySelector(".count"));
+    });
+
     it("shows what the server refused and keeps the dialog", async () => {
       const { dialog } = await openForm();
       mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(IEP_STUDENT_ID)]: [{ status: 400, body: { errors: "A goal like this already exists for these dates. Change it with New Version." } }] });

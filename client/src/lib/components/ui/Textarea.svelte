@@ -26,10 +26,12 @@
     aria-describedby="{id}-count{error ? ` ${id}-error` : ''}"
     oninput={(event) => oninput?.(event.currentTarget.value)}
   ></textarea>
-  <p class="count" id="{id}-count">{value.length}/{maxlength}</p>
-  {#if error}
-    <p class="error" id="{id}-error">{error}</p>
-  {/if}
+  <div class="foot">
+    {#if error}
+      <p class="error" id="{id}-error">{error}</p>
+    {/if}
+    <p class="count" id="{id}-count">{value.length}/{maxlength}</p>
+  </div>
 </div>
 
 <style lang="scss">
@@ -72,7 +74,15 @@
     }
   }
 
+  .foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
   .count {
+    margin-left: auto;
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     text-align: right;
