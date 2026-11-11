@@ -9,9 +9,9 @@ export const OTHER_TEACHER = { person_id: "person-budi", name: "Budi Se", email:
 export const iepVersion = (overrides: Partial<IepVersion> = {}): IepVersion => ({
   id: "7b3f0000-0000-4000-8000-000000000001",
   version: 1,
-  goal_text: "Greets a classmate by name",
-  strategy_support: "Picture cards at the door",
-  success_criteria: "Three greetings a day for two weeks",
+  goal_points: ["Greets a classmate by name"],
+  strategy_points: ["Picture cards at the door"],
+  criteria_points: ["Three greetings a day for two weeks"],
   effective_from: "2026-08-03",
   effective_to: null,
   owners: [TEACHER],

@@ -1,0 +1,37 @@
+import { LIMITS } from "#lib/constants/limits.ts";
+
+// A goal is written in points, kept one to a line. Text from before points reads as one point for each of its lines.
+export const splitPoints = (text: string): string[] =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+export const joinPoints = (points: readonly string[]): string => points.map((point) => point.trim()).join("\n");
+
+// The first point is the headline of a goal, the rest are listed under it.
+export const firstPoint = (text: string): string => splitPoints(text)[0] ?? "";
+export const restPoints = (text: string): string[] => splitPoints(text).slice(1);
+
+// What is sent: the points that hold something, trimmed.
+export const cleanPoints = (points: readonly string[]): string[] => points.map((point) => point.trim()).filter((point) => point !== "");
+
+// A new form starts with one empty row to write in.
+export const emptyPoints = (): string[] => [""];
+
+export const withPointAdded = (points: readonly string[]): string[] => (points.length >= LIMITS.IEP_POINTS_MAX ? [...points] : [...points, ""]);
+
+export const withPointChanged = (points: readonly string[], index: number, value: string): string[] =>
+  points.map((point, at) => (at === index ? value.slice(0, LIMITS.IEP_POINT_MAX) : point));
+
+// The last row is never taken away, only emptied, so there is always somewhere to write.
+export const withPointRemoved = (points: readonly string[], index: number): string[] => {
+  const left = points.filter((_, at) => at !== index);
+  return left.length === 0 ? [""] : left;
+};
+
+export const canAddPoint = (points: readonly string[]) => points.length < LIMITS.IEP_POINTS_MAX;
+export const canRemovePoint = (points: readonly string[]) => points.length > 1 || (points[0] ?? "") !== "";
+
+// Enter in a row makes the next one instead of saving the form.
+export const enterAddsPoint = (key: string, points: readonly string[]) => key === "Enter" && canAddPoint(points);

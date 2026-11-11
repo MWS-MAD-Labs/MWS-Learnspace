@@ -6,7 +6,7 @@ import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
 import { IEP_COLUMNS, defaultGoalEnd, goalEnded, goalPeriodLabel, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
-const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_text: "Goal", strategy_support: "Strategy", success_criteria: "Criteria", ...overrides });
+const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_points: ["Goal"], strategy_points: ["Strategy"], criteria_points: ["Criteria"], ...overrides });
 
 describe("iepBackTarget", () => {
   const STUDENT = "464ab1ec-b1f3-404d-a55d-d928fa82b31d";
@@ -54,7 +54,7 @@ describe("the goal form", () => {
   it("starts empty, with today as the start, and asks for the three texts", () => {
     const errors = goalFormErrors(emptyGoalForm("2026-11-05"));
 
-    expect(errors).toEqual({ goal_text: IepFormText.GOAL_REQUIRED, strategy_support: IepFormText.STRATEGY_REQUIRED, success_criteria: IepFormText.CRITERIA_REQUIRED });
+    expect(errors).toEqual({ goal_points: IepFormText.GOAL_REQUIRED, strategy_points: IepFormText.STRATEGY_REQUIRED, criteria_points: IepFormText.CRITERIA_REQUIRED });
     expect(emptyGoalForm("2026-11-05")).toMatchObject({ effective_from: "2026-11-05", effective_to: "2026-11-11" });
   });
 
@@ -70,10 +70,11 @@ describe("the goal form", () => {
   });
 
   it.each([
-    ["a blank goal", { goal_text: "   " }, "goal_text"],
-    ["a goal over the limit", { goal_text: "g".repeat(LIMITS.IEP_TEXT_MAX + 1) }, "goal_text"],
-    ["a strategy over the limit", { strategy_support: "s".repeat(LIMITS.IEP_TEXT_MAX + 1) }, "strategy_support"],
-    ["criteria over the limit", { success_criteria: "c".repeat(LIMITS.IEP_TEXT_MAX + 1) }, "success_criteria"],
+    ["a blank goal point", { goal_points: ["   "] }, "goal_points"],
+    ["no goal point", { goal_points: [] }, "goal_points"],
+    ["a goal point over the limit", { goal_points: ["g".repeat(LIMITS.IEP_POINT_MAX + 1)] }, "goal_points"],
+    ["a strategy point over the limit", { strategy_points: ["s".repeat(LIMITS.IEP_POINT_MAX + 1)] }, "strategy_points"],
+    ["criteria with no point", { criteria_points: ["", " "] }, "criteria_points"],
     ["no start", { effective_from: "" }, "effective_from"],
     ["an end before the start", { effective_from: "2026-11-05", effective_to: "2026-11-04" }, "effective_to"],
   ])("refuses %s", (_label, change, field) => {
@@ -81,24 +82,24 @@ describe("the goal form", () => {
   });
 
   it("builds the body with trimmed texts and the end, and no teachers, since the SE Teacher takes the goal", () => {
-    const body = toGoalBody(complete({ goal_text: "  Goal  " }));
+    const body = toGoalBody(complete({ goal_points: ["  Goal  ", "", "Second point"], strategy_points: ["Strategy", "  "] }));
 
     expect(body).toEqual({
-      goal_text: "Goal",
-      strategy_support: "Strategy",
-      success_criteria: "Criteria",
+      goal_points: ["Goal", "Second point"],
+      strategy_points: ["Strategy"],
+      criteria_points: ["Criteria"],
       effective_from: "2026-11-05",
       effective_to: "2026-11-11",
     });
   });
 
   it("makes the form of a goal as it stands now, to write the next version from", () => {
-    const goal = iepGoal({ current: iepVersion({ version: 3, goal_text: "Now", effective_to: "2027-06-30", owners: [TEACHER] }) });
+    const goal = iepGoal({ current: iepVersion({ version: 3, goal_points: ["Now", "And this"], effective_to: "2027-06-30", owners: [TEACHER] }) });
 
     expect(goalFormOf(goal, "2026-11-05")).toEqual({
-      goal_text: "Now",
-      strategy_support: "Picture cards at the door",
-      success_criteria: "Three greetings a day for two weeks",
+      goal_points: ["Now", "And this"],
+      strategy_points: ["Picture cards at the door"],
+      criteria_points: ["Three greetings a day for two weeks"],
       effective_from: "2026-08-03",
       effective_to: "2027-06-30",
     });

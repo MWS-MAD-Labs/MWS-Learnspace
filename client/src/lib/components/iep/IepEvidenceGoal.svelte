@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "@lucide/svelte";
-  import { Badge, IconButton, RadioGroup, Select, Textarea } from "#lib/components/ui/index.ts";
+  import { Badge, IconButton, PointList, RadioGroup, Select, Textarea } from "#lib/components/ui/index.ts";
   import { IepEvidenceFormText, IepEvidenceText, IepText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
@@ -10,7 +10,9 @@
   type Props = {
     goalId: string;
     title: string;
-    criteria?: string;
+    // The points of the goal after the first, which is the title.
+    goalRest?: string[];
+    criteria?: string[];
     // The entry saved for this goal in this week, if any.
     entry: EvidenceEntry | null;
     // Present while the caller can write this goal in this week.
@@ -20,7 +22,7 @@
     state: IepEvidenceWeekState;
   };
 
-  let { goalId, title, criteria, entry, form, note, state }: Props = $props();
+  let { goalId, title, goalRest = [], criteria = [], entry, form, note, state }: Props = $props();
 
   const expanded = $derived(state.isExpanded(goalId));
   const editing = $derived(form !== undefined && state.isEditing(goalId));
@@ -78,8 +80,11 @@
 
   {#if expanded}
     <div class="body" id="evidence-body-{goalId}">
-      {#if criteria}
-        <p class="criteria"><span class="muted">{IepText.CRITERIA}:</span> {criteria}</p>
+      {#if goalRest.length > 0}
+        <div class="criteria"><PointList points={goalRest} /></div>
+      {/if}
+      {#if criteria.length > 0}
+        <div class="criteria"><span class="muted">{IepText.CRITERIA}:</span><PointList points={criteria} /></div>
       {/if}
       {#if editing && form}
         <div class="fields">
@@ -152,6 +157,12 @@
     margin: 0;
     font-size: var(--text-md);
     overflow-wrap: anywhere;
+  }
+
+  .criteria {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
   }
 
   .criteria,

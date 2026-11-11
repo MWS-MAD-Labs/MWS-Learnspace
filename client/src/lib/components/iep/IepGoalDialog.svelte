@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Dialog, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { Button, Dialog, PointsInput, TextInput } from "#lib/components/ui/index.ts";
   import { ButtonLabel, IepFormText } from "#lib/constants/copy.ts";
   import { ButtonType, ButtonVariant, InputType } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
@@ -21,25 +21,9 @@
         state.saveGoal();
       }}
     >
-      <Textarea id="iep-goal-text" label={IepFormText.GOAL_LABEL} maxlength={state.maxText} rows={4} value={form.goal_text} error={errors.goal_text} oninput={(value) => state.setField("goal_text", value)} />
-      <Textarea
-        id="iep-goal-strategy"
-        label={IepFormText.STRATEGY_LABEL}
-        maxlength={state.maxText}
-        rows={4}
-        value={form.strategy_support}
-        error={errors.strategy_support}
-        oninput={(value) => state.setField("strategy_support", value)}
-      />
-      <Textarea
-        id="iep-goal-criteria"
-        label={IepFormText.CRITERIA_LABEL}
-        maxlength={state.maxText}
-        rows={4}
-        value={form.success_criteria}
-        error={errors.success_criteria}
-        oninput={(value) => state.setField("success_criteria", value)}
-      />
+      <PointsInput id="iep-goal-points" label={IepFormText.GOAL_LABEL} points={form.goal_points} error={errors.goal_points} onchange={(points) => state.setPoints("goal_points", points)} />
+      <PointsInput id="iep-strategy-points" label={IepFormText.STRATEGY_LABEL} points={form.strategy_points} error={errors.strategy_points} onchange={(points) => state.setPoints("strategy_points", points)} />
+      <PointsInput id="iep-criteria-points" label={IepFormText.CRITERIA_LABEL} points={form.criteria_points} error={errors.criteria_points} onchange={(points) => state.setPoints("criteria_points", points)} />
       <div class="dates">
         <TextInput id="iep-goal-from" label={IepFormText.FROM_LABEL} type={InputType.DATE} value={form.effective_from} error={errors.effective_from} oninput={(value) => state.setField("effective_from", value)} />
         <TextInput id="iep-goal-to" label={IepFormText.TO_LABEL} type={InputType.DATE} value={form.effective_to} error={errors.effective_to} oninput={(value) => state.setField("effective_to", value)} />

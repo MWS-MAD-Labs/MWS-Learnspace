@@ -369,6 +369,14 @@ describe("guardian report page", () => {
     expect(container.querySelector(".page > a")).toBeNull();
   });
 
+  it("shows the first point of a goal as its title and the other points as bullets", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, goal_text: "Greets classmates\nWaits for a turn" }], weeks_expected: null, weeks_written: null } }))] });
+    render(ReportPage);
+
+    expect(await screen.findByRole("heading", { name: "Greets classmates" })).toBeTruthy();
+    expect(screen.getByText("Waits for a turn")).toBeTruthy();
+  });
+
   it("shows the goals in words, and nothing the school keeps to itself", async () => {
     mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
     render(ReportPage);

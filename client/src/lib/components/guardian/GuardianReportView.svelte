@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { Badge, Button, Card } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Card, PointList } from "#lib/components/ui/index.ts";
   import { GuardianText } from "#lib/constants/copy.ts";
   import { GuardianGoalStatus } from "#lib/constants/guardian.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import type { GuardianReportState } from "#lib/stores/guardian-report.svelte.ts";
   import { incompleteNote } from "#lib/utils/guardian.ts";
+  import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import { reportPeriodLabel, reportPeriodShort, reportTitle } from "#lib/utils/iep-report.ts";
   import { formatSchoolDateTime, shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
@@ -46,7 +47,10 @@
     <Card>
       <article class="goal">
         <header class="goal-head">
-          <h3>{goal.goal_text}</h3>
+          <div class="goal-title">
+            <h3>{firstPoint(goal.goal_text)}</h3>
+            <PointList points={restPoints(goal.goal_text)} />
+          </div>
           <Badge label={goal.status === GuardianGoalStatus.ACHIEVED ? GuardianText.GOAL_ACHIEVED : GuardianText.GOAL_ACTIVE} tone={goal.status === GuardianGoalStatus.ACHIEVED ? BadgeTone.ACCENT : BadgeTone.INFO} />
         </header>
         <p class="muted">{GuardianText.BASED_ON} {goal.weeks_of_evidence} {goal.weeks_of_evidence === 1 ? GuardianText.WEEK_NOTES_ONE : GuardianText.WEEK_NOTES_MANY}</p>
@@ -163,6 +167,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  .goal-title {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
   }
 
   .goal-head {

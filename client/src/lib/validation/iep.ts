@@ -5,14 +5,15 @@ import { LIMITS } from "#lib/constants/limits.ts";
 // Shapes from docs/server/api-iep.md.
 const person = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX), email: z.string().max(LIMITS.EMAIL_MAX) });
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const text = z.string().min(1).max(LIMITS.IEP_TEXT_MAX);
+// Read, not written: a point from before the limit of a point may be longer than one can be written now.
+const points = z.array(z.string().min(1).max(LIMITS.IEP_TEXT_MAX)).min(1).max(LIMITS.IEP_POINTS_MAX);
 
 export const iepVersionSchema = z.object({
   id: z.uuid(),
   version: z.number().int().positive(),
-  goal_text: text,
-  strategy_support: text,
-  success_criteria: text,
+  goal_points: points,
+  strategy_points: points,
+  criteria_points: points,
   effective_from: date,
   effective_to: date.nullable(),
   owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),
@@ -78,9 +79,9 @@ export type IepStudent = z.infer<typeof iepStudentSchema>;
 export type IepList = z.infer<typeof iepListSchema>;
 
 export type IepGoalBody = {
-  goal_text: string;
-  strategy_support: string;
-  success_criteria: string;
+  goal_points: string[];
+  strategy_points: string[];
+  criteria_points: string[];
   effective_from: string;
   effective_to: string;
 };

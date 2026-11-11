@@ -18,6 +18,7 @@ import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepStudent } from "#lib/validation/iep.ts";
+import { cleanPoints, emptyPoints } from "./points.ts";
 import { addDays, formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 
 export enum IepColumn {
@@ -121,38 +122,39 @@ export function iepCell(item: IepStudent, key: string): string {
 // ---- Goal form
 
 export type GoalForm = {
-  goal_text: string;
-  strategy_support: string;
-  success_criteria: string;
+  goal_points: string[];
+  strategy_points: string[];
+  criteria_points: string[];
   effective_from: string;
   effective_to: string;
 };
 
-export type GoalFormErrors = { goal_text?: string; strategy_support?: string; success_criteria?: string; effective_from?: string; effective_to?: string };
+export type GoalFormErrors = { goal_points?: string; strategy_points?: string; criteria_points?: string; effective_from?: string; effective_to?: string };
 
 // A goal runs a week unless the teacher says otherwise, and it never runs on without an end.
 const GOAL_DEFAULT_DAYS = 6;
 export const defaultGoalEnd = (from: string) => addDays(from, GOAL_DEFAULT_DAYS);
 
-export const emptyGoalForm = (today: string): GoalForm => ({ goal_text: "", strategy_support: "", success_criteria: "", effective_from: today, effective_to: defaultGoalEnd(today) });
+export const emptyGoalForm = (today: string): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints(), criteria_points: emptyPoints(), effective_from: today, effective_to: defaultGoalEnd(today) });
 
 // The form of a goal as it stands now, to write the next version from.
 export const goalFormOf = (goal: IepGoal, today: string): GoalForm => ({
-  goal_text: goal.current.goal_text,
-  strategy_support: goal.current.strategy_support,
-  success_criteria: goal.current.success_criteria,
+  goal_points: [...goal.current.goal_points],
+  strategy_points: [...goal.current.strategy_points],
+  criteria_points: [...goal.current.criteria_points],
   effective_from: goal.current.effective_from,
   // A goal from before the end was required gets a week from today (or from its start, when that is later).
   effective_to: goal.current.effective_to ?? defaultGoalEnd(today > goal.current.effective_from ? today : goal.current.effective_from),
 });
 
-const blankOrTooLong = (value: string) => value.trim() === "" || value.length > LIMITS.IEP_TEXT_MAX;
+// At least one point with something in it, and none past the limit of a point.
+const noPoints = (points: readonly string[]) => cleanPoints(points).length === 0 || points.some((point) => point.length > LIMITS.IEP_POINT_MAX);
 
 export function goalFormErrors(form: GoalForm): GoalFormErrors {
   const errors: GoalFormErrors = {};
-  if (blankOrTooLong(form.goal_text)) errors.goal_text = IepFormText.GOAL_REQUIRED;
-  if (blankOrTooLong(form.strategy_support)) errors.strategy_support = IepFormText.STRATEGY_REQUIRED;
-  if (blankOrTooLong(form.success_criteria)) errors.success_criteria = IepFormText.CRITERIA_REQUIRED;
+  if (noPoints(form.goal_points)) errors.goal_points = IepFormText.GOAL_REQUIRED;
+  if (noPoints(form.strategy_points)) errors.strategy_points = IepFormText.STRATEGY_REQUIRED;
+  if (noPoints(form.criteria_points)) errors.criteria_points = IepFormText.CRITERIA_REQUIRED;
   if (form.effective_from === "") errors.effective_from = IepFormText.FROM_REQUIRED;
   if (form.effective_to === "") errors.effective_to = IepFormText.TO_REQUIRED;
   else if (form.effective_from !== "" && form.effective_to < form.effective_from) errors.effective_to = IepFormText.DATE_ORDER;
@@ -162,9 +164,9 @@ export function goalFormErrors(form: GoalForm): GoalFormErrors {
 export const hasGoalFormErrors = (errors: GoalFormErrors) => Object.keys(errors).length > 0;
 
 export const toGoalBody = (form: GoalForm): IepGoalBody => ({
-  goal_text: form.goal_text.trim(),
-  strategy_support: form.strategy_support.trim(),
-  success_criteria: form.success_criteria.trim(),
+  goal_points: cleanPoints(form.goal_points),
+  strategy_points: cleanPoints(form.strategy_points),
+  criteria_points: cleanPoints(form.criteria_points),
   effective_from: form.effective_from,
   effective_to: form.effective_to,
 });

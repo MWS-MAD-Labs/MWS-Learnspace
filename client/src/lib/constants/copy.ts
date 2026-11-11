@@ -942,6 +942,12 @@ export enum IepPlanText {
   DELETED = "Plan deleted.",
 }
 
+export enum PointsText {
+  POINT = "Point",
+  ADD = "Add Point",
+  REMOVE = "Remove Point",
+}
+
 export enum IepText {
   TITLE = "IEP",
   LOADING = "Loading IEP...",
@@ -1200,9 +1206,9 @@ export enum IepFormText {
   REASON_LABEL = "Reason",
   REOPEN_CONFIRM = "Reopen Goal",
   KEEP = "Keep Achieved",
-  GOAL_REQUIRED = "Write the goal.",
-  STRATEGY_REQUIRED = "Write the strategy and support.",
-  CRITERIA_REQUIRED = "Write the success criteria.",
+  GOAL_REQUIRED = "Add at least one point for the goal.",
+  STRATEGY_REQUIRED = "Add at least one point for the strategy and support.",
+  CRITERIA_REQUIRED = "Add at least one point for the success criteria.",
   FROM_REQUIRED = "Pick the day the goal starts.",
   DATE_ORDER = "The end must not be before the start.",
   TO_REQUIRED = "Pick the day the goal ends.",

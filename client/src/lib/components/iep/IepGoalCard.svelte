@@ -1,6 +1,6 @@
 <script lang="ts">
   import { History, Pencil, RotateCcw, Trash2 } from "@lucide/svelte";
-  import { Badge, IconButton } from "#lib/components/ui/index.ts";
+  import { Badge, IconButton, PointList } from "#lib/components/ui/index.ts";
   import { IepGoalListText, IepText } from "#lib/constants/copy.ts";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
@@ -18,7 +18,10 @@
 
 <article class="goal {goalCardTone(goal.status, ended)}" aria-labelledby="goal-{goal.id}">
   <header class="head">
-    <h3 id="goal-{goal.id}">{current.goal_text}</h3>
+    <div class="title">
+      <h3 id="goal-{goal.id}">{current.goal_points[0]}</h3>
+      <PointList points={current.goal_points.slice(1)} />
+    </div>
     <div class="aside">
       <div class="meta">
         <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
@@ -44,11 +47,11 @@
   <dl>
     <div>
       <dt>{IepText.STRATEGY}</dt>
-      <dd>{current.strategy_support}</dd>
+      <dd><PointList points={current.strategy_points} /></dd>
     </div>
     <div>
       <dt>{IepText.CRITERIA}</dt>
-      <dd>{current.success_criteria}</dd>
+      <dd><PointList points={current.criteria_points} /></dd>
     </div>
     <div>
       <dt>{IepText.EFFECTIVE}</dt>
@@ -103,8 +106,15 @@
     gap: var(--space-3);
   }
 
-  h3 {
+  .title {
+    display: flex;
     flex: 1 1 18rem;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  h3 {
     margin: 0;
     font-size: var(--text-md);
     overflow-wrap: anywhere;

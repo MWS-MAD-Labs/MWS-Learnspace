@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Badge, ScoreMeter } from "#lib/components/ui/index.ts";
+  import { Badge, PointList, ScoreMeter } from "#lib/components/ui/index.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
+  import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import { goalCount, reportGoalSections, reportWeeksWritten, weekNotes, type ReportEntry } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 
@@ -30,7 +31,10 @@
 {#each sections as section (section.goal.goal_id)}
   <article class="card" aria-labelledby="report-goal-{section.goal.goal_id}">
     <header class="goal-head">
-      <h3 id="report-goal-{section.goal.goal_id}">{section.goal.goal_text}</h3>
+      <div class="goal-title">
+        <h3 id="report-goal-{section.goal.goal_id}">{firstPoint(section.goal.goal_text)}</h3>
+        <PointList points={restPoints(section.goal.goal_text)} />
+      </div>
       {#if section.goal.status === "ACHIEVED"}<Badge label={IepReportText.ACHIEVED} tone={BadgeTone.SUCCESS} />{/if}
     </header>
     <ScoreMeter value={section.latest.score} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(section.latest.score)} text={scoreText(section.latest.score)} />
@@ -93,6 +97,14 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
+  }
+
+  .goal-title {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
   }
 
   h3 {

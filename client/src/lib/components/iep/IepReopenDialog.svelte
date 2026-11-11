@@ -19,7 +19,7 @@
         state.confirmReopen();
       }}
     >
-      <p class="summary">{goal.current.goal_text}</p>
+      <p class="summary">{goal.current.goal_points[0]}</p>
       <Textarea id="iep-reopen-reason" label={IepFormText.REASON_LABEL} maxlength={state.maxReason} value={state.reason} error={state.reasonError} oninput={(value) => state.setReason(value)} />
       {#if state.refusal}
         <p class="refusal" role="alert">{state.refusal}</p>

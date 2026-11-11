@@ -64,7 +64,6 @@ export class IepDesignState {
   readonly canSave = $derived(this.form !== null && !hasGoalFormErrors(this.errors) && !this.saving && (this.revising === null || this.#baseline.dirty));
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepFormText.REASON_REQUIRED : undefined);
   readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
-  readonly maxText = LIMITS.IEP_TEXT_MAX;
   readonly maxReason = LIMITS.IEP_REASON_MAX;
 
   constructor(
@@ -219,10 +218,16 @@ export class IepDesignState {
     this.revising = null;
   }
 
-  setField(field: keyof GoalForm, value: string) {
+  setPoints(field: "goal_points" | "strategy_points" | "criteria_points", points: string[]) {
     if (!this.form) return;
-    const limit = field === "effective_from" || field === "effective_to" ? value.length : LIMITS.IEP_TEXT_MAX;
-    const next = { ...this.form, [field]: value.slice(0, limit) };
+    this.form = { ...this.form, [field]: points };
+    this.touched = true;
+    this.refusal = null;
+  }
+
+  setField(field: "effective_from" | "effective_to", value: string) {
+    if (!this.form) return;
+    const next = { ...this.form, [field]: value };
     if (field === "effective_to") this.#endChosen = true;
     // A new goal runs a week from its start until the person picks another end.
     if (field === "effective_from" && this.revising === null && !this.#endChosen && value !== "") next.effective_to = defaultGoalEnd(value);

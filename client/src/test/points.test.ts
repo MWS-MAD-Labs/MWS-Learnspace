@@ -1,0 +1,68 @@
+import { render, screen } from "@testing-library/svelte";
+import { describe, expect, it } from "vitest";
+import PointList from "#lib/components/ui/PointList.svelte";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { canAddPoint, canRemovePoint, cleanPoints, enterAddsPoint, firstPoint, joinPoints, restPoints, splitPoints, withPointAdded, withPointChanged, withPointRemoved } from "#lib/utils/points.ts";
+
+describe("points of a goal", () => {
+  it("reads one point to a line, and text from before points as one point for each line", () => {
+    expect(splitPoints("First\r\n\r\n  Second  \n")).toEqual(["First", "Second"]);
+    expect(splitPoints("One long paragraph, with commas.")).toEqual(["One long paragraph, with commas."]);
+    expect(splitPoints("")).toEqual([]);
+    expect(joinPoints([" a ", "b"])).toBe("a\nb");
+  });
+
+  it("takes the first point as the headline and lists the rest", () => {
+    expect(firstPoint("Greets\nWaits\nShares")).toBe("Greets");
+    expect(restPoints("Greets\nWaits\nShares")).toEqual(["Waits", "Shares"]);
+    expect(firstPoint("")).toBe("");
+    expect(restPoints("Greets")).toEqual([]);
+  });
+
+  it("sends only the points that hold something, trimmed", () => {
+    expect(cleanPoints(["  a ", "", "   ", "b"])).toEqual(["a", "b"]);
+  });
+
+  it("adds, changes and removes a point without touching the others", () => {
+    expect(withPointAdded(["a"])).toEqual(["a", ""]);
+    expect(withPointChanged(["a", "b"], 1, "c")).toEqual(["a", "c"]);
+    expect(withPointChanged(["a"], 0, "x".repeat(LIMITS.IEP_POINT_MAX + 5))[0]).toHaveLength(LIMITS.IEP_POINT_MAX);
+    expect(withPointRemoved(["a", "b", "c"], 1)).toEqual(["a", "c"]);
+  });
+
+  it("keeps a row to write in, and stops at the most points", () => {
+    expect(withPointRemoved(["a"], 0)).toEqual([""]);
+    const full = Array.from({ length: LIMITS.IEP_POINTS_MAX }, (_, i) => `p${i}`);
+    expect(canAddPoint(full)).toBe(false);
+    expect(withPointAdded(full)).toEqual(full);
+    expect(canAddPoint(["a"])).toBe(true);
+  });
+
+  it("offers to remove a row unless it is the only one and empty", () => {
+    expect(canRemovePoint([""])).toBe(false);
+    expect(canRemovePoint(["a"])).toBe(true);
+    expect(canRemovePoint(["", ""])).toBe(true);
+  });
+
+  it("takes Enter for a new point, only while there is room", () => {
+    expect(enterAddsPoint("Enter", ["a"])).toBe(true);
+    expect(enterAddsPoint("a", ["a"])).toBe(false);
+    expect(enterAddsPoint("Enter", Array.from({ length: LIMITS.IEP_POINTS_MAX }, () => "p"))).toBe(false);
+  });
+});
+
+describe("PointList", () => {
+  it("shows one point as plain text and several as bullets", () => {
+    const one = render(PointList, { points: ["Only one"] });
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.getByText("Only one")).toBeInTheDocument();
+    one.unmount();
+    render(PointList, { points: ["First", "Second"] });
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["First", "Second"]);
+  });
+
+  it("shows nothing for no points", () => {
+    const { container } = render(PointList, { points: [] });
+    expect(container.textContent?.trim()).toBe("");
+  });
+});

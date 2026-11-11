@@ -19,6 +19,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE } from "#lib/utils/iep-evidence.ts";
   import { canDeleteReport, canGenerateWeek } from "#lib/utils/iep-period.ts";
+  import { firstPoint, restPoints, splitPoints } from "#lib/utils/points.ts";
   import { canWriteReports } from "#lib/utils/iep-report.ts";
 
   const studentId = page.params.id ?? "";
@@ -94,8 +95,9 @@
           {#each evidence.goals as goal (goal.id)}
             <IepEvidenceGoal
               goalId={goal.id}
-              title={goal.goal_text}
-              criteria={goal.success_criteria}
+              title={firstPoint(goal.goal_text)}
+              goalRest={restPoints(goal.goal_text)}
+              criteria={splitPoints(goal.success_criteria)}
               entry={entryOf(goal.id)}
               form={state.forms[goal.id]}
               note={!goal.in_effect ? IepEvidenceText.NOT_IN_EFFECT : !goal.can_write ? IepEvidenceText.NOT_YOURS : undefined}
@@ -103,7 +105,7 @@
             />
           {/each}
           {#each closedEntries as entry (entry.id)}
-            <IepEvidenceGoal goalId={entry.goal_id} title={entry.goal_text} {entry} {state} />
+            <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} {state} />
           {/each}
         </div>
       {/if}
