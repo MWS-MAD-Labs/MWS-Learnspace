@@ -9,7 +9,7 @@ export const WEEK = "2026-09-14";
 
 export const reportSnapshot = (over: Partial<IepReportSnapshot> = {}): IepReportSnapshot => ({
   student: { id: IEP_STUDENT_ID, full_name: "Alya Putri" },
-  report_type: IepReportType.PLAN,
+  report_type: IepReportType.WEEKLY,
   period_start: WEEK,
   period_end: "2026-09-20",
   generated_at: "2026-09-21T02:00:00.000Z",
@@ -49,7 +49,7 @@ export const report = (over: Partial<IepReport> = {}): IepReport => ({
   id: REPORT_ID,
   student: { id: IEP_STUDENT_ID, nis: "2400001", full_name: "Alya Putri" },
   plan_id: PLAN_ID,
-  report_type: IepReportType.PLAN,
+  report_type: IepReportType.WEEKLY,
   period_start: WEEK,
   period_end: "2026-09-20",
   status: IepReportStatus.GENERATED,
@@ -69,7 +69,7 @@ export const reportItem = (over: Partial<IepReportItem> = {}): IepReportItem => 
   id: REPORT_ID,
   student: { id: IEP_STUDENT_ID, full_name: "Alya Putri" },
   plan_id: PLAN_ID,
-  report_type: IepReportType.PLAN,
+  report_type: IepReportType.WEEKLY,
   period_start: WEEK,
   period_end: "2026-09-20",
   status: IepReportStatus.GENERATED,

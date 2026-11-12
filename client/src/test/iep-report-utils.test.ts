@@ -44,19 +44,19 @@ describe("reports that stand in the way", () => {
 });
 
 describe("the list of one type", () => {
-  it("has the three types in order, and an empty text for each", () => {
-    expect(REPORT_TYPE_OPTIONS.map((option) => option.label)).toEqual(["Plan", "Mid Semester", "Semester"]);
-    expect(Object.values(IepReportType).map((type) => REPORT_EMPTY_LABEL[type])).toEqual(["No plan reports yet.", "No mid semester reports yet.", "No semester reports yet."]);
+  it("has the four types in order, and an empty text for each", () => {
+    expect(REPORT_TYPE_OPTIONS.map((option) => option.label)).toEqual(["Weekly", "Monthly", "Mid Semester", "Semester"]);
+    expect(Object.values(IepReportType).map((type) => REPORT_EMPTY_LABEL[type])).toEqual(["No weekly reports yet.", "No monthly reports yet.", "No mid semester reports yet.", "No semester reports yet."]);
   });
 
   it("leaves the Type column out of the student's list, which is one type already", () => {
     expect(STUDENT_TYPE_REPORT_COLUMNS.map((column) => column.key)).toEqual(["period", "status", "shared", "evidence", "updated"]);
   });
 
-  it("reads the type from the address, Plan when it names none that exists, and writes it back", () => {
+  it("reads the type from the address, Weekly when it names none that exists, and writes it back", () => {
     expect(parseReportType("SEMESTER")).toBe(IepReportType.SEMESTER);
-    expect(parseReportType("semester")).toBe(IepReportType.PLAN);
-    expect(parseReportType(null)).toBe(IepReportType.PLAN);
+    expect(parseReportType("semester")).toBe(IepReportType.WEEKLY);
+    expect(parseReportType(null)).toBe(IepReportType.WEEKLY);
     expect(reportsListHref("abc", IepReportType.MID_SEMESTER)).toBe("/iep/students/abc/reports?report_type=MID_SEMESTER");
   });
 });
@@ -65,7 +65,7 @@ describe("the words of a report", () => {
   const item = (week: string, score: number, goal = reportSnapshot().goals[0]!.goal_id) => ({ ...reportSnapshot().entries[0]!, entry_id: `e7a10000-0000-4000-8000-0000000000${score}${week.slice(8)}`, week_starting: week, score, goal_id: goal });
 
   it("titles a report by its type and says what it is about", () => {
-    expect(reportTitle(IepReportType.PLAN)).toBe("Plan Report");
+    expect(reportTitle(IepReportType.WEEKLY)).toBe("Weekly Report");
     expect(reportTitle(IepReportType.MID_SEMESTER)).toBe("Mid Semester Report");
     expect(reportSubtitle("2026-11-01", "2026-11-30")).toBe("1 Nov to 30 Nov 2026");
   });
@@ -114,7 +114,7 @@ describe("labels and lists", () => {
 
   it("gives each cell one value", () => {
     const item = reportItem({ is_stale: true, version_number: 3 });
-    expect(STUDENT_REPORT_COLUMNS.map((column) => reportCell(item, column.key))).toEqual(["Plan", "14 Sept to 20 Sept 2026", "", "Not shared", "Needs update", "21 Sept"]);
+    expect(STUDENT_REPORT_COLUMNS.map((column) => reportCell(item, column.key))).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "", "Not shared", "Needs update", "21 Sept"]);
     expect(reportCell(reportItem(), "evidence")).toBe("-");
     expect(reportCell(reportItem({ published_at: "2026-09-22T03:00:00.000Z" }), "shared")).toContain("22 Sept 2026");
   });
@@ -155,15 +155,21 @@ describe("who does what", () => {
 });
 
 describe("semester summaries", () => {
-  it("offers only the mid semester and semester whose days are over", () => {
+  it("offers the months and the mid semester and semester whose days are over", () => {
     const year = validAcademicYear();
-    expect(summaryOptions(year, "2026-08-01", [])).toEqual([]);
-    expect(summaryOptions(year, "2026-11-05", []).map((option) => [option.type, option.start])).toEqual([[IepReportType.MID_SEMESTER, "2026-07-01"]]);
+    expect(summaryOptions(year, "2026-07-20", [])).toEqual([]);
+    expect(summaryOptions(year, "2026-11-05", []).map((option) => [option.type, option.start])).toEqual([
+      [IepReportType.MONTHLY, "2026-10-01"],
+      [IepReportType.MONTHLY, "2026-09-01"],
+      [IepReportType.MONTHLY, "2026-08-01"],
+      [IepReportType.MONTHLY, "2026-07-01"],
+      [IepReportType.MID_SEMESTER, "2026-07-01"],
+    ]);
     expect(summaryOptions(null, "2026-11-05", [])).toEqual([]);
   });
 
   it("keeps the report already made, to build it again", () => {
     const made = reportItem({ report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", plan_id: null });
-    expect(summaryOptions(validAcademicYear(), "2026-11-05", [made])[0]!.report).toEqual(made);
+    expect(summaryOptions(validAcademicYear(), "2026-11-05", [made]).find((option) => option.type === IepReportType.MID_SEMESTER)!.report).toEqual(made);
   });
 });

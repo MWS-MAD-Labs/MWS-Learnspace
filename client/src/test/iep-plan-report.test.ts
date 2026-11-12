@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { iepAllowancePath, iepPlanReportPath, iepReportCoveragePath, iepStudentReportsPath } from "#lib/constants/api.ts";
+import { ApiPath, iepAllowancePath, iepPlanReportPath, iepReportCoveragePath, iepStudentReportsPath, iepSummaryReportsPath } from "#lib/constants/api.ts";
 import { IepCoverageStatus, IepReportStatus } from "#lib/constants/iep.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { canAllowIncomplete, canGenerateRow, canTakeBackAllowance, type PeriodRow } from "#lib/utils/iep-plan-report.ts";
-import { mockApi, ok } from "./academic-fixtures.ts";
+import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { IEP_STUDENT_ID, PLAN_ID } from "./iep-fixtures.ts";
 import { coverage, coverageWeek, report, reportItem, reportList } from "./iep-report-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { IepPlanReportState } = await import("#lib/stores/iep-plan-report.svelte.ts");
+const { IepSummaryState } = await import("#lib/stores/iep-summary.svelte.ts");
 
 const COVERAGE = iepReportCoveragePath(PLAN_ID);
 const REPORTS = iepStudentReportsPath(IEP_STUDENT_ID, { size: "100" });
@@ -87,5 +88,23 @@ describe("the state of the Report tab", () => {
     state.setReason("Teacher was away");
     await state.allow();
     expect(JSON.parse(String((postsOf(fetch)[0]![1] as RequestInit).body))).toEqual({ reason: "Teacher was away" });
+  });
+});
+
+describe("the state of the summaries", () => {
+  it("offers the month, builds it with its first day, and opens the report", async () => {
+    const fetch = mockApi({
+      [ApiPath.ACADEMIC_YEARS]: [ok([validAcademicYear()])],
+      [REPORTS]: [ok(reportList([])), ok(reportList([]))],
+      [iepSummaryReportsPath(IEP_STUDENT_ID)]: [ok(report())],
+    });
+    const state = new IepSummaryState(IEP_STUDENT_ID, () => "2026-11-05");
+    await state.load();
+
+    expect(state.option).toMatchObject({ type: "MONTHLY", start: "2026-10-01" });
+    const made = await state.generate();
+
+    expect(made?.id).toBe(report().id);
+    expect(JSON.parse(String((postsOf(fetch)[0]![1] as RequestInit).body))).toEqual({ report_type: "MONTHLY", period_start: "2026-10-01", expected_version: 0 });
   });
 });

@@ -899,8 +899,8 @@ export enum IepPlanStatusLabel {
   NOT_STARTED = "Not Started",
   DRAFT = "Draft",
   READY = "Ready",
-}
   CLOSED = "Closed",
+}
 
 export enum IepGoalStatusLabel {
   ACTIVE = "Active",
@@ -964,13 +964,11 @@ export enum IepPlanText {
   DELETE_TITLE = "Delete Plan?",
   DELETE_MESSAGE = "The plan and all of its goals are removed and the student starts again without a plan. This cannot be undone.",
   DELETED = "Plan deleted.",
-}
   CREATED = "Plan created.",
   CREATE = "Create Plan",
   COPY = "Copy Goals from Previous Plan",
   PERIOD_START = "First Monday",
-  WEEKS = "Weeks",
-  CREATE_MESSAGE = "Pick the Monday the plan starts and how many weeks it covers, from 1 to 6.",
+  CREATE_MESSAGE = "Pick the Monday of the week the plan is for.",
   PLAN = "Plan",
   WEEKS_COUNT = "weeks",
   WEEK = "week",
@@ -978,11 +976,11 @@ export enum IepPlanText {
   ALL_PLANS = "Plans",
   START_REQUIRED = "Pick the Monday the plan starts.",
   START_NOT_MONDAY = "A plan starts on a Monday.",
-  WEEKS_INVALID = "A plan lasts from 1 to 6 weeks.",
   COPY_LABEL = "Start with the active goals of the plan before this one",
   EMPTY_TITLE = "No plan for this period yet",
   EMPTY_MESSAGE = "Create a plan for the weeks you will work on.",
   SAVE = "Create Plan",
+}
 
 export enum PointsText {
   POINT = "Point",
@@ -1054,7 +1052,8 @@ export enum IepTabLabel {
 }
 
 export enum IepReportTypeLabel {
-  PLAN = "Plan",
+  WEEKLY = "Weekly",
+  MONTHLY = "Monthly",
   MID_SEMESTER = "Mid Semester",
   SEMESTER = "Semester",
 }
@@ -1356,7 +1355,8 @@ export enum IepStepText {
 
 export enum IepReportListText {
   TYPES = "Report types",
-  EMPTY_PLAN = "No plan reports yet.",
+  EMPTY_WEEKLY = "No weekly reports yet.",
+  EMPTY_MONTHLY = "No monthly reports yet.",
   EMPTY_MID_SEMESTER = "No mid semester reports yet.",
   EMPTY_SEMESTER = "No semester reports yet.",
   GENERATING = "Report for",
@@ -1400,6 +1400,10 @@ export enum IepProgressText {
 }
 
 export enum IepPeriodText {
+  PLAN_CAPTION = "Report of this plan",
+  SUMMARY_LABEL = "Semester Summary",
+  SUMMARY_GENERATE = "Generate Summary",
+  SUMMARY_AGAIN = "Generate Summary Again",
   PERIOD = "Period",
   WEEKS = "Weeks Submitted",
   MISSING = "Still Needed",
@@ -1439,11 +1443,6 @@ export enum IepCoverageReasonText {
   HOLIDAY = "School holiday",
   EXCUSED = "Away all week",
   NO_GOAL = "No goal in effect",
-  PLAN_CAPTION = "Report of this plan",
-  SUMMARY_LABEL = "Semester Summary",
-  SUMMARY_GENERATE = "Generate Summary",
-  SUMMARY_AGAIN = "Generate Summary Again",
-  PLAN_CAPTION = "Report of this plan",
   NOT_READY = "Before plan ready",
   UPCOMING = "Not started",
 }

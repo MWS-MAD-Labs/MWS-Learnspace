@@ -26,7 +26,7 @@ export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => 
 
 // The one report of a plan, made once its weeks are over.
 // A mid semester or semester summary of the approved plan reports of a semester.
-export async function generateSummary(studentId: string, body: { report_type: IepReportType; semester_start: string; expected_version: number }): Promise<ChangeResult<IepReport>> {
+export async function generateSummary(studentId: string, body: { report_type: IepReportType; period_start: string; expected_version: number }): Promise<ChangeResult<IepReport>> {
   return change(await postJsonWithRefresh(iepSummaryReportsPath(studentId), body), [HttpStatus.OK], parseReport);
 }
 

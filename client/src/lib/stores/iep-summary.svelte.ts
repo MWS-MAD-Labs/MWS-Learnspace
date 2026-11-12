@@ -35,7 +35,7 @@ export class IepSummaryState {
     const option = this.option;
     if (!option || this.saving) return null;
     this.saving = true;
-    const result = await generateSummary(this.studentId, { report_type: option.type, semester_start: option.start, expected_version: option.report?.version ?? 0 });
+    const result = await generateSummary(this.studentId, { report_type: option.type, period_start: option.start, expected_version: option.report?.version ?? 0 });
     this.saving = false;
     switch (result.status) {
       case LoadStatus.OK:

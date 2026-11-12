@@ -43,7 +43,8 @@ export enum IepEvidenceState {
 
 // Same values as the server (Prisma enums and server/src/constants/iep.ts).
 export enum IepReportType {
-  PLAN = "PLAN",
+  WEEKLY = "WEEKLY",
+  MONTHLY = "MONTHLY",
   MID_SEMESTER = "MID_SEMESTER",
   SEMESTER = "SEMESTER",
 }

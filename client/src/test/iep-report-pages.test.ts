@@ -73,7 +73,7 @@ describe("/iep/students/[id]/reports", () => {
 
     await screen.findByRole("table", { name: IepReportText.CAPTION });
 
-    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Plan", "14 Sept to 20 Sept 2026", "Generated", "Not shared", "Needs update", "21 Sept"]);
+    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "Generated", "Not shared", "Needs update", "21 Sept"]);
     expect(screen.getByRole("link", { name: "14 Sept to 20 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
   });
 
@@ -162,7 +162,7 @@ describe("/iep/reports/[id]", () => {
   it("titles the report briefly, and says who prepared it without a version while it is the first", async () => {
     await open();
 
-    expect(screen.getByRole("heading", { level: 1, name: /Plan Report/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Weekly Report/ })).toBeInTheDocument();
     expect(screen.getByText("14 Sept to 20 Sept 2026")).toBeInTheDocument();
     expect(screen.getByText("Generated")).toBeInTheDocument();
     expect(screen.getByText("Prepared by sari, 21 Sept")).toBeInTheDocument();

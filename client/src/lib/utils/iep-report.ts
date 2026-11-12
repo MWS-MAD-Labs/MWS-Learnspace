@@ -16,10 +16,11 @@ import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } fro
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
-import { formatSchoolDateTime, shortDateLabel, todayIn } from "./school-date.ts";
+import { addDays, formatSchoolDateTime, monthYearLabel, shortDateLabel, todayIn } from "./school-date.ts";
 
 export const REPORT_TYPE_LABEL: Record<IepReportType, IepReportTypeLabel> = {
-  [IepReportType.PLAN]: IepReportTypeLabel.PLAN,
+  [IepReportType.WEEKLY]: IepReportTypeLabel.WEEKLY,
+  [IepReportType.MONTHLY]: IepReportTypeLabel.MONTHLY,
   [IepReportType.MID_SEMESTER]: IepReportTypeLabel.MID_SEMESTER,
   [IepReportType.SEMESTER]: IepReportTypeLabel.SEMESTER,
 };
@@ -78,15 +79,16 @@ export const STUDENT_REPORT_COLUMNS: readonly TableColumn[] = [
 export const STUDENT_TYPE_REPORT_COLUMNS: readonly TableColumn[] = STUDENT_REPORT_COLUMNS.filter((item) => item.key !== ReportColumn.TYPE);
 
 export const REPORT_EMPTY_LABEL: Record<IepReportType, IepReportListText> = {
-  [IepReportType.PLAN]: IepReportListText.EMPTY_PLAN,
+  [IepReportType.WEEKLY]: IepReportListText.EMPTY_WEEKLY,
+  [IepReportType.MONTHLY]: IepReportListText.EMPTY_MONTHLY,
   [IepReportType.MID_SEMESTER]: IepReportListText.EMPTY_MID_SEMESTER,
   [IepReportType.SEMESTER]: IepReportListText.EMPTY_SEMESTER,
 };
 
 export const REPORT_TYPE_OPTIONS: readonly { value: IepReportType; label: IepReportTypeLabel }[] = Object.values(IepReportType).map((value) => ({ value, label: REPORT_TYPE_LABEL[value] }));
 
-// The type the reports list opens on: the one named in the address, or Plan when it names none that exists.
-export const parseReportType = (value: string | null): IepReportType => Object.values(IepReportType).find((type) => type === value) ?? IepReportType.PLAN;
+// The type the reports list opens on: the one named in the address, or Weekly when it names none that exists.
+export const parseReportType = (value: string | null): IepReportType => Object.values(IepReportType).find((type) => type === value) ?? IepReportType.WEEKLY;
 
 // The list of one type of a student's reports, which is also where a report's back link goes.
 export const reportsListHref = (studentId: string, type: IepReportType) => `${iepStudentReportsRoute(studentId)}?${new URLSearchParams({ [IepReportQuery.REPORT_TYPE]: type })}`;
@@ -171,11 +173,12 @@ export const canWriteReports = (permissions: readonly string[]) => permissions.i
 
 export type OverviewColumn = { type: IepReportType; title: string; report: IepReportItem | null };
 
-// The newest report of a plan, and of a semester (a mid semester counts with the semester), for the overview.
+// The newest weekly report, monthly report, and semester one (a mid semester counts with the semester), for the overview.
 export function latestByColumn(reports: readonly IepReportItem[]): OverviewColumn[] {
   const newest = (types: IepReportType[]) => [...reports].filter((item) => types.includes(item.report_type)).sort((a, b) => b.period_start.localeCompare(a.period_start))[0] ?? null;
   return [
-    { type: IepReportType.PLAN, title: REPORT_TYPE_LABEL[IepReportType.PLAN], report: newest([IepReportType.PLAN]) },
+    { type: IepReportType.WEEKLY, title: REPORT_TYPE_LABEL[IepReportType.WEEKLY], report: newest([IepReportType.WEEKLY]) },
+    { type: IepReportType.MONTHLY, title: REPORT_TYPE_LABEL[IepReportType.MONTHLY], report: newest([IepReportType.MONTHLY]) },
     { type: IepReportType.SEMESTER, title: REPORT_TYPE_LABEL[IepReportType.SEMESTER], report: newest([IepReportType.MID_SEMESTER, IepReportType.SEMESTER]) },
   ];
 }
@@ -184,9 +187,21 @@ export function latestByColumn(reports: readonly IepReportItem[]): OverviewColum
 
 export type SummaryOption = { value: string; type: IepReportType; start: string; label: string; report: IepReportItem | null };
 
-// The mid semester and semester reports that can be made: the days of each are over. The report made already is kept, to build it again.
+// The first days of the months of the school year, newest first, that are over and begin inside the year.
+function monthStarts(year: AcademicYear, today: string): string[] {
+  const starts: string[] = [];
+  for (let month = `${year.start_date.slice(0, 7)}-01`; month <= today; month = `${addDays(`${month.slice(0, 7)}-28`, 4).slice(0, 7)}-01`) starts.push(month);
+  return starts.filter((start) => start >= year.start_date && lastDayOf(start) < today).reverse();
+}
+
+const lastDayOf = (monthStart: string) => addDays(`${addDays(`${monthStart.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
+
+// The monthly, mid semester and semester reports that can be made: the days of each are over. The report made already is kept, to build it again.
 export function summaryOptions(year: AcademicYear | null, today: string, reports: readonly IepReportItem[]): SummaryOption[] {
-  return (year?.semesters ?? []).flatMap((semester) => {
+  if (!year) return [];
+  const made = (type: IepReportType, start: string) => reports.find((item) => item.report_type === type && item.period_start === start) ?? null;
+  const months = monthStarts(year, today).map((start) => ({ value: `${IepReportType.MONTHLY}:${start}`, type: IepReportType.MONTHLY, start, label: `${REPORT_TYPE_LABEL[IepReportType.MONTHLY]}: ${monthYearLabel(start)}`, report: made(IepReportType.MONTHLY, start) }));
+  const semesters = year.semesters.flatMap((semester) => {
     const parts: { type: IepReportType; end: string | null }[] = [
       { type: IepReportType.MID_SEMESTER, end: semester.half_end_date },
       { type: IepReportType.SEMESTER, end: semester.end_date },
@@ -198,7 +213,8 @@ export function summaryOptions(year: AcademicYear | null, today: string, reports
         type: part.type,
         start: semester.start_date,
         label: `${REPORT_TYPE_LABEL[part.type]} ${semester.position}: ${shortDateLabel(semester.start_date)} to ${shortDateLabel(part.end)}`,
-        report: reports.find((item) => item.report_type === part.type && item.period_start === semester.start_date) ?? null,
+        report: made(part.type, semester.start_date),
       }));
   });
+  return [...months, ...semesters];
 }

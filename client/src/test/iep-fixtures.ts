@@ -30,7 +30,7 @@ export const iepGoal = (overrides: Partial<IepGoal> = {}): IepGoal => ({
 });
 
 export const PLAN_ID = "4e7a0000-0000-4000-8000-000000000001";
-export const iepPlanInfo = (overrides: Partial<IepPlanInfo> = {}): IepPlanInfo => ({ id: PLAN_ID, period_start: "2026-11-02", period_end: "2026-11-15", weeks: 2, copied_from_id: null, ...overrides });
+export const iepPlanInfo = (overrides: Partial<IepPlanInfo> = {}): IepPlanInfo => ({ id: PLAN_ID, period_start: "2026-11-02", period_end: "2026-11-08", weeks: 1, copied_from_id: null, ...overrides });
 
 export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
   plan: iepPlanInfo(),

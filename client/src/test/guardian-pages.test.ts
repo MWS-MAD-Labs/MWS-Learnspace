@@ -34,7 +34,7 @@ const me = (children = [child(ANA, "Ana")]) => ({ email: "mom@parents.example.co
 const item = (id: string, student = { id: ANA, full_name: "Ana" }, acknowledged_at: string | null = null) => ({
   id,
   student,
-  report_type: "PLAN",
+  report_type: "WEEKLY",
   period_start: "2026-09-14",
   period_end: "2026-09-20",
   published_at: "2026-09-21T03:00:00.000Z",
@@ -281,7 +281,7 @@ describe("guardian reports list", () => {
     expect(screen.getByRole("heading", { name: GuardianText.SECTION_NEW })).toBeTruthy();
     expect(screen.getByRole("heading", { name: GuardianText.SECTION_EARLIER })).toBeTruthy();
     expect(screen.getByText(GuardianText.READ)).toBeTruthy();
-    expect(screen.getAllByText("Plan Report")).toHaveLength(2);
+    expect(screen.getAllByText("Weekly Report")).toHaveLength(2);
     expect(screen.getAllByText("14 Sept to 20 Sept 2026")).toHaveLength(2);
     expect(screen.getAllByText(/^Shared 21 Sept/)).toHaveLength(2);
   });
@@ -403,7 +403,7 @@ describe("guardian report page", () => {
     render(ReportPage);
 
     expect(await screen.findByRole("heading", { name: "Ana" })).toBeTruthy();
-    expect(screen.getByText("Plan Report")).toBeTruthy();
+    expect(screen.getByText("Weekly Report")).toBeTruthy();
     expect(screen.getByText("14 Sept to 20 Sept 2026")).toBeTruthy();
     expect(screen.getByText("Shared 21 Sept")).toBeTruthy();
   });

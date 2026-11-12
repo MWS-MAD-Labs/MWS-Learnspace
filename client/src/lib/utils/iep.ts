@@ -256,17 +256,15 @@ export const canWithdrawNote = (note: IepNote, canManage: boolean, email: string
 // A plan or a report can be written for or read once the plan is ready, and after it closed.
 export const planHasWeeks = (status: IepPlanStatus) => status === IepPlanStatus.READY || status === IepPlanStatus.CLOSED;
 
-// "14 Sept to 4 Oct 2026 (3 weeks)".
-export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end" | "weeks">) =>
-  `${shortDateLabel(plan.period_start)} to ${shortDateLabel(plan.period_end)} ${plan.period_end.slice(0, 4)} (${plan.weeks} ${plan.weeks === 1 ? IepPlanText.WEEK : IepPlanText.WEEKS_COUNT})`;
+// "2 Nov to 8 Nov 2026": the week of a plan.
+export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) =>
+  `${shortDateLabel(plan.period_start)} to ${shortDateLabel(plan.period_end)} ${plan.period_end.slice(0, 4)}`;
 
 export const planOptions = (plans: readonly IepPlanItem[]): SelectOption[] => plans.map((plan) => ({ value: plan.id, label: `${planPeriodLabel(plan)}, ${PLAN_STATUS_LABEL[plan.plan_status]}` }));
 
-// Monday to start a plan on, and the weeks it can last.
-export const PLAN_WEEK_CHOICES: SelectOption[] = Array.from({ length: LIMITS.IEP_PLAN_WEEKS_MAX }, (_, index) => ({ value: String(index + 1), label: String(index + 1) }));
 
-export type PlanForm = { period_start: string; weeks: string; copy_goals: boolean };
-export type PlanFormErrors = { period_start?: string; weeks?: string };
+export type PlanForm = { period_start: string; copy_goals: boolean };
+export type PlanFormErrors = { period_start?: string };
 
 // The Monday to offer: this week, or the week after the last plan when this week is taken.
 export function defaultPlanStart(plans: readonly Pick<IepPlanInfo, "period_start" | "period_end">[], today: string): string {
@@ -279,7 +277,6 @@ export function defaultPlanStart(plans: readonly Pick<IepPlanInfo, "period_start
 
 export const emptyPlanForm = (plans: readonly Pick<IepPlanInfo, "period_start" | "period_end">[], today: string, copyGoals: boolean): PlanForm => ({
   period_start: defaultPlanStart(plans, today),
-  weeks: "1",
   copy_goals: copyGoals,
 });
 
@@ -287,9 +284,7 @@ export function planFormErrors(form: PlanForm): PlanFormErrors {
   const errors: PlanFormErrors = {};
   if (form.period_start === "") errors.period_start = IepPlanText.START_REQUIRED;
   else if (mondayOf(form.period_start) !== form.period_start) errors.period_start = IepPlanText.START_NOT_MONDAY;
-  const weeks = Number(form.weeks);
-  if (!Number.isInteger(weeks) || weeks < 1 || weeks > LIMITS.IEP_PLAN_WEEKS_MAX) errors.weeks = IepPlanText.WEEKS_INVALID;
   return errors;
 }
 
-export const toPlanBody = (form: PlanForm) => ({ period_start: form.period_start, weeks: Number(form.weeks), copy_goals: form.copy_goals });
+export const toPlanBody = (form: PlanForm) => ({ period_start: form.period_start, weeks: 1, copy_goals: form.copy_goals });

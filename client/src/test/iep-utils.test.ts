@@ -246,25 +246,23 @@ describe("notes of the coordinator", () => {
 describe("the plans of a student", () => {
   it("offers this week to start, or the week after the last plan when this one is taken", () => {
     expect(defaultPlanStart([], "2026-11-05")).toBe("2026-11-02");
-    expect(defaultPlanStart([{ period_start: "2026-11-02", period_end: "2026-11-15" }], "2026-11-05")).toBe("2026-11-16");
+    expect(defaultPlanStart([{ period_start: "2026-11-02", period_end: "2026-11-08" }], "2026-11-05")).toBe("2026-11-09");
     expect(defaultPlanStart([{ period_start: "2026-10-05", period_end: "2026-10-18" }], "2026-11-05")).toBe("2026-11-02");
   });
 
-  it("asks for a Monday and from 1 to 6 weeks", () => {
-    expect(planFormErrors({ period_start: "2026-11-02", weeks: "3", copy_goals: false })).toEqual({});
-    expect(planFormErrors({ period_start: "", weeks: "3", copy_goals: false }).period_start).toBeDefined();
-    expect(planFormErrors({ period_start: "2026-11-03", weeks: "3", copy_goals: false }).period_start).toBeDefined();
-    for (const weeks of ["0", "7", "1.5", ""]) expect(planFormErrors({ period_start: "2026-11-02", weeks, copy_goals: false }).weeks).toBeDefined();
+  it("asks for a Monday", () => {
+    expect(planFormErrors({ period_start: "2026-11-02", copy_goals: false })).toEqual({});
+    expect(planFormErrors({ period_start: "", copy_goals: false }).period_start).toBeDefined();
+    expect(planFormErrors({ period_start: "2026-11-03", copy_goals: false }).period_start).toBeDefined();
   });
 
-  it("sends the weeks as a number", () => {
-    expect(toPlanBody({ period_start: "2026-11-02", weeks: "4", copy_goals: true })).toEqual({ period_start: "2026-11-02", weeks: 4, copy_goals: true });
+  it("sends a plan of one week", () => {
+    expect(toPlanBody({ period_start: "2026-11-02", copy_goals: true })).toEqual({ period_start: "2026-11-02", weeks: 1, copy_goals: true });
   });
 
-  it("names a plan by its dates and weeks, with its status in the picker", () => {
-    const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-15", weeks: 2, copied_from_id: null };
-    expect(planPeriodLabel(plan)).toBe("2 Nov to 15 Nov 2026 (2 weeks)");
-    expect(planPeriodLabel({ ...plan, weeks: 1 })).toContain("(1 week)");
-    expect(planOptions([{ ...plan, plan_status: IepPlanStatus.CLOSED, goal_count: 1, report: null }])[0]!.label).toBe("2 Nov to 15 Nov 2026 (2 weeks), Closed");
+  it("names a plan by its week, with its status in the picker", () => {
+    const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-08", weeks: 1, copied_from_id: null };
+    expect(planPeriodLabel(plan)).toBe("2 Nov to 8 Nov 2026");
+    expect(planOptions([{ ...plan, plan_status: IepPlanStatus.CLOSED, goal_count: 1, report: null }])[0]!.label).toBe("2 Nov to 8 Nov 2026, Closed");
   });
 });

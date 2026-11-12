@@ -154,6 +154,7 @@ export const observationAuditPath = (params: Partial<Record<ObservationAuditQuer
 export type IepPath =
   | `${ApiPath.IEP_STUDENTS}/${string}`
   | `${ApiPath.IEP_STUDENTS}?${string}`
+  | `/api/iep/plans/${string}`
   | `/api/iep/goals/${string}`
   | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`;
@@ -168,11 +169,11 @@ export enum IepQuery {
 export type IepCountsPath = "/api/iep/queue-counts";
 export const iepQueueCountsPath = (): IepCountsPath => "/api/iep/queue-counts";
 export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepPath =>
-  | `/api/iep/plans/${string}`
   `${ApiPath.IEP_STUDENTS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STUDENTS}/${encodeURIComponent(studentId)}`;
 // Everything that is written or read for one period goes through the plan of that period.
 export const iepStudentPlansPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/plans`;
+export const iepSummaryReportsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/summary-reports`;
 export const iepPlanReadPath = (planId: string): IepPath => `/api/iep/plans/${encodeURIComponent(planId)}`;
 export const iepGoalsPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/goals`;
 export const iepReadinessPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/readiness`;
@@ -187,7 +188,6 @@ export enum IepReportQuery {
   REPORT_TYPE = "report_type",
   STATUS = "status",
   STAGE = "stage",
-export const iepSummaryReportsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/summary-reports`;
   QUEUE = "queue",
   PAGE = "page",
   SIZE = "size",

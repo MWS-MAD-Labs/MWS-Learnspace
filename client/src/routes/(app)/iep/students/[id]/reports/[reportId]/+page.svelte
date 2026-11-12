@@ -28,7 +28,7 @@
 
   // A report removed by mistake takes the person back to the list it was in.
   async function leave() {
-    if (await state.remove()) void goto(reportsListHref(studentId, report?.report_type ?? IepReportType.PLAN));
+    if (await state.remove()) void goto(reportsListHref(studentId, report?.report_type ?? IepReportType.WEEKLY));
   }
 
   onMount(() => {
