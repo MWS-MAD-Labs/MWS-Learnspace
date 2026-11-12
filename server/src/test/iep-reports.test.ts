@@ -381,8 +381,7 @@ describe("the monthly, mid semester and semester reports", () => {
     const snapshot = report.current.snapshot;
     expect(snapshot.plans!.map((item) => item.period_start)).toEqual([W1, W2, W3]);
     expect(snapshot.sources!.map((item) => [item.report_id, item.report_version])).toEqual(made.map((item) => [item.report.id, item.report.current.version_number]));
-    // The draft the week after the last one made itself has no report: the week is named, not made up.
-    expect(snapshot).toMatchObject({ plans_total: 4, weeks_expected: 3, weeks_written: 3, weeks_missing: [W4] });
+    expect(snapshot).toMatchObject({ plans_total: 3, weeks_expected: 3, weeks_written: 3, weeks_missing: [] });
     expect(snapshot.entries.map((item) => item.week_starting)).toEqual([W1, W2, W3]);
     expect(snapshot.goals).toHaveLength(1);
     expect(snapshot.goals[0]).toMatchObject({ evidence_count: 3 });
@@ -406,9 +405,9 @@ describe("the monthly, mid semester and semester reports", () => {
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 });
     const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;
     await decide(await signIn(coordinator, MANAGER), "coordinator", sent);
-    // The week after carries no goal over: its plan is a draft with no goal.
-    const next = await prismaClient.iepPlan.findFirst({ where: { student_id: world.id("ana"), period_start: new Date(`${W2}T00:00:00Z`) }, include: { goals: true } });
-    expect(next!.goals).toHaveLength(0);
+    // Nothing carries over to the week after, and nothing makes a plan of it.
+    const next = await prismaClient.iepPlan.findFirst({ where: { student_id: world.id("ana"), period_start: new Date(`${W2}T00:00:00Z`) } });
+    expect(next).toBeNull();
 
     const snapshot = (await summarize(cookie, "ana")).body.data!.current.snapshot;
 

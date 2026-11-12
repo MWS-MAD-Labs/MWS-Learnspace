@@ -4,6 +4,7 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
+import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
 import { addDays, mondayOf, parseIsoDate } from "../utils/date";
@@ -26,8 +27,8 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   const weeks = [-4, -3, -2, -1].map((back) => addDays(thisMonday, back * WEEK)) as [string, string, string, string];
 
   // The first week: two goals, ready. Each week after it is made by the one before it, with the goals that are still active.
-  const created = await IepService.createPlan(studentId, { period_start: weeks[0], weeks: 1, copy_goals: false }, teacher);
-  const first = created.plan!.id;
+  await IepPlanAutomationService.prepare(studentId, [...weeks, thisMonday]);
+  const first = (await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: studentId, period_start: parseIsoDate(weeks[0]) }, select: { id: true } })).id;
   await IepService.addGoal(first, goal("Greets a classmate by name"), teacher);
   await IepService.addGoal(first, goal("Asks for a break with a card"), teacher);
 

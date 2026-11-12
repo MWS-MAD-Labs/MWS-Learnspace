@@ -3,8 +3,9 @@ import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage, IepPlanStatus } from "../constants/iep";
 import { prismaClient } from "../lib/prisma";
 import type { IepPlanListResponse } from "../model/iep-model";
+import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { addDays } from "../utils/date";
-import { goal, iepWorld, MANAGER, monday, READER, SECONDARY, WIDE, WRITER } from "./iep-world";
+import { goal, iepWorld, MANAGER, monday, READER, SECONDARY, THIS_MONDAY, WIDE, WRITER } from "./iep-world";
 
 const world = iepWorld("iepd");
 const { api, signIn, call } = world;
@@ -26,61 +27,41 @@ describe("who sees what", () => {
 
   it("starts empty for a student without a plan", async () => {
     const design = (await api.student("ana", await signIn(world.teacherOne, WRITER))).body.data!;
-    expect(design).toMatchObject({ plan: null, plan_status: IepPlanStatus.NOT_STARTED, version: 0, can_write: false, can_create_plan: true });
+    expect(design).toMatchObject({ plan: null, plan_status: IepPlanStatus.NOT_STARTED, version: 0, can_write: false });
   });
 });
 
-describe("creating a plan", () => {
-  it("lets the SE teacher of the student create it as a draft with the period", async () => {
+describe("the plans the system prepares", () => {
+  it("has no way to make a plan or to delete one by hand", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     const created = await api.createPlan("ana", cookie, { period_start: monday(0) });
-    expect(created.status).toBe(201);
-    const design = created.body.data!;
+    const planId = created.body.data!.plan!.id;
+
+    expect((await call("POST", `/api/iep/students/${world.id("ana")}/plans`, cookie, { period_start: monday(1), weeks: 1, copy_goals: false })).status).toBe(404);
+    expect((await call("DELETE", `/api/iep/plans/${planId}?expected_version=1`, cookie)).status).toBe(404);
+  });
+
+  it("is a draft of one week that the SE teacher of the student writes goals in", async () => {
+    const cookie = await signIn(world.teacherOne, WRITER);
+    const design = (await api.createPlan("ana", cookie, { period_start: monday(0) })).body.data!;
+
     expect(design.plan).toMatchObject({ period_start: monday(0), period_end: addDays(monday(0), 6), weeks: 1, copied_from_id: null });
-    expect(design).toMatchObject({ plan_status: IepPlanStatus.DRAFT, can_write: true, can_delete_plan: true });
+    expect(design).toMatchObject({ plan_status: IepPlanStatus.DRAFT, can_write: true, goals: [] });
     expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("ana") } })).toBe(1);
+    expect((await api.addGoal(design.plan!.id, cookie)).status).toBe(201);
   });
 
-  it("asks for a Monday, and for one week", async () => {
-    const cookie = await signIn(world.teacherOne, WRITER);
-    expect((await api.createPlan("ana", cookie, { period_start: addDays(monday(0), 1) })).status).toBe(400);
-    expect((await api.createPlan("ana", cookie, { weeks: 0 })).status).toBe(400);
-    expect((await api.createPlan("ana", cookie, { weeks: 2 })).body.errors).toBe(IepErrorMessage.PLAN_WEEKS);
-    expect((await api.createPlan("ana", cookie, { weeks: 1 })).status).toBe(201);
-  });
+  it("is prepared for every school week of every semester that has not ended, from the first week of a later one", async () => {
+    await IepPlanAutomationService.run(THIS_MONDAY);
 
-  it("refuses a second plan for the same week of the student", async () => {
-    const cookie = await signIn(world.teacherOne, WRITER);
-    await api.createPlan("ana", cookie, { period_start: monday(0) });
-    expect(await api.createPlan("ana", cookie, { period_start: monday(0) })).toEqual({ status: 409, body: { errors: IepErrorMessage.PLAN_OVERLAP } });
-    expect((await api.createPlan("ana", cookie, { period_start: addDays(monday(0), 3) })).status).toBe(400);
-    expect((await api.createPlan("ana", cookie, { period_start: monday(1) })).status).toBe(201);
-    expect((await api.createPlan("ana", cookie, { period_start: monday(-1) })).status).toBe(201);
-  });
-
-  it("lets only the SE teacher of the student create, and only with a support teacher", async () => {
-    expect((await api.createPlan("ana", await signIn(world.coordinator, MANAGER))).status).toBe(403);
-    expect((await api.createPlan("dee", await signIn(world.teacherOne, WRITER))).status).toBe(403);
-    expect((await api.createPlan("ana", await signIn(world.teacherOne, READER))).status).toBe(403);
-    expect((await api.createPlan("cy", await signIn(world.coordinatorWide, WIDE, null))).status).toBe(403);
-  });
-
-  it("copies the active goals of the plan before it, and nothing else", async () => {
-    const cookie = await signIn(world.teacherOne, WRITER);
-    const first = (await api.createPlan("ana", cookie, { period_start: monday(-4) })).body.data!.plan!.id;
-    await api.addGoal(first, cookie, goal({ goal_points: ["Keeps one", "Keeps two"] }));
-    const copied = await api.createPlan("ana", cookie, { period_start: monday(0), copy_goals: true });
-    expect(copied.status).toBe(201);
-    expect(copied.body.data!.plan!.copied_from_id).toBe(first);
-    expect(copied.body.data!.goals.map((item) => item.current.goal_points)).toEqual([["Keeps one", "Keeps two"]]);
-    expect(copied.body.data!.goals[0]!.current.owners.map((owner) => owner.email)).toEqual([world.teacherOne.email]);
-  });
-
-  it("refuses to copy when there is no earlier plan or no active goal in it", async () => {
-    const cookie = await signIn(world.teacherOne, WRITER);
-    expect(await api.createPlan("ana", cookie, { copy_goals: true })).toEqual({ status: 409, body: { errors: IepErrorMessage.NO_PLAN_TO_COPY } });
-    await api.createPlan("ana", cookie, { period_start: monday(-4) });
-    expect(await api.createPlan("ana", cookie, { copy_goals: true })).toEqual({ status: 409, body: { errors: IepErrorMessage.NO_GOAL_TO_COPY } });
+    const starts = (await prismaClient.iepPlan.findMany({ where: { student_id: world.id("ana") }, orderBy: { period_start: "asc" }, select: { period_start: true } })).map((plan) => plan.period_start.toISOString().slice(0, 10));
+    expect(starts[0]).toBe(THIS_MONDAY);
+    expect(starts.length).toBeGreaterThan(20);
+    expect(starts.every((start) => new Date(`${start}T00:00:00Z`).getUTCDay() === 1)).toBe(true);
+    expect(starts).toContain("2027-01-04");
+    expect(starts).not.toContain("2026-12-21");
+    expect(await prismaClient.iepChange.count({ where: { action: "PLAN_CREATED", changed_by_id: null, plan: { student_id: world.id("ana") } } })).toBe(starts.length);
+    expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("cy") } })).toBe(0);
   });
 });
 
@@ -183,22 +164,3 @@ describe("reopening a goal", () => {
   });
 });
 
-describe("deleting a plan", () => {
-  it("lets the SE teacher delete a draft plan with all its goals", async () => {
-    const cookie = await signIn(world.teacherOne, WRITER);
-    const { planId, design } = await api.draftPlan("ana", world.teacherOne);
-    const deleted = await api.deletePlan(planId, cookie, design.version);
-    expect(deleted.status).toBe(200);
-    expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("ana") } })).toBe(0);
-    expect(await prismaClient.iepGoal.count({ where: { plan_id: planId } })).toBe(0);
-  });
-
-  it("refuses a ready plan, a stale version, and anyone but the SE teacher", async () => {
-    const draft = await api.draftPlan("ana", world.teacherOne);
-    const cookie = await signIn(world.teacherOne, WRITER);
-    expect(await api.deletePlan(draft.planId, cookie, draft.design.version + 3)).toEqual({ status: 409, body: { errors: IepErrorMessage.VERSION_CONFLICT } });
-    expect((await api.deletePlan(draft.planId, await signIn(world.coordinator, MANAGER), draft.design.version)).status).toBe(403);
-    const ready = (await api.readiness(draft.planId, await signIn(world.coordinator, MANAGER), { expected_version: draft.design.version, readiness: "READY" })).body.data!;
-    expect(await api.deletePlan(draft.planId, cookie, ready.version)).toEqual({ status: 403, body: { errors: IepErrorMessage.PLAN_DELETE_DENIED } });
-  });
-});

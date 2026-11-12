@@ -574,8 +574,9 @@ model IepChange {
   reason        String?            @db.VarChar(500)
   evidence_id   String?            @db.Uuid
   evidence      IepWeeklyEvidence? @relation(fields: [evidence_id], references: [id], onDelete: SetNull)
-  changed_by_id String             @db.Uuid
-  changed_by    User               @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
+  // Null for what the system does, such as the plans it prepares.
+  changed_by_id String?            @db.Uuid
+  changed_by    User?              @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
   created_at    DateTime           @default(now())
 
   @@index([plan_id, created_at])

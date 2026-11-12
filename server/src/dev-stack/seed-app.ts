@@ -5,6 +5,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { AttendanceCorrectionService } from "../service/attendance-correction-service";
 import { AttendanceService } from "../service/attendance-service";
 import { FedcObservationService } from "../service/fedc-observation-service";
+import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepService } from "../service/iep-service";
 import { seedIep } from "./seed-iep";
 import { HolidayService } from "../service/holiday-service";
@@ -12,7 +13,7 @@ import { ObservationAssignmentService } from "../service/observation-assignment-
 import { ObservationDefinitionService } from "../service/observation-definition-service";
 import { SchoolHourService } from "../service/school-hour-service";
 import { UserService } from "../service/user-service";
-import { addDays, mondayOf, schoolDaysBetween } from "../utils/date";
+import { addDays, mondayOf, parseIsoDate, schoolDaysBetween } from "../utils/date";
 import { actorById, type DevActor } from "./actors";
 import { UNITS, type DevWorld } from "./world";
 
@@ -234,8 +235,9 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
       const iep = await seedIep({ today, studentId: first.id, teacher, coordinator });
       seeded.evidenceWeeks += iep.evidenceWeeks;
       seeded.reports += iep.reports;
-      const draft = await IepService.createPlan(second.id, { period_start: mondayOf(today), weeks: 1, copy_goals: false }, teacher);
-      await IepService.addGoal(draft.plan!.id, { goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"], criteria_points: ["Stays for five minutes"] }, teacher);
+      await IepPlanAutomationService.prepare(second.id, [mondayOf(today)]);
+      const draft = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: second.id, period_start: parseIsoDate(mondayOf(today)) }, select: { id: true } });
+      await IepService.addGoal(draft.id, { goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"], criteria_points: ["Stays for five minutes"] }, teacher);
     }
     const guardians = await prismaClient.guardian.findMany({ where: { student_id: first.id, is_active: true }, include: { student: { select: { full_name: true } } }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] });
     seeded.guardianLogins = guardians.map((guardian) => ({ student: guardian.student.full_name, guardian: guardian.full_name, email: guardian.email }));

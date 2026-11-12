@@ -21,17 +21,14 @@ import {
   type PlanRow,
 } from "../model/iep-model";
 import { Permission } from "../permissions";
-import { addDays, formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
-import { planPeriodOf } from "../utils/iep-plan-period";
+import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { joinPoints, splitPoints } from "../utils/iep-points";
 import { serializable } from "../utils/iep-transaction";
 import type {
   IepDeleteGoalQuery,
-  IepDeletePlanQuery,
   IepGoalRequest,
   IepGoalVersionRequest,
   IepListQuery,
-  IepPlanRequest,
   IepReadinessRequest,
   IepReopenRequest,
 } from "../validation/iep-validation";
@@ -218,56 +215,25 @@ export class IepService {
     return IepService.design(prismaClient, plan.student_id, plan.id, principal);
   }
 
-  // A plan for a period, empty or with the active goals of the plan before it. It starts as a draft.
-  static async createPlan(studentId: string, request: IepPlanRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
-    await IepAccessService.assertCanWrite(studentId, principal);
-    const period = planPeriodOf(request.period_start, request.weeks);
-    const planId = await serializable(async (tx) => {
-      const student = await tx.student.findUniqueOrThrow({ where: { id: studentId }, select: studentSelect });
-      if (student.supports.length === 0) throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
-      const start = parseIsoDate(period.start);
-      const end = parseIsoDate(period.end);
-      if ((await tx.iepPlan.count({ where: { student_id: studentId, period_start: { lte: end }, period_end: { gte: start } } })) > 0) throw new ResponseError(409, IepErrorMessage.PLAN_OVERLAP);
-      const before = request.copy_goals ? await tx.iepPlan.findFirst({ where: { student_id: studentId, period_end: { lt: start } }, orderBy: { period_start: "desc" }, select: { id: true } }) : null;
-      if (request.copy_goals && !before) throw new ResponseError(409, IepErrorMessage.NO_PLAN_TO_COPY);
-      const copied = before ? await IepService.goalsToCopy(tx, before.id) : [];
-      if (request.copy_goals && copied.length === 0) throw new ResponseError(409, IepErrorMessage.NO_GOAL_TO_COPY);
-      const plan = await tx.iepPlan.create({ data: { student_id: studentId, period_start: start, weeks: request.weeks, period_end: end, copied_from_id: before?.id ?? null } });
-      await log(tx, plan.id, null, IepAction.PLAN_CREATED, principal);
-      for (const goal of copied) {
-        const created = await tx.iepGoal.create({ data: { plan_id: plan.id } });
-        await IepService.createVersion(tx, created.id, 1, goal, student.supports, principal);
-        await log(tx, plan.id, created.id, IepAction.GOAL_ADDED, principal);
-      }
-      return plan.id;
-    });
-    return IepService.design(prismaClient, studentId, planId, principal);
-  }
-
-  // The week after a plan gets a draft of its own once the week of the plan is submitted: the goals still active carry over, the
-  // ones achieved do not, so a draft with no goal is the sign that new ones are due. Nothing is made when the week has a plan
-  // already, or the student has no SE teacher.
-  static async draftNextPlan(tx: Tx, planId: string, principal: Actor): Promise<boolean> {
-    const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { student_id: true, period_end: true } });
-    return IepService.draftPlanFrom(tx, plan.student_id, planId, addDays(formatIsoDate(plan.period_end), 1), principal);
-  }
-
-  // A draft plan for the week starting on `weekStart` (a Monday), with the goals still active in the plan `sourceId`. A student
-  // with no plan before gets an empty one: the SE teacher adds the first goals.
-  static async draftPlanFrom(tx: Tx, studentId: string, sourceId: string | null, weekStart: string, principal: Actor): Promise<boolean> {
-    const period = planPeriodOf(weekStart, 1);
-    const start = parseIsoDate(period.start);
-    const end = parseIsoDate(period.end);
-    if ((await tx.iepPlan.count({ where: { student_id: studentId, period_start: { lte: end }, period_end: { gte: start } } })) > 0) return false;
-    const copied = sourceId ? await IepService.goalsToCopy(tx, sourceId) : [];
-    const student = await tx.student.findUniqueOrThrow({ where: { id: studentId }, select: studentSelect });
+  // A plan the system prepared is a draft with no goal. The goals still active in the plan before it carry over once the SE
+  // teacher has done the week before, and only into a plan nobody has touched: still a draft, open, and with no goal of its own.
+  // Nothing is made of a student who has no SE teacher, or no goal active before. Returns whether goals were carried.
+  static async fillFromPrevious(tx: Tx, planId: string, principal: Actor): Promise<boolean> {
+    const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { student_id: true, period_start: true, readiness: true, closed_at: true } });
+    if (plan.readiness !== IepReadiness.DRAFT || plan.closed_at !== null) return false;
+    if ((await tx.iepGoal.count({ where: { plan_id: planId } })) > 0) return false;
+    // The last plan before it that had goals of its own, achieved or not: a goal achieved there is not carried again from an older plan.
+    const before = await tx.iepPlan.findFirst({ where: { student_id: plan.student_id, period_start: { lt: plan.period_start }, goals: { some: {} } }, orderBy: { period_start: "desc" }, select: { id: true } });
+    if (!before) return false;
+    const copied = await IepService.goalsToCopy(tx, before.id);
+    if (copied.length === 0) return false;
+    const student = await tx.student.findUniqueOrThrow({ where: { id: plan.student_id }, select: studentSelect });
     if (student.supports.length === 0) return false;
-    const next = await tx.iepPlan.create({ data: { student_id: studentId, period_start: start, weeks: 1, period_end: end, copied_from_id: copied.length > 0 ? sourceId : null } });
-    await log(tx, next.id, null, IepAction.PLAN_CREATED, principal);
+    await tx.iepPlan.update({ where: { id: planId }, data: { copied_from_id: before.id, version: { increment: 1 } } });
     for (const goal of copied) {
-      const created = await tx.iepGoal.create({ data: { plan_id: next.id } });
+      const created = await tx.iepGoal.create({ data: { plan_id: planId } });
       await IepService.createVersion(tx, created.id, 1, goal, student.supports, principal);
-      await log(tx, next.id, created.id, IepAction.GOAL_ADDED, principal);
+      await log(tx, planId, created.id, IepAction.GOAL_ADDED, principal);
     }
     return true;
   }
@@ -355,33 +321,6 @@ export class IepService {
       await log(tx, goal.plan_id, null, IepAction.GOAL_DELETED, principal, `Deleted: ${splitPoints(latest.goal_text)[0] ?? ""}`.slice(0, LIMITS.IEP_REASON_MAX));
     });
     return IepService.design(prismaClient, found.student_id, found.plan_id, principal);
-  }
-
-  // Removes a whole plan made by mistake. The SE teacher may while it is a draft, and nobody once evidence or a report exists.
-  // The log keeps a note with the student, since the plan's own log goes with it. The design that comes back is the one of today.
-  static async deletePlan(planId: string, query: IepDeletePlanQuery, principal: AuthPrincipal): Promise<IepDesignResponse> {
-    const found = await IepService.plan(planId);
-    await IepAccessService.assertCanWrite(found.student_id, principal);
-    await serializable(async (tx) => {
-      const plan = await IepService.planInTx(tx, planId);
-      if (plan.version !== query.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-      if (plan.closed_at !== null) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);
-      if (plan.readiness === IepReadiness.READY) throw new ResponseError(403, IepErrorMessage.PLAN_DELETE_DENIED);
-      if (await IepService.hasActivity(tx, planId)) throw new ResponseError(409, IepErrorMessage.PLAN_HAS_ACTIVITY);
-      const goals = await tx.iepGoal.count({ where: { plan_id: planId } });
-      await tx.iepChange.updateMany({ where: { plan_id: planId }, data: { student_id: found.student_id } });
-      await tx.iepChange.create({
-        data: { student_id: found.student_id, action: IepAction.PLAN_DELETED, reason: `Deleted a plan with ${goals} ${goals === 1 ? "goal" : "goals"}`, changed_by_id: principal.user.id },
-      });
-      await tx.iepPlan.delete({ where: { id: planId } });
-    });
-    return IepService.get(found.student_id, principal);
-  }
-
-  // Weekly evidence or a report of the plan: what it cannot be taken away from.
-  private static async hasActivity(db: Tx | typeof prismaClient, planId: string): Promise<boolean> {
-    if ((await db.iepWeeklyEvidence.count({ where: { plan_id: planId } })) > 0) return true;
-    return (await db.iepReport.count({ where: { plan_id: planId } })) > 0;
   }
 
   static async setReadiness(planId: string, request: IepReadinessRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
@@ -475,7 +414,6 @@ export class IepService {
     const canManage = has(principal, Permission.IEP_MANAGE) && student.supports.length > 0 && (await IepAccessService.inReach(studentId, principal));
     const canWrite = await IepAccessService.canWrite(studentId, principal);
     const open = plan !== null && plan.closed_at === null && plan.readiness === IepReadiness.DRAFT;
-    const canDeletePlan = plan !== null && open && canWrite && !(await IepService.hasActivity(db, plan.id));
     return {
       plan: plan ? toPlanInfo(plan) : null,
       student: {
@@ -491,11 +429,9 @@ export class IepService {
       version: plan?.version ?? 0,
       goals: plan ? await IepService.goalsOf(db, plan, open && canWrite) : [],
       supports: student.supports.map(toPerson),
-      // Writing the goals of a plan is for the SE teacher while it is a draft; making a plan, any day.
+      // Writing the goals of a plan is for the SE teacher while it is a draft.
       can_write: canWrite && plan !== null && open,
-      can_create_plan: canWrite,
       can_manage: canManage && (plan === null || plan.closed_at === null),
-      can_delete_plan: canDeletePlan,
       notes: notes.map((note) => ({ id: note.id, goal_id: note.goal_id, text: note.text, author: note.author.email, created_at: note.created_at.toISOString(), resolved_at: note.resolved_at?.toISOString() ?? null })),
       open_note_count: notes.filter((note) => note.resolved_at === null).length,
     };

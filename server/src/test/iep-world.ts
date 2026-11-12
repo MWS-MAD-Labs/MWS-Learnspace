@@ -6,6 +6,7 @@ import { redis } from "../lib/redis";
 import type { IepDesignResponse } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
+import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
 import { addDays, mondayOf, todayIn } from "../utils/date";
@@ -68,13 +69,18 @@ export function iepWorld(label: string) {
   }
 
   const api = {
-    createPlan: (student: string, cookie: string, over: Record<string, unknown> = {}) =>
-      call<IepDesignResponse>("POST", `/api/iep/students/${ids[student]}/plans`, cookie, { period_start: monday(0), weeks: 1, copy_goals: false, ...over }),
+    // Plans are prepared by the system, not made by a person: this prepares the week that starts on `period_start` for the
+    // student, as the job does, and reads its design as the person of the cookie.
+    createPlan: async (student: string, cookie: string, over: { period_start?: string } = {}) => {
+      const start = over.period_start ?? monday(0);
+      await IepPlanAutomationService.prepare(ids[student]!, [start]);
+      const plan = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: ids[student], period_start: new Date(`${start}T00:00:00Z`) }, select: { id: true } });
+      return call<IepDesignResponse>("GET", `/api/iep/plans/${plan.id}`, cookie);
+    },
     addGoal: (planId: string, cookie: string, body: Record<string, unknown> = goal()) => call<IepDesignResponse>("POST", `/api/iep/plans/${planId}/goals`, cookie, body),
     reviseGoal: (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/versions`, cookie, body),
     reopenGoal: (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/reopen`, cookie, body),
     deleteGoal: (goalId: string, cookie: string, version: number | string = 1) => call<IepDesignResponse>("DELETE", `/api/iep/goals/${goalId}?expected_lifecycle_version=${version}`, cookie),
-    deletePlan: (planId: string, cookie: string, version: number | string) => call<IepDesignResponse>("DELETE", `/api/iep/plans/${planId}?expected_version=${version}`, cookie),
     readiness: (planId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("PUT", `/api/iep/plans/${planId}/readiness`, cookie, body),
     student: (student: string, cookie: string) => call<IepDesignResponse>("GET", `/api/iep/students/${ids[student]}`, cookie),
     plan: (planId: string, cookie: string) => call<IepDesignResponse>("GET", `/api/iep/plans/${planId}`, cookie),

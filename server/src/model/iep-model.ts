@@ -58,11 +58,7 @@ export type IepDesignResponse = {
   // The teachers a goal can be given to.
   supports: Person[];
   can_write: boolean;
-  // The SE teacher of the student can start a plan for a period, whatever the state of this one.
-  can_create_plan: boolean;
   can_manage: boolean;
-  // The plan can be deleted by the caller: allowed for them, in its state, and nothing written against it yet.
-  can_delete_plan: boolean;
   // The coordinator's notes, oldest first, and how many of them are not resolved yet.
   notes: IepNoteResponse[];
   open_note_count: number;

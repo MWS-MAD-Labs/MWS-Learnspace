@@ -40,12 +40,6 @@ export class IepController {
     return c.json({ data: await IepService.getPlan(params.id, c.get("principal")) });
   }
 
-  static async createPlan(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepValidation.PLAN, await body(c));
-    return c.json({ data: await IepService.createPlan(params.id, request, c.get("principal")) }, 201);
-  }
-
   static async addGoal(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.GOAL, await body(c));
@@ -82,12 +76,6 @@ export class IepController {
 
   static async queueCounts(c: Ctx) {
     return c.json({ data: await IepService.queueCounts(c.get("principal")) });
-  }
-
-  static async deletePlan(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const query = Validation.validate(IepValidation.DELETE_PLAN_QUERY, c.req.query());
-    return c.json({ data: await IepService.deletePlan(params.id, query, c.get("principal")) });
   }
 
   static async reopenGoal(c: Ctx) {

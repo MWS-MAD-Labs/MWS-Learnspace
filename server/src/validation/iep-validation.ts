@@ -2,7 +2,6 @@ import { z } from "zod";
 import { IepErrorMessage, IepPlanStatus, IepQueue } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepReadiness } from "../generated/prisma/client";
-import { isoDate } from "./date-validation";
 
 const id = () => z.uuid(IepErrorMessage.INVALID_ID);
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -40,15 +39,6 @@ export class IepValidation {
     })
     .strict();
 
-  // A new plan: the Monday of its week, and whether the active goals of the plan before it are copied.
-  static readonly PLAN = z
-    .object({
-      period_start: isoDate(),
-      weeks: z.number({ error: IepErrorMessage.PLAN_WEEKS }).int(IepErrorMessage.PLAN_WEEKS).min(1, IepErrorMessage.PLAN_WEEKS).max(LIMITS.IEP_PLAN_WEEKS_MAX, IepErrorMessage.PLAN_WEEKS).default(1),
-      copy_goals: z.boolean().default(false),
-    })
-    .strict();
-
   static readonly GOAL = z
     .object(goalFields)
     .strict();
@@ -59,7 +49,6 @@ export class IepValidation {
 
   static readonly DELETE_GOAL_QUERY = z.object({ expected_lifecycle_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
 
-  static readonly DELETE_PLAN_QUERY = z.object({ expected_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
 
   static readonly NOTE = z
     .object({ goal_id: id().nullable().default(null), text: z.string({ error: IepErrorMessage.NOTE_TEXT_REQUIRED }).trim().min(1, IepErrorMessage.NOTE_TEXT_REQUIRED).max(LIMITS.IEP_NOTE_MAX) })
@@ -77,11 +66,9 @@ export class IepValidation {
 }
 
 export type IepListQuery = z.infer<typeof IepValidation.LIST_QUERY>;
-export type IepPlanRequest = z.infer<typeof IepValidation.PLAN>;
 export type IepGoalRequest = z.infer<typeof IepValidation.GOAL>;
 export type IepGoalVersionRequest = z.infer<typeof IepValidation.GOAL_VERSION>;
 export type IepDeleteGoalQuery = z.infer<typeof IepValidation.DELETE_GOAL_QUERY>;
-export type IepDeletePlanQuery = z.infer<typeof IepValidation.DELETE_PLAN_QUERY>;
 export type IepNoteRequest = z.infer<typeof IepValidation.NOTE>;
 export type IepReopenRequest = z.infer<typeof IepValidation.REOPEN>;
 export type IepReadinessRequest = z.infer<typeof IepValidation.READINESS>;

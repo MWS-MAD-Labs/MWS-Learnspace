@@ -47,9 +47,6 @@ iepRouter.get("/students/:id", readLimiterMiddleware, ...canRead, (c) =>
 iepRouter.get("/students/:id/plans", readLimiterMiddleware, ...canRead, (c) =>
   IepController.plans(c),
 );
-iepRouter.post("/students/:id/plans", writeLimiterMiddleware, ...canWrite, (c) =>
-  IepController.createPlan(c),
-);
 iepRouter.get("/plans/:id", readLimiterMiddleware, ...canRead, (c) =>
   IepController.getPlan(c),
 );
@@ -70,9 +67,6 @@ iepRouter.put("/notes/:id/resolve", writeLimiterMiddleware, ...canWrite, (c) =>
 );
 iepRouter.delete("/notes/:id", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.withdrawNote(c),
-);
-iepRouter.delete("/plans/:id", writeLimiterMiddleware, ...canWrite, (c) =>
-  IepController.deletePlan(c),
 );
 iepRouter.put(
   "/plans/:id/readiness",

@@ -274,7 +274,9 @@ export class IepEvidenceService {
         await log(tx, plan.id, existing.id, entry.goal_id, IepAction.GOAL_ACHIEVED, principal);
       }
       if (achieved.length > 0) await tx.iepPlan.update({ where: { id: plan.id }, data: { version: { increment: 1 } } });
-      await IepService.draftNextPlan(tx, plan.id, principal);
+      // The goals still active carry into the plan of the next week that has one, when nobody has touched it.
+      const next = await tx.iepPlan.findFirst({ where: { student_id: plan.student_id, period_start: { gt: plan.period_start } }, orderBy: { period_start: "asc" }, select: { id: true } });
+      if (next) await IepService.fillFromPrevious(tx, next.id, principal);
     });
     return respond(planId, request.week_starting, principal);
   }

@@ -1,10 +1,13 @@
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { isTestEnvironment } from "../constants/environment";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
+import { todayIn } from "../utils/date";
 import { AcademicSyncService } from "../service/academic-sync-service";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { GuardianSyncService } from "../service/guardian-sync-service";
+import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { SupportSyncService } from "../service/support-sync-service";
 
 const MS_PER_MINUTE = 60_000;
@@ -39,6 +42,13 @@ async function runSyncs() {
     await GuardianSyncService.syncGuardians();
   } catch (error) {
     logger.error("Guardian sync failed", { error: String(error) });
+  }
+  // The students and the SE teachers are in: the plans of every student with one are prepared at once, not at the next hour.
+  try {
+    const created = await IepPlanAutomationService.run(todayIn(SCHOOL_TIME_ZONE));
+    if (created > 0) logger.info("Weekly plans prepared", { created });
+  } catch (error) {
+    logger.error("Weekly plans failed", { error: String(error) });
   }
 }
 
