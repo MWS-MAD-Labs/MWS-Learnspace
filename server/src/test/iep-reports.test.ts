@@ -242,10 +242,9 @@ describe("the week a plan asks for, in the calendar", () => {
     expect((await coverage(crypto.randomUUID(), await signIn(teacher, READER))).status).toBe(404);
   });
 
-  it("gives the coordinator no permission to go on for a week of one plan, since there is nothing left to allow", async () => {
+  it("has no route to go on without the week: the permission of the coordinator is gone", async () => {
     const { planId } = await weekPlan("ana", teacher, W2);
-    expect((await call("POST", `/api/iep/plans/${planId}/incomplete-allowance`, await signIn(teacher, WRITER), { reason: "Away" })).status).toBe(403);
-    expect((await call("POST", `/api/iep/plans/${planId}/incomplete-allowance`, await signIn(coordinator, MANAGER), { reason: "Away" })).body.errors).toBe(IepErrorMessage.ALLOWANCE_NOT_NEEDED);
+    expect((await call("POST", `/api/iep/plans/${planId}/incomplete-allowance`, await signIn(coordinator, MANAGER), { reason: "Away" })).status).toBe(404);
   });
 
   describe("the students whose notes are late", () => {

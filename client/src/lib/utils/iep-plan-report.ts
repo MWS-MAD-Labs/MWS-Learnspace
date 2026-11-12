@@ -45,30 +45,10 @@ export const periodInProgress = (coverage: IepCoverage | null) => coverage !== n
 export const owedLabel = (week: IepCoverage["weeks"][number], full = false) =>
   weekWithNote(week.week_starting, week.status === IepCoverageStatus.DRAFT ? IepPeriodText.WEEK_DRAFT : IepPeriodText.WEEK_MISSING, full);
 
-// The coordinator's permission counts once the period is over and at least one week was written.
-const goingOn = (row: PeriodRow) => row.coverage?.incomplete_allowance != null && row.coverage.period_ended && coverageCounts(row.coverage).submitted > 0;
-
-// A report is built by the SE Teacher once every week the period asks for is submitted, or the coordinator allowed going on
-// without them. Building it again needs a change in the evidence, and no review under way.
+// A report is built by the SE Teacher once the week the plan asks for is submitted. Building it again needs a change in the
+// evidence, and no review under way.
 export const canGenerateRow = (row: PeriodRow, mayWrite: boolean) =>
-  mayWrite && (row.coverage?.complete === true || goingOn(row)) && (row.report === null || (row.report.is_stale && !reportBlocksGenerate(row.report)));
+  mayWrite && row.coverage?.complete === true && (row.report === null || (row.report.is_stale && !reportBlocksGenerate(row.report)));
 
 // Only a report that was just built can be removed; the server also refuses one that was reviewed.
 export const canDeleteReport = (report: IepReportItem | null, mayWrite: boolean) => mayWrite && report?.status === IepReportStatus.GENERATED;
-
-// The coordinator allows going on before every week was written once the period is over, when at least one week was submitted,
-// there is no permission yet, and a report is not already made, in review or up to date.
-export const canAllowIncomplete = (row: PeriodRow, mayManage: boolean) => {
-  const { owed, submitted } = coverageCounts(row.coverage);
-  return (
-    mayManage &&
-    row.coverage?.period_ended === true &&
-    row.coverage.incomplete_allowance === null &&
-    owed.length > 0 &&
-    submitted > 0 &&
-    (row.report === null || (row.report.is_stale && !reportBlocksGenerate(row.report)))
-  );
-};
-
-// A permission that stands can be taken back by the coordinator.
-export const canTakeBackAllowance = (row: PeriodRow, mayManage: boolean) => mayManage && row.coverage?.incomplete_allowance != null;

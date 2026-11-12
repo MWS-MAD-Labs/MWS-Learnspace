@@ -122,7 +122,6 @@ model User {
   iep_evidence_authored       IepWeeklyEvidence[]
   iep_report_versions         IepReportVersion[]
   iep_report_reviews          IepReportReview[]
-  iep_allowances_granted      IepIncompleteAllowance[]
   iep_notes_written           IepPlanNote[]                 @relation("IepNoteAuthor")
   iep_notes_resolved          IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications            IepReportPublication[]
@@ -441,12 +440,9 @@ enum IepAction {
   EVIDENCE_REOPENED
   GOAL_ACHIEVED
   GOAL_DELETED
-  REPORT_INCOMPLETE_ACKNOWLEDGED
   EVIDENCE_DISCARDED
   REPORT_DELETED
   PLAN_DELETED
-  INCOMPLETE_ALLOWED
-  INCOMPLETE_REVOKED
   NOTE_ADDED
   NOTE_RESOLVED
   NOTE_WITHDRAWN
@@ -508,7 +504,6 @@ model IepPlan {
   notes          IepPlanNote[]
   evidence       IepWeeklyEvidence[]
   report         IepReport?
-  allowance      IepIncompleteAllowance?
   created_at     DateTime                @default(now())
   updated_at     DateTime                @updatedAt
 
@@ -683,20 +678,6 @@ model IepPlanNote {
 
   @@index([plan_id, resolved_at])
   @@map("iep_plan_notes")
-}
-
-// The coordinator lets the SE teacher make the report of a plan before every week was written, and says why. It lasts
-// until the permission is taken back.
-model IepIncompleteAllowance {
-  id            String   @id @default(uuid()) @db.Uuid
-  plan_id       String   @unique @db.Uuid
-  plan          IepPlan  @relation(fields: [plan_id], references: [id], onDelete: Cascade)
-  reason        String   @db.VarChar(500)
-  granted_by_id String   @db.Uuid
-  granted_by    User     @relation(fields: [granted_by_id], references: [id], onDelete: Restrict)
-  created_at    DateTime @default(now())
-
-  @@map("iep_incomplete_allowances")
 }
 
 // A report of one student for one period. A PLAN report is built from the weekly evidence of its plan and has no other plan;

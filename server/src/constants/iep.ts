@@ -110,8 +110,6 @@ export enum IepErrorMessage {
   COMMENT_REQUIRED = "A comment is required to ask for a revision",
   REPORT_NOT_FOUND = "Report not found",
   REPORT_NO_EVIDENCE = "No submitted weekly evidence was found in this period",
-  ALLOWANCE_NOT_NEEDED = "Nothing to allow: every week asked for is written, or none was written yet",
-  ALLOWANCE_REASON_REQUIRED = "Say why the report goes on before every week was written",
   REPORT_COVERAGE_INCOMPLETE = "Some weeks of this period still have no submitted evidence",
   REPORT_PERIOD_NOT_ENDED = "This period has not ended yet",
   SUMMARY_TYPE = "A summary is made for a month, a mid semester or a semester",

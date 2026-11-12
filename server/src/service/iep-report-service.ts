@@ -1,5 +1,4 @@
 import { IepErrorMessage } from "../constants/iep";
-import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
 import { IepAction, IepReadiness, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -36,10 +35,7 @@ export class IepReportService {
     if (!found) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
     await IepAccessService.assertCanWrite(found.student_id, principal);
     if (found.readiness !== IepReadiness.READY) throw new ResponseError(409, IepErrorMessage.REPORT_NEEDS_READY_PLAN);
-    // Going on before every week was written takes the coordinator's permission, with the reason they gave.
-    const allowance = await IepCoverageService.allowanceOf(planId);
-    const ready = await IepCoverageService.assertReady(planId, allowance !== null);
-    const weeks = { expected: ready.expected, written: ready.written, incompleteReason: ready.owed ? (allowance?.reason ?? null) : null };
+    const weeks = await IepCoverageService.assertReady(planId);
     const period = { start: formatIsoDate(found.period_start), end: formatIsoDate(found.period_end) };
     const now = new Date();
     const reportId = await serializable(async (tx) => {
@@ -56,25 +52,18 @@ export class IepReportService {
       if (entries.length === 0) throw new ResponseError(400, IepErrorMessage.REPORT_NO_EVIDENCE);
       const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, IepReportType.WEEKLY, period, entries, now, weeks);
       const version = { snapshot: snapshot as unknown as Prisma.InputJsonValue, coverage_hash: coverageHash(entries), generated_by_id: principal.user.id, generated_at: now };
-      const acknowledged = weeks.incompleteReason;
-      const note = async (id: string) => {
-        if (acknowledged) {
-          await tx.iepChange.create({ data: { plan_id: planId, action: IepAction.REPORT_INCOMPLETE_ACKNOWLEDGED, reason: `${period.start}: ${acknowledged}`.slice(0, LIMITS.IEP_REASON_MAX), changed_by_id: principal.user.id } });
-        }
-        return id;
-      };
       if (!existing) {
         const created = await tx.iepReport.create({
           data: { student_id: found.student_id, plan_id: planId, report_type: IepReportType.WEEKLY, period_start: found.period_start, period_end: found.period_end, versions: { create: { version_number: 1, ...version } } },
         });
         await tx.iepPlan.update({ where: { id: planId }, data: { closed_at: now, version: { increment: 1 } } });
-        return note(created.id);
+        return created.id;
       }
       await tx.iepReport.update({
         where: { id: existing.id },
         data: { status: IepReportStatus.GENERATED, version: { increment: 1 }, versions: { create: { version_number: existing.versions[0]!.version_number + 1, ...version } } },
       });
-      return note(existing.id);
+      return existing.id;
     });
     return toResponse(await loadReport(prismaClient, reportId), principal);
   }

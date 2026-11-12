@@ -104,7 +104,6 @@ export const coverage = (plan_id: string, period_start: string, over: Partial<Ie
   period_start,
   period_end: period_start,
   period_ended: true,
-  incomplete_allowance: null,
   complete: false,
   weeks: [],
   ...over,

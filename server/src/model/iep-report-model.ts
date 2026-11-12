@@ -40,8 +40,6 @@ export type IepReportSnapshot = {
   // How many weeks the period asks for and how many were written. Older snapshots do not have them.
   weeks_expected?: number;
   weeks_written?: number;
-  // Set when the report was made before every week was written: why the coordinator went on.
-  incomplete?: { reason: string };
   // A semester summary: the plans it sums up, and how many plans ended in its days, reported or not.
   plans?: { period_start: string; period_end: string; weeks: number }[];
   plans_total?: number;
@@ -257,7 +255,7 @@ export function buildSnapshot(
   period: { start: string; end: string },
   entries: readonly CoverageEntry[],
   now: Date,
-  weeks: { expected: number; written: number; incompleteReason: string | null } | null = null,
+  weeks: { expected: number; written: number } | null = null,
 ): IepReportSnapshot {
   const ordered = [...entries].sort((a, b) => a.evidence.week_starting.getTime() - b.evidence.week_starting.getTime());
   const byGoal = new Map<string, CoverageEntry[]>();
@@ -269,7 +267,6 @@ export function buildSnapshot(
     period_end: period.end,
     generated_at: now.toISOString(),
     ...(weeks ? { weeks_expected: weeks.expected, weeks_written: weeks.written } : {}),
-    ...(weeks?.incompleteReason ? { incomplete: { reason: weeks.incompleteReason } } : {}),
     goals: [...byGoal.values()].map((goalEntries) => {
       const latest = goalEntries[goalEntries.length - 1]!;
       return {
@@ -304,9 +301,6 @@ export function buildSnapshot(
 export type IepCoverageWeek = { week_starting: string; status: IepCoverageStatus; note: string | null };
 
 // The weeks a period asks for. Complete once the period ended, none is draft or missing, and at least one was submitted.
-export type IepIncompleteAllowance = { reason: string; granted_by: string; granted_at: string };
-
-// `incomplete_allowance` is the coordinator's permission to build the report before every week was written; null without it.
 export type IepCoverageResponse = {
   plan_id: string;
   period_start: string;
@@ -314,5 +308,4 @@ export type IepCoverageResponse = {
   period_ended: boolean;
   complete: boolean;
   weeks: IepCoverageWeek[];
-  incomplete_allowance: IepIncompleteAllowance | null;
 };

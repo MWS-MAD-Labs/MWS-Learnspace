@@ -1,14 +1,12 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepCoverageStatus, IepErrorMessage } from "../constants/iep";
-import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { AttendanceStatus, IepAction, IepEvidenceStatus, IepGoalStatus } from "../generated/prisma/client";
+import { AttendanceStatus, IepEvidenceStatus, IepGoalStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { IepCoverageResponse, IepCoverageWeek, IepIncompleteAllowance } from "../model/iep-report-model";
+import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
 import { addDays, formatIsoDate, mondayOf, parseIsoDate, schoolDaysBetween, todayIn } from "../utils/date";
 import { planMondays } from "../utils/iep-plan-period";
-import type { IepReportAllowRequest } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
 
 const SCHOOL_WEEK_LAST_DAY = 4;
@@ -38,62 +36,24 @@ export class IepCoverageService {
     const weeks = await IepCoverageService.weeks(plan);
     const periodEnded = end < todayIn(SCHOOL_TIME_ZONE);
     const complete = periodEnded && weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED) && !weeks.some((week) => OWED.includes(week.status));
-    return { plan_id: plan.id, period_start: start, period_end: end, period_ended: periodEnded, complete, weeks, incomplete_allowance: await IepCoverageService.allowanceOf(plan.id) };
+    return { plan_id: plan.id, period_start: start, period_end: end, period_ended: periodEnded, complete, weeks };
   }
 
-  // The coordinator's permission to make the report of a plan before every week was written, if there is one.
-  static async allowanceOf(planId: string): Promise<IepIncompleteAllowance | null> {
-    const row = await prismaClient.iepIncompleteAllowance.findUnique({ where: { plan_id: planId }, select: { reason: true, created_at: true, granted_by: { select: { email: true } } } });
-    return row ? { reason: row.reason, granted_by: row.granted_by.email, granted_at: row.created_at.toISOString() } : null;
-  }
-
-  // The coordinator lets the SE teacher go on before every week was written, and says why. It needs a plan whose weeks are
-  // over, a week that was written, and a week that was not; saying it again changes the reason.
-  static async allow(planId: string, request: IepReportAllowRequest, principal: AuthPrincipal): Promise<IepCoverageResponse> {
-    const plan = await IepCoverageService.plan(planId);
-    await IepAccessService.assertCanGuide(plan.student_id, principal);
-    const { weeks, period_ended: ended } = await IepCoverageService.forPlan(plan);
-    if (!ended) throw new ResponseError(409, IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
-    if (!weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED) || !weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.ALLOWANCE_NOT_NEEDED);
-    await prismaClient.iepIncompleteAllowance.upsert({
-      where: { plan_id: planId },
-      create: { plan_id: planId, reason: request.reason, granted_by_id: principal.user.id },
-      update: { reason: request.reason, granted_by_id: principal.user.id },
-    });
-    await IepCoverageService.note(plan, IepAction.INCOMPLETE_ALLOWED, request.reason, principal);
-    return IepCoverageService.forPlan(plan);
-  }
-
-  // Takes the permission back. A report that was already made keeps its standing; only the next build is affected.
-  static async revoke(planId: string, principal: AuthPrincipal): Promise<IepCoverageResponse> {
-    const plan = await IepCoverageService.plan(planId);
-    await IepAccessService.assertCanGuide(plan.student_id, principal);
-    const removed = await prismaClient.iepIncompleteAllowance.deleteMany({ where: { plan_id: planId } });
-    if (removed.count > 0) await IepCoverageService.note(plan, IepAction.INCOMPLETE_REVOKED, "", principal);
-    return IepCoverageService.forPlan(plan);
-  }
-
-  private static note(plan: PlanLite, action: IepAction, reason: string, principal: AuthPrincipal) {
-    return prismaClient.iepChange.create({ data: { plan_id: plan.id, action, reason: reason === "" ? null : reason.slice(0, LIMITS.IEP_REASON_MAX), changed_by_id: principal.user.id } });
-  }
-
-  // The report of a plan is made, sent for review and approved once its weeks are over and every week it asks for is written,
-  // unless the coordinator allowed going on without them and said why. With no week submitted at all, the report refuses for
-  // that reason instead, so this lets it pass. It returns how many weeks were asked for and written.
-  static async assertReady(planId: string, allowIncomplete = false) {
+  // The report of a plan is made, sent for review and approved once its week is over and the week it asks for is written. With
+  // no week submitted at all, the report refuses for that reason instead, so this lets it pass. It returns how many weeks were
+  // asked for and written.
+  static async assertReady(planId: string) {
     const { weeks, period_ended: periodEnded } = await IepCoverageService.forPlan(planId);
     if (!periodEnded) throw new ResponseError(409, IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
-    if (!allowIncomplete && weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
+    if (weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
     const asked = weeks.filter((week) => ASKED.includes(week.status));
-    return { expected: asked.length, written: asked.filter((week) => week.status === IepCoverageStatus.SUBMITTED).length, owed: weeks.some((week) => OWED.includes(week.status)) };
+    return { expected: asked.length, written: asked.filter((week) => week.status === IepCoverageStatus.SUBMITTED).length };
   }
 
-  // The same, for a report that exists. A report made on purpose before every week was written keeps that standing, the
-  // weeks of the plan still have to be over. A report of a semester stands on the reports it was made of.
-  static async assertReportReady(report: { plan_id: string | null; versions?: { snapshot: unknown }[] }) {
+  // The same, for a report that exists. A summary stands on the weekly reports it was made of.
+  static async assertReportReady(report: { plan_id: string | null }) {
     if (report.plan_id === null) return;
-    const incomplete = Boolean((report.versions?.[0]?.snapshot as { incomplete?: unknown } | undefined)?.incomplete);
-    await IepCoverageService.assertReady(report.plan_id, incomplete);
+    await IepCoverageService.assertReady(report.plan_id);
   }
 
   // The weeks (Mondays) of the ready plans of a student that are still empty among the days a deadline was about.

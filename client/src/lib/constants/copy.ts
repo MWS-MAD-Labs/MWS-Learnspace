@@ -1537,20 +1537,6 @@ export enum FamilyPortalText {
 }
 
 export enum IepIncompleteText {
-  ALLOW = "Allow Incomplete",
-  TAKE_BACK = "Take Back Permission",
-  TITLE = "Allow an Incomplete Report",
-  MESSAGE = "Some weeks have no submitted notes. The SE Teacher can then build the report from the weeks that were written, and it will say how many weeks it is based on.",
-  REASON_LABEL = "Why Go On",
-  REASON_REQUIRED = "Write why.",
-  CONFIRM = "Allow",
-  ALLOWED = "Permission given.",
-  TAKEN_BACK = "Permission taken back.",
-  TAKE_BACK_TITLE = "Take Back Permission?",
-  TAKE_BACK_MESSAGE = "The SE Teacher can no longer build this report before every week is written. A report that was already built stays as it is.",
-  PERMISSION = "Permission",
-  PERMISSION_GIVEN = "Allowed",
-  PERMISSION_FROM = "Allowed by",
   OVERDUE = "Overdue",
   OVERDUE_WEEKS = "weeks late",
   OVERDUE_ONE = "week late",

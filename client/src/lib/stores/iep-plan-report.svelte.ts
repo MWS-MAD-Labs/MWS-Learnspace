@@ -1,8 +1,7 @@
-import { allowIncomplete, deleteReport, fetchReportCoverage, fetchStudentReports, generateReport, revokeIncomplete } from "#lib/api/iep-report-api.ts";
+import { deleteReport, fetchReportCoverage, fetchStudentReports, generateReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
-import { IepGoalListText, IepIncompleteText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
-import { LIMITS } from "#lib/constants/limits.ts";
+import { IepGoalListText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import type { PeriodRow } from "#lib/utils/iep-plan-report.ts";
 import type { IepReport } from "#lib/validation/iep-report.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -16,13 +15,6 @@ export class IepPlanReportState {
   rows = $state<PeriodRow[]>([]);
   // Set while the plan is being built, so its button shows it works.
   saving = $state<string | null>(null);
-  // The coordinator allows going on before every week was written, and says why.
-  allowing = $state<PeriodRow | null>(null);
-  reason = $state("");
-  reasonTouched = $state(false);
-  readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepIncompleteText.REASON_REQUIRED : undefined);
-  readonly canAllow = $derived(this.allowing !== null && this.reason.trim() !== "" && this.saving === null);
-  readonly maxReason = LIMITS.IEP_REASON_MAX;
 
   constructor(
     readonly planId: string,
@@ -42,54 +34,6 @@ export class IepPlanReportState {
     }
     this.rows = [{ start: this.planId, label: this.label, coverage: coverage.status === LoadStatus.OK ? coverage.data : null, report: reports.data.items.find((item) => item.plan_id === this.planId) ?? null }];
     this.status = LoadStatus.OK;
-  }
-
-  openAllow(row: PeriodRow) {
-    this.allowing = row;
-    this.reason = "";
-    this.reasonTouched = false;
-  }
-
-  closeAllow() {
-    this.allowing = null;
-  }
-
-  setReason(value: string) {
-    this.reason = value.slice(0, LIMITS.IEP_REASON_MAX);
-    this.reasonTouched = true;
-  }
-
-  // The coordinator lets the SE Teacher build the report from the weeks that were written, with the reason said.
-  async allow() {
-    const row = this.allowing;
-    this.reasonTouched = true;
-    if (!row || !this.canAllow) return;
-    this.saving = row.start;
-    const result = await allowIncomplete(this.planId, { reason: this.reason.trim() });
-    this.saving = null;
-    if (result.status === LoadStatus.OK) {
-      this.allowing = null;
-      toast.success(IepIncompleteText.ALLOWED);
-    } else this.#refused(result);
-    await this.load();
-  }
-
-  // Takes the permission back, after asking.
-  async takeBack(row: PeriodRow) {
-    if (this.saving !== null) return;
-    const sure = await confirm.ask({ title: IepIncompleteText.TAKE_BACK_TITLE, message: IepIncompleteText.TAKE_BACK_MESSAGE, confirmLabel: IepIncompleteText.TAKE_BACK });
-    if (!sure) return;
-    this.saving = row.start;
-    const result = await revokeIncomplete(this.planId);
-    this.saving = null;
-    if (result.status === LoadStatus.OK) toast.success(IepIncompleteText.TAKEN_BACK);
-    else this.#refused(result);
-    await this.load();
-  }
-
-  #refused(result: { status: LoadStatus; message?: string }) {
-    if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message ?? ToastMessage.FAILED);
-    else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
   }
 
   // Returns the report when it was built, so the page can open it.

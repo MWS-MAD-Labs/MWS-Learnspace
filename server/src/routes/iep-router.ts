@@ -134,12 +134,6 @@ iepRouter.get("/plans/:id/progress", readLimiterMiddleware, ...canRead, (c) =>
 iepRouter.get("/plans/:id/coverage", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportCoverage(c),
 );
-iepRouter.post("/plans/:id/incomplete-allowance", writeLimiterMiddleware, ...canManage, (c) =>
-  IepController.allowIncomplete(c),
-);
-iepRouter.delete("/plans/:id/incomplete-allowance", writeLimiterMiddleware, ...canManage, (c) =>
-  IepController.revokeIncomplete(c),
-);
 iepRouter.post(
   "/students/:id/summary-reports",
   writeLimiterMiddleware,

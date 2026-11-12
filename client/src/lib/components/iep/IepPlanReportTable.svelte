@@ -1,21 +1,19 @@
 <script lang="ts">
   import { ActionsMenu, Badge, EmptyState, ListPopover, Table } from "#lib/components/ui/index.ts";
-  import { IepGoalListText, IepIncompleteText, IepPeriodText } from "#lib/constants/copy.ts";
+  import { IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
   import type { IepPlanReportState } from "#lib/stores/iep-plan-report.svelte.ts";
-  import { canAllowIncomplete, canDeleteReport, canGenerateRow, canTakeBackAllowance, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-plan-report.ts";
+  import { canDeleteReport, canGenerateRow, coverageCounts, notCounted, notCountedLabel, owedLabel, periodInProgress, weeksCell, type PeriodRow } from "#lib/utils/iep-plan-report.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
 
-  type Props = { state: IepPlanReportState; mayWrite: boolean; mayManage: boolean; caption: string; ongenerate: (row: PeriodRow) => void; onopen: (row: PeriodRow) => void };
+  type Props = { state: IepPlanReportState; mayWrite: boolean; caption: string; ongenerate: (row: PeriodRow) => void; onopen: (row: PeriodRow) => void };
 
-  let { state, mayWrite, mayManage, caption, ongenerate, onopen }: Props = $props();
+  let { state, mayWrite, caption, ongenerate, onopen }: Props = $props();
 
   // One menu for every row, so the actions look alike whatever the state of the report.
   const actionsOf = (row: PeriodRow) => [
     ...(row.report ? [{ label: IepPeriodText.OPEN, action: () => onopen(row) }] : []),
     ...(mayWrite ? [{ label: row.report ? IepPeriodText.GENERATE_AGAIN : IepPeriodText.GENERATE, disabled: !canGenerateRow(row, mayWrite) || state.saving !== null, action: () => ongenerate(row) }] : []),
-    ...(canAllowIncomplete(row, mayManage) ? [{ label: IepIncompleteText.ALLOW, disabled: state.saving !== null, action: () => state.openAllow(row) }] : []),
-    ...(canTakeBackAllowance(row, mayManage) ? [{ label: IepIncompleteText.TAKE_BACK, disabled: state.saving !== null, action: () => state.takeBack(row) }] : []),
     ...(canDeleteReport(row.report, mayWrite) ? [{ label: IepGoalListText.DELETE_REPORT, disabled: state.saving !== null, action: () => state.remove(row) }] : []),
   ];
 
@@ -24,7 +22,6 @@
     { key: "weeks", label: IepPeriodText.WEEKS },
     { key: "needed", label: IepPeriodText.MISSING },
     { key: "notCounted", label: IepPeriodText.NOT_COUNTED },
-    { key: "permission", label: IepIncompleteText.PERMISSION },
     { key: "report", label: IepPeriodText.REPORT },
     { key: "action", label: IepPeriodText.ACTION },
   ];
@@ -66,18 +63,6 @@
             dialogLabel="{IepPeriodText.NOT_COUNTED_LIST}: {row.label}"
             groups={[{ items: skipped.map((week) => ({ label: notCountedLabel(week, true) })) }]}
           />
-        {/if}
-      {:else if column.key === "permission"}
-        {@const allowance = row.coverage?.incomplete_allowance}
-        {#if allowance}
-          <ListPopover
-            id="iep-allowance-{row.start}"
-            label={IepIncompleteText.PERMISSION_GIVEN}
-            dialogLabel="{IepIncompleteText.PERMISSION}: {row.label}"
-            groups={[{ items: [{ label: allowance.reason, hint: `${IepIncompleteText.PERMISSION_FROM} ${allowance.granted_by}` }] }]}
-          />
-        {:else}
-          {IepPeriodText.NONE}
         {/if}
       {:else if column.key === "report"}
         {#if row.report}

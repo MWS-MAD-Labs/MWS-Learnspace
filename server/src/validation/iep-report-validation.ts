@@ -45,10 +45,6 @@ export class IepReportValidation {
     })
     .strict();
 
-  static readonly ALLOW = z
-    .object({ reason: z.string({ error: IepErrorMessage.ALLOWANCE_REASON_REQUIRED }).trim().min(1, IepErrorMessage.ALLOWANCE_REASON_REQUIRED).max(LIMITS.IEP_REASON_MAX) })
-    .strict();
-
   static readonly SUBMIT = z.object(reviewed).strict();
 
   static readonly PUBLISH = z.object(reviewed).strict();
@@ -72,4 +68,3 @@ export type IepReportPublishRequest = z.infer<typeof IepReportValidation.PUBLISH
 export type IepReportSubmitRequest = z.infer<typeof IepReportValidation.SUBMIT>;
 export type IepReportDecisionRequest = z.infer<typeof IepReportValidation.DECISION>;
 export type IepReportQueueQuery = z.infer<typeof IepReportValidation.QUEUE_QUERY>;
-export type IepReportAllowRequest = z.infer<typeof IepReportValidation.ALLOW>;

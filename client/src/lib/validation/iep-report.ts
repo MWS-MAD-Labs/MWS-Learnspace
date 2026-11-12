@@ -127,8 +127,6 @@ export const coverageSchema = z.object({
   period_ended: z.boolean(),
   complete: z.boolean(),
   weeks: z.array(z.object({ week_starting: date, status: z.enum(IepCoverageStatus), note: z.string().max(LIMITS.HOLIDAY_NAME_MAX * 4).nullable() })).max(LIMITS.IEP_COVERAGE_WEEKS_MAX),
-  // The coordinator's permission to build the report before every week was written.
-  incomplete_allowance: z.object({ reason: z.string().min(1).max(LIMITS.IEP_REASON_MAX), granted_by: z.string().max(LIMITS.EMAIL_MAX), granted_at: z.string() }).nullable(),
 });
 export const coverageResponseSchema = z.object({ data: coverageSchema });
 

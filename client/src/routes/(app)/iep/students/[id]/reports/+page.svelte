@@ -2,7 +2,6 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import IepAllowIncompleteDialog from "#lib/components/iep/IepAllowIncompleteDialog.svelte";
   import IepPlanReportTable from "#lib/components/iep/IepPlanReportTable.svelte";
   import IepReportTable from "#lib/components/iep/IepReportTable.svelte";
   import { Button, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
@@ -39,7 +38,6 @@
   const plan = $derived(student.design?.plan ?? null);
   const planState = $derived(plan && planHasWeeks(student.design!.plan_status) ? new IepPlanReportState(plan.id, studentId, planPeriodLabel(plan)) : null);
   const mayWrite = $derived(canWriteReports(session.user?.permissions ?? []));
-  const mayManage = $derived(session.user?.permissions.includes(Permission.IEP_MANAGE) ?? false);
 
   $effect(() => {
     if (allowed && planState) void planState.load();
@@ -72,8 +70,7 @@
 {#if allowed}
   <section class="page">
     {#if planState}
-      <IepPlanReportTable state={planState} {mayWrite} {mayManage} caption={IepPeriodText.PLAN_CAPTION} ongenerate={generate} onopen={(row) => row.report && goto(iepReportRoute(studentId, row.report.id))} />
-      <IepAllowIncompleteDialog state={planState} />
+      <IepPlanReportTable state={planState} {mayWrite} caption={IepPeriodText.PLAN_CAPTION} ongenerate={generate} onopen={(row) => row.report && goto(iepReportRoute(studentId, row.report.id))} />
     {/if}
     {#if mayWrite && summary.options.length > 0}
       <div class="bar">
