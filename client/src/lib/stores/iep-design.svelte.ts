@@ -107,11 +107,11 @@ export class IepDesignState {
     this.plans = plans.status === LoadStatus.OK ? plans.data : [];
   }
 
-  // The page of the strip of weeks; null until a page is asked for, which shows the one with the week looked at.
-  weekPage = $state<number | null>(null);
+  // The month of the weeks shown; null until one is picked, which shows the month of the week looked at.
+  weekMonth = $state<string | null>(null);
 
-  setWeekPage(page: number) {
-    this.weekPage = page;
+  setWeekMonth(month: string) {
+    this.weekMonth = month;
   }
 
   // True while the plan looked at is the one of today.
@@ -123,7 +123,7 @@ export class IepDesignState {
   // Looks at another plan of the student, or at the plan of today when no id is given.
   async selectPlan(planId: string | null) {
     this.planId = planId;
-    this.weekPage = null;
+    this.weekMonth = null;
     await this.load(true);
   }
 

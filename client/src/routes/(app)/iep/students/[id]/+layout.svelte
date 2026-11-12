@@ -5,7 +5,7 @@
   import { page } from "$app/state";
   import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import IepWeekStrip from "#lib/components/iep/IepWeekStrip.svelte";
+  import IepWeekPicker from "#lib/components/iep/IepWeekPicker.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -15,7 +15,7 @@
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { weekShortLabel } from "#lib/utils/iep-evidence.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan, planHasWeeks, planPeriodLabel, weekWindow } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan, planHasWeeks, planMonths, planPeriodLabel, weeksOfMonth } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -42,6 +42,8 @@
   const design = $derived(student.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
   const ready = $derived(planHasWeeks(status));
+  const months = $derived(planMonths(student.plans));
+  const shownMonth = $derived(student.weekMonth ?? design?.plan?.period_start.slice(0, 7) ?? "");
   const tabs = $derived(iepStudentTabs(studentId, ready));
   // Evidence and reports are for a ready plan; for any other the address goes back to the overview.
   const waiting = $derived(needsReadyPlan(page.url.pathname, studentId) && !ready);
@@ -65,13 +67,15 @@
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{weekShortLabel(design.plan.period_start)}</span>{/if}
       </p>
-      {#if student.plans.length > 1}
-        <IepWeekStrip
-          window={weekWindow(student.plans, student.planId, student.weekPage)}
+      {#if student.plans.length > 1 && design.plan}
+        <IepWeekPicker
+          months={months}
+          month={shownMonth}
+          weeks={weeksOfMonth(student.plans, shownMonth)}
           selectedId={student.planId}
           away={!student.isThisWeek}
           onselect={(id) => student.selectPlan(id)}
-          onpage={(page) => student.setWeekPage(page)}
+          onmonth={(month) => student.setWeekMonth(month)}
           onthisweek={() => student.selectPlan(null)}
         />
       {/if}

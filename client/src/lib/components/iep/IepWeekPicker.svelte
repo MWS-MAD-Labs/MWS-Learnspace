@@ -1,28 +1,39 @@
 <script lang="ts">
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { Badge, Button, IconButton } from "#lib/components/ui/index.ts";
+  import { Badge, Button, IconButton, Select } from "#lib/components/ui/index.ts";
   import { IepPlanText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { PLAN_STATUS_TONE, planChipLabel, planChipTitle, type WeekWindow } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_TONE, planChipLabel, planChipTitle, type PlanMonth } from "#lib/utils/iep.ts";
   import type { IepPlanItem } from "#lib/validation/iep.ts";
 
   type Props = {
-    window: WeekWindow<IepPlanItem>;
+    months: PlanMonth[];
+    // The month shown, and the weeks of it, oldest first.
+    month: string;
+    weeks: IepPlanItem[];
     selectedId: string | null;
     // True while another week than this one is looked at.
     away: boolean;
     onselect: (id: string) => void;
-    onpage: (page: number) => void;
+    onmonth: (month: string) => void;
     onthisweek: () => void;
   };
 
-  let { window: view, selectedId, away, onselect, onpage, onthisweek }: Props = $props();
+  let { months, month, weeks, selectedId, away, onselect, onmonth, onthisweek }: Props = $props();
+  const index = $derived(months.findIndex((item) => item.value === month));
 </script>
 
-<div class="strip" role="group" aria-label={IepPlanText.SWITCH}>
-  <IconButton label={IepPlanText.EARLIER} icon={ChevronLeft} disabled={view.page <= 0} onclick={() => onpage(view.page - 1)} />
+<div class="picker" role="group" aria-label={IepPlanText.SWITCH}>
+  <div class="months">
+    <IconButton label={IepPlanText.PREVIOUS_MONTH} icon={ChevronLeft} disabled={index <= 0} onclick={() => onmonth(months[index - 1]!.value)} />
+    <Select id="iep-plan-month" label={IepPlanText.MONTH} hideLabel options={months} value={month} onchange={onmonth} />
+    <IconButton label={IepPlanText.NEXT_MONTH} icon={ChevronRight} disabled={index < 0 || index >= months.length - 1} onclick={() => onmonth(months[index + 1]!.value)} />
+    {#if away}
+      <Button label={IepPlanText.THIS_WEEK} variant={ButtonVariant.GHOST} onclick={onthisweek} />
+    {/if}
+  </div>
   <ul class="weeks">
-    {#each view.items as plan (plan.id)}
+    {#each weeks as plan (plan.id)}
       <li>
         <button type="button" class="week" class:selected={plan.id === selectedId} aria-current={plan.id === selectedId ? "true" : undefined} title={planChipTitle(plan)} aria-label={planChipTitle(plan)} onclick={() => onselect(plan.id)}>
           <Badge label={planChipLabel(plan)} tone={PLAN_STATUS_TONE[plan.plan_status]} />
@@ -30,14 +41,16 @@
       </li>
     {/each}
   </ul>
-  <IconButton label={IepPlanText.LATER} icon={ChevronRight} disabled={view.page >= view.pages - 1} onclick={() => onpage(view.page + 1)} />
-  {#if away}
-    <Button label={IepPlanText.THIS_WEEK} variant={ButtonVariant.GHOST} onclick={onthisweek} />
-  {/if}
 </div>
 
 <style lang="scss">
-  .strip {
+  .picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .months {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

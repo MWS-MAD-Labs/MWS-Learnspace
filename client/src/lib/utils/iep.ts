@@ -20,7 +20,7 @@ import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
 import { weekLabel, weekOfMonth } from "./iep-evidence.ts";
-import { formatSchoolDateTime, shortDateLabel, shortMonthLabel } from "./school-date.ts";
+import { formatSchoolDateTime, monthYearLabel, shortDateLabel, shortMonthLabel } from "./school-date.ts";
 
 export enum IepColumn {
   STUDENT = "student",
@@ -268,19 +268,13 @@ const planRange = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) =>
 export const planChipLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) => `W${weekOfMonth(plan.period_start)}, ${planRange(plan)}`;
 export const planChipTitle = (plan: Pick<IepPlanItem, "period_start" | "plan_status">) => `${weekLabel(plan.period_start)}, ${PLAN_STATUS_LABEL[plan.plan_status]}`;
 
-export const WEEK_PAGE_SIZE = 6;
-export type WeekWindow<T> = { items: T[]; page: number; pages: number };
+export type PlanMonth = { value: string; label: string };
 
-// The weeks of the strip, oldest first, a page at a time. The pages are counted from the newest week, so the page of the weeks
-// around today is always full and the oldest page is the short one. With no page asked for, the one that holds the week looked
-// at (the newest when none is). A page past the ends is held to them.
-export function weekWindow<T extends { id: string; period_start: string }>(plans: readonly T[], selectedId: string | null, page: number | null, size = WEEK_PAGE_SIZE): WeekWindow<T> {
-  const sorted = [...plans].sort((a, b) => a.period_start.localeCompare(b.period_start));
-  const count = sorted.length;
-  const pages = Math.max(1, Math.ceil(count / size));
-  const at = sorted.findIndex((plan) => plan.id === selectedId);
-  const wanted = page ?? (at >= 0 ? pages - 1 - Math.floor((count - 1 - at) / size) : pages - 1);
-  const current = Math.min(Math.max(wanted, 0), pages - 1);
-  const fromEnd = pages - 1 - current;
-  return { items: sorted.slice(Math.max(0, count - (fromEnd + 1) * size), count - fromEnd * size), page: current, pages };
+// The months the plans are in, oldest first. A week belongs to the month of its Monday.
+export function planMonths(plans: readonly Pick<IepPlanInfo, "period_start">[]): PlanMonth[] {
+  return [...new Set(plans.map((plan) => plan.period_start.slice(0, 7)))].sort().map((value) => ({ value, label: monthYearLabel(`${value}-01`) }));
 }
+
+// The weeks of one month, oldest first.
+export const weeksOfMonth = <T extends { period_start: string }>(plans: readonly T[], month: string): T[] =>
+  plans.filter((plan) => plan.period_start.startsWith(month)).sort((a, b) => a.period_start.localeCompare(b.period_start));
