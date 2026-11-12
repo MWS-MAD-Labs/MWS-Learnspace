@@ -547,7 +547,7 @@ describe("IEP weekly evidence", () => {
       expect(await prismaClient.iepChange.count({ where: { action: IepAction.PLAN_CREATED, plan_id: next!.id } })).toBe(1);
     });
 
-    it("leaves out a goal achieved that week, and makes no plan when nothing is left", async () => {
+    it("leaves out a goal achieved that week, and makes a draft with no goal when nothing is left", async () => {
       const [first, second] = await readyPlan("ana", [teacherOne, teacherOne]);
       const cookie = await signIn(teacherOne, WRITER);
       const done = week([entry(first!, { score: 5, achievement_confirmed: true }), entry(second!)], { expected_version: 0 });
@@ -560,7 +560,9 @@ describe("IEP weekly evidence", () => {
       const single = week([entry(only!, { score: 5, achievement_confirmed: true })]);
       await saveWeek("ana", cookie, single);
       await submitWeek("ana", cookie, { ...single, expected_version: 1 });
-      expect(await planAfter()).toBeNull();
+      const empty = await planAfter();
+      expect(empty).toMatchObject({ readiness: "DRAFT", copied_from_id: null });
+      expect(empty!.goals).toHaveLength(0);
     });
 
     it("is not made twice, or when the week after has a plan already", async () => {

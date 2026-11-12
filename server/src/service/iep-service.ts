@@ -245,24 +245,24 @@ export class IepService {
   }
 
   // The week after a plan gets a draft of its own once the week of the plan is submitted: the goals still active carry over, the
-  // ones achieved do not. Nothing is made when the week has a plan already, no goal is left, or the student has no SE teacher.
+  // ones achieved do not, so a draft with no goal is the sign that new ones are due. Nothing is made when the week has a plan
+  // already, or the student has no SE teacher.
   static async draftNextPlan(tx: Tx, planId: string, principal: Actor): Promise<boolean> {
-    const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { period_end: true } });
-    return IepService.draftPlanFrom(tx, planId, addDays(formatIsoDate(plan.period_end), 1), principal);
+    const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { student_id: true, period_end: true } });
+    return IepService.draftPlanFrom(tx, plan.student_id, planId, addDays(formatIsoDate(plan.period_end), 1), principal);
   }
 
-  // A draft plan for the week starting on `weekStart` (a Monday), from the goals still active in the plan `sourceId`.
-  static async draftPlanFrom(tx: Tx, sourceId: string, weekStart: string, principal: Actor): Promise<boolean> {
-    const source = await tx.iepPlan.findUniqueOrThrow({ where: { id: sourceId }, select: { student_id: true } });
+  // A draft plan for the week starting on `weekStart` (a Monday), with the goals still active in the plan `sourceId`. A student
+  // with no plan before gets an empty one: the SE teacher adds the first goals.
+  static async draftPlanFrom(tx: Tx, studentId: string, sourceId: string | null, weekStart: string, principal: Actor): Promise<boolean> {
     const period = planPeriodOf(weekStart, 1);
     const start = parseIsoDate(period.start);
     const end = parseIsoDate(period.end);
-    if ((await tx.iepPlan.count({ where: { student_id: source.student_id, period_start: { lte: end }, period_end: { gte: start } } })) > 0) return false;
-    const copied = await IepService.goalsToCopy(tx, sourceId);
-    if (copied.length === 0) return false;
-    const student = await tx.student.findUniqueOrThrow({ where: { id: source.student_id }, select: studentSelect });
+    if ((await tx.iepPlan.count({ where: { student_id: studentId, period_start: { lte: end }, period_end: { gte: start } } })) > 0) return false;
+    const copied = sourceId ? await IepService.goalsToCopy(tx, sourceId) : [];
+    const student = await tx.student.findUniqueOrThrow({ where: { id: studentId }, select: studentSelect });
     if (student.supports.length === 0) return false;
-    const next = await tx.iepPlan.create({ data: { student_id: source.student_id, period_start: start, weeks: 1, period_end: end, copied_from_id: sourceId } });
+    const next = await tx.iepPlan.create({ data: { student_id: studentId, period_start: start, weeks: 1, period_end: end, copied_from_id: copied.length > 0 ? sourceId : null } });
     await log(tx, next.id, null, IepAction.PLAN_CREATED, principal);
     for (const goal of copied) {
       const created = await tx.iepGoal.create({ data: { plan_id: next.id } });

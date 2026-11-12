@@ -26,6 +26,10 @@ const planOf = (student: string, start: string) =>
     where: { student_id: world.id(student), period_start: parseIsoDate(start) },
     include: { goals: { orderBy: { created_at: "asc" }, include: { versions: { include: { owners: true } } } } },
   });
+// A teacher has a user once a request of theirs was made, and the job acts for the user of the teacher.
+const withUser = async (person: typeof world.teacherTwo, student: string) => {
+  await api.student(student, await signIn(person, WRITER));
+};
 const countPlans = (student: string) => prismaClient.iepPlan.count({ where: { student_id: world.id(student) } });
 
 describe("the plan of the week, made on Monday", () => {
@@ -52,7 +56,7 @@ describe("the plan of the week, made on Monday", () => {
     expect(await countPlans("dee")).toBe(0);
   });
 
-  it("carries only the goals that are still active, and nothing when none is", async () => {
+  it("carries only the goals that are still active, and makes a draft with no goal when none is", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     const created = await api.createPlan("ana", cookie, { period_start: monday(-1) });
     const planId = created.body.data!.plan!.id;
@@ -68,11 +72,13 @@ describe("the plan of the week, made on Monday", () => {
     await world.reset();
     const done = await api.draftPlan("ana", world.teacherOne, { period_start: monday(-1) });
     await prismaClient.iepGoal.updateMany({ where: { plan_id: done.planId }, data: { status: IepGoalStatus.ACHIEVED, achieved_at: new Date() } });
-    expect(await IepPlanAutomationService.run(THIS_MONDAY)).toBe(0);
-    expect(await planOf("ana", THIS_MONDAY)).toBeNull();
+    expect(await IepPlanAutomationService.run(THIS_MONDAY)).toBe(1);
+    const empty = (await planOf("ana", THIS_MONDAY))!;
+    expect(empty).toMatchObject({ readiness: "DRAFT", copied_from_id: null });
+    expect(empty.goals).toHaveLength(0);
   });
 
-  it("leaves a week that has a plan as it is, and a student whose first plan is yet to come", async () => {
+  it("leaves a week that has a plan as it is, and makes this week for a student whose only plan is yet to come", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     await api.draftPlan("ana", world.teacherOne, { period_start: monday(-1) });
     await api.createPlan("ana", cookie, { period_start: THIS_MONDAY });
@@ -82,7 +88,9 @@ describe("the plan of the week, made on Monday", () => {
 
     await world.reset();
     await api.createPlan("ana", cookie, { period_start: monday(1) });
-    expect(await IepPlanAutomationService.run(THIS_MONDAY)).toBe(0);
+    expect(await IepPlanAutomationService.run(THIS_MONDAY)).toBe(1);
+    expect((await planOf("ana", THIS_MONDAY))!.goals).toHaveLength(0);
+    expect(await countPlans("ana")).toBe(2);
   });
 
   it("makes nothing for a week with no school", async () => {
@@ -123,5 +131,61 @@ describe("the plan of the week, made on Monday", () => {
     const res = await api.readiness(draft.id, await signIn(world.coordinator, MANAGER), { expected_version: draft.version, readiness: "READY" });
 
     expect(res.status).toBe(200);
+  });
+
+  describe("the student with no plan yet", () => {
+    it("gets an empty draft for this week, for the teacher to add the first goals to", async () => {
+      await withUser(world.teacherTwo, "dee");
+
+      await IepPlanAutomationService.run(THIS_MONDAY);
+
+      for (const student of ["dee", "bo"]) {
+        const made = (await planOf(student, THIS_MONDAY))!;
+        expect(made).toMatchObject({ readiness: "DRAFT", weeks: 1, copied_from_id: null });
+        expect(made.goals).toHaveLength(0);
+      }
+      const user = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherTwo.sub } });
+      expect((await prismaClient.iepChange.findFirstOrThrow({ where: { action: IepAction.PLAN_CREATED, plan: { student_id: world.id("dee") } } })).changed_by_id).toBe(user.id);
+      await IepPlanAutomationService.run(THIS_MONDAY);
+      expect(await countPlans("dee")).toBe(1);
+    });
+
+    it("lets the teacher add the first goal and the coordinator mark it ready", async () => {
+      await withUser(world.teacherTwo, "dee");
+      await IepPlanAutomationService.run(THIS_MONDAY);
+      const draft = (await planOf("dee", THIS_MONDAY))!;
+
+      const added = await api.addGoal(draft.id, await signIn(world.teacherTwo, WRITER));
+      const ready = await api.readiness(draft.id, await signIn(world.coordinator, MANAGER), { expected_version: added.body.data!.version, readiness: "READY" });
+
+      expect(added.status).toBe(201);
+      expect(ready.status).toBe(200);
+    });
+
+    it("is not made for a student without an SE teacher, one who is not active, or one who is not in special needs", async () => {
+      await withUser(world.teacherTwo, "dee");
+      await prismaClient.student.update({ where: { id: world.id("bo") }, data: { is_active: false } });
+      await prismaClient.student.update({ where: { id: world.id("dee") }, data: { special_needs: false } });
+
+      await IepPlanAutomationService.run(THIS_MONDAY);
+
+      expect(await countPlans("cy")).toBe(0);
+      expect(await countPlans("dee")).toBe(0);
+      expect(await countPlans("bo")).toBe(0);
+      await prismaClient.student.update({ where: { id: world.id("bo") }, data: { is_active: true } });
+      await prismaClient.student.update({ where: { id: world.id("dee") }, data: { special_needs: true } });
+    });
+
+    it("is not made again when the teacher deleted it this week", async () => {
+      await withUser(world.teacherTwo, "dee");
+      const cookie = await signIn(world.teacherTwo, WRITER);
+      await IepPlanAutomationService.run(THIS_MONDAY);
+      const draft = (await planOf("dee", THIS_MONDAY))!;
+      expect((await api.deletePlan(draft.id, cookie, draft.version)).status).toBe(200);
+
+      await IepPlanAutomationService.run(THIS_MONDAY);
+      expect(await planOf("dee", THIS_MONDAY)).toBeNull();
+      expect(await planOf("bo", THIS_MONDAY)).not.toBeNull();
+    });
   });
 });

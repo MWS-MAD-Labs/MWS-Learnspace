@@ -406,9 +406,9 @@ describe("the monthly, mid semester and semester reports", () => {
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 });
     const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;
     await decide(await signIn(coordinator, MANAGER), "coordinator", sent);
-    // The week after carries no goal over, so it has no plan of its own with goals.
-    const next = await prismaClient.iepPlan.findFirst({ where: { student_id: world.id("ana"), period_start: new Date(`${W2}T00:00:00Z`) } });
-    expect(next).toBeNull();
+    // The week after carries no goal over: its plan is a draft with no goal.
+    const next = await prismaClient.iepPlan.findFirst({ where: { student_id: world.id("ana"), period_start: new Date(`${W2}T00:00:00Z`) }, include: { goals: true } });
+    expect(next!.goals).toHaveLength(0);
 
     const snapshot = (await summarize(cookie, "ana")).body.data!.current.snapshot;
 

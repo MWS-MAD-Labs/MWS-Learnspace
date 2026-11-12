@@ -5,8 +5,9 @@ import { serializable } from "../utils/iep-transaction";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
 
-// Every week has a plan: on Monday a draft is made for each student whose last plan still has goals that are active, so
-// the SE teacher finds it waiting and the coordinator only has to mark it ready. The first plan of a student is made by hand.
+// Every week has a plan: on Monday a draft is made for each student with an SE teacher, with the goals still active in the
+// last plan, so the SE teacher finds it waiting and the coordinator only has to mark it ready. A student with no plan yet, or
+// whose goals were all achieved, gets a draft with no goal: the SE teacher adds the goals.
 export class IepPlanAutomationService {
   // Returns how many drafts were made. Safe to run again: a week that has a plan is left as it is.
   static async run(today: string): Promise<number> {
@@ -14,7 +15,7 @@ export class IepPlanAutomationService {
     if ((await IepCoverageService.noSchoolWeeks([monday])).length > 0) return 0;
     const start = parseIsoDate(monday);
     const students = await prismaClient.student.findMany({
-      where: { is_active: true, supports: { some: {} }, iep_plans: { some: { period_start: { lt: start } } } },
+      where: { is_active: true, special_needs: true, supports: { some: {} } },
       select: { id: true, supports: { select: { member_person_id: true }, orderBy: { member_name: "asc" } } },
     });
     let created = 0;
@@ -33,8 +34,7 @@ export class IepPlanAutomationService {
       const deleted = await tx.iepChange.count({ where: { student_id: studentId, action: IepAction.PLAN_DELETED, created_at: { gte: start } } });
       if (deleted > 0) return false;
       const last = await tx.iepPlan.findFirst({ where: { student_id: studentId, period_start: { lt: start } }, orderBy: { period_start: "desc" }, select: { id: true } });
-      if (!last) return false;
-      return IepService.draftPlanFrom(tx, last.id, monday, { user: teacher });
+      return IepService.draftPlanFrom(tx, studentId, last?.id ?? null, monday, { user: teacher });
     });
   }
 }
