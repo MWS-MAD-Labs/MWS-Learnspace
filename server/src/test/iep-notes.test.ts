@@ -3,7 +3,7 @@ import { IepErrorMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
 import type { IepDesignResponse, IepQueueCountsResponse, IepStudentListResponse } from "../model/iep-model";
-import { DIRECTOR, iepWorld, MANAGER, READER, SECONDARY, WRITER } from "./iep-world";
+import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WRITER } from "./iep-world";
 
 const world = iepWorld("note");
 const { api, signIn, call } = world;
@@ -166,7 +166,26 @@ describe("the queues", () => {
 
     expect(names(await list(cookie, "?queue=READY_TO_MARK"))).toEqual(["Ana"]);
     expect(names(await list(cookie, "?queue=ALL"))).toEqual(["Ana", "Cy", "Dee"]);
-    expect((await counts(cookie)).body.data).toEqual({ all: 3, ready_to_mark: 1, reports_to_review: 0 });
+    expect((await counts(cookie)).body.data).toEqual({ all: 3, ready_to_mark: 1, reports_to_review: 0, attention: true });
+  });
+
+  it("counts a plan waiting in any week: a past or a coming one, and a student once however many plans wait", async () => {
+    const cookie = await signIn(world.coordinator, MANAGER);
+    const june = await api.draftPlan("ana", world.teacherOne, { period_start: monday(-20) });
+    const later = await api.draftPlan("ana", world.teacherOne, { period_start: monday(3) });
+    await api.draftPlan("ana", world.teacherOne, { period_start: monday(0) });
+
+    const rows = (await list(cookie, "?queue=READY_TO_MARK")).body.data!.items;
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ready_plan_count: 3, ready_to_mark: true });
+    expect(rows[0]!.plan!.id).toBe(june.planId);
+    expect((await counts(cookie)).body.data).toMatchObject({ ready_to_mark: 1, attention: true });
+    const dee = await api.draftPlan("dee", world.teacherTwo, { period_start: monday(-20) });
+    await addNote(dee.planId, cookie, { text: "Open" });
+    expect((await counts(cookie)).body.data).toMatchObject({ ready_to_mark: 1 });
+    expect((await list(cookie, "?queue=ALL")).body.data!.items.find((row) => row.student.full_name === "Ana")).toMatchObject({ ready_plan_count: 0 });
+    expect(later.planId).not.toBe(june.planId);
   });
 
   it("leaves the queue of students to mark ready to the coordinator, and keeps the counts to those who review", async () => {
@@ -174,9 +193,9 @@ describe("the queues", () => {
 
     expect(names(await list(await signIn(world.teacherOne, WRITER), "?queue=READY_TO_MARK"))).toEqual([]);
     expect(names(await list(await signIn(world.director, DIRECTOR), "?queue=READY_TO_MARK"))).toEqual([]);
-    expect((await counts(await signIn(world.director, DIRECTOR))).body.data).toEqual({ all: 3, ready_to_mark: 0, reports_to_review: 0 });
+    expect((await counts(await signIn(world.director, DIRECTOR))).body.data).toEqual({ all: 3, ready_to_mark: 0, reports_to_review: 0, attention: false });
     expect((await counts(await signIn(world.teacherOne, WRITER))).status).toBe(403);
-    expect((await counts(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).body.data).toEqual({ all: 1, ready_to_mark: 0, reports_to_review: 0 });
+    expect((await counts(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).body.data).toEqual({ all: 1, ready_to_mark: 0, reports_to_review: 0, attention: false });
   });
 
   it("refuses a queue it does not know, and the old awaiting_review", async () => {

@@ -88,7 +88,15 @@ export class IepService {
       select: { id: true, iep_plans: { select: { id: true, period_start: true, period_end: true, readiness: true, closed_at: true } } },
     });
     const ready = queue === IepQueue.READY_TO_MARK ? new Set(await IepService.readyToMarkPlanIds(principal)) : null;
-    const current = new Map(candidates.map((student) => [student.id, currentPlanOf(student.iep_plans, today)]));
+    // In the list of plans to mark, a student shows the oldest plan that waits, whatever its week; elsewhere the plan of today.
+    const waitingOf = (plans: typeof candidates[number]["iep_plans"]) => (ready ? plans.filter((plan) => ready.has(plan.id)) : []);
+    const current = new Map(
+      candidates.map((student) => {
+        const waiting = waitingOf(student.iep_plans).sort((a, b) => a.period_start.getTime() - b.period_start.getTime());
+        return [student.id, waiting[0] ?? currentPlanOf(student.iep_plans, today)] as const;
+      }),
+    );
+    const waitingCount = new Map(candidates.map((student) => [student.id, waitingOf(student.iep_plans).length]));
     const chosen = candidates.filter((student) => {
       const plan = current.get(student.id) ?? null;
       if (query.plan_status && planStatusOf(plan) !== query.plan_status) return false;
@@ -120,6 +128,7 @@ export class IepService {
           plan_status: planStatusOf(plan),
           plan_version: plan?.version ?? 0,
           ready_to_mark: plan !== null && student.supports.length > 0 && IepService.markable(plan, openNotes.get(plan.id) ?? 0),
+          ready_plan_count: waitingCount.get(id) ?? 0,
           open_note_count: plan ? (openNotes.get(plan.id) ?? 0) : 0,
           active_goal_count: active.length,
           outstanding_actions: outstandingOf(plan, student.supports.length > 0),
@@ -159,19 +168,14 @@ export class IepService {
   // How many students each list of the coordinator or the director holds.
   static async queueCounts(principal: AuthPrincipal): Promise<IepQueueCountsResponse> {
     const reach = await IepAccessService.reach(principal);
-    const today = todayIn(SCHOOL_TIME_ZONE);
-    const [all, reports, readyIds, students] = await Promise.all([
+    const [all, reports, readyIds] = await Promise.all([
       prismaClient.student.count({ where: reach }),
       prismaClient.student.count({ where: { AND: [reach, { iep_reports: { some: { status: { in: reviewStatusesOf(principal) } } } }] } }),
       IepService.readyToMarkPlanIds(principal),
-      prismaClient.student.findMany({ where: reach, select: { iep_plans: { select: { id: true, period_start: true, period_end: true } } } }),
     ]);
-    const ready = new Set(readyIds);
-    const readyStudents = students.filter((student) => {
-      const plan = currentPlanOf(student.iep_plans, today);
-      return plan !== null && ready.has(plan.id);
-    }).length;
-    return { all, ready_to_mark: readyStudents, reports_to_review: reports };
+    // Students, not plans: one with plans waiting in several weeks counts once.
+    const readyStudents = readyIds.length === 0 ? 0 : await prismaClient.student.count({ where: { iep_plans: { some: { id: { in: readyIds } } } } });
+    return { all, ready_to_mark: readyStudents, reports_to_review: reports, attention: readyStudents + reports > 0 };
   }
 
   // For each student, the weeks still empty among the days of every period whose deadline for the notes has passed and
