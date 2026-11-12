@@ -1,6 +1,6 @@
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepEvidenceStatus, IepReportStatus, type Prisma } from "../generated/prisma/client";
+import { IepEvidenceStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
@@ -11,6 +11,7 @@ import {
   type IepReportItem,
   type IepReportResponse,
   type IepReportSnapshot,
+  summaryHash,
   type ReportRow,
 } from "../model/iep-report-model";
 import { Permission } from "../permissions";
@@ -41,17 +42,35 @@ export async function loadCoverage(db: Db, studentId: string, period: { start: D
   return entries.map((entry) => ({ ...entry, goal_version: versionById.get(entry.goal_version_id)!, goal: goalById.get(entry.goal_id)! }));
 }
 
+// The latest version of each approved plan report that ended in the days of a semester summary.
+export async function approvedPlanVersionIds(db: Db, studentId: string, from: Date, to: Date): Promise<string[]> {
+  const reports = await db.iepReport.findMany({
+    where: { student_id: studentId, report_type: IepReportType.PLAN, status: IepReportStatus.APPROVED, plan: { period_end: { gte: from, lte: to } } },
+    select: { versions: { orderBy: { version_number: "desc" }, take: 1, select: { id: true } } },
+  });
+  return reports.flatMap((report) => report.versions.map((version) => version.id));
+}
+
 // Whether the evidence of each report's period still is what the report was built from. One query for them all.
-export async function staleIds(db: Db, reports: readonly (Period & { id: string; versions: { coverage_hash: string }[] })[]): Promise<Set<string>> {
-  if (reports.length === 0) return new Set();
+// A semester summary is stale when the plan reports it sums up are not the approved ones of its days any more.
+export async function staleIds(db: Db, all: readonly (Period & { id: string; plan_id: string | null; versions: { coverage_hash: string }[] })[]): Promise<Set<string>> {
+  const summaries = all.filter((report) => report.plan_id === null);
+  const stale = new Set<string>();
+  for (const report of summaries) {
+    const ids = await approvedPlanVersionIds(db, report.student_id, report.period_start, report.period_end);
+    if (summaryHash(ids) !== report.versions[0]!.coverage_hash) stale.add(report.id);
+  }
+  const reports = all.filter((report) => report.plan_id !== null);
+  if (reports.length === 0) return stale;
   const from = new Date(Math.min(...reports.map((report) => report.period_start.getTime())));
   const to = new Date(Math.max(...reports.map((report) => report.period_end.getTime())));
   const entries = await db.iepEvidenceEntry.findMany({
     where: submittedIn([...new Set(reports.map((report) => report.student_id))], from, to),
     select: { id: true, updated_at: true, evidence: { select: { student_id: true, week_starting: true } } },
   });
-  return new Set(
-    reports
+  return new Set([
+    ...stale,
+    ...reports
       .filter((report) => {
         const inPeriod = entries.filter(
           (entry) => entry.evidence.student_id === report.student_id && entry.evidence.week_starting >= report.period_start && entry.evidence.week_starting <= report.period_end,
@@ -59,7 +78,7 @@ export async function staleIds(db: Db, reports: readonly (Period & { id: string;
         return coverageHash(inPeriod) !== report.versions[0]!.coverage_hash;
       })
       .map((report) => report.id),
-  );
+  ]);
 }
 
 export const toItem = (report: ReportRow, stale: Set<string>): IepReportItem => ({

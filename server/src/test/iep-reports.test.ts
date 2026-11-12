@@ -181,3 +181,65 @@ describe("deleting a report", () => {
     expect((await call("DELETE", `/api/iep/reports/${sent.id}`, cookie)).body.errors).toBe(IepErrorMessage.REPORT_NOT_DELETABLE);
   });
 });
+
+describe("semester summaries", () => {
+  const MID = { report_type: "MID_SEMESTER", semester_start: "2026-07-13", expected_version: 0 };
+  const summarize = (cookie: string, student: string, over: Record<string, unknown> = {}) => call<IepReportResponse>("POST", `/api/iep/students/${world.id(student)}/summary-reports`, cookie, { ...MID, ...over });
+
+  // A one week plan whose report the coordinator approved, so it ends the review.
+  async function approvedPlan() {
+    const { planId } = await plan("ana", teacher, 1, 1);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;
+    await decide(await signIn(coordinator, MANAGER), "coordinator", sent);
+    return planId;
+  }
+
+  it("sums up the approved plan reports of the days of the semester", async () => {
+    const planId = await approvedPlan();
+
+    const res = await summarize(await signIn(teacher, WRITER), "ana");
+
+    expect(res.status).toBe(200);
+    const report = res.body.data!;
+    expect(report).toMatchObject({ plan_id: null, report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-13", period_end: "2026-09-30", status: IepReportStatus.GENERATED, is_stale: false });
+    expect(report.current.snapshot.plans).toEqual([{ period_start: WEEK_A, period_end: addDays(WEEK_A, 6), weeks: 1 }]);
+    expect(report.current.snapshot).toMatchObject({ plans_total: 1, weeks_expected: 1, weeks_written: 1 });
+    expect(report.current.snapshot.goals[0]).toMatchObject({ evidence_count: 1 });
+    expect(planId).toBeDefined();
+  });
+
+  it("is made once, until a plan report it sums up changes", async () => {
+    const planId = await approvedPlan();
+    const cookie = await signIn(teacher, WRITER);
+    const first = (await summarize(cookie, "ana")).body.data!;
+
+    expect((await summarize(cookie, "ana", { expected_version: first.version })).body.errors).toBe(IepErrorMessage.REPORT_UNCHANGED);
+    await prismaClient.iepReport.updateMany({ where: { plan_id: planId }, data: { status: IepReportStatus.REVISION_REQUESTED } });
+    expect((await call<IepReportResponse>("GET", `/api/iep/reports/${first.id}`, cookie)).body.data!.is_stale).toBe(true);
+    expect((await submit(cookie, first)).body.errors).toBe(IepErrorMessage.REPORT_STALE);
+  });
+
+  it("needs an approved plan report, a semester, and days that are over", async () => {
+    const cookie = await signIn(teacher, WRITER);
+    expect((await summarize(cookie, "ana")).body.errors).toBe(IepErrorMessage.SUMMARY_NO_PLAN_REPORT);
+    await approvedPlan();
+    expect((await summarize(cookie, "ana", { semester_start: "2026-07-14" })).status).toBe(404);
+    expect((await summarize(cookie, "ana", { report_type: "SEMESTER" })).body.errors).toBe(IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
+    expect((await summarize(cookie, "ana", { report_type: "PLAN" })).status).toBe(400);
+  });
+
+  it("is for the SE teacher of the student, and goes to the coordinator, then the director", async () => {
+    await approvedPlan();
+    expect((await summarize(await signIn(coordinator, MANAGER), "ana")).status).toBe(403);
+    expect((await summarize(await signIn(other, WRITER), "ana")).status).toBe(403);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await summarize(cookie, "ana")).body.data!)).body.data!;
+
+    const coordinated = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+    const finished = await decide(await signIn(director, DIRECTOR), "director", coordinated);
+
+    expect(coordinated.status).toBe(IepReportStatus.DIRECTOR_REVIEW);
+    expect(finished.body.data!.status).toBe(IepReportStatus.APPROVED);
+  });
+});

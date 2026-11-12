@@ -187,6 +187,7 @@ export enum IepReportQuery {
   REPORT_TYPE = "report_type",
   STATUS = "status",
   STAGE = "stage",
+export const iepSummaryReportsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/summary-reports`;
   QUEUE = "queue",
   PAGE = "page",
   SIZE = "size",

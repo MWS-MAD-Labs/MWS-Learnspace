@@ -1440,6 +1440,10 @@ export enum IepCoverageReasonText {
   EXCUSED = "Away all week",
   NO_GOAL = "No goal in effect",
   PLAN_CAPTION = "Report of this plan",
+  SUMMARY_LABEL = "Semester Summary",
+  SUMMARY_GENERATE = "Generate Summary",
+  SUMMARY_AGAIN = "Generate Summary Again",
+  PLAN_CAPTION = "Report of this plan",
   NOT_READY = "Before plan ready",
   UPCOMING = "Not started",
 }

@@ -42,6 +42,9 @@ export type IepReportSnapshot = {
   weeks_written?: number;
   // Set when the report was made before every week was written: why the coordinator went on.
   incomplete?: { reason: string };
+  // A semester summary: the plans it sums up, and how many plans ended in its days, reported or not.
+  plans?: { period_start: string; period_end: string; weeks: number }[];
+  plans_total?: number;
   goals: IepReportSnapshotGoal[];
   entries: IepReportSnapshotEntry[];
 };
@@ -197,6 +200,49 @@ export const coverageHash = (entries: readonly { id: string; updated_at: Date }[
         .join("\n"),
     )
     .digest("hex");
+
+// The hash of what a semester summary was made from: the latest version of each approved plan report in its days.
+export const summaryHash = (versionIds: readonly string[]) => createHash("sha256").update([...versionIds].sort().join("\n")).digest("hex");
+
+type SummarySource = { snapshot: IepReportSnapshot; plan: { period_start: string; period_end: string; weeks: number } };
+
+// A semester is the plan reports summed up: a goal that carries on in later plans (the same words) is one goal with every week.
+export function buildSummarySnapshot(
+  student: { id: string; full_name: string },
+  type: IepReportType,
+  period: { start: string; end: string },
+  sources: readonly SummarySource[],
+  plansTotal: number,
+  now: Date,
+): IepReportSnapshot {
+  const ordered = [...sources].sort((a, b) => a.plan.period_start.localeCompare(b.plan.period_start));
+  const merged = new Map<string, IepReportSnapshotGoal>();
+  const idOf = new Map<string, string>();
+  for (const source of ordered) {
+    for (const goal of source.snapshot.goals) {
+      const before = merged.get(goal.goal_text);
+      idOf.set(goal.goal_id, before?.goal_id ?? goal.goal_id);
+      merged.set(goal.goal_text, before ? { ...goal, goal_id: before.goal_id, evidence_count: before.evidence_count + goal.evidence_count } : goal);
+    }
+  }
+  const entries = ordered.flatMap((source) => source.snapshot.entries.map((entry) => ({ ...entry, goal_id: idOf.get(entry.goal_id) ?? entry.goal_id }))).sort((a, b) => a.week_starting.localeCompare(b.week_starting));
+  return {
+    student,
+    report_type: type,
+    period_start: period.start,
+    period_end: period.end,
+    generated_at: now.toISOString(),
+    weeks_expected: ordered.reduce((sum, source) => sum + (source.snapshot.weeks_expected ?? source.plan.weeks), 0),
+    weeks_written: ordered.reduce((sum, source) => sum + (source.snapshot.weeks_written ?? source.plan.weeks), 0),
+    plans: ordered.map((source) => source.plan),
+    plans_total: plansTotal,
+    goals: [...merged.values()].map((goal) => {
+      const own = entries.filter((entry) => entry.goal_id === goal.goal_id);
+      return { ...goal, latest_score: own.at(-1)?.score ?? goal.latest_score };
+    }),
+    entries,
+  };
+}
 
 export function buildSnapshot(
   student: { id: string; full_name: string },

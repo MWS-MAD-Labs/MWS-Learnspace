@@ -15,6 +15,7 @@ import {
   reportBlocksGenerate,
   periodLabel,
   reportCell,
+  summaryOptions,
   reviewStages,
   stageOfStatus,
   goalCount,
@@ -27,6 +28,7 @@ import {
   trailLine,
   weekNotes,
 } from "#lib/utils/iep-report.ts";
+import { validAcademicYear } from "./academic-fixtures.ts";
 import { reportItem, reportSnapshot } from "./iep-report-fixtures.ts";
 
 
@@ -149,5 +151,19 @@ describe("who does what", () => {
     expect(canWriteReports([Permission.IEP_READ])).toBe(false);
     expect(canWriteReports([Permission.IEP_WRITE])).toBe(true);
     expect(canWriteReports([Permission.IEP_MANAGE])).toBe(false);
+  });
+});
+
+describe("semester summaries", () => {
+  it("offers only the mid semester and semester whose days are over", () => {
+    const year = validAcademicYear();
+    expect(summaryOptions(year, "2026-08-01", [])).toEqual([]);
+    expect(summaryOptions(year, "2026-11-05", []).map((option) => [option.type, option.start])).toEqual([[IepReportType.MID_SEMESTER, "2026-07-01"]]);
+    expect(summaryOptions(null, "2026-11-05", [])).toEqual([]);
+  });
+
+  it("keeps the report already made, to build it again", () => {
+    const made = reportItem({ report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", plan_id: null });
+    expect(summaryOptions(validAcademicYear(), "2026-11-05", [made])[0]!.report).toEqual(made);
   });
 });

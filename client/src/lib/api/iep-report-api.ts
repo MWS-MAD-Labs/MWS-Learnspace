@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepAllowancePath, iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepPlanReportPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
-import { IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
+import { iepAllowancePath, iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepSummaryReportsPath, iepPlanReportPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { IepReviewStage, type IepReportType, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
@@ -25,6 +25,11 @@ export const fetchStudentReports = (studentId: string, params: Partial<Record<Ie
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
 
 // The one report of a plan, made once its weeks are over.
+// A mid semester or semester summary of the approved plan reports of a semester.
+export async function generateSummary(studentId: string, body: { report_type: IepReportType; semester_start: string; expected_version: number }): Promise<ChangeResult<IepReport>> {
+  return change(await postJsonWithRefresh(iepSummaryReportsPath(studentId), body), [HttpStatus.OK], parseReport);
+}
+
 export async function generateReport(planId: string, body: { expected_version: number }): Promise<ChangeResult<IepReport>> {
   return change(await postJsonWithRefresh(iepPlanReportPath(planId), body), [HttpStatus.OK], parseReport);
 }

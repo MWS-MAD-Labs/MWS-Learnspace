@@ -36,6 +36,15 @@ export class IepReportValidation {
 
   static readonly GENERATE = z.object({ expected_version: z.number().int().min(0) }).strict();
 
+  // A mid semester or a semester summary: the type and the first day of the semester.
+  static readonly SUMMARY = z
+    .object({
+      report_type: z.enum([IepReportType.MID_SEMESTER, IepReportType.SEMESTER], { error: IepErrorMessage.SUMMARY_TYPE }),
+      semester_start: z.string({ error: IepErrorMessage.INVALID_DATE }).regex(/^\d{4}-\d{2}-\d{2}$/, IepErrorMessage.INVALID_DATE),
+      expected_version: z.number().int().min(0),
+    })
+    .strict();
+
   static readonly ALLOW = z
     .object({ reason: z.string({ error: IepErrorMessage.ALLOWANCE_REASON_REQUIRED }).trim().min(1, IepErrorMessage.ALLOWANCE_REASON_REQUIRED).max(LIMITS.IEP_REASON_MAX) })
     .strict();
@@ -58,6 +67,7 @@ export class IepReportValidation {
 
 export type IepReportListQuery = z.infer<typeof IepReportValidation.LIST_QUERY>;
 export type IepReportGenerateRequest = z.infer<typeof IepReportValidation.GENERATE>;
+export type IepSummaryRequest = z.infer<typeof IepReportValidation.SUMMARY>;
 export type IepReportPublishRequest = z.infer<typeof IepReportValidation.PUBLISH>;
 export type IepReportSubmitRequest = z.infer<typeof IepReportValidation.SUBMIT>;
 export type IepReportDecisionRequest = z.infer<typeof IepReportValidation.DECISION>;

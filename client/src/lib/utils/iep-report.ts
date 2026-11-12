@@ -14,6 +14,7 @@ import { iepStudentReportsRoute } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
+import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
 import { formatSchoolDateTime, shortDateLabel, todayIn } from "./school-date.ts";
 
@@ -177,4 +178,27 @@ export function latestByColumn(reports: readonly IepReportItem[]): OverviewColum
     { type: IepReportType.PLAN, title: REPORT_TYPE_LABEL[IepReportType.PLAN], report: newest([IepReportType.PLAN]) },
     { type: IepReportType.SEMESTER, title: REPORT_TYPE_LABEL[IepReportType.SEMESTER], report: newest([IepReportType.MID_SEMESTER, IepReportType.SEMESTER]) },
   ];
+}
+
+// ---- Semester summaries
+
+export type SummaryOption = { value: string; type: IepReportType; start: string; label: string; report: IepReportItem | null };
+
+// The mid semester and semester reports that can be made: the days of each are over. The report made already is kept, to build it again.
+export function summaryOptions(year: AcademicYear | null, today: string, reports: readonly IepReportItem[]): SummaryOption[] {
+  return (year?.semesters ?? []).flatMap((semester) => {
+    const parts: { type: IepReportType; end: string | null }[] = [
+      { type: IepReportType.MID_SEMESTER, end: semester.half_end_date },
+      { type: IepReportType.SEMESTER, end: semester.end_date },
+    ];
+    return parts
+      .filter((part): part is { type: IepReportType; end: string } => part.end !== null && part.end < today)
+      .map((part) => ({
+        value: `${part.type}:${semester.start_date}`,
+        type: part.type,
+        start: semester.start_date,
+        label: `${REPORT_TYPE_LABEL[part.type]} ${semester.position}: ${shortDateLabel(semester.start_date)} to ${shortDateLabel(part.end)}`,
+        report: reports.find((item) => item.report_type === part.type && item.period_start === semester.start_date) ?? null,
+      }));
+  });
 }

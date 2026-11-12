@@ -5,13 +5,15 @@
   import IepAllowIncompleteDialog from "#lib/components/iep/IepAllowIncompleteDialog.svelte";
   import IepPlanReportTable from "#lib/components/iep/IepPlanReportTable.svelte";
   import IepReportTable from "#lib/components/iep/IepReportTable.svelte";
-  import { ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { Button, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepReportQuery } from "#lib/constants/api.ts";
   import { IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
   import { ALL_REPORT_STATUSES, ALL_REPORT_TYPES, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { iepReportRoute, Route } from "#lib/constants/routes.ts";
+  import { IepSummaryState } from "#lib/stores/iep-summary.svelte.ts";
+  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepPlanReportState } from "#lib/stores/iep-plan-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepReportsState } from "#lib/stores/iep-reports.svelte.ts";
@@ -51,9 +53,19 @@
     }
   }
 
+  const summary = new IepSummaryState(studentId, schoolToday);
+
+  async function generateSummary() {
+    const report = await summary.generate();
+    if (report) void goto(iepReportRoute(studentId, report.id));
+  }
+
   onMount(() => {
     student.markStale();
-    if (allowed) state.load();
+    if (allowed) {
+      state.load();
+      if (mayWrite) void summary.load();
+    }
   });
 </script>
 
@@ -62,6 +74,12 @@
     {#if planState}
       <IepPlanReportTable state={planState} {mayWrite} {mayManage} caption={IepPeriodText.PLAN_CAPTION} ongenerate={generate} onopen={(row) => row.report && goto(iepReportRoute(studentId, row.report.id))} />
       <IepAllowIncompleteDialog state={planState} />
+    {/if}
+    {#if mayWrite && summary.options.length > 0}
+      <div class="bar">
+        <Select id="iep-summary" label={IepPeriodText.SUMMARY_LABEL} options={summary.options.map((item) => ({ value: item.value, label: item.label }))} value={summary.chosen} onchange={(value) => summary.choose(value)} />
+        <Button label={summary.option?.report ? IepPeriodText.SUMMARY_AGAIN : IepPeriodText.SUMMARY_GENERATE} loading={summary.saving} onclick={() => generateSummary()} />
+      </div>
     {/if}
     <div class="bar">
       <Select id="iep-reports-type" label={IepReportText.TYPE_LABEL} options={typeOptions} value={state.type} onchange={(value) => state.setType(value)} />

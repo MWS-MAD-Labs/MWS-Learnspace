@@ -3,6 +3,7 @@ import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportPublicationService } from "../service/iep-report-publication-service";
 import { IepReportService } from "../service/iep-report-service";
+import { IepSummaryService } from "../service/iep-summary-service";
 import { IepService } from "../service/iep-service";
 import type { AuthVariables } from "../type/hono-context";
 import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
@@ -172,6 +173,12 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepReportValidation.GENERATE, await body(c));
     return c.json({ data: await IepReportService.generate(params.id, request, c.get("principal")) });
+  }
+
+  static async generateSummary(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepReportValidation.SUMMARY, await body(c));
+    return c.json({ data: await IepSummaryService.generate(params.id, request, c.get("principal")) });
   }
 
   static async report(c: Ctx) {
