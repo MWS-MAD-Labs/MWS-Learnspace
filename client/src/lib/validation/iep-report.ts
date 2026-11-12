@@ -51,6 +51,7 @@ export const reportSnapshotSchema = z.object({
 export const reportSchema = z.object({
   id: z.uuid(),
   student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  plan_id: z.uuid().nullable(),
   report_type: z.enum(IepReportType),
   period_start: date,
   period_end: date,
@@ -87,6 +88,7 @@ export const reportSchema = z.object({
 export const reportItemSchema = z.object({
   id: z.uuid(),
   student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  plan_id: z.uuid().nullable(),
   report_type: z.enum(IepReportType),
   period_start: date,
   period_end: date,
@@ -119,7 +121,7 @@ export const publicationListSchema = z.object({
 });
 
 export const coverageSchema = z.object({
-  report_type: z.enum(IepReportType),
+  plan_id: z.uuid(),
   period_start: date,
   period_end: date,
   period_ended: z.boolean(),

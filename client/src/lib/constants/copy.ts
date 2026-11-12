@@ -900,6 +900,7 @@ export enum IepPlanStatusLabel {
   DRAFT = "Draft",
   READY = "Ready",
 }
+  CLOSED = "Closed",
 
 export enum IepGoalStatusLabel {
   ACTIVE = "Active",
@@ -964,6 +965,24 @@ export enum IepPlanText {
   DELETE_MESSAGE = "The plan and all of its goals are removed and the student starts again without a plan. This cannot be undone.",
   DELETED = "Plan deleted.",
 }
+  CREATED = "Plan created.",
+  CREATE = "Create Plan",
+  COPY = "Copy Goals from Previous Plan",
+  PERIOD_START = "First Monday",
+  WEEKS = "Weeks",
+  CREATE_MESSAGE = "Pick the Monday the plan starts and how many weeks it covers, from 1 to 6.",
+  PLAN = "Plan",
+  WEEKS_COUNT = "weeks",
+  WEEK = "week",
+  SWITCH = "Plan Period",
+  ALL_PLANS = "Plans",
+  START_REQUIRED = "Pick the Monday the plan starts.",
+  START_NOT_MONDAY = "A plan starts on a Monday.",
+  WEEKS_INVALID = "A plan lasts from 1 to 6 weeks.",
+  COPY_LABEL = "Start with the active goals of the plan before this one",
+  EMPTY_TITLE = "No plan for this period yet",
+  EMPTY_MESSAGE = "Create a plan for the weeks you will work on.",
+  SAVE = "Create Plan",
 
 export enum PointsText {
   POINT = "Point",
@@ -1031,14 +1050,11 @@ export enum IepTabLabel {
   OVERVIEW = "Overview",
   PLAN = "Plan",
   EVIDENCE = "Weekly Evidence",
-  MONTHLY = "Monthly",
-  SEMESTER = "Semester",
-  REPORTS = "Reports",
+  REPORTS = "Report",
 }
 
 export enum IepReportTypeLabel {
-  WEEKLY = "Weekly",
-  MONTHLY = "Monthly",
+  PLAN = "Plan",
   MID_SEMESTER = "Mid Semester",
   SEMESTER = "Semester",
 }
@@ -1340,8 +1356,7 @@ export enum IepStepText {
 
 export enum IepReportListText {
   TYPES = "Report types",
-  EMPTY_WEEKLY = "No weekly reports yet.",
-  EMPTY_MONTHLY = "No monthly reports yet.",
+  EMPTY_PLAN = "No plan reports yet.",
   EMPTY_MID_SEMESTER = "No mid semester reports yet.",
   EMPTY_SEMESTER = "No semester reports yet.",
   GENERATING = "Report for",

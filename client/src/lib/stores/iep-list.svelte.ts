@@ -66,11 +66,11 @@ export class IepListState {
 
   // Marks a plan ready from the list, after asking, with the version the list was read at.
   async markReady(item: IepStudent) {
-    if (this.marking !== null) return;
+    if (this.marking !== null || !item.plan) return;
     const sure = await confirm.ask({ title: IepListText.MARK_READY_TITLE, message: `${item.student.full_name}. ${IepListText.MARK_READY_MESSAGE}`, confirmLabel: IepText.MARK_READY });
     if (!sure) return;
     this.marking = item.student.id;
-    const result = await setIepReadiness(item.student.id, { expected_version: item.plan_version, readiness: IepReadiness.READY });
+    const result = await setIepReadiness(item.plan.id, { expected_version: item.plan_version, readiness: IepReadiness.READY });
     this.marking = null;
     if (result.status === LoadStatus.OK) toast.success(IepText.READY_MARKED);
     else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);

@@ -65,6 +65,7 @@ export async function staleIds(db: Db, reports: readonly (Period & { id: string;
 export const toItem = (report: ReportRow, stale: Set<string>): IepReportItem => ({
   id: report.id,
   student: { id: report.student.id, full_name: report.student.full_name },
+  plan_id: report.plan_id,
   report_type: report.report_type,
   period_start: formatIsoDate(report.period_start),
   period_end: formatIsoDate(report.period_end),
@@ -125,6 +126,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
   return {
     id: report.id,
     student: report.student,
+    plan_id: report.plan_id,
     report_type: report.report_type,
     period_start: formatIsoDate(report.period_start),
     period_end: formatIsoDate(report.period_end),

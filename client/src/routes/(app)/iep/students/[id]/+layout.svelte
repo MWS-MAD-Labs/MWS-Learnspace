@@ -3,9 +3,9 @@
   import { onMount, type Snippet } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Select, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
+  import { IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { iepStudentRoute, Route } from "#lib/constants/routes.ts";
@@ -13,7 +13,7 @@
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan, planHasWeeks, planOptions, planPeriodLabel } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -39,7 +39,7 @@
 
   const design = $derived(student.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
-  const ready = $derived(status === IepPlanStatus.READY);
+  const ready = $derived(planHasWeeks(status));
   const tabs = $derived(iepStudentTabs(studentId, ready));
   // Evidence and reports are for a ready plan; for any other the address goes back to the overview.
   const waiting = $derived(needsReadyPlan(page.url.pathname, studentId) && !ready);
@@ -61,7 +61,13 @@
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}
         {IepText.PLAN_LABEL}
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
+        {#if design.plan}<span>{planPeriodLabel(design.plan)}</span>{/if}
       </p>
+      {#if student.plans.length > 1}
+        <div class="plans">
+          <Select id="iep-plan-period" label={IepPlanText.SWITCH} options={planOptions(student.plans)} value={student.planId ?? ""} onchange={(id) => student.selectPlan(id)} />
+        </div>
+      {/if}
       <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={activeTabHref(page.url.pathname, tabs) ?? ""} />
       {#if !waiting}
         {@render children()}
@@ -82,6 +88,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+  }
+
+  .plans {
+    max-width: 28rem;
   }
 
   .state {

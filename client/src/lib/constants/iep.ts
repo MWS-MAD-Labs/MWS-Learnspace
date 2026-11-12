@@ -3,6 +3,7 @@ export enum IepPlanStatus {
   NOT_STARTED = "NOT_STARTED",
   DRAFT = "DRAFT",
   READY = "READY",
+  CLOSED = "CLOSED",
 }
 
 export enum IepOutstanding {
@@ -42,8 +43,7 @@ export enum IepEvidenceState {
 
 // Same values as the server (Prisma enums and server/src/constants/iep.ts).
 export enum IepReportType {
-  WEEKLY = "WEEKLY",
-  MONTHLY = "MONTHLY",
+  PLAN = "PLAN",
   MID_SEMESTER = "MID_SEMESTER",
   SEMESTER = "SEMESTER",
 }

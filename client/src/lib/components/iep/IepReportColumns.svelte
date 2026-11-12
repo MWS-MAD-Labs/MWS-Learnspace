@@ -17,7 +17,7 @@
     <article class="column" aria-labelledby="iep-col-{column.type}">
       <h3 id="iep-col-{column.type}">{column.title}</h3>
       {#if column.report}
-        <a class="period" href={iepReportRoute(studentId, column.report.id)}><span title={reportPeriodLabel(column.report.report_type, column.report.period_start, column.report.period_end)}>{reportPeriodShort(column.report.report_type, column.report.period_start, column.report.period_end)}</span></a>
+        <a class="period" href={iepReportRoute(studentId, column.report.id)}><span title={reportPeriodLabel(column.report.period_start, column.report.period_end)}>{reportPeriodShort(column.report.period_start, column.report.period_end)}</span></a>
         <p class="tags">
           <Badge label={REPORT_STATUS_LABEL[column.report.status]} tone={REPORT_STATUS_TONE[column.report.status]} />
           {#if column.report.published_at}<span class="muted">{IepOverviewText.SHARED}</span>{/if}

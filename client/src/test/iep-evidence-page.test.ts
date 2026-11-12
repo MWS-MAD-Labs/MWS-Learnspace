@@ -1,19 +1,18 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceDiscardPath, iepEvidencePath, iepEvidenceReopenPath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, iepStudentReportsPath, iepStudentReportsWritePath } from "#lib/constants/api.ts";
+import { iepEvidenceDiscardPath, iepEvidencePath, iepEvidenceReopenPath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepEvidenceFormText, IepGoalListText, IepEvidenceText, IepFormText, IepPeriodText } from "#lib/constants/copy.ts";
-import { IepEvidenceState, IepReportStatus } from "#lib/constants/iep.ts";
+import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepReportRoute, Route } from "#lib/constants/routes.ts";
+import { Route } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { ENTRY_ID, LAST_WEEK, SECOND_GOAL_ID, THIS_WEEK, evidenceEntry, evidenceGoal, evidenceWeek, evidenceWeeks } from "./iep-evidence-fixtures.ts";
-import { GOAL_ID, IEP_STUDENT_ID } from "./iep-fixtures.ts";
-import { REPORT_ID, report, reportItem, reportList } from "./iep-report-fixtures.ts";
+import { GOAL_ID, PLAN_ID } from "./iep-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -28,11 +27,11 @@ const READER = [Permission.USE, Permission.IEP_READ];
 const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
 
-const WEEK = iepEvidenceWeekPath(IEP_STUDENT_ID, THIS_WEEK);
-const WEEKS = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
-const WRITE = iepEvidencePath(IEP_STUDENT_ID);
-const SUBMIT = iepEvidenceSubmitPath(IEP_STUDENT_ID);
-const REOPEN = iepEvidenceReopenPath(IEP_STUDENT_ID);
+const WEEK = iepEvidenceWeekPath(PLAN_ID, THIS_WEEK);
+const WEEKS = iepEvidenceWeeksPath(PLAN_ID);
+const WRITE = iepEvidencePath(PLAN_ID);
+const SUBMIT = iepEvidenceSubmitPath(PLAN_ID);
+const REOPEN = iepEvidenceReopenPath(PLAN_ID);
 
 const as = (permissions: string[]) => {
   session.user = validMe({ permissions });
@@ -41,8 +40,12 @@ const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.ca
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
 const type = (label: string | RegExp, value: string) => fireEvent.input(screen.getByLabelText(label), { target: { value } });
 
+const planWeek = (week_starting: string) => ({ week_starting, state: IepEvidenceState.NOT_STARTED, version: 0, entry_count: 0, submitted_at: null });
+// The plan runs over last week and this one.
+const PLAN_WEEKS = [planWeek(LAST_WEEK), planWeek(THIS_WEEK)];
+
 async function open(week = evidenceWeek(), permissions: string[] = WRITER, extra: Record<string, ReturnType<typeof ok>[]> = {}) {
-  const fetch = mockApi({ [WEEK]: [ok(week)], [WEEKS]: [ok(evidenceWeeks())], ...extra });
+  const fetch = mockApi({ [WEEK]: [ok(week)], [WEEKS]: [ok(evidenceWeeks(PLAN_WEEKS))], ...extra });
   as(permissions);
   render(Harness, { component: EvidencePageRoute });
   await screen.findByRole("button", { name: /^Week/ });
@@ -292,7 +295,7 @@ describe("/iep/students/[id]/evidence", () => {
     it("asks first, sends the version of the draft, and shows the week empty again", async () => {
       const draft = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 2, entries: [evidenceEntry()] });
       const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-      const fetch = await open(draft, WRITER, { [iepEvidenceDiscardPath(IEP_STUDENT_ID, THIS_WEEK, 2)]: [ok(evidenceWeek())] });
+      const fetch = await open(draft, WRITER, { [iepEvidenceDiscardPath(PLAN_ID, THIS_WEEK, 2)]: [ok(evidenceWeek())] });
 
       await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DISCARD }));
       await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
@@ -389,13 +392,6 @@ describe("/iep/students/[id]/evidence", () => {
       expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
     });
 
-    it("says why a goal cannot be written: not in effect this week", async () => {
-      await open(evidenceWeek({ goals: [evidenceGoal({ in_effect: false })] }));
-
-      expect(screen.getByText(IepEvidenceText.NOT_IN_EFFECT)).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
-    });
-
     it("lets a teacher write their goal and read the others", async () => {
       await open(
         evidenceWeek({
@@ -465,26 +461,15 @@ describe("/iep/students/[id]/evidence", () => {
   });
 
   describe("choosing another week", () => {
-    const LAST = iepEvidenceWeekPath(IEP_STUDENT_ID, LAST_WEEK);
+    const LAST = iepEvidenceWeekPath(PLAN_ID, LAST_WEEK);
 
     it("says in the picker which weeks have no school", async () => {
-      await open(evidenceWeek(), WRITER, { [WEEKS]: [ok(evidenceWeeks([], [LAST_WEEK]))] });
+      await open(evidenceWeek(), WRITER, { [WEEKS]: [ok(evidenceWeeks(PLAN_WEEKS, [LAST_WEEK]))] });
 
       await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
 
       expect(screen.getByRole("option", { name: "Week 4, Oct (No school)" })).toBeInTheDocument();
       expect(screen.getAllByRole("option").filter((option) => option.textContent?.includes("No school"))).toHaveLength(1);
-    });
-
-    it("names the report block after the week that is open", async () => {
-      const LAST = iepEvidenceWeekPath(IEP_STUDENT_ID, LAST_WEEK);
-      await open(evidenceWeek(), WRITER, { [LAST]: [ok(evidenceWeek({ week_starting: LAST_WEEK, state: IepEvidenceState.SUBMITTED, version: 2, can_write: false, entries: [evidenceEntry()] }))], [iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "WEEKLY", size: "100" })]: [ok(reportList([]))] });
-      expect(await screen.findByRole("region", { name: "Report for Week 1, Nov" })).toBeInTheDocument();
-
-      await userEvent.click(screen.getByRole("button", { name: /^Week/ }));
-      await userEvent.click(screen.getByRole("option", { name: /^Week 4, Oct/ }));
-
-      expect(await screen.findByRole("region", { name: "Report for Week 4, Oct" })).toBeInTheDocument();
     });
 
     it("loads that week", async () => {
@@ -507,7 +492,7 @@ describe("/iep/students/[id]/evidence", () => {
       await userEvent.click(screen.getByRole("option", { name: new RegExp(`^Week 4, Oct`) }));
 
       expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepEvidenceText.DISCARD_TITLE }));
-      expect(fetch.mock.calls.some(([input]) => String(input).endsWith(iepEvidenceWeekPath(IEP_STUDENT_ID, LAST_WEEK)))).toBe(false);
+      expect(fetch.mock.calls.some(([input]) => String(input).endsWith(iepEvidenceWeekPath(PLAN_ID, LAST_WEEK)))).toBe(false);
       expect(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toHaveValue("Half written");
     });
 
@@ -557,88 +542,13 @@ describe("/iep/students/[id]/evidence", () => {
 
 void ENTRY_ID;
 
-describe("the weekly report and the weeks without school", () => {
-  const WEEKLY = iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "WEEKLY", size: "100" });
-  const WRITE_REPORT = iepStudentReportsWritePath(IEP_STUDENT_ID);
-  const sentWeek = (over: Parameters<typeof evidenceWeek>[0] = {}) =>
-    evidenceWeek({ state: IepEvidenceState.SUBMITTED, version: 2, can_write: false, submitted_at: "2026-11-05T03:00:00.000Z", entries: [evidenceEntry()], ...over });
-  const reports = (...items: ReturnType<typeof reportItem>[]) => ok(reportList(items));
-
+describe("the weeks without school", () => {
   it("says there is no school, names the holiday, and offers nothing to write", async () => {
-    await open(evidenceWeek({ no_school: true, holiday_names: ["Mid Term Break", "Public Holiday"], can_write: false }), WRITER, { [WEEKLY]: [reports()] });
+    await open(evidenceWeek({ no_school: true, holiday_names: ["Mid Term Break", "Public Holiday"], can_write: false }), WRITER);
 
     expect(screen.getByText(IepPeriodText.NO_SCHOOL_TITLE)).toBeInTheDocument();
     expect(screen.getByText(`${IepPeriodText.NO_SCHOOL_MESSAGE} Mid Term Break, Public Holiday`)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
     expect(screen.queryByRole("button", { name: IepEvidenceText.SUBMIT })).toBeNull();
-    expect(screen.queryByText(IepPeriodText.WEEK_REPORT)).toBeNull();
-  });
-
-  it("offers to build the weekly report of a submitted week, and opens it", async () => {
-    const fetch = await open(sentWeek(), WRITER, { [WEEKLY]: [reports()], [WRITE_REPORT]: [ok(report())] });
-
-    await userEvent.click(await screen.findByRole("button", { name: IepPeriodText.GENERATE }));
-
-    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(sent(fetch, "POST")).toEqual({ report_type: "WEEKLY", period_start: THIS_WEEK, expected_version: 0 });
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepReportRoute(IEP_STUDENT_ID, REPORT_ID)));
-  });
-
-  it("says the week must be submitted first, and offers no button, while it is a draft", async () => {
-    await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] }), WRITER, { [WEEKLY]: [reports()] });
-
-    expect(await screen.findByText(IepPeriodText.WEEK_REPORT_HINT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE })).toBeNull();
-  });
-
-  it("shows the weekly report of the week with its state, and builds it again only when that can be", async () => {
-    await open(sentWeek(), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.GENERATED }))] });
-
-    expect(await screen.findByText("Generated")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: IepPeriodText.OPEN })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
-    expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeNull();
-    cleanup();
-
-    await open(sentWeek(), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.GENERATED, is_stale: true }))] });
-    expect(await screen.findByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeInTheDocument();
-    cleanup();
-
-    await open(sentWeek(), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.APPROVED }))] });
-    expect(await screen.findByText("Approved")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeNull();
-  });
-
-  it("names the block as built from the evidence, and shows an old report beside an open week without buttons", async () => {
-    const draft = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 3, entries: [evidenceEntry()], can_manage: true });
-    await open(draft, WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.REVISION_REQUESTED, is_stale: true }))] });
-
-    expect(await screen.findByRole("region", { name: "Report for Week 1, Nov" })).toBeInTheDocument();
-    expect(screen.getByText(IepPeriodText.WEEK_REPORT_SOURCE)).toBeInTheDocument();
-    expect(screen.getByText("Revision Requested")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: IepPeriodText.OPEN })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
-    expect(screen.getByText(IepPeriodText.WEEK_REPORT_OPEN_AGAIN)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE_AGAIN })).toBeNull();
-    expect(screen.queryByRole("button", { name: IepGoalListText.DELETE_REPORT })).toBeNull();
-  });
-
-  it("offers no Delete Report for a generated report while the week is a draft", async () => {
-    await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 3, entries: [evidenceEntry()] }), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.GENERATED }))] });
-
-    expect(await screen.findByText("Generated")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: IepGoalListText.DELETE_REPORT })).toBeNull();
-  });
-
-  it("offers Delete Report for a report that was only generated, once the week is submitted", async () => {
-    await open(sentWeek(), WRITER, { [WEEKLY]: [reports(reportItem({ period_start: THIS_WEEK, status: IepReportStatus.GENERATED }))] });
-
-    expect(await screen.findByRole("button", { name: IepGoalListText.DELETE_REPORT })).toBeInTheDocument();
-    expect(screen.queryByText(IepPeriodText.WEEK_REPORT_OPEN_AGAIN)).toBeNull();
-  });
-
-  it("shows a reader the report of the week, or that there is none, without a button", async () => {
-    await open(sentWeek(), READER, { [WEEKLY]: [reports()] });
-
-    expect(await screen.findByText(IepPeriodText.WEEK_REPORT_NONE)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: IepPeriodText.GENERATE })).toBeNull();
   });
 });

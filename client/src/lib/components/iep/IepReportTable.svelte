@@ -31,7 +31,7 @@
       {#if column.key === ReportColumn.STUDENT}
         {item.student.full_name}
       {:else if column.key === ReportColumn.PERIOD}
-        <a class="link" href={iepReportRoute(item.student.id, item.id)}><span title={reportPeriodLabel(item.report_type, item.period_start, item.period_end)}>{reportPeriodShort(item.report_type, item.period_start, item.period_end)}</span></a>
+        <a class="link" href={iepReportRoute(item.student.id, item.id)}><span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span></a>
       {:else if column.key === ReportColumn.STATUS}
         <Badge label={REPORT_STATUS_LABEL[item.status]} tone={REPORT_STATUS_TONE[item.status]} />
       {:else if column.key === ReportColumn.UPDATED}

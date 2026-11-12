@@ -28,7 +28,7 @@
 
   // A report removed by mistake takes the person back to the list it was in.
   async function leave() {
-    if (await state.remove()) void goto(reportsListHref(studentId, report?.report_type ?? IepReportType.WEEKLY));
+    if (await state.remove()) void goto(reportsListHref(studentId, report?.report_type ?? IepReportType.PLAN));
   }
 
   onMount(() => {
@@ -41,11 +41,11 @@
     {#if state.status === LoadStatus.OK && report}
       <div class="bar">
         <div class="title">
-          <h1 title={reportPeriodLabel(report.report_type, report.period_start, report.period_end)}>
+          <h1 title={reportPeriodLabel(report.period_start, report.period_end)}>
             {reportTitle(report.report_type)}
             <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
           </h1>
-          <p class="subtitle">{reportSubtitle(report.report_type, report.period_start, report.period_end)}</p>
+          <p class="subtitle">{reportSubtitle(report.period_start, report.period_end)}</p>
           <p class="muted">{preparedLine(report.current.generated_by, report.current.generated_at, report.current.version_number)}</p>
         </div>
         <div class="actions">

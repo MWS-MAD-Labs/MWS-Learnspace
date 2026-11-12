@@ -2,16 +2,15 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceWeeksPath, iepProgressPath, iepStudentPath, iepStudentReportsPath } from "#lib/constants/api.ts";
+import { iepEvidenceWeeksPath, iepProgressPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
-import { LIMITS } from "#lib/constants/limits.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
-import { iepMonthlyRoute, iepPlanRoute, iepSemesterRoute } from "#lib/utils/iep.ts";
+import { iepPlanRoute } from "#lib/utils/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { IEP_STUDENT_ID, iepDesign, iepProgress } from "./iep-fixtures.ts";
+import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepProgress } from "./iep-fixtures.ts";
 
 const { goto, navigated, pageState } = vi.hoisted(() => ({ goto: vi.fn(), navigated: { callback: null as null | ((nav: { from: { url: URL } | null }) => void) }, pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep") } }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -23,13 +22,14 @@ const { session } = await import("#lib/stores/session.svelte.ts");
 const { IepDesignState } = await import("#lib/stores/iep-design.svelte.ts");
 
 const DESIGN = iepStudentPath(IEP_STUDENT_ID);
+const PLANS = iepStudentPlansPath(IEP_STUDENT_ID);
 const children = createRawSnippet(() => ({ render: () => "<p>Tab content</p>" }));
 const tabs = () => screen.queryByRole("navigation", { name: IepTabLabel.NAVIGATION });
 
 const open = async (status: IepPlanStatus, path = iepStudentRoute(IEP_STUDENT_ID)) => {
   pageState.params = { id: IEP_STUDENT_ID };
   pageState.url = new URL(`http://app.test${path}`);
-  mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: status }))] });
+  mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: status }))], [PLANS]: [ok({ items: [] })] });
   session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
   render(Layout, { children });
   await screen.findByRole("heading", { name: "Alya Putri" });
@@ -73,8 +73,8 @@ describe("the layout of a student", () => {
 
     it("goes one step back, with the filters, when the page before was of the same student", async () => {
       await open(IepPlanStatus.READY, REPORT);
-      await cameFrom(`${iepStudentReportsRoute(IEP_STUDENT_ID)}?report_type=MONTHLY`);
-      expect(back()).toHaveAttribute("href", `${iepStudentReportsRoute(IEP_STUDENT_ID)}?report_type=MONTHLY`);
+      await cameFrom(`${iepStudentReportsRoute(IEP_STUDENT_ID)}?report_type=PLAN`);
+      expect(back()).toHaveAttribute("href", `${iepStudentReportsRoute(IEP_STUDENT_ID)}?report_type=PLAN`);
     });
 
     it("goes to the list of students when the page before was the list or another student", async () => {
@@ -102,8 +102,6 @@ describe("the layout of a student", () => {
       [IepTabLabel.OVERVIEW, iepStudentRoute(IEP_STUDENT_ID)],
       [IepTabLabel.PLAN, iepPlanRoute(IEP_STUDENT_ID)],
       [IepTabLabel.EVIDENCE, iepEvidenceRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.MONTHLY, iepMonthlyRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.SEMESTER, iepSemesterRoute(IEP_STUDENT_ID)],
       [IepTabLabel.REPORTS, iepStudentReportsRoute(IEP_STUDENT_ID)],
     ]);
   });
@@ -111,8 +109,6 @@ describe("the layout of a student", () => {
   it.each([
     [iepPlanRoute(IEP_STUDENT_ID), IepTabLabel.PLAN],
     [iepEvidenceRoute(IEP_STUDENT_ID), IepTabLabel.EVIDENCE],
-    [iepMonthlyRoute(IEP_STUDENT_ID), IepTabLabel.MONTHLY],
-    [iepSemesterRoute(IEP_STUDENT_ID), IepTabLabel.SEMESTER],
     [iepStudentReportsRoute(IEP_STUDENT_ID), IepTabLabel.REPORTS],
     [`${iepStudentReportsRoute(IEP_STUDENT_ID)}/c4d10000-0000-4000-8000-000000000001`, IepTabLabel.REPORTS],
   ])("keeps the tab of %s lit", async (path, label) => {
@@ -150,7 +146,7 @@ describe("the layout of a student", () => {
   it("tries again after a failure", async () => {
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
-    mockApi({ [DESIGN]: [{ status: 500, body: {} }, ok(iepDesign())] });
+    mockApi({ [DESIGN]: [{ status: 500, body: {} }, ok(iepDesign())], [PLANS]: [ok({ items: [] })] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
 
@@ -171,13 +167,13 @@ describe("the layout of a student", () => {
 });
 
 describe("the progress of a student", () => {
-  const WEEKS = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
-  const weeks = (states: string[]) => ok({ items: states.map((state, index) => ({ week_starting: `2026-10-${String(5 + index * 7).padStart(2, "0")}`, state, version: 1, entry_count: 1, submitted_at: null })), paging: { page: 1, size: 52, total: states.length, total_pages: 1 }, no_school_weeks: [] });
+  const WEEKS = iepEvidenceWeeksPath(PLAN_ID);
+  const weeks = (states: string[]) => ok({ items: states.map((state, index) => ({ week_starting: `2026-10-${String(5 + index * 7).padStart(2, "0")}`, state, version: 1, entry_count: 1, submitted_at: null })), no_school_weeks: [] });
   const REPORTS = iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" });
-  const PROGRESS = iepProgressPath(IEP_STUDENT_ID);
+  const PROGRESS = iepProgressPath(PLAN_ID);
   const reportsOf = (total: number) => ok({ items: [], paging: { page: 1, size: 1, total, total_pages: total } });
   const load = async (status: IepPlanStatus, weeksReply = weeks([]), total = 0) => {
-    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: status }))], [WEEKS]: [weeksReply], [REPORTS]: [reportsOf(total)], [PROGRESS]: [ok(iepProgress())] });
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: status }))], [PLANS]: [ok({ items: [] })], [WEEKS]: [weeksReply], [REPORTS]: [reportsOf(total)], [PROGRESS]: [ok(iepProgress())] });
     const state = new IepDesignState(IEP_STUDENT_ID, () => "2026-11-05");
     await state.load();
     return state;
@@ -198,7 +194,7 @@ describe("the progress of a student", () => {
   });
 
   it("does not ask about evidence for a plan that is not ready", async () => {
-    const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT }))] });
+    const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT }))], [PLANS]: [ok({ items: [] })] });
     const state = new IepDesignState(IEP_STUDENT_ID, () => "2026-11-05");
 
     await state.load();
@@ -221,7 +217,7 @@ describe("the progress of a student", () => {
   });
 
   it("shows no progress when it cannot be read, and still knows the rest", async () => {
-    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [WEEKS]: [weeks(["SUBMITTED"])], [REPORTS]: [reportsOf(1)], [PROGRESS]: [{ status: 500, body: {} }] });
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [PLANS]: [ok({ items: [] })], [WEEKS]: [weeks(["SUBMITTED"])], [REPORTS]: [reportsOf(1)], [PROGRESS]: [{ status: 500, body: {} }] });
     const state = new IepDesignState(IEP_STUDENT_ID, () => "2026-11-05");
 
     await state.load();

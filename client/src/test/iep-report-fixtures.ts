@@ -1,6 +1,6 @@
 import { IepCoverageStatus, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import type { IepCoverage, IepReport, IepReportItem, IepReportList, IepReportSnapshot } from "#lib/validation/iep-report.ts";
-import { GOAL_ID, IEP_STUDENT_ID } from "./iep-fixtures.ts";
+import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID } from "./iep-fixtures.ts";
 
 export const REPORT_ID = "c4d10000-0000-4000-8000-000000000001";
 export const SECOND_REPORT_ID = "c4d10000-0000-4000-8000-000000000002";
@@ -9,7 +9,7 @@ export const WEEK = "2026-09-14";
 
 export const reportSnapshot = (over: Partial<IepReportSnapshot> = {}): IepReportSnapshot => ({
   student: { id: IEP_STUDENT_ID, full_name: "Alya Putri" },
-  report_type: IepReportType.WEEKLY,
+  report_type: IepReportType.PLAN,
   period_start: WEEK,
   period_end: "2026-09-20",
   generated_at: "2026-09-21T02:00:00.000Z",
@@ -48,7 +48,8 @@ export const reportSnapshot = (over: Partial<IepReportSnapshot> = {}): IepReport
 export const report = (over: Partial<IepReport> = {}): IepReport => ({
   id: REPORT_ID,
   student: { id: IEP_STUDENT_ID, nis: "2400001", full_name: "Alya Putri" },
-  report_type: IepReportType.WEEKLY,
+  plan_id: PLAN_ID,
+  report_type: IepReportType.PLAN,
   period_start: WEEK,
   period_end: "2026-09-20",
   status: IepReportStatus.GENERATED,
@@ -67,7 +68,8 @@ export const report = (over: Partial<IepReport> = {}): IepReport => ({
 export const reportItem = (over: Partial<IepReportItem> = {}): IepReportItem => ({
   id: REPORT_ID,
   student: { id: IEP_STUDENT_ID, full_name: "Alya Putri" },
-  report_type: IepReportType.WEEKLY,
+  plan_id: PLAN_ID,
+  report_type: IepReportType.PLAN,
   period_start: WEEK,
   period_end: "2026-09-20",
   status: IepReportStatus.GENERATED,
@@ -97,8 +99,8 @@ export const reviewed = (decision: IepReviewDecision, over = {}) => ({
 
 export const coverageWeek = (week_starting: string, status: IepCoverageStatus, note: string | null = null): IepCoverage["weeks"][number] => ({ week_starting, status, note });
 
-export const coverage = (report_type: IepReportType, period_start: string, over: Partial<IepCoverage> = {}): IepCoverage => ({
-  report_type,
+export const coverage = (plan_id: string, period_start: string, over: Partial<IepCoverage> = {}): IepCoverage => ({
+  plan_id,
   period_start,
   period_end: period_start,
   period_ended: true,

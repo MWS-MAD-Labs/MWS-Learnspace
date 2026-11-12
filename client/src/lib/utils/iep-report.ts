@@ -14,15 +14,11 @@ import { iepStudentReportsRoute } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
-import { weekLabel, weekOptions, weekShortLabel } from "./iep-evidence.ts";
-import { addDays, formatSchoolDateTime, monthYearLabel, shortDateLabel, todayIn } from "./school-date.ts";
-import type { SelectOption } from "./select.ts";
+import { formatSchoolDateTime, shortDateLabel, todayIn } from "./school-date.ts";
 
 export const REPORT_TYPE_LABEL: Record<IepReportType, IepReportTypeLabel> = {
-  [IepReportType.WEEKLY]: IepReportTypeLabel.WEEKLY,
-  [IepReportType.MONTHLY]: IepReportTypeLabel.MONTHLY,
+  [IepReportType.PLAN]: IepReportTypeLabel.PLAN,
   [IepReportType.MID_SEMESTER]: IepReportTypeLabel.MID_SEMESTER,
   [IepReportType.SEMESTER]: IepReportTypeLabel.SEMESTER,
 };
@@ -81,32 +77,30 @@ export const STUDENT_REPORT_COLUMNS: readonly TableColumn[] = [
 export const STUDENT_TYPE_REPORT_COLUMNS: readonly TableColumn[] = STUDENT_REPORT_COLUMNS.filter((item) => item.key !== ReportColumn.TYPE);
 
 export const REPORT_EMPTY_LABEL: Record<IepReportType, IepReportListText> = {
-  [IepReportType.WEEKLY]: IepReportListText.EMPTY_WEEKLY,
-  [IepReportType.MONTHLY]: IepReportListText.EMPTY_MONTHLY,
+  [IepReportType.PLAN]: IepReportListText.EMPTY_PLAN,
   [IepReportType.MID_SEMESTER]: IepReportListText.EMPTY_MID_SEMESTER,
   [IepReportType.SEMESTER]: IepReportListText.EMPTY_SEMESTER,
 };
 
 export const REPORT_TYPE_OPTIONS: readonly { value: IepReportType; label: IepReportTypeLabel }[] = Object.values(IepReportType).map((value) => ({ value, label: REPORT_TYPE_LABEL[value] }));
 
-// The type the reports list opens on: the one named in the address, or Weekly when it names none that exists.
-export const parseReportType = (value: string | null): IepReportType => Object.values(IepReportType).find((type) => type === value) ?? IepReportType.WEEKLY;
+// The type the reports list opens on: the one named in the address, or Plan when it names none that exists.
+export const parseReportType = (value: string | null): IepReportType => Object.values(IepReportType).find((type) => type === value) ?? IepReportType.PLAN;
 
 // The list of one type of a student's reports, which is also where a report's back link goes.
 export const reportsListHref = (studentId: string, type: IepReportType) => `${iepStudentReportsRoute(studentId)}?${new URLSearchParams({ [IepReportQuery.REPORT_TYPE]: type })}`;
 
-// A weekly report is named by its week; the others by the dates they cover.
-export const reportPeriodLabel = (type: IepReportType, start: string, end: string) => (type === IepReportType.WEEKLY ? weekLabel(start) : periodLabel(start, end));
+// A report is named by the dates it covers.
+export const reportPeriodLabel = (start: string, end: string) => periodLabel(start, end);
 
-// The same for a column or a card: a weekly report by "Week 2, Nov", the others by their dates.
-export const reportPeriodShort = (type: IepReportType, start: string, end: string) => (type === IepReportType.WEEKLY ? weekShortLabel(start) : periodLabel(start, end));
+// The same for a column or a card.
+export const reportPeriodShort = (start: string, end: string) => periodLabel(start, end);
 
 // "Weekly Report", the title of a report.
 export const reportTitle = (type: IepReportType) => `${REPORT_TYPE_LABEL[type]} ${IepReportText.REPORT_WORD}`;
 
-// What the title is about: "Week 4, Oct (26 Oct to 1 Nov 2026)" or "1 Nov to 30 Nov 2026".
-export const reportSubtitle = (type: IepReportType, start: string, end: string) =>
-  type === IepReportType.WEEKLY ? `${weekShortLabel(start)} (${shortDateLabel(start)} to ${shortDateLabel(end)} ${end.slice(0, 4)})` : periodLabel(start, end);
+// What the title is about: "1 Nov to 30 Nov 2026".
+export const reportSubtitle = (start: string, end: string) => periodLabel(start, end);
 
 // "Prepared by guru-se, 2 Nov", with ", update 2" from the second version on.
 export const preparedLine = (generatedBy: string, generatedAt: string, versionNumber: number) =>
@@ -145,7 +139,7 @@ export function reportCell(item: IepReportItem, key: string): string {
     case ReportColumn.TYPE:
       return REPORT_TYPE_LABEL[item.report_type];
     case ReportColumn.PERIOD:
-      return reportPeriodShort(item.report_type, item.period_start, item.period_end);
+      return reportPeriodShort(item.period_start, item.period_end);
     case ReportColumn.SHARED:
       return item.published_at ? formatSchoolDateTime(item.published_at, SCHOOL_TIME_ZONE) : IepPublishText.NOT_SHARED_CELL;
     case ReportColumn.EVIDENCE:
@@ -157,41 +151,10 @@ export function reportCell(item: IepReportItem, key: string): string {
   }
 }
 
-// ---- Periods of the calendar
-
-const RECENT_WEEKS = 12;
-
-const semesterLabel = (position: number, from: string, to: string, type: IepReportType) => `${REPORT_TYPE_LABEL[type]} ${position}: ${shortDateLabel(from)} to ${shortDateLabel(to)}`;
-
-// The first days of the months from the start of the year up to today, newest first.
-function monthStarts(yearStart: string, today: string): string[] {
-  const starts: string[] = [];
-  for (let month = `${today.slice(0, 7)}-01`; month >= `${yearStart.slice(0, 7)}-01`; month = `${addDays(month, -1).slice(0, 7)}-01`) starts.push(month);
-  return starts;
-}
-
 // A report that stands in the way of building the period again: one in review, or approved with its evidence unchanged.
 // The others (just generated, sent back, or out of date) can be built again.
 export const reportBlocksGenerate = (item: Pick<IepReportItem, "status" | "is_stale">) =>
   item.status === IepReportStatus.COORDINATOR_REVIEW || item.status === IepReportStatus.DIRECTOR_REVIEW || (item.status === IepReportStatus.APPROVED && !item.is_stale);
-
-// What can be picked for a type of report: only periods that follow the calendar and have started.
-export function reportPeriodOptions(type: IepReportType, year: AcademicYear | null, today: string): SelectOption[] {
-  switch (type) {
-    case IepReportType.WEEKLY:
-      return weekOptions(today, RECENT_WEEKS, []);
-    case IepReportType.MONTHLY:
-      return year ? monthStarts(year.start_date, today).map((start) => ({ value: start, label: monthYearLabel(start) })) : [];
-    case IepReportType.MID_SEMESTER:
-      return (year?.semesters ?? [])
-        .filter((semester) => semester.half_end_date !== null && semester.start_date <= today)
-        .map((semester) => ({ value: semester.start_date, label: semesterLabel(semester.position, semester.start_date, semester.half_end_date!, type) }));
-    case IepReportType.SEMESTER:
-      return (year?.semesters ?? [])
-        .filter((semester) => semester.start_date <= today)
-        .map((semester) => ({ value: semester.start_date, label: semesterLabel(semester.position, semester.start_date, semester.end_date, type) }));
-  }
-}
 
 // The review queues are for the coordinator and the director; others have only the students.
 export const reviewStages = (permissions: readonly string[]): IepReviewStage[] => [
@@ -207,12 +170,11 @@ export const canWriteReports = (permissions: readonly string[]) => permissions.i
 
 export type OverviewColumn = { type: IepReportType; title: string; report: IepReportItem | null };
 
-// The newest report of Weekly, Monthly and Semester (a mid semester counts with the semester), for the overview.
+// The newest report of a plan, and of a semester (a mid semester counts with the semester), for the overview.
 export function latestByColumn(reports: readonly IepReportItem[]): OverviewColumn[] {
   const newest = (types: IepReportType[]) => [...reports].filter((item) => types.includes(item.report_type)).sort((a, b) => b.period_start.localeCompare(a.period_start))[0] ?? null;
   return [
-    { type: IepReportType.WEEKLY, title: REPORT_TYPE_LABEL[IepReportType.WEEKLY], report: newest([IepReportType.WEEKLY]) },
-    { type: IepReportType.MONTHLY, title: REPORT_TYPE_LABEL[IepReportType.MONTHLY], report: newest([IepReportType.MONTHLY]) },
+    { type: IepReportType.PLAN, title: REPORT_TYPE_LABEL[IepReportType.PLAN], report: newest([IepReportType.PLAN]) },
     { type: IepReportType.SEMESTER, title: REPORT_TYPE_LABEL[IepReportType.SEMESTER], report: newest([IepReportType.MID_SEMESTER, IepReportType.SEMESTER]) },
   ];
 }

@@ -15,7 +15,6 @@ export const evidenceGoal = (over: Partial<EvidenceGoal> = {}): EvidenceGoal => 
   strategy_support: "Picture cards at the door",
   success_criteria: "Three greetings a day for two weeks",
   owners: [TEACHER],
-  in_effect: true,
   can_write: true,
   ...over,
 });
@@ -58,6 +57,5 @@ export const evidenceWeek = (over: Partial<Evidence> = {}): Evidence => ({
 
 export const evidenceWeeks = (items: EvidenceWeeks["items"] = [], noSchool: string[] = []): EvidenceWeeks => ({
   items,
-  paging: { page: 1, size: 52, total: items.length, total_pages: items.length === 0 ? 0 : 1 },
   no_school_weeks: noSchool,
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { IepGoalStatus, IepPlanStatus } from "#lib/constants/iep.ts";
 import { ObservationStatus } from "#lib/constants/observation.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
-import { ENDED_TONE, GOAL_STATUS_TONE, PLAN_STATUS_TONE, goalCardTone } from "#lib/utils/iep.ts";
+import { GOAL_STATUS_TONE, PLAN_STATUS_TONE, goalCardTone } from "#lib/utils/iep.ts";
 import { STATUS_TONE, dueTone, instrumentTone, progressTone } from "#lib/utils/observation.ts";
 
 // A status keeps one color everywhere: not started grey, under way blue, done green, stopped red. Yellow is only for what needs a look.
@@ -45,10 +45,8 @@ describe("status tones", () => {
   });
 
   it("colors a goal card by its state, red when its period is over", () => {
-    expect(goalCardTone(IepGoalStatus.ACTIVE, false)).toBe(BadgeTone.INFO);
-    expect(goalCardTone(IepGoalStatus.ACHIEVED, false)).toBe(BadgeTone.ACCENT);
-    expect(goalCardTone(IepGoalStatus.ACTIVE, true)).toBe(ENDED_TONE);
-    expect(ENDED_TONE).toBe(BadgeTone.DANGER);
+    expect(goalCardTone(IepGoalStatus.ACTIVE)).toBe(BadgeTone.INFO);
+    expect(goalCardTone(IepGoalStatus.ACHIEVED)).toBe(BadgeTone.ACCENT);
   });
 
   it("keeps the gold for a goal that was achieved", () => {

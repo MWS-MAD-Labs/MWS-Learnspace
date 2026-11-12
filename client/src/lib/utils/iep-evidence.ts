@@ -53,15 +53,17 @@ export const weekReportTitle = (week: string) => `${IepPeriodText.WEEK_REPORT} $
 // The evidence of the week of today, when any was started.
 export const currentWeekItem = <T extends { week_starting: string }>(weeks: readonly T[], today: string): T | null => weeks.find((week) => week.week_starting === mondayOf(today)) ?? null;
 
-// The recent weeks, this week first, and any older week that already holds evidence.
-export function weekOptions(today: string, recent: number, withEvidence: readonly string[], noSchool: readonly string[] = []): SelectOption[] {
+// The weeks of the plan, first to last, with the ones that have no school marked.
+export function planWeekOptions(weeks: readonly string[], noSchool: readonly string[] = []): SelectOption[] {
+  return weeks.map((week) => ({ value: week, label: noSchool.includes(week) ? weekWithNote(week, IepEvidenceText.NO_SCHOOL_OPTION) : weekShortLabel(week) }));
+}
+
+// The week to open: this week when the plan covers it, else the last week that has started, else the first.
+export function startingWeek(weeks: readonly string[], today: string): string {
   const thisWeek = mondayOf(today);
-  const weeks = new Set<string>(Array.from({ length: recent }, (_, index) => addDays(thisWeek, -7 * index)));
-  for (const week of withEvidence) weeks.add(week);
-  return [...weeks]
-    .sort()
-    .reverse()
-    .map((week) => ({ value: week, label: noSchool.includes(week) ? weekWithNote(week, IepEvidenceText.NO_SCHOOL_OPTION) : weekShortLabel(week) }));
+  if (weeks.includes(thisWeek)) return thisWeek;
+  const started = weeks.filter((week) => week < thisWeek);
+  return started.at(-1) ?? weeks[0] ?? thisWeek;
 }
 
 // ---- Entry form of one goal
@@ -132,7 +134,7 @@ export function entryFormsOf(evidence: Evidence): EntryForms {
   const saved = new Map(evidence.entries.map((entry) => [entry.goal_id, entry]));
   return Object.fromEntries(
     evidence.goals
-      .filter((goal) => goal.can_write && goal.in_effect)
+      .filter((goal) => goal.can_write)
       .map((goal) => {
         const entry = saved.get(goal.id);
         return [goal.id, entry ? entryFormOf(entry) : emptyEntryForm(goal)];

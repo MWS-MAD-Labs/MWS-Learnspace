@@ -15,7 +15,8 @@ import {
   weekLabel,
   weekName,
   weekOfMonth,
-  weekOptions,
+  planWeekOptions,
+  startingWeek,
   weekReportTitle,
   weekShortLabel,
   weekWithNote,
@@ -48,21 +49,21 @@ describe("weeks", () => {
     expect(weekOfMonth("2026-10-12")).toBe(2);
   });
 
-  it("offers the current week first without an extra hint", () => {
-    const options = weekOptions("2026-11-05", 3, []);
-    expect(options.map((option) => option.value)).toEqual([THIS_WEEK, LAST_WEEK, "2026-10-19"]);
-    expect(options[0]!.label).toBe("Week 1, Nov");
-    expect(options.every((option) => !option.label.toLowerCase().includes("this week"))).toBe(true);
+  it("offers the weeks of the plan, first to last", () => {
+    const options = planWeekOptions(["2026-10-19", LAST_WEEK, THIS_WEEK]);
+    expect(options.map((option) => option.value)).toEqual(["2026-10-19", LAST_WEEK, THIS_WEEK]);
+    expect(options[2]!.label).toBe("Week 1, Nov");
   });
 
   it("says in the label of a week that has no school", () => {
-    const options = weekOptions("2026-11-05", 2, [], [LAST_WEEK]);
-    expect(options.map((option) => option.label)).toEqual(["Week 1, Nov", "Week 4, Oct (No school)"]);
+    const options = planWeekOptions([LAST_WEEK, THIS_WEEK], [LAST_WEEK]);
+    expect(options.map((option) => option.label)).toEqual(["Week 4, Oct (No school)", "Week 1, Nov"]);
   });
 
-  it("adds an older week that already holds evidence, once", () => {
-    const options = weekOptions("2026-11-05", 2, ["2026-08-03", LAST_WEEK]);
-    expect(options.map((option) => option.value)).toEqual([THIS_WEEK, LAST_WEEK, "2026-08-03"]);
+  it("opens this week when the plan has it, else the last week that started, else the first", () => {
+    expect(startingWeek([LAST_WEEK, THIS_WEEK], "2026-11-05")).toBe(THIS_WEEK);
+    expect(startingWeek(["2026-10-12", LAST_WEEK], "2026-11-05")).toBe(LAST_WEEK);
+    expect(startingWeek(["2026-12-07", "2026-12-14"], "2026-11-05")).toBe("2026-12-07");
   });
 });
 
@@ -73,7 +74,7 @@ describe("the form of a goal", () => {
 
   it("fills only the goals the caller may write in this week, from the saved entry", () => {
     const week = evidenceWeek({
-      goals: [evidenceGoal(), evidenceGoal({ id: SECOND_GOAL_ID, can_write: false }), evidenceGoal({ id: "9a1e0000-0000-4000-8000-000000000003", in_effect: false })],
+      goals: [evidenceGoal(), evidenceGoal({ id: SECOND_GOAL_ID, can_write: false })],
       entries: [evidenceEntry({ id: ENTRY_ID, score: 5, achievement_confirmed: true })],
     });
 

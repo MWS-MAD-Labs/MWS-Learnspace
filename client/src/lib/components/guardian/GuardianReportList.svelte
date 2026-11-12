@@ -31,7 +31,7 @@
           <a class="row" class:fresh={section.fresh} href={guardianReportRoute(item.id)}>
             <span class="main">
               <strong class="title">{reportTitle(item.report_type)}</strong>
-              <span class="period" title={reportPeriodLabel(item.report_type, item.period_start, item.period_end)}>{reportPeriodShort(item.report_type, item.period_start, item.period_end)}</span>
+              <span class="period" title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span>
               <span class="muted">{#if showChild}{item.student.full_name}, {/if}{shared(item)}</span>
             </span>
             <span class="tail">

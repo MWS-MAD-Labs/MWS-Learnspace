@@ -29,7 +29,7 @@
     <h1>{report.student.full_name}</h1>
     <p class="chips">
       <span class="chip">{reportTitle(report.report_type)}</span>
-      <span class="chip" title={reportPeriodLabel(report.report_type, report.period_start, report.period_end)}>{reportPeriodShort(report.report_type, report.period_start, report.period_end)}</span>
+      <span class="chip" title={reportPeriodLabel(report.period_start, report.period_end)}>{reportPeriodShort(report.period_start, report.period_end)}</span>
     </p>
     {#if note}<p class="shared">{note}</p>{/if}
     <p class="shared" title={formatSchoolDateTime(report.published_at, SCHOOL_TIME_ZONE)}>{GuardianText.PUBLISHED} {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(report.published_at)))}</p>

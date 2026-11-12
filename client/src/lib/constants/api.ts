@@ -168,16 +168,19 @@ export enum IepQuery {
 export type IepCountsPath = "/api/iep/queue-counts";
 export const iepQueueCountsPath = (): IepCountsPath => "/api/iep/queue-counts";
 export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepPath =>
+  | `/api/iep/plans/${string}`
   `${ApiPath.IEP_STUDENTS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STUDENTS}/${encodeURIComponent(studentId)}`;
-export const iepGoalsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/goals`;
-export const iepReadinessPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/readiness`;
+// Everything that is written or read for one period goes through the plan of that period.
+export const iepStudentPlansPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/plans`;
+export const iepPlanReadPath = (planId: string): IepPath => `/api/iep/plans/${encodeURIComponent(planId)}`;
+export const iepGoalsPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/goals`;
+export const iepReadinessPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/readiness`;
 export const iepGoalVersionsPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/versions`;
-export const iepNotesPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/notes`;
+export const iepNotesPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/notes`;
 export const iepNotePath = (noteId: string): IepPath => `/api/iep/notes/${encodeURIComponent(noteId)}`;
 export const iepNoteResolvePath = (noteId: string): IepPath => `${iepNotePath(noteId)}/resolve`;
-export const iepAllowancePath = (studentId: string, params: { report_type: string; period_start: string } | null = null): IepPath =>
-  `${iepStudentPath(studentId)}/incomplete-allowance${params ? `?${new URLSearchParams(params)}` : ""}`;
+export const iepAllowancePath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/incomplete-allowance`;
 export const iepGoalReopenPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/reopen`;
 
 export enum IepReportQuery {
@@ -191,7 +194,7 @@ export enum IepReportQuery {
 
 const reportQuery = (params: Partial<Record<IepReportQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 export const iepStudentReportsPath = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `${iepStudentPath(studentId)}/reports?${reportQuery(params)}`;
-export const iepStudentReportsWritePath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/reports`;
+export const iepPlanReportPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/report`;
 export const iepReportPath = (reportId: string): IepPath => `/api/iep/reports/${encodeURIComponent(reportId)}`;
 export const iepReportSubmitPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/submit`;
 export const iepReportDecisionPath = (reportId: string, stage: "coordinator" | "director"): IepPath => `${iepReportPath(reportId)}/${stage}-decision`;
@@ -203,11 +206,11 @@ export enum IepEvidenceQuery {
 }
 
 const query = (params: Partial<Record<IepEvidenceQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
-export const iepEvidencePath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/evidence`;
-export const iepEvidenceWeekPath = (studentId: string, week: string): IepPath => `${iepEvidencePath(studentId)}?${query({ [IepEvidenceQuery.WEEK_STARTING]: week })}`;
-export const iepEvidenceWeeksPath = (studentId: string, params: Partial<Record<IepEvidenceQuery, string>> = {}): IepPath => `${iepEvidencePath(studentId)}/weeks?${query(params)}`;
-export const iepEvidenceSubmitPath = (studentId: string): IepPath => `${iepEvidencePath(studentId)}/submit`;
-export const iepEvidenceReopenPath = (studentId: string): IepPath => `${iepEvidencePath(studentId)}/reopen`;
+export const iepEvidencePath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/evidence`;
+export const iepEvidenceWeekPath = (planId: string, week: string): IepPath => `${iepEvidencePath(planId)}?${query({ [IepEvidenceQuery.WEEK_STARTING]: week })}`;
+export const iepEvidenceWeeksPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/weeks`;
+export const iepEvidenceSubmitPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/submit`;
+export const iepEvidenceReopenPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/reopen`;
 
 export type ApiUrl =
   | ApiPath
@@ -255,17 +258,11 @@ export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianA
 export const iepReportPublishPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publish`;
 export const iepReportPublicationsPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publications`;
 
-export const iepProgressPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/progress`;
+export const iepProgressPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/progress`;
 
-export enum IepCoverageQuery {
-  REPORT_TYPE = "report_type",
-  PERIOD_START = "period_start",
-}
+export const iepReportCoveragePath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/coverage`;
 
-export const iepReportCoveragePath = (studentId: string, params: Record<IepCoverageQuery, string>): IepPath =>
-  `${iepStudentPath(studentId)}/report-coverage?${new URLSearchParams(params)}`;
-
-export const iepPlanPath = (studentId: string, version: number): IepPath => `${iepStudentPath(studentId)}/plan?expected_version=${version}`;
+export const iepPlanPath = (planId: string, version: number): IepPath => `${iepPlanReadPath(planId)}?expected_version=${version}`;
 export const iepGoalPath = (goalId: string, lifecycleVersion: number): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}?expected_lifecycle_version=${lifecycleVersion}`;
-export const iepEvidenceDiscardPath = (studentId: string, week: string, version: number): IepPath =>
-  `${iepEvidencePath(studentId)}?${new URLSearchParams({ week_starting: week, expected_version: String(version) })}`;
+export const iepEvidenceDiscardPath = (planId: string, week: string, version: number): IepPath =>
+  `${iepEvidencePath(planId)}?${new URLSearchParams({ week_starting: week, expected_version: String(version) })}`;

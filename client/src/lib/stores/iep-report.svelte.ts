@@ -93,7 +93,7 @@ export class IepReportState {
     const report = this.report;
     if (!report?.can_generate || this.saving) return;
     this.saving = true;
-    const result = await generateReport(report.student.id, { report_type: report.report_type, period_start: report.period_start, expected_version: report.version });
+    const result = await generateReport(report.plan_id ?? "", { expected_version: report.version });
     this.saving = false;
     await this.#settle(result, IepReportText.GENERATED_AGAIN);
   }

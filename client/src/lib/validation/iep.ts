@@ -14,8 +14,6 @@ export const iepVersionSchema = z.object({
   goal_points: points,
   strategy_points: points,
   criteria_points: points,
-  effective_from: date,
-  effective_to: date.nullable(),
   owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),
   created_at: z.string(),
   created_by: z.string().max(LIMITS.EMAIL_MAX),
@@ -40,7 +38,18 @@ export const iepNoteSchema = z.object({
   resolved_at: z.string().nullable(),
 });
 
+// The period of a plan, as the server names it.
+export const iepPlanInfoSchema = z.object({ id: z.uuid(), period_start: date, period_end: date, weeks: z.number().int().min(1).max(LIMITS.IEP_PLAN_WEEKS_MAX), copied_from_id: z.uuid().nullable() });
+
+export const iepPlanItemSchema = iepPlanInfoSchema.extend({
+  plan_status: z.enum(IepPlanStatus),
+  goal_count: z.number().int().min(0),
+  report: z.object({ id: z.uuid(), status: z.string().max(LIMITS.IEP_STATUS_MAX) }).nullable(),
+});
+export const iepPlanListResponseSchema = z.object({ data: z.object({ items: z.array(iepPlanItemSchema).max(LIMITS.IEP_PLANS_MAX) }) });
+
 export const iepDesignSchema = z.object({
+  plan: iepPlanInfoSchema.nullable(),
   student: z.object({
     id: z.uuid(),
     nis: z.string().max(LIMITS.NIS_MAX).nullable(),
@@ -55,6 +64,7 @@ export const iepDesignSchema = z.object({
   goals: z.array(iepGoalSchema),
   supports: z.array(person),
   can_write: z.boolean(),
+  can_create_plan: z.boolean(),
   can_manage: z.boolean(),
   can_delete_plan: z.boolean(),
   notes: z.array(iepNoteSchema).max(LIMITS.IEP_NOTES_READ_MAX),
@@ -62,6 +72,7 @@ export const iepDesignSchema = z.object({
 });
 
 export const iepStudentSchema = z.object({
+  plan: iepPlanInfoSchema.nullable(),
   student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
   class: z.object({ id: z.uuid(), name: z.string().min(1).max(LIMITS.CLASS_NAME_MAX) }).nullable(),
   plan_status: z.enum(IepPlanStatus),
@@ -95,14 +106,14 @@ export type IepDesign = z.infer<typeof iepDesignSchema>;
 export type IepStudent = z.infer<typeof iepStudentSchema>;
 export type IepList = z.infer<typeof iepListSchema>;
 export type IepQueueCounts = z.infer<typeof iepQueueCountsSchema>;
+export type IepPlanInfo = z.infer<typeof iepPlanInfoSchema>;
+export type IepPlanItem = z.infer<typeof iepPlanItemSchema>;
 export type IepNote = z.infer<typeof iepNoteSchema>;
 
 export type IepGoalBody = {
   goal_points: string[];
   strategy_points: string[];
   criteria_points: string[];
-  effective_from: string;
-  effective_to: string;
 };
 
 // Shapes from docs/server/api-iep.md, "Progres siswa".
@@ -120,8 +131,8 @@ export const iepProgressSchema = z.object({
   summary: z.object({
     active_goals: z.number().int().min(0),
     achieved_goals: z.number().int().min(0),
-    weeks_submitted: z.number().int().min(0).nullable(),
-    weeks_expected: z.number().int().min(0).nullable(),
+    weeks_submitted: z.number().int().min(0),
+    weeks_expected: z.number().int().min(0),
     reports_awaiting_review: z.number().int().min(0),
   }),
 });

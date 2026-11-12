@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanPath, iepGoalVersionsPath, iepProgressPath, iepQueueCountsPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepQueueCountsPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepReadiness } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { iepDesignResponseSchema, iepListResponseSchema, iepProgressResponseSchema, iepQueueCountsResponseSchema, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
+import { iepDesignResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepQueueCountsResponseSchema, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -21,12 +21,24 @@ export const fetchIepStudents = (params: Partial<Record<IepQuery, string>>): Pro
 
 export const fetchIepQueueCounts = (): Promise<ApiResult<IepQueueCounts>> => read(iepQueueCountsPath(), iepQueueCountsResponseSchema);
 
-export const fetchIepProgress = (studentId: string): Promise<ApiResult<IepProgress>> => read(iepProgressPath(studentId), iepProgressResponseSchema);
+export const fetchIepProgress = (planId: string): Promise<ApiResult<IepProgress>> => read(iepProgressPath(planId), iepProgressResponseSchema);
 
+// The plan of today of a student, or the next or last one; with a plan id, that plan.
 export const fetchIepDesign = (studentId: string): Promise<ApiResult<IepDesign>> => read(iepStudentPath(studentId), iepDesignResponseSchema);
 
-export async function addIepGoal(studentId: string, body: IepGoalBody): Promise<ChangeResult<IepDesign>> {
-  return change(await postJsonWithRefresh(iepGoalsPath(studentId), body), [HttpStatus.CREATED], parseDesign);
+export const fetchIepPlan = (planId: string): Promise<ApiResult<IepDesign>> => read(iepPlanReadPath(planId), iepDesignResponseSchema);
+
+export async function fetchIepPlans(studentId: string): Promise<ApiResult<IepPlanItem[]>> {
+  const result = await read(iepStudentPlansPath(studentId), iepPlanListResponseSchema);
+  return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
+}
+
+export async function createIepPlan(studentId: string, body: { period_start: string; weeks: number; copy_goals: boolean }): Promise<ChangeResult<IepDesign>> {
+  return change(await postJsonWithRefresh(iepStudentPlansPath(studentId), body), [HttpStatus.CREATED], parseDesign);
+}
+
+export async function addIepGoal(planId: string, body: IepGoalBody): Promise<ChangeResult<IepDesign>> {
+  return change(await postJsonWithRefresh(iepGoalsPath(planId), body), [HttpStatus.CREATED], parseDesign);
 }
 
 export async function reviseIepGoal(goalId: string, body: IepGoalBody & { expected_lifecycle_version: number }): Promise<ChangeResult<IepDesign>> {
@@ -41,16 +53,16 @@ export async function reopenIepGoal(goalId: string, body: { expected_lifecycle_v
   return change(await postJsonWithRefresh(iepGoalReopenPath(goalId), body), [HttpStatus.OK], parseDesign);
 }
 
-export async function setIepReadiness(studentId: string, body: { expected_version: number; readiness: IepReadiness }): Promise<ChangeResult<IepDesign>> {
-  return change(await putJsonWithRefresh(iepReadinessPath(studentId), body), [HttpStatus.OK], parseDesign);
+export async function setIepReadiness(planId: string, body: { expected_version: number; readiness: IepReadiness }): Promise<ChangeResult<IepDesign>> {
+  return change(await putJsonWithRefresh(iepReadinessPath(planId), body), [HttpStatus.OK], parseDesign);
 }
 
-export async function deleteIepPlan(studentId: string, version: number): Promise<ChangeResult<IepDesign>> {
-  return change(await deleteJsonWithRefresh(iepPlanPath(studentId, version)), [HttpStatus.OK], parseDesign);
+export async function deleteIepPlan(planId: string, version: number): Promise<ChangeResult<IepDesign>> {
+  return change(await deleteJsonWithRefresh(iepPlanPath(planId, version)), [HttpStatus.OK], parseDesign);
 }
 
-export async function addIepNote(studentId: string, body: { goal_id: string | null; text: string }): Promise<ChangeResult<IepDesign>> {
-  return change(await postJsonWithRefresh(iepNotesPath(studentId), body), [HttpStatus.CREATED], parseDesign);
+export async function addIepNote(planId: string, body: { goal_id: string | null; text: string }): Promise<ChangeResult<IepDesign>> {
+  return change(await postJsonWithRefresh(iepNotesPath(planId), body), [HttpStatus.CREATED], parseDesign);
 }
 
 export async function resolveIepNote(noteId: string): Promise<ChangeResult<IepDesign>> {

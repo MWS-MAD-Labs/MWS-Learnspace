@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanPath, iepReadinessPath, iepStudentPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -9,10 +9,10 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { iepReportRoute, Route } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { mockApi, ok } from "./academic-fixtures.ts";
+import { mockApi as baseMockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { REPORT_ID, reportItem } from "./iep-report-fixtures.ts";
-import { GOAL_ID, IEP_STUDENT_ID, TEACHER, iepDesign, iepGoal, iepList, iepProgress, iepStudent, iepVersion } from "./iep-fixtures.ts";
+import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID, TEACHER, iepDesign, iepGoal, iepList, iepProgress, iepStudent, iepVersion } from "./iep-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -30,6 +30,10 @@ const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
 const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
 const LIST = iepStudentsPath({ page: "1", size: "10" });
 const DESIGN = iepStudentPath(IEP_STUDENT_ID);
+const PLANS = iepStudentPlansPath(IEP_STUDENT_ID);
+// Every plan page also reads the plans of the student, which these tests leave empty unless they say otherwise.
+// A plan that is already open is read again by its own address, the same reply as the plan of today.
+const mockApi = (routes: Parameters<typeof baseMockApi>[0]) => baseMockApi({ [PLANS]: Array(6).fill(ok({ items: [] })), ...(routes[DESIGN] ? { [iepPlanReadPath(PLAN_ID)]: routes[DESIGN] } : {}), ...routes });
 
 const as = (permissions: string[]) => {
   session.user = validMe({ permissions });
@@ -124,7 +128,7 @@ describe("/iep", () => {
     const fetch = mockApi({
       [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan_version: 3 })])), ok(iepList([iepStudent({ plan_status: IepPlanStatus.READY, plan_version: 4 })]))],
       [iepQueueCountsPath()]: [ok(COUNTS), ok({ ...COUNTS, ready_to_mark: 1 })],
-      [iepReadinessPath(IEP_STUDENT_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 4 }))],
+      [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 4 }))],
     });
     as(MANAGER);
     render(ListPage);
@@ -148,7 +152,7 @@ describe("/iep", () => {
     mockApi({
       [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true })])), ok(iepList([iepStudent()]))],
       [iepQueueCountsPath()]: [ok(COUNTS), ok({ ...COUNTS, ready_to_mark: 0 })],
-      [iepReadinessPath(IEP_STUDENT_ID)]: [{ status: 409, body: { errors: "The plan has notes that are not resolved yet. The SE Teacher resolves them first" } }],
+      [iepReadinessPath(PLAN_ID)]: [{ status: 409, body: { errors: "The plan has notes that are not resolved yet. The SE Teacher resolves them first" } }],
     });
     as(MANAGER);
     render(ListPage);
@@ -286,21 +290,19 @@ describe("/iep/students/[id]", () => {
     expect(within(goal).getByText(IepGoalStatus.ACTIVE.charAt(0) + IepGoalStatus.ACTIVE.slice(1).toLowerCase())).toBeInTheDocument();
     expect(within(goal).getByText(`${IepText.VERSION} 1`)).toBeInTheDocument();
     expect(within(goal).getByText(TEACHER.name)).toBeInTheDocument();
-    expect(within(goal).getByText(new RegExp(IepText.OPEN_ENDED))).toBeInTheDocument();
     expect(screen.getByText("Grade 1 Alpha")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: IepText.LEARNING_CONTEXT })).toBeInTheDocument();
     expect(screen.getByText("Uses visual prompts and short instructions.")).toBeInTheDocument();
     expect(screen.getByText("Additional processing time.")).toBeInTheDocument();
   });
 
-  it("marks an ended goal, and filters and pages the goals", async () => {
+  it("filters and pages the goals", async () => {
     const goals = Array.from({ length: 12 }, (_, index) =>
-      iepGoal({ id: `7b3f0000-0000-4000-8000-00000001${String(index).padStart(4, "0")}`, status: index === 11 ? IepGoalStatus.ACHIEVED : IepGoalStatus.ACTIVE, current: iepVersion({ goal_points: [`Goal ${index + 1}`], effective_to: index === 0 ? "2026-09-01" : "2027-06-30" }) }),
+      iepGoal({ id: `7b3f0000-0000-4000-8000-00000001${String(index).padStart(4, "0")}`, status: index === 11 ? IepGoalStatus.ACHIEVED : IepGoalStatus.ACTIVE, current: iepVersion({ goal_points: [`Goal ${index + 1}`] }) }),
     );
     await open(iepDesign({ goals }));
 
     expect(screen.getAllByRole("article")).toHaveLength(10);
-    expect(screen.getByText(IepGoalListText.ENDED)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: PaginationText.NEXT }));
     expect(screen.getAllByRole("article")).toHaveLength(2);
     await userEvent.click(screen.getByRole("radio", { name: IepGoalListText.ACHIEVED }));
@@ -399,9 +401,9 @@ describe("/iep/students/[id]", () => {
   });
 
   describe("the overview", () => {
-    const WEEKS = iepEvidenceWeeksPath(IEP_STUDENT_ID, { size: String(LIMITS.IEP_WEEKS_SIZE_MAX) });
+    const WEEKS = iepEvidenceWeeksPath(PLAN_ID);
     const RECENT = iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" });
-    const PROGRESS = iepProgressPath(IEP_STUDENT_ID);
+    const PROGRESS = iepProgressPath(PLAN_ID);
     const weekOf = (week_starting: string, state: string) => ({ week_starting, state, version: 1, entry_count: 1, submitted_at: null });
     const weeks = (...items: ReturnType<typeof weekOf>[]) => ok({ items, paging: { page: 1, size: 52, total: items.length, total_pages: 1 }, no_school_weeks: [] });
     const reports = (...items: unknown[]) => ok({ items, paging: { page: 1, size: 3, total: items.length, total_pages: 1 } });
@@ -411,7 +413,7 @@ describe("/iep/students/[id]", () => {
       as(permissions);
       render(OverviewPage);
       await screen.findByRole("heading", { name: design.student.full_name });
-      await screen.findByRole("article", { name: "Weekly" });
+      await screen.findByRole("article", { name: "Plan" });
     };
 
     it("shows this week and the latest reports for a ready plan", async () => {
@@ -422,10 +424,10 @@ describe("/iep/students/[id]", () => {
       expect(within(week).getByText("Draft")).toBeInTheDocument();
       expect(within(week).getByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
       expect(within(week).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toBeInTheDocument();
-      const weekly = screen.getByRole("article", { name: "Weekly" });
-      expect(within(weekly).getByRole("link", { name: /Week 4, Oct/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
-      expect(within(weekly).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
-      expect(within(screen.getByRole("article", { name: "Monthly" })).getByText(IepStepText.REPORTS_NEED_EVIDENCE)).toBeInTheDocument();
+      const weekly = screen.getByRole("article", { name: "Plan" });
+      expect(within(weekly).getByRole("link", { name: /26 Oct to 1 Nov/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
+      expect(within(weekly).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=PLAN`);
+      expect(within(screen.getByRole("article", { name: "Semester" })).getByText(IepStepText.REPORTS_NEED_EVIDENCE)).toBeInTheDocument();
     });
 
     it("sums the student up with a ring of the weeks submitted, and a column for each kind of report", async () => {
@@ -434,13 +436,7 @@ describe("/iep/students/[id]", () => {
       const summary = screen.getByRole("region", { name: "Alya Putri" });
       expect(within(summary).getByText("Grade 1 Alpha")).toBeInTheDocument();
       expect(within(summary).getByRole("img", { name: /Weeks Submitted: 3 of 12/ })).toHaveTextContent("25%");
-      expect(screen.getAllByRole("article").map((column) => within(column).getByRole("heading").textContent)).toEqual(["Weekly", "Monthly", "Semester"]);
-    });
-
-    it("shows a dash in the ring while the semester is not known", async () => {
-      await openReady(weeks(), reports(), ready(), WRITER, ok(iepProgress({ summary: { ...iepProgress().summary, weeks_submitted: null, weeks_expected: null } })));
-
-      expect(within(screen.getByRole("region", { name: "Alya Putri" })).getByRole("img")).toHaveTextContent("-");
+      expect(screen.getAllByRole("article").map((column) => within(column).getByRole("heading").textContent)).toEqual(["Plan", "Semester"]);
     });
 
     it("shows the counts and the score of each goal week by week", async () => {
@@ -472,12 +468,6 @@ describe("/iep/students/[id]", () => {
       expect(screen.queryByText(IepProgressText.AWAITING_REVIEW)).toBeNull();
     });
 
-    it("shows a dash for the weeks when no semester is running", async () => {
-      await openReady(weeks(), reports(), ready(), WRITER, ok(iepProgress({ summary: { active_goals: 1, achieved_goals: 0, weeks_submitted: null, weeks_expected: null, reports_awaiting_review: 0 } })));
-
-      expect(screen.getByText(IepProgressText.WEEKS_SUBMITTED).nextElementSibling).toHaveTextContent("-");
-    });
-
     it("offers to write the week when none was started, and only to view it once it is submitted", async () => {
       await openReady(weeks(), reports());
       expect(within(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).getByText("Not Started")).toBeInTheDocument();
@@ -497,23 +487,23 @@ describe("/iep/students/[id]", () => {
     });
 
     it("opens the list of the type of the latest report", async () => {
-      await openReady(weeks(), reports(reportItem({ report_type: IepReportType.MONTHLY, period_start: "2026-10-01", period_end: "2026-10-31" })));
+      await openReady(weeks(), reports(reportItem({ report_type: IepReportType.PLAN, period_start: "2026-10-01", period_end: "2026-10-31" })));
 
-      expect(within(screen.getByRole("article", { name: "Monthly" })).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=MONTHLY`);
-      expect(within(screen.getByRole("article", { name: "Monthly" })).getByRole("link", { name: /1 Nov to 31 Oct|October 2026|1 Oct/ })).toBeInTheDocument();
+      expect(within(screen.getByRole("article", { name: "Plan" })).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=PLAN`);
+      expect(within(screen.getByRole("article", { name: "Plan" })).getByRole("link", { name: /1 Nov to 31 Oct|October 2026|1 Oct/ })).toBeInTheDocument();
     });
 
     it("says reports need submitted evidence when there is none yet, and points to the weeks", async () => {
       await openReady(weeks(), reports());
 
-      expect(screen.getAllByText(IepStepText.REPORTS_NEED_EVIDENCE)).toHaveLength(3);
+      expect(screen.getAllByText(IepStepText.REPORTS_NEED_EVIDENCE)).toHaveLength(2);
       expect(within(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
     });
 
     it("says there are no reports yet once evidence was submitted", async () => {
       await openReady(weeks(weekOf("2026-10-26", "SUBMITTED")), reports());
 
-      expect(screen.getAllByText(IepOverviewText.NO_REPORTS)).toHaveLength(3);
+      expect(screen.getAllByText(IepOverviewText.NO_REPORTS)).toHaveLength(2);
     });
 
     it("shows no cards until the weeks and the reports are known, so there is no guess to correct", async () => {
@@ -546,10 +536,9 @@ describe("/iep/students/[id]", () => {
       return { fetch, dialog: screen.getByRole("dialog", { name: IepFormText.ADD_TITLE }) };
     };
 
-    it("starts at today, names the SE Teacher who will be responsible without asking, and has Save off until it is complete", async () => {
+    it("names the SE Teacher who will be responsible without asking, and has Save off until it is complete", async () => {
       const { dialog } = await openForm(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0, supports: [TEACHER] }));
 
-      expect(within(dialog).getByLabelText(IepFormText.FROM_LABEL)).toHaveValue("2026-11-05");
       expect(within(dialog).getByText(IepFormText.OWNERS_LEGEND)).toBeInTheDocument();
       expect(within(dialog).getByText(TEACHER.name)).toBeInTheDocument();
       expect(within(dialog).queryByRole("button", { name: new RegExp(IepFormText.OWNERS_LEGEND) })).toBeNull();
@@ -564,7 +553,7 @@ describe("/iep/students/[id]", () => {
 
     it("sends the goal as typed, with no teachers, and shows the plan that comes back", async () => {
       const { fetch, dialog } = await openForm();
-      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }))], [iepGoalsPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }] });
+      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }))], [iepGoalsPath(PLAN_ID)]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }] });
       void fetch;
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), " Greets a classmate by name ");
       await type(dialog, pointLabel(IepFormText.STRATEGY_LABEL), "Picture cards");
@@ -572,7 +561,7 @@ describe("/iep/students/[id]", () => {
       await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE }));
 
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.GOAL_ADDED));
-      expect(sent(sentTo, "POST")).toEqual({ goal_points: ["Greets a classmate by name"], strategy_points: ["Picture cards"], criteria_points: ["Three a day"], effective_from: "2026-11-05", effective_to: "2026-11-11" });
+      expect(sent(sentTo, "POST")).toEqual({ goal_points: ["Greets a classmate by name"], strategy_points: ["Picture cards"], criteria_points: ["Three a day"] });
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
@@ -587,7 +576,7 @@ describe("/iep/students/[id]", () => {
 
     it("adds points one at a time, up to the most, and takes one away, and sends them in order", async () => {
       const { dialog } = await openForm(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }));
-      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }] });
+      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(PLAN_ID)]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }] });
       const goal = () => within(dialog).getByRole("button", { name: `${PointsText.ADD} ${IepFormText.GOAL_LABEL}` });
 
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "Greets a classmate");
@@ -638,17 +627,13 @@ describe("/iep/students/[id]", () => {
       expect(within(dialog).getByLabelText(pointLabel(IepFormText.GOAL_LABEL, 2))).toBeInTheDocument();
     });
 
-    it("says what is wrong once a field has been touched, and an end before the start", async () => {
+    it("says what is wrong once a field has been touched", async () => {
       const { dialog } = await openForm();
 
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "x");
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "");
-      await userEvent.click(within(dialog).getByRole("button", { name: ButtonLabel.CANCEL }));
 
-      await userEvent.click(screen.getByRole("button", { name: IepText.ADD_GOAL }));
-      const again = screen.getByRole("dialog", { name: IepFormText.ADD_TITLE });
-      await type(again, IepFormText.TO_LABEL, "2026-11-01");
-      expect(await within(again).findByText(IepFormText.DATE_ORDER)).toBeInTheDocument();
+      expect(await within(dialog).findByText(IepFormText.GOAL_REQUIRED)).toBeInTheDocument();
     });
 
     it("shows an error only for the field that was written in, not for the ones left alone", async () => {
@@ -674,7 +659,7 @@ describe("/iep/students/[id]", () => {
 
     it("shows what the server refused and keeps the dialog", async () => {
       const { dialog } = await openForm();
-      mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(IEP_STUDENT_ID)]: [{ status: 400, body: { errors: "A goal like this already exists for these dates. Change it with New Version." } }] });
+      mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(PLAN_ID)]: [{ status: 400, body: { errors: "A goal like this already exists for these dates. Change it with New Version." } }] });
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "G");
       await type(dialog, pointLabel(IepFormText.STRATEGY_LABEL), "S");
       await type(dialog, pointLabel(IepFormText.CRITERIA_LABEL), "C");
@@ -722,7 +707,7 @@ describe("/iep/students/[id]", () => {
       await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: IepFormText.SAVE_VERSION }));
 
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.STALE));
-      expect(fetch.mock.calls.some(([input]) => String(input).endsWith(DESIGN))).toBe(true);
+      expect(fetch.mock.calls.some(([input]) => String(input).endsWith(iepPlanReadPath(PLAN_ID)))).toBe(true);
     });
 
     it("offers no new version for a goal that was achieved", async () => {
@@ -809,7 +794,7 @@ describe("/iep/students/[id]", () => {
     it("deletes with the version it was read at, and shows the student without a plan", async () => {
       vi.spyOn(confirm, "ask").mockResolvedValue(true);
       await open(deletable(), MANAGER);
-      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepPlanPath(IEP_STUDENT_ID, 4)]: [ok(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }))] });
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepPlanPath(PLAN_ID, 4)]: [ok(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }))] });
 
       await userEvent.click(screen.getByRole("button", { name: IepPlanText.DELETE }));
 
@@ -823,7 +808,7 @@ describe("/iep/students/[id]", () => {
     it("shows the reason when the server refuses, and keeps the plan", async () => {
       vi.spyOn(confirm, "ask").mockResolvedValue(true);
       await open(deletable(), MANAGER);
-      mockApi({ [DESIGN]: [ok(iepDesign({ can_delete_plan: false }))], [iepPlanPath(IEP_STUDENT_ID, 4)]: [{ status: 409, body: { errors: "Evidence or reports were already made. The plan cannot be deleted." } }] });
+      mockApi({ [DESIGN]: [ok(iepDesign({ can_delete_plan: false }))], [iepPlanPath(PLAN_ID, 4)]: [{ status: 409, body: { errors: "Evidence or reports were already made. The plan cannot be deleted." } }] });
 
       await userEvent.click(screen.getByRole("button", { name: IepPlanText.DELETE }));
 
@@ -850,7 +835,7 @@ describe("/iep/students/[id]", () => {
 
     it("sends the note with its goal, limits and counts it, and shows the plan that comes back", async () => {
       await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
-      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotesPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: withNotes({ can_manage: true }) } }] });
+      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotesPath(PLAN_ID)]: [{ status: 201, body: { data: withNotes({ can_manage: true }) } }] });
 
       await userEvent.click(screen.getByRole("button", { name: IepNoteText.ADD }));
       const dialog = screen.getByRole("dialog", { name: IepNoteText.TITLE_GOAL });
@@ -868,7 +853,7 @@ describe("/iep/students/[id]", () => {
 
     it("sends a note on the whole plan without a goal", async () => {
       await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
-      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotesPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: withNotes() } }] });
+      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotesPath(PLAN_ID)]: [{ status: 201, body: { data: withNotes() } }] });
 
       await userEvent.click(screen.getByRole("button", { name: IepNoteText.ADD_PLAN }));
       const dialog = screen.getByRole("dialog", { name: IepNoteText.TITLE });
@@ -944,7 +929,7 @@ describe("/iep/students/[id]", () => {
   describe("readiness", () => {
     it("marks a draft ready with the version it was read at, and says so", async () => {
       await open(iepDesign({ can_manage: true, version: 4 }), MANAGER);
-      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(IEP_STUDENT_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 5, can_manage: true }))] });
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 5, can_manage: true }))] });
 
       await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
 
@@ -956,7 +941,7 @@ describe("/iep/students/[id]", () => {
 
     it("shows the reason as a message when the plan is not ready yet, and keeps the plan as it was", async () => {
       await open(iepDesign({ can_manage: true }), MANAGER);
-      mockApi({ [DESIGN]: [ok(iepDesign({ can_manage: true }))], [iepReadinessPath(IEP_STUDENT_ID)]: [{ status: 409, body: { errors: "An IEP is ready only with an active goal that has a responsible teacher" } }] });
+      mockApi({ [DESIGN]: [ok(iepDesign({ can_manage: true }))], [iepReadinessPath(PLAN_ID)]: [{ status: 409, body: { errors: "An IEP is ready only with an active goal that has a responsible teacher" } }] });
 
       await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
 
@@ -984,7 +969,7 @@ describe("/iep/students/[id]", () => {
     it("takes it back to a draft with the version it was read at once the answer is yes", async () => {
       vi.spyOn(confirm, "ask").mockResolvedValue(true);
       await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY, version: 4 }), MANAGER);
-      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(IEP_STUDENT_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT, version: 5, can_manage: true }))] });
+      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT, version: 5, can_manage: true }))] });
 
       await userEvent.click(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT }));
 
@@ -997,7 +982,7 @@ describe("/iep/students/[id]", () => {
     it("asks nothing for Mark Ready", async () => {
       const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
       await open(iepDesign({ can_manage: true, version: 4 }), MANAGER);
-      mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(IEP_STUDENT_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 5, can_manage: true }))] });
+      mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 5, can_manage: true }))] });
 
       await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
 

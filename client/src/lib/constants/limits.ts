@@ -50,6 +50,11 @@ export const LIMITS = {
   IEP_TEXT_MAX: 2000,
   // A goal, its strategy and its criteria are written in points, as many as this and as long as this.
   IEP_POINTS_MAX: 8,
+  // A plan covers one to six weeks.
+  IEP_PLAN_WEEKS_MAX: 6,
+  // Plans of one student that are listed.
+  IEP_PLANS_MAX: 200,
+  IEP_STATUS_MAX: 40,
   IEP_POINT_MAX: 240,
   // A note of the coordinator on a plan or one of its goals, and the most a plan is read with.
   IEP_NOTE_MAX: 500,

@@ -13,7 +13,8 @@ import {
   includedGoalIds,
   mondayOf,
   toEntryBodies,
-  weekOptions,
+  planWeekOptions,
+  startingWeek,
   type EntryField,
   type EntryForms,
 } from "#lib/utils/iep-evidence.ts";
@@ -22,7 +23,6 @@ import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
-const RECENT_WEEKS = 12;
 
 // State of /iep/students/[id]/evidence: one week of a student, the form of each goal the caller may write,
 // and the submit and reopen steps.
@@ -30,7 +30,7 @@ export class IepEvidenceWeekState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   evidence = $state<Evidence | null>(null);
   week = $state("");
-  weeksWithEvidence = $state<string[]>([]);
+  planWeeks = $state<string[]>([]);
   noSchoolWeeks = $state<string[]>([]);
   forms = $state<EntryForms>({});
   // The goals whose card is open, and those whose form is open for writing.
@@ -57,7 +57,7 @@ export class IepEvidenceWeekState {
   readonly maxReason = LIMITS.IEP_REASON_MAX;
 
   constructor(
-    readonly studentId: string,
+    readonly planId: string,
     private readonly today: () => string,
     // Called once a week was submitted, so the steps of the student count it.
     private readonly onSubmitted: () => void = () => {},
@@ -67,19 +67,23 @@ export class IepEvidenceWeekState {
 
   // Computed when read, because the day comes from the constructor.
   get options() {
-    return weekOptions(this.today(), RECENT_WEEKS, this.weeksWithEvidence, this.noSchoolWeeks);
+    return planWeekOptions(this.planWeeks, this.noSchoolWeeks);
   }
 
-  async load(week = this.week) {
+  async load(week: string | null = null) {
     this.status = LoadStatus.LOADING;
-    const [result, weeks] = await Promise.all([fetchEvidence(this.studentId, week), fetchEvidenceWeeks(this.studentId)]);
+    const weeks = await fetchEvidenceWeeks(this.planId);
+    if (weeks.status !== LoadStatus.OK) {
+      this.status = weeks.status;
+      return;
+    }
+    this.planWeeks = weeks.data.items.map((item) => item.week_starting);
+    this.noSchoolWeeks = weeks.data.no_school_weeks;
+    week ??= this.planWeeks.includes(this.week) ? this.week : startingWeek(this.planWeeks, this.today());
+    const result = await fetchEvidence(this.planId, week);
     if (result.status !== LoadStatus.OK) {
       this.status = result.status;
       return;
-    }
-    if (weeks.status === LoadStatus.OK) {
-      this.weeksWithEvidence = weeks.data.items.map((item) => item.week_starting);
-      this.noSchoolWeeks = weeks.data.no_school_weeks;
     }
     if (week !== this.week) this.expanded = [];
     this.week = week;
@@ -188,7 +192,7 @@ export class IepEvidenceWeekState {
     this.touched = true;
     if (!this.evidence || !this.canSave) return false;
     this.saving = true;
-    const result = await saveEvidence(this.studentId, this.#body(this.evidence.version));
+    const result = await saveEvidence(this.planId, this.#body(this.evidence.version));
     this.saving = false;
     return this.#settle(result, IepEvidenceText.SAVED);
   }
@@ -207,7 +211,7 @@ export class IepEvidenceWeekState {
     this.saving = true;
     let version = this.evidence.version;
     if (this.dirty || version === 0) {
-      const saved = await saveEvidence(this.studentId, this.#body(version));
+      const saved = await saveEvidence(this.planId, this.#body(version));
       if (saved.status !== LoadStatus.OK) {
         this.saving = false;
         await this.#settle(saved, null);
@@ -215,7 +219,7 @@ export class IepEvidenceWeekState {
       }
       version = saved.data.version;
     }
-    const result = await submitEvidence(this.studentId, this.#body(version));
+    const result = await submitEvidence(this.planId, this.#body(version));
     this.saving = false;
     if (await this.#settle(result, IepEvidenceText.SUBMITTED_DONE)) this.onSubmitted();
   }
@@ -230,7 +234,7 @@ export class IepEvidenceWeekState {
     const sure = await confirm.ask({ title: IepGoalListText.DISCARD, message: IepGoalListText.DISCARD_MESSAGE, confirmLabel: IepGoalListText.DISCARD });
     if (!sure) return;
     this.saving = true;
-    const result = await discardEvidence(this.studentId, this.week, this.evidence.version);
+    const result = await discardEvidence(this.planId, this.week, this.evidence.version);
     this.saving = false;
     if (await this.#settle(result, IepGoalListText.DISCARDED)) this.onSubmitted();
   }
@@ -258,7 +262,7 @@ export class IepEvidenceWeekState {
     this.reasonTouched = true;
     if (!this.evidence || this.reason.trim() === "") return;
     this.saving = true;
-    const result = await reopenEvidence(this.studentId, { week_starting: this.week, expected_version: this.evidence.version, reason: this.reason.trim(), confirmed: true });
+    const result = await reopenEvidence(this.planId, { week_starting: this.week, expected_version: this.evidence.version, reason: this.reason.trim(), confirmed: true });
     this.saving = false;
     if (await this.#settle(result, IepEvidenceText.REOPENED)) this.closeReopen();
   }

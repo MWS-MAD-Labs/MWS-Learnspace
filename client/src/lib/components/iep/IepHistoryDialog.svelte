@@ -21,7 +21,6 @@
         <dl>
           <div><dt>{IepText.STRATEGY}</dt><dd><PointList points={version.strategy_points} /></dd></div>
           <div><dt>{IepText.CRITERIA}</dt><dd><PointList points={version.criteria_points} /></dd></div>
-          <div><dt>{IepText.EFFECTIVE}</dt><dd>{IepText.FROM} {shortDateLabel(version.effective_from)} {version.effective_to ? `${IepText.UNTIL} ${shortDateLabel(version.effective_to)}` : IepText.OPEN_ENDED}</dd></div>
         </dl>
       </li>
     {/each}

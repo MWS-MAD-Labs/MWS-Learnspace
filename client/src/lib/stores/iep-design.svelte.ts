@@ -1,18 +1,18 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepGoal, addIepNote, deleteIepGoal, deleteIepPlan, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepGoal, addIepNote, deleteIepGoal, deleteIepPlan, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, createIepPlan, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepFormText, IepGoalListText, IepNoteText, IepPlanText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
-import { defaultGoalEnd, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
+import { emptyGoalForm, emptyPlanForm, planFormErrors, toPlanBody, type PlanForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
-import type { IepDesign, IepGoal, IepNote, IepProgress } from "#lib/validation/iep.ts";
+import type { IepDesign, IepGoal, IepNote, IepPlanItem, IepProgress } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
@@ -25,6 +25,9 @@ const RECENT_REPORTS = 20;
 export class IepDesignState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   design = $state<IepDesign | null>(null);
+  // The plan being looked at; null until the plan of today is read. The plans of the student, newest period first.
+  planId = $state<string | null>(null);
+  plans = $state<IepPlanItem[]>([]);
   // Weeks of evidence that were submitted; null while unknown, which locks and hints nothing.
   submittedWeeks = $state<number | null>(null);
   readonly noEvidenceYet = $derived(this.submittedWeeks === 0);
@@ -48,7 +51,6 @@ export class IepDesignState {
   goalPage = $state(1);
   goalPageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
   // True once the person changed the end of a new goal, so moving the start no longer moves the end.
-  #endChosen = false;
   saving = $state(false);
   refusal = $state<string | null>(null);
   // The note being written: for a goal, or for the plan as a whole when goalId is null.
@@ -77,25 +79,89 @@ export class IepDesignState {
 
   constructor(
     readonly studentId: string,
-    private readonly today: () => string,
+    readonly today: () => string,
   ) {}
 
   async load() {
     this.status = LoadStatus.LOADING;
-    const result = await fetchIepDesign(this.studentId);
+    const result = await this.#fetchDesign();
     if (result.status !== LoadStatus.OK) {
       this.status = result.status;
       return;
     }
     this.design = result.data;
+    this.planId = result.data.plan?.id ?? null;
+    await this.#loadPlans();
     this.status = LoadStatus.OK;
     this.#stale = false;
     await this.#loadWeeks();
   }
 
-  // Only a ready plan has evidence to count.
+  #fetchDesign() {
+    return this.planId ? fetchIepPlan(this.planId) : fetchIepDesign(this.studentId);
+  }
+
+  async #loadPlans() {
+    const plans = await fetchIepPlans(this.studentId);
+    this.plans = plans.status === LoadStatus.OK ? plans.data : [];
+  }
+
+  // Looks at another plan of the student, or at the plan of today when no id is given.
+  async selectPlan(planId: string | null) {
+    this.planId = planId;
+    await this.load();
+  }
+
+  // ---- The form of a new plan
+
+  planForm = $state<PlanForm | null>(null);
+  readonly planErrors = $derived(this.planForm ? planFormErrors(this.planForm) : {});
+  readonly canCreatePlan = $derived(this.planForm !== null && Object.keys(this.planErrors).length === 0 && !this.saving);
+
+  openCreatePlan(copyGoals: boolean) {
+    this.planForm = emptyPlanForm(this.plans, this.today(), copyGoals);
+    this.refusal = null;
+  }
+
+  closeCreatePlan() {
+    this.planForm = null;
+  }
+
+  setPlanField(field: "period_start" | "weeks" | "copy_goals", value: string | boolean) {
+    if (!this.planForm) return;
+    this.planForm = { ...this.planForm, [field]: value };
+    this.refusal = null;
+  }
+
+  async saveCreatePlan() {
+    if (!this.planForm || !this.canCreatePlan) return;
+    if (await this.createPlan(toPlanBody(this.planForm))) this.planForm = null;
+  }
+
+  // Starts a plan for a period, empty or with the active goals of the plan before it, and looks at it.
+  async createPlan(body: { period_start: string; weeks: number; copy_goals: boolean }): Promise<boolean> {
+    if (this.saving) return false;
+    this.saving = true;
+    const result = await createIepPlan(this.studentId, body);
+    this.saving = false;
+    if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) {
+      this.refusal = result.message;
+      return false;
+    }
+    if (result.status !== LoadStatus.OK) {
+      toast.error(ToastMessage.FAILED);
+      return false;
+    }
+    this.refusal = null;
+    this.planId = result.data.plan?.id ?? null;
+    await this.load();
+    toast.success(IepPlanText.CREATED);
+    return true;
+  }
+
+  // Only a ready or closed plan has evidence to count.
   async #loadWeeks() {
-    if (this.design?.plan_status !== IepPlanStatus.READY) {
+    if (!this.planId || (this.design?.plan_status !== IepPlanStatus.READY && this.design?.plan_status !== IepPlanStatus.CLOSED)) {
       this.submittedWeeks = null;
       this.reportCount = null;
       this.weeks = [];
@@ -104,13 +170,13 @@ export class IepDesignState {
       this.progress = null;
       return;
     }
-    const weeks = await fetchEvidenceWeeks(this.studentId);
+    const weeks = await fetchEvidenceWeeks(this.planId);
     this.weeks = weeks.status === LoadStatus.OK ? weeks.data.items : [];
     this.submittedWeeks = weeks.status === LoadStatus.OK ? weeks.data.items.filter((item) => item.state === IepEvidenceState.SUBMITTED).length : null;
     const reports = await fetchStudentReports(this.studentId, { [IepReportQuery.SIZE]: String(RECENT_REPORTS) });
     this.recentReports = reports.status === LoadStatus.OK ? reports.data.items : [];
     this.reportCount = reports.status === LoadStatus.OK ? reports.data.paging.total : null;
-    const progress = await fetchIepProgress(this.studentId);
+    const progress = await fetchIepProgress(this.planId);
     this.progress = progress.status === LoadStatus.OK ? progress.data : null;
     this.progressKnown = true;
   }
@@ -123,7 +189,7 @@ export class IepDesignState {
   async refreshIfStale() {
     if (!this.#stale || this.status !== LoadStatus.OK) return;
     this.#stale = false;
-    const result = await fetchIepDesign(this.studentId);
+    const result = await this.#fetchDesign();
     if (result.status === LoadStatus.OK) this.design = result.data;
     await this.#loadWeeks();
   }
@@ -194,23 +260,28 @@ export class IepDesignState {
     const sure = await confirm.ask({ title: IepPlanText.DELETE_TITLE, message: IepPlanText.DELETE_MESSAGE, confirmLabel: IepPlanText.DELETE });
     if (!sure) return;
     this.saving = true;
-    const result = await deleteIepPlan(this.studentId, design.version);
+    const result = await deleteIepPlan(this.planId ?? "", design.version);
     this.saving = false;
     if (result.status === LoadStatus.INVALID) toast.error(result.message);
     else if (result.status === LoadStatus.CONFLICT) {
       toast.error(result.message);
       await this.load();
-    } else await this.#settle(result, () => {}, IepPlanText.DELETED);
+    } else if (await this.#settle(result, () => {}, IepPlanText.DELETED)) {
+      // The student is shown the plan of today again, and the list of plans loses this one.
+      this.planId = this.design?.plan?.id ?? null;
+      await this.#loadPlans();
+      await this.#loadWeeks();
+    }
   }
 
   // ---- Goal form
 
   openAdd() {
-    this.#openForm(emptyGoalForm(this.today()), null);
+    this.#openForm(emptyGoalForm(), null);
   }
 
   openRevise(goal: IepGoal) {
-    this.#openForm(goalFormOf(goal, this.today()), goal);
+    this.#openForm(goalFormOf(goal), goal);
   }
 
   #openForm(form: GoalForm, goal: IepGoal | null) {
@@ -219,7 +290,6 @@ export class IepDesignState {
     this.revising = goal;
     this.touched = false;
     this.touchedFields = [];
-    this.#endChosen = false;
     this.refusal = null;
   }
 
@@ -235,17 +305,6 @@ export class IepDesignState {
     this.refusal = null;
   }
 
-  setField(field: "effective_from" | "effective_to", value: string) {
-    if (!this.form) return;
-    const next = { ...this.form, [field]: value };
-    if (field === "effective_to") this.#endChosen = true;
-    // A new goal runs a week from its start until the person picks another end.
-    if (field === "effective_from" && this.revising === null && !this.#endChosen && value !== "") next.effective_to = defaultGoalEnd(value);
-    this.form = next;
-    this.#touch(field);
-    this.refusal = null;
-  }
-
   #touch(field: string) {
     if (!this.touchedFields.includes(field)) this.touchedFields = [...this.touchedFields, field];
   }
@@ -257,7 +316,7 @@ export class IepDesignState {
     this.saving = true;
     const body = toGoalBody(form);
     const goal = this.revising;
-    const result = goal ? await reviseIepGoal(goal.id, { ...body, expected_lifecycle_version: goal.lifecycle_version }) : await addIepGoal(this.studentId, body);
+    const result = goal ? await reviseIepGoal(goal.id, { ...body, expected_lifecycle_version: goal.lifecycle_version }) : await addIepGoal(this.planId ?? "", body);
     this.saving = false;
     await this.#settle(result, () => this.closeForm(), goal ? IepText.GOAL_REVISED : IepText.GOAL_ADDED);
   }
@@ -286,7 +345,7 @@ export class IepDesignState {
     this.noteTouched = true;
     if (!noting || !this.canSaveNote) return;
     this.saving = true;
-    const result = await addIepNote(this.studentId, { goal_id: noting.goalId, text: this.noteText.trim() });
+    const result = await addIepNote(this.planId ?? "", { goal_id: noting.goalId, text: this.noteText.trim() });
     this.saving = false;
     await this.#settle(result, () => this.closeNote(), IepNoteText.ADDED);
   }
@@ -362,7 +421,7 @@ export class IepDesignState {
     // Taking the IEP back to a draft pauses what depends on it, so it is asked first.
     if (readiness === IepReadiness.DRAFT && !(await confirm.ask({ title: IepText.DRAFT_TITLE, message: IepText.DRAFT_MESSAGE, confirmLabel: IepText.DRAFT_TITLE }))) return;
     this.saving = true;
-    const result = await setIepReadiness(this.studentId, { expected_version: design.version, readiness });
+    const result = await setIepReadiness(this.planId ?? "", { expected_version: design.version, readiness });
     this.saving = false;
     await this.#settle(result, () => {}, readiness === IepReadiness.READY ? IepText.READY_MARKED : IepText.DRAFT_MARKED);
     // A refusal that is not a conflict (the plan is not ready yet) shows as a message.

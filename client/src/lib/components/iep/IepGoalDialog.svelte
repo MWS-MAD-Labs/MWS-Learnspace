@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Button, Dialog, PointsInput, TextInput } from "#lib/components/ui/index.ts";
+  import { Button, Dialog, PointsInput } from "#lib/components/ui/index.ts";
   import { ButtonLabel, IepFormText } from "#lib/constants/copy.ts";
-  import { ButtonType, ButtonVariant, InputType } from "#lib/constants/ui.ts";
+  import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
 
   let { state }: { state: IepDesignState } = $props();
@@ -24,10 +24,6 @@
       <PointsInput id="iep-goal-points" label={IepFormText.GOAL_LABEL} points={form.goal_points} error={errors.goal_points} onchange={(points) => state.setPoints("goal_points", points)} />
       <PointsInput id="iep-strategy-points" label={IepFormText.STRATEGY_LABEL} points={form.strategy_points} error={errors.strategy_points} onchange={(points) => state.setPoints("strategy_points", points)} />
       <PointsInput id="iep-criteria-points" label={IepFormText.CRITERIA_LABEL} points={form.criteria_points} error={errors.criteria_points} onchange={(points) => state.setPoints("criteria_points", points)} />
-      <div class="dates">
-        <TextInput id="iep-goal-from" label={IepFormText.FROM_LABEL} type={InputType.DATE} value={form.effective_from} error={errors.effective_from} oninput={(value) => state.setField("effective_from", value)} />
-        <TextInput id="iep-goal-to" label={IepFormText.TO_LABEL} type={InputType.DATE} value={form.effective_to} error={errors.effective_to} oninput={(value) => state.setField("effective_to", value)} />
-      </div>
       <p class="owner">
         <span class="owner-label">{IepFormText.OWNERS_LEGEND}</span>
         {#if supports.length > 0}

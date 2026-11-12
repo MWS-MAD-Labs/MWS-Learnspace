@@ -7,9 +7,9 @@ import {
   IepOutstandingHint,
   IepOutstandingLabel,
   IepPlanStatusLabel,
+  IepPlanText,
   IepStepText,
   IepTabLabel,
-  IepText,
   ClassText,
 } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, SpecialNeedType } from "#lib/constants/iep.ts";
@@ -18,8 +18,10 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
+import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
+import type { SelectOption } from "./select.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
+import { mondayOf } from "./iep-evidence.ts";
 import { addDays, formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 
 export enum IepColumn {
@@ -82,6 +84,7 @@ export const PLAN_STATUS_TONE: Record<IepPlanStatus, BadgeTone> = {
   [IepPlanStatus.READY]: BadgeTone.SUCCESS,
   [IepPlanStatus.DRAFT]: BadgeTone.INFO,
   [IepPlanStatus.NOT_STARTED]: BadgeTone.NEUTRAL,
+  [IepPlanStatus.CLOSED]: BadgeTone.NEUTRAL,
 };
 
 export const GOAL_STATUS_TONE: Record<IepGoalStatus, BadgeTone> = {
@@ -89,14 +92,13 @@ export const GOAL_STATUS_TONE: Record<IepGoalStatus, BadgeTone> = {
   [IepGoalStatus.ACHIEVED]: BadgeTone.ACCENT,
 };
 
-// A goal whose period is over without being achieved is red, one that was achieved is gold. The edge of its card follows its state.
-export const ENDED_TONE = BadgeTone.DANGER;
-export const goalCardTone = (status: IepGoalStatus, ended: boolean) => (ended ? ENDED_TONE : GOAL_STATUS_TONE[status]);
+export const goalCardTone = (status: IepGoalStatus) => GOAL_STATUS_TONE[status];
 
 export const PLAN_STATUS_LABEL: Record<IepPlanStatus, IepPlanStatusLabel> = {
   [IepPlanStatus.NOT_STARTED]: IepPlanStatusLabel.NOT_STARTED,
   [IepPlanStatus.DRAFT]: IepPlanStatusLabel.DRAFT,
   [IepPlanStatus.READY]: IepPlanStatusLabel.READY,
+  [IepPlanStatus.CLOSED]: IepPlanStatusLabel.CLOSED,
 };
 
 export const GOAL_STATUS_LABEL: Record<IepGoalStatus, IepGoalStatusLabel> = {
@@ -148,26 +150,17 @@ export type GoalForm = {
   goal_points: string[];
   strategy_points: string[];
   criteria_points: string[];
-  effective_from: string;
-  effective_to: string;
 };
 
-export type GoalFormErrors = { goal_points?: string; strategy_points?: string; criteria_points?: string; effective_from?: string; effective_to?: string };
+export type GoalFormErrors = { goal_points?: string; strategy_points?: string; criteria_points?: string };
 
-// A goal runs a week unless the teacher says otherwise, and it never runs on without an end.
-const GOAL_DEFAULT_DAYS = 6;
-export const defaultGoalEnd = (from: string) => addDays(from, GOAL_DEFAULT_DAYS);
-
-export const emptyGoalForm = (today: string): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints(), criteria_points: emptyPoints(), effective_from: today, effective_to: defaultGoalEnd(today) });
+export const emptyGoalForm = (): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints(), criteria_points: emptyPoints() });
 
 // The form of a goal as it stands now, to write the next version from.
-export const goalFormOf = (goal: IepGoal, today: string): GoalForm => ({
+export const goalFormOf = (goal: IepGoal): GoalForm => ({
   goal_points: [...goal.current.goal_points],
   strategy_points: [...goal.current.strategy_points],
   criteria_points: [...goal.current.criteria_points],
-  effective_from: goal.current.effective_from,
-  // A goal from before the end was required gets a week from today (or from its start, when that is later).
-  effective_to: goal.current.effective_to ?? defaultGoalEnd(today > goal.current.effective_from ? today : goal.current.effective_from),
 });
 
 // At least one point with something in it, and none past the limit of a point.
@@ -178,9 +171,6 @@ export function goalFormErrors(form: GoalForm): GoalFormErrors {
   if (noPoints(form.goal_points)) errors.goal_points = IepFormText.GOAL_REQUIRED;
   if (noPoints(form.strategy_points)) errors.strategy_points = IepFormText.STRATEGY_REQUIRED;
   if (noPoints(form.criteria_points)) errors.criteria_points = IepFormText.CRITERIA_REQUIRED;
-  if (form.effective_from === "") errors.effective_from = IepFormText.FROM_REQUIRED;
-  if (form.effective_to === "") errors.effective_to = IepFormText.TO_REQUIRED;
-  else if (form.effective_from !== "" && form.effective_to < form.effective_from) errors.effective_to = IepFormText.DATE_ORDER;
   return errors;
 }
 
@@ -190,8 +180,6 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   goal_points: cleanPoints(form.goal_points),
   strategy_points: cleanPoints(form.strategy_points),
   criteria_points: cleanPoints(form.criteria_points),
-  effective_from: form.effective_from,
-  effective_to: form.effective_to,
 });
 
 // ---- Tabs of one student
@@ -199,10 +187,8 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
 export type IepStudentTab = { label: IepTabLabel; href: string };
 
 export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)}/plan`;
-export const iepMonthlyRoute = (studentId: string) => `${iepStudentRoute(studentId)}/monthly`;
-export const iepSemesterRoute = (studentId: string) => `${iepStudentRoute(studentId)}/semester`;
 
-// Overview and Plan are always there. Weekly evidence and reports are for a ready plan.
+// Overview and Plan are always there. Weekly evidence and the report are for a plan that is ready or closed.
 export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
   return [
     { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) },
@@ -210,8 +196,6 @@ export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab
     ...(ready
       ? [
           { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },
-          { label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) },
-          { label: IepTabLabel.SEMESTER, href: iepSemesterRoute(studentId) },
           { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId) },
         ]
       : []),
@@ -227,7 +211,7 @@ export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[]):
 
 // The pages that wait for a ready plan.
 export const needsReadyPlan = (pathname: string, studentId: string) =>
-  [iepEvidenceRoute(studentId), iepMonthlyRoute(studentId), iepSemesterRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  [iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 // ---- What to do next on the plan
 
@@ -250,15 +234,6 @@ export type GoalFilter = IepGoalStatus | typeof ALL_GOAL_STATUSES;
 
 export const visibleGoals = (goals: readonly IepGoal[], filter: GoalFilter): IepGoal[] => (filter === ALL_GOAL_STATUSES ? [...goals] : goals.filter((goal) => goal.status === filter));
 
-// An active goal whose end has passed: it still stands, but nothing is asked for it any more.
-export const goalEnded = (goal: IepGoal, today: string) => goal.status === IepGoalStatus.ACTIVE && goal.current.effective_to !== null && goal.current.effective_to < today;
-
-// "26 Sept to 2 Oct", or the old open form for a goal from before every goal had an end.
-export const goalPeriodLabel = (goal: IepGoal) =>
-  goal.current.effective_to === null
-    ? `${IepText.FROM} ${shortDateLabel(goal.current.effective_from)}, ${IepText.OPEN_ENDED}`
-    : `${shortDateLabel(goal.current.effective_from)} to ${shortDateLabel(goal.current.effective_to)}`;
-
 // Where Back goes from a page of a student: the page before it when that was another page of the same student, with its
 // filters, and the list of students otherwise (a page opened by its address, or from somewhere else).
 export function iepBackTarget(previous: { pathname: string; search: string } | null, current: string, studentId: string): string {
@@ -275,3 +250,46 @@ export const notesOf = (notes: readonly IepNote[], goalId: string | null) => not
 // The SE Teacher resolves an open note; the coordinator who wrote it can take it back while it is open.
 export const canResolveNote = (note: IepNote, canWrite: boolean) => canWrite && note.resolved_at === null;
 export const canWithdrawNote = (note: IepNote, canManage: boolean, email: string | undefined) => canManage && note.resolved_at === null && email !== undefined && note.author === email;
+
+// ---- The plans of a student
+
+// A plan or a report can be written for or read once the plan is ready, and after it closed.
+export const planHasWeeks = (status: IepPlanStatus) => status === IepPlanStatus.READY || status === IepPlanStatus.CLOSED;
+
+// "14 Sept to 4 Oct 2026 (3 weeks)".
+export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end" | "weeks">) =>
+  `${shortDateLabel(plan.period_start)} to ${shortDateLabel(plan.period_end)} ${plan.period_end.slice(0, 4)} (${plan.weeks} ${plan.weeks === 1 ? IepPlanText.WEEK : IepPlanText.WEEKS_COUNT})`;
+
+export const planOptions = (plans: readonly IepPlanItem[]): SelectOption[] => plans.map((plan) => ({ value: plan.id, label: `${planPeriodLabel(plan)}, ${PLAN_STATUS_LABEL[plan.plan_status]}` }));
+
+// Monday to start a plan on, and the weeks it can last.
+export const PLAN_WEEK_CHOICES: SelectOption[] = Array.from({ length: LIMITS.IEP_PLAN_WEEKS_MAX }, (_, index) => ({ value: String(index + 1), label: String(index + 1) }));
+
+export type PlanForm = { period_start: string; weeks: string; copy_goals: boolean };
+export type PlanFormErrors = { period_start?: string; weeks?: string };
+
+// The Monday to offer: this week, or the week after the last plan when this week is taken.
+export function defaultPlanStart(plans: readonly Pick<IepPlanInfo, "period_start" | "period_end">[], today: string): string {
+  const start = mondayOf(today);
+  const taken = plans.some((plan) => plan.period_start <= addDays(start, 6) && plan.period_end >= start);
+  if (!taken) return start;
+  const lastEnd = plans.reduce((latest, plan) => (plan.period_end > latest ? plan.period_end : latest), start);
+  return addDays(lastEnd, 1);
+}
+
+export const emptyPlanForm = (plans: readonly Pick<IepPlanInfo, "period_start" | "period_end">[], today: string, copyGoals: boolean): PlanForm => ({
+  period_start: defaultPlanStart(plans, today),
+  weeks: "1",
+  copy_goals: copyGoals,
+});
+
+export function planFormErrors(form: PlanForm): PlanFormErrors {
+  const errors: PlanFormErrors = {};
+  if (form.period_start === "") errors.period_start = IepPlanText.START_REQUIRED;
+  else if (mondayOf(form.period_start) !== form.period_start) errors.period_start = IepPlanText.START_NOT_MONDAY;
+  const weeks = Number(form.weeks);
+  if (!Number.isInteger(weeks) || weeks < 1 || weeks > LIMITS.IEP_PLAN_WEEKS_MAX) errors.weeks = IepPlanText.WEEKS_INVALID;
+  return errors;
+}
+
+export const toPlanBody = (form: PlanForm) => ({ period_start: form.period_start, weeks: Number(form.weeks), copy_goals: form.copy_goals });

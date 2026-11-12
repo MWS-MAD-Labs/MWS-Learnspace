@@ -1,5 +1,5 @@
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
-import type { IepDesign, IepGoal, IepList, IepProgress, IepStudent, IepVersion } from "#lib/validation/iep.ts";
+import type { IepDesign, IepGoal, IepList, IepPlanInfo, IepProgress, IepStudent, IepVersion } from "#lib/validation/iep.ts";
 
 export const IEP_STUDENT_ID = "5d2c0000-0000-4000-8000-000000000001";
 export const GOAL_ID = "9a1e0000-0000-4000-8000-000000000001";
@@ -12,8 +12,6 @@ export const iepVersion = (overrides: Partial<IepVersion> = {}): IepVersion => (
   goal_points: ["Greets a classmate by name"],
   strategy_points: ["Picture cards at the door"],
   criteria_points: ["Three greetings a day for two weeks"],
-  effective_from: "2026-08-03",
-  effective_to: null,
   owners: [TEACHER],
   created_at: "2026-08-03T01:00:00.000Z",
   created_by: "sari@millennia21.id",
@@ -31,7 +29,11 @@ export const iepGoal = (overrides: Partial<IepGoal> = {}): IepGoal => ({
   ...overrides,
 });
 
+export const PLAN_ID = "4e7a0000-0000-4000-8000-000000000001";
+export const iepPlanInfo = (overrides: Partial<IepPlanInfo> = {}): IepPlanInfo => ({ id: PLAN_ID, period_start: "2026-11-02", period_end: "2026-11-15", weeks: 2, copied_from_id: null, ...overrides });
+
 export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
+  plan: iepPlanInfo(),
   student: {
     id: IEP_STUDENT_ID,
     nis: "2400001",
@@ -46,6 +48,7 @@ export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
   goals: [iepGoal()],
   supports: [TEACHER, OTHER_TEACHER],
   can_write: true,
+  can_create_plan: true,
   can_manage: false,
   can_delete_plan: false,
   notes: [],
@@ -54,6 +57,7 @@ export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
 });
 
 export const iepStudent = (overrides: Partial<IepStudent> = {}): IepStudent => ({
+  plan: iepPlanInfo(),
   student: { id: IEP_STUDENT_ID, nis: "2400001", full_name: "Alya Putri" },
   class: { id: "7c1e0000-0000-4000-8000-000000000001", name: "Grade 1 Alpha" },
   plan_status: IepPlanStatus.DRAFT,

@@ -127,6 +127,8 @@ export type IepReportReviewResponse = {
 export type IepReportResponse = {
   id: string;
   student: { id: string; nis: string | null; full_name: string };
+  // The plan the report closes; null for a semester summary.
+  plan_id: string | null;
   report_type: IepReportType;
   period_start: string;
   period_end: string;
@@ -148,6 +150,7 @@ export type IepReportResponse = {
 export type IepReportItem = {
   id: string;
   student: { id: string; full_name: string };
+  plan_id: string | null;
   report_type: IepReportType;
   period_start: string;
   period_end: string;

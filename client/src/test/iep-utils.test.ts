@@ -5,18 +5,18 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, defaultGoalEnd, iepListStatus, iepQueueTabs, notesOf, goalEnded, goalPeriodLabel, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, defaultPlanStart, planFormErrors, planOptions, planPeriodLabel, toPlanBody, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
-const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm("2026-11-05"), goal_points: ["Goal"], strategy_points: ["Strategy"], criteria_points: ["Criteria"], ...overrides });
+const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm(), goal_points: ["Goal"], strategy_points: ["Strategy"], criteria_points: ["Criteria"], ...overrides });
 
 describe("iepBackTarget", () => {
   const STUDENT = "464ab1ec-b1f3-404d-a55d-d928fa82b31d";
   const here = `/iep/students/${STUDENT}/reports/r1`;
 
   it("returns the page before it, with its filters, when it belongs to the same student", () => {
-    expect(iepBackTarget({ pathname: `/iep/students/${STUDENT}/reports`, search: "?report_type=MONTHLY" }, here, STUDENT)).toBe(`/iep/students/${STUDENT}/reports?report_type=MONTHLY`);
+    expect(iepBackTarget({ pathname: `/iep/students/${STUDENT}/reports`, search: "?report_type=PLAN" }, here, STUDENT)).toBe(`/iep/students/${STUDENT}/reports?report_type=PLAN`);
     expect(iepBackTarget({ pathname: `/iep/students/${STUDENT}`, search: "" }, here, STUDENT)).toBe(`/iep/students/${STUDENT}`);
   });
 
@@ -54,22 +54,14 @@ describe("the IEP table", () => {
 });
 
 describe("the goal form", () => {
-  it("starts empty, with today as the start, and asks for the three texts", () => {
-    const errors = goalFormErrors(emptyGoalForm("2026-11-05"));
+  it("starts empty and asks for the three texts", () => {
+    const errors = goalFormErrors(emptyGoalForm());
 
     expect(errors).toEqual({ goal_points: IepFormText.GOAL_REQUIRED, strategy_points: IepFormText.STRATEGY_REQUIRED, criteria_points: IepFormText.CRITERIA_REQUIRED });
-    expect(emptyGoalForm("2026-11-05")).toMatchObject({ effective_from: "2026-11-05", effective_to: "2026-11-11" });
   });
 
-  it("runs a week from its start unless told otherwise, and never without an end", () => {
-    expect(defaultGoalEnd("2026-11-05")).toBe("2026-11-11");
-    expect(defaultGoalEnd("2026-12-28")).toBe("2027-01-03");
-    expect(goalFormErrors(complete({ effective_to: "" }))).toEqual({ effective_to: IepFormText.TO_REQUIRED });
-  });
-
-  it("accepts a complete form, with the same day for both", () => {
+  it("accepts a complete form", () => {
     expect(hasGoalFormErrors(goalFormErrors(complete()))).toBe(false);
-    expect(hasGoalFormErrors(goalFormErrors(complete({ effective_to: "2026-11-05" })))).toBe(false);
   });
 
   it.each([
@@ -78,33 +70,27 @@ describe("the goal form", () => {
     ["a goal point over the limit", { goal_points: ["g".repeat(LIMITS.IEP_POINT_MAX + 1)] }, "goal_points"],
     ["a strategy point over the limit", { strategy_points: ["s".repeat(LIMITS.IEP_POINT_MAX + 1)] }, "strategy_points"],
     ["criteria with no point", { criteria_points: ["", " "] }, "criteria_points"],
-    ["no start", { effective_from: "" }, "effective_from"],
-    ["an end before the start", { effective_from: "2026-11-05", effective_to: "2026-11-04" }, "effective_to"],
   ])("refuses %s", (_label, change, field) => {
     expect(goalFormErrors(complete(change))).toHaveProperty(field);
   });
 
-  it("builds the body with trimmed texts and the end, and no teachers, since the SE Teacher takes the goal", () => {
+  it("builds the body with trimmed texts, and no teachers, since the SE Teacher takes the goal", () => {
     const body = toGoalBody(complete({ goal_points: ["  Goal  ", "", "Second point"], strategy_points: ["Strategy", "  "] }));
 
     expect(body).toEqual({
       goal_points: ["Goal", "Second point"],
       strategy_points: ["Strategy"],
       criteria_points: ["Criteria"],
-      effective_from: "2026-11-05",
-      effective_to: "2026-11-11",
     });
   });
 
   it("makes the form of a goal as it stands now, to write the next version from", () => {
-    const goal = iepGoal({ current: iepVersion({ version: 3, goal_points: ["Now", "And this"], effective_to: "2027-06-30", owners: [TEACHER] }) });
+    const goal = iepGoal({ current: iepVersion({ version: 3, goal_points: ["Now", "And this"], owners: [TEACHER] }) });
 
-    expect(goalFormOf(goal, "2026-11-05")).toEqual({
+    expect(goalFormOf(goal)).toEqual({
       goal_points: ["Now", "And this"],
       strategy_points: ["Picture cards at the door"],
       criteria_points: ["Three greetings a day for two weeks"],
-      effective_from: "2026-08-03",
-      effective_to: "2027-06-30",
     });
   });
 });
@@ -113,32 +99,10 @@ describe("goals of a plan", () => {
   const active = iepGoal();
   const achieved = iepGoal({ id: "6c2d0000-0000-4000-8000-000000000002", status: IepGoalStatus.ACHIEVED });
 
-  it("gives a goal from before every goal had an end a week from today, or from its start when that is later", () => {
-    const open = iepGoal({ current: iepVersion({ effective_from: "2026-08-03", effective_to: null }) });
-    const future = iepGoal({ current: iepVersion({ effective_from: "2026-12-01", effective_to: null }) });
-
-    expect(goalFormOf(open, "2026-11-05").effective_to).toBe("2026-11-11");
-    expect(goalFormOf(future, "2026-11-05").effective_to).toBe("2026-12-07");
-  });
-
   it("filters the goals by status, or shows them all", () => {
     expect(visibleGoals([active, achieved], ALL_GOAL_STATUSES)).toEqual([active, achieved]);
     expect(visibleGoals([active, achieved], IepGoalStatus.ACTIVE)).toEqual([active]);
     expect(visibleGoals([active, achieved], IepGoalStatus.ACHIEVED)).toEqual([achieved]);
-  });
-
-  it("says an active goal has ended once its last day is past, and not an achieved one or one with no end", () => {
-    const ending = iepGoal({ current: iepVersion({ effective_to: "2026-11-04" }) });
-
-    expect(goalEnded(ending, "2026-11-05")).toBe(true);
-    expect(goalEnded(ending, "2026-11-04")).toBe(false);
-    expect(goalEnded(iepGoal({ status: IepGoalStatus.ACHIEVED, current: iepVersion({ effective_to: "2026-11-04" }) }), "2026-11-05")).toBe(false);
-    expect(goalEnded(iepGoal({ current: iepVersion({ effective_to: null }) }), "2026-11-05")).toBe(false);
-  });
-
-  it("writes the period of a goal, with the old open form for a goal with no end", () => {
-    expect(goalPeriodLabel(iepGoal({ current: iepVersion({ effective_from: "2026-09-26", effective_to: "2026-10-02" }) }))).toBe("26 Sept to 2 Oct");
-    expect(goalPeriodLabel(iepGoal({ current: iepVersion({ effective_from: "2026-09-26", effective_to: null }) }))).toBe("from 26 Sept, no end date");
   });
 });
 
@@ -181,14 +145,12 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has Overview and Plan, and the weekly, monthly, semester and report tabs once the plan is ready", () => {
+  it("has Overview and Plan, and the weekly and report tabs once the plan is ready", () => {
     expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN]);
     expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => [tab.label, tab.href])).toEqual([
       [IepTabLabel.OVERVIEW, base],
       [IepTabLabel.PLAN, `${base}/plan`],
       [IepTabLabel.EVIDENCE, `${base}/evidence`],
-      [IepTabLabel.MONTHLY, `${base}/monthly`],
-      [IepTabLabel.SEMESTER, `${base}/semester`],
       [IepTabLabel.REPORTS, `${base}/reports`],
     ]);
   });
@@ -206,8 +168,6 @@ describe("the tabs of a student", () => {
   it("tells the pages that wait for a ready plan from the others", () => {
     expect(needsReadyPlan(`${base}/evidence`, IEP_STUDENT_ID)).toBe(true);
     expect(needsReadyPlan(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
-    expect(needsReadyPlan(`${base}/monthly`, IEP_STUDENT_ID)).toBe(true);
-    expect(needsReadyPlan(`${base}/semester`, IEP_STUDENT_ID)).toBe(true);
     expect(needsReadyPlan(base, IEP_STUDENT_ID)).toBe(false);
     expect(needsReadyPlan(`${base}/plan`, IEP_STUDENT_ID)).toBe(false);
   });
@@ -280,5 +240,31 @@ describe("notes of the coordinator", () => {
     expect(iepNextStep({ ...open, can_write: true, can_manage: false })?.message).toBe(IepStepText.RESOLVE_NOTES);
     expect(iepNextStep({ ...open, can_write: false, can_manage: true })?.message).toBe(IepStepText.WAIT_FOR_NOTES);
     expect(iepNextStep({ ...open, open_note_count: 0, can_write: false, can_manage: true })?.message).toBe(IepStepText.MARK_READY);
+  });
+});
+
+describe("the plans of a student", () => {
+  it("offers this week to start, or the week after the last plan when this one is taken", () => {
+    expect(defaultPlanStart([], "2026-11-05")).toBe("2026-11-02");
+    expect(defaultPlanStart([{ period_start: "2026-11-02", period_end: "2026-11-15" }], "2026-11-05")).toBe("2026-11-16");
+    expect(defaultPlanStart([{ period_start: "2026-10-05", period_end: "2026-10-18" }], "2026-11-05")).toBe("2026-11-02");
+  });
+
+  it("asks for a Monday and from 1 to 6 weeks", () => {
+    expect(planFormErrors({ period_start: "2026-11-02", weeks: "3", copy_goals: false })).toEqual({});
+    expect(planFormErrors({ period_start: "", weeks: "3", copy_goals: false }).period_start).toBeDefined();
+    expect(planFormErrors({ period_start: "2026-11-03", weeks: "3", copy_goals: false }).period_start).toBeDefined();
+    for (const weeks of ["0", "7", "1.5", ""]) expect(planFormErrors({ period_start: "2026-11-02", weeks, copy_goals: false }).weeks).toBeDefined();
+  });
+
+  it("sends the weeks as a number", () => {
+    expect(toPlanBody({ period_start: "2026-11-02", weeks: "4", copy_goals: true })).toEqual({ period_start: "2026-11-02", weeks: 4, copy_goals: true });
+  });
+
+  it("names a plan by its dates and weeks, with its status in the picker", () => {
+    const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-15", weeks: 2, copied_from_id: null };
+    expect(planPeriodLabel(plan)).toBe("2 Nov to 15 Nov 2026 (2 weeks)");
+    expect(planPeriodLabel({ ...plan, weeks: 1 })).toContain("(1 week)");
+    expect(planOptions([{ ...plan, plan_status: IepPlanStatus.CLOSED, goal_count: 1, report: null }])[0]!.label).toBe("2 Nov to 15 Nov 2026 (2 weeks), Closed");
   });
 });
