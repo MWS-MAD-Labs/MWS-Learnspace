@@ -1024,3 +1024,35 @@ describe("/iep/students/[id]", () => {
     expect(ToastMessage.FAILED).toBeDefined();
   });
 });
+
+describe("/iep/students/[id], creating a plan", () => {
+  const openPlan = async (design = iepDesign({ goals: [] })) => {
+    const fetch = mockApi({ [DESIGN]: [ok(design), ok(design)], [iepStudentPlansPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: design } }] });
+    as(WRITER);
+    render(DesignPage);
+    await screen.findByRole("heading", { name: design.student.full_name });
+    await userEvent.click(screen.getByRole("button", { name: IepPlanText.CREATE }));
+    return { fetch, dialog: await screen.findByRole("dialog", { name: IepPlanText.CREATE }) };
+  };
+
+  it("offers this week, names it, and loses the name when the day is not a Monday", async () => {
+    const { dialog } = await openPlan();
+
+    expect(within(dialog).getByLabelText(IepPlanText.PERIOD_START)).toHaveValue("2026-11-02");
+    expect(within(dialog).getByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
+    await fireEvent.input(within(dialog).getByLabelText(IepPlanText.PERIOD_START), { target: { value: "2026-11-10" } });
+    expect(within(dialog).queryByText(/^Week \d/)).toBeNull();
+    expect(within(dialog).getByRole("button", { name: IepPlanText.SAVE })).toBeDisabled();
+    await fireEvent.input(within(dialog).getByLabelText(IepPlanText.PERIOD_START), { target: { value: "2026-11-09" } });
+    expect(within(dialog).getByText("Week 2, November 2026 (9 Nov to 15 Nov)")).toBeInTheDocument();
+  });
+
+  it("sends a plan of one week", async () => {
+    const { fetch, dialog } = await openPlan();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: IepPlanText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(sent(fetch, "POST")).toEqual({ period_start: "2026-11-02", weeks: 1, copy_goals: false });
+  });
+});

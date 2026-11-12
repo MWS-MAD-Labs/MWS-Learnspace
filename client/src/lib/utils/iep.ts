@@ -21,7 +21,7 @@ import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import type { SelectOption } from "./select.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
-import { mondayOf } from "./iep-evidence.ts";
+import { mondayOf, weekLabel, weekShortLabel } from "./iep-evidence.ts";
 import { addDays, formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 
 export enum IepColumn {
@@ -256,11 +256,12 @@ export const canWithdrawNote = (note: IepNote, canManage: boolean, email: string
 // A plan or a report can be written for or read once the plan is ready, and after it closed.
 export const planHasWeeks = (status: IepPlanStatus) => status === IepPlanStatus.READY || status === IepPlanStatus.CLOSED;
 
-// "2 Nov to 8 Nov 2026": the week of a plan.
-export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) =>
-  `${shortDateLabel(plan.period_start)} to ${shortDateLabel(plan.period_end)} ${plan.period_end.slice(0, 4)}`;
+// "Week 2, November 2026 (9 Nov to 15 Nov)": the week of a plan.
+export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start">) => weekLabel(plan.period_start);
 
-export const planOptions = (plans: readonly IepPlanItem[]): SelectOption[] => plans.map((plan) => ({ value: plan.id, label: `${planPeriodLabel(plan)}, ${PLAN_STATUS_LABEL[plan.plan_status]}` }));
+// "Week 2, Nov (9 Nov to 15 Nov), Draft", for the picker of the plan.
+export const planOptions = (plans: readonly IepPlanItem[]): SelectOption[] =>
+  plans.map((plan) => ({ value: plan.id, label: `${weekShortLabel(plan.period_start)} (${shortDateLabel(plan.period_start)} to ${shortDateLabel(plan.period_end)}), ${PLAN_STATUS_LABEL[plan.plan_status]}` }));
 
 
 export type PlanForm = { period_start: string; copy_goals: boolean };
@@ -288,3 +289,7 @@ export function planFormErrors(form: PlanForm): PlanFormErrors {
 }
 
 export const toPlanBody = (form: PlanForm) => ({ period_start: form.period_start, weeks: 1, copy_goals: form.copy_goals });
+
+// The name of the week a plan form is for, once the day is a Monday; null before that.
+export const planFormWeek = (form: Pick<PlanForm, "period_start">): string | null =>
+  form.period_start !== "" && mondayOf(form.period_start) === form.period_start ? weekLabel(form.period_start) : null;

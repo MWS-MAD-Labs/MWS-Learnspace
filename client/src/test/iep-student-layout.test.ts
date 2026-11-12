@@ -164,6 +164,24 @@ describe("the layout of a student", () => {
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("names the week of the plan in the header, and the weeks of the plans in the picker", async () => {
+    const plan = (id: string, period_start: string, period_end: string, plan_status: IepPlanStatus) => ({ id, period_start, period_end, weeks: 1, copied_from_id: null, plan_status, goal_count: 1, report: null });
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
+    mockApi({
+      [DESIGN]: [ok(iepDesign())],
+      [PLANS]: [ok({ items: [plan(PLAN_ID, "2026-11-02", "2026-11-08", IepPlanStatus.DRAFT), plan("4e7a0000-0000-4000-8000-000000000002", "2026-10-26", "2026-11-01", IepPlanStatus.CLOSED)] })],
+    });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    render(Layout, { children });
+    await screen.findByRole("heading", { name: "Alya Putri" });
+
+    expect(screen.getByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Plan Week/ }));
+    expect(screen.getByRole("option", { name: "Week 1, Nov (2 Nov to 8 Nov), Draft" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Week 4, Oct (26 Oct to 1 Nov), Closed" })).toBeInTheDocument();
+  });
 });
 
 describe("the progress of a student", () => {
