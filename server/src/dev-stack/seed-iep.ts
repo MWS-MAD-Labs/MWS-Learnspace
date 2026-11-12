@@ -7,12 +7,11 @@ import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
-import { addDays, mondayOf, parseIsoDate } from "../utils/date";
+import { IepWeekService } from "../service/iep-week-service";
+import { parseIsoDate } from "../utils/date";
 import type { IepEvidenceEntryRequest } from "../validation/iep-evidence-validation";
 
 type Args = { today: string; studentId: string; teacher: AuthPrincipal; coordinator: AuthPrincipal };
-
-const WEEK = 7;
 
 const goal = (text: string) => ({
   goal_points: [text],
@@ -20,14 +19,16 @@ const goal = (text: string) => ({
   criteria_points: ["Does it without a reminder on four days out of five", "Keeps it up for two weeks"],
 });
 
-// A student with a plan for each of the last four weeks, each with its evidence and its weekly report approved by the coordinator
+// A student with a plan for each of the last four weeks of the master data, each with its evidence and its weekly report approved by the coordinator
 // (the monthly and semester reports are made from them), and the plan of this week, a draft of evidence with the goal still active.
 export async function seedIep({ today, studentId, teacher, coordinator }: Args): Promise<{ evidenceWeeks: number; reports: number }> {
-  const thisMonday = mondayOf(today);
-  const weeks = [-4, -3, -2, -1].map((back) => addDays(thisMonday, back * WEEK)) as [string, string, string, string];
+  const around = await IepWeekService.around(prismaClient, today, 4);
+  const periods = [...around.past, around.current].map((week) => ({ start: week.start, end: week.end }));
+  const weeks = around.past.map((week) => week.start) as [string, string, string, string];
+  const thisMonday = around.current.start;
 
   // The first week: two goals, ready. Each week after it is made by the one before it, with the goals that are still active.
-  await IepPlanAutomationService.prepare(studentId, [...weeks, thisMonday]);
+  await IepPlanAutomationService.prepare(studentId, periods);
   const first = (await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: studentId, period_start: parseIsoDate(weeks[0]) }, select: { id: true } })).id;
   await IepService.addGoal(first, goal("Greets a classmate by name"), teacher);
   await IepService.addGoal(first, goal("Asks for a break with a card"), teacher);

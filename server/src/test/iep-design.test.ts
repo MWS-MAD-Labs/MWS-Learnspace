@@ -58,7 +58,7 @@ describe("the plans the system prepares", () => {
     expect(starts[0]).toBe("2026-07-13");
     expect(starts).toContain(THIS_MONDAY);
     expect(starts.length).toBeGreaterThan(20);
-    expect(starts.every((start) => new Date(`${start}T00:00:00Z`).getUTCDay() === 1)).toBe(true);
+    expect(new Set(starts).size).toBe(starts.length);
     expect(starts).toContain("2027-01-04");
     expect(starts).not.toContain("2026-12-21");
     expect(await prismaClient.iepChange.count({ where: { action: "PLAN_CREATED", changed_by_id: null, plan: { student_id: world.id("ana") } } })).toBe(starts.length);
@@ -72,9 +72,10 @@ describe("the calendar of a plan", () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     const items = (await plansOf("ana", cookie)).body.data!.items;
     const nov = (start: string) => items.find((item) => item.period_start === start)!;
-    expect(nov("2026-11-09")).toMatchObject({ month: "2026-11", week_number: 2, closing: [] });
+    expect(nov("2026-11-09")).toMatchObject({ month: "2026-11", week_number: 2, days: 7, closing: [] });
     expect(nov("2026-11-23")).toMatchObject({ month: "2026-11", week_number: 4, closing: ["MONTH"] });
-    expect(nov("2026-11-30")).toMatchObject({ month: "2026-12", week_number: 1 });
+    expect(nov("2026-12-01")).toMatchObject({ month: "2026-12", week_number: 1, days: 13 });
+    expect(nov("2026-11-23")).toMatchObject({ days: 8 });
   });
 });
 

@@ -5,6 +5,8 @@ import { IepReportPublicationService } from "../service/iep-report-publication-s
 import { IepReportService } from "../service/iep-report-service";
 import { IepSummaryService } from "../service/iep-summary-service";
 import { IepService } from "../service/iep-service";
+import { IepWeekService } from "../service/iep-week-service";
+import { IepWeekValidation } from "../validation/iep-week-validation";
 import type { AuthVariables } from "../type/hono-context";
 import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
 import { IepReportValidation } from "../validation/iep-report-validation";
@@ -28,6 +30,17 @@ export class IepController {
   static async get(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepService.get(params.id, c.get("principal")) });
+  }
+
+  static async weeks(c: Ctx) {
+    const query = Validation.validate(IepWeekValidation.LIST_QUERY, c.req.query());
+    return c.json({ data: await IepWeekService.list(query) });
+  }
+
+  static async updateWeek(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepWeekValidation.UPDATE, await body(c));
+    return c.json({ data: await IepWeekService.update(params.id, request, c.get("principal")) });
   }
 
   static async plans(c: Ctx) {

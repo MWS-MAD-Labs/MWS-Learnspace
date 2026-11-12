@@ -16,8 +16,8 @@ import {
 } from "../model/iep-evidence-model";
 import { goalVersionInclude, toPerson } from "../model/iep-model";
 import { Permission } from "../permissions";
-import { formatIsoDate, mondayOf, parseIsoDate, todayIn } from "../utils/date";
-import { planMondays } from "../utils/iep-plan-period";
+import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
+import { planUnits } from "../utils/iep-plan-period";
 import { serializable } from "../utils/iep-transaction";
 import type {
   IepEvidenceDiscardQuery,
@@ -74,17 +74,22 @@ const canWriteGoal = (goal: LeanGoal, principal: AuthPrincipal) =>
   has(principal, Permission.IEP_WRITE) && goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub);
 
 // A week is one of the weeks of the plan: evidence is written for no other.
-function assertPlanWeek(plan: { period_start: Date; weeks: number }, week: string) {
-  if (!planMondays(formatIsoDate(plan.period_start), plan.weeks).includes(week)) throw new ResponseError(400, IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN);
+function unitsOf(plan: { period_start: Date; period_end: Date; weeks: number }) {
+  return planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks);
+}
+
+function assertPlanWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
+  if (!unitsOf(plan).some((unit) => unit.start === week)) throw new ResponseError(400, IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN);
 }
 
 function assertWeekStarted(week: string) {
-  if (week > mondayOf(todayIn(SCHOOL_TIME_ZONE))) throw new ResponseError(400, IepErrorMessage.WEEK_IN_FUTURE);
+  if (week > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(400, IepErrorMessage.WEEK_IN_FUTURE);
 }
 
 // A week with no school day has nothing to write.
-async function assertSchoolWeek(week: string) {
-  if ((await IepCoverageService.holidayNamesOfWeek(week)).length > 0) throw new ResponseError(400, IepErrorMessage.WEEK_NO_SCHOOL);
+async function assertSchoolWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
+  const unit = unitsOf(plan).find((entry) => entry.start === week)!;
+  if ((await IepCoverageService.holidayNamesOf(unit)).length > 0) throw new ResponseError(400, IepErrorMessage.WEEK_NO_SCHOOL);
 }
 
 // Outside a transaction only: it reads several relations at once.
@@ -158,7 +163,8 @@ const log = (tx: Tx, planId: string, evidenceId: string, goalId: string | null, 
   tx.iepChange.create({ data: { plan_id: planId, evidence_id: evidenceId, goal_id: goalId, action, reason, changed_by_id: principal.user.id } });
 
 async function respond(planId: string, week: string, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
-  const [plan, evidence, holidayNames] = await Promise.all([loadPlan(prismaClient, planId), findEvidence(prismaClient, planId, week), IepCoverageService.holidayNamesOfWeek(week)]);
+  const [plan, evidence] = await Promise.all([loadPlan(prismaClient, planId), findEvidence(prismaClient, planId, week)]);
+  const holidayNames = await IepCoverageService.holidayNamesOf(unitsOf(plan).find((unit) => unit.start === week)!);
   return toResponse(plan, week, evidence, principal, holidayNames);
 }
 
@@ -204,12 +210,12 @@ export class IepEvidenceService {
       select: { week_starting: true, status: true, version: true, submitted_at: true, _count: { select: { entries: true } } },
     });
     const byWeek = new Map(rows.map((row) => [formatIsoDate(row.week_starting), row]));
-    const mondays = planMondays(formatIsoDate(plan.period_start), plan.weeks);
-    const items = mondays.map((monday) => {
-      const row = byWeek.get(monday);
-      return row ? toWeekItem(row) : { week_starting: monday, state: evidenceStateOf(null), version: 0, entry_count: 0, submitted_at: null };
+    const units = unitsOf(plan);
+    const items = units.map(({ start }) => {
+      const row = byWeek.get(start);
+      return row ? toWeekItem(row) : { week_starting: start, state: evidenceStateOf(null), version: 0, entry_count: 0, submitted_at: null };
     });
-    return { items, no_school_weeks: await IepCoverageService.noSchoolWeeks(mondays) };
+    return { items, no_school_weeks: await IepCoverageService.noSchoolWeeks(units) };
   }
 
   static async get(planId: string, query: IepEvidenceWeekQuery, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
@@ -224,7 +230,7 @@ export class IepEvidenceService {
     await IepAccessService.assertCanWrite(found.student_id, principal);
     assertPlanWeek(found, request.week_starting);
     assertWeekStarted(request.week_starting);
-    await assertSchoolWeek(request.week_starting);
+    await assertSchoolWeek(found, request.week_starting);
     await serializable(async (tx) => {
       const plan = await planForWriteIn(tx, planId);
       assertReadyPlan(plan);
@@ -248,7 +254,7 @@ export class IepEvidenceService {
     await IepAccessService.assertCanWrite(found.student_id, principal);
     assertPlanWeek(found, request.week_starting);
     assertWeekStarted(request.week_starting);
-    await assertSchoolWeek(request.week_starting);
+    await assertSchoolWeek(found, request.week_starting);
     const now = new Date();
     await serializable(async (tx) => {
       const plan = await planForWriteIn(tx, planId);
@@ -318,7 +324,7 @@ export class IepEvidenceService {
   }
 
   private static async plan(planId: string) {
-    const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, period_start: true, weeks: true } });
+    const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true } });
     if (!plan) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
     return plan;
   }

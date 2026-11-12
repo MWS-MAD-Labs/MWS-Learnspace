@@ -33,6 +33,10 @@ const canReview = [
   requirePermission(Permission.USE),
   requireAnyPermission(Permission.IEP_MANAGE, Permission.IEP_APPROVE),
 ] as const;
+const canManageWeeks = [
+  authMiddleware,
+  requirePermission(Permission.USE, Permission.IEP_CALENDAR),
+] as const;
 const canManage = [
   authMiddleware,
   requirePermission(Permission.USE, Permission.IEP_MANAGE),
@@ -46,6 +50,12 @@ iepRouter.get("/students/:id", readLimiterMiddleware, ...canRead, (c) =>
 );
 iepRouter.get("/students/:id/plans", readLimiterMiddleware, ...canRead, (c) =>
   IepController.plans(c),
+);
+iepRouter.get("/weeks", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.weeks(c),
+);
+iepRouter.put("/weeks/:id", writeLimiterMiddleware, ...canManageWeeks, (c) =>
+  IepController.updateWeek(c),
 );
 iepRouter.get("/plans/:id", readLimiterMiddleware, ...canRead, (c) =>
   IepController.getPlan(c),

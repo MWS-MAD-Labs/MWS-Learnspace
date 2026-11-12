@@ -166,9 +166,32 @@ model Semester {
   synced_at        DateTime
   created_at       DateTime     @default(now())
   updated_at       DateTime     @updatedAt
+  iep_weeks        IepWeek[]
 
   @@unique([academic_year_id, position])
   @@map("semesters")
+}
+
+// The weeks of a semester that the IEP plans follow: four a month, the first from the start of the month and the last to its end.
+// Made from the dates of Central, then kept as they are; a person with iep.weeks.manage may move their dates.
+model IepWeek {
+  id            String   @id @default(uuid()) @db.Uuid
+  semester_id   String   @db.Uuid
+  semester      Semester @relation(fields: [semester_id], references: [id], onDelete: Cascade)
+  // The month the week counts for, as YYYY-MM.
+  month         String   @db.VarChar(7)
+  week_number   Int
+  start_date    DateTime @db.Date
+  end_date      DateTime @db.Date
+  // Set when a person changed the dates; null while they are the ones made from Central.
+  edited_by_id  String?  @db.Uuid
+  edited_at     DateTime?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@unique([semester_id, month, week_number])
+  @@index([semester_id, start_date])
+  @@map("iep_weeks")
 }
 
 // Units, grades, classes, subjects and teaching assignments come from the

@@ -1,11 +1,11 @@
 import { addDays, daysBetween, mondayOf } from "./date";
 
-// A week runs from Monday to Sunday and belongs to the month that holds its Thursday, so a month has four or five weeks and no
-// week is split between two months.
-const THURSDAY = 3;
 const WEEK = 7;
+const WEEKS_PER_MONTH = 4;
 
 export type CalendarSemester = { start: string; end: string; half_end: string | null };
+// A week of the master data: where it starts and ends and which month and place in the month it has.
+export type CalendarWeek = { month: string; week_number: number; start: string; end: string };
 
 export enum IepClosing {
   MONTH = "MONTH",
@@ -13,35 +13,52 @@ export enum IepClosing {
   SEMESTER = "SEMESTER",
 }
 
-const thursdayOf = (monday: string) => addDays(monday, THURSDAY);
+const monthKey = (isoDate: string) => isoDate.slice(0, 7);
 
-// "2026-11": the month of the week that starts on this Monday.
-export const monthOfWeek = (monday: string): string => thursdayOf(monday).slice(0, 7);
+const lastDayOf = (month: string): string => {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+};
 
-// The Monday of the first week of a month: the week of its first Thursday.
-export function firstWeekOf(month: string): string {
+// Four weeks for a month: the first runs from the first day of the month to the Sunday after its first Monday, the next two take
+// seven days each, and the last runs to the end of the month. Cut to the first and last day of the semester.
+export function weeksOfMonth(month: string, semester: Pick<CalendarSemester, "start" | "end">): CalendarWeek[] {
   const first = `${month}-01`;
-  const thursday = addDays(first, (THURSDAY - ((new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7) + WEEK) % WEEK);
-  return addDays(thursday, -THURSDAY);
+  const last = lastDayOf(month);
+  const from = first < semester.start ? semester.start : first;
+  const to = last > semester.end ? semester.end : last;
+  if (from > to) return [];
+  const monday = addDays(mondayOf(first), mondayOf(first) < first ? WEEK : 0);
+  const ends = [addDays(monday, WEEK - 1), addDays(monday, 2 * WEEK - 1), addDays(monday, 3 * WEEK - 1), last];
+  const weeks: CalendarWeek[] = [];
+  let start = from;
+  ends.forEach((end, index) => {
+    const stop = index === WEEKS_PER_MONTH - 1 || end > to ? to : end;
+    if (start > stop) return;
+    weeks.push({ month, week_number: index + 1, start, end: stop });
+    start = addDays(stop, 1);
+  });
+  return weeks;
 }
 
-// 1 to 5: the place of a week among the weeks of its month.
-export const weekNumberInMonth = (monday: string): number => daysBetween(firstWeekOf(monthOfWeek(monday)), monday) / WEEK + 1;
+// Every week of a semester, month by month.
+export function weeksOfSemester(semester: Pick<CalendarSemester, "start" | "end">): CalendarWeek[] {
+  const weeks: CalendarWeek[] = [];
+  for (let month = monthKey(semester.start); month <= monthKey(semester.end); month = monthKey(addDays(lastDayOf(month), 1))) weeks.push(...weeksOfMonth(month, semester));
+  return weeks;
+}
 
-// The last week of its month closes it, the week that holds the middle of a semester closes the first half, and the week that
-// holds the end of a semester closes it. A week can close more than one.
-export function closingOf(monday: string, semesters: readonly CalendarSemester[]): IepClosing[] {
-  const sunday = addDays(monday, WEEK - 1);
+// What a week closes: the month when no later week is in it, the first half of the semester when the middle falls in it, the
+// semester when its last day does. `weeks` are all the weeks the week is counted with.
+export function closingOf(week: Pick<CalendarWeek, "month" | "start" | "end">, weeks: readonly Pick<CalendarWeek, "month" | "start">[], semesters: readonly CalendarSemester[]): IepClosing[] {
   const closing: IepClosing[] = [];
-  if (monthOfWeek(addDays(monday, WEEK)) !== monthOfWeek(monday)) closing.push(IepClosing.MONTH);
-  if (semesters.some((semester) => semester.half_end !== null && monday <= semester.half_end && semester.half_end <= sunday)) closing.push(IepClosing.MID_SEMESTER);
-  if (semesters.some((semester) => monday <= semester.end && semester.end <= sunday)) closing.push(IepClosing.SEMESTER);
+  if (!weeks.some((other) => other.month === week.month && other.start > week.start)) closing.push(IepClosing.MONTH);
+  if (semesters.some((semester) => semester.half_end !== null && week.start <= semester.half_end && semester.half_end <= week.end)) closing.push(IepClosing.MID_SEMESTER);
+  if (semesters.some((semester) => week.start <= semester.end && semester.end <= week.end)) closing.push(IepClosing.SEMESTER);
   return closing;
 }
 
-// Every Monday from the week of the first day to the week of the last day.
-export function mondaysBetween(first: string, last: string): string[] {
-  const mondays: string[] = [];
-  for (let monday = mondayOf(first); monday <= last; monday = addDays(monday, WEEK)) mondays.push(monday);
-  return mondays;
-}
+// The week a day falls in, or null.
+export const weekOfDay = <T extends Pick<CalendarWeek, "start" | "end">>(weeks: readonly T[], day: string): T | null => weeks.find((week) => week.start <= day && day <= week.end) ?? null;
+
+export const daysInWeek = (week: Pick<CalendarWeek, "start" | "end">): number => daysBetween(week.start, week.end) + 1;

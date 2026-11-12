@@ -55,11 +55,20 @@ describe("the plans prepared for every school week", () => {
     expect(starts[0]).toBe("2026-07-13");
     expect(starts).toContain(THIS_MONDAY);
     expect(starts.length).toBeGreaterThan(20);
-    expect(starts.every((start) => parseIsoDate(start).getUTCDay() === 1)).toBe(true);
+    // Four weeks a month: the first begins on the first day of the month, the last ends on its last day.
+    expect(starts).toContain("2026-11-01");
+    expect(starts).toContain("2026-11-23");
+    const november = await prismaClient.iepPlan.findMany({ where: { student_id: world.id("ana"), period_start: { gte: parseIsoDate("2026-11-01"), lte: parseIsoDate("2026-11-30") } }, orderBy: { period_start: "asc" }, select: { period_start: true, period_end: true } });
+    expect(november.map((plan) => [plan.period_start.toISOString().slice(0, 10), plan.period_end.toISOString().slice(0, 10)])).toEqual([
+      ["2026-11-01", "2026-11-08"],
+      ["2026-11-09", "2026-11-15"],
+      ["2026-11-16", "2026-11-22"],
+      ["2026-11-23", "2026-11-30"],
+    ]);
     expect(starts).toContain("2027-01-04");
     expect(starts).not.toContain("2026-12-21");
     expect(starts).not.toContain("2027-06-28");
-    expect(starts).toContain("2026-10-05");
+    expect(starts).toContain("2026-10-01");
   });
 
   it("leaves a week that has a plan as it is, and prepares nothing twice", async () => {

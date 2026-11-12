@@ -1,56 +1,67 @@
 import { describe, expect, it } from "bun:test";
-import { closingOf, firstWeekOf, IepClosing, monthOfWeek, mondaysBetween, weekNumberInMonth } from "../utils/iep-calendar";
+import { closingOf, daysInWeek, IepClosing, weekOfDay, weeksOfMonth, weeksOfSemester } from "../utils/iep-calendar";
 
-const SEMESTERS = [
-  { start: "2026-07-13", end: "2026-12-18", half_end: "2026-09-30" },
-  { start: "2027-01-04", end: "2027-06-25", half_end: null },
-];
+const FIRST = { start: "2026-07-13", end: "2026-12-18", half_end: "2026-09-30" };
+const SECOND = { start: "2027-01-04", end: "2027-06-25", half_end: null };
+const SEMESTERS = [FIRST, SECOND];
+const WIDE = { start: "2026-01-01", end: "2027-12-31" };
 
-describe("the weeks of a month", () => {
-  it("puts a week in the month that holds its Thursday", () => {
-    expect(monthOfWeek("2026-11-23")).toBe("2026-11");
-    expect(monthOfWeek("2026-11-30")).toBe("2026-12");
-    expect(monthOfWeek("2026-09-28")).toBe("2026-10");
+describe("the four weeks of a month", () => {
+  it("runs the first week from the first day to the Sunday after the first Monday, and the last to the end of the month", () => {
+    expect(weeksOfMonth("2026-11", WIDE)).toEqual([
+      { month: "2026-11", week_number: 1, start: "2026-11-01", end: "2026-11-08" },
+      { month: "2026-11", week_number: 2, start: "2026-11-09", end: "2026-11-15" },
+      { month: "2026-11", week_number: 3, start: "2026-11-16", end: "2026-11-22" },
+      { month: "2026-11", week_number: 4, start: "2026-11-23", end: "2026-11-30" },
+    ]);
   });
 
-  it("starts a month on the week of its first Thursday", () => {
-    expect(firstWeekOf("2026-11")).toBe("2026-11-02");
-    expect(firstWeekOf("2026-12")).toBe("2026-11-30");
-    expect(firstWeekOf("2026-10")).toBe("2026-09-28");
+  it("is always four weeks, the last holding what is left of the month", () => {
+    for (const month of ["2026-12", "2027-02", "2027-03", "2027-05"]) expect(weeksOfMonth(month, WIDE).map((week) => week.week_number)).toEqual([1, 2, 3, 4]);
+    expect(weeksOfMonth("2027-03", WIDE).at(-1)).toMatchObject({ start: "2027-03-22", end: "2027-03-31" });
+    expect(daysInWeek(weeksOfMonth("2027-03", WIDE).at(-1)!)).toBe(10);
   });
 
-  it("numbers the weeks of a month from one: November has four, December five", () => {
-    expect(["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23"].map(weekNumberInMonth)).toEqual([1, 2, 3, 4]);
-    expect(["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"].map(weekNumberInMonth)).toEqual([1, 2, 3, 4, 5]);
+  it("takes the days before the first Monday into the first week", () => {
+    expect(weeksOfMonth("2026-12", WIDE)[0]).toMatchObject({ start: "2026-12-01", end: "2026-12-13" });
+  });
+
+  it("is cut to the first and the last day of the semester", () => {
+    expect(weeksOfMonth("2026-07", FIRST)[0]).toMatchObject({ start: "2026-07-13" });
+    expect(weeksOfMonth("2026-12", FIRST).at(-1)).toMatchObject({ end: "2026-12-18" });
+    expect(weeksOfMonth("2026-06", FIRST)).toEqual([]);
+  });
+});
+
+describe("the weeks of a semester", () => {
+  it("covers every day of the semester once, with no gap and no overlap", () => {
+    const weeks = weeksOfSemester(FIRST);
+    expect(weeks[0]!.start).toBe(FIRST.start);
+    expect(weeks.at(-1)!.end).toBe(FIRST.end);
+    for (let index = 1; index < weeks.length; index += 1) expect(new Date(`${weeks[index]!.start}T00:00:00Z`).getTime() - new Date(`${weeks[index - 1]!.end}T00:00:00Z`).getTime()).toBe(86_400_000);
+    expect(weekOfDay(weeks, "2026-11-12")).toMatchObject({ month: "2026-11", week_number: 2 });
   });
 });
 
 describe("the week that closes a period", () => {
-  it("is the last week of a month for the month", () => {
-    expect(closingOf("2026-11-23", SEMESTERS)).toEqual([IepClosing.MONTH]);
-    expect(closingOf("2026-11-16", SEMESTERS)).toEqual([]);
-    expect(closingOf("2026-12-28", SEMESTERS)).toEqual([IepClosing.MONTH]);
+  const weeks = [...weeksOfSemester(FIRST), ...weeksOfSemester(SECOND)];
+  const closing = (day: string) => closingOf(weekOfDay(weeks, day)!, weeks, SEMESTERS);
+
+  it("is the fourth week of a month for the month", () => {
+    expect(closing("2026-11-25")).toEqual([IepClosing.MONTH]);
+    expect(closing("2026-11-12")).toEqual([]);
   });
 
-  it("is the week of the middle of a semester for its first half, and the week of its end for the semester", () => {
-    expect(closingOf("2026-09-28", SEMESTERS)).toEqual([IepClosing.MID_SEMESTER]);
-    expect(closingOf("2026-12-14", SEMESTERS)).toEqual([IepClosing.SEMESTER]);
-    expect(closingOf("2027-06-21", SEMESTERS)).toEqual([IepClosing.MONTH, IepClosing.SEMESTER]);
+  it("is the week of the middle of the semester for its first half, and the week of its end for the semester", () => {
+    expect(closing("2026-09-30")).toEqual([IepClosing.MONTH, IepClosing.MID_SEMESTER]);
+    expect(closing("2026-12-18")).toEqual([IepClosing.MONTH, IepClosing.SEMESTER]);
+    expect(closing("2027-06-25")).toEqual([IepClosing.MONTH, IepClosing.SEMESTER]);
   });
 
   it("counts the middle on the first and on the last day of the week", () => {
-    expect(closingOf("2026-09-28", [{ start: "2026-07-13", end: "2026-12-18", half_end: "2026-09-28" }])).toEqual([IepClosing.MID_SEMESTER]);
-    expect(closingOf("2026-09-21", [{ start: "2026-07-13", end: "2026-12-18", half_end: "2026-09-27" }])).toEqual([IepClosing.MONTH, IepClosing.MID_SEMESTER]);
-  });
-
-  it("closes the month and the half together when the middle is in the last week of a month", () => {
-    expect(closingOf("2026-10-26", [{ start: "2026-07-13", end: "2026-12-18", half_end: "2026-10-30" }])).toEqual([IepClosing.MONTH, IepClosing.MID_SEMESTER]);
-  });
-});
-
-describe("the Mondays between two days", () => {
-  it("starts with the Monday of the week of the first day", () => {
-    expect(mondaysBetween("2026-07-15", "2026-07-30")).toEqual(["2026-07-13", "2026-07-20", "2026-07-27"]);
-    expect(mondaysBetween("2026-07-13", "2026-07-13")).toEqual(["2026-07-13"]);
+    const week = { month: "2026-09", start: "2026-09-23", end: "2026-09-30" };
+    expect(closingOf(week, [week], [{ ...FIRST, half_end: "2026-09-23" }])).toContain(IepClosing.MID_SEMESTER);
+    expect(closingOf(week, [week], [{ ...FIRST, half_end: "2026-09-30" }])).toContain(IepClosing.MID_SEMESTER);
+    expect(closingOf(week, [week], [{ ...FIRST, half_end: "2026-10-01" }])).not.toContain(IepClosing.MID_SEMESTER);
   });
 });

@@ -5,7 +5,7 @@ import { IepEvidenceStatus, IepGoalStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepProgressResponse } from "../model/iep-model";
-import { formatIsoDate, mondayOf, todayIn } from "../utils/date";
+import { formatIsoDate, todayIn } from "../utils/date";
 import { splitPoints } from "../utils/iep-points";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
@@ -41,8 +41,8 @@ export class IepProgressService {
     }
 
     // The weeks of the plan up to this week: how many were written and how many are asked for.
-    const thisMonday = mondayOf(todayIn(SCHOOL_TIME_ZONE));
-    const counted = (await IepCoverageService.forPlan(plan)).weeks.filter((week) => week.week_starting <= thisMonday && COUNTED.includes(week.status));
+    const today = todayIn(SCHOOL_TIME_ZONE);
+    const counted = (await IepCoverageService.forPlan(plan)).weeks.filter((week) => week.week_starting <= today && COUNTED.includes(week.status));
 
     return {
       goals: goals.map((goal) => ({

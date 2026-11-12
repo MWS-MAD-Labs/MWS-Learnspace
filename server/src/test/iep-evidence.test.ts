@@ -6,6 +6,7 @@ import { IepAction, IepGoalStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { IepEvidenceResponse, IepEvidenceWeeksResponse } from "../model/iep-evidence-model";
 import { addDays, parseIsoDate } from "../utils/date";
+import { weekEndOf } from "../utils/iep-plan-period";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { goal as goalBody, iepWorld, MANAGER, monday, READER, THIS_MONDAY, WRITER } from "./iep-world";
 import { TEST_RUN_ID, type TestPerson } from "./test-utils";
@@ -529,7 +530,7 @@ describe("IEP weekly evidence", () => {
   });
 
   describe("the plan of the week after", () => {
-    const prepare = (start = THIS_MONDAY) => IepPlanAutomationService.prepare(world.id("ana"), [start]);
+    const prepare = (start = THIS_MONDAY) => IepPlanAutomationService.prepare(world.id("ana"), [{ start, end: weekEndOf(start) }]);
     const planAfter = (start = THIS_MONDAY) => prismaClient.iepPlan.findFirst({ where: { student_id: world.id("ana"), period_start: parseIsoDate(start) }, include: { goals: { include: { versions: { include: { owners: true } } } } } });
 
     it("gets the goals still active when the week is submitted, with the teacher responsible", async () => {

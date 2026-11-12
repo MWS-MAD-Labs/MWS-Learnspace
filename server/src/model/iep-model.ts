@@ -1,7 +1,7 @@
 import type { Prisma, SpecialNeedType } from "../generated/prisma/client";
 import { IepOutstanding, IepPlanStatus } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
-import { closingOf, monthOfWeek, weekNumberInMonth, type CalendarSemester, type IepClosing } from "../utils/iep-calendar";
+import { closingOf, daysInWeek, weekOfDay, type CalendarSemester, type CalendarWeek, type IepClosing } from "../utils/iep-calendar";
 import { splitPoints } from "../utils/iep-points";
 
 type Person = { person_id: string; name: string; email: string };
@@ -138,21 +138,26 @@ export const planStatusOf = (plan: { readiness: "DRAFT" | "READY"; closed_at: Da
   plan === null ? IepPlanStatus.NOT_STARTED : plan.closed_at !== null ? IepPlanStatus.CLOSED : plan.readiness === "READY" ? IepPlanStatus.READY : IepPlanStatus.DRAFT;
 
 // The period of a plan, as every response names it.
-// `month` is the month the week belongs to (the one that holds its Thursday), `week_number` its place in that month, and `closing`
-// what the week closes: the month, the first half of the semester, the semester.
-export type IepPlanInfo = { id: string; period_start: string; period_end: string; weeks: number; copied_from_id: string | null; month: string; week_number: number; closing: IepClosing[] };
+// `month` is the month the plan counts for, `week_number` its place in that month, `days` how many days it lasts (the last week of a
+// month runs to the end of it), and `closing` what the week closes: the month, the first half of the semester, the semester.
+export type IepPlanInfo = { id: string; period_start: string; period_end: string; weeks: number; copied_from_id: string | null; month: string; week_number: number; days: number; closing: IepClosing[] };
 
-export const toPlanInfo = (plan: { id: string; period_start: Date; period_end: Date; weeks: number; copied_from_id: string | null }, semesters: readonly CalendarSemester[]): IepPlanInfo => {
+export type IepCalendar = { weeks: CalendarWeek[]; semesters: CalendarSemester[] };
+
+export const toPlanInfo = (plan: { id: string; period_start: Date; period_end: Date; weeks: number; copied_from_id: string | null }, calendar: IepCalendar): IepPlanInfo => {
   const start = formatIsoDate(plan.period_start);
+  const end = formatIsoDate(plan.period_end);
+  const week = weekOfDay(calendar.weeks, start) ?? { month: start.slice(0, 7), week_number: 1, start, end };
   return {
     id: plan.id,
     period_start: start,
-    period_end: formatIsoDate(plan.period_end),
+    period_end: end,
     weeks: plan.weeks,
     copied_from_id: plan.copied_from_id,
-    month: monthOfWeek(start),
-    week_number: weekNumberInMonth(start),
-    closing: closingOf(start, semesters),
+    month: week.month,
+    week_number: week.week_number,
+    days: daysInWeek({ start, end }),
+    closing: closingOf(week, calendar.weeks, calendar.semesters),
   };
 };
 

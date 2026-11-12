@@ -10,6 +10,7 @@ import { IepPlanAutomationService } from "../service/iep-plan-automation-service
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
 import { addDays, mondayOf, todayIn } from "../utils/date";
+import { weekEndOf } from "../utils/iep-plan-period";
 import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
@@ -73,7 +74,7 @@ export function iepWorld(label: string) {
     // student, as the job does, and reads its design as the person of the cookie.
     createPlan: async (student: string, cookie: string, over: { period_start?: string } = {}) => {
       const start = over.period_start ?? monday(0);
-      await IepPlanAutomationService.prepare(ids[student]!, [start]);
+      await IepPlanAutomationService.prepare(ids[student]!, [{ start, end: weekEndOf(start) }]);
       const plan = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: ids[student], period_start: new Date(`${start}T00:00:00Z`) }, select: { id: true } });
       return call<IepDesignResponse>("GET", `/api/iep/plans/${plan.id}`, cookie);
     },

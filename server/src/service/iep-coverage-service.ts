@@ -5,12 +5,10 @@ import { AttendanceStatus, IepEvidenceStatus, IepGoalStatus } from "../generated
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
-import { addDays, formatIsoDate, mondayOf, parseIsoDate, schoolDaysBetween, todayIn } from "../utils/date";
-import { planMondays } from "../utils/iep-plan-period";
+import { formatIsoDate, parseIsoDate, schoolDaysBetween, todayIn } from "../utils/date";
+import { planUnits, type PlanUnit } from "../utils/iep-plan-period";
 import { IepAccessService } from "./iep-access-service";
 
-const SCHOOL_WEEK_LAST_DAY = 4;
-const WEEK_SPAN_DAYS = 6;
 // A day the student was away for a reason the school accepts.
 const EXCUSED = [AttendanceStatus.SICK, AttendanceStatus.EXCUSED_ABSENCE];
 // Weeks that still have to be written. Everything else is not asked for.
@@ -65,7 +63,8 @@ export class IepCoverageService {
     const owed: string[] = [];
     for (const plan of plans) {
       const { weeks } = await IepCoverageService.forPlan(plan);
-      owed.push(...weeks.filter((week) => OWED.includes(week.status) && addDays(week.week_starting, WEEK_SPAN_DAYS) >= from && week.week_starting <= to).map((week) => week.week_starting));
+      const ends = new Map(planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks).map((unit) => [unit.start, unit.end]));
+      owed.push(...weeks.filter((week) => OWED.includes(week.status) && ends.get(week.week_starting)! >= from && week.week_starting <= to).map((week) => week.week_starting));
     }
     return owed;
   }
@@ -74,18 +73,17 @@ export class IepCoverageService {
     return (await IepCoverageService.owedWeekStarts(studentId, from, to)).length;
   }
 
-  // The weeks (Mondays) among a run of weeks that have no school day at all.
-  static async noSchoolWeeks(mondays: string[]): Promise<string[]> {
-    if (mondays.length === 0) return [];
-    const holidays = await IepCoverageService.holidays(mondays[0]!, addDays(mondays[mondays.length - 1]!, WEEK_SPAN_DAYS));
-    return mondays.filter((monday) => schoolDaysBetween(monday, addDays(monday, SCHOOL_WEEK_LAST_DAY), holidays).length === 0);
+  // The first days of the stretches among a run of them that have no school day at all.
+  static async noSchoolWeeks(units: PlanUnit[]): Promise<string[]> {
+    if (units.length === 0) return [];
+    const holidays = await IepCoverageService.holidays(units[0]!.start, units[units.length - 1]!.end);
+    return units.filter((unit) => schoolDaysBetween(unit.start, unit.end, holidays).length === 0).map((unit) => unit.start);
   }
 
-  // The names of the holidays that leave a week without school days; empty when school is held.
-  static async holidayNamesOfWeek(week: string): Promise<string[]> {
-    const holidays = await IepCoverageService.holidays(week, addDays(week, WEEK_SPAN_DAYS));
-    const days = schoolDaysBetween(week, addDays(week, SCHOOL_WEEK_LAST_DAY), holidays);
-    return days.length === 0 ? [...new Set(holidays.map((holiday) => holiday.name))] : [];
+  // The names of the holidays that leave a stretch without school days; empty when school is held.
+  static async holidayNamesOf(unit: PlanUnit): Promise<string[]> {
+    const holidays = await IepCoverageService.holidays(unit.start, unit.end);
+    return schoolDaysBetween(unit.start, unit.end, holidays).length === 0 ? [...new Set(holidays.map((holiday) => holiday.name))] : [];
   }
 
   private static async plan(planId: string): Promise<PlanLite> {
@@ -103,9 +101,9 @@ export class IepCoverageService {
   }
 
   private static async weeks(plan: PlanLite): Promise<IepCoverageWeek[]> {
-    const mondays = planMondays(formatIsoDate(plan.period_start), plan.weeks);
-    const from = mondays[0]!;
-    const lastDay = addDays(mondays[mondays.length - 1]!, WEEK_SPAN_DAYS);
+    const units = planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks);
+    const from = units[0]!.start;
+    const lastDay = units[units.length - 1]!.end;
     const [evidence, goals, away, holidays] = await Promise.all([
       prismaClient.iepWeeklyEvidence.findMany({ where: { plan_id: plan.id }, select: { week_starting: true, status: true } }),
       prismaClient.iepGoal.findMany({ where: { plan_id: plan.id }, select: { status: true, achieved_at: true } }),
@@ -115,24 +113,23 @@ export class IepCoverageService {
     const today = todayIn(SCHOOL_TIME_ZONE);
     const written = new Map(evidence.map((row) => [formatIsoDate(row.week_starting), row.status]));
     const awayDays = new Set(away.map((row) => formatIsoDate(row.date)));
-    // A goal asks for a week until the week it was achieved in; a goal still active asks for every week.
-    const asking = goals.map((goal) => (goal.status === IepGoalStatus.ACTIVE || goal.achieved_at === null ? null : mondayOf(todayIn(SCHOOL_TIME_ZONE, goal.achieved_at))));
+    // A goal asks for a stretch until the one it was achieved in; a goal still active asks for every stretch.
+    const asking = goals.map((goal) => (goal.status === IepGoalStatus.ACTIVE || goal.achieved_at === null ? null : todayIn(SCHOOL_TIME_ZONE, goal.achieved_at)));
 
-    return mondays.map((monday) => {
-      const state = written.get(monday);
-      if (state === IepEvidenceStatus.SUBMITTED) return { week_starting: monday, status: IepCoverageStatus.SUBMITTED, note: null };
-      if (state === IepEvidenceStatus.DRAFT) return { week_starting: monday, status: IepCoverageStatus.DRAFT, note: null };
-      const sunday = addDays(monday, WEEK_SPAN_DAYS);
-      const days = schoolDaysBetween(monday, addDays(monday, SCHOOL_WEEK_LAST_DAY), holidays);
+    return units.map(({ start, end }) => {
+      const state = written.get(start);
+      if (state === IepEvidenceStatus.SUBMITTED) return { week_starting: start, status: IepCoverageStatus.SUBMITTED, note: null };
+      if (state === IepEvidenceStatus.DRAFT) return { week_starting: start, status: IepCoverageStatus.DRAFT, note: null };
+      const days = schoolDaysBetween(start, end, holidays);
       if (days.length === 0) {
-        const names = [...new Set(holidays.filter((holiday) => holiday.start_date <= sunday && holiday.end_date >= monday).map((holiday) => holiday.name))];
-        return { week_starting: monday, status: IepCoverageStatus.HOLIDAY, note: names.join(", ") || null };
+        const names = [...new Set(holidays.filter((holiday) => holiday.start_date <= end && holiday.end_date >= start).map((holiday) => holiday.name))];
+        return { week_starting: start, status: IepCoverageStatus.HOLIDAY, note: names.join(", ") || null };
       }
-      const hasGoal = asking.length > 0 && asking.some((achievedWeek) => achievedWeek === null || monday <= achievedWeek);
-      if (!hasGoal) return { week_starting: monday, status: IepCoverageStatus.NO_GOAL, note: null };
-      if (days.every((day) => awayDays.has(day))) return { week_starting: monday, status: IepCoverageStatus.EXCUSED, note: null };
-      if (monday > today) return { week_starting: monday, status: IepCoverageStatus.UPCOMING, note: null };
-      return { week_starting: monday, status: IepCoverageStatus.MISSING, note: null };
+      const hasGoal = asking.length > 0 && asking.some((achievedOn) => achievedOn === null || start <= achievedOn);
+      if (!hasGoal) return { week_starting: start, status: IepCoverageStatus.NO_GOAL, note: null };
+      if (days.every((day) => awayDays.has(day))) return { week_starting: start, status: IepCoverageStatus.EXCUSED, note: null };
+      if (start > today) return { week_starting: start, status: IepCoverageStatus.UPCOMING, note: null };
+      return { week_starting: start, status: IepCoverageStatus.MISSING, note: null };
     });
   }
 }
