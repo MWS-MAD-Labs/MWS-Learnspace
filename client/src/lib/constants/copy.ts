@@ -976,7 +976,7 @@ export enum IepPlanText {
   START_NOT_MONDAY = "A plan starts on a Monday.",
   COPY_LABEL = "Start with the active goals of the plan before this one",
   EMPTY_TITLE = "No plan for this period yet",
-  EMPTY_MESSAGE = "Create a plan for the weeks you will work on.",
+  EMPTY_MESSAGE = "A plan is made for each week on Monday. Create this week's plan now if you do not want to wait.",
   SAVE = "Create Plan",
 }
 
