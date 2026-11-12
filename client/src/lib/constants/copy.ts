@@ -1439,6 +1439,7 @@ export enum IepCoverageReasonText {
   HOLIDAY = "School holiday",
   EXCUSED = "Away all week",
   NO_GOAL = "No goal in effect",
+  PLAN_CAPTION = "Report of this plan",
   NOT_READY = "Before plan ready",
   UPCOMING = "Not started",
 }

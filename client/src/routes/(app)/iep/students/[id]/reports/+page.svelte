@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import IepAllowIncompleteDialog from "#lib/components/iep/IepAllowIncompleteDialog.svelte";
+  import IepPlanReportTable from "#lib/components/iep/IepPlanReportTable.svelte";
   import IepReportTable from "#lib/components/iep/IepReportTable.svelte";
   import { ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -9,11 +11,13 @@
   import { IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
   import { ALL_REPORT_STATUSES, ALL_REPORT_TYPES, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { Route } from "#lib/constants/routes.ts";
+  import { iepReportRoute, Route } from "#lib/constants/routes.ts";
+  import { IepPlanReportState } from "#lib/stores/iep-plan-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepReportsState } from "#lib/stores/iep-reports.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_STATUS_LABEL, REPORT_TYPE_OPTIONS, STUDENT_REPORT_COLUMNS } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_TYPE_OPTIONS, STUDENT_REPORT_COLUMNS, canWriteReports } from "#lib/utils/iep-report.ts";
+  import { planHasWeeks, planPeriodLabel } from "#lib/utils/iep.ts";
 
   const studentId = page.params.id ?? "";
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
@@ -29,6 +33,24 @@
 
   const student = useIepStudent();
 
+  // The plan being looked at, with the report it asks for: made once its weeks are over.
+  const plan = $derived(student.design?.plan ?? null);
+  const planState = $derived(plan && planHasWeeks(student.design!.plan_status) ? new IepPlanReportState(plan.id, studentId, planPeriodLabel(plan)) : null);
+  const mayWrite = $derived(canWriteReports(session.user?.permissions ?? []));
+  const mayManage = $derived(session.user?.permissions.includes(Permission.IEP_MANAGE) ?? false);
+
+  $effect(() => {
+    if (allowed && planState) void planState.load();
+  });
+
+  async function generate(row: { report: { id: string } | null }) {
+    const report = await planState?.generate(row as never);
+    if (report) {
+      student.markStale();
+      void goto(iepReportRoute(studentId, report.id));
+    }
+  }
+
   onMount(() => {
     student.markStale();
     if (allowed) state.load();
@@ -37,6 +59,10 @@
 
 {#if allowed}
   <section class="page">
+    {#if planState}
+      <IepPlanReportTable state={planState} {mayWrite} {mayManage} caption={IepPeriodText.PLAN_CAPTION} ongenerate={generate} onopen={(row) => row.report && goto(iepReportRoute(studentId, row.report.id))} />
+      <IepAllowIncompleteDialog state={planState} />
+    {/if}
     <div class="bar">
       <Select id="iep-reports-type" label={IepReportText.TYPE_LABEL} options={typeOptions} value={state.type} onchange={(value) => state.setType(value)} />
       <Select id="iep-reports-status" label={IepPeriodText.STATUS_LABEL} options={statusOptions} value={state.reportStatus} onchange={(value) => state.setReportStatus(value)} />
