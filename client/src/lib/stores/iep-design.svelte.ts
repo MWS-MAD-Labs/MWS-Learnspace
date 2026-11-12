@@ -106,6 +106,16 @@ export class IepDesignState {
     this.plans = plans.status === LoadStatus.OK ? plans.data : [];
   }
 
+  // The weeks next to the one looked at: the plans are listed newest first, so the older one follows it in the list.
+  readonly #index = $derived(this.plans.findIndex((plan) => plan.id === this.planId));
+  readonly olderPlanId = $derived(this.#index >= 0 ? (this.plans[this.#index + 1]?.id ?? null) : null);
+  readonly newerPlanId = $derived(this.#index > 0 ? (this.plans[this.#index - 1]?.id ?? null) : null);
+  // True while the plan looked at is the one of today.
+  get isThisWeek(): boolean {
+    const plan = this.design?.plan;
+    return plan ? plan.period_start <= this.today() && this.today() <= plan.period_end : false;
+  }
+
   // Looks at another plan of the student, or at the plan of today when no id is given.
   async selectPlan(planId: string | null) {
     this.planId = planId;

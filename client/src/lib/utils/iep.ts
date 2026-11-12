@@ -17,11 +17,10 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
-import type { SelectOption } from "./select.ts";
+import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
-import { weekLabel, weekShortLabel } from "./iep-evidence.ts";
-import { formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
+import { weekLabel } from "./iep-evidence.ts";
+import { formatSchoolDateTime } from "./school-date.ts";
 
 export enum IepColumn {
   STUDENT = "student",
@@ -258,6 +257,3 @@ export const planHasWeeks = (status: IepPlanStatus) => status === IepPlanStatus.
 // "Week 2, November 2026 (9 Nov to 15 Nov)": the week of a plan.
 export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start">) => weekLabel(plan.period_start);
 
-// "Week 2, Nov (9 Nov to 15 Nov), Draft", for the picker of the plan.
-export const planOptions = (plans: readonly IepPlanItem[]): SelectOption[] =>
-  plans.map((plan) => ({ value: plan.id, label: `${weekShortLabel(plan.period_start)} (${shortDateLabel(plan.period_start)} to ${shortDateLabel(plan.period_end)}), ${PLAN_STATUS_LABEL[plan.plan_status]}` }));

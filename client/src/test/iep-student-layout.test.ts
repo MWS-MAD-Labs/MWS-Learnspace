@@ -2,15 +2,15 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceWeeksPath, iepProgressPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { iepPlanRoute } from "#lib/utils/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepProgress } from "./iep-fixtures.ts";
+import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepPlanInfo, iepProgress } from "./iep-fixtures.ts";
 
 const { goto, navigated, pageState } = vi.hoisted(() => ({ goto: vi.fn(), navigated: { callback: null as null | ((nav: { from: { url: URL } | null }) => void) }, pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep") } }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -165,22 +165,32 @@ describe("the layout of a student", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("names the week of the plan in the header, and the weeks of the plans in the picker", async () => {
+  it("names the week of the plan in the header and moves between the weeks with arrows", async () => {
+    const OLDER = "4e7a0000-0000-4000-8000-000000000002";
     const plan = (id: string, period_start: string, period_end: string, plan_status: IepPlanStatus) => ({ id, period_start, period_end, weeks: 1, copied_from_id: null, plan_status, goal_count: 1, report: null });
+    const older = iepDesign({ plan: iepPlanInfo({ id: OLDER, period_start: "2026-10-26", period_end: "2026-11-01" }), plan_status: IepPlanStatus.CLOSED });
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
     mockApi({
-      [DESIGN]: [ok(iepDesign())],
-      [PLANS]: [ok({ items: [plan(PLAN_ID, "2026-11-02", "2026-11-08", IepPlanStatus.DRAFT), plan("4e7a0000-0000-4000-8000-000000000002", "2026-10-26", "2026-11-01", IepPlanStatus.CLOSED)] })],
+      [DESIGN]: [ok(iepDesign()), ok(iepDesign())],
+      [iepPlanReadPath(OLDER)]: [ok(older)],
+      [PLANS]: Array(4).fill(ok({ items: [plan(PLAN_ID, "2026-11-02", "2026-11-08", IepPlanStatus.DRAFT), plan(OLDER, "2026-10-26", "2026-11-01", IepPlanStatus.CLOSED)] })),
     });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
 
     expect(screen.getByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Plan Week/ }));
-    expect(screen.getByRole("option", { name: "Week 1, Nov (2 Nov to 8 Nov), Draft" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Week 4, Oct (26 Oct to 1 Nov), Closed" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: IepPlanText.NEXT })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: IepPlanText.THIS_WEEK })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: IepPlanText.PREVIOUS }));
+    expect(await screen.findByText("Week 4, October 2026 (26 Oct to 1 Nov)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: IepPlanText.PREVIOUS })).toBeDisabled();
+    expect(screen.getByRole("button", { name: IepPlanText.NEXT })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: IepPlanText.THIS_WEEK }));
+    expect(await screen.findByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
   });
 });
 

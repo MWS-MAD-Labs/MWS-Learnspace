@@ -1,19 +1,20 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
+  import { ArrowLeft, ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { onMount, type Snippet } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Select, Tabs } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, IconButton, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { iepStudentRoute, Route } from "#lib/constants/routes.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan, planHasWeeks, planOptions, planPeriodLabel } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan, planHasWeeks, planPeriodLabel } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -61,11 +62,15 @@
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}
         {IepText.PLAN_LABEL}
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
-        {#if design.plan}<span>{planPeriodLabel(design.plan)}</span>{/if}
       </p>
-      {#if student.plans.length > 1}
-        <div class="plans">
-          <Select id="iep-plan-period" label={IepPlanText.SWITCH} options={planOptions(student.plans)} value={student.planId ?? ""} onchange={(id) => student.selectPlan(id)} />
+      {#if design.plan}
+        <div class="weeks" role="group" aria-label={IepPlanText.SWITCH}>
+          <IconButton label={IepPlanText.PREVIOUS} icon={ChevronLeft} disabled={student.olderPlanId === null} onclick={() => student.selectPlan(student.olderPlanId)} />
+          <span class="week">{planPeriodLabel(design.plan)}</span>
+          <IconButton label={IepPlanText.NEXT} icon={ChevronRight} disabled={student.newerPlanId === null} onclick={() => student.selectPlan(student.newerPlanId)} />
+          {#if !student.isThisWeek}
+            <Button label={IepPlanText.THIS_WEEK} variant={ButtonVariant.GHOST} onclick={() => student.selectPlan(null)} />
+          {/if}
         </div>
       {/if}
       <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={activeTabHref(page.url.pathname, tabs) ?? ""} />
@@ -90,8 +95,15 @@
     gap: var(--space-6);
   }
 
-  .plans {
-    max-width: 28rem;
+  .weeks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .week {
+    font-weight: 600;
   }
 
   .state {
