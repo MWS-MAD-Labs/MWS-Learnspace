@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -400,6 +400,14 @@ describe("/iep/students/[id]", () => {
     expect(screen.queryByRole("button", { name: IepText.MARK_READY })).toBeNull();
   });
 
+  it("says the plan of the week is being prepared when there is none, and has no button to make one", async () => {
+    await open(iepDesign({ plan: null, goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0, can_write: false }));
+
+    expect(screen.getByText(IepPlanText.EMPTY_TITLE)).toBeInTheDocument();
+    expect(screen.getByText(IepPlanText.EMPTY_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Create Plan|Copy Goals|Delete Plan/ })).toBeNull();
+  });
+
   describe("the overview", () => {
     const WEEKS = iepEvidenceWeeksPath(PLAN_ID);
     const RECENT = iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" });
@@ -769,55 +777,6 @@ describe("/iep/students/[id]", () => {
     });
   });
 
-  describe("deleting the plan", () => {
-    const deletable = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ can_delete_plan: true, version: 4, ...over });
-
-    it("offers Delete Plan only when the server says it may be deleted", async () => {
-      await open(deletable(), MANAGER);
-      expect(screen.getByRole("button", { name: IepPlanText.DELETE })).toBeInTheDocument();
-      cleanup();
-      await open(iepDesign({ can_delete_plan: false }), MANAGER);
-      expect(screen.queryByRole("button", { name: IepPlanText.DELETE })).toBeNull();
-    });
-
-    it("asks first, and sends nothing when the answer is no", async () => {
-      const ask = vi.spyOn(confirm, "ask").mockResolvedValue(false);
-      await open(deletable(), MANAGER);
-      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepPlanText.DELETE }));
-
-      expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepPlanText.DELETE_TITLE, message: IepPlanText.DELETE_MESSAGE }));
-      expect(calls(fetch, "DELETE")).toHaveLength(0);
-    });
-
-    it("deletes with the version it was read at, and shows the student without a plan", async () => {
-      vi.spyOn(confirm, "ask").mockResolvedValue(true);
-      await open(deletable(), MANAGER);
-      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepPlanPath(PLAN_ID, 4)]: [ok(iepDesign({ goals: [], plan_status: IepPlanStatus.NOT_STARTED, version: 0 }))] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepPlanText.DELETE }));
-
-      await vi.waitFor(() => expect(calls(fetch, "DELETE")).toHaveLength(1));
-      expect(String(calls(fetch, "DELETE")[0]![0])).toContain("expected_version=4");
-      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepPlanText.DELETED));
-      expect(screen.queryByRole("button", { name: IepPlanText.DELETE })).toBeNull();
-      expect(screen.getByText(IepText.NO_PLAN)).toBeInTheDocument();
-    });
-
-    it("shows the reason when the server refuses, and keeps the plan", async () => {
-      vi.spyOn(confirm, "ask").mockResolvedValue(true);
-      await open(deletable(), MANAGER);
-      mockApi({ [DESIGN]: [ok(iepDesign({ can_delete_plan: false }))], [iepPlanPath(PLAN_ID, 4)]: [{ status: 409, body: { errors: "Evidence or reports were already made. The plan cannot be deleted." } }] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepPlanText.DELETE }));
-
-      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("Evidence or reports were already made. The plan cannot be deleted."));
-      await vi.waitFor(() => expect(screen.queryByRole("button", { name: IepPlanText.DELETE })).toBeNull());
-      expect(screen.getByText("Greets a classmate by name")).toBeInTheDocument();
-    });
-  });
-
   describe("notes of the coordinator", () => {
     const OTHER_GOAL_NOTE = { id: "9b1e0000-0000-4000-8000-000000000001", goal_id: GOAL_ID, text: "Say how many greetings a day", author: "teacher@millennia21.id", created_at: "2026-11-04T01:00:00.000Z", resolved_at: null };
     const PLAN_NOTE = { id: "9b1e0000-0000-4000-8000-000000000002", goal_id: null, text: "Add a goal about turn taking", author: "someone.else@millennia21.id", created_at: "2026-11-04T02:00:00.000Z", resolved_at: null };
@@ -921,7 +880,6 @@ describe("/iep/students/[id]", () => {
       expect(screen.queryByRole("button", { name: IepText.ADD_GOAL })).toBeNull();
       expect(screen.queryByRole("button", { name: IepText.NEW_VERSION })).toBeNull();
       expect(screen.queryByRole("button", { name: IepGoalListText.DELETE })).toBeNull();
-      expect(screen.queryByRole("button", { name: IepPlanText.DELETE })).toBeNull();
       expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeInTheDocument();
     });
   });
@@ -1022,37 +980,5 @@ describe("/iep/students/[id]", () => {
 
     expect(await screen.findByText(IepText.FAILED_TITLE)).toBeInTheDocument();
     expect(ToastMessage.FAILED).toBeDefined();
-  });
-});
-
-describe("/iep/students/[id], creating a plan", () => {
-  const openPlan = async (design = iepDesign({ goals: [] })) => {
-    const fetch = mockApi({ [DESIGN]: [ok(design), ok(design)], [iepStudentPlansPath(IEP_STUDENT_ID)]: [{ status: 201, body: { data: design } }] });
-    as(WRITER);
-    render(DesignPage);
-    await screen.findByRole("heading", { name: design.student.full_name });
-    await userEvent.click(screen.getByRole("button", { name: IepPlanText.CREATE }));
-    return { fetch, dialog: await screen.findByRole("dialog", { name: IepPlanText.CREATE }) };
-  };
-
-  it("offers this week, names it, and loses the name when the day is not a Monday", async () => {
-    const { dialog } = await openPlan();
-
-    expect(within(dialog).getByLabelText(IepPlanText.PERIOD_START)).toHaveValue("2026-11-02");
-    expect(within(dialog).getByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
-    await fireEvent.input(within(dialog).getByLabelText(IepPlanText.PERIOD_START), { target: { value: "2026-11-10" } });
-    expect(within(dialog).queryByText(/^Week \d/)).toBeNull();
-    expect(within(dialog).getByRole("button", { name: IepPlanText.SAVE })).toBeDisabled();
-    await fireEvent.input(within(dialog).getByLabelText(IepPlanText.PERIOD_START), { target: { value: "2026-11-09" } });
-    expect(within(dialog).getByText("Week 2, November 2026 (9 Nov to 15 Nov)")).toBeInTheDocument();
-  });
-
-  it("sends a plan of one week", async () => {
-    const { fetch, dialog } = await openPlan();
-
-    await userEvent.click(within(dialog).getByRole("button", { name: IepPlanText.SAVE }));
-
-    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(sent(fetch, "POST")).toEqual({ period_start: "2026-11-02", weeks: 1, copy_goals: false });
   });
 });

@@ -960,24 +960,9 @@ export enum IepNoteText {
 }
 
 export enum IepPlanText {
-  DELETE = "Delete Plan",
-  DELETE_TITLE = "Delete Plan?",
-  DELETE_MESSAGE = "The plan and all of its goals are removed and the student starts again without a plan. This cannot be undone.",
-  DELETED = "Plan deleted.",
-  CREATED = "Plan created.",
-  CREATE = "Create Plan",
-  COPY = "Copy Goals from Previous Plan",
-  PERIOD_START = "First Monday",
-  CREATE_MESSAGE = "Pick the Monday of the week the plan is for.",
-  PLAN = "Plan",
   SWITCH = "Plan Week",
-  ALL_PLANS = "Plans",
-  START_REQUIRED = "Pick the Monday the plan starts.",
-  START_NOT_MONDAY = "A plan starts on a Monday.",
-  COPY_LABEL = "Start with the active goals of the plan before this one",
-  EMPTY_TITLE = "No plan for this period yet",
-  EMPTY_MESSAGE = "A plan is made for each week on Monday. Create this week's plan now if you do not want to wait.",
-  SAVE = "Create Plan",
+  EMPTY_TITLE = "The plan for this week is being prepared",
+  EMPTY_MESSAGE = "Plans are prepared for every school week of the semester. It appears within the hour.",
 }
 
 export enum PointsText {

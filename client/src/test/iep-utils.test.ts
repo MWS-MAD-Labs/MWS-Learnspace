@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, defaultPlanStart, planFormErrors, planOptions, planFormWeek, planPeriodLabel, toPlanBody, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, planOptions, planPeriodLabel, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -244,31 +244,9 @@ describe("notes of the coordinator", () => {
 });
 
 describe("the plans of a student", () => {
-  it("offers this week to start, or the week after the last plan when this one is taken", () => {
-    expect(defaultPlanStart([], "2026-11-05")).toBe("2026-11-02");
-    expect(defaultPlanStart([{ period_start: "2026-11-02", period_end: "2026-11-08" }], "2026-11-05")).toBe("2026-11-09");
-    expect(defaultPlanStart([{ period_start: "2026-10-05", period_end: "2026-10-18" }], "2026-11-05")).toBe("2026-11-02");
-  });
-
-  it("asks for a Monday", () => {
-    expect(planFormErrors({ period_start: "2026-11-02", copy_goals: false })).toEqual({});
-    expect(planFormErrors({ period_start: "", copy_goals: false }).period_start).toBeDefined();
-    expect(planFormErrors({ period_start: "2026-11-03", copy_goals: false }).period_start).toBeDefined();
-  });
-
-  it("sends a plan of one week", () => {
-    expect(toPlanBody({ period_start: "2026-11-02", copy_goals: true })).toEqual({ period_start: "2026-11-02", weeks: 1, copy_goals: true });
-  });
-
   it("names a plan by its week, with its status in the picker", () => {
     const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-08", weeks: 1, copied_from_id: null };
     expect(planPeriodLabel(plan)).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
     expect(planOptions([{ ...plan, plan_status: IepPlanStatus.CLOSED, goal_count: 1, report: null }])[0]!.label).toBe("Week 1, Nov (2 Nov to 8 Nov), Closed");
-  });
-
-  it("names the week of the form once the day is a Monday, and nothing before", () => {
-    expect(planFormWeek({ period_start: "2026-11-09" })).toBe("Week 2, November 2026 (9 Nov to 15 Nov)");
-    expect(planFormWeek({ period_start: "2026-11-10" })).toBeNull();
-    expect(planFormWeek({ period_start: "" })).toBeNull();
   });
 });

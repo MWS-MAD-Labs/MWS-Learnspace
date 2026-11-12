@@ -1,13 +1,13 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepGoal, addIepNote, deleteIepGoal, deleteIepPlan, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, createIepPlan, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepGoal, addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
-import { IepFormText, IepGoalListText, IepNoteText, IepPlanText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepFormText, IepGoalListText, IepNoteText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
-import { emptyGoalForm, emptyPlanForm, planFormErrors, toPlanBody, type PlanForm, goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
+import { emptyGoalForm,  goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
@@ -112,53 +112,6 @@ export class IepDesignState {
     await this.load();
   }
 
-  // ---- The form of a new plan
-
-  planForm = $state<PlanForm | null>(null);
-  readonly planErrors = $derived(this.planForm ? planFormErrors(this.planForm) : {});
-  readonly canCreatePlan = $derived(this.planForm !== null && Object.keys(this.planErrors).length === 0 && !this.saving);
-
-  openCreatePlan(copyGoals: boolean) {
-    this.planForm = emptyPlanForm(this.plans, this.today(), copyGoals);
-    this.refusal = null;
-  }
-
-  closeCreatePlan() {
-    this.planForm = null;
-  }
-
-  setPlanField(field: "period_start" | "weeks" | "copy_goals", value: string | boolean) {
-    if (!this.planForm) return;
-    this.planForm = { ...this.planForm, [field]: value };
-    this.refusal = null;
-  }
-
-  async saveCreatePlan() {
-    if (!this.planForm || !this.canCreatePlan) return;
-    if (await this.createPlan(toPlanBody(this.planForm))) this.planForm = null;
-  }
-
-  // Starts a plan for a period, empty or with the active goals of the plan before it, and looks at it.
-  async createPlan(body: { period_start: string; weeks: number; copy_goals: boolean }): Promise<boolean> {
-    if (this.saving) return false;
-    this.saving = true;
-    const result = await createIepPlan(this.studentId, body);
-    this.saving = false;
-    if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) {
-      this.refusal = result.message;
-      return false;
-    }
-    if (result.status !== LoadStatus.OK) {
-      toast.error(ToastMessage.FAILED);
-      return false;
-    }
-    this.refusal = null;
-    this.planId = result.data.plan?.id ?? null;
-    await this.load();
-    toast.success(IepPlanText.CREATED);
-    return true;
-  }
-
   // Only a ready or closed plan has evidence to count.
   async #loadWeeks() {
     if (!this.planId || (this.design?.plan_status !== IepPlanStatus.READY && this.design?.plan_status !== IepPlanStatus.CLOSED)) {
@@ -250,28 +203,6 @@ export class IepDesignState {
     this.saving = false;
     if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
     else await this.#settle(result, () => {}, IepGoalListText.DELETED);
-  }
-
-  // ---- Deleting the whole plan, made by mistake: the goals go with it and the student starts again.
-
-  async deletePlan() {
-    const design = this.design;
-    if (!design || this.saving) return;
-    const sure = await confirm.ask({ title: IepPlanText.DELETE_TITLE, message: IepPlanText.DELETE_MESSAGE, confirmLabel: IepPlanText.DELETE });
-    if (!sure) return;
-    this.saving = true;
-    const result = await deleteIepPlan(this.planId ?? "", design.version);
-    this.saving = false;
-    if (result.status === LoadStatus.INVALID) toast.error(result.message);
-    else if (result.status === LoadStatus.CONFLICT) {
-      toast.error(result.message);
-      await this.load();
-    } else if (await this.#settle(result, () => {}, IepPlanText.DELETED)) {
-      // The student is shown the plan of today again, and the list of plans loses this one.
-      this.planId = this.design?.plan?.id ?? null;
-      await this.#loadPlans();
-      await this.#loadWeeks();
-    }
   }
 
   // ---- Goal form

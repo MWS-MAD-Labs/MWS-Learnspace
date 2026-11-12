@@ -39,7 +39,7 @@ export const iepNoteSchema = z.object({
 });
 
 // The period of a plan, as the server names it.
-export const iepPlanInfoSchema = z.object({ id: z.uuid(), period_start: date, period_end: date, weeks: z.number().int().min(1).max(LIMITS.IEP_PLAN_WEEKS_MAX), copied_from_id: z.uuid().nullable() });
+export const iepPlanInfoSchema = z.object({ id: z.uuid(), period_start: date, period_end: date, weeks: z.number().int().min(1), copied_from_id: z.uuid().nullable() });
 
 export const iepPlanItemSchema = iepPlanInfoSchema.extend({
   plan_status: z.enum(IepPlanStatus),
@@ -64,9 +64,7 @@ export const iepDesignSchema = z.object({
   goals: z.array(iepGoalSchema),
   supports: z.array(person),
   can_write: z.boolean(),
-  can_create_plan: z.boolean(),
   can_manage: z.boolean(),
-  can_delete_plan: z.boolean(),
   notes: z.array(iepNoteSchema).max(LIMITS.IEP_NOTES_READ_MAX),
   open_note_count: z.number().int().min(0),
 });

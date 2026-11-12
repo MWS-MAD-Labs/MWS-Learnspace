@@ -7,7 +7,6 @@ import {
   IepOutstandingHint,
   IepOutstandingLabel,
   IepPlanStatusLabel,
-  IepPlanText,
   IepStepText,
   IepTabLabel,
   ClassText,
@@ -21,8 +20,8 @@ import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import type { SelectOption } from "./select.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
-import { mondayOf, weekLabel, weekShortLabel } from "./iep-evidence.ts";
-import { addDays, formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
+import { weekLabel, weekShortLabel } from "./iep-evidence.ts";
+import { formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 
 export enum IepColumn {
   STUDENT = "student",
@@ -262,34 +261,3 @@ export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start">) => week
 // "Week 2, Nov (9 Nov to 15 Nov), Draft", for the picker of the plan.
 export const planOptions = (plans: readonly IepPlanItem[]): SelectOption[] =>
   plans.map((plan) => ({ value: plan.id, label: `${weekShortLabel(plan.period_start)} (${shortDateLabel(plan.period_start)} to ${shortDateLabel(plan.period_end)}), ${PLAN_STATUS_LABEL[plan.plan_status]}` }));
-
-
-export type PlanForm = { period_start: string; copy_goals: boolean };
-export type PlanFormErrors = { period_start?: string };
-
-// The Monday to offer: this week, or the week after the last plan when this week is taken.
-export function defaultPlanStart(plans: readonly Pick<IepPlanInfo, "period_start" | "period_end">[], today: string): string {
-  const start = mondayOf(today);
-  const taken = plans.some((plan) => plan.period_start <= addDays(start, 6) && plan.period_end >= start);
-  if (!taken) return start;
-  const lastEnd = plans.reduce((latest, plan) => (plan.period_end > latest ? plan.period_end : latest), start);
-  return addDays(lastEnd, 1);
-}
-
-export const emptyPlanForm = (plans: readonly Pick<IepPlanInfo, "period_start" | "period_end">[], today: string, copyGoals: boolean): PlanForm => ({
-  period_start: defaultPlanStart(plans, today),
-  copy_goals: copyGoals,
-});
-
-export function planFormErrors(form: PlanForm): PlanFormErrors {
-  const errors: PlanFormErrors = {};
-  if (form.period_start === "") errors.period_start = IepPlanText.START_REQUIRED;
-  else if (mondayOf(form.period_start) !== form.period_start) errors.period_start = IepPlanText.START_NOT_MONDAY;
-  return errors;
-}
-
-export const toPlanBody = (form: PlanForm) => ({ period_start: form.period_start, weeks: 1, copy_goals: form.copy_goals });
-
-// The name of the week a plan form is for, once the day is a Monday; null before that.
-export const planFormWeek = (form: Pick<PlanForm, "period_start">): string | null =>
-  form.period_start !== "" && mondayOf(form.period_start) === form.period_start ? weekLabel(form.period_start) : null;

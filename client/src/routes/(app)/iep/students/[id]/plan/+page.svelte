@@ -5,7 +5,6 @@
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
-  import IepPlanDialog from "#lib/components/iep/IepPlanDialog.svelte";
   import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
   import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
@@ -46,12 +45,6 @@
     <IepEvidenceHint studentId={design.student.id} />
   {/if}
   <div class="actions">
-    {#if design.can_create_plan && state.plans.length > 0}
-      <Button label={IepPlanText.COPY} variant={ButtonVariant.OUTLINE} onclick={() => state.openCreatePlan(true)} />
-    {/if}
-    {#if design.can_create_plan}
-      <Button label={IepPlanText.CREATE} variant={ButtonVariant.OUTLINE} onclick={() => state.openCreatePlan(false)} />
-    {/if}
     {#if design.can_manage && status === IepPlanStatus.DRAFT}
       <Button label={IepText.MARK_READY} variant={ButtonVariant.OUTLINE} loading={state.saving} disabled={design.open_note_count > 0} onclick={() => state.setReadiness(IepReadiness.READY)} />
     {:else if design.can_manage && status === IepPlanStatus.READY}
@@ -59,9 +52,6 @@
     {/if}
     {#if design.can_manage && design.version > 0}
       <Button label={IepNoteText.ADD_PLAN} variant={ButtonVariant.OUTLINE} onclick={() => state.openNote(null)} />
-    {/if}
-    {#if design.can_delete_plan}
-      <Button label={IepPlanText.DELETE} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.deletePlan()} />
     {/if}
     {#if design.can_write}
       <Button label={IepText.ADD_GOAL} onclick={() => state.openAdd()} />
@@ -75,7 +65,7 @@
   {/if}
   <IepLearningContext student={design.student} hasSupportTeacher={design.supports.length > 0} />
   {#if design.plan === null}
-    <EmptyState title={IepPlanText.EMPTY_TITLE} message={design.can_create_plan ? IepPlanText.EMPTY_MESSAGE : undefined} />
+    <EmptyState title={IepPlanText.EMPTY_TITLE} message={IepPlanText.EMPTY_MESSAGE} />
   {:else if design.goals.length === 0}
     <EmptyState title={IepText.NO_PLAN} message={design.can_write ? IepText.NO_PLAN_MESSAGE : undefined} />
   {:else}
@@ -89,7 +79,6 @@
       <Pagination id="iep-goals" slice={state.goalRows} pageSize={state.goalPageSize} onpage={(page) => state.setGoalPage(page)} onpagesize={(size) => state.setGoalPageSize(size)} />
     {/if}
   {/if}
-  <IepPlanDialog {state} />
   <IepGoalDialog {state} />
   <IepNoteDialog {state} />
   <IepReopenDialog {state} />
