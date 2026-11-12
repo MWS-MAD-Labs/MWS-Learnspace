@@ -48,17 +48,18 @@ describe("the plans prepared for every school week", () => {
     expect(await prismaClient.iepChange.count({ where: { action: IepAction.PLAN_CREATED, changed_by_id: null, plan: { student_id: world.id("ana") } } })).toBe((await startsOf("ana")).length);
   });
 
-  it("covers every week of every semester that has not ended, from the first week of a later one, and not before this week", async () => {
+  it("covers every week of every semester of the school year, from the first week of the first one", async () => {
     await IepPlanAutomationService.run(addDays(THIS_MONDAY, 3));
 
     const starts = await startsOf("ana");
-    expect(starts[0]).toBe(THIS_MONDAY);
+    expect(starts[0]).toBe("2026-07-13");
+    expect(starts).toContain(THIS_MONDAY);
     expect(starts.length).toBeGreaterThan(20);
     expect(starts.every((start) => parseIsoDate(start).getUTCDay() === 1)).toBe(true);
     expect(starts).toContain("2027-01-04");
     expect(starts).not.toContain("2026-12-21");
     expect(starts).not.toContain("2027-06-28");
-    expect(starts.filter((start) => start < THIS_MONDAY)).toEqual([]);
+    expect(starts).toContain("2026-10-05");
   });
 
   it("leaves a week that has a plan as it is, and prepares nothing twice", async () => {

@@ -1,15 +1,15 @@
 import { IepAction } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
-import { addDays, formatIsoDate, mondayOf, parseIsoDate } from "../utils/date";
+import { formatIsoDate, mondayOf, parseIsoDate } from "../utils/date";
+import { mondaysBetween } from "../utils/iep-calendar";
 import { weekEndOf } from "../utils/iep-plan-period";
 import { serializable } from "../utils/iep-transaction";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
 
-const WEEK_DAYS = 7;
 
-// The plans are prepared, not made: every student with an SE teacher has a draft plan for every school week from this week to
-// the end of the last semester, so the SE teacher only writes the goals. The plans are empty; the goals still active carry
+// The plans are prepared, not made: every student with an SE teacher has a draft plan for every school week of every semester of the
+// school year of Central, from its first day, so the SE teacher only writes the goals. The plans are empty; the goals still active carry
 // over into the plan of the week once the week before was done (see IepService.fillFromPrevious).
 export class IepPlanAutomationService {
   // Returns how many plans were prepared. Safe to run again: a week that has a plan is left as it is. It also runs when a
@@ -30,23 +30,20 @@ export class IepPlanAutomationService {
     return created;
   }
 
-  // The Mondays from this week to the end of each semester that has not ended, without the weeks that have no school day. With
-  // no semester known, this week alone.
+  // The Mondays of every week of every semester of the school year of Central, the ones that are over too, without the weeks that
+  // have no school day. The semesters are those of the active year and any that has not ended. With no semester known, this week
+  // alone.
   static async schoolMondays(thisMonday: string): Promise<string[]> {
-    const semesters = await prismaClient.semester.findMany({ where: { end_date: { gte: parseIsoDate(thisMonday) } }, select: { start_date: true, end_date: true } });
+    const semesters = await prismaClient.semester.findMany({
+      where: { OR: [{ academic_year: { is_active: true } }, { end_date: { gte: parseIsoDate(thisMonday) } }] },
+      select: { start_date: true, end_date: true },
+    });
     const all = new Set<string>();
-    for (const semester of semesters) {
-      const last = formatIsoDate(semester.end_date);
-      for (let monday = IepPlanAutomationService.later(mondayOf(formatIsoDate(semester.start_date)), thisMonday); monday <= last; monday = addDays(monday, WEEK_DAYS)) all.add(monday);
-    }
+    for (const semester of semesters) for (const monday of mondaysBetween(formatIsoDate(semester.start_date), formatIsoDate(semester.end_date))) all.add(monday);
     if (semesters.length === 0) all.add(thisMonday);
     const sorted = [...all].sort();
     const off = new Set(await IepCoverageService.noSchoolWeeks(sorted));
     return sorted.filter((monday) => !off.has(monday));
-  }
-
-  private static later(a: string, b: string) {
-    return a > b ? a : b;
   }
 
   // The weeks of a student that have no plan get an empty draft, logged for the system. One transaction for the student.

@@ -22,6 +22,7 @@ import {
 } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
+import type { CalendarSemester } from "../utils/iep-calendar";
 import { joinPoints, splitPoints } from "../utils/iep-points";
 import { serializable } from "../utils/iep-transaction";
 import type {
@@ -99,6 +100,7 @@ export class IepService {
     const planIds = pageIds.flatMap((id) => (current.get(id) ? [current.get(id)!.id] : []));
     const plans = await prismaClient.iepPlan.findMany({ where: { id: { in: planIds } }, include: planInclude });
     const planById = new Map(plans.map((plan) => [plan.id, plan]));
+    const semesters = await IepService.semesters(prismaClient);
     const counts = await prismaClient.iepReport.groupBy({ by: ["student_id"], where: { student_id: { in: pageIds }, status: { in: waiting } }, _count: { _all: true } });
     const awaiting = new Map(counts.map((row) => [row.student_id, row._count._all]));
     const openNotes = new Map(
@@ -112,7 +114,7 @@ export class IepService {
         const active = plan?.goals.filter((goal) => goal.status === IepGoalStatus.ACTIVE) ?? [];
         const owners = [...new Set(active.flatMap((goal) => goal.versions[0]!.owners.map((owner) => owner.member_name)))].sort();
         return {
-          plan: plan ? toPlanInfo(plan) : null,
+          plan: plan ? toPlanInfo(plan, semesters) : null,
           student: { id: student.id, nis: student.nis, full_name: student.full_name },
           class: student.class,
           plan_status: planStatusOf(plan),
@@ -191,6 +193,12 @@ export class IepService {
   }
 
   // The plans of a student, newest period first.
+  // The semesters of the school year, as the calendar needs them: where a week closes a month, a half, or a semester.
+  static async semesters(db: Tx | typeof prismaClient): Promise<CalendarSemester[]> {
+    const rows = await db.semester.findMany({ select: { start_date: true, end_date: true, half_end_date: true } });
+    return rows.map((row) => ({ start: formatIsoDate(row.start_date), end: formatIsoDate(row.end_date), half_end: row.half_end_date ? formatIsoDate(row.half_end_date) : null }));
+  }
+
   static async plans(studentId: string, principal: AuthPrincipal): Promise<IepPlanListResponse> {
     await IepAccessService.assertCanRead(studentId, principal);
     const rows = await prismaClient.iepPlan.findMany({
@@ -198,7 +206,8 @@ export class IepService {
       orderBy: { period_start: "desc" },
       select: { ...planLite, _count: { select: { goals: true } }, report: { select: { id: true, status: true } } },
     });
-    return { items: rows.map((row) => ({ ...toPlanInfo(row), plan_status: planStatusOf(row), goal_count: row._count.goals, report: row.report })) };
+    const semesters = await IepService.semesters(prismaClient);
+    return { items: rows.map((row) => ({ ...toPlanInfo(row, semesters), plan_status: planStatusOf(row), goal_count: row._count.goals, report: row.report })) };
   }
 
   // The design of the plan of today of a student, or the empty design of one who has none.
@@ -415,7 +424,7 @@ export class IepService {
     const canWrite = await IepAccessService.canWrite(studentId, principal);
     const open = plan !== null && plan.closed_at === null && plan.readiness === IepReadiness.DRAFT;
     return {
-      plan: plan ? toPlanInfo(plan) : null,
+      plan: plan ? toPlanInfo(plan, await IepService.semesters(db)) : null,
       student: {
         id: student.id,
         nis: student.nis,

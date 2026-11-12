@@ -1,6 +1,7 @@
 import type { Prisma, SpecialNeedType } from "../generated/prisma/client";
 import { IepOutstanding, IepPlanStatus } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
+import { closingOf, monthOfWeek, weekNumberInMonth, type CalendarSemester, type IepClosing } from "../utils/iep-calendar";
 import { splitPoints } from "../utils/iep-points";
 
 type Person = { person_id: string; name: string; email: string };
@@ -137,15 +138,23 @@ export const planStatusOf = (plan: { readiness: "DRAFT" | "READY"; closed_at: Da
   plan === null ? IepPlanStatus.NOT_STARTED : plan.closed_at !== null ? IepPlanStatus.CLOSED : plan.readiness === "READY" ? IepPlanStatus.READY : IepPlanStatus.DRAFT;
 
 // The period of a plan, as every response names it.
-export type IepPlanInfo = { id: string; period_start: string; period_end: string; weeks: number; copied_from_id: string | null };
+// `month` is the month the week belongs to (the one that holds its Thursday), `week_number` its place in that month, and `closing`
+// what the week closes: the month, the first half of the semester, the semester.
+export type IepPlanInfo = { id: string; period_start: string; period_end: string; weeks: number; copied_from_id: string | null; month: string; week_number: number; closing: IepClosing[] };
 
-export const toPlanInfo = (plan: { id: string; period_start: Date; period_end: Date; weeks: number; copied_from_id: string | null }): IepPlanInfo => ({
-  id: plan.id,
-  period_start: formatIsoDate(plan.period_start),
-  period_end: formatIsoDate(plan.period_end),
-  weeks: plan.weeks,
-  copied_from_id: plan.copied_from_id,
-});
+export const toPlanInfo = (plan: { id: string; period_start: Date; period_end: Date; weeks: number; copied_from_id: string | null }, semesters: readonly CalendarSemester[]): IepPlanInfo => {
+  const start = formatIsoDate(plan.period_start);
+  return {
+    id: plan.id,
+    period_start: start,
+    period_end: formatIsoDate(plan.period_end),
+    weeks: plan.weeks,
+    copied_from_id: plan.copied_from_id,
+    month: monthOfWeek(start),
+    week_number: weekNumberInMonth(start),
+    closing: closingOf(start, semesters),
+  };
+};
 
 // One plan of a student in the list of their plans, newest period first.
 export type IepPlanItem = IepPlanInfo & { plan_status: IepPlanStatus; goal_count: number; report: { id: string; status: string } | null };
