@@ -59,7 +59,10 @@ type Owner = { member_person_id: string; member_name: string; member_email: stri
 const planLite = { id: true, student_id: true, version: true, readiness: true, closed_at: true, period_start: true, period_end: true, weeks: true, copied_from_id: true } as const;
 type PlanLite = Prisma.IepPlanGetPayload<{ select: typeof planLite }>;
 
-const log = (tx: Tx, planId: string, goalId: string | null, action: IepAction, principal: AuthPrincipal, reason: string | null = null) =>
+// Who a change is made by: a person signed in, or the teacher a job acts for.
+export type Actor = { user: { id: string } };
+
+const log = (tx: Tx, planId: string, goalId: string | null, action: IepAction, principal: Actor, reason: string | null = null) =>
   tx.iepChange.create({ data: { plan_id: planId, goal_id: goalId, action, reason, changed_by_id: principal.user.id } });
 
 // The plan of a student that is the one to look at today: the one running, else the next one, else the last one.
@@ -243,23 +246,30 @@ export class IepService {
 
   // The week after a plan gets a draft of its own once the week of the plan is submitted: the goals still active carry over, the
   // ones achieved do not. Nothing is made when the week has a plan already, no goal is left, or the student has no SE teacher.
-  static async draftNextPlan(tx: Tx, planId: string, principal: AuthPrincipal): Promise<void> {
-    const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { student_id: true, period_end: true } });
-    const period = planPeriodOf(addDays(formatIsoDate(plan.period_end), 1), 1);
+  static async draftNextPlan(tx: Tx, planId: string, principal: Actor): Promise<boolean> {
+    const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { period_end: true } });
+    return IepService.draftPlanFrom(tx, planId, addDays(formatIsoDate(plan.period_end), 1), principal);
+  }
+
+  // A draft plan for the week starting on `weekStart` (a Monday), from the goals still active in the plan `sourceId`.
+  static async draftPlanFrom(tx: Tx, sourceId: string, weekStart: string, principal: Actor): Promise<boolean> {
+    const source = await tx.iepPlan.findUniqueOrThrow({ where: { id: sourceId }, select: { student_id: true } });
+    const period = planPeriodOf(weekStart, 1);
     const start = parseIsoDate(period.start);
     const end = parseIsoDate(period.end);
-    if ((await tx.iepPlan.count({ where: { student_id: plan.student_id, period_start: { lte: end }, period_end: { gte: start } } })) > 0) return;
-    const copied = await IepService.goalsToCopy(tx, planId);
-    if (copied.length === 0) return;
-    const student = await tx.student.findUniqueOrThrow({ where: { id: plan.student_id }, select: studentSelect });
-    if (student.supports.length === 0) return;
-    const next = await tx.iepPlan.create({ data: { student_id: plan.student_id, period_start: start, weeks: 1, period_end: end, copied_from_id: planId } });
+    if ((await tx.iepPlan.count({ where: { student_id: source.student_id, period_start: { lte: end }, period_end: { gte: start } } })) > 0) return false;
+    const copied = await IepService.goalsToCopy(tx, sourceId);
+    if (copied.length === 0) return false;
+    const student = await tx.student.findUniqueOrThrow({ where: { id: source.student_id }, select: studentSelect });
+    if (student.supports.length === 0) return false;
+    const next = await tx.iepPlan.create({ data: { student_id: source.student_id, period_start: start, weeks: 1, period_end: end, copied_from_id: sourceId } });
     await log(tx, next.id, null, IepAction.PLAN_CREATED, principal);
     for (const goal of copied) {
       const created = await tx.iepGoal.create({ data: { plan_id: next.id } });
       await IepService.createVersion(tx, created.id, 1, goal, student.supports, principal);
       await log(tx, next.id, created.id, IepAction.GOAL_ADDED, principal);
     }
+    return true;
   }
 
   // The active goals of a plan with the words of their latest version, to start the next plan from.
@@ -437,7 +447,7 @@ export class IepService {
     version: number,
     request: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "criteria_points">,
     owners: Owner[],
-    principal: AuthPrincipal,
+    principal: Actor,
   ) {
     return tx.iepGoalVersion.create({
       data: {
