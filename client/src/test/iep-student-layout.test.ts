@@ -168,7 +168,7 @@ describe("the layout of a student", () => {
 
   it("names the week in the header and moves between the weeks by month and the short weeks of the month", async () => {
     const OLDER = "4e7a0000-0000-4000-8000-000000000002";
-    const plan = (id: string, period_start: string, plan_status: IepPlanStatus) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, plan_status, goal_count: 1, report: null });
+    const plan = (id: string, period_start: string, plan_status: IepPlanStatus) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month: period_start.slice(0, 7), week_number: 1, days: 7, closing: [], plan_status, goal_count: 1, report: null });
     // Newest first, as the server lists them: November has two weeks and October four.
     const items = [
       plan("4e7a0000-0000-4000-8000-000000000009", "2026-11-09", IepPlanStatus.DRAFT),

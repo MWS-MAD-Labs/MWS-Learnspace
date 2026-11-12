@@ -1,5 +1,6 @@
 import { AlarmClock, CalendarOff, DoorOpen, Target, ClipboardCheck, ClipboardList, ClipboardClock, History, LayoutDashboard, School } from "@lucide/svelte";
 import type { Component } from "svelte";
+import { AttentionKey } from "./attention.ts";
 import { NavLabel, NavSectionLabel } from "./copy.ts";
 import { Permission } from "./permissions.ts";
 import { Route } from "./routes.ts";
@@ -17,6 +18,8 @@ export type NavItem = {
   icon: Component;
   // One permission, or a list where any one is enough.
   permission: Permission | readonly Permission[];
+  // Shows a red dot while this has something waiting for the person.
+  attention?: AttentionKey;
 };
 
 // A section with a label can be collapsed. Without a label it is always open.
@@ -55,7 +58,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: ClipboardList,
         permission: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD],
       },
-      { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ },
+      { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ, attention: AttentionKey.IEP },
     ],
   },
   {

@@ -1,3 +1,5 @@
+import { AttentionKey } from "#lib/constants/attention.ts";
+import { attention } from "./attention.svelte.ts";
 import { fetchIepQueueCounts, fetchIepStudents, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepQuery } from "#lib/constants/api.ts";
@@ -61,7 +63,9 @@ export class IepListState {
   async loadCounts() {
     if (!this.showCounts) return;
     const result = await fetchIepQueueCounts();
-    if (result.status === LoadStatus.OK) this.counts = result.data;
+    if (result.status !== LoadStatus.OK) return;
+    this.counts = result.data;
+    attention.set(AttentionKey.IEP, result.data.attention);
   }
 
   // Marks a plan ready from the list, after asking, with the version the list was read at.

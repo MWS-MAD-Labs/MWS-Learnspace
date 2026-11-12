@@ -1,5 +1,7 @@
 <script lang="ts" generics="T extends string">
-  type Tab = { value: T; label: string; count?: number };
+  import AttentionDot from "./AttentionDot.svelte";
+
+  type Tab = { value: T; label: string; count?: number; dot?: boolean };
 
   // Sub tabs that switch what a page shows without leaving it, each with how many it holds.
   let { id, label, tabs, value, onchange }: { id: string; label: string; tabs: readonly Tab[]; value: T; onchange: (value: T) => void } = $props();
@@ -10,6 +12,7 @@
     <button type="button" role="tab" id="{id}-{tab.value}" class="tab" aria-selected={tab.value === value} tabindex={tab.value === value ? 0 : -1} onclick={() => onchange(tab.value)}>
       {tab.label}
       {#if tab.count !== undefined}<span class="count">{tab.count}</span>{/if}
+      {#if tab.dot}<AttentionDot />{/if}
     </button>
   {/each}
 </div>

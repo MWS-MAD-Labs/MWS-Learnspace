@@ -49,6 +49,7 @@ export enum ShellText {
   OPEN_MENU = "Menu",
   NAVIGATION = "Main navigation",
   CLOSE_MENU = "Close menu",
+  NEEDS_ATTENTION = "Needs attention",
 }
 
 export enum PageText {
@@ -935,6 +936,7 @@ export enum IepColumnLabel {
   OPEN_ITEMS = "Open Items",
   UPDATED = "Updated",
   ACTIONS = "Action",
+  WAITING_PLAN = "Plan",
 }
 
 export enum IepNoteText {

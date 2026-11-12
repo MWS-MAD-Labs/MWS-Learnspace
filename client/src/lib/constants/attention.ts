@@ -1,0 +1,5 @@
+// Things that can need a person's attention, each shown as a red dot on the menu item that leads to it. Add a key when a feature
+// has something to wait for, then its source in lib/utils/attention-sources.ts.
+export enum AttentionKey {
+  IEP = "iep",
+}

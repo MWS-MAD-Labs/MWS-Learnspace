@@ -35,6 +35,7 @@ export enum IepColumn {
   OVERDUE = "overdue",
   UPDATED = "updated",
   ACTIONS = "actions",
+  WAITING_PLAN = "waiting-plan",
 }
 
 export const IEP_COLUMNS: readonly TableColumn[] = [
@@ -50,12 +51,17 @@ export const IEP_COLUMNS: readonly TableColumn[] = [
 ];
 
 // Reviewers also see how many reports of each student wait for them, and the coordinator gets the action to mark a plan ready.
-export const iepColumns = (reviewer: boolean, coordinator = false): readonly TableColumn[] => {
+// In the list of plans to mark, the week of the plan that waits comes right after the student.
+export const iepColumns = (reviewer: boolean, coordinator = false, queue: IepQueue = IepQueue.ALL): readonly TableColumn[] => {
+  const base =
+    queue === IepQueue.READY_TO_MARK
+      ? IEP_COLUMNS.flatMap((column) => (column.key === IepColumn.STUDENT ? [column, { key: IepColumn.WAITING_PLAN, label: IepColumnLabel.WAITING_PLAN }] : [column]))
+      : IEP_COLUMNS;
   const columns = reviewer
-    ? IEP_COLUMNS.flatMap((column) =>
+    ? base.flatMap((column) =>
         column.key === IepColumn.STATUS ? [column, { key: IepColumn.AWAITING, label: IepListText.AWAITING_REVIEW }, { key: IepColumn.OVERDUE, label: IepIncompleteText.OVERDUE }] : [column],
       )
-    : IEP_COLUMNS;
+    : base;
   return coordinator ? [...columns, { key: IepColumn.ACTIONS, label: IepColumnLabel.ACTIONS }] : columns;
 };
 
@@ -63,7 +69,8 @@ export const iepColumns = (reviewer: boolean, coordinator = false): readonly Tab
 export const iepListStatus = (item: IepStudent): { label: string; tone: BadgeTone } =>
   item.ready_to_mark ? { label: IepListText.READY_TO_MARK, tone: BadgeTone.PRIMARY } : { label: PLAN_STATUS_LABEL[item.plan_status], tone: PLAN_STATUS_TONE[item.plan_status] };
 
-export type IepQueueTab = { value: IepQueue; label: string; count: number };
+// `dot` marks a list that has something waiting for the person.
+export type IepQueueTab = { value: IepQueue; label: string; count: number; dot: boolean };
 
 // The lists a person works from: the coordinator marks plans ready and reviews reports, the director only reviews. Someone who
 // has only one list has no tabs.
@@ -72,9 +79,9 @@ export function iepQueueTabs(permissions: readonly string[], counts: IepQueueCou
   const reviewer = manager || permissions.includes(Permission.IEP_APPROVE);
   if (!reviewer) return [];
   return [
-    { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: counts?.all ?? 0 },
-    ...(manager ? [{ value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: counts?.ready_to_mark ?? 0 }] : []),
-    { value: IepQueue.REPORTS_TO_REVIEW, label: IepListText.REPORTS_TO_REVIEW, count: counts?.reports_to_review ?? 0 },
+    { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: counts?.all ?? 0, dot: false },
+    ...(manager ? [{ value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: counts?.ready_to_mark ?? 0, dot: (counts?.ready_to_mark ?? 0) > 0 }] : []),
+    { value: IepQueue.REPORTS_TO_REVIEW, label: IepListText.REPORTS_TO_REVIEW, count: counts?.reports_to_review ?? 0, dot: (counts?.reports_to_review ?? 0) > 0 },
   ];
 }
 
@@ -124,6 +131,15 @@ export const SPECIAL_NEED_LABEL: Record<SpecialNeedType, string> = {
 
 export const outstandingItems = (actions: readonly IepOutstanding[]) => actions.map((action) => OUTSTANDING[action]);
 
+// "Week 2, Jun" for a week of the plans, from what the server says of it.
+export const planWeekName = (plan: Pick<IepPlanInfo, "month" | "week_number">) => `Week ${plan.week_number}, ${shortMonthLabel(`${plan.month}-01`)}`;
+
+// The plan that waits to be marked, with how many more wait after it: "Week 2, Jun" or "Week 2, Jun +2".
+export function waitingPlanLabel(item: Pick<IepStudent, "plan" | "ready_plan_count">): string {
+  if (!item.plan) return ClassText.EMPTY_VALUE;
+  return item.ready_plan_count > 1 ? `${planWeekName(item.plan)} +${item.ready_plan_count - 1}` : planWeekName(item.plan);
+}
+
 // The plain cells. The student, status, owners and open items have their own markup.
 export function iepCell(item: IepStudent, key: string): string {
   switch (key) {
@@ -135,6 +151,8 @@ export function iepCell(item: IepStudent, key: string): string {
       return item.awaiting_review > 0 ? String(item.awaiting_review) : ClassText.EMPTY_VALUE;
     case IepColumn.OVERDUE:
       return item.overdue_weeks > 0 ? `${item.overdue_weeks} ${item.overdue_weeks === 1 ? IepIncompleteText.OVERDUE_ONE : IepIncompleteText.OVERDUE_WEEKS}` : ClassText.EMPTY_VALUE;
+    case IepColumn.WAITING_PLAN:
+      return waitingPlanLabel(item);
     case IepColumn.UPDATED:
       return item.updated_at ? formatSchoolDateTime(item.updated_at, SCHOOL_TIME_ZONE) : ClassText.EMPTY_VALUE;
     default:

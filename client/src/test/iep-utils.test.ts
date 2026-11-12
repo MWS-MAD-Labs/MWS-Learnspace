@@ -5,9 +5,9 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, planChipLabel, planMonths, planPeriodLabel, weeksOfMonth, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, planChipLabel, planMonths, planPeriodLabel, planWeekName, waitingPlanLabel, weeksOfMonth, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
-import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
+import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
 const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm(), goal_points: ["Goal"], strategy_points: ["Strategy"], criteria_points: ["Criteria"], ...overrides });
 
@@ -185,13 +185,13 @@ describe("this week", () => {
 });
 
 describe("the lists of the coordinator and the director", () => {
-  const COUNTS = { all: 9, ready_to_mark: 2, reports_to_review: 1 };
+  const COUNTS = { all: 9, ready_to_mark: 2, reports_to_review: 1, attention: true };
 
   it("gives the coordinator three lists with their counts, and the director two, in that order", () => {
     expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], COUNTS)).toEqual([
-      { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: 9 },
-      { value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: 2 },
-      { value: IepQueue.REPORTS_TO_REVIEW, label: IepListText.REPORTS_TO_REVIEW, count: 1 },
+      { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: 9, dot: false },
+      { value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: 2, dot: true },
+      { value: IepQueue.REPORTS_TO_REVIEW, label: IepListText.REPORTS_TO_REVIEW, count: 1, dot: true },
     ]);
     expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_APPROVE], COUNTS).map((tab) => tab.value)).toEqual([IepQueue.ALL, IepQueue.REPORTS_TO_REVIEW]);
   });
@@ -206,6 +206,27 @@ describe("the lists of the coordinator and the director", () => {
     expect(iepListStatus(iepStudent({ ready_to_mark: true }))).toEqual({ label: IepListText.READY_TO_MARK, tone: BadgeTone.PRIMARY });
     expect(iepListStatus(iepStudent({ plan_status: IepPlanStatus.DRAFT }))).toMatchObject({ label: "Draft", tone: BadgeTone.INFO });
     expect(iepListStatus(iepStudent({ plan_status: IepPlanStatus.READY }))).toMatchObject({ label: "Ready", tone: BadgeTone.SUCCESS });
+  });
+
+  it("puts a dot on a list only while something waits in it", () => {
+    const none = { all: 9, ready_to_mark: 0, reports_to_review: 0, attention: false };
+    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], none).map((tab) => tab.dot)).toEqual([false, false, false]);
+    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], { ...none, reports_to_review: 1 }).map((tab) => tab.dot)).toEqual([false, false, true]);
+    expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.dot)).toEqual([false, false, false]);
+  });
+
+  it("names the plan that waits by its week, with how many more wait after it", () => {
+    const plan = iepPlanInfo({ month: "2026-06", week_number: 2 });
+    expect(planWeekName(plan)).toBe("Week 2, Jun");
+    expect(waitingPlanLabel({ plan, ready_plan_count: 1 })).toBe("Week 2, Jun");
+    expect(waitingPlanLabel({ plan, ready_plan_count: 3 })).toBe("Week 2, Jun +2");
+    expect(waitingPlanLabel({ plan: null, ready_plan_count: 0 })).toBe(ClassText.EMPTY_VALUE);
+  });
+
+  it("adds the week column to the list of plans to mark only", () => {
+    expect(iepColumns(true, true, IepQueue.READY_TO_MARK).map((column) => column.key).slice(0, 2)).toEqual(["student", "waiting-plan"]);
+    expect(iepColumns(true, true, IepQueue.ALL).some((column) => column.key === "waiting-plan")).toBe(false);
+    expect(iepCell(iepStudent({ plan: iepPlanInfo({ month: "2026-06", week_number: 2 }), ready_plan_count: 2 }), "waiting-plan")).toBe("Week 2, Jun +1");
   });
 
   it("gives the coordinator the action column and nobody else", () => {
@@ -245,7 +266,7 @@ describe("notes of the coordinator", () => {
 
 describe("the plans of a student", () => {
   it("names a plan by its week", () => {
-    const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-08", weeks: 1, copied_from_id: null };
+    const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-08", weeks: 1, copied_from_id: null, month: "2026-11", week_number: 1, days: 7, closing: [] };
     expect(planPeriodLabel(plan)).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
   });
 

@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/sve
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepText, ToastMessage } from "#lib/constants/copy.ts";
+import { AttentionKey } from "#lib/constants/attention.ts";
+import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -72,7 +73,7 @@ describe("/iep", () => {
     expect(within(table).getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}`);
   });
 
-  const COUNTS = { all: 12, ready_to_mark: 2, reports_to_review: 3 };
+  const COUNTS = { all: 12, ready_to_mark: 2, reports_to_review: 3, attention: true };
   const BUDI = { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" };
 
   it("shows a reviewer how many reports of each student wait", async () => {
@@ -100,6 +101,20 @@ describe("/iep", () => {
     await vi.waitFor(() => expect(bodyRows()).toHaveLength(1));
     expect(fetch.mock.calls.some(([url]) => String(url).includes("queue=REPORTS_TO_REVIEW"))).toBe(true);
     expect(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("puts a dot on the lists that have something waiting, and tells the menu when nothing waits any more", async () => {
+    const { attention } = await import("#lib/stores/attention.svelte.ts");
+    mockApi({ [LIST]: [ok(iepList([iepStudent()]))], [iepQueueCountsPath()]: [ok({ all: 12, ready_to_mark: 2, reports_to_review: 0, attention: true }), ok({ all: 12, ready_to_mark: 0, reports_to_review: 0, attention: false })] });
+    as(MANAGER);
+    render(ListPage);
+    await screen.findByRole("table");
+
+    await vi.waitFor(() => expect(attention.flags[AttentionKey.IEP]).toBe(true));
+    const ready = screen.getByRole("tab", { name: new RegExp(IepListText.READY_TO_MARK) });
+    expect(within(ready).getByRole("img", { name: ShellText.NEEDS_ATTENTION })).toBeInTheDocument();
+    expect(within(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) })).queryByRole("img")).toBeNull();
+    attention.set(AttentionKey.IEP, false);
   });
 
   it("gives the director two lists, without the one to mark ready", async () => {

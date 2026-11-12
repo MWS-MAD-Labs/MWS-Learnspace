@@ -14,7 +14,7 @@
 {#if list.slice && list.slice.total === 0}
   <EmptyState title={list.queue === IepQueue.READY_TO_MARK ? IepListText.EMPTY_READY : list.queue === IepQueue.REPORTS_TO_REVIEW ? IepListText.EMPTY_REVIEW : IepText.EMPTY} />
 {:else if list.slice && list.data}
-  <Table columns={iepColumns(reviewer, coordinator)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
+  <Table columns={iepColumns(reviewer, coordinator, list.queue)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
     {#snippet cell(item, column)}
       {#if column.key === IepColumn.STUDENT}
         <a class="link" href={iepStudentRoute(item.student.id)}>{item.student.full_name}</a>

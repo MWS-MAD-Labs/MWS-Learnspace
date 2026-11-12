@@ -39,7 +39,18 @@ export const iepNoteSchema = z.object({
 });
 
 // The period of a plan, as the server names it.
-export const iepPlanInfoSchema = z.object({ id: z.uuid(), period_start: date, period_end: date, weeks: z.number().int().min(1), copied_from_id: z.uuid().nullable() });
+export const iepPlanInfoSchema = z.object({
+  id: z.uuid(),
+  period_start: date,
+  period_end: date,
+  weeks: z.number().int().min(1),
+  copied_from_id: z.uuid().nullable(),
+  // The month the week counts for (YYYY-MM), its place in the month, how many days it lasts, and what it closes.
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  week_number: z.number().int().min(1).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
+  days: z.number().int().min(1).max(LIMITS.IEP_WEEK_DAYS_MAX),
+  closing: z.array(z.enum(["MONTH", "MID_SEMESTER", "SEMESTER"])).max(3),
+});
 
 export const iepPlanItemSchema = iepPlanInfoSchema.extend({
   plan_status: z.enum(IepPlanStatus),
@@ -76,6 +87,7 @@ export const iepStudentSchema = z.object({
   plan_status: z.enum(IepPlanStatus),
   plan_version: z.number().int().min(0),
   ready_to_mark: z.boolean(),
+  ready_plan_count: z.number().int().min(0).max(LIMITS.IEP_PLANS_MAX),
   open_note_count: z.number().int().min(0),
   active_goal_count: z.number().int().min(0),
   outstanding_actions: z.array(z.enum(IepOutstanding)),
@@ -95,7 +107,7 @@ export const iepListSchema = z.object({
 export const iepDesignResponseSchema = z.object({ data: iepDesignSchema });
 export const iepListResponseSchema = z.object({ data: iepListSchema });
 
-export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), ready_to_mark: z.number().int().min(0), reports_to_review: z.number().int().min(0) });
+export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), ready_to_mark: z.number().int().min(0), reports_to_review: z.number().int().min(0), attention: z.boolean() });
 export const iepQueueCountsResponseSchema = z.object({ data: iepQueueCountsSchema });
 
 export type IepVersion = z.infer<typeof iepVersionSchema>;

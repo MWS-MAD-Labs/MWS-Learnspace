@@ -1,6 +1,7 @@
 export { default as Avatar } from "./Avatar.svelte";
 export { default as ActionsMenu } from "./ActionsMenu.svelte";
 export { default as BrandLogo } from "./BrandLogo.svelte";
+export { default as AttentionDot } from "./AttentionDot.svelte";
 export { default as Badge } from "./Badge.svelte";
 export { default as Button } from "./Button.svelte";
 export { default as Card } from "./Card.svelte";

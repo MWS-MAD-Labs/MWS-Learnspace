@@ -53,6 +53,9 @@ export const LIMITS = {
   IEP_POINT_MAX: 240,
   // Plans of one student that are listed.
   IEP_PLANS_MAX: 200,
+  // The weeks of a month are four, a manager may add more; the last one runs to the end of the month.
+  IEP_WEEKS_PER_MONTH_MAX: 6,
+  IEP_WEEK_DAYS_MAX: 62,
   IEP_STATUS_MAX: 40,
   // A note of the coordinator on a plan or one of its goals, and the most a plan is read with.
   IEP_NOTE_MAX: 500,

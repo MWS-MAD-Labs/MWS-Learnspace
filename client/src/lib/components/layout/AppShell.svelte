@@ -5,8 +5,10 @@
   import { Button } from "#lib/components/ui/index.ts";
   import { ShellText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { attention } from "#lib/stores/attention.svelte.ts";
   import { holidays } from "#lib/stores/holidays.svelte.ts";
   import { layout } from "#lib/stores/layout.svelte.ts";
+  import { ATTENTION_SOURCES } from "#lib/utils/attention-sources.ts";
   import type { Me } from "#lib/validation/auth.ts";
   import Sidebar from "./Sidebar.svelte";
 
@@ -15,6 +17,9 @@
   const SIDEBAR_ID = "app-sidebar";
 
   $effect(() => layout.onNavigate(page.url.pathname));
+
+  // The menu items with something waiting for the person carry a red dot.
+  $effect(() => attention.start(user.permissions, ATTENTION_SOURCES));
 
   // Every page that picks a day needs the holidays, so they load once, as soon as the user is in.
   $effect(() => {
