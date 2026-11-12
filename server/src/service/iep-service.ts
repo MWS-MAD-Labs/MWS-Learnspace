@@ -21,7 +21,7 @@ import {
   type PlanRow,
 } from "../model/iep-model";
 import { Permission } from "../permissions";
-import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
+import { addDays, formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { planPeriodOf } from "../utils/iep-plan-period";
 import { joinPoints, splitPoints } from "../utils/iep-points";
 import { serializable } from "../utils/iep-transaction";
@@ -239,6 +239,27 @@ export class IepService {
       return plan.id;
     });
     return IepService.design(prismaClient, studentId, planId, principal);
+  }
+
+  // The week after a plan gets a draft of its own once the week of the plan is submitted: the goals still active carry over, the
+  // ones achieved do not. Nothing is made when the week has a plan already, no goal is left, or the student has no SE teacher.
+  static async draftNextPlan(tx: Tx, planId: string, principal: AuthPrincipal): Promise<void> {
+    const plan = await tx.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { student_id: true, period_end: true } });
+    const period = planPeriodOf(addDays(formatIsoDate(plan.period_end), 1), 1);
+    const start = parseIsoDate(period.start);
+    const end = parseIsoDate(period.end);
+    if ((await tx.iepPlan.count({ where: { student_id: plan.student_id, period_start: { lte: end }, period_end: { gte: start } } })) > 0) return;
+    const copied = await IepService.goalsToCopy(tx, planId);
+    if (copied.length === 0) return;
+    const student = await tx.student.findUniqueOrThrow({ where: { id: plan.student_id }, select: studentSelect });
+    if (student.supports.length === 0) return;
+    const next = await tx.iepPlan.create({ data: { student_id: plan.student_id, period_start: start, weeks: 1, period_end: end, copied_from_id: planId } });
+    await log(tx, next.id, null, IepAction.PLAN_CREATED, principal);
+    for (const goal of copied) {
+      const created = await tx.iepGoal.create({ data: { plan_id: next.id } });
+      await IepService.createVersion(tx, created.id, 1, goal, student.supports, principal);
+      await log(tx, next.id, created.id, IepAction.GOAL_ADDED, principal);
+    }
   }
 
   // The active goals of a plan with the words of their latest version, to start the next plan from.

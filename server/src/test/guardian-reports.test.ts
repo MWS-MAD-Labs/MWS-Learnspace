@@ -54,7 +54,7 @@ async function publication(student: string, over: { status?: IepPublicationStatu
   counter += 1;
   const start = over.period ?? addDays("2026-09-07", 7 * counter);
   const report = await prismaClient.iepReport.create({
-    data: { student_id: studentIds[student]!, report_type: IepReportType.PLAN, period_start: new Date(`${start}T00:00:00Z`), period_end: new Date(`${start}T00:00:00Z`), status: IepReportStatus.APPROVED },
+    data: { student_id: studentIds[student]!, report_type: IepReportType.WEEKLY, period_start: new Date(`${start}T00:00:00Z`), period_end: new Date(`${start}T00:00:00Z`), status: IepReportStatus.APPROVED },
   });
   const version = await prismaClient.iepReportVersion.create({ data: { report_id: report.id, version_number: 1, snapshot: {}, coverage_hash: "x", generated_by_id: userId } });
   return prismaClient.iepReportPublication.create({
@@ -122,7 +122,7 @@ describe("guardian reports", () => {
     const list = (await get<{ items: GuardianReportItem[] }>("/reports", await signIn(MOM))).body.data!.items;
 
     expect(list.map((item) => item.id)).toEqual([second.id, first.id]);
-    expect(list[0]).toMatchObject({ student: { full_name: "Student budi" }, report_type: IepReportType.PLAN, acknowledged_at: null });
+    expect(list[0]).toMatchObject({ student: { full_name: "Student budi" }, report_type: IepReportType.WEEKLY, acknowledged_at: null });
     expect(JSON.stringify(list)).not.toContain("cici");
   });
 

@@ -45,6 +45,10 @@ export type IepReportSnapshot = {
   // A semester summary: the plans it sums up, and how many plans ended in its days, reported or not.
   plans?: { period_start: string; period_end: string; weeks: number }[];
   plans_total?: number;
+  // The weeks a summary sums up: the weekly report and the version each came from.
+  sources?: { report_id: string; report_version: number; period_start: string }[];
+  // The weeks of its days that had a plan and no approved report, never made up.
+  weeks_missing?: string[];
   goals: IepReportSnapshotGoal[];
   entries: IepReportSnapshotEntry[];
 };
@@ -204,9 +208,9 @@ export const coverageHash = (entries: readonly { id: string; updated_at: Date }[
 // The hash of what a semester summary was made from: the latest version of each approved plan report in its days.
 export const summaryHash = (versionIds: readonly string[]) => createHash("sha256").update([...versionIds].sort().join("\n")).digest("hex");
 
-type SummarySource = { snapshot: IepReportSnapshot; plan: { period_start: string; period_end: string; weeks: number } };
+type SummarySource = { snapshot: IepReportSnapshot; plan: { period_start: string; period_end: string; weeks: number }; report: { id: string; version: number } };
 
-// A semester is the plan reports summed up: a goal that carries on in later plans (the same words) is one goal with every week.
+// A month or a semester is the weekly reports summed up: a goal that carries on in later plans (the same words) is one goal with every week.
 export function buildSummarySnapshot(
   student: { id: string; full_name: string },
   type: IepReportType,
@@ -214,6 +218,7 @@ export function buildSummarySnapshot(
   sources: readonly SummarySource[],
   plansTotal: number,
   now: Date,
+  weeksMissing: string[] = [],
 ): IepReportSnapshot {
   const ordered = [...sources].sort((a, b) => a.plan.period_start.localeCompare(b.plan.period_start));
   const merged = new Map<string, IepReportSnapshotGoal>();
@@ -236,6 +241,8 @@ export function buildSummarySnapshot(
     weeks_written: ordered.reduce((sum, source) => sum + (source.snapshot.weeks_written ?? source.plan.weeks), 0),
     plans: ordered.map((source) => source.plan),
     plans_total: plansTotal,
+    sources: ordered.map((source) => ({ report_id: source.report.id, report_version: source.report.version, period_start: source.plan.period_start })),
+    weeks_missing: weeksMissing,
     goals: [...merged.values()].map((goal) => {
       const own = entries.filter((entry) => entry.goal_id === goal.goal_id);
       return { ...goal, latest_score: own.at(-1)?.score ?? goal.latest_score };

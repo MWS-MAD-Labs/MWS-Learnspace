@@ -33,29 +33,29 @@ describe("who sees what", () => {
 describe("creating a plan", () => {
   it("lets the SE teacher of the student create it as a draft with the period", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
-    const created = await api.createPlan("ana", cookie, { period_start: monday(0), weeks: 3 });
+    const created = await api.createPlan("ana", cookie, { period_start: monday(0) });
     expect(created.status).toBe(201);
     const design = created.body.data!;
-    expect(design.plan).toMatchObject({ period_start: monday(0), period_end: addDays(monday(0), 20), weeks: 3, copied_from_id: null });
+    expect(design.plan).toMatchObject({ period_start: monday(0), period_end: addDays(monday(0), 6), weeks: 1, copied_from_id: null });
     expect(design).toMatchObject({ plan_status: IepPlanStatus.DRAFT, can_write: true, can_delete_plan: true });
     expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("ana") } })).toBe(1);
   });
 
-  it("asks for a Monday and from 1 to 6 weeks", async () => {
+  it("asks for a Monday, and for one week", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     expect((await api.createPlan("ana", cookie, { period_start: addDays(monday(0), 1) })).status).toBe(400);
     expect((await api.createPlan("ana", cookie, { weeks: 0 })).status).toBe(400);
-    expect((await api.createPlan("ana", cookie, { weeks: 7 })).status).toBe(400);
-    expect((await api.createPlan("ana", cookie, { weeks: 6 })).status).toBe(201);
+    expect((await api.createPlan("ana", cookie, { weeks: 2 })).body.errors).toBe(IepErrorMessage.PLAN_WEEKS);
+    expect((await api.createPlan("ana", cookie, { weeks: 1 })).status).toBe(201);
   });
 
-  it("refuses a plan that touches the weeks of another plan of the student", async () => {
+  it("refuses a second plan for the same week of the student", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
-    await api.createPlan("ana", cookie, { period_start: monday(0), weeks: 2 });
-    expect(await api.createPlan("ana", cookie, { period_start: monday(1), weeks: 1 })).toEqual({ status: 409, body: { errors: IepErrorMessage.PLAN_OVERLAP } });
-    expect(await api.createPlan("ana", cookie, { period_start: monday(-1), weeks: 2 })).toEqual({ status: 409, body: { errors: IepErrorMessage.PLAN_OVERLAP } });
-    expect((await api.createPlan("ana", cookie, { period_start: monday(2), weeks: 1 })).status).toBe(201);
-    expect((await api.createPlan("ana", cookie, { period_start: monday(-1), weeks: 1 })).status).toBe(201);
+    await api.createPlan("ana", cookie, { period_start: monday(0) });
+    expect(await api.createPlan("ana", cookie, { period_start: monday(0) })).toEqual({ status: 409, body: { errors: IepErrorMessage.PLAN_OVERLAP } });
+    expect((await api.createPlan("ana", cookie, { period_start: addDays(monday(0), 3) })).status).toBe(400);
+    expect((await api.createPlan("ana", cookie, { period_start: monday(1) })).status).toBe(201);
+    expect((await api.createPlan("ana", cookie, { period_start: monday(-1) })).status).toBe(201);
   });
 
   it("lets only the SE teacher of the student create, and only with a support teacher", async () => {
@@ -67,9 +67,9 @@ describe("creating a plan", () => {
 
   it("copies the active goals of the plan before it, and nothing else", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
-    const first = (await api.createPlan("ana", cookie, { period_start: monday(-4), weeks: 1 })).body.data!.plan!.id;
+    const first = (await api.createPlan("ana", cookie, { period_start: monday(-4) })).body.data!.plan!.id;
     await api.addGoal(first, cookie, goal({ goal_points: ["Keeps one", "Keeps two"] }));
-    const copied = await api.createPlan("ana", cookie, { period_start: monday(0), weeks: 2, copy_goals: true });
+    const copied = await api.createPlan("ana", cookie, { period_start: monday(0), copy_goals: true });
     expect(copied.status).toBe(201);
     expect(copied.body.data!.plan!.copied_from_id).toBe(first);
     expect(copied.body.data!.goals.map((item) => item.current.goal_points)).toEqual([["Keeps one", "Keeps two"]]);
@@ -79,7 +79,7 @@ describe("creating a plan", () => {
   it("refuses to copy when there is no earlier plan or no active goal in it", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     expect(await api.createPlan("ana", cookie, { copy_goals: true })).toEqual({ status: 409, body: { errors: IepErrorMessage.NO_PLAN_TO_COPY } });
-    await api.createPlan("ana", cookie, { period_start: monday(-4), weeks: 1 });
+    await api.createPlan("ana", cookie, { period_start: monday(-4) });
     expect(await api.createPlan("ana", cookie, { copy_goals: true })).toEqual({ status: 409, body: { errors: IepErrorMessage.NO_GOAL_TO_COPY } });
   });
 });
@@ -87,18 +87,18 @@ describe("creating a plan", () => {
 describe("the current plan and the plans of a student", () => {
   it("shows the running plan, else the next one, else the last one", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
-    const past = (await api.createPlan("ana", cookie, { period_start: monday(-6), weeks: 1 })).body.data!.plan!.id;
+    const past = (await api.createPlan("ana", cookie, { period_start: monday(-6) })).body.data!.plan!.id;
     expect((await api.student("ana", cookie)).body.data!.plan!.id).toBe(past);
-    const next = (await api.createPlan("ana", cookie, { period_start: monday(3), weeks: 1 })).body.data!.plan!.id;
+    const next = (await api.createPlan("ana", cookie, { period_start: monday(3) })).body.data!.plan!.id;
     expect((await api.student("ana", cookie)).body.data!.plan!.id).toBe(next);
-    const running = (await api.createPlan("ana", cookie, { period_start: monday(0), weeks: 1 })).body.data!.plan!.id;
+    const running = (await api.createPlan("ana", cookie, { period_start: monday(0) })).body.data!.plan!.id;
     expect((await api.student("ana", cookie)).body.data!.plan!.id).toBe(running);
   });
 
   it("lists the plans newest period first with their status", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
-    await api.createPlan("ana", cookie, { period_start: monday(-6), weeks: 1 });
-    await api.createPlan("ana", cookie, { period_start: monday(0), weeks: 2 });
+    await api.createPlan("ana", cookie, { period_start: monday(-6) });
+    await api.createPlan("ana", cookie, { period_start: monday(0) });
     const items = (await plansOf("ana", cookie)).body.data!.items;
     expect(items.map((item) => item.period_start)).toEqual([monday(0), monday(-6)]);
     expect(items.every((item) => item.plan_status === IepPlanStatus.DRAFT)).toBe(true);

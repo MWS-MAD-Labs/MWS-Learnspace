@@ -1,11 +1,12 @@
 import { IepReviewCommand, IepReviewStage } from "../constants/iep";
 import { IepReadiness } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
-import { addDays, mondayOf } from "../utils/date";
+import { addDays, mondayOf, parseIsoDate } from "../utils/date";
 import type { IepEvidenceEntryRequest } from "../validation/iep-evidence-validation";
 
 type Args = { today: string; studentId: string; teacher: AuthPrincipal; coordinator: AuthPrincipal };
@@ -18,23 +19,19 @@ const goal = (text: string) => ({
   criteria_points: ["Does it without a reminder on four days out of five", "Keeps it up for two weeks"],
 });
 
-// A student with two plans: the last four weeks, finished and reported, and the four weeks that run now, copied from it, whose
-// first week is a draft. The report of the finished plan waits for the director.
+// A student with a plan for each of the last four weeks, each with its evidence and its weekly report approved by the coordinator
+// (the monthly and semester reports are made from them), and the plan of this week, a draft of evidence with the goal still active.
 export async function seedIep({ today, studentId, teacher, coordinator }: Args): Promise<{ evidenceWeeks: number; reports: number }> {
   const thisMonday = mondayOf(today);
   const weeks = [-4, -3, -2, -1].map((back) => addDays(thisMonday, back * WEEK)) as [string, string, string, string];
 
-  // The finished plan: two goals, ready, with a week of evidence for each of its four weeks.
-  const created = await IepService.createPlan(studentId, { period_start: weeks[0], weeks: 4, copy_goals: false }, teacher);
-  const finished = created.plan!.id;
-  await IepService.addGoal(finished, goal("Greets a classmate by name"), teacher);
-  await IepService.addGoal(finished, goal("Asks for a break with a card"), teacher);
-  let design = await IepService.getPlan(finished, teacher);
-  design = await IepService.setReadiness(finished, { expected_version: design.version, readiness: IepReadiness.READY }, coordinator);
-  const [steady, quick] = design.goals;
-  if (!steady || !quick) return { evidenceWeeks: 0, reports: 0 };
+  // The first week: two goals, ready. Each week after it is made by the one before it, with the goals that are still active.
+  const created = await IepService.createPlan(studentId, { period_start: weeks[0], weeks: 1, copy_goals: false }, teacher);
+  const first = created.plan!.id;
+  await IepService.addGoal(first, goal("Greets a classmate by name"), teacher);
+  await IepService.addGoal(first, goal("Asks for a break with a card"), teacher);
 
-  const entry = (target: typeof steady, score: number, outcome: string, achieved = false): IepEvidenceEntryRequest => ({
+  const entry = (target: { id: string; lifecycle_version: number; current: { strategy_points: string[] } }, score: number, outcome: string, achieved = false): IepEvidenceEntryRequest => ({
     goal_id: target.id,
     expected_goal_lifecycle_version: target.lifecycle_version,
     score,
@@ -48,27 +45,44 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
     setting: "Classroom",
     frequency: "Daily",
   });
+  const readyPlan = async (planId: string) => {
+    const design = await IepService.getPlan(planId, teacher);
+    return IepService.setReadiness(planId, { expected_version: design.version, readiness: IepReadiness.READY }, coordinator);
+  };
+  const planOf = async (start: string) => (await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: studentId, period_start: parseIsoDate(start) }, select: { id: true } })).id;
   const submitWeek = async (planId: string, week: string, entries: IepEvidenceEntryRequest[]) => {
     await IepEvidenceService.save(planId, { week_starting: week, expected_version: 0, entries }, teacher);
     await IepEvidenceService.submit(planId, { week_starting: week, expected_version: 1, entries }, teacher);
   };
-  await submitWeek(finished, weeks[0], [entry(steady, 3, "Greeted one classmate after a reminder"), entry(quick, 2, "Needed help to find the card")]);
-  await submitWeek(finished, weeks[1], [entry(steady, 3, "Greeted one classmate with a prompt"), entry(quick, 3, "Used the card once with help")]);
-  await submitWeek(finished, weeks[2], [entry(steady, 4, "Greeted two classmates"), entry(quick, 4, "Used the card twice without help")]);
-  // The second goal is met in the last week, so it shows as achieved and the report keeps its history.
-  await submitWeek(finished, weeks[3], [entry(steady, 4, "Greeted three classmates"), entry(quick, 5, "Asked for a break with the card every time", true)]);
+  // A weekly report is built, sent and approved by the coordinator, which ends its review.
+  const approve = async (planId: string) => {
+    const report = await IepReportService.generate(planId, { expected_version: 0 }, teacher);
+    const sent = await IepReportService.submit(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
+    await IepReportReviewService.decide(sent.id, IepReviewStage.COORDINATOR, { command: IepReviewCommand.APPROVE, expected_version: sent.version, expected_report_version_id: sent.current.id }, coordinator);
+  };
 
-  // The report of the finished plan goes to the coordinator, who approves it, and now it waits for the director.
-  const report = await IepReportService.generate(finished, { expected_version: 0 }, teacher);
-  const sent = await IepReportService.submit(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
-  await IepReportReviewService.decide(sent.id, IepReviewStage.COORDINATOR, { command: IepReviewCommand.APPROVE, expected_version: sent.version, expected_report_version_id: sent.current.id }, coordinator);
+  const outcomes: [string, string][] = [
+    ["Greeted one classmate after a reminder", "Needed help to find the card"],
+    ["Greeted one classmate with a prompt", "Used the card once with help"],
+    ["Greeted two classmates", "Asked for a break with the card every time"],
+    ["Greeted three classmates", ""],
+  ];
+  for (const [index, week] of weeks.entries()) {
+    const planId = index === 0 ? first : await planOf(week);
+    const design = await readyPlan(planId);
+    const [steady, quick] = design.goals;
+    if (!steady) return { evidenceWeeks: index, reports: index };
+    const [steadyWords, quickWords] = outcomes[index]!;
+    // The second goal is met in the third week, so the fourth week carries only the first goal over.
+    const entries = [entry(steady, 3 + Math.min(index, 1), steadyWords), ...(quick ? [entry(quick, index === 2 ? 5 : 2 + index, quickWords, index === 2)] : [])];
+    await submitWeek(planId, week, entries);
+    await approve(planId);
+  }
 
-  // The plan that runs now starts from the active goal of the one before it, and its first week is a draft.
-  const running = await IepService.createPlan(studentId, { period_start: thisMonday, weeks: 4, copy_goals: true }, teacher);
-  const next = running.plan!.id;
-  const copied = await IepService.setReadiness(next, { expected_version: running.version, readiness: IepReadiness.READY }, coordinator);
-  const [continued] = copied.goals;
-  if (continued) await IepEvidenceService.save(next, { week_starting: thisMonday, expected_version: 0, entries: [entry(continued, 4, "Greeted classmates on three days so far")] }, teacher);
+  // The plan of this week was made by the last submitted week, with the goal still active, and has a draft of evidence.
+  const running = await readyPlan(await planOf(thisMonday));
+  const [continued] = running.goals;
+  if (continued && running.plan) await IepEvidenceService.save(running.plan.id, { week_starting: thisMonday, expected_version: 0, entries: [entry(continued, 4, "Greeted classmates on three days so far")] }, teacher);
 
-  return { evidenceWeeks: 5, reports: 1 };
+  return { evidenceWeeks: 5, reports: 4 };
 }

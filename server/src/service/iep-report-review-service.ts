@@ -45,8 +45,8 @@ const DECIDED: Record<IepReviewStage, Record<IepReviewCommand, IepReviewDecision
   },
 };
 
-// The report of a plan of one week ends with the coordinator; the longer ones and the semester ones go on to the director.
-const afterCoordinator = (report: { plan: { weeks: number } | null }) => (report.plan !== null && report.plan.weeks === 1 ? IepReportStatus.APPROVED : IepReportStatus.DIRECTOR_REVIEW);
+// A weekly report ends with the coordinator; the monthly, mid semester and semester ones go on to the director.
+const afterCoordinator = (report: { report_type: IepReportType }) => (report.report_type === IepReportType.WEEKLY ? IepReportStatus.APPROVED : IepReportStatus.DIRECTOR_REVIEW);
 
 // The review of reports: the coordinator first, then the director for the periodic ones.
 export class IepReportReviewService {
@@ -92,7 +92,7 @@ export class IepReportReviewService {
       ...status,
       student: await IepAccessService.reach(principal),
       ...(query.report_type ? { report_type: query.report_type } : {}),
-      ...(query.stage === IepReviewStage.DIRECTOR ? { AND: [{ OR: [{ report_type: { not: IepReportType.PLAN } }, { plan: { weeks: { gt: 1 } } }] }] } : {}),
+      ...(query.stage === IepReviewStage.DIRECTOR ? { AND: [{ report_type: { not: IepReportType.WEEKLY } }] } : {}),
     };
     const [rows, total] = await Promise.all([
       prismaClient.iepReport.findMany({ where, include: reportInclude, orderBy: [{ updated_at: "asc" }, { id: "asc" }], skip: (query.page - 1) * query.size, take: query.size }),

@@ -36,11 +36,11 @@ export class IepReportValidation {
 
   static readonly GENERATE = z.object({ expected_version: z.number().int().min(0) }).strict();
 
-  // A mid semester or a semester summary: the type and the first day of the semester.
+  // A summary of the weekly reports of a month or a semester: the type and the first day of the month or of the semester.
   static readonly SUMMARY = z
     .object({
-      report_type: z.enum([IepReportType.MID_SEMESTER, IepReportType.SEMESTER], { error: IepErrorMessage.SUMMARY_TYPE }),
-      semester_start: z.string({ error: IepErrorMessage.INVALID_DATE }).regex(/^\d{4}-\d{2}-\d{2}$/, IepErrorMessage.INVALID_DATE),
+      report_type: z.enum([IepReportType.MONTHLY, IepReportType.MID_SEMESTER, IepReportType.SEMESTER], { error: IepErrorMessage.SUMMARY_TYPE }),
+      period_start: z.string({ error: IepErrorMessage.INVALID_DATE }).regex(/^\d{4}-\d{2}-\d{2}$/, IepErrorMessage.INVALID_DATE),
       expected_version: z.number().int().min(0),
     })
     .strict();

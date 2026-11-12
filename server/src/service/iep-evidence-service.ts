@@ -29,6 +29,7 @@ import type {
 } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
+import { IepService } from "./iep-service";
 
 type Tx = Prisma.TransactionClient;
 
@@ -273,6 +274,7 @@ export class IepEvidenceService {
         await log(tx, plan.id, existing.id, entry.goal_id, IepAction.GOAL_ACHIEVED, principal);
       }
       if (achieved.length > 0) await tx.iepPlan.update({ where: { id: plan.id }, data: { version: { increment: 1 } } });
+      await IepService.draftNextPlan(tx, plan.id, principal);
     });
     return respond(planId, request.week_starting, principal);
   }

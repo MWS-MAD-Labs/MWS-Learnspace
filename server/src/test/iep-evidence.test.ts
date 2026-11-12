@@ -14,10 +14,9 @@ const { api, signIn, call, teacherOne, teacherTwo, coordinator } = world;
 const reader = world.noIep;
 
 const LAST_MONDAY = monday(-1);
-const EARLIER_MONDAY = monday(-2);
-// The plans of these tests run from two weeks ago for four weeks: the last of them has not started yet.
-const PLAN_START = EARLIER_MONDAY;
-const PLAN_WEEKS = 4;
+// The plans of these tests are of last week.
+const PLAN_START = LAST_MONDAY;
+const PLAN_WEEKS = 1;
 
 // The plan each student works in, set when the test makes it ready.
 const planOf: Record<string, string> = {};
@@ -46,10 +45,10 @@ const week = (entries: unknown[], over: Record<string, unknown> = {}) => ({ week
 
 // A ready plan with one goal for each owner, null for a goal nobody is responsible for. Returns the goal ids in order.
 let goalNumber = 0;
-async function readyPlan(student: string, owners: (TestPerson | null)[]): Promise<string[]> {
+async function readyPlan(student: string, owners: (TestPerson | null)[], start = PLAN_START): Promise<string[]> {
   const manager = await signIn(coordinator, MANAGER);
   const author = await signIn(student === "dee" ? teacherTwo : teacherOne, WRITER);
-  const created = await api.createPlan(student, author, { period_start: PLAN_START, weeks: PLAN_WEEKS });
+  const created = await api.createPlan(student, author, { period_start: start, weeks: PLAN_WEEKS });
   expect(created.status).toBe(201);
   const planId = created.body.data!.plan!.id;
   planOf[student] = planId;
@@ -157,9 +156,9 @@ describe("IEP weekly evidence", () => {
     });
 
     it("refuses a week that has not started yet", async () => {
-      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const [goalId] = await readyPlan("ana", [teacherOne], monday(1));
 
-      const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(goalId!)], { week_starting: addDays(THIS_MONDAY, 7) }));
+      const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(goalId!)], { week_starting: monday(1) }));
 
       expect(res.status).toBe(400);
       expect(res.body.errors).toBe(IepErrorMessage.WEEK_IN_FUTURE);
@@ -487,31 +486,26 @@ describe("IEP weekly evidence", () => {
       await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, READER);
       const holiday = await prismaClient.schoolHoliday.create({
-        data: { name: `${TEST_RUN_ID}-picker`, start_date: parseIsoDate(EARLIER_MONDAY), end_date: parseIsoDate(addDays(EARLIER_MONDAY, 4)), created_by_id: (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: teacherOne.sub } })).id },
+        data: { name: `${TEST_RUN_ID}-picker`, start_date: parseIsoDate(LAST_MONDAY), end_date: parseIsoDate(addDays(LAST_MONDAY, 4)), created_by_id: (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: teacherOne.sub } })).id },
       });
       try {
         const res = await weeks("ana", cookie);
-        expect(res.body.data!.no_school_weeks).toEqual([EARLIER_MONDAY]);
+        expect(res.body.data!.no_school_weeks).toEqual([LAST_MONDAY]);
       } finally {
         await prismaClient.schoolHoliday.delete({ where: { id: holiday.id } });
       }
     });
 
-    it("lists every week of the plan first to last, with their state and how many goals were written", async () => {
+    it("lists the week of the plan with its state and how many goals were written", async () => {
       const [goalId] = await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, WRITER);
-      await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }));
       await saveWeek("ana", cookie, week([entry(goalId!)]));
-      await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }));
 
       const res = await weeks("ana", cookie);
 
-      expect(res.body.data!.items.map((item) => [item.week_starting, item.state, item.entry_count])).toEqual([
-        [EARLIER_MONDAY, IepEvidenceState.DRAFT, 1],
-        [LAST_MONDAY, IepEvidenceState.SUBMITTED, 1],
-        [THIS_MONDAY, IepEvidenceState.NOT_STARTED, 0],
-        [monday(1), IepEvidenceState.NOT_STARTED, 0],
-      ]);
+      expect(res.body.data!.items.map((item) => [item.week_starting, item.state, item.entry_count])).toEqual([[LAST_MONDAY, IepEvidenceState.DRAFT, 1]]);
+      await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }));
+      expect((await weeks("ana", cookie)).body.data!.items[0]!.state).toBe(IepEvidenceState.SUBMITTED);
     });
 
     it("refuses a student out of reach", async () => {
@@ -528,9 +522,56 @@ describe("IEP weekly evidence", () => {
       await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }));
       await prismaClient.iepPlan.update({ where: { id: planOf.ana! }, data: { closed_at: new Date() } });
 
-      expect((await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: EARLIER_MONDAY }))).status).toBe(409);
+      expect((await saveWeek("ana", cookie, week([entry(goalId!)], { expected_version: 2 }))).status).toBe(409);
       expect((await reopenWeek("ana", await signIn(coordinator, MANAGER), { week_starting: LAST_MONDAY, expected_version: 2, reason: "A score was wrong", confirmed: true })).status).toBe(200);
       expect((await saveWeek("ana", cookie, week([entry(goalId!, { score: 2 })], { expected_version: 3 }))).status).toBe(200);
+    });
+  });
+
+  describe("the plan of the week after", () => {
+    const planAfter = () => prismaClient.iepPlan.findFirst({ where: { student_id: world.id("ana"), period_start: parseIsoDate(THIS_MONDAY) }, include: { goals: { include: { versions: { include: { owners: true } } } } } });
+
+    it("is a draft made when the week is submitted, with the goals still active and the teacher responsible", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      expect(await planAfter()).toBeNull();
+
+      await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }));
+
+      const next = await planAfter();
+      expect(next).toMatchObject({ readiness: "DRAFT", weeks: 1, copied_from_id: planOf.ana });
+      expect(next!.period_end).toEqual(parseIsoDate(addDays(THIS_MONDAY, 6)));
+      expect(next!.goals).toHaveLength(1);
+      expect(next!.goals[0]!.versions[0]!.owners.map((owner) => owner.member_email)).toEqual([teacherOne.email]);
+      expect(await prismaClient.iepChange.count({ where: { action: IepAction.PLAN_CREATED, plan_id: next!.id } })).toBe(1);
+    });
+
+    it("leaves out a goal achieved that week, and makes no plan when nothing is left", async () => {
+      const [first, second] = await readyPlan("ana", [teacherOne, teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      const done = week([entry(first!, { score: 5, achievement_confirmed: true }), entry(second!)], { expected_version: 0 });
+      await saveWeek("ana", cookie, done);
+      await submitWeek("ana", cookie, { ...done, expected_version: 1 });
+      expect((await planAfter())!.goals).toHaveLength(1);
+
+      await world.reset();
+      const [only] = await readyPlan("ana", [teacherOne]);
+      const single = week([entry(only!, { score: 5, achievement_confirmed: true })]);
+      await saveWeek("ana", cookie, single);
+      await submitWeek("ana", cookie, { ...single, expected_version: 1 });
+      expect(await planAfter()).toBeNull();
+    });
+
+    it("is not made twice, or when the week after has a plan already", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await api.createPlan("ana", cookie, { period_start: THIS_MONDAY });
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }));
+
+      expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("ana"), period_start: parseIsoDate(THIS_MONDAY) } })).toBe(1);
+      expect((await planAfter())!.goals).toHaveLength(0);
     });
   });
 });

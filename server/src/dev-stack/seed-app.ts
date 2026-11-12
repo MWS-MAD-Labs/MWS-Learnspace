@@ -235,7 +235,7 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
       const iep = await seedIep({ today, studentId: first.id, teacher, coordinator });
       seeded.evidenceWeeks += iep.evidenceWeeks;
       seeded.reports += iep.reports;
-      const draft = await IepService.createPlan(second.id, { period_start: mondayOf(today), weeks: 2, copy_goals: false }, teacher);
+      const draft = await IepService.createPlan(second.id, { period_start: mondayOf(today), weeks: 1, copy_goals: false }, teacher);
       await IepService.addGoal(draft.plan!.id, { goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"], criteria_points: ["Stays for five minutes"] }, teacher);
     }
     const guardians = await prismaClient.guardian.findMany({ where: { student_id: first.id, is_active: true }, include: { student: { select: { full_name: true } } }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] });

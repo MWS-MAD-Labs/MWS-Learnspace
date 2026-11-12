@@ -457,9 +457,10 @@ enum IepEvidenceStatus {
   SUBMITTED
 }
 
-// What a report is made of: the evidence of one plan, or the reports of the plans of a semester.
+// What a report is made of: the evidence of one weekly plan, or the weekly reports of a month or a semester.
 enum IepReportType {
-  PLAN
+  WEEKLY
+  MONTHLY
   MID_SEMESTER
   SEMESTER
 }

@@ -42,17 +42,17 @@ export async function loadCoverage(db: Db, studentId: string, period: { start: D
   return entries.map((entry) => ({ ...entry, goal_version: versionById.get(entry.goal_version_id)!, goal: goalById.get(entry.goal_id)! }));
 }
 
-// The latest version of each approved plan report that ended in the days of a semester summary.
+// The latest version of each approved weekly report whose week starts in the days of a summary.
 export async function approvedPlanVersionIds(db: Db, studentId: string, from: Date, to: Date): Promise<string[]> {
   const reports = await db.iepReport.findMany({
-    where: { student_id: studentId, report_type: IepReportType.PLAN, status: IepReportStatus.APPROVED, plan: { period_end: { gte: from, lte: to } } },
+    where: { student_id: studentId, report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED, plan: { period_start: { gte: from, lte: to } } },
     select: { versions: { orderBy: { version_number: "desc" }, take: 1, select: { id: true } } },
   });
   return reports.flatMap((report) => report.versions.map((version) => version.id));
 }
 
 // Whether the evidence of each report's period still is what the report was built from. One query for them all.
-// A semester summary is stale when the plan reports it sums up are not the approved ones of its days any more.
+// A summary is stale when the weekly reports it sums up are not the approved ones of its days any more.
 export async function staleIds(db: Db, all: readonly (Period & { id: string; plan_id: string | null; versions: { coverage_hash: string }[] })[]): Promise<Set<string>> {
   const summaries = all.filter((report) => report.plan_id === null);
   const stale = new Set<string>();

@@ -40,11 +40,11 @@ export class IepValidation {
     })
     .strict();
 
-  // A new plan: the Monday it starts, how many weeks it lasts, and whether the active goals of the plan before it are copied.
+  // A new plan: the Monday of its week, and whether the active goals of the plan before it are copied.
   static readonly PLAN = z
     .object({
       period_start: isoDate(),
-      weeks: z.number({ error: IepErrorMessage.PLAN_WEEKS }).int(IepErrorMessage.PLAN_WEEKS).min(1, IepErrorMessage.PLAN_WEEKS).max(LIMITS.IEP_PLAN_WEEKS_MAX, IepErrorMessage.PLAN_WEEKS),
+      weeks: z.number({ error: IepErrorMessage.PLAN_WEEKS }).int(IepErrorMessage.PLAN_WEEKS).min(1, IepErrorMessage.PLAN_WEEKS).max(LIMITS.IEP_PLAN_WEEKS_MAX, IepErrorMessage.PLAN_WEEKS).default(1),
       copy_goals: z.boolean().default(false),
     })
     .strict();

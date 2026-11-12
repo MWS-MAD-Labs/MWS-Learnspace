@@ -54,7 +54,7 @@ export class IepReportService {
       }
       const entries = await loadCoverage(tx, found.student_id, { start: found.period_start, end: found.period_end });
       if (entries.length === 0) throw new ResponseError(400, IepErrorMessage.REPORT_NO_EVIDENCE);
-      const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, IepReportType.PLAN, period, entries, now, weeks);
+      const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, IepReportType.WEEKLY, period, entries, now, weeks);
       const version = { snapshot: snapshot as unknown as Prisma.InputJsonValue, coverage_hash: coverageHash(entries), generated_by_id: principal.user.id, generated_at: now };
       const acknowledged = weeks.incompleteReason;
       const note = async (id: string) => {
@@ -65,7 +65,7 @@ export class IepReportService {
       };
       if (!existing) {
         const created = await tx.iepReport.create({
-          data: { student_id: found.student_id, plan_id: planId, report_type: IepReportType.PLAN, period_start: found.period_start, period_end: found.period_end, versions: { create: { version_number: 1, ...version } } },
+          data: { student_id: found.student_id, plan_id: planId, report_type: IepReportType.WEEKLY, period_start: found.period_start, period_end: found.period_end, versions: { create: { version_number: 1, ...version } } },
         });
         await tx.iepPlan.update({ where: { id: planId }, data: { closed_at: now, version: { increment: 1 } } });
         return note(created.id);

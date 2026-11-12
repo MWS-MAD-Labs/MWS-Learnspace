@@ -69,7 +69,7 @@ export function iepWorld(label: string) {
 
   const api = {
     createPlan: (student: string, cookie: string, over: Record<string, unknown> = {}) =>
-      call<IepDesignResponse>("POST", `/api/iep/students/${ids[student]}/plans`, cookie, { period_start: monday(0), weeks: 2, copy_goals: false, ...over }),
+      call<IepDesignResponse>("POST", `/api/iep/students/${ids[student]}/plans`, cookie, { period_start: monday(0), weeks: 1, copy_goals: false, ...over }),
     addGoal: (planId: string, cookie: string, body: Record<string, unknown> = goal()) => call<IepDesignResponse>("POST", `/api/iep/plans/${planId}/goals`, cookie, body),
     reviseGoal: (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/versions`, cookie, body),
     reopenGoal: (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/reopen`, cookie, body),

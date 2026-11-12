@@ -28,7 +28,7 @@ let counter = 0;
 async function publication(student: string, acknowledgedBy?: string) {
   counter += 1;
   const start = addDays("2026-03-02", 7 * counter);
-  const report = await prismaClient.iepReport.create({ data: { student_id: studentIds[student]!, report_type: IepReportType.PLAN, period_start: parseIsoDate(start), period_end: parseIsoDate(start), status: IepReportStatus.APPROVED } });
+  const report = await prismaClient.iepReport.create({ data: { student_id: studentIds[student]!, report_type: IepReportType.WEEKLY, period_start: parseIsoDate(start), period_end: parseIsoDate(start), status: IepReportStatus.APPROVED } });
   const version = await prismaClient.iepReportVersion.create({ data: { report_id: report.id, version_number: 1, snapshot: {}, coverage_hash: "x", generated_by_id: userId } });
   const row = await prismaClient.iepReportPublication.create({
     data: { report_id: report.id, report_version_id: version.id, number: 1, status: IepPublicationStatus.PUBLISHED, snapshot: {}, published_by_id: userId },
