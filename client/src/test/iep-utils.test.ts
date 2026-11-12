@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, planPeriodLabel, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, planChipLabel, planPeriodLabel, weekWindow, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -247,5 +247,29 @@ describe("the plans of a student", () => {
   it("names a plan by its week", () => {
     const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-08", weeks: 1, copied_from_id: null };
     expect(planPeriodLabel(plan)).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
+  });
+
+  it("says a week of the strip shortly, with the days crossing a month", () => {
+    expect(planChipLabel({ period_start: "2026-11-09", period_end: "2026-11-15" })).toBe("W2, 9-15 Nov");
+    expect(planChipLabel({ period_start: "2026-11-30", period_end: "2026-12-06" })).toBe("W5, 30 Nov-6 Dec");
+  });
+
+  describe("the pages of the strip of weeks", () => {
+    const plans = Array.from({ length: 14 }, (_, index) => ({ id: `plan-${index}`, period_start: `2026-10-${String(5 + index).padStart(2, "0")}` }));
+
+    it("lists the weeks oldest first, six to a page counted from the newest, and starts on the page of the week looked at", () => {
+      const newest = weekWindow([...plans].reverse(), "plan-13", null);
+      expect(newest.items.map((item) => item.id)).toEqual(["plan-8", "plan-9", "plan-10", "plan-11", "plan-12", "plan-13"]);
+      expect(newest).toMatchObject({ page: 2, pages: 3 });
+      expect(weekWindow(plans, "plan-5", null).items.map((item) => item.id)).toEqual(["plan-2", "plan-3", "plan-4", "plan-5", "plan-6", "plan-7"]);
+      expect(weekWindow(plans, "plan-1", null)).toMatchObject({ page: 0, items: [{ id: "plan-0" }, { id: "plan-1" }] });
+    });
+
+    it("starts on the last page when no week is looked at, and holds a page asked for to the ends", () => {
+      expect(weekWindow(plans, null, null).page).toBe(2);
+      expect(weekWindow(plans, "plan-1", 9).page).toBe(2);
+      expect(weekWindow(plans, "plan-1", -3).page).toBe(0);
+      expect(weekWindow([], null, null)).toEqual({ items: [], page: 0, pages: 1 });
+    });
   });
 });

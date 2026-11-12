@@ -82,8 +82,9 @@ export class IepDesignState {
     readonly today: () => string,
   ) {}
 
-  async load() {
-    this.status = LoadStatus.LOADING;
+  // `quiet` keeps what is on the page while another week is read, so the strip of weeks does not blink away.
+  async load(quiet = false) {
+    if (!quiet || this.status !== LoadStatus.OK) this.status = LoadStatus.LOADING;
     const result = await this.#fetchDesign();
     if (result.status !== LoadStatus.OK) {
       this.status = result.status;
@@ -106,10 +107,13 @@ export class IepDesignState {
     this.plans = plans.status === LoadStatus.OK ? plans.data : [];
   }
 
-  // The weeks next to the one looked at: the plans are listed newest first, so the older one follows it in the list.
-  readonly #index = $derived(this.plans.findIndex((plan) => plan.id === this.planId));
-  readonly olderPlanId = $derived(this.#index >= 0 ? (this.plans[this.#index + 1]?.id ?? null) : null);
-  readonly newerPlanId = $derived(this.#index > 0 ? (this.plans[this.#index - 1]?.id ?? null) : null);
+  // The page of the strip of weeks; null until a page is asked for, which shows the one with the week looked at.
+  weekPage = $state<number | null>(null);
+
+  setWeekPage(page: number) {
+    this.weekPage = page;
+  }
+
   // True while the plan looked at is the one of today.
   get isThisWeek(): boolean {
     const plan = this.design?.plan;
@@ -119,7 +123,8 @@ export class IepDesignState {
   // Looks at another plan of the student, or at the plan of today when no id is given.
   async selectPlan(planId: string | null) {
     this.planId = planId;
-    await this.load();
+    this.weekPage = null;
+    await this.load(true);
   }
 
   // Only a ready or closed plan has evidence to count.

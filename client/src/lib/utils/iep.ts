@@ -17,10 +17,10 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
+import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
-import { weekLabel } from "./iep-evidence.ts";
-import { formatSchoolDateTime } from "./school-date.ts";
+import { weekLabel, weekOfMonth } from "./iep-evidence.ts";
+import { formatSchoolDateTime, shortDateLabel, shortMonthLabel } from "./school-date.ts";
 
 export enum IepColumn {
   STUDENT = "student",
@@ -257,3 +257,30 @@ export const planHasWeeks = (status: IepPlanStatus) => status === IepPlanStatus.
 // "Week 2, November 2026 (9 Nov to 15 Nov)": the week of a plan.
 export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start">) => weekLabel(plan.period_start);
 
+
+// "9-15 Nov", or "30 Nov-6 Dec" when the week crosses a month.
+const planRange = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) =>
+  plan.period_start.slice(0, 7) === plan.period_end.slice(0, 7)
+    ? `${Number(plan.period_start.slice(8))}-${Number(plan.period_end.slice(8))} ${shortMonthLabel(plan.period_end)}`
+    : `${shortDateLabel(plan.period_start)}-${shortDateLabel(plan.period_end)}`;
+
+// What a week of the strip says: "W2, 9-15 Nov". The whole name and the status are in its tooltip.
+export const planChipLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) => `W${weekOfMonth(plan.period_start)}, ${planRange(plan)}`;
+export const planChipTitle = (plan: Pick<IepPlanItem, "period_start" | "plan_status">) => `${weekLabel(plan.period_start)}, ${PLAN_STATUS_LABEL[plan.plan_status]}`;
+
+export const WEEK_PAGE_SIZE = 6;
+export type WeekWindow<T> = { items: T[]; page: number; pages: number };
+
+// The weeks of the strip, oldest first, a page at a time. The pages are counted from the newest week, so the page of the weeks
+// around today is always full and the oldest page is the short one. With no page asked for, the one that holds the week looked
+// at (the newest when none is). A page past the ends is held to them.
+export function weekWindow<T extends { id: string; period_start: string }>(plans: readonly T[], selectedId: string | null, page: number | null, size = WEEK_PAGE_SIZE): WeekWindow<T> {
+  const sorted = [...plans].sort((a, b) => a.period_start.localeCompare(b.period_start));
+  const count = sorted.length;
+  const pages = Math.max(1, Math.ceil(count / size));
+  const at = sorted.findIndex((plan) => plan.id === selectedId);
+  const wanted = page ?? (at >= 0 ? pages - 1 - Math.floor((count - 1 - at) / size) : pages - 1);
+  const current = Math.min(Math.max(wanted, 0), pages - 1);
+  const fromEnd = pages - 1 - current;
+  return { items: sorted.slice(Math.max(0, count - (fromEnd + 1) * size), count - fromEnd * size), page: current, pages };
+}

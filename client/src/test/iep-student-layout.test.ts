@@ -8,6 +8,7 @@ import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { iepPlanRoute } from "#lib/utils/iep.ts";
+import { addDays } from "#lib/utils/school-date.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepPlanInfo, iepProgress } from "./iep-fixtures.ts";
@@ -165,32 +166,43 @@ describe("the layout of a student", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("names the week of the plan in the header and moves between the weeks with arrows", async () => {
+  it("names the week in the header and moves between the weeks by a strip of short weeks with pages", async () => {
     const OLDER = "4e7a0000-0000-4000-8000-000000000002";
     const plan = (id: string, period_start: string, period_end: string, plan_status: IepPlanStatus) => ({ id, period_start, period_end, weeks: 1, copied_from_id: null, plan_status, goal_count: 1, report: null });
+    // Eight weeks, newest first, as the server lists them: the week of today is the last but one.
+    const items = [
+      plan("4e7a0000-0000-4000-8000-000000000009", "2026-11-09", "2026-11-15", IepPlanStatus.DRAFT),
+      plan(PLAN_ID, "2026-11-02", "2026-11-08", IepPlanStatus.DRAFT),
+      plan(OLDER, "2026-10-26", "2026-11-01", IepPlanStatus.CLOSED),
+      ...["2026-10-19", "2026-10-12", "2026-10-05", "2026-09-28", "2026-09-21"].map((start, index) => plan(`4e7a0000-0000-4000-8000-0000000001${index}0`, start, addDays(start, 6), IepPlanStatus.CLOSED)),
+    ];
     const older = iepDesign({ plan: iepPlanInfo({ id: OLDER, period_start: "2026-10-26", period_end: "2026-11-01" }), plan_status: IepPlanStatus.CLOSED });
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
-    mockApi({
-      [DESIGN]: [ok(iepDesign()), ok(iepDesign())],
-      [iepPlanReadPath(OLDER)]: [ok(older)],
-      [PLANS]: Array(4).fill(ok({ items: [plan(PLAN_ID, "2026-11-02", "2026-11-08", IepPlanStatus.DRAFT), plan(OLDER, "2026-10-26", "2026-11-01", IepPlanStatus.CLOSED)] })),
-    });
+    mockApi({ [DESIGN]: [ok(iepDesign()), ok(iepDesign())], [iepPlanReadPath(OLDER)]: [ok(older)], [PLANS]: Array(4).fill(ok({ items })) });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
 
-    expect(screen.getByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: IepPlanText.NEXT })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: IepPlanText.THIS_WEEK })).toBeNull();
+    expect(screen.getByTitle("Week 1, November 2026 (2 Nov to 8 Nov)")).toHaveTextContent("Week 1, Nov");
+    const strip = within(screen.getByRole("group", { name: IepPlanText.SWITCH }));
+    expect(strip.getAllByRole("button", { name: /Week \d, .*, (Draft|Closed)$/ })).toHaveLength(6);
+    expect(strip.getByRole("button", { name: "Week 1, November 2026 (2 Nov to 8 Nov), Draft" })).toHaveAttribute("aria-current", "true");
+    expect(strip.getByText("W1, 2-8 Nov")).toBeInTheDocument();
+    expect(strip.getByText("W4, 26 Oct-1 Nov")).toBeInTheDocument();
+    expect(strip.getByRole("button", { name: IepPlanText.LATER })).toBeDisabled();
+    expect(strip.queryByRole("button", { name: IepPlanText.THIS_WEEK })).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: IepPlanText.PREVIOUS }));
-    expect(await screen.findByText("Week 4, October 2026 (26 Oct to 1 Nov)")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: IepPlanText.PREVIOUS })).toBeDisabled();
-    expect(screen.getByRole("button", { name: IepPlanText.NEXT })).toBeEnabled();
+    await userEvent.click(strip.getByRole("button", { name: IepPlanText.EARLIER }));
+    expect(strip.getAllByRole("button", { name: /Week \d, .*, Closed$/ })).toHaveLength(2);
+    expect(strip.getByRole("button", { name: IepPlanText.EARLIER })).toBeDisabled();
+    expect(strip.getByRole("button", { name: IepPlanText.LATER })).toBeEnabled();
 
-    await userEvent.click(screen.getByRole("button", { name: IepPlanText.THIS_WEEK }));
-    expect(await screen.findByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
+    await userEvent.click(strip.getByRole("button", { name: IepPlanText.LATER }));
+    await userEvent.click(strip.getByRole("button", { name: "Week 4, October 2026 (26 Oct to 1 Nov), Closed" }));
+    expect(await screen.findByTitle("Week 4, October 2026 (26 Oct to 1 Nov)")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: IepPlanText.THIS_WEEK }));
+    expect(await screen.findByTitle("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
   });
 });
 
