@@ -39,7 +39,6 @@ export async function reopenEvidence(planId: string, body: { week_starting: stri
 export async function uploadAttachment(planId: string, week: string, file: File): Promise<ChangeResult<Evidence>> {
   const form = new FormData();
   form.set("week_starting", week);
-  form.set("consent", "true");
   form.set("file", file);
   return change(await postFormWithRefresh(iepAttachmentsPath(planId), form), [HttpStatus.CREATED], parseEvidence);
 }

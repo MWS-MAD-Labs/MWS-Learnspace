@@ -1163,7 +1163,6 @@ export enum IepEvidenceText {
   ATTACH_FULL = "You reached the limit of 3 files for this week. Remove one to add another.",
   ATTACH_CANCEL = "Cancel Choice",
   ATTACH_PREVIEW = "Preview",
-  ATTACH_CONSENT = "The family agrees to this file being kept",
   ATTACH_DOWNLOAD = "Download",
   ATTACH_REMOVE = "Remove File",
   ATTACH_REMOVE_TITLE = "Remove File?",

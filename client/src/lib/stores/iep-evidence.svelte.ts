@@ -249,7 +249,6 @@ export class IepEvidenceWeekState {
   // ---- Attachments
 
   chosen = $state<File | null>(null);
-  consent = $state(false);
   attachError = $state<string | null>(null);
   uploading = $state(false);
   // Rises when the picker is to be emptied, so the same file can be chosen again.
@@ -264,9 +263,9 @@ export class IepEvidenceWeekState {
     return this.open && !this.notStarted && !this.uploading && !this.saving;
   }
 
-  // Adding needs a file the limits allow and the word that the family agrees.
+  // Adding needs a file the limits allow.
   get canUpload(): boolean {
-    return this.canAttach && this.chosen !== null && this.attachError === null && this.consent;
+    return this.canAttach && this.chosen !== null && this.attachError === null;
   }
 
   // Small pictures: of the file chosen and not added yet, and of the photos added, by file. Made from object URLs, which are let go of
@@ -311,10 +310,6 @@ export class IepEvidenceWeekState {
     this.previews = {};
   }
 
-  setConsent(consent: boolean) {
-    this.consent = consent;
-  }
-
   // The answer is the week as the server has it; what is typed in the forms and not saved stays as it is.
   #keepForms(evidence: Evidence) {
     if (!this.evidence) return;
@@ -331,7 +326,6 @@ export class IepEvidenceWeekState {
       case LoadStatus.OK:
         this.#keepForms(result.data);
         this.choose(null);
-        this.consent = false;
         this.attachError = null;
         toast.success(IepEvidenceText.ATTACH_ADDED);
         return;

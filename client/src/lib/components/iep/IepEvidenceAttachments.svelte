@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Download, FileText, Trash2, Upload, X } from "@lucide/svelte";
   import { onDestroy } from "svelte";
-  import { Badge, Button, Card, Checkbox, IconButton } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Card, IconButton } from "#lib/components/ui/index.ts";
   import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { IepEvidenceText } from "#lib/constants/copy.ts";
@@ -37,7 +37,6 @@
         <h2 id="iep-attachments-title">{IepEvidenceText.ATTACHMENTS}</h2>
         <Badge label={slotsLabel(week.attachments.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />
       </div>
-      <p class="muted">{IepEvidenceText.ATTACHMENTS_INTRO}</p>
     </header>
 
     {#if week.attachments.length === 0}
@@ -107,10 +106,11 @@
             </div>
           {/if}
           {#if week.attachError}<p class="error" role="alert">{week.attachError}</p>{/if}
-          <div class="confirm">
-            <Checkbox id="iep-attachment-consent" label={IepEvidenceText.ATTACH_CONSENT} checked={week.consent} onchange={(checked) => week.setConsent(checked)} />
-            <Button label={IepEvidenceText.ATTACH_ADD} loading={week.uploading} disabled={!week.canUpload} onclick={() => week.addAttachment()} />
-          </div>
+          {#if week.chosen !== null}
+            <div class="confirm">
+              <Button label={IepEvidenceText.ATTACH_ADD} loading={week.uploading} disabled={!week.canUpload} onclick={() => week.addAttachment()} />
+            </div>
+          {/if}
         </div>
       {/if}
     {/if}
@@ -287,7 +287,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: var(--space-3);
   }
 </style>

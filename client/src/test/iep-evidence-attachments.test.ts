@@ -100,27 +100,24 @@ describe("the files of a week", () => {
 });
 
 describe("adding a file", () => {
-  it("keeps Add File off until a file is chosen and the family agreement is ticked, then sends the file with the week and the word of the family", async () => {
+  it("offers Add File only once a file is chosen, then sends the file with the week and nothing else", async () => {
     const added = week([file(), file({ id: "a7a70000-0000-4000-8000-000000000002", name: "photo.png" })]);
     const fetch = await open(week([file()]), WRITER, { [iepAttachmentsPath(PLAN_ID)]: [created(added)] });
-    const add = screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD });
-    expect(add).toBeDisabled();
+    expect(screen.queryByRole("button", { name: IepEvidenceText.ATTACH_ADD })).toBeNull();
 
     await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png());
-    expect(add).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: IepEvidenceText.ATTACH_CONSENT }));
+    const add = screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD });
     expect(add).toBeEnabled();
     await userEvent.click(add);
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     const body = calls(fetch, "POST")[0]![1]!.body as FormData;
     expect(body.get("week_starting")).toBe(THIS_WEEK);
-    expect(body.get("consent")).toBe("true");
+    expect([...body.keys()].sort()).toEqual(["file", "week_starting"]);
     expect((body.get("file") as File).name).toBe("photo.png");
     expect(await screen.findByText("photo.png")).toBeInTheDocument();
     expect(toast.items.map((item) => item.message)).toContain(IepEvidenceText.ATTACH_ADDED);
-    expect(screen.getByRole("checkbox", { name: IepEvidenceText.ATTACH_CONSENT })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: IepEvidenceText.ATTACH_ADD })).toBeNull();
   });
 
   it("refuses at once a file of the wrong kind or too big, with the reason and without a request", async () => {
@@ -131,7 +128,6 @@ describe("adding a file", () => {
     await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ATTACH_CANCEL }));
     await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png("big.png", LIMITS.IEP_ATTACHMENT_BYTES_MAX + 1));
     expect(screen.getByRole("alert")).toHaveTextContent(IepEvidenceText.ATTACH_SIZE_ERROR);
-    await userEvent.click(screen.getByRole("checkbox", { name: IepEvidenceText.ATTACH_CONSENT }));
     expect(screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD })).toBeDisabled();
     expect(calls(fetch, "POST")).toHaveLength(0);
   });
@@ -140,7 +136,6 @@ describe("adding a file", () => {
     await open(week([]), WRITER, { [iepAttachmentsPath(PLAN_ID)]: [{ status: 409, body: { errors: "A week may have 5 files at most" } }] });
 
     await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png());
-    await userEvent.click(screen.getByRole("checkbox", { name: IepEvidenceText.ATTACH_CONSENT }));
     await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A week may have 5 files at most");
@@ -154,7 +149,6 @@ describe("adding a file", () => {
     await fireEvent.input(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL), { target: { value: "Greeted two classmates" } });
 
     await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png());
-    await userEvent.click(screen.getByRole("checkbox", { name: IepEvidenceText.ATTACH_CONSENT }));
     await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD }));
 
     expect(await screen.findByText("work.png")).toBeInTheDocument();
