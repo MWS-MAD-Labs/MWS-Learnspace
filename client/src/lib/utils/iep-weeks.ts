@@ -50,6 +50,9 @@ export function weekCell(week: IepCalendarWeek, key: string): string {
   }
 }
 
+// A week that has started, or holds submitted work, keeps its dates.
+export const weekIsFixed = (week: Pick<IepCalendarWeek, "locked" | "started">) => week.locked || week.started;
+
 // A week is moved by its first and its last day.
 export type WeekForm = { id: string; title: string; start: string; end: string };
 
@@ -58,8 +61,9 @@ export const toWeekForm = (week: IepCalendarWeek): WeekForm => ({ id: week.id, t
 export type WeekFormErrors = { dates?: SchoolWeekText };
 
 // The same rules as the server, which keeps the last word: in order, inside the semester.
-export function weekFormErrors(form: Pick<WeekForm, "start" | "end">, semester: { start_date: string; end_date: string } | null): WeekFormErrors {
+export function weekFormErrors(form: Pick<WeekForm, "start" | "end">, semester: { start_date: string; end_date: string } | null, today = ""): WeekFormErrors {
   if (form.start === "" || form.end === "") return { dates: SchoolWeekText.ERROR_DATES };
+  if (today !== "" && form.start <= today) return { dates: SchoolWeekText.ERROR_PAST };
   if (form.end < form.start) return { dates: SchoolWeekText.ERROR_ORDER };
   if (semester && (form.start < semester.start_date || form.end > semester.end_date)) return { dates: SchoolWeekText.ERROR_OUTSIDE };
   return {};

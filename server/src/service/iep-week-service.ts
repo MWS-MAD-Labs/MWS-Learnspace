@@ -1,9 +1,10 @@
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { IepEvidenceStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import { formatIsoDate, parseIsoDate } from "../utils/date";
+import { addDays, formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { closingOf, daysInWeek, weeksOfSemester, type CalendarSemester, type CalendarWeek, type IepClosing } from "../utils/iep-calendar";
 import { serializable } from "../utils/iep-transaction";
 import type { IepWeekListQuery, IepWeekUpdateRequest } from "../validation/iep-week-validation";
@@ -21,6 +22,8 @@ export type IepWeekItem = {
   closing: IepClosing[];
   edited: boolean;
   locked: boolean;
+  // The week began today or before: its dates stay.
+  started: boolean;
 };
 
 type Row = { id: string; semester_id: string; month: string; week_number: number; start_date: Date; end_date: Date; edited_at: Date | null };
@@ -99,6 +102,7 @@ export class IepWeekService {
     const all = rows.map(weekOf);
     const calendar = semesters.map(semesterOf);
     const locked = await Promise.all(rows.map((row) => IepWeekService.isLocked(prismaClient, row)));
+    const today = todayIn(SCHOOL_TIME_ZONE);
     return {
       items: rows.map((row, index) => ({
         id: row.id,
@@ -111,6 +115,7 @@ export class IepWeekService {
         closing: closingOf(all[index]!, all, calendar),
         edited: row.edited_at !== null,
         locked: locked[index]!,
+        started: all[index]!.start <= today,
       })),
     };
   }
@@ -122,28 +127,61 @@ export class IepWeekService {
     return (await db.iepReport.count({ where: { plan: inWeek } })) > 0;
   }
 
-  // Moves the dates of a week. The plans of the week follow, with their drafts of evidence.
+  // Moves the first and the last day of a week that has not started. The boundary moves with the week beside it: a new last day is the
+  // day before the next week begins, a new first day is the day after the week before ends, so the semester never has a gap or a
+  // day in two weeks. The plans of the weeks that moved follow, with their drafts of evidence.
   static async update(weekId: string, request: IepWeekUpdateRequest, principal: AuthPrincipal): Promise<IepWeekItem> {
     const found = await prismaClient.iepWeek.findUnique({ where: { id: weekId }, include: { semester: { select: { start_date: true, end_date: true } } } });
     if (!found) throw new ResponseError(404, IepErrorMessage.WEEK_NOT_FOUND);
+    const today = todayIn(SCHOOL_TIME_ZONE);
+    const oldStart = formatIsoDate(found.start_date);
+    const oldEnd = formatIsoDate(found.end_date);
+    if (oldStart <= today) throw new ResponseError(409, IepErrorMessage.WEEK_STARTED);
     if (request.start_date > request.end_date) throw new ResponseError(400, IepErrorMessage.WEEK_DATES_ORDER);
     const semester = { start: formatIsoDate(found.semester.start_date), end: formatIsoDate(found.semester.end_date) };
     if (request.start_date < semester.start || request.end_date > semester.end) throw new ResponseError(400, IepErrorMessage.WEEK_OUTSIDE_SEMESTER);
-    const start = parseIsoDate(request.start_date);
-    const end = parseIsoDate(request.end_date);
-    const overlap = await prismaClient.iepWeek.count({ where: { semester_id: found.semester_id, id: { not: weekId }, start_date: { lte: end }, end_date: { gte: start } } });
-    if (overlap > 0) throw new ResponseError(409, IepErrorMessage.WEEK_OVERLAP);
     if (await IepWeekService.isLocked(prismaClient, found)) throw new ResponseError(409, IepErrorMessage.WEEK_LOCKED);
-    await serializable(async (tx) => {
-      const plans = await tx.iepPlan.findMany({ where: { period_start: found.start_date }, select: { id: true } });
-      const ids = plans.map((plan) => plan.id);
-      if (ids.length > 0) {
-        await tx.iepWeeklyEvidence.updateMany({ where: { plan_id: { in: ids } }, data: { week_starting: start } });
-        await tx.iepPlan.updateMany({ where: { id: { in: ids } }, data: { period_start: start, period_end: end, version: { increment: 1 } } });
+    const startMoved = request.start_date !== oldStart;
+    const endMoved = request.end_date !== oldEnd;
+    if (startMoved && request.start_date <= today) throw new ResponseError(400, IepErrorMessage.WEEK_IN_PAST);
+
+    const all = await prismaClient.iepWeek.findMany({ where: { semester_id: found.semester_id }, orderBy: { start_date: "asc" }, select: { id: true, start_date: true, end_date: true } });
+    const index = all.findIndex((row) => row.id === weekId);
+    const before = all[index - 1] ?? null;
+    const after = all[index + 1] ?? null;
+    if ((startMoved && !before) || (endMoved && !after)) throw new ResponseError(409, IepErrorMessage.WEEK_SEMESTER_EDGE);
+
+    // The weeks beside it that move with it, each with its new dates; they must be free and keep at least a day.
+    const moves: { id: string; from: { start: string; end: string }; to: { start: string; end: string } }[] = [
+      { id: weekId, from: { start: oldStart, end: oldEnd }, to: { start: request.start_date, end: request.end_date } },
+    ];
+    if (startMoved && before) {
+      const from = { start: formatIsoDate(before.start_date), end: formatIsoDate(before.end_date) };
+      moves.push({ id: before.id, from, to: { start: from.start, end: addDays(request.start_date, -1) } });
+    }
+    if (endMoved && after) {
+      const from = { start: formatIsoDate(after.start_date), end: formatIsoDate(after.end_date) };
+      moves.push({ id: after.id, from, to: { start: addDays(request.end_date, 1), end: from.end } });
+    }
+    for (const move of moves.slice(1)) {
+      if (move.from.start <= today || (await IepWeekService.isLocked(prismaClient, { start_date: parseIsoDate(move.from.start), end_date: parseIsoDate(move.from.end) }))) {
+        throw new ResponseError(409, IepErrorMessage.WEEK_NEIGHBOR_LOCKED);
       }
-      await tx.iepWeek.update({ where: { id: weekId }, data: { start_date: start, end_date: end, edited_by_id: principal.user.id, edited_at: new Date() } });
+      if (move.to.start > move.to.end) throw new ResponseError(409, IepErrorMessage.WEEK_NEIGHBOR_EMPTY);
+    }
+
+    await serializable(async (tx) => {
+      const now = new Date();
+      for (const move of moves) {
+        const plans = await tx.iepPlan.findMany({ where: { period_start: parseIsoDate(move.from.start) }, select: { id: true } });
+        const ids = plans.map((plan) => plan.id);
+        if (ids.length > 0) {
+          if (move.to.start !== move.from.start) await tx.iepWeeklyEvidence.updateMany({ where: { plan_id: { in: ids } }, data: { week_starting: parseIsoDate(move.to.start) } });
+          await tx.iepPlan.updateMany({ where: { id: { in: ids } }, data: { period_start: parseIsoDate(move.to.start), period_end: parseIsoDate(move.to.end), version: { increment: 1 } } });
+        }
+        await tx.iepWeek.update({ where: { id: move.id }, data: { start_date: parseIsoDate(move.to.start), end_date: parseIsoDate(move.to.end), edited_by_id: principal.user.id, edited_at: now } });
+      }
     });
-    const item = (await IepWeekService.list({ semester_id: found.semester_id })).items.find((entry) => entry.id === weekId)!;
-    return item;
+    return (await IepWeekService.list({ semester_id: found.semester_id })).items.find((entry) => entry.id === weekId)!;
   }
 }

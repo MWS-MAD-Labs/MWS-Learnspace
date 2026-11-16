@@ -120,6 +120,7 @@ export const iepCalendarWeekSchema = z.object({
   // A person moved its dates, and a plan of it already holds submitted evidence or a report (then its dates stay).
   edited: z.boolean(),
   locked: z.boolean(),
+  started: z.boolean(),
 });
 export const iepWeekResponseSchema = z.object({ data: iepCalendarWeekSchema });
 export const iepWeeksResponseSchema =z.object({ data: z.object({ items: z.array(iepCalendarWeekSchema).max(LIMITS.IEP_CALENDAR_WEEKS_MAX) }) });

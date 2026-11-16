@@ -20,7 +20,7 @@
       }}
     >
       <div class="dates">
-        <TextInput id="school-week-start" label={SchoolWeekText.START_LABEL} type={InputType.DATE} min={weeks.semester?.start_date} max={weeks.semester?.end_date} value={form.start} oninput={(value) => weeks.setStart(value)} />
+        <TextInput id="school-week-start" label={SchoolWeekText.START_LABEL} type={InputType.DATE} min={weeks.earliestStart} max={weeks.semester?.end_date} value={form.start} disabled={weeks.startFixed} oninput={(value) => weeks.setStart(value)} />
         <TextInput
           id="school-week-end"
           label={SchoolWeekText.END_LABEL}
@@ -28,6 +28,7 @@
           min={form.start || weeks.semester?.start_date}
           max={weeks.semester?.end_date}
           value={form.end}
+          disabled={weeks.endFixed}
           error={weeks.visibleError}
           oninput={(value) => weeks.setEnd(value)}
         />

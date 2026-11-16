@@ -4,7 +4,7 @@
   import { ClassText, SchoolWeekText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { SchoolWeeksState } from "#lib/stores/school-weeks.svelte.ts";
-  import { CLOSING_LABEL, WEEK_COLUMNS, WeekColumn, weekCell, weekMonthLabel, weekNumberLabel } from "#lib/utils/iep-weeks.ts";
+  import { CLOSING_LABEL, WEEK_COLUMNS, WeekColumn, weekCell, weekIsFixed, weekMonthLabel, weekNumberLabel } from "#lib/utils/iep-weeks.ts";
 
   let { weeks }: { weeks: SchoolWeeksState } = $props();
 </script>
@@ -30,6 +30,8 @@
       {:else if column.key === WeekColumn.STATUS}
         {#if week.locked}
           <Badge label={SchoolWeekText.LOCKED} tone={BadgeTone.WARNING} />
+        {:else if week.started}
+          <Badge label={SchoolWeekText.STARTED} tone={BadgeTone.NEUTRAL} />
         {:else if week.edited}
           <Badge label={SchoolWeekText.EDITED} tone={BadgeTone.INFO} />
         {:else}
@@ -37,11 +39,11 @@
         {/if}
       {:else if column.key === WeekColumn.ACTIONS}
         <IconButton
-          label="{week.locked ? SchoolWeekText.LOCKED_HINT : SchoolWeekText.EDIT}: {weekNumberLabel(week)}, {weekMonthLabel(week)}"
+          label="{week.locked ? SchoolWeekText.LOCKED_HINT : week.started ? SchoolWeekText.STARTED_HINT : SchoolWeekText.EDIT}: {weekNumberLabel(week)}, {weekMonthLabel(week)}"
           icon={Pencil}
           variant={ButtonVariant.GHOST}
           size={IconButtonSize.COMPACT}
-          disabled={week.locked}
+          disabled={weekIsFixed(week)}
           onclick={() => weeks.openEdit(week)}
         />
       {:else}

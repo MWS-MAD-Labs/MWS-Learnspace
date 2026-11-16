@@ -2,7 +2,8 @@ import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { fetchIepSemesterWeeks, updateIepWeek } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { SchoolWeekText, ToastMessage } from "#lib/constants/copy.ts";
-import { hasWeekErrors, openingSemester, toWeekForm, weekFormErrors, type WeekForm } from "#lib/utils/iep-weeks.ts";
+import { addDays } from "#lib/utils/school-date.ts";
+import { hasWeekErrors, openingSemester, toWeekForm, weekFormErrors, weekIsFixed, type WeekForm } from "#lib/utils/iep-weeks.ts";
 import type { Semester } from "#lib/validation/academic.ts";
 import type { IepCalendarWeek } from "#lib/validation/iep.ts";
 import { Baseline } from "./baseline.svelte.ts";
@@ -25,8 +26,19 @@ export class SchoolWeeksState {
   #request = 0;
 
   readonly semester = $derived(this.semesters.find((item) => item.id === this.semesterId) ?? null);
-  readonly errors = $derived(this.form ? weekFormErrors(this.form, this.semester) : {});
-  readonly visibleError = $derived(this.touched ? this.errors.dates : undefined);
+  get errors() {
+    return this.form ? weekFormErrors(this.form, this.semester, this.today()) : {};
+  }
+  // The first day of the semester and its last day stay: the weeks beside it have none to give.
+  readonly startFixed = $derived(this.form !== null && this.items[0]?.id === this.form.id);
+  readonly endFixed = $derived(this.form !== null && this.items.at(-1)?.id === this.form.id);
+  // The earliest first day: the day after today.
+  get earliestStart() {
+    return addDays(this.today(), 1);
+  }
+  get visibleError() {
+    return this.touched ? this.errors.dates : undefined;
+  }
   readonly #baseline = new Baseline(() => this.form);
   // Saving needs dates in order, inside the semester, and a change.
   readonly canSave = $derived(this.form !== null && !hasWeekErrors(this.errors) && !this.saving && this.#baseline.dirty);
@@ -76,7 +88,7 @@ export class SchoolWeeksState {
   }
 
   openEdit(week: IepCalendarWeek) {
-    if (week.locked) return;
+    if (weekIsFixed(week)) return;
     this.form = toWeekForm(week);
     this.#baseline.reset();
     this.touched = false;
@@ -113,14 +125,15 @@ export class SchoolWeeksState {
     this.saving = false;
     switch (result.status) {
       case LoadStatus.OK:
-        this.items = this.items.map((item) => (item.id === result.data.id ? result.data : item)).sort((a, b) => a.start_date.localeCompare(b.start_date));
+        // The weeks beside it moved with it, so all of them are read again.
         this.form = null;
         toast.success(SchoolWeekText.SAVED);
+        await this.#loadWeeks();
         return;
       case LoadStatus.INVALID:
       case LoadStatus.CONFLICT:
         this.refusal = result.message;
-        // A week made locked since the page was read shows as locked.
+        // A week made locked or started since the page was read shows so.
         if (result.status === LoadStatus.CONFLICT) await this.#loadWeeks();
         return;
       case LoadStatus.NOT_FOUND:

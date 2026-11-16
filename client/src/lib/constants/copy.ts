@@ -1619,6 +1619,8 @@ export enum SchoolWeekText {
   CLOSES_MANY = "periods",
   EDITED = "Edited",
   LOCKED = "Locked",
+  STARTED = "Started",
+  STARTED_HINT = "This week has started, so its dates stay.",
   EDIT = "Edit Dates",
   EDIT_TITLE = "Change Week Dates",
   LOCKED_HINT = "A plan of this week has submitted evidence or a report, so its dates stay.",
@@ -1629,6 +1631,7 @@ export enum SchoolWeekText {
   ERROR_DATES = "Choose the first and the last day.",
   ERROR_ORDER = "The week must end on or after its first day.",
   ERROR_OUTSIDE = "The week must stay inside its semester.",
+  ERROR_PAST = "The first day must come after today.",
 }
 
 // The reports the system keeps up for a student: this week, this month, this semester, running until their days are over.

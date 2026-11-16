@@ -249,9 +249,9 @@ describe("the week in the address of a student", () => {
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
     const calendar = [
-      { id: "6a000000-0000-4000-8000-000000000001", month: "2026-09", week_number: 4, start_date: "2026-09-28", end_date: "2026-09-30", days: 3, closing: ["MONTH", "MID_SEMESTER"], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false },
-      { id: "6a000000-0000-4000-8000-000000000002", month: "2026-11", week_number: 1, start_date: "2026-11-02", end_date: "2026-11-08", days: 7, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false },
-      { id: "6a000000-0000-4000-8000-000000000003", month: "2026-11", week_number: 2, start_date: "2026-11-09", end_date: "2026-11-15", days: 7, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false },
+      { id: "6a000000-0000-4000-8000-000000000001", month: "2026-09", week_number: 4, start_date: "2026-09-28", end_date: "2026-09-30", days: 3, closing: ["MONTH", "MID_SEMESTER"], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false, started: true },
+      { id: "6a000000-0000-4000-8000-000000000002", month: "2026-11", week_number: 1, start_date: "2026-11-02", end_date: "2026-11-08", days: 7, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false, started: true },
+      { id: "6a000000-0000-4000-8000-000000000003", month: "2026-11", week_number: 2, start_date: "2026-11-09", end_date: "2026-11-15", days: 7, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false, started: true },
     ];
     mockApi({ [DESIGN]: [ok(iepDesign())], [PLANS]: Array(3).fill(ok({ items })), [iepWeeksPath()]: [ok({ items: calendar })] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });

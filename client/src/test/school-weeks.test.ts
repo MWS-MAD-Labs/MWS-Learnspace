@@ -32,14 +32,17 @@ const week = (over: Partial<IepCalendarWeek> = {}): IepCalendarWeek => ({
   closing: [],
   edited: false,
   locked: false,
+  started: true,
   ...over,
 });
 const WEEK_2 = week({ id: "6a000000-0000-4000-8000-000000000002", week_number: 2, start_date: "2026-11-09", end_date: "2026-11-15", days: 7 });
-const WEEK_4 = week({ id: "6a000000-0000-4000-8000-000000000004", week_number: 4, start_date: "2026-11-23", end_date: "2026-11-30", days: 8, closing: ["MONTH", "MID_SEMESTER"] });
+const WEEK_4 = week({ id: "6a000000-0000-4000-8000-000000000004", week_number: 4, start_date: "2026-11-23", end_date: "2026-11-30", days: 8, closing: ["MONTH", "MID_SEMESTER"], started: false });
+const DEC_1 = week({ id: "6a000000-0000-4000-8000-000000000005", month: "2026-12", week_number: 1, start_date: "2026-12-01", end_date: "2026-12-09", days: 9, started: false });
+const DEC_2 = week({ id: "6a000000-0000-4000-8000-000000000006", month: "2026-12", week_number: 2, start_date: "2026-12-10", end_date: "2026-12-30", days: 21, started: false });
 const list = (items: IepCalendarWeek[]) => ok({ items });
 
 const open = async (routes: Parameters<typeof mockApi>[0] = {}, permissions: string[] = COORDINATOR) => {
-  const fetch = mockApi({ [ApiPath.ACADEMIC_YEARS]: [ok([validAcademicYear()])], [iepSemesterWeeksPath(FIRST)]: [list([week(), WEEK_2, WEEK_4])], ...routes });
+  const fetch = mockApi({ [ApiPath.ACADEMIC_YEARS]: [ok([validAcademicYear()])], [iepSemesterWeeksPath(FIRST)]: [list([week(), WEEK_2, WEEK_4, DEC_1, DEC_2])], ...routes });
   session.user = validMe({ permissions });
   render(SchoolWeeksPage);
   return fetch;
@@ -69,6 +72,8 @@ describe("the rules of a week form", () => {
     expect(weekFormErrors({ start: "2026-11-16", end: "2026-11-15" }, semester).dates).toBe(SchoolWeekText.ERROR_ORDER);
     expect(weekFormErrors({ start: "2026-06-30", end: "2026-07-05" }, semester).dates).toBe(SchoolWeekText.ERROR_OUTSIDE);
     expect(weekFormErrors({ start: "2026-12-28", end: "2026-12-31" }, semester).dates).toBe(SchoolWeekText.ERROR_OUTSIDE);
+    expect(weekFormErrors({ start: "2026-11-16", end: "2026-11-20" }, semester, "2026-11-16").dates).toBe(SchoolWeekText.ERROR_PAST);
+    expect(hasWeekErrors(weekFormErrors({ start: "2026-11-17", end: "2026-11-20" }, semester, "2026-11-16"))).toBe(false);
   });
 
   it("opens on the semester that holds today, else the first", () => {
@@ -109,21 +114,22 @@ describe("/school-weeks", () => {
   });
 
   it("changes the dates of a week, sending only the two days, and shows the new dates", async () => {
-    const moved = week({ ...WEEK_2, start_date: "2026-11-10", end_date: "2026-11-15", days: 6, edited: true });
-    const fetch = await open({ [iepWeekPath(WEEK_2.id)]: [ok(moved)] });
+    const moved = week({ ...DEC_1, start_date: "2026-12-02", end_date: "2026-12-09", days: 8, started: false, edited: true });
+    const next = week({ ...DEC_2, start_date: "2026-12-10", started: false });
+    const fetch = await open({ [iepWeekPath(DEC_1.id)]: [ok(moved)], [iepSemesterWeeksPath(FIRST)]: [list([week(), WEEK_2, WEEK_4, DEC_1, DEC_2]), list([week(), WEEK_2, WEEK_4, moved, next])] });
     await screen.findByRole("table", { name: SchoolWeekText.CAPTION });
 
-    await userEvent.click(screen.getByRole("button", { name: `${SchoolWeekText.EDIT}: Week 2, November 2026` }));
+    await userEvent.click(screen.getByRole("button", { name: `${SchoolWeekText.EDIT}: Week 1, December 2026` }));
     const save = screen.getByRole("button", { name: SchoolWeekText.SAVE });
     expect(save).toBeDisabled();
     await userEvent.clear(screen.getByLabelText(SchoolWeekText.START_LABEL));
-    await userEvent.type(screen.getByLabelText(SchoolWeekText.START_LABEL), "2026-11-10");
+    await userEvent.type(screen.getByLabelText(SchoolWeekText.START_LABEL), "2026-12-02");
     expect(save).toBeEnabled();
     await userEvent.click(save);
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(JSON.parse(String(calls(fetch, "PUT")[0]![1]!.body))).toEqual({ start_date: "2026-11-10", end_date: "2026-11-15" });
-    expect(await screen.findByText("10 Nov to 15 Nov")).toBeInTheDocument();
+    expect(JSON.parse(String(calls(fetch, "PUT")[0]![1]!.body))).toEqual({ start_date: "2026-12-02", end_date: "2026-12-09" });
+    expect(await screen.findByText("2 Dec to 9 Dec")).toBeInTheDocument();
     expect(screen.getByText(SchoolWeekText.EDITED)).toBeInTheDocument();
     expect(toast.items.map((item) => item.message)).toContain(SchoolWeekText.SAVED);
   });
@@ -132,34 +138,55 @@ describe("/school-weeks", () => {
     await open();
     await screen.findByRole("table", { name: SchoolWeekText.CAPTION });
 
-    await userEvent.click(screen.getByRole("button", { name: `${SchoolWeekText.EDIT}: Week 2, November 2026` }));
+    await userEvent.click(screen.getByRole("button", { name: `${SchoolWeekText.EDIT}: Week 1, December 2026` }));
     await userEvent.clear(screen.getByLabelText(SchoolWeekText.END_LABEL));
-    await userEvent.type(screen.getByLabelText(SchoolWeekText.END_LABEL), "2026-11-05");
+    await userEvent.type(screen.getByLabelText(SchoolWeekText.END_LABEL), "2026-12-01");
+    await userEvent.clear(screen.getByLabelText(SchoolWeekText.START_LABEL));
+    await userEvent.type(screen.getByLabelText(SchoolWeekText.START_LABEL), "2026-12-03");
 
     expect(screen.getByText(SchoolWeekText.ERROR_ORDER)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: SchoolWeekText.SAVE })).toBeDisabled();
   });
 
   it("shows the reason of the server when it refuses, and keeps the form open", async () => {
-    await open({ [iepWeekPath(WEEK_2.id)]: [{ status: 409, body: { errors: "The week may not overlap another week" } }, ok(list([week(), WEEK_2, WEEK_4]))] });
+    await open({ [iepWeekPath(DEC_1.id)]: [{ status: 409, body: { errors: "The week beside it has started or is locked, so its day stays" } }], [iepSemesterWeeksPath(FIRST)]: [list([week(), WEEK_2, WEEK_4, DEC_1, DEC_2]), list([week(), WEEK_2, WEEK_4, DEC_1, DEC_2])] });
     await screen.findByRole("table", { name: SchoolWeekText.CAPTION });
 
-    await userEvent.click(screen.getByRole("button", { name: `${SchoolWeekText.EDIT}: Week 2, November 2026` }));
+    await userEvent.click(screen.getByRole("button", { name: `${SchoolWeekText.EDIT}: Week 1, December 2026` }));
     await userEvent.clear(screen.getByLabelText(SchoolWeekText.END_LABEL));
-    await userEvent.type(screen.getByLabelText(SchoolWeekText.END_LABEL), "2026-11-18");
+    await userEvent.type(screen.getByLabelText(SchoolWeekText.END_LABEL), "2026-12-12");
     await userEvent.click(screen.getByRole("button", { name: SchoolWeekText.SAVE }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("The week may not overlap another week");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The week beside it has started or is locked, so its day stays");
     expect(screen.getByLabelText(SchoolWeekText.END_LABEL)).toBeInTheDocument();
   });
 
   it("marks a locked week and gives it no way to be changed", async () => {
-    await open({ [iepSemesterWeeksPath(FIRST)]: [list([week({ locked: true }), WEEK_2])] });
+    await open({ [iepSemesterWeeksPath(FIRST)]: [list([week({ locked: true }), WEEK_2, DEC_1, DEC_2])] });
 
     await screen.findByRole("table", { name: SchoolWeekText.CAPTION });
     expect(within(rows()[0]!).getByText(SchoolWeekText.LOCKED)).toBeInTheDocument();
     expect(within(rows()[0]!).getByRole("button", { name: new RegExp(`^${SchoolWeekText.LOCKED_HINT}`) })).toBeDisabled();
-    expect(within(rows()[1]!).getByRole("button", { name: /Edit Dates: Week 2/ })).toBeEnabled();
+  });
+
+  it("marks a week that has started and gives it no way to be changed, while the weeks to come can be", async () => {
+    await open();
+
+    await screen.findByRole("table", { name: SchoolWeekText.CAPTION });
+    expect(within(rows()[1]!).getByText(SchoolWeekText.STARTED)).toBeInTheDocument();
+    expect(within(rows()[1]!).getByRole("button", { name: new RegExp(`^${SchoolWeekText.STARTED_HINT}`) })).toBeDisabled();
+    expect(within(rows()[3]!).getByRole("button", { name: /Edit Dates: Week 1/ })).toBeEnabled();
+  });
+
+  it("holds the first day of the semester and its last day, and asks for a first day after today", async () => {
+    await open();
+    await screen.findByRole("table", { name: SchoolWeekText.CAPTION });
+
+    await userEvent.click(screen.getByRole("button", { name: `${SchoolWeekText.EDIT}: Week 2, December 2026` }));
+
+    expect(screen.getByLabelText(SchoolWeekText.END_LABEL)).toBeDisabled();
+    expect(screen.getByLabelText(SchoolWeekText.START_LABEL)).toBeEnabled();
+    expect(screen.getByLabelText(SchoolWeekText.START_LABEL)).toHaveAttribute("min", "2026-11-17");
   });
 
   it("reads the weeks of another semester when it is chosen", async () => {
