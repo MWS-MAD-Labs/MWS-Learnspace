@@ -66,6 +66,10 @@ iepRouter.post(
   ...canWrite,
   (c) => IepController.addGoal(c),
 );
+// The weekly work of the SE teacher: the students whose evidence of this week is still to write.
+iepRouter.get("/work", readLimiterMiddleware, ...canWrite, (c) =>
+  IepController.work(c),
+);
 iepRouter.get("/queue-counts", readLimiterMiddleware, ...canReview, (c) =>
   IepController.queueCounts(c),
 );

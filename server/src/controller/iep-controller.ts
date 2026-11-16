@@ -5,6 +5,7 @@ import { IepReportPublicationService } from "../service/iep-report-publication-s
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
 import { IepWeekService } from "../service/iep-week-service";
+import { IepWorkService } from "../service/iep-work-service";
 import { IepWeekValidation } from "../validation/iep-week-validation";
 import type { AuthVariables } from "../type/hono-context";
 import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
@@ -29,6 +30,10 @@ export class IepController {
   static async get(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepService.get(params.id, c.get("principal")) });
+  }
+
+  static async work(c: Ctx) {
+    return c.json({ data: await IepWorkService.mine(c.get("principal")) });
   }
 
   static async weeks(c: Ctx) {
