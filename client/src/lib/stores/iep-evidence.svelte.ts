@@ -11,7 +11,8 @@ import {
   entryFormsOf,
   formsHaveErrors,
   includedGoalIds,
-  mondayOf,
+  weekNotStarted,
+  weekStart,
   toEntryBodies,
   planWeekOptions,
   startingWeek,
@@ -46,11 +47,16 @@ export class IepEvidenceWeekState {
   reasonTouched = $state(false);
 
   readonly dirty = $derived(this.#baseline.dirty);
+  // A week that starts later cannot be written yet: its buttons wait instead of failing after a click.
+  get notStarted(): boolean {
+    return this.week !== "" && weekNotStarted(this.week, this.today());
+  }
+
   readonly open = $derived(this.evidence?.can_write === true);
   readonly writableCount = $derived(includedGoalIds(this.forms).length);
   readonly hasErrors = $derived(formsHaveErrors(this.forms));
-  readonly canSave = $derived(this.open && !this.hasErrors && !this.saving && this.dirty);
-  readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && !this.saving);
+  readonly canSave = $derived(this.open && !this.hasErrors && !this.saving && this.dirty && !this.notStarted);
+  readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && !this.saving && !this.notStarted);
   readonly canManage = $derived(this.evidence?.can_manage === true && this.evidence.state === IepEvidenceState.SUBMITTED);
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepEvidenceFormText.REASON_REQUIRED : undefined);
   readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
@@ -62,7 +68,7 @@ export class IepEvidenceWeekState {
     // Called once a week was submitted, so the steps of the student count it.
     private readonly onSubmitted: () => void = () => {},
   ) {
-    this.week = mondayOf(today());
+    this.week = weekStart(today());
   }
 
   // Computed when read, because the day comes from the constructor.

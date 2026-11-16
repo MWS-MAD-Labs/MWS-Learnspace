@@ -62,9 +62,9 @@
       {#if editing}
         <span class="remove"><IconButton label={IepEvidenceText.REMOVE_ENTRY} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.removeEntry(goalId)} /></span>
       {:else if form && entry}
-        <IconButton label={IepEvidenceText.EDIT_ENTRY} icon={Pencil} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} onclick={() => state.edit(goalId)} />
+        <IconButton label={IepEvidenceText.EDIT_ENTRY} icon={Pencil} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} disabled={state.notStarted} onclick={() => state.edit(goalId)} />
       {:else if form}
-        <IconButton label={IepEvidenceText.ADD_ENTRY} icon={Plus} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} onclick={() => state.edit(goalId)} />
+        <IconButton label={IepEvidenceText.ADD_ENTRY} icon={Plus} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} disabled={state.notStarted} onclick={() => state.edit(goalId)} />
       {/if}
       <IconButton
         label={expanded ? IepEvidenceText.HIDE_DETAILS : IepEvidenceText.SHOW_DETAILS}

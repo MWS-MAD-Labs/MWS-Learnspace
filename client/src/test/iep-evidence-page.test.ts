@@ -97,6 +97,25 @@ describe("/iep/students/[id]/evidence", () => {
     expect(screen.getByText("Not Started")).toBeInTheDocument();
   });
 
+  it("holds back a week that has not started: a hint instead of buttons that fail after a click", async () => {
+    const FUTURE = "2099-01-05";
+    mockApi({ [iepEvidenceWeekPath(PLAN_ID, FUTURE)]: [ok(evidenceWeek({ week_starting: FUTURE }))], [WEEKS]: [ok(evidenceWeeks([planWeek(FUTURE)]))] });
+    as(WRITER);
+    render(Harness, { component: EvidencePageRoute });
+    await screen.findByRole("button", { name: /^Week/ });
+
+    expect(screen.getByText(IepEvidenceText.NOT_STARTED)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeDisabled();
+    expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+    expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeDisabled();
+  });
+
+  it("shows no hint for a week that has started", async () => {
+    await open();
+    expect(screen.queryByText(IepEvidenceText.NOT_STARTED)).toBeNull();
+    expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeEnabled();
+  });
+
   describe("the card of a goal", () => {
     it("is closed at first, opens and closes with the arrow, and keeps the card of each goal apart", async () => {
       await open(evidenceWeek({ goals: [evidenceGoal(), evidenceGoal({ id: SECOND_GOAL_ID, goal_text: "Shares a toy" })] }));

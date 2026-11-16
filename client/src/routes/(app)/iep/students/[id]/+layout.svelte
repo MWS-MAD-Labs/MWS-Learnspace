@@ -14,8 +14,7 @@
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { weekShortLabel } from "#lib/utils/iep-evidence.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan, planHasWeeks, planMonths, planPeriodLabel, weeksOfMonth } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan, planHasWeeks, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -27,7 +26,7 @@
     previous = from ? { pathname: from.url.pathname, search: from.url.search } : null;
   });
   const backHref = $derived(iepBackTarget(previous, page.url.pathname, studentId));
-  const student = new IepDesignState(studentId, schoolToday);
+  const student = new IepDesignState(studentId, schoolToday, weekOfSearch(page.url.searchParams));
   provideIepStudent(student);
 
   // Someone with no part in the IEP has no business here: this address goes home.
@@ -42,9 +41,19 @@
   const design = $derived(student.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
   const ready = $derived(planHasWeeks(status));
-  const months = $derived(planMonths(student.plans));
-  const shownMonth = $derived(student.weekMonth ?? design?.plan?.period_start.slice(0, 7) ?? "");
-  const tabs = $derived(iepStudentTabs(studentId, ready));
+  const months = $derived(planMonths(student.calendar, student.plans));
+  const shownMonth = $derived(student.weekMonth ?? design?.plan?.month ?? "");
+  // The week looked at stays in the address, so a reload and a shared link come back to it. This week needs no mark.
+  const week = $derived(student.isThisWeek ? null : (design?.plan?.period_start ?? null));
+  const plainTabs = $derived(iepStudentTabs(studentId, ready));
+  const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
+  const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs) ?? "", week));
+
+  const keepWeekInAddress = () => goto(withWeek(page.url.pathname, week), { replaceState: true });
+  async function pick(planId: string | null) {
+    await student.selectPlan(planId);
+    await keepWeekInAddress();
+  }
   // Evidence and reports are for a ready plan; for any other the address goes back to the overview.
   const waiting = $derived(needsReadyPlan(page.url.pathname, studentId) && !ready);
 
@@ -65,21 +74,21 @@
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}
         {IepText.PLAN_LABEL}
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
-        {#if design.plan}<span title={planPeriodLabel(design.plan)}>{weekShortLabel(design.plan.period_start)}</span>{/if}
+        {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planWeekName(design.plan)}</span>{/if}
       </p>
       {#if student.plans.length > 1 && design.plan}
         <IepWeekPicker
           months={months}
           month={shownMonth}
-          weeks={weeksOfMonth(student.plans, shownMonth)}
-          selectedId={student.planId}
+          weeks={weeksOfMonth(student.calendar, student.plans, shownMonth)}
+          selected={design.plan.period_start}
           away={!student.isThisWeek}
-          onselect={(id) => student.selectPlan(id)}
+          onselect={(id) => pick(id)}
           onmonth={(month) => student.setWeekMonth(month)}
-          onthisweek={() => student.selectPlan(null)}
+          onthisweek={() => pick(null)}
         />
       {/if}
-      <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={activeTabHref(page.url.pathname, tabs) ?? ""} />
+      <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />
       {#if !waiting}
         {@render children()}
       {/if}

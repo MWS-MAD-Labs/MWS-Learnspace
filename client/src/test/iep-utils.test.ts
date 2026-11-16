@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ClassText, IepFormText, IepListText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
+import { ClassText, IepFormText, IepListText, IepPlanText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, planChipLabel, planMonths, planPeriodLabel, planWeekName, waitingPlanLabel, weeksOfMonth, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -270,27 +270,62 @@ describe("the plans of a student", () => {
     expect(planPeriodLabel(plan)).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
   });
 
-  it("says a week of the strip shortly, with the days crossing a month", () => {
-    expect(planChipLabel({ period_start: "2026-11-09", period_end: "2026-11-15" })).toBe("W2, 9-15 Nov");
-    expect(planChipLabel({ period_start: "2026-11-30", period_end: "2026-12-06" })).toBe("W5, 30 Nov-6 Dec");
+  it("says a week of the strip shortly, from the number the server gave it", () => {
+    expect(planChipLabel({ period_start: "2026-11-09", period_end: "2026-11-15", week_number: 2 })).toBe("W2, 9-15 Nov");
+    expect(planChipLabel({ period_start: "2026-11-23", period_end: "2026-11-30", week_number: 4 })).toBe("W4, 23-30 Nov");
+    expect(planChipLabel({ period_start: "2026-12-01", period_end: "2026-12-13", week_number: 1 })).toBe("W1, 1-13 Dec");
   });
 
   describe("the months and weeks of the picker", () => {
-    const plans = ["2026-11-09", "2026-10-26", "2026-11-02", "2026-10-19", "2026-12-07"].map((period_start) => ({ id: period_start, period_start }));
+    const calendar = [
+      { month: "2026-10", week_number: 1, start_date: "2026-10-01", end_date: "2026-10-11" },
+      { month: "2026-10", week_number: 2, start_date: "2026-10-12", end_date: "2026-10-18" },
+      { month: "2026-11", week_number: 1, start_date: "2026-11-01", end_date: "2026-11-08" },
+      { month: "2026-11", week_number: 2, start_date: "2026-11-09", end_date: "2026-11-15" },
+    ];
+    const plan = (period_start: string, month: string, week_number: number) => ({ ...iepPlanInfo({ period_start, period_end: period_start, month, week_number }), plan_status: IepPlanStatus.DRAFT, goal_count: 0, report: null });
+    const plans = [plan("2026-11-09", "2026-11", 2), plan("2026-10-12", "2026-10", 2)];
 
-    it("lists the months the plans are in, oldest first, a week in the month of its Monday", () => {
-      expect(planMonths(plans)).toEqual([
+    it("lists every month of the school year, also the ones the student has no plan in", () => {
+      expect(planMonths(calendar, plans)).toEqual([
         { value: "2026-10", label: "October 2026" },
         { value: "2026-11", label: "November 2026" },
-        { value: "2026-12", label: "December 2026" },
       ]);
-      expect(planMonths([])).toEqual([]);
+      expect(planMonths([], plans).map((month) => month.value)).toEqual(["2026-10", "2026-11"]);
+      expect(planMonths([], [])).toEqual([]);
     });
 
-    it("lists the weeks of a month, oldest first", () => {
-      expect(weeksOfMonth(plans, "2026-11").map((plan) => plan.id)).toEqual(["2026-11-02", "2026-11-09"]);
-      expect(weeksOfMonth(plans, "2026-10").map((plan) => plan.id)).toEqual(["2026-10-19", "2026-10-26"]);
-      expect(weeksOfMonth(plans, "2027-01")).toEqual([]);
+    it("lists the weeks of a month with the plan that starts on each, none where the student has no plan", () => {
+      const weeks = weeksOfMonth(calendar, plans, "2026-11");
+      expect(weeks.map((week) => [week.start, week.end, week.weekNumber, week.plan?.period_start ?? null])).toEqual([
+        ["2026-11-01", "2026-11-08", 1, null],
+        ["2026-11-09", "2026-11-15", 2, "2026-11-09"],
+      ]);
+      expect(weeksOfMonth(calendar, plans, "2027-01")).toEqual([]);
+    });
+
+    it("falls back to the plans while the calendar is not known", () => {
+      expect(weeksOfMonth([], plans, "2026-10").map((week) => [week.start, week.weekNumber])).toEqual([["2026-10-12", 2]]);
+    });
+
+    it("labels a chip by its week and says in its title where its plan stands", () => {
+      const [first, second] = weeksOfMonth(calendar, plans, "2026-11") as [ReturnType<typeof weeksOfMonth>[number], ReturnType<typeof weeksOfMonth>[number]];
+      expect(pickerChipLabel(first)).toBe("W1, 1-8 Nov");
+      expect(pickerChipTitle(first)).toContain(IepPlanText.NO_PLAN);
+      expect(pickerChipTitle(second)).toContain("Draft");
+    });
+  });
+
+  describe("the week in the address", () => {
+    it("keeps the week looked at, and nothing for this week", () => {
+      expect(withWeek("/iep/students/1/plan", "2026-11-09")).toBe("/iep/students/1/plan?week=2026-11-09");
+      expect(withWeek("/iep/students/1/plan", null)).toBe("/iep/students/1/plan");
+    });
+
+    it("reads the week from the address only when it is a date", () => {
+      expect(weekOfSearch(new URLSearchParams("week=2026-11-09"))).toBe("2026-11-09");
+      expect(weekOfSearch(new URLSearchParams("week=soon"))).toBeNull();
+      expect(weekOfSearch(new URLSearchParams(""))).toBeNull();
     });
   });
 });

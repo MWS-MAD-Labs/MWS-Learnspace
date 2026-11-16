@@ -9,7 +9,7 @@
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { currentWeekItem, mondayOf } from "#lib/utils/iep-evidence.ts";
+  import { currentWeekItem, weekStart } from "#lib/utils/iep-evidence.ts";
   import { overviewTiles } from "#lib/utils/iep-progress.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
   import { iepNextStep } from "#lib/utils/iep.ts";
@@ -38,7 +38,7 @@
       <IepScoreChart goals={state.progress.goals} />
     {/if}
     <div class="cards">
-      <IepWeekCard studentId={design.student.id} week={mondayOf(schoolToday())} state={thisWeek?.state ?? IepEvidenceState.NOT_STARTED} canWrite={design.can_write} />
+      <IepWeekCard studentId={design.student.id} week={weekStart(schoolToday())} state={thisWeek?.state ?? IepEvidenceState.NOT_STARTED} canWrite={design.can_write} />
       <IepReportColumns studentId={design.student.id} reports={state.recentReports} noEvidenceYet={state.noEvidenceYet} />
     </div>
   {/if}

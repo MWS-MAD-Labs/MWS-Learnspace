@@ -14,7 +14,12 @@ import {
   toEntryBodies,
   weekLabel,
   weekName,
+  currentWeekItem,
+  weekEnd,
+  weekNotStarted,
   weekOfMonth,
+  weekStart,
+  setWeekCalendar,
   planWeekOptions,
   startingWeek,
   weekReportTitle,
@@ -33,11 +38,36 @@ describe("weeks", () => {
     expect(mondayOf("2026-11-08")).toBe(THIS_WEEK);
   });
 
+  it("names a week from the calendar of the school: four a month, the last one to the end of the month", () => {
+    setWeekCalendar([
+      { month: "2026-11", week_number: 3, start_date: "2026-11-16", end_date: "2026-11-22" },
+      { month: "2026-11", week_number: 4, start_date: "2026-11-23", end_date: "2026-11-30" },
+      { month: "2026-12", week_number: 1, start_date: "2026-12-01", end_date: "2026-12-13" },
+    ]);
+    try {
+      expect(weekLabel("2026-11-23")).toBe("Week 4, November 2026 (23 Nov to 30 Nov)");
+      expect(weekShortLabel("2026-12-01")).toBe("Week 1, Dec");
+      expect(weekLabel("2026-11-27")).toBe("Week 4, November 2026 (23 Nov to 30 Nov)");
+      expect(weekStart("2026-11-27")).toBe("2026-11-23");
+      expect(weekEnd("2026-12-01")).toBe("2026-12-13");
+      expect(currentWeekItem([{ week_starting: "2026-11-23" }], "2026-11-30")).toEqual({ week_starting: "2026-11-23" });
+      expect(currentWeekItem([{ week_starting: "2026-11-23" }], "2026-12-01")).toBeNull();
+    } finally {
+      setWeekCalendar([]);
+    }
+  });
+
+  it("holds a week back until it starts", () => {
+    expect(weekNotStarted("2026-11-23", "2026-11-22")).toBe(true);
+    expect(weekNotStarted("2026-11-23", "2026-11-23")).toBe(false);
+  });
+
   it("names a week by its place in the month of its Monday, with the days beside it", () => {
     expect(weekLabel(THIS_WEEK)).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
     expect(weekLabel("2026-11-09")).toBe("Week 2, November 2026 (9 Nov to 15 Nov)");
-    expect(weekLabel("2026-11-30")).toBe("Week 5, November 2026 (30 Nov to 6 Dec)");
-    expect(weekLabel("2026-08-31")).toBe("Week 5, August 2026 (31 Aug to 6 Sept)");
+    // Before the calendar is known a month has four weeks at most.
+    expect(weekLabel("2026-11-30")).toBe("Week 4, November 2026 (30 Nov to 6 Dec)");
+    expect(weekLabel("2026-08-31")).toBe("Week 4, August 2026 (31 Aug to 6 Sept)");
     expect(weekLabel("2026-09-07")).toBe("Week 1, September 2026 (7 Sept to 13 Sept)");
     expect(weekName("2026-10-26")).toBe("Week 4, October 2026");
     expect(weekShortLabel("2026-10-26")).toBe("Week 4, Oct");

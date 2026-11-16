@@ -32,16 +32,31 @@ export const mondayOf = (isoDate: string) => weekRange(isoDate).from;
 
 const WEEK_SPAN_DAYS = 6;
 
-// A week belongs to the month its Monday falls in, as the server counts it, and is numbered within that month.
+// The weeks the plans follow, as the server has them: four a month, the first from the start of the month and the last to its end,
+// moved by hand where the school wanted. Names and ends of weeks come from here; until it is known, a week counts seven days.
+export type CalendarWeek = { month: string; week_number: number; start_date: string; end_date: string };
+
+let calendar: readonly CalendarWeek[] = [];
+export const setWeekCalendar = (weeks: readonly CalendarWeek[]) => {
+  calendar = weeks;
+};
+
 const DAYS_PER_WEEK = 7;
-export const weekOfMonth = (week: string) => Math.floor((Number(week.slice(8, 10)) - 1) / DAYS_PER_WEEK) + 1;
-export const weekName = (week: string) => `Week ${weekOfMonth(week)}, ${monthYearLabel(week)}`;
+const MAX_WEEKS_BEFORE_KNOWN = 4;
+const weekAt = (date: string): CalendarWeek | null => calendar.find((week) => week.start_date <= date && date <= week.end_date) ?? null;
+
+export const weekOfMonth = (week: string) => weekAt(week)?.week_number ?? Math.min(MAX_WEEKS_BEFORE_KNOWN, Math.floor((Number(week.slice(8, 10)) - 1) / DAYS_PER_WEEK) + 1);
+const monthStartOf = (week: string) => `${weekAt(week)?.month ?? week.slice(0, 7)}-01`;
+export const weekEnd = (week: string) => weekAt(week)?.end_date ?? addDays(week, WEEK_SPAN_DAYS);
+// The first day of the week a day is in; before the calendar is known, the Monday.
+export const weekStart = (day: string) => weekAt(day)?.start_date ?? mondayOf(day);
+export const weekName = (week: string) => `Week ${weekOfMonth(week)}, ${monthYearLabel(monthStartOf(week))}`;
 
 // "Week 2, November 2026 (9 Nov to 15 Nov)".
-export const weekLabel = (week: string) => `${weekName(week)} (${shortDateLabel(week)} to ${shortDateLabel(addDays(week, WEEK_SPAN_DAYS))})`;
+export const weekLabel = (week: string) => `${weekName(week)} (${shortDateLabel(weekAt(week)?.start_date ?? week)} to ${shortDateLabel(weekEnd(week))})`;
 
 // "Week 2, Nov", for a column or a list where the long name does not fit. The long name goes in a tooltip.
-export const weekShortLabel = (week: string) => `Week ${weekOfMonth(week)}, ${shortMonthLabel(week)}`;
+export const weekShortLabel = (week: string) => `Week ${weekOfMonth(week)}, ${shortMonthLabel(monthStartOf(week))}`;
 
 // A week with a note about it: "Week 2, Nov (Not written)" in a cell, "Week 2, November 2026 (9 Nov to 15 Nov), Not written"
 // where the long name has the room.
@@ -51,7 +66,10 @@ export const weekWithNote = (week: string, note: string, full = false) => (full 
 export const weekReportTitle = (week: string) => `${IepPeriodText.WEEK_REPORT} ${weekShortLabel(week)}`;
 
 // The evidence of the week of today, when any was started.
-export const currentWeekItem = <T extends { week_starting: string }>(weeks: readonly T[], today: string): T | null => weeks.find((week) => week.week_starting === mondayOf(today)) ?? null;
+export const currentWeekItem = <T extends { week_starting: string }>(weeks: readonly T[], today: string): T | null => weeks.find((week) => week.week_starting <= today && today <= weekEnd(week.week_starting)) ?? null;
+
+// A week that starts after today cannot be written yet.
+export const weekNotStarted = (week: string, today: string) => week > today;
 
 // The weeks of the plan, first to last, with the ones that have no school marked.
 export function planWeekOptions(weeks: readonly string[], noSchool: readonly string[] = []): SelectOption[] {
@@ -60,7 +78,7 @@ export function planWeekOptions(weeks: readonly string[], noSchool: readonly str
 
 // The week to open: this week when the plan covers it, else the last week that has started, else the first.
 export function startingWeek(weeks: readonly string[], today: string): string {
-  const thisWeek = mondayOf(today);
+  const thisWeek = weekStart(today);
   if (weeks.includes(thisWeek)) return thisWeek;
   const started = weeks.filter((week) => week < thisWeek);
   return started.at(-1) ?? weeks[0] ?? thisWeek;

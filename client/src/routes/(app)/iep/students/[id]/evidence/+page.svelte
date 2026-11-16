@@ -70,6 +70,9 @@
           {/if}
         </div>
       </div>
+      {#if state.notStarted}
+        <p class="note">{IepEvidenceText.NOT_STARTED}</p>
+      {/if}
       {#if locked}
         <p class="note">{evidence.can_manage ? IepEvidenceText.LOCKED_MANAGER_NOTE : IepEvidenceText.LOCKED_NOTE}</p>
       {/if}

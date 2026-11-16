@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath } from "#lib/constants/api.ts";
+import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepWeeksPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -168,7 +168,9 @@ describe("the layout of a student", () => {
 
   it("names the week in the header and moves between the weeks by month and the short weeks of the month", async () => {
     const OLDER = "4e7a0000-0000-4000-8000-000000000002";
-    const plan = (id: string, period_start: string, plan_status: IepPlanStatus) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month: period_start.slice(0, 7), week_number: 1, days: 7, closing: [], plan_status, goal_count: 1, report: null });
+    // The server says the month and the number of each week.
+    const NUMBER: Record<string, number> = { "2026-11-02": 1, "2026-11-09": 2, "2026-10-26": 4, "2026-10-19": 3, "2026-10-12": 2, "2026-10-05": 1 };
+    const plan = (id: string, period_start: string, plan_status: IepPlanStatus) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month: period_start === "2026-10-26" ? "2026-10" : period_start.slice(0, 7), week_number: NUMBER[period_start]!, days: 7, closing: [], plan_status, goal_count: 1, report: null });
     // Newest first, as the server lists them: November has two weeks and October four.
     const items = [
       plan("4e7a0000-0000-4000-8000-000000000009", "2026-11-09", IepPlanStatus.DRAFT),
@@ -178,7 +180,7 @@ describe("the layout of a student", () => {
       plan("4e7a0000-0000-4000-8000-000000000120", "2026-10-12", IepPlanStatus.CLOSED),
       plan("4e7a0000-0000-4000-8000-000000000130", "2026-10-05", IepPlanStatus.CLOSED),
     ];
-    const older = iepDesign({ plan: iepPlanInfo({ id: OLDER, period_start: "2026-10-26", period_end: "2026-11-01" }), plan_status: IepPlanStatus.CLOSED });
+    const older = iepDesign({ plan: iepPlanInfo({ id: OLDER, period_start: "2026-10-26", period_end: "2026-11-01", month: "2026-10", week_number: 4 }), plan_status: IepPlanStatus.CLOSED });
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
     mockApi({ [DESIGN]: [ok(iepDesign()), ok(iepDesign())], [iepPlanReadPath(OLDER)]: [ok(older)], [PLANS]: Array(4).fill(ok({ items })) });
@@ -204,6 +206,67 @@ describe("the layout of a student", () => {
     expect(await screen.findByTitle("Week 4, October 2026 (26 Oct to 1 Nov)")).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: IepPlanText.THIS_WEEK }));
     expect(await screen.findByTitle("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
+  });
+});
+
+describe("the week in the address of a student", () => {
+  const OLDER = "4e7a0000-0000-4000-8000-000000000002";
+  const plan = (id: string, period_start: string, week_number: number, month: string) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month, week_number, days: 7, closing: [], plan_status: IepPlanStatus.DRAFT, goal_count: 1, report: null });
+  const items = [plan(PLAN_ID, "2026-11-02", 1, "2026-11"), plan(OLDER, "2026-10-26", 4, "2026-10")];
+  const older = () => iepDesign({ plan: iepPlanInfo({ id: OLDER, period_start: "2026-10-26", period_end: "2026-11-01", month: "2026-10", week_number: 4 }) });
+
+  it("opens the week the address names, and keeps it in the links of the tabs", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}?week=2026-10-26`);
+    const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepPlanReadPath(OLDER)]: [ok(older())], [PLANS]: Array(3).fill(ok({ items })) });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    render(Layout, { children });
+    await screen.findByRole("heading", { name: "Alya Putri" });
+
+    expect(await screen.findByTitle("Week 4, October 2026 (26 Oct to 1 Nov)")).toHaveTextContent("Week 4, Oct");
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith(DESIGN))).toBe(false);
+    expect(screen.getByRole("link", { name: IepTabLabel.PLAN })).toHaveAttribute("href", `${iepPlanRoute(IEP_STUDENT_ID)}?week=2026-10-26`);
+  });
+
+  it("puts the week picked in the address, and takes it out again for this week", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
+    goto.mockClear();
+    mockApi({ [DESIGN]: [ok(iepDesign()), ok(iepDesign())], [iepPlanReadPath(OLDER)]: [ok(older())], [PLANS]: Array(4).fill(ok({ items })) });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    render(Layout, { children });
+    await screen.findByRole("heading", { name: "Alya Putri" });
+    const picker = within(screen.getByRole("group", { name: IepPlanText.SWITCH }));
+
+    await userEvent.click(picker.getByRole("button", { name: IepPlanText.PREVIOUS_MONTH }));
+    await userEvent.click(picker.getByRole("button", { name: /^Week 4, October 2026/ }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`${pageState.url.pathname}?week=2026-10-26`, { replaceState: true }));
+    await userEvent.click(await screen.findByRole("button", { name: IepPlanText.THIS_WEEK }));
+    await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith(pageState.url.pathname, { replaceState: true }));
+  });
+
+  it("lists the months of the school year and leaves a week the student has no plan in out of reach", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
+    const calendar = [
+      { id: "6a000000-0000-4000-8000-000000000001", month: "2026-09", week_number: 4, start_date: "2026-09-28", end_date: "2026-09-30", days: 3, closing: ["MONTH", "MID_SEMESTER"] },
+      { id: "6a000000-0000-4000-8000-000000000002", month: "2026-11", week_number: 1, start_date: "2026-11-02", end_date: "2026-11-08", days: 7, closing: [] },
+      { id: "6a000000-0000-4000-8000-000000000003", month: "2026-11", week_number: 2, start_date: "2026-11-09", end_date: "2026-11-15", days: 7, closing: [] },
+    ];
+    mockApi({ [DESIGN]: [ok(iepDesign())], [PLANS]: Array(3).fill(ok({ items })), [iepWeeksPath()]: [ok({ items: calendar })] });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    render(Layout, { children });
+    await screen.findByRole("heading", { name: "Alya Putri" });
+    const picker = within(screen.getByRole("group", { name: IepPlanText.SWITCH }));
+
+    // The calendar comes after the page; until then the picker holds the weeks of the plans.
+    const second = await picker.findByRole("button", { name: /^Week 2, November 2026/ });
+    expect(second).toBeDisabled();
+    expect(second).toHaveAccessibleName(/No plan$/);
+    await userEvent.click(picker.getByRole("button", { name: IepPlanText.PREVIOUS_MONTH }));
+    expect(await picker.findByRole("button", { name: /^Week 4, September 2026 \(28 Sept to 30 Sept\), No plan$/ })).toBeDisabled();
+    await userEvent.click(picker.getByRole("button", { name: IepPlanText.NEXT_MONTH }));
+    expect(picker.getByRole("button", { name: /^Week 1, November 2026 \(2 Nov to 8 Nov\)/ })).toBeEnabled();
   });
 });
 

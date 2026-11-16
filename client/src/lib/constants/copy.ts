@@ -967,6 +967,7 @@ export enum IepPlanText {
   PREVIOUS_MONTH = "Previous Month",
   NEXT_MONTH = "Next Month",
   THIS_WEEK = "This Week",
+  NO_PLAN = "No plan",
   EMPTY_TITLE = "The plan for this week is being prepared",
   EMPTY_MESSAGE = "Plans are prepared for every school week of the semester. It appears within the hour.",
 }
@@ -1147,6 +1148,7 @@ export enum IepEvidenceText {
   SHOW_DETAILS = "Show Details",
   HIDE_DETAILS = "Hide Details",
   NO_SCHOOL_OPTION = "No school",
+  NOT_STARTED = "This week has not started yet",
   TITLE = "Weekly Evidence",
   OPEN = "Weekly Evidence",
   LOADING = "Loading weekly evidence...",

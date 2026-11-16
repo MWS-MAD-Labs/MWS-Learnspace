@@ -166,6 +166,8 @@ export enum IepQuery {
   SIZE = "size",
 }
 
+export type IepWeeksPath = "/api/iep/weeks";
+export const iepWeeksPath = (): IepWeeksPath => "/api/iep/weeks";
 export type IepCountsPath = "/api/iep/queue-counts";
 export const iepQueueCountsPath = (): IepCountsPath => "/api/iep/queue-counts";
 export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepPath =>
@@ -216,6 +218,7 @@ export type ApiUrl =
   | ApiPath
   | IepPath
   | IepCountsPath
+  | IepWeeksPath
   | ClassesPath
   | ClassStudentsPath
   | ClassAttendancePath

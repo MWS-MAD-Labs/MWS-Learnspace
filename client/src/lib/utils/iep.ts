@@ -7,6 +7,7 @@ import {
   IepOutstandingHint,
   IepOutstandingLabel,
   IepPlanStatusLabel,
+  IepPlanText,
   IepStepText,
   IepTabLabel,
   ClassText,
@@ -19,7 +20,7 @@ import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
-import { weekLabel, weekOfMonth } from "./iep-evidence.ts";
+import { weekLabel } from "./iep-evidence.ts";
 import { formatSchoolDateTime, monthYearLabel, shortDateLabel, shortMonthLabel } from "./school-date.ts";
 
 export enum IepColumn {
@@ -283,16 +284,44 @@ const planRange = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) =>
     : `${shortDateLabel(plan.period_start)}-${shortDateLabel(plan.period_end)}`;
 
 // What a week of the strip says: "W2, 9-15 Nov". The whole name and the status are in its tooltip.
-export const planChipLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) => `W${weekOfMonth(plan.period_start)}, ${planRange(plan)}`;
+export const planChipLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end" | "week_number">) => `W${plan.week_number}, ${planRange(plan)}`;
 export const planChipTitle = (plan: Pick<IepPlanItem, "period_start" | "plan_status">) => `${weekLabel(plan.period_start)}, ${PLAN_STATUS_LABEL[plan.plan_status]}`;
 
 export type PlanMonth = { value: string; label: string };
 
-// The months the plans are in, oldest first. A week belongs to the month of its Monday.
-export function planMonths(plans: readonly Pick<IepPlanInfo, "period_start">[]): PlanMonth[] {
-  return [...new Set(plans.map((plan) => plan.period_start.slice(0, 7)))].sort().map((value) => ({ value, label: monthYearLabel(`${value}-01`) }));
+// A week of the picker: a week of the school year, with the plan of the student for it when there is one.
+export type PickerWeek = { start: string; end: string; weekNumber: number; plan: IepPlanItem | null };
+
+type PickerCalendarWeek = { month: string; week_number: number; start_date: string; end_date: string };
+
+// The months of the school year, oldest first. Before the calendar is known, the months the plans are in.
+export function planMonths(calendar: readonly Pick<PickerCalendarWeek, "month">[], plans: readonly Pick<IepPlanInfo, "month">[]): PlanMonth[] {
+  const months = calendar.length > 0 ? calendar.map((week) => week.month) : plans.map((plan) => plan.month);
+  return [...new Set(months)].sort().map((value) => ({ value, label: monthYearLabel(`${value}-01`) }));
 }
 
-// The weeks of one month, oldest first.
-export const weeksOfMonth = <T extends { period_start: string }>(plans: readonly T[], month: string): T[] =>
-  plans.filter((plan) => plan.period_start.startsWith(month)).sort((a, b) => a.period_start.localeCompare(b.period_start));
+// The weeks of one month, oldest first, each with the plan that starts on its first day.
+export function weeksOfMonth(calendar: readonly PickerCalendarWeek[], plans: readonly IepPlanItem[], month: string): PickerWeek[] {
+  const byStart = new Map(plans.map((plan) => [plan.period_start, plan]));
+  const weeks: PickerWeek[] =
+    calendar.length > 0
+      ? calendar.filter((week) => week.month === month).map((week) => ({ start: week.start_date, end: week.end_date, weekNumber: week.week_number, plan: byStart.get(week.start_date) ?? null }))
+      : plans.filter((plan) => plan.month === month).map((plan) => ({ start: plan.period_start, end: plan.period_end, weekNumber: plan.week_number, plan }));
+  return weeks.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+// "W2, 9-15 Nov" for a week of the picker.
+export const pickerChipLabel = (week: PickerWeek) => planChipLabel({ period_start: week.start, period_end: week.end, week_number: week.weekNumber });
+
+// The whole name of a week and where its plan stands, or that it has no plan.
+export const pickerChipTitle = (week: PickerWeek) => `${weekLabel(week.start)}, ${week.plan ? PLAN_STATUS_LABEL[week.plan.plan_status] : IepPlanText.NO_PLAN}`;
+
+// The address of a page of the student, kept on the week that is looked at: the first day of its plan, none for this week.
+export const withWeek = (href: string, week: string | null): string => (week ? `${href}?${IEP_WEEK_PARAM}=${week}` : href);
+export const IEP_WEEK_PARAM = "week";
+
+// The week an address names, when it is a date.
+export const weekOfSearch = (search: Pick<URLSearchParams, "get">): string | null => {
+  const week = search.get(IEP_WEEK_PARAM);
+  return week !== null && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : null;
+};

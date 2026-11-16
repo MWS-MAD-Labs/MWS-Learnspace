@@ -2,24 +2,24 @@
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Badge, Button, IconButton, Select } from "#lib/components/ui/index.ts";
   import { IepPlanText } from "#lib/constants/copy.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { PLAN_STATUS_TONE, planChipLabel, planChipTitle, type PlanMonth } from "#lib/utils/iep.ts";
-  import type { IepPlanItem } from "#lib/validation/iep.ts";
+  import { BadgeTone, ButtonVariant } from "#lib/constants/ui.ts";
+  import { PLAN_STATUS_TONE, pickerChipLabel, pickerChipTitle, type PickerWeek, type PlanMonth } from "#lib/utils/iep.ts";
 
   type Props = {
     months: PlanMonth[];
     // The month shown, and the weeks of it, oldest first.
     month: string;
-    weeks: IepPlanItem[];
-    selectedId: string | null;
+    weeks: PickerWeek[];
+    // The first day of the week looked at.
+    selected: string | null;
     // True while another week than this one is looked at.
     away: boolean;
-    onselect: (id: string) => void;
+    onselect: (plan: string) => void;
     onmonth: (month: string) => void;
     onthisweek: () => void;
   };
 
-  let { months, month, weeks, selectedId, away, onselect, onmonth, onthisweek }: Props = $props();
+  let { months, month, weeks, selected, away, onselect, onmonth, onthisweek }: Props = $props();
   const index = $derived(months.findIndex((item) => item.value === month));
 </script>
 
@@ -33,10 +33,19 @@
     {/if}
   </div>
   <ul class="weeks">
-    {#each weeks as plan (plan.id)}
+    {#each weeks as week (week.start)}
       <li>
-        <button type="button" class="week" class:selected={plan.id === selectedId} aria-current={plan.id === selectedId ? "true" : undefined} title={planChipTitle(plan)} aria-label={planChipTitle(plan)} onclick={() => onselect(plan.id)}>
-          <Badge label={planChipLabel(plan)} tone={PLAN_STATUS_TONE[plan.plan_status]} />
+        <button
+          type="button"
+          class="week"
+          class:selected={week.start === selected}
+          aria-current={week.start === selected ? "true" : undefined}
+          title={pickerChipTitle(week)}
+          aria-label={pickerChipTitle(week)}
+          disabled={week.plan === null}
+          onclick={() => week.plan && onselect(week.plan.id)}
+        >
+          <Badge label={pickerChipLabel(week)} tone={week.plan ? PLAN_STATUS_TONE[week.plan.plan_status] : BadgeTone.NEUTRAL} />
         </button>
       </li>
     {/each}
@@ -75,8 +84,13 @@
     color: var(--color-text);
     cursor: pointer;
 
-    &:hover {
+    &:hover:not(:disabled) {
       border-color: var(--color-border-strong);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
 
     &.selected {

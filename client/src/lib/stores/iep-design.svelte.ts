@@ -1,18 +1,19 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepGoal, addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepGoal, addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepFormText, IepGoalListText, IepNoteText, IepText, ToastMessage } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
+import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
 import { emptyGoalForm,  goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
-import type { IepDesign, IepGoal, IepNote, IepPlanItem, IepProgress } from "#lib/validation/iep.ts";
+import type { IepCalendarWeek, IepDesign, IepGoal, IepNote, IepPlanItem, IepProgress } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
@@ -28,6 +29,8 @@ export class IepDesignState {
   // The plan being looked at; null until the plan of today is read. The plans of the student, newest period first.
   planId = $state<string | null>(null);
   plans = $state<IepPlanItem[]>([]);
+  // The weeks of the school year the plans follow, to name them and to pick one; empty until read.
+  calendar = $state<IepCalendarWeek[]>([]);
   // Weeks of evidence that were submitted; null while unknown, which locks and hints nothing.
   submittedWeeks = $state<number | null>(null);
   readonly noEvidenceYet = $derived(this.submittedWeeks === 0);
@@ -80,11 +83,14 @@ export class IepDesignState {
   constructor(
     readonly studentId: string,
     readonly today: () => string,
+    // The week asked for in the address (the first day of its plan); null looks at the week of today.
+    private initialWeek: string | null = null,
   ) {}
 
   // `quiet` keeps what is on the page while another week is read, so the strip of weeks does not blink away.
   async load(quiet = false) {
     if (!quiet || this.status !== LoadStatus.OK) this.status = LoadStatus.LOADING;
+    if (this.initialWeek !== null) await this.#pickInitialWeek();
     const result = await this.#fetchDesign();
     if (result.status !== LoadStatus.OK) {
       this.status = result.status;
@@ -94,8 +100,26 @@ export class IepDesignState {
     this.planId = result.data.plan?.id ?? null;
     await this.#loadPlans();
     this.status = LoadStatus.OK;
+    // Not waited for: the names of the weeks come when they come, and the page is usable without them.
+    if (this.calendar.length === 0) void this.#loadCalendar();
     this.#stale = false;
     await this.#loadWeeks();
+  }
+
+  // The plan whose week the address names; an address that names no week of the student looks at today.
+  async #pickInitialWeek() {
+    const week = this.initialWeek;
+    this.initialWeek = null;
+    const plans = await fetchIepPlans(this.studentId);
+    if (plans.status !== LoadStatus.OK) return;
+    this.planId = plans.data.find((plan) => plan.period_start === week)?.id ?? null;
+  }
+
+  async #loadCalendar() {
+    const weeks = await fetchIepWeeks();
+    if (weeks.status !== LoadStatus.OK) return;
+    this.calendar = weeks.data;
+    setWeekCalendar(weeks.data);
   }
 
   #fetchDesign() {

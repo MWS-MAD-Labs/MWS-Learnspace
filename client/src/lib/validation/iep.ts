@@ -107,6 +107,18 @@ export const iepListSchema = z.object({
 export const iepDesignResponseSchema = z.object({ data: iepDesignSchema });
 export const iepListResponseSchema = z.object({ data: iepListSchema });
 
+// A week of the master data the plans follow: four a month, the last one to the end of the month.
+export const iepCalendarWeekSchema = z.object({
+  id: z.uuid(),
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  week_number: z.number().int().min(1).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
+  start_date: date,
+  end_date: date,
+  days: z.number().int().min(1).max(LIMITS.IEP_WEEK_DAYS_MAX),
+  closing: z.array(z.enum(["MONTH", "MID_SEMESTER", "SEMESTER"])).max(3),
+});
+export const iepWeeksResponseSchema = z.object({ data: z.object({ items: z.array(iepCalendarWeekSchema).max(LIMITS.IEP_CALENDAR_WEEKS_MAX) }) });
+
 export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), ready_to_mark: z.number().int().min(0), reports_to_review: z.number().int().min(0), attention: z.boolean() });
 export const iepQueueCountsResponseSchema = z.object({ data: iepQueueCountsSchema });
 
@@ -118,6 +130,7 @@ export type IepList = z.infer<typeof iepListSchema>;
 export type IepQueueCounts = z.infer<typeof iepQueueCountsSchema>;
 export type IepPlanInfo = z.infer<typeof iepPlanInfoSchema>;
 export type IepPlanItem = z.infer<typeof iepPlanItemSchema>;
+export type IepCalendarWeek = z.infer<typeof iepCalendarWeekSchema>;
 export type IepNote = z.infer<typeof iepNoteSchema>;
 
 export type IepGoalBody = {

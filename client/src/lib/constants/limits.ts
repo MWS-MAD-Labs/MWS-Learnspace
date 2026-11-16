@@ -56,6 +56,8 @@ export const LIMITS = {
   // The weeks of a month are four, a manager may add more; the last one runs to the end of the month.
   IEP_WEEKS_PER_MONTH_MAX: 6,
   IEP_WEEK_DAYS_MAX: 62,
+  // Four weeks a month for the semesters of a school year, with room for the ones a manager adds.
+  IEP_CALENDAR_WEEKS_MAX: 120,
   IEP_STATUS_MAX: 40,
   // A note of the coordinator on a plan or one of its goals, and the most a plan is read with.
   IEP_NOTE_MAX: 500,
