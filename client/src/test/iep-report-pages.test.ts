@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepPlanReportPath } from "#lib/constants/api.ts";
+import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepPublishText, IepReportFormText, IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -10,7 +10,7 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { IEP_STUDENT_ID, PLAN_ID } from "./iep-fixtures.ts";
+import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { REPORT_ID, REPORT_VERSION_ID, SECOND_REPORT_ID, report, reportItem, reportList, reportSnapshot, reviewed } from "./iep-report-fixtures.ts";
 
 const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep/reports") } }));
@@ -218,12 +218,12 @@ describe("/iep/reports/[id]", () => {
   });
 
   it("shows a reader the report without any button", async () => {
-    await open(report({ can_generate: false, can_submit: false, can_review: false }), READER);
-    for (const name of [IepReportText.SUBMIT, IepReportText.GENERATE_AGAIN, IepReportText.APPROVE, IepReportText.REQUEST_REVISION]) expect(screen.queryByRole("button", { name })).toBeNull();
+    await open(report({ can_submit: false, can_review: false }), READER);
+    for (const name of [IepReportText.SUBMIT, IepReportText.APPROVE, IepReportText.REQUEST_REVISION]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("sends the report for review with the versions it was read at, and shows the new state", async () => {
-    const inReview = report({ status: IepReportStatus.COORDINATOR_REVIEW, version: 2, can_submit: false, can_generate: false, reviews: [reviewed(IepReviewDecision.SUBMITTED)] });
+    const inReview = report({ status: IepReportStatus.COORDINATOR_REVIEW, version: 2, can_submit: false, reviews: [reviewed(IepReviewDecision.SUBMITTED)] });
     const fetch = await open(report({ version: 1 }), WRITER, { [SUBMIT]: [ok(inReview)] });
 
     await userEvent.click(screen.getByRole("button", { name: IepReportText.SUBMIT }));
@@ -244,25 +244,14 @@ describe("/iep/reports/[id]", () => {
     expect(screen.getByText("Sent for review, ratih, 22 Sept, update 2")).toBeInTheDocument();
   });
 
-  it("builds the report again from its period", async () => {
-    const again = report({ version: 2, current: { ...report().current, version_number: 2 } });
-    const fetch = await open(report({ is_stale: true }), WRITER, { [iepPlanReportPath(PLAN_ID)]: [ok(again)] });
+  it("has no button to build the report: the system keeps it up", async () => {
+    await open(report({ is_stale: true }), WRITER);
 
-    await userEvent.click(screen.getByRole("button", { name: IepReportText.GENERATE_AGAIN }));
-
-    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(sent(fetch, "POST")).toEqual({ expected_version: 1 });
-    expect(toast.items.map((item) => item.message)).toContain(IepReportText.GENERATED_AGAIN);
-  });
-
-  it("offers to build the report again only when the server says it can, whatever the staleness", async () => {
-    await open(report({ is_stale: true, can_generate: false }), WRITER);
-
-    expect(screen.queryByRole("button", { name: IepReportText.GENERATE_AGAIN })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Generate/ })).toBeNull();
   });
 
   describe("reviewing", () => {
-    const waiting = (status = IepReportStatus.COORDINATOR_REVIEW) => report({ status, version: 2, can_submit: false, can_generate: false, can_review: true });
+    const waiting = (status = IepReportStatus.COORDINATOR_REVIEW) => report({ status, version: 2, can_submit: false, can_review: true });
 
     it("approves as the coordinator after asking, at the coordinator endpoint", async () => {
       vi.spyOn(confirm, "ask").mockResolvedValue(true);
@@ -364,7 +353,7 @@ describe("/iep/reports/[id]", () => {
 describe("/iep/reports/[id] (sharing with guardians)", () => {
   const PUBLISH = iepReportPublishPath(REPORT_ID);
   const PUBLICATIONS = iepReportPublicationsPath(REPORT_ID);
-  const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_generate: false, can_submit: false, can_review: false, ...over });
+  const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_submit: false, can_review: false, ...over });
   const shared = (over: Record<string, unknown> = {}) => ({ number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: "coord@millennia21.id", guardian_count: 2, acknowledged_count: 1, ...over });
   const publications = (guardians = [
     { id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: "2026-09-23T03:00:00.000Z" },

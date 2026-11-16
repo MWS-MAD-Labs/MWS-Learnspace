@@ -1,0 +1,68 @@
+import { IepClosingText, IepRunningText } from "#lib/constants/copy.ts";
+import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
+import type { IepReport, IepReportItem } from "#lib/validation/iep-report.ts";
+import { firstPoint } from "./points.ts";
+import { monthYearLabel } from "./school-date.ts";
+
+// One of the reports kept up for the week looked at: the week, its month, and its semester (the first half too, once it exists).
+export type RunningSlot = { type: IepReportType; title: string; item: IepReportItem | null };
+
+const within = (item: IepReportItem, day: string) => item.period_start <= day && day <= item.period_end;
+
+// The report of each period the week belongs to. The titles say "This" while the week looked at is the one of today.
+export function runningSlots(reports: readonly IepReportItem[], plan: { id: string; period_start: string }, isThisWeek: boolean): RunningSlot[] {
+  const pick = (type: IepReportType) => reports.find((item) => item.report_type === type && within(item, plan.period_start)) ?? null;
+  const mid = pick(IepReportType.MID_SEMESTER);
+  return [
+    { type: IepReportType.WEEKLY, title: isThisWeek ? IepRunningText.THIS_WEEK : IepRunningText.WEEK, item: reports.find((item) => item.plan_id === plan.id) ?? null },
+    { type: IepReportType.MONTHLY, title: isThisWeek ? IepRunningText.THIS_MONTH : IepRunningText.MONTH, item: pick(IepReportType.MONTHLY) },
+    ...(mid ? [{ type: IepReportType.MID_SEMESTER, title: IepRunningText.MID_SEMESTER, item: mid }] : []),
+    { type: IepReportType.SEMESTER, title: isThisWeek ? IepRunningText.THIS_SEMESTER : IepRunningText.SEMESTER, item: pick(IepReportType.SEMESTER) },
+  ];
+}
+
+// What a goal of a report says, in plain words: its name, how it is going now, and how many weeks that rests on.
+export type RunningGoal = { id: string; title: string; achieved: boolean; progress: string; weeks: number };
+
+export function runningGoals(report: IepReport): RunningGoal[] {
+  const latest = new Map<string, { week: string; outcome: string }>();
+  for (const entry of report.current.snapshot.entries) {
+    const seen = latest.get(entry.goal_id);
+    if (!seen || entry.week_starting >= seen.week) latest.set(entry.goal_id, { week: entry.week_starting, outcome: entry.response_outcome });
+  }
+  return report.current.snapshot.goals.map((goal) => ({
+    id: goal.goal_id,
+    title: firstPoint(goal.goal_text),
+    achieved: goal.status === "ACHIEVED",
+    progress: latest.get(goal.goal_id)?.outcome ?? "",
+    weeks: goal.evidence_count,
+  }));
+}
+
+// A report that nobody sent yet and whose days are over can be sent; one still running says when.
+export const canSendRunning = (report: IepReport | null) => report !== null && report.can_submit;
+export const sendsAfterEnd = (report: IepReport | null) => report !== null && !report.period_ended && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED);
+
+// The title of the summary the closing week shows.
+export const CLOSING_TITLE: Record<"MONTH" | "MID_SEMESTER" | "SEMESTER", IepClosingText> = {
+  MONTH: IepClosingText.MONTH,
+  MID_SEMESTER: IepClosingText.MID_SEMESTER,
+  SEMESTER: IepClosingText.SEMESTER,
+};
+
+export const CLOSING_TYPE: Record<"MONTH" | "MID_SEMESTER" | "SEMESTER", IepReportType> = {
+  MONTH: IepReportType.MONTHLY,
+  MID_SEMESTER: IepReportType.MID_SEMESTER,
+  SEMESTER: IepReportType.SEMESTER,
+};
+
+// The month of a monthly report, for the table of the school year.
+export type MonthRow = { month: string; label: string; item: IepReportItem | null };
+
+export function monthRows(calendar: readonly { month: string }[], reports: readonly IepReportItem[]): MonthRow[] {
+  return [...new Set(calendar.map((week) => week.month))].sort().map((month) => ({
+    month,
+    label: monthYearLabel(`${month}-01`),
+    item: reports.find((item) => item.report_type === IepReportType.MONTHLY && item.period_start.startsWith(month)) ?? null,
+  }));
+}

@@ -14,9 +14,8 @@ import { iepStudentReportsRoute } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
-import { addDays, formatSchoolDateTime, monthYearLabel, shortDateLabel, todayIn } from "./school-date.ts";
+import { formatSchoolDateTime, shortDateLabel, todayIn } from "./school-date.ts";
 
 export const REPORT_TYPE_LABEL: Record<IepReportType, IepReportTypeLabel> = {
   [IepReportType.WEEKLY]: IepReportTypeLabel.WEEKLY,
@@ -154,11 +153,6 @@ export function reportCell(item: IepReportItem, key: string): string {
   }
 }
 
-// A report that stands in the way of building the period again: one in review, or approved with its evidence unchanged.
-// The others (just generated, sent back, or out of date) can be built again.
-export const reportBlocksGenerate = (item: Pick<IepReportItem, "status" | "is_stale">) =>
-  item.status === IepReportStatus.COORDINATOR_REVIEW || item.status === IepReportStatus.DIRECTOR_REVIEW || (item.status === IepReportStatus.APPROVED && !item.is_stale);
-
 // The review queues are for the coordinator and the director; others have only the students.
 export const reviewStages = (permissions: readonly string[]): IepReviewStage[] => [
   ...(permissions.includes(Permission.IEP_MANAGE) ? [IepReviewStage.COORDINATOR] : []),
@@ -181,40 +175,4 @@ export function latestByColumn(reports: readonly IepReportItem[]): OverviewColum
     { type: IepReportType.MONTHLY, title: REPORT_TYPE_LABEL[IepReportType.MONTHLY], report: newest([IepReportType.MONTHLY]) },
     { type: IepReportType.SEMESTER, title: REPORT_TYPE_LABEL[IepReportType.SEMESTER], report: newest([IepReportType.MID_SEMESTER, IepReportType.SEMESTER]) },
   ];
-}
-
-// ---- Semester summaries
-
-export type SummaryOption = { value: string; type: IepReportType; start: string; label: string; report: IepReportItem | null };
-
-// The first days of the months of the school year, newest first, that are over and begin inside the year.
-function monthStarts(year: AcademicYear, today: string): string[] {
-  const starts: string[] = [];
-  for (let month = `${year.start_date.slice(0, 7)}-01`; month <= today; month = `${addDays(`${month.slice(0, 7)}-28`, 4).slice(0, 7)}-01`) starts.push(month);
-  return starts.filter((start) => start >= year.start_date && lastDayOf(start) < today).reverse();
-}
-
-const lastDayOf = (monthStart: string) => addDays(`${addDays(`${monthStart.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
-
-// The monthly, mid semester and semester reports that can be made: the days of each are over. The report made already is kept, to build it again.
-export function summaryOptions(year: AcademicYear | null, today: string, reports: readonly IepReportItem[]): SummaryOption[] {
-  if (!year) return [];
-  const made = (type: IepReportType, start: string) => reports.find((item) => item.report_type === type && item.period_start === start) ?? null;
-  const months = monthStarts(year, today).map((start) => ({ value: `${IepReportType.MONTHLY}:${start}`, type: IepReportType.MONTHLY, start, label: `${REPORT_TYPE_LABEL[IepReportType.MONTHLY]}: ${monthYearLabel(start)}`, report: made(IepReportType.MONTHLY, start) }));
-  const semesters = year.semesters.flatMap((semester) => {
-    const parts: { type: IepReportType; end: string | null }[] = [
-      { type: IepReportType.MID_SEMESTER, end: semester.half_end_date },
-      { type: IepReportType.SEMESTER, end: semester.end_date },
-    ];
-    return parts
-      .filter((part): part is { type: IepReportType; end: string } => part.end !== null && part.end < today)
-      .map((part) => ({
-        value: `${part.type}:${semester.start_date}`,
-        type: part.type,
-        start: semester.start_date,
-        label: `${REPORT_TYPE_LABEL[part.type]} ${semester.position}: ${shortDateLabel(semester.start_date)} to ${shortDateLabel(part.end)}`,
-        report: made(part.type, semester.start_date),
-      }));
-  });
-  return [...months, ...semesters];
 }

@@ -12,10 +12,8 @@ import {
   STUDENT_TYPE_REPORT_COLUMNS,
   parseReportType,
   reportsListHref,
-  reportBlocksGenerate,
   periodLabel,
   reportCell,
-  summaryOptions,
   reviewStages,
   stageOfStatus,
   goalCount,
@@ -28,20 +26,9 @@ import {
   trailLine,
   weekNotes,
 } from "#lib/utils/iep-report.ts";
-import { validAcademicYear } from "./academic-fixtures.ts";
 import { reportItem, reportSnapshot } from "./iep-report-fixtures.ts";
 
 
-describe("reports that stand in the way", () => {
-  it("blocks building again only while in review, or approved with unchanged evidence", () => {
-    expect(reportBlocksGenerate({ status: IepReportStatus.COORDINATOR_REVIEW, is_stale: false })).toBe(true);
-    expect(reportBlocksGenerate({ status: IepReportStatus.DIRECTOR_REVIEW, is_stale: true })).toBe(true);
-    expect(reportBlocksGenerate({ status: IepReportStatus.APPROVED, is_stale: false })).toBe(true);
-    expect(reportBlocksGenerate({ status: IepReportStatus.APPROVED, is_stale: true })).toBe(false);
-    expect(reportBlocksGenerate({ status: IepReportStatus.GENERATED, is_stale: false })).toBe(false);
-    expect(reportBlocksGenerate({ status: IepReportStatus.REVISION_REQUESTED, is_stale: false })).toBe(false);
-  });
-});
 
 describe("the list of one type", () => {
   it("has the four types in order, and an empty text for each", () => {
@@ -151,25 +138,5 @@ describe("who does what", () => {
     expect(canWriteReports([Permission.IEP_READ])).toBe(false);
     expect(canWriteReports([Permission.IEP_WRITE])).toBe(true);
     expect(canWriteReports([Permission.IEP_MANAGE])).toBe(false);
-  });
-});
-
-describe("semester summaries", () => {
-  it("offers the months and the mid semester and semester whose days are over", () => {
-    const year = validAcademicYear();
-    expect(summaryOptions(year, "2026-07-20", [])).toEqual([]);
-    expect(summaryOptions(year, "2026-11-05", []).map((option) => [option.type, option.start])).toEqual([
-      [IepReportType.MONTHLY, "2026-10-01"],
-      [IepReportType.MONTHLY, "2026-09-01"],
-      [IepReportType.MONTHLY, "2026-08-01"],
-      [IepReportType.MONTHLY, "2026-07-01"],
-      [IepReportType.MID_SEMESTER, "2026-07-01"],
-    ]);
-    expect(summaryOptions(null, "2026-11-05", [])).toEqual([]);
-  });
-
-  it("keeps the report already made, to build it again", () => {
-    const made = reportItem({ report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", plan_id: null });
-    expect(summaryOptions(validAcademicYear(), "2026-11-05", [made]).find((option) => option.type === IepReportType.MID_SEMESTER)!.report).toEqual(made);
   });
 });

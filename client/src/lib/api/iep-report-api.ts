@@ -1,12 +1,12 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, iepSummaryReportsPath, iepPlanReportPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
-import { IepReviewStage, type IepReportType, type IepReviewCommand } from "#lib/constants/iep.ts";
+import { iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
+import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -21,16 +21,6 @@ export const fetchStudentReports = (studentId: string, params: Partial<Record<Ie
   read(iepStudentReportsPath(studentId, params), reportListResponseSchema);
 
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
-
-// The one report of a plan, made once its weeks are over.
-// A mid semester or semester summary of the approved plan reports of a semester.
-export async function generateSummary(studentId: string, body: { report_type: IepReportType; period_start: string; expected_version: number }): Promise<ChangeResult<IepReport>> {
-  return change(await postJsonWithRefresh(iepSummaryReportsPath(studentId), body), [HttpStatus.OK], parseReport);
-}
-
-export async function generateReport(planId: string, body: { expected_version: number }): Promise<ChangeResult<IepReport>> {
-  return change(await postJsonWithRefresh(iepPlanReportPath(planId), body), [HttpStatus.OK], parseReport);
-}
 
 type Reviewed = { expected_version: number; expected_report_version_id: string };
 
@@ -54,8 +44,4 @@ export async function publishReport(reportId: string, body: Reviewed): Promise<C
 export const fetchReportPublications = (reportId: string): Promise<ApiResult<IepPublicationList>> => read(iepReportPublicationsPath(reportId), publicationListResponseSchema);
 
 export const fetchReportCoverage = (planId: string): Promise<ApiResult<IepCoverage>> => read(iepReportCoveragePath(planId), coverageResponseSchema);
-
-export async function deleteReport(reportId: string): Promise<ChangeResult<true>> {
-  return change(await deleteJsonWithRefresh(iepReportPath(reportId)), [HttpStatus.OK], () => true as const);
-}
 

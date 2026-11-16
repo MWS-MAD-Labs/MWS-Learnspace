@@ -175,7 +175,6 @@ export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepP
 export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STUDENTS}/${encodeURIComponent(studentId)}`;
 // Everything that is written or read for one period goes through the plan of that period.
 export const iepStudentPlansPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/plans`;
-export const iepSummaryReportsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/summary-reports`;
 export const iepPlanReadPath = (planId: string): IepPath => `/api/iep/plans/${encodeURIComponent(planId)}`;
 export const iepGoalsPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/goals`;
 export const iepReadinessPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/readiness`;
@@ -196,7 +195,6 @@ export enum IepReportQuery {
 
 const reportQuery = (params: Partial<Record<IepReportQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 export const iepStudentReportsPath = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `${iepStudentPath(studentId)}/reports?${reportQuery(params)}`;
-export const iepPlanReportPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/report`;
 export const iepReportPath = (reportId: string): IepPath => `/api/iep/reports/${encodeURIComponent(reportId)}`;
 export const iepReportSubmitPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/submit`;
 export const iepReportDecisionPath = (reportId: string, stage: "coordinator" | "director"): IepPath => `${iepReportPath(reportId)}/${stage}-decision`;

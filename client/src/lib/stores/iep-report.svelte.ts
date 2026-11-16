@@ -1,8 +1,8 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { decideReport, deleteReport, fetchReport, fetchReportPublications, generateReport, publishReport, submitReport } from "#lib/api/iep-report-api.ts";
+import { decideReport, fetchReport, fetchReportPublications, publishReport, submitReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { IepGoalListText, IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepReportStatus, IepReviewCommand } from "#lib/constants/iep.ts";
+import { IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepReviewCommand } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { stageOfStatus } from "#lib/utils/iep-report.ts";
 import type { IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
@@ -89,15 +89,6 @@ export class IepReportState {
     await this.#settle(result, IepReportText.SUBMITTED_DONE);
   }
 
-  async generateAgain() {
-    const report = this.report;
-    if (!report?.can_generate || this.saving) return;
-    this.saving = true;
-    const result = await generateReport(report.plan_id ?? "", { expected_version: report.version });
-    this.saving = false;
-    await this.#settle(result, IepReportText.GENERATED_AGAIN);
-  }
-
   async publish() {
     if (!this.report?.can_publish || this.saving) return;
     const sure = await confirm.ask({ title: IepPublishText.CONFIRM_TITLE, message: IepPublishText.CONFIRM_MESSAGE, confirmLabel: IepPublishText.PUBLISH });
@@ -106,23 +97,6 @@ export class IepReportState {
     const result = await publishReport(this.reportId, this.#reviewed());
     this.saving = false;
     if (await this.#settle(result, IepPublishText.DONE)) await this.#loadPublications();
-  }
-
-  // Removes a report built by mistake, after asking. True when it is gone, so the page can leave it.
-  async remove(): Promise<boolean> {
-    if (!this.report || this.report.status !== IepReportStatus.GENERATED || this.saving) return false;
-    const sure = await confirm.ask({ title: IepGoalListText.DELETE_REPORT, message: IepGoalListText.DELETE_REPORT_MESSAGE, confirmLabel: IepGoalListText.DELETE_REPORT });
-    if (!sure) return false;
-    this.saving = true;
-    const result = await deleteReport(this.reportId);
-    this.saving = false;
-    if (result.status === LoadStatus.OK) {
-      toast.success(IepGoalListText.REPORT_DELETED);
-      return true;
-    }
-    if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
-    else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
-    return false;
   }
 
   async approve() {

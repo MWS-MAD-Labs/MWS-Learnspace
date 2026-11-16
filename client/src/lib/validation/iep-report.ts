@@ -69,7 +69,8 @@ export const reportSchema = z.object({
       created_at: z.string(),
     }),
   ),
-  can_generate: z.boolean(),
+  // The days of the report are over: only then it can be sent for review.
+  period_ended: z.boolean(),
   can_submit: z.boolean(),
   can_review: z.boolean(),
   can_publish: z.boolean(),
@@ -95,6 +96,8 @@ export const reportItemSchema = z.object({
   status: z.enum(IepReportStatus),
   version: z.number().int().positive(),
   is_stale: z.boolean(),
+  period_ended: z.boolean(),
+  in_progress: z.boolean(),
   version_number: z.number().int().positive(),
   generated_at: z.string(),
   updated_at: z.string(),

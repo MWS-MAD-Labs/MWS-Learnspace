@@ -8,16 +8,14 @@
   import IepReportTrail from "#lib/components/iep/IepReportTrail.svelte";
   import { Badge, Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepGoalListText, IepReportText } from "#lib/constants/copy.ts";
-  import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
+  import { IepReportText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, reportsListHref } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle } from "#lib/utils/iep-report.ts";
 
-  const studentId = page.params.id ?? "";
   const state = new IepReportState(page.params.reportId ?? "");
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const report = $derived(state.report);
@@ -25,11 +23,6 @@
   $effect(() => {
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
   });
-
-  // A report removed by mistake takes the person back to the list it was in.
-  async function leave() {
-    if (await state.remove()) void goto(reportsListHref(studentId, report?.report_type ?? IepReportType.WEEKLY));
-  }
 
   onMount(() => {
     if (allowed) state.load();
@@ -52,12 +45,6 @@
           {#if report.can_review}
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.openRevision()} />
             <Button label={IepReportText.APPROVE} loading={state.saving} onclick={() => state.approve()} />
-          {/if}
-          {#if report.can_generate}
-            <Button label={IepReportText.GENERATE_AGAIN} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.generateAgain()} />
-          {/if}
-          {#if report.can_generate && report.status === IepReportStatus.GENERATED}
-            <Button label={IepGoalListText.DELETE_REPORT} variant={ButtonVariant.GHOST} disabled={state.saving} onclick={() => leave()} />
           {/if}
           {#if report.can_submit}
             <Button label={IepReportText.SUBMIT} loading={state.saving} onclick={() => state.submit()} />

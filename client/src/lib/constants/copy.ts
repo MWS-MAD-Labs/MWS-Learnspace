@@ -1532,3 +1532,43 @@ export enum IepIncompleteText {
   OVERDUE_WEEKS = "weeks late",
   OVERDUE_ONE = "week late",
 }
+
+// The reports the system keeps up for a student: this week, this month, this semester, running until their days are over.
+export enum IepRunningText {
+  LABEL = "Running reports",
+  THIS_WEEK = "This Week",
+  THIS_MONTH = "This Month",
+  THIS_SEMESTER = "This Semester",
+  WEEK = "Week",
+  MONTH = "Month",
+  MID_SEMESTER = "Mid Semester",
+  SEMESTER = "Semester",
+  IN_PROGRESS = "In Progress",
+  NO_REPORT = "No report yet",
+  NO_REPORT_HINT = "It appears once a weekly report is approved.",
+  NO_WEEK_HINT = "It appears once the week is submitted.",
+  OPEN = "Open Report",
+  SEND = "Send for Review",
+  SEND_AFTER = "Send for review after",
+  SENT = "The report was sent for review.",
+  BASED_ON = "Based on",
+  WEEK_NOTES_ONE = "week of notes",
+  WEEK_NOTES_MANY = "weeks of notes",
+  PROGRESS = "Progress",
+  NO_GOALS = "No goal has evidence yet.",
+  SCHOOL_YEAR = "School Year",
+  SCHOOL_YEAR_CAPTION = "Monthly reports of the school year",
+  COLUMN_MONTH = "Month",
+  COLUMN_STATUS = "Status",
+  COLUMN_REPORT = "Report",
+  HISTORY = "All Reports",
+}
+
+// The week that closes a period shows what the period gathered, in place of the plan of the week alone.
+export enum IepClosingText {
+  MONTH = "Month Summary",
+  MID_SEMESTER = "Mid Semester Summary",
+  SEMESTER = "Semester Summary",
+  INTRO = "This week closes the period. The goals of every week of it are gathered here, the achieved ones too.",
+  NONE = "The summary appears once a weekly report of the period is approved.",
+}

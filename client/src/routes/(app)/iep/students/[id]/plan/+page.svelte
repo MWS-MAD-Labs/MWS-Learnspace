@@ -3,6 +3,7 @@
   import IepGoalCard from "#lib/components/iep/IepGoalCard.svelte";
   import IepGoalDialog from "#lib/components/iep/IepGoalDialog.svelte";
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
+  import IepClosingSummary from "#lib/components/iep/IepClosingSummary.svelte";
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
   import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
@@ -16,6 +17,8 @@
   import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
+  import { IepRunningReportsState } from "#lib/stores/iep-running-reports.svelte.ts";
+  import { CLOSING_TYPE } from "#lib/utils/iep-running.ts";
   import { iepNextStep, notesOf } from "#lib/utils/iep.ts";
 
   // The student comes from the layout; this tab is the plan, with its goals.
@@ -31,6 +34,15 @@
     { value: IepGoalStatus.ACHIEVED, label: IepGoalListText.ACHIEVED },
   ];
 
+  // The week that closes a month, a half of the semester or the semester shows what that period gathered: the goals of every week of it.
+  const running = new IepRunningReportsState(state.studentId);
+  const closing = $derived(design?.plan?.closing ?? []);
+  const loadClosing = () => (design?.plan ? running.load(design.plan, state.isThisWeek, closing.map((kind) => CLOSING_TYPE[kind])) : Promise.resolve());
+
+  $effect(() => {
+    if (design?.plan && closing.length > 0) void loadClosing();
+  });
+
   // Coming back from another tab, the plan is read again in case a goal was achieved there.
   onMount(() => {
     void state.refreshIfStale();
@@ -40,6 +52,9 @@
 {#if design}
   {#if next}
     <IepNextStep {next} />
+  {/if}
+  {#if design.plan && closing.length > 0}
+    <IepClosingSummary studentId={design.student.id} {closing} {running} onretry={() => loadClosing()} />
   {/if}
   {#if askForEvidence}
     <IepEvidenceHint studentId={design.student.id} />
