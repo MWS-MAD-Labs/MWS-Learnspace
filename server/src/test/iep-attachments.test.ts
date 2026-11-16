@@ -27,7 +27,7 @@ const WEBP = new Uint8Array([...new TextEncoder().encode("RIFF"), 0, 0, 0, 0, ..
 
 type Result<T> = { status: number; body: { data?: T; errors?: string } };
 
-async function upload(planId: string, cookie: string, file: { bytes: Uint8Array; name: string } | null, fields: Record<string, string> = { week_starting: THIS_MONDAY, consent: "true" }): Promise<Result<IepEvidenceResponse>> {
+async function upload(planId: string, cookie: string, file: { bytes: Uint8Array; name: string } | null, fields: Record<string, string> = { week_starting: THIS_MONDAY }): Promise<Result<IepEvidenceResponse>> {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
   if (file) form.set("file", new File([file.bytes as Uint8Array<ArrayBuffer>], file.name, { type: "application/octet-stream" }));
@@ -72,7 +72,7 @@ describe("adding a file to the evidence of a week", () => {
     expect(JSON.stringify(res.body)).not.toContain("storage_key");
     expect(res.body.data).toMatchObject({ state: "DRAFT", version: 1 });
     const stored = await prismaClient.iepAttachment.findUniqueOrThrow({ where: { id: file!.id } });
-    expect(stored).toMatchObject({ consent_confirmed: true, content_type: "PNG" });
+    expect(stored).toMatchObject({ content_type: "PNG" });
     expect(stored.checksum_sha256).toHaveLength(64);
     expect(stored.storage_key).not.toContain("work");
     expect(await prismaClient.iepChange.count({ where: { action: "ATTACHMENT_ADDED", reason: "work.png" } })).toBe(1);
@@ -102,7 +102,7 @@ describe("adding a file to the evidence of a week", () => {
     expect(await prismaClient.iepAttachment.count()).toBe(0);
   });
 
-  it("refuses a file that is too big, one that is empty, a missing file, and the consent left out", async () => {
+  it("refuses a file that is too big, one that is empty, and a missing file", async () => {
     const { planId } = await ready();
     const cookie = await signIn(world.teacherOne, WRITER);
     const big = new Uint8Array(LIMITS.IEP_ATTACHMENT_BYTES_MAX + 1);
@@ -111,9 +111,7 @@ describe("adding a file to the evidence of a week", () => {
     expect((await upload(planId, cookie, { bytes: big, name: "big.png" })).body.errors).toBe(IepErrorMessage.ATTACHMENT_TOO_BIG);
     expect((await upload(planId, cookie, { bytes: new Uint8Array(), name: "empty.png" })).body.errors).toBe(IepErrorMessage.ATTACHMENT_NO_FILE);
     expect((await upload(planId, cookie, null)).body.errors).toBe(IepErrorMessage.ATTACHMENT_NO_FILE);
-    expect((await upload(planId, cookie, { bytes: PNG, name: "x.png" }, { week_starting: THIS_MONDAY })).status).toBe(400);
-    expect((await upload(planId, cookie, { bytes: PNG, name: "x.png" }, { week_starting: THIS_MONDAY, consent: "false" })).body.errors).toBe(IepErrorMessage.ATTACHMENT_CONSENT);
-    expect((await upload(planId, cookie, { bytes: PNG, name: "x.png" }, { week_starting: THIS_MONDAY, consent: "true", extra: "1" })).status).toBe(400);
+    expect((await upload(planId, cookie, { bytes: PNG, name: "x.png" }, { week_starting: THIS_MONDAY, extra: "1" })).status).toBe(400);
     expect(await prismaClient.iepAttachment.count()).toBe(0);
   });
 
@@ -152,7 +150,7 @@ describe("adding a file to the evidence of a week", () => {
     const { planId } = await ready();
     const cookie = await signIn(world.teacherOne, WRITER);
 
-    expect((await upload(planId, cookie, { bytes: PNG, name: "x.png" }, { week_starting: "2099-01-05", consent: "true" })).status).toBe(400);
+    expect((await upload(planId, cookie, { bytes: PNG, name: "x.png" }, { week_starting: "2099-01-05" })).status).toBe(400);
   });
 });
 

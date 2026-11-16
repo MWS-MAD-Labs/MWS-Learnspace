@@ -60,7 +60,6 @@ export class IepAttachmentService {
             size_bytes: bytes.length,
             checksum_sha256: createHash("sha256").update(bytes).digest("hex"),
             storage_key: key,
-            consent_confirmed: true,
           },
         });
         await log(tx, plan.id, evidence.id, null, IepAction.ATTACHMENT_ADDED, principal, name);

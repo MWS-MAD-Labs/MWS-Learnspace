@@ -688,8 +688,6 @@ model IepAttachment {
   size_bytes        Int
   checksum_sha256   String            @db.Char(64)
   storage_key       String            @unique @db.VarChar(120)
-  // The teacher said the family agreed to the file being kept.
-  consent_confirmed Boolean
   created_at        DateTime          @default(now())
 
   @@index([evidence_id, created_at])
