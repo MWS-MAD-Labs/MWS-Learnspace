@@ -56,9 +56,9 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
     await IepEvidenceService.save(planId, { week_starting: week, expected_version: 0, entries }, teacher);
     await IepEvidenceService.submit(planId, { week_starting: week, expected_version: 1, entries }, teacher);
   };
-  // A weekly report is built, sent and approved by the coordinator, which ends its review.
+  // The weekly report was built when the week was submitted; it is sent and approved by the coordinator, which ends its review.
   const approve = async (planId: string) => {
-    const report = await IepReportService.generate(planId, { expected_version: 0 }, teacher);
+    const report = await IepReportService.get((await prismaClient.iepReport.findUniqueOrThrow({ where: { plan_id: planId }, select: { id: true } })).id, teacher);
     const sent = await IepReportService.submit(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
     await IepReportReviewService.decide(sent.id, IepReviewStage.COORDINATOR, { command: IepReviewCommand.APPROVE, expected_version: sent.version, expected_report_version_id: sent.current.id }, coordinator);
   };

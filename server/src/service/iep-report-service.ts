@@ -1,17 +1,17 @@
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepAction, IepReadiness, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepReportStatus, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import { buildSnapshot, coverageHash, reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
+import { reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { formatIsoDate } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
-import type { IepReportGenerateRequest, IepReportListQuery, IepReportSubmitRequest } from "../validation/iep-report-validation";
+import type { IepReportListQuery, IepReportSubmitRequest } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
-import { IN_REVIEW, loadCoverage, loadReadableReport, loadReport, reportCore, reportCoreSelect, staleIds, toItem, toResponse } from "./iep-report-query";
+import { loadReadableReport, loadReport, reportCore, staleIds, toItem, toResponse } from "./iep-report-query";
 
-// Reports of one student: built from the weekly evidence submitted in a period, kept as versions, sent for review.
+// Reports of one student: built by the system from the weekly evidence (see IepReportAutomationService), kept as versions, sent for review.
 export class IepReportService {
   static async list(studentId: string, query: IepReportListQuery, principal: AuthPrincipal): Promise<IepReportListResponse> {
     await IepAccessService.assertCanRead(studentId, principal);
@@ -26,46 +26,6 @@ export class IepReportService {
 
   static async get(reportId: string, principal: AuthPrincipal): Promise<IepReportResponse> {
     return toResponse(await loadReadableReport(reportId, principal), principal);
-  }
-
-  // Builds the report of a plan once its weeks are over, or builds it again as a new version. The new version starts over in
-  // review. Making the report closes the plan: its goals are not changed any more.
-  static async generate(planId: string, request: IepReportGenerateRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
-    const found = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, readiness: true, period_start: true, period_end: true } });
-    if (!found) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
-    await IepAccessService.assertCanWrite(found.student_id, principal);
-    if (found.readiness !== IepReadiness.READY) throw new ResponseError(409, IepErrorMessage.REPORT_NEEDS_READY_PLAN);
-    const weeks = await IepCoverageService.assertReady(planId);
-    const period = { start: formatIsoDate(found.period_start), end: formatIsoDate(found.period_end) };
-    const now = new Date();
-    const reportId = await serializable(async (tx) => {
-      const student = await tx.student.findUnique({ where: { id: found.student_id }, select: { id: true, full_name: true } });
-      if (!student) throw new ResponseError(404, IepErrorMessage.STUDENT_NOT_FOUND);
-      const existing = await tx.iepReport.findUnique({ where: { plan_id: planId }, select: reportCoreSelect });
-      if ((existing?.version ?? 0) !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-      if (existing && IN_REVIEW.includes(existing.status)) throw new ResponseError(409, IepErrorMessage.REPORT_IN_REVIEW);
-      // Building it again changes nothing unless the evidence did.
-      if (existing && !(await staleIds(tx, [existing])).has(existing.id)) {
-        throw new ResponseError(409, existing.status === IepReportStatus.APPROVED ? IepErrorMessage.REPORT_APPROVED_CURRENT : IepErrorMessage.REPORT_UNCHANGED);
-      }
-      const entries = await loadCoverage(tx, found.student_id, { start: found.period_start, end: found.period_end });
-      if (entries.length === 0) throw new ResponseError(400, IepErrorMessage.REPORT_NO_EVIDENCE);
-      const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, IepReportType.WEEKLY, period, entries, now, weeks);
-      const version = { snapshot: snapshot as unknown as Prisma.InputJsonValue, coverage_hash: coverageHash(entries), generated_by_id: principal.user.id, generated_at: now };
-      if (!existing) {
-        const created = await tx.iepReport.create({
-          data: { student_id: found.student_id, plan_id: planId, report_type: IepReportType.WEEKLY, period_start: found.period_start, period_end: found.period_end, versions: { create: { version_number: 1, ...version } } },
-        });
-        await tx.iepPlan.update({ where: { id: planId }, data: { closed_at: now, version: { increment: 1 } } });
-        return created.id;
-      }
-      await tx.iepReport.update({
-        where: { id: existing.id },
-        data: { status: IepReportStatus.GENERATED, version: { increment: 1 }, versions: { create: { version_number: existing.versions[0]!.version_number + 1, ...version } } },
-      });
-      return existing.id;
-    });
-    return toResponse(await loadReport(prismaClient, reportId), principal);
   }
 
   // Removes a report that was built by mistake: only one nobody has reviewed or published. The plan keeps a note of it.
@@ -99,6 +59,8 @@ export class IepReportService {
       if (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_SUBMITTABLE);
       if ((await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
       await tx.iepReport.update({ where: { id: reportId }, data: { status: IepReportStatus.COORDINATOR_REVIEW, version: { increment: 1 } } });
+      // Sending the report of a plan closes it: its goals are not changed any more.
+      if (report.plan_id) await tx.iepPlan.updateMany({ where: { id: report.plan_id, closed_at: null }, data: { closed_at: new Date(), version: { increment: 1 } } });
       await tx.iepReportReview.create({ data: { report_id: reportId, report_version_id: report.versions[0]!.id, decision: IepReviewDecision.SUBMITTED, actor_id: principal.user.id } });
     });
     return toResponse(await loadReport(prismaClient, reportId), principal);

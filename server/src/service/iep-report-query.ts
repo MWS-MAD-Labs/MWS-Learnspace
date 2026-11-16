@@ -1,3 +1,4 @@
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { IepEvidenceStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
@@ -15,7 +16,7 @@ import {
   type ReportRow,
 } from "../model/iep-report-model";
 import { Permission } from "../permissions";
-import { formatIsoDate } from "../utils/date";
+import { formatIsoDate, todayIn } from "../utils/date";
 import { IepAccessService } from "./iep-access-service";
 
 type Db = Prisma.TransactionClient | typeof prismaClient;
@@ -81,6 +82,8 @@ export async function staleIds(db: Db, all: readonly (Period & { id: string; pla
   ]);
 }
 
+const periodEnded = (periodEnd: Date) => formatIsoDate(periodEnd) < todayIn(SCHOOL_TIME_ZONE);
+
 export const toItem = (report: ReportRow, stale: Set<string>): IepReportItem => ({
   id: report.id,
   student: { id: report.student.id, full_name: report.student.full_name },
@@ -91,6 +94,8 @@ export const toItem = (report: ReportRow, stale: Set<string>): IepReportItem => 
   status: report.status,
   version: report.version,
   is_stale: stale.has(report.id),
+  period_ended: periodEnded(report.period_end),
+  in_progress: !periodEnded(report.period_end),
   version_number: report.versions[0]!.version_number,
   generated_at: report.versions[0]!.generated_at.toISOString(),
   updated_at: report.updated_at.toISOString(),
@@ -141,7 +146,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
   const guardianCount = await prismaClient.guardian.count({ where: { student_id: report.student_id, is_active: true } });
   const published = report.publications[0] ?? null;
   const latest = report.versions[0]!;
-  const editable = !IN_REVIEW.includes(report.status) && !(report.status === IepReportStatus.APPROVED && !stale);
+  const ended = periodEnded(report.period_end);
   return {
     id: report.id,
     student: report.student,
@@ -167,8 +172,8 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
       actor: review.actor.email,
       created_at: review.created_at.toISOString(),
     })),
-    can_generate: canWrite && editable && stale,
-    can_submit: canWrite && !stale && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
+    period_ended: ended,
+    can_submit: canWrite && !stale && ended && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
     can_review:
       (report.status === IepReportStatus.COORDINATOR_REVIEW && has(principal, Permission.IEP_MANAGE)) ||
       (report.status === IepReportStatus.DIRECTOR_REVIEW && has(principal, Permission.IEP_APPROVE)),

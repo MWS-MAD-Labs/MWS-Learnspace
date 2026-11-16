@@ -62,3 +62,18 @@ export function closingOf(week: Pick<CalendarWeek, "month" | "start" | "end">, w
 export const weekOfDay = <T extends Pick<CalendarWeek, "start" | "end">>(weeks: readonly T[], day: string): T | null => weeks.find((week) => week.start <= day && day <= week.end) ?? null;
 
 export const daysInWeek = (week: Pick<CalendarWeek, "start" | "end">): number => daysBetween(week.start, week.end) + 1;
+
+export type SummaryWindow = { type: "MONTHLY" | "MID_SEMESTER" | "SEMESTER"; start: string; end: string };
+
+// The summaries a day counts toward: its month (all the weeks of the month in the semester), the first half of its semester when the
+// day is in it, and the semester. Nothing for a day outside every semester.
+export function summaryWindowsOf(day: string, weeks: readonly CalendarWeek[], semesters: readonly CalendarSemester[]): SummaryWindow[] {
+  const semester = semesters.find((entry) => entry.start <= day && day <= entry.end);
+  const week = weekOfDay(weeks, day);
+  if (!semester || !week) return [];
+  const month = weeks.filter((other) => other.month === week.month && other.start >= semester.start && other.end <= semester.end);
+  const windows: SummaryWindow[] = [{ type: "MONTHLY", start: month.reduce((min, other) => (other.start < min ? other.start : min), week.start), end: month.reduce((max, other) => (other.end > max ? other.end : max), week.end) }];
+  if (semester.half_end !== null && day <= semester.half_end) windows.push({ type: "MID_SEMESTER", start: semester.start, end: semester.half_end });
+  windows.push({ type: "SEMESTER", start: semester.start, end: semester.end });
+  return windows;
+}

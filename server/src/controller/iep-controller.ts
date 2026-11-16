@@ -3,7 +3,6 @@ import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportPublicationService } from "../service/iep-report-publication-service";
 import { IepReportService } from "../service/iep-report-service";
-import { IepSummaryService } from "../service/iep-summary-service";
 import { IepService } from "../service/iep-service";
 import { IepWeekService } from "../service/iep-week-service";
 import { IepWeekValidation } from "../validation/iep-week-validation";
@@ -157,18 +156,6 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const query = Validation.validate(IepReportValidation.LIST_QUERY, c.req.query());
     return c.json({ data: await IepReportService.list(params.id, query, c.get("principal")) });
-  }
-
-  static async generateReport(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepReportValidation.GENERATE, await body(c));
-    return c.json({ data: await IepReportService.generate(params.id, request, c.get("principal")) });
-  }
-
-  static async generateSummary(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepReportValidation.SUMMARY, await body(c));
-    return c.json({ data: await IepSummaryService.generate(params.id, request, c.get("principal")) });
   }
 
   static async report(c: Ctx) {

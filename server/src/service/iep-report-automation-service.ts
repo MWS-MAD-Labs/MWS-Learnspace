@@ -1,0 +1,119 @@
+import { IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import { buildSnapshot, buildSummarySnapshot, coverageHash, summaryHash, type IepReportSnapshot } from "../model/iep-report-model";
+import { formatIsoDate, parseIsoDate } from "../utils/date";
+import { summaryWindowsOf, type SummaryWindow } from "../utils/iep-calendar";
+import { serializable } from "../utils/iep-transaction";
+import { IepCoverageService } from "./iep-coverage-service";
+import { approvedPlanVersionIds, IN_REVIEW, loadCoverage, reportCoreSelect, staleIds, type ReportCore } from "./iep-report-query";
+import { IepWeekService } from "./iep-week-service";
+
+type Version = { snapshot: Prisma.InputJsonValue; coverage_hash: string; generated_by_id: string; generated_at: Date };
+
+// Stores a built report. A report nobody has sent yet is changed where it stands, so its version does not pile up; one that was
+// reviewed or approved gets a new version and starts over as generated.
+async function store(tx: Prisma.TransactionClient, existing: ReportCore | null, base: Prisma.IepReportUncheckedCreateWithoutVersionsInput, version: Version) {
+  if (!existing) {
+    await tx.iepReport.create({ data: { ...base, versions: { create: { version_number: 1, ...version } } } });
+    return;
+  }
+  if (existing.status === IepReportStatus.GENERATED) {
+    await tx.iepReportVersion.update({ where: { id: existing.versions[0]!.id }, data: version });
+    await tx.iepReport.update({ where: { id: existing.id }, data: { period_end: base.period_end, version: { increment: 1 } } });
+    return;
+  }
+  await tx.iepReport.update({
+    where: { id: existing.id },
+    data: { status: IepReportStatus.GENERATED, period_end: base.period_end, version: { increment: 1 }, versions: { create: { version_number: existing.versions[0]!.version_number + 1, ...version } } },
+  });
+}
+
+// Reports are made by the system as the work is done: the weekly one when the week is submitted, the monthly, mid semester and
+// semester ones from the weekly reports the coordinator approved. Nobody asks for them, and the SE teacher only sends them for review.
+export class IepReportAutomationService {
+  // Builds or builds again the weekly report of a plan from its submitted evidence. Returns whether it wrote one. A report in
+  // review, or one whose evidence did not change, is left as it is.
+  static async syncWeekly(planId: string, generatedById: string): Promise<boolean> {
+    const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, period_start: true, period_end: true } });
+    if (!plan) return false;
+    const counts = await IepCoverageService.counts(plan.id);
+    const now = new Date();
+    return serializable(async (tx) => {
+      const student = await tx.student.findUnique({ where: { id: plan.student_id }, select: { id: true, full_name: true } });
+      if (!student) return false;
+      const existing = await tx.iepReport.findUnique({ where: { plan_id: plan.id }, select: reportCoreSelect });
+      if (existing && IN_REVIEW.includes(existing.status)) return false;
+      const entries = await loadCoverage(tx, plan.student_id, { start: plan.period_start, end: plan.period_end });
+      if (entries.length === 0) return false;
+      if (existing && !(await staleIds(tx, [existing])).has(existing.id)) return false;
+      const period = { start: formatIsoDate(plan.period_start), end: formatIsoDate(plan.period_end) };
+      const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, IepReportType.WEEKLY, period, entries, now, counts);
+      const version = { snapshot: snapshot as unknown as Prisma.InputJsonValue, coverage_hash: coverageHash(entries), generated_by_id: generatedById, generated_at: now };
+      await store(tx, existing, { student_id: plan.student_id, plan_id: plan.id, report_type: IepReportType.WEEKLY, period_start: plan.period_start, period_end: plan.period_end }, version);
+      return true;
+    });
+  }
+
+  // Builds or builds again the running monthly, mid semester and semester reports of a student that the days of their approved
+  // weekly reports count toward. Returns how many it wrote.
+  static async syncStudent(studentId: string): Promise<number> {
+    const approved = await prismaClient.iepReport.findMany({
+      where: { student_id: studentId, report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED, plan_id: { not: null } },
+      select: { plan: { select: { period_start: true } } },
+    });
+    if (approved.length === 0) return 0;
+    const calendar = await IepWeekService.calendar(prismaClient);
+    const windows = new Map<string, SummaryWindow>();
+    for (const report of approved) {
+      for (const window of summaryWindowsOf(formatIsoDate(report.plan!.period_start), calendar.weeks, calendar.semesters)) windows.set(`${window.type}:${window.start}`, window);
+    }
+    let written = 0;
+    for (const window of windows.values()) if (await IepReportAutomationService.syncWindow(studentId, window)) written += 1;
+    return written;
+  }
+
+  // The job: every student with an approved weekly report in the school year. Safe to run again, a summary that is current is left.
+  static async run(): Promise<number> {
+    const year = await prismaClient.academicYear.findFirst({ where: { is_active: true }, select: { start_date: true } });
+    const rows = await prismaClient.iepReport.findMany({
+      where: { report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED, ...(year ? { plan: { period_start: { gte: year.start_date } } } : {}) },
+      select: { student_id: true },
+      distinct: ["student_id"],
+    });
+    let written = 0;
+    for (const row of rows) written += await IepReportAutomationService.syncStudent(row.student_id);
+    return written;
+  }
+
+  private static async syncWindow(studentId: string, window: SummaryWindow): Promise<boolean> {
+    const start = parseIsoDate(window.start);
+    const end = parseIsoDate(window.end);
+    const type = IepReportType[window.type];
+    const now = new Date();
+    return serializable(async (tx) => {
+      const student = await tx.student.findUnique({ where: { id: studentId }, select: { id: true, full_name: true } });
+      if (!student) return false;
+      const reports = await tx.iepReport.findMany({
+        where: { student_id: studentId, report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED, plan: { period_start: { gte: start, lte: end } } },
+        select: { id: true, plan: { select: { id: true, period_start: true, period_end: true, weeks: true } }, versions: { orderBy: { version_number: "desc" }, take: 1, select: { id: true, version_number: true, snapshot: true, generated_by_id: true } } },
+      });
+      if (reports.length === 0) return false;
+      const existing = await tx.iepReport.findFirst({ where: { student_id: studentId, report_type: type, period_start: start }, select: reportCoreSelect });
+      if (existing && IN_REVIEW.includes(existing.status)) return false;
+      if (existing && !(await staleIds(tx, [existing])).has(existing.id)) return false;
+      const plans = await tx.iepPlan.findMany({ where: { student_id: studentId, period_start: { gte: start, lte: end } }, select: { id: true, period_start: true }, orderBy: { period_start: "asc" } });
+      const reported = new Set(reports.map((report) => report.plan?.id));
+      const missing = plans.filter((plan) => !reported.has(plan.id)).map((plan) => formatIsoDate(plan.period_start));
+      const sources = reports.flatMap((report) =>
+        report.plan
+          ? [{ snapshot: report.versions[0]!.snapshot as unknown as IepReportSnapshot, report: { id: report.id, version: report.versions[0]!.version_number }, plan: { period_start: formatIsoDate(report.plan.period_start), period_end: formatIsoDate(report.plan.period_end), weeks: report.plan.weeks } }]
+          : [],
+      );
+      const snapshot = buildSummarySnapshot({ id: student.id, full_name: student.full_name }, type, { start: window.start, end: window.end }, sources, plans.length, now, missing);
+      const hash = summaryHash(await approvedPlanVersionIds(tx, studentId, start, end));
+      const version = { snapshot: snapshot as unknown as Prisma.InputJsonValue, coverage_hash: hash, generated_by_id: reports[0]!.versions[0]!.generated_by_id, generated_at: now };
+      await store(tx, existing, { student_id: studentId, plan_id: null, report_type: type, period_start: start, period_end: end }, version);
+      return true;
+    });
+  }
+}

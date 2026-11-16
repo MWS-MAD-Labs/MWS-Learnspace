@@ -48,10 +48,20 @@ export class IepCoverageService {
     return { expected: asked.length, written: asked.filter((week) => week.status === IepCoverageStatus.SUBMITTED).length };
   }
 
-  // The same, for a report that exists. A summary stands on the weekly reports it was made of.
-  static async assertReportReady(report: { plan_id: string | null }) {
-    if (report.plan_id === null) return;
+  // The same, for a report that exists. A summary stands on the weekly reports it was made of, and waits for the end of its days.
+  static async assertReportReady(report: { plan_id: string | null; period_end: Date }) {
+    if (report.plan_id === null) {
+      if (formatIsoDate(report.period_end) >= todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(409, IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
+      return;
+    }
     await IepCoverageService.assertReady(report.plan_id);
+  }
+
+  // How many stretches a plan asks for and how many of them were written.
+  static async counts(planId: string): Promise<{ expected: number; written: number }> {
+    const { weeks } = await IepCoverageService.forPlan(planId);
+    const asked = weeks.filter((week) => ASKED.includes(week.status));
+    return { expected: asked.length, written: asked.filter((week) => week.status === IepCoverageStatus.SUBMITTED).length };
   }
 
   // The weeks (Mondays) of the ready plans of a student that are still empty among the days a deadline was about.

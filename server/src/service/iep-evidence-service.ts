@@ -27,7 +27,9 @@ import type {
   IepEvidenceSubmitRequest,
   IepEvidenceWeekQuery,
 } from "../validation/iep-evidence-validation";
+import { logger } from "../lib/logger";
 import { IepAccessService } from "./iep-access-service";
+import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
 
@@ -284,6 +286,7 @@ export class IepEvidenceService {
       const next = await tx.iepPlan.findFirst({ where: { student_id: plan.student_id, period_start: { gt: plan.period_start } }, orderBy: { period_start: "asc" }, select: { id: true } });
       if (next) await IepService.fillFromPrevious(tx, next.id, principal);
     });
+    await IepEvidenceService.reportOf(planId, principal);
     return respond(planId, request.week_starting, principal);
   }
 
@@ -321,6 +324,18 @@ export class IepEvidenceService {
       await log(tx, plan.id, existing.id, null, IepAction.EVIDENCE_REOPENED, principal, request.reason);
     });
     return respond(planId, request.week_starting, principal);
+  }
+
+  // The weekly report follows the week as soon as it is submitted. The week stays submitted even if the report cannot be built now:
+  // the next submit or the hourly job builds it.
+  private static async reportOf(planId: string, principal: AuthPrincipal): Promise<void> {
+    try {
+      await IepReportAutomationService.syncWeekly(planId, principal.user.id);
+      const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
+      if (plan) await IepReportAutomationService.syncStudent(plan.student_id);
+    } catch (error) {
+      logger.error("Weekly report failed", { plan_id: planId, error: String(error) });
+    }
   }
 
   private static async plan(planId: string) {

@@ -144,7 +144,8 @@ export type IepReportResponse = {
   is_stale: boolean;
   current: { id: string; version_number: number; generated_at: string; generated_by: string; snapshot: IepReportSnapshot };
   reviews: IepReportReviewResponse[];
-  can_generate: boolean;
+  // The days of the report are over: only then it can be sent for review.
+  period_ended: boolean;
   can_submit: boolean;
   can_review: boolean;
   // The publication guardians see now, if any.
@@ -162,6 +163,9 @@ export type IepReportItem = {
   status: IepReportStatus;
   version: number;
   is_stale: boolean;
+  // The days of the report are over; while they are not, the report keeps growing with the weeks.
+  period_ended: boolean;
+  in_progress: boolean;
   version_number: number;
   generated_at: string;
   updated_at: string;

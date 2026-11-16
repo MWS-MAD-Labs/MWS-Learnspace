@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { closingOf, daysInWeek, IepClosing, weekOfDay, weeksOfMonth, weeksOfSemester } from "../utils/iep-calendar";
+import { closingOf, daysInWeek, IepClosing, summaryWindowsOf, weekOfDay, weeksOfMonth, weeksOfSemester } from "../utils/iep-calendar";
 
 const FIRST = { start: "2026-07-13", end: "2026-12-18", half_end: "2026-09-30" };
 const SECOND = { start: "2027-01-04", end: "2027-06-25", half_end: null };
@@ -63,5 +63,23 @@ describe("the week that closes a period", () => {
     expect(closingOf(week, [week], [{ ...FIRST, half_end: "2026-09-23" }])).toContain(IepClosing.MID_SEMESTER);
     expect(closingOf(week, [week], [{ ...FIRST, half_end: "2026-09-30" }])).toContain(IepClosing.MID_SEMESTER);
     expect(closingOf(week, [week], [{ ...FIRST, half_end: "2026-10-01" }])).not.toContain(IepClosing.MID_SEMESTER);
+  });
+});
+
+describe("the summaries a day counts toward", () => {
+  const weeks = [...weeksOfSemester(FIRST), ...weeksOfSemester(SECOND)];
+
+  it("gives its month, the first half of the semester while the day is in it, and the semester", () => {
+    expect(summaryWindowsOf("2026-09-10", weeks, SEMESTERS)).toEqual([
+      { type: "MONTHLY", start: "2026-09-01", end: "2026-09-30" },
+      { type: "MID_SEMESTER", start: "2026-07-13", end: "2026-09-30" },
+      { type: "SEMESTER", start: "2026-07-13", end: "2026-12-18" },
+    ]);
+    expect(summaryWindowsOf("2026-11-12", weeks, SEMESTERS).map((window) => window.type)).toEqual(["MONTHLY", "SEMESTER"]);
+  });
+
+  it("starts the first month where the semester starts, and gives nothing outside a semester", () => {
+    expect(summaryWindowsOf("2026-07-20", weeks, SEMESTERS)[0]).toEqual({ type: "MONTHLY", start: "2026-07-13", end: "2026-07-31" });
+    expect(summaryWindowsOf("2026-12-25", weeks, SEMESTERS)).toEqual([]);
   });
 });

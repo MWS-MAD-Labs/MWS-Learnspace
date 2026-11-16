@@ -138,20 +138,8 @@ iepRouter.get("/plans/:id/progress", readLimiterMiddleware, ...canRead, (c) =>
 iepRouter.get("/plans/:id/coverage", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportCoverage(c),
 );
-iepRouter.post(
-  "/students/:id/summary-reports",
-  writeLimiterMiddleware,
-  ...canWrite,
-  (c) => IepController.generateSummary(c),
-);
 iepRouter.get("/students/:id/reports", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reports(c),
-);
-iepRouter.post(
-  "/plans/:id/report",
-  writeLimiterMiddleware,
-  ...canWrite,
-  (c) => IepController.generateReport(c),
 );
 iepRouter.delete("/reports/:id", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.deleteReport(c),

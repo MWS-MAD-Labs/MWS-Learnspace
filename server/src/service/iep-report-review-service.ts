@@ -8,7 +8,9 @@ import { reportInclude, type IepReportListResponse, type IepReportResponse } fro
 import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import type { IepReportDecisionRequest, IepReportQueueQuery } from "../validation/iep-report-validation";
+import { logger } from "../lib/logger";
 import { IepAccessService } from "./iep-access-service";
+import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { loadReadableReport, loadReport, reportCore, staleIds, toItem, toResponse } from "./iep-report-query";
 
@@ -74,6 +76,14 @@ export class IepReportReviewService {
         },
       });
     });
+    // An approved weekly report counts toward the monthly, mid semester and semester ones, which follow it.
+    if (request.command === IepReviewCommand.APPROVE && found.report_type === IepReportType.WEEKLY) {
+      try {
+        await IepReportAutomationService.syncStudent(found.student_id);
+      } catch (error) {
+        logger.error("Summary reports failed", { student_id: found.student_id, error: String(error) });
+      }
+    }
     return toResponse(await loadReport(prismaClient, reportId), principal);
   }
 

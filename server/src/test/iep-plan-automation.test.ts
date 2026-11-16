@@ -91,14 +91,15 @@ describe("the plans prepared for every school week", () => {
       await api.student("ana", await signIn(world.teacherOne, WRITER));
       return prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherOne.sub } });
     });
-    await prismaClient.schoolHoliday.create({ data: { name: `${TEST_RUN_ID}-break`, start_date: parseIsoDate(monday(1)), end_date: parseIsoDate(addDays(monday(1), 4)), created_by_id: user.id } });
+    await prismaClient.schoolHoliday.create({ data: { name: `${TEST_RUN_ID}-break`, start_date: parseIsoDate("2026-10-12"), end_date: parseIsoDate("2026-10-16"), created_by_id: user.id } });
 
     await IepPlanAutomationService.run(THIS_MONDAY);
 
     const starts = await startsOf("ana");
-    expect(starts).toContain(THIS_MONDAY);
-    expect(starts).not.toContain(monday(1));
-    expect(starts).toContain(monday(2));
+    // The second week of October runs from the 12th to the 18th: its school days are all holiday.
+    expect(starts).toContain("2026-10-01");
+    expect(starts).not.toContain("2026-10-12");
+    expect(starts).toContain("2026-10-19");
   });
 
   it("is not prepared for a student without an SE teacher, one who is not active, or one who is not in special needs", async () => {
