@@ -6,10 +6,10 @@ import StackedBars from "#lib/components/charts/StackedBars.svelte";
 import { ApiPath, attendanceOverviewPath } from "#lib/constants/api.ts";
 import { ChartText, ObservationChartText, ObservationSummaryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { STATUS_LEGEND, WORKLOAD_LEGEND, countSummary, rowTotal, stackedSummary, statusRow, weekPoints, workloadRows } from "#lib/utils/observation-chart.ts";
+import { STATUS_LEGEND, countSummary, rowTotal, stackedSummary, statusRow, weekPoints, type BarRow, type LegendItem } from "#lib/utils/observation-chart.ts";
 import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { observationSummary, summaryTeacher } from "./observation-fixtures.ts";
+import { observationSummary } from "./observation-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
@@ -40,19 +40,6 @@ describe("observation chart data", () => {
     expect(rowTotal(row)).toBe(11);
   });
 
-  it("shows each teacher as open on time, late and done, so a late one is never counted twice", () => {
-    const [row] = workloadRows([summaryTeacher({ pending: 2, in_progress: 3, overdue: 2, completed: 4 })]);
-
-    expect(row!.segments.map((segment) => [segment.key, segment.value])).toEqual([["open", 3], ["overdue", 2], ["completed", 4]]);
-    expect(rowTotal(row!)).toBe(2 + 3 + 4);
-  });
-
-  it("never lets open on time go below zero", () => {
-    const [row] = workloadRows([summaryTeacher({ pending: 0, in_progress: 0, overdue: 1, completed: 0 })]);
-
-    expect(row!.segments[0]!.value).toBe(0);
-  });
-
   it("labels the weeks by their Monday, oldest first", () => {
     const points = weekPoints(observationSummary().completed_per_week);
 
@@ -70,18 +57,26 @@ describe("observation chart data", () => {
 });
 
 describe("StackedBars", () => {
-  const rows = () => workloadRows([summaryTeacher({ pending: 2, in_progress: 1, overdue: 1, completed: 4 }), summaryTeacher({ person_id: "t-2", name: "Budi Se", pending: 1, in_progress: 0, overdue: 0, completed: 0 })]);
+  const legend: LegendItem[] = [
+    { key: "open", label: "Open", tone: "info" as never },
+    { key: "overdue", label: "Overdue", tone: "danger" as never },
+    { key: "completed", label: "Completed", tone: "success" as never },
+  ];
+  const rows = (): BarRow[] => [
+    { key: "one", label: "First", segments: [{ ...legend[0]!, value: 2 }, { ...legend[1]!, value: 1 }, { ...legend[2]!, value: 4 }] },
+    { key: "two", label: "Second", segments: [{ ...legend[0]!, value: 1 }, { ...legend[1]!, value: 0 }, { ...legend[2]!, value: 0 }] },
+  ];
 
   it("draws a bar per row split into only the segments that have a value, and names the picture", () => {
-    const { container } = render(StackedBars, { title: "Workload", rows: rows(), legend: WORKLOAD_LEGEND });
+    const { container } = render(StackedBars, { title: "Workload", rows: rows(), legend });
 
     expect(container.querySelectorAll("rect.segment")).toHaveLength(3 + 1);
-    expect(screen.getByRole("img")).toHaveAccessibleName(/Sari Se: Open 2, Overdue 1, Completed 4/);
-    expect(within(screen.getByRole("list", { name: ChartText.LEGEND })).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual([ObservationChartText.OPEN_ON_TIME, ObservationSummaryText.OVERDUE, ObservationSummaryText.COMPLETED]);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/First: Open 2, Overdue 1, Completed 4/);
+    expect(within(screen.getByRole("list", { name: ChartText.LEGEND })).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Open", "Overdue", "Completed"]);
   });
 
   it("makes a longer total a longer bar", () => {
-    const { container } = render(StackedBars, { title: "Workload", rows: rows(), legend: WORKLOAD_LEGEND });
+    const { container } = render(StackedBars, { title: "Workload", rows: rows(), legend });
     const widthOf = (row: number) => [...container.querySelectorAll("rect.segment")].filter((segment) => Number(segment.getAttribute("y")) < 8 + (row + 1) * 28 && Number(segment.getAttribute("y")) >= 8 + row * 28).reduce((sum, segment) => sum + Number(segment.getAttribute("width")), 0);
 
     // The longest total (7) fills seven eighths of the plot, the shortest (1) one eighth. The plot is 480 - 61 - 16 wide.
@@ -92,12 +87,12 @@ describe("StackedBars", () => {
   });
 
   it("shows the counts of a row while hovering it", async () => {
-    const { container } = render(StackedBars, { title: "Workload", rows: rows(), legend: WORKLOAD_LEGEND });
+    const { container } = render(StackedBars, { title: "Workload", rows: rows(), legend });
 
     await userEvent.hover(container.querySelector("rect.hit")!);
 
     const tip = await screen.findByRole("tooltip");
-    expect(within(tip).getByText("Sari Se")).toBeInTheDocument();
+    expect(within(tip).getByText("First")).toBeInTheDocument();
     expect(within(tip).getByText(ObservationSummaryText.COMPLETED).nextElementSibling).toHaveTextContent("4");
   });
 
@@ -161,31 +156,21 @@ describe("the charts on the home page", () => {
     vi.useRealTimers();
   });
 
-  it("shows a coordinator the three charts and still the numbers", async () => {
+  it("shows a coordinator the two aggregate charts and still the numbers", async () => {
     mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary())] }));
     renderAs([Permission.USE, Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE]);
 
     const region = await screen.findByRole("region", { name: ObservationSummaryText.TITLE });
     await within(region).findByRole("heading", { name: ObservationSummaryText.STATUS_CHART });
-    for (const title of [ObservationSummaryText.STATUS_CHART, ObservationSummaryText.WEEK_CHART, ObservationSummaryText.WORKLOAD_CHART]) {
+    for (const title of [ObservationSummaryText.STATUS_CHART, ObservationSummaryText.WEEK_CHART]) {
       expect(within(region).getByRole("heading", { name: title })).toBeInTheDocument();
       expect(within(region).getByRole("img", { name: new RegExp(`^${title}`) })).toBeInTheDocument();
     }
-    expect(within(region).getByRole("table", { name: ObservationSummaryText.TEACHERS_CAPTION })).toBeInTheDocument();
-  });
-
-  it("leaves out the workload chart when no teacher carries anything", async () => {
-    mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary({ teachers: [] }))] }));
-    renderAs([Permission.USE, Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE]);
-
-    const region = await screen.findByRole("region", { name: ObservationSummaryText.TITLE });
-    await within(region).findByRole("heading", { name: ObservationSummaryText.STATUS_CHART });
-    expect(within(region).queryByRole("heading", { name: ObservationSummaryText.WORKLOAD_CHART })).toBeNull();
   });
 
   it("shows no chart for a unit with nothing yet", async () => {
     const none = { PENDING: 0, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0 };
-    mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary({ by_status: none, students_without_assignment: 0, overdue: 0, due_this_week: 0, teachers: [] }))] }));
+    mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary({ by_status: none, students_without_assignment: 0, overdue: 0, due_this_week: 0 }))] }));
     renderAs([Permission.USE, Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE]);
 
     expect(await screen.findByText(ObservationSummaryText.EMPTY)).toBeInTheDocument();

@@ -32,6 +32,7 @@ export enum NavLabel {
   HOLIDAYS = "School Holidays",
   OBSERVATIONS = "Observations",
   IEP = "IEP",
+  DIRECTORY = "Directory",
   OBSERVATION_LOG = "Observation Log",
   SCHOOL_HOURS = "School Hours",
   FAMILY_PORTAL = "Family Portal",
@@ -1388,6 +1389,44 @@ export enum IepProgressText {
   AWAITING_REVIEW = "Awaiting Your Review",
   OF = "of",
   UNKNOWN = "-",
+}
+
+export enum DirectoryText {
+  TITLE = "Directory",
+  NAVIGATION = "Directory sections",
+  STUDENTS = "Students",
+  TEACHERS = "Teachers",
+  SEARCH_STUDENTS = "Search Students",
+  SEARCH_STUDENTS_PLACEHOLDER = "Search by name or NIS",
+  CLEAR_STUDENT_SEARCH = "Clear student search",
+  SEARCH_TEACHERS = "Search Teachers",
+  SEARCH_TEACHERS_PLACEHOLDER = "Search by name or email",
+  CLEAR_TEACHER_SEARCH = "Clear teacher search",
+  STUDENT_CAPTION = "Students known to Learnspace",
+  TEACHER_CAPTION = "Teachers known to Learnspace",
+  EMPTY_STUDENTS = "No student matches.",
+  EMPTY_TEACHERS = "No teacher matches.",
+  FAILED = "Could not load the directory",
+  UNIT_MANY = "units",
+  UNIT_LIST = "Units",
+  ASSIGNMENT_MANY = "assignments",
+  ASSIGNMENT_LIST = "Assignments",
+}
+
+export enum DirectoryColumnLabel {
+  STUDENT = "Student",
+  NIS = "NIS",
+  GRADE = "Grade",
+  CLASS = "Class",
+  UNIT = "Unit",
+  TEACHER = "Teacher",
+  EMAIL = "Email",
+  ASSIGNMENTS = "Assignments",
+  SUPPORTED_STUDENTS = "Supported Students",
+  WAITING = "Waiting",
+  IN_PROGRESS = "In Progress",
+  OVERDUE = "Overdue",
+  COMPLETED = "Completed",
 }
 
 export enum IepPeriodText {

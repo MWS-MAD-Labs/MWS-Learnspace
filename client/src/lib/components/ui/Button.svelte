@@ -7,16 +7,12 @@
     label: string;
     variant?: ButtonVariant;
     type?: ButtonType;
-    // Shown instead of the label on mobile only. Desktop always shows text.
     icon?: Component;
     loading?: boolean;
     disabled?: boolean;
-    // For buttons that open something, such as the mobile menu.
     expanded?: boolean;
     controls?: string;
-    // The id of a form the button submits, for a button outside it such as one in a dialog footer.
     form?: string;
-    // For a button whose text alone does not say what it is for, such as Note in a table row.
     ariaLabel?: string;
     onclick?: (event: MouseEvent) => void;
   };

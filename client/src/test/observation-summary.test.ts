@@ -3,12 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ApiPath, attendanceOverviewPath } from "#lib/constants/api.ts";
-import { ButtonLabel, ObservationSummaryColumnLabel, ObservationSummaryText } from "#lib/constants/copy.ts";
+import { ButtonLabel, ObservationSummaryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { summaryIsEmpty, summaryTiles, teacherCell, ObservationSummaryColumn } from "#lib/utils/observation-summary.ts";
+import { summaryIsEmpty, summaryTiles } from "#lib/utils/observation-summary.ts";
 import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { observationSummary, summaryTeacher } from "./observation-fixtures.ts";
+import { observationSummary } from "./observation-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
@@ -53,16 +53,11 @@ describe("observation summary helpers", () => {
   it("is empty only when there is no observation of any kind and nobody waiting for one", () => {
     const none = { PENDING: 0, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0 };
 
-    expect(summaryIsEmpty(observationSummary({ by_status: none, students_without_assignment: 0, teachers: [] }))).toBe(true);
-    expect(summaryIsEmpty(observationSummary({ by_status: none, students_without_assignment: 1, teachers: [] }))).toBe(false);
+    expect(summaryIsEmpty(observationSummary({ by_status: none, students_without_assignment: 0 }))).toBe(true);
+    expect(summaryIsEmpty(observationSummary({ by_status: none, students_without_assignment: 1 }))).toBe(false);
     expect(summaryIsEmpty(observationSummary({ by_status: { ...none, CANCELLED: 1 }, students_without_assignment: 0 }))).toBe(false);
   });
 
-  it("gives one value for each cell of a teacher row", () => {
-    const teacher = summaryTeacher();
-
-    expect(Object.values(ObservationSummaryColumn).map((key) => teacherCell(teacher, key))).toEqual(["Sari Se", "sari@millennia21.id", "1", "1", "1", "0"]);
-  });
 });
 
 describe("the observation summary state", () => {
@@ -125,7 +120,7 @@ describe("observation summary on the home page", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows a coordinator the tiles and one row per teacher, with one value in each cell", async () => {
+  it("shows a coordinator aggregate tiles without a teacher table", async () => {
     mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary())] }));
     renderAs(COORDINATOR);
 
@@ -133,30 +128,16 @@ describe("observation summary on the home page", () => {
     await within(region).findByText(ObservationSummaryText.WITHOUT_ASSIGNMENT);
     const tiles = within(region).getAllByRole("definition").map((item) => item.textContent);
     expect(tiles).toEqual(["3", "2", "2", "5", "4", "6"]);
-    const table = within(region).getByRole("table", { name: ObservationSummaryText.TEACHERS_CAPTION });
-    const rows = within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()));
-    expect(rows).toEqual([
-      ["Sari Se", "sari@millennia21.id", "1", "1", "1", "0"],
-      ["Budi Se", "budi@millennia21.id", "2", "1", "0", "5"],
-    ]);
-    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual(Object.values(ObservationSummaryColumnLabel));
+    expect(within(region).queryByRole("table")).toBeNull();
     expect(within(region).queryByRole("link")).toBeNull();
-  });
-
-  it("says when only the busiest teachers are shown", async () => {
-    mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary({ truncated: true }))] }));
-    renderAs(COORDINATOR);
-
-    expect(await screen.findByText(ObservationSummaryText.TRUNCATED)).toBeInTheDocument();
   });
 
   it("says so when there is nothing yet", async () => {
     const none = { PENDING: 0, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0 };
-    mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary({ by_status: none, students_without_assignment: 0, overdue: 0, due_this_week: 0, teachers: [] }))] }));
+    mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary({ by_status: none, students_without_assignment: 0, overdue: 0, due_this_week: 0 }))] }));
     renderAs(COORDINATOR);
 
     expect(await screen.findByText(ObservationSummaryText.EMPTY)).toBeInTheDocument();
-    expect(screen.queryByRole("table", { name: ObservationSummaryText.TEACHERS_CAPTION })).toBeNull();
   });
 
   it("tries again after a failure, and a failure does not hide the rest of the page", async () => {

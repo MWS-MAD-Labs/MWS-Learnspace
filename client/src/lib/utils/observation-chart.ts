@@ -27,24 +27,6 @@ export function statusRow(data: ObservationSummary): BarRow {
   };
 }
 
-// Late ones are part of the open ones, so a teacher's bar shows open on time, late, and done: nothing counted twice.
-export const WORKLOAD_LEGEND: readonly LegendItem[] = [
-  { key: "open", label: ObservationChartText.OPEN_ON_TIME, tone: AttendanceStatusTone.INFO },
-  { key: "overdue", label: ObservationSummaryText.OVERDUE, tone: AttendanceStatusTone.DANGER },
-  { key: "completed", label: ObservationSummaryText.COMPLETED, tone: AttendanceStatusTone.SUCCESS },
-];
-
-export function workloadRows(teachers: ObservationSummary["teachers"]): BarRow[] {
-  return teachers.map((teacher) => {
-    const values: Record<string, number> = {
-      open: Math.max(teacher.pending + teacher.in_progress - teacher.overdue, 0),
-      overdue: teacher.overdue,
-      completed: teacher.completed,
-    };
-    return { key: teacher.person_id, label: teacher.name, segments: WORKLOAD_LEGEND.map((item) => ({ ...item, value: values[item.key]! })) };
-  });
-}
-
 export const weekPoints = (weeks: ObservationSummary["completed_per_week"]): CountPoint[] =>
   weeks.map((week) => ({ key: week.week_start, label: shortDateLabel(week.week_start), value: week.completed }));
 

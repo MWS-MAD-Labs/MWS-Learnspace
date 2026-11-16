@@ -99,24 +99,11 @@ export const auditOf = (items: ObservationAuditItem[], paging: Partial<{ page: n
   paging: { page: 1, size: 10, total: items.length, total_pages: 1, ...paging },
 });
 
-export const summaryTeacher = (overrides: Partial<ObservationSummary["teachers"][number]> = {}): ObservationSummary["teachers"][number] => ({
-  person_id: "t-1",
-  name: "Sari Se",
-  email: "sari@millennia21.id",
-  pending: 1,
-  in_progress: 1,
-  overdue: 1,
-  completed: 0,
-  ...overrides,
-});
-
 export const observationSummary = (overrides: Partial<ObservationSummary> = {}): ObservationSummary => ({
   by_status: { PENDING: 3, IN_PROGRESS: 2, COMPLETED: 5, CANCELLED: 1 },
   overdue: 2,
   due_this_week: 4,
   students_without_assignment: 6,
-  teachers: [summaryTeacher(), summaryTeacher({ person_id: "t-2", name: "Budi Se", email: "budi@millennia21.id", pending: 2, in_progress: 1, overdue: 0, completed: 5 })],
-  truncated: false,
   completed_per_week: [
     { week_start: "2026-09-14", completed: 0 },
     { week_start: "2026-09-21", completed: 1 },

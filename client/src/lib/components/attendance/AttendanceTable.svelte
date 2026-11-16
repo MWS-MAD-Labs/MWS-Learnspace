@@ -73,7 +73,7 @@
             <Button
               label={AttendanceText.NOTE}
               ariaLabel="{AttendanceText.VIEW_NOTE}: {record.student.full_name}"
-              variant={ButtonVariant.OUTLINE}
+              variant={ButtonVariant.GHOST}
               onclick={() => attendance.openDetails(record)}
             />
           {:else if record.minutes_late === null}

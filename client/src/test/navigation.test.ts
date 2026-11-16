@@ -17,6 +17,14 @@ describe("visibleNavSections", () => {
     expect(labels([Permission.USE, Permission.IEP_READ])).toContain(NavLabel.IEP);
   });
 
+  it("shows Directory under Administration only with directory.read", () => {
+    const sectionOf = (permissions: Permission[]) =>
+      visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.DIRECTORY))?.id;
+    expect(sectionOf([Permission.USE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.STUDENTS_READ_ALL])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.DIRECTORY_READ])).toBe(NavSectionId.ADMIN);
+  });
+
   it("groups Observations and IEP under Special Education, apart from Learning", () => {
     const sectionOf = (permissions: Permission[], label: NavLabel) =>
       visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === label))?.id;

@@ -18,7 +18,21 @@ export enum ApiPath {
   SCHOOL_HOURS = "/api/school-hours",
   GUARDIAN_PORTAL = "/api/guardian-portal",
   GUARDIAN_PORTAL_PERIODS = "/api/guardian-portal/periods",
+  DIRECTORY_STUDENTS = "/api/directory/students",
+  DIRECTORY_TEACHERS = "/api/directory/teachers",
 }
+
+export enum DirectoryQuery {
+  SEARCH = "search",
+  PAGE = "page",
+  SIZE = "size",
+}
+
+export type DirectoryPath = `${ApiPath.DIRECTORY_STUDENTS}?${string}` | `${ApiPath.DIRECTORY_TEACHERS}?${string}`;
+const directoryPath = (base: ApiPath.DIRECTORY_STUDENTS | ApiPath.DIRECTORY_TEACHERS, params: Partial<Record<DirectoryQuery, string>>): DirectoryPath =>
+  `${base}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
+export const directoryStudentsPath = (params: Partial<Record<DirectoryQuery, string>>) => directoryPath(ApiPath.DIRECTORY_STUDENTS, params);
+export const directoryTeachersPath = (params: Partial<Record<DirectoryQuery, string>>) => directoryPath(ApiPath.DIRECTORY_TEACHERS, params);
 
 export type ClassStudentsPath = `${ApiPath.CLASSES}/${string}/students`;
 export type ClassesPath = `${ApiPath.CLASSES}?${string}`;
@@ -226,6 +240,7 @@ export type ApiUrl =
   | HolidayPath
   | SchoolHourPath
   | GuardianPortalPeriodPath
+  | DirectoryPath
   | ObservationPath;
 
 export enum SsoQuery {

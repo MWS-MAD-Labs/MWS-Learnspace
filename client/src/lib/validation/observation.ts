@@ -158,20 +158,6 @@ export const observationSummarySchema = z.object({
   overdue: countOf(),
   due_this_week: countOf(),
   students_without_assignment: countOf(),
-  teachers: z
-    .array(
-      z.object({
-        person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX),
-        name: z.string().max(LIMITS.MEMBER_NAME_MAX),
-        email: z.string().max(LIMITS.EMAIL_MAX),
-        pending: countOf(),
-        in_progress: countOf(),
-        overdue: countOf(),
-        completed: countOf(),
-      }),
-    )
-    .max(LIMITS.OBSERVATION_SUMMARY_TEACHERS_MAX),
-  truncated: z.boolean(),
   completed_per_week: z
     .array(z.object({ week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), completed: countOf() }))
     .max(LIMITS.OBSERVATION_TREND_WEEKS),

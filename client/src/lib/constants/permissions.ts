@@ -16,5 +16,6 @@ export enum Permission {
   IEP_APPROVE = "learnspace.iep.approve",
   GUARDIAN_READ = "learnspace.guardian.read",
   GUARDIAN_MANAGE = "learnspace.guardian.manage",
+  DIRECTORY_READ = "learnspace.directory.read",
   SCOPE_ORGANIZATION = "learnspace.scope.organization",
 }

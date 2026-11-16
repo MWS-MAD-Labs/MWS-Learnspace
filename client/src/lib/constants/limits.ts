@@ -45,7 +45,6 @@ export const LIMITS = {
   OBSERVATION_CANCEL_REASON_MAX: 300,
   OBSERVATION_PAGE_SIZE_DEFAULT: 25,
   OBSERVATION_PAGE_SIZE_MAX: 100,
-  OBSERVATION_SUMMARY_TEACHERS_MAX: 50,
   OBSERVATION_TREND_WEEKS: 8,
   IEP_TEXT_MAX: 2000,
   // A goal, its strategy and its criteria are written in points, as many as this and as long as this.
@@ -78,6 +77,8 @@ export const LIMITS = {
   IEP_REPORT_COMMENT_MAX: 2000,
   IEP_REPORT_SIZE_MAX: 100,
   IEP_PAGE_SIZE_MAX: 100,
+  DIRECTORY_SEARCH_MAX: 100,
+  DIRECTORY_PAGE_SIZE_MAX: 100,
   // Client only: what an instrument may hold, as typed JSON. Each item is at most 1000 characters.
   OBSERVATION_JSON_MAX: 200_000,
   CENTRAL_ID_MAX: 64,
