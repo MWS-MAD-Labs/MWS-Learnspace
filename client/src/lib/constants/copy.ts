@@ -1621,7 +1621,6 @@ export enum SchoolWeekText {
   LOCKED = "Locked",
   EDIT = "Edit Dates",
   EDIT_TITLE = "Change Week Dates",
-  EDIT_HINT = "The plans of this week and their drafts of evidence follow the new dates.",
   LOCKED_HINT = "A plan of this week has submitted evidence or a report, so its dates stay.",
   START_LABEL = "First Day",
   END_LABEL = "Last Day",

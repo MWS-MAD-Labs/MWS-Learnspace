@@ -19,7 +19,6 @@
         weeks.save();
       }}
     >
-      <p class="hint">{SchoolWeekText.EDIT_HINT}</p>
       <div class="dates">
         <TextInput id="school-week-start" label={SchoolWeekText.START_LABEL} type={InputType.DATE} min={weeks.semester?.start_date} max={weeks.semester?.end_date} value={form.start} oninput={(value) => weeks.setStart(value)} />
         <TextInput
@@ -55,12 +54,6 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
-  }
-
-  .hint {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 
   .refusal {
