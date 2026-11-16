@@ -12,6 +12,9 @@ server/src/generated/
 # Local keys of the dev stack
 server/.dev-stack/
 
+# Private files of the IEP evidence in development
+server/.private-media/
+
 # AI tooling
 graphify-out/
 CLAUDE.md

@@ -6,6 +6,10 @@ import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
 import { IepWeekService } from "../service/iep-week-service";
 import { IepWorkService } from "../service/iep-work-service";
+import { IepAttachmentService } from "../service/iep-attachment-service";
+import { IepAttachmentValidation } from "../validation/iep-attachment-validation";
+import { IepErrorMessage } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
 import { IepWeekValidation } from "../validation/iep-week-validation";
 import type { AuthVariables } from "../type/hono-context";
 import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
@@ -30,6 +34,32 @@ export class IepController {
   static async get(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepService.get(params.id, c.get("principal")) });
+  }
+
+  static async uploadAttachment(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const { file, ...fields } = await c.req.parseBody().catch(() => ({}) as Record<string, string | File>);
+    const request = Validation.validate(IepAttachmentValidation.UPLOAD, fields);
+    if (!(file instanceof File)) throw new ResponseError(400, IepErrorMessage.ATTACHMENT_NO_FILE);
+    return c.json({ data: await IepAttachmentService.upload(params.id, request, file, c.get("principal")) }, 201);
+  }
+
+  // The file goes out as a download only, never to be shown in a page, and is not kept by any cache.
+  static async downloadAttachment(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const file = await IepAttachmentService.download(params.id, c.get("principal"));
+    const name = encodeURIComponent(file.name);
+    return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200, {
+      "Content-Type": file.contentType,
+      "Content-Disposition": `attachment; filename*=UTF-8''${name}`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+    });
+  }
+
+  static async removeAttachment(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepAttachmentService.remove(params.id, c.get("principal")) });
   }
 
   static async work(c: Ctx) {

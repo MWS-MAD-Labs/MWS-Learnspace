@@ -1,4 +1,4 @@
-import type { Prisma } from "../generated/prisma/client";
+import type { IepAttachmentType, Prisma } from "../generated/prisma/client";
 import { IepEvidenceState } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
 
@@ -35,6 +35,18 @@ export type IepEvidenceEntryResponse = {
   updated_at: string;
 };
 
+// A private file of the week. Its place in storage is never part of it.
+export type IepAttachmentResponse = {
+  id: string;
+  name: string;
+  content_type: IepAttachmentType;
+  size_bytes: number;
+  created_at: string;
+  uploaded_by: string;
+  // The caller may take it away: the week is a draft and the caller writes for the student.
+  can_delete: boolean;
+};
+
 export type IepEvidenceResponse = {
   plan_id: string;
   student: { id: string; nis: string | null; full_name: string };
@@ -46,6 +58,7 @@ export type IepEvidenceResponse = {
   // The active goals a week can be written against.
   goals: IepEvidenceGoalResponse[];
   entries: IepEvidenceEntryResponse[];
+  attachments: IepAttachmentResponse[];
   // True when every day of the week is a school holiday: nothing can be written.
   no_school: boolean;
   holiday_names: string[];
@@ -75,9 +88,20 @@ export const evidenceInclude = {
     orderBy: { created_at: "asc" },
     include: { goal_version: { select: { version: true, goal_text: true } }, author: { select: { email: true } } },
   },
+  attachments: { orderBy: { created_at: "asc" }, include: { uploaded_by: { select: { email: true } } } },
 } as const satisfies Prisma.IepWeeklyEvidenceInclude;
 
 export type EvidenceRow = Prisma.IepWeeklyEvidenceGetPayload<{ include: typeof evidenceInclude }>;
+
+export const toAttachmentResponse = (row: EvidenceRow["attachments"][number], canDelete: boolean): IepAttachmentResponse => ({
+  id: row.id,
+  name: row.original_name,
+  content_type: row.content_type,
+  size_bytes: row.size_bytes,
+  created_at: row.created_at.toISOString(),
+  uploaded_by: row.uploaded_by.email,
+  can_delete: canDelete,
+});
 
 export const toEntryResponse = (entry: EvidenceRow["entries"][number]): IepEvidenceEntryResponse => ({
   id: entry.id,

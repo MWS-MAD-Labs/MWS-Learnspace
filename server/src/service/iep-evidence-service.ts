@@ -3,11 +3,13 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
+import { mediaStorage } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
   evidenceInclude,
   evidenceStateOf,
+  toAttachmentResponse,
   toEntryResponse,
   toWeekItem,
   type EvidenceRow,
@@ -80,16 +82,16 @@ function unitsOf(plan: { period_start: Date; period_end: Date; weeks: number }) 
   return planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks);
 }
 
-function assertPlanWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
+export function assertPlanWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
   if (!unitsOf(plan).some((unit) => unit.start === week)) throw new ResponseError(400, IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN);
 }
 
-function assertWeekStarted(week: string) {
+export function assertWeekStarted(week: string) {
   if (week > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(400, IepErrorMessage.WEEK_IN_FUTURE);
 }
 
 // A week with no school day has nothing to write.
-async function assertSchoolWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
+export async function assertSchoolWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
   const unit = unitsOf(plan).find((entry) => entry.start === week)!;
   if ((await IepCoverageService.holidayNamesOf(unit)).length > 0) throw new ResponseError(400, IepErrorMessage.WEEK_NO_SCHOOL);
 }
@@ -102,20 +104,20 @@ async function loadPlan(db: typeof prismaClient, planId: string) {
 }
 
 // For inside a transaction: the plan as little as a write needs. A response reads loadPlan after it.
-async function planForWriteIn(tx: Tx, planId: string) {
+export async function planForWriteIn(tx: Tx, planId: string) {
   const plan = await tx.iepPlan.findUnique({ where: { id: planId }, select: planForWrite });
   if (!plan) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
   return plan;
 }
 
 // For inside a transaction: the week with the goals of its entries, as little as a write needs.
-const evidenceForWrite = (tx: Tx, planId: string, week: string) =>
+export const evidenceForWrite = (tx: Tx, planId: string, week: string) =>
   tx.iepWeeklyEvidence.findUnique({
     where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(week) } },
     select: { id: true, version: true, status: true, entries: { select: { goal_id: true, achievement_confirmed: true } } },
   });
 
-function assertReadyPlan(plan: { readiness: IepReadiness }) {
+export function assertReadyPlan(plan: { readiness: IepReadiness }) {
   if (plan.readiness !== IepReadiness.READY) throw new ResponseError(409, IepErrorMessage.EVIDENCE_NEEDS_READY_PLAN);
 }
 
@@ -161,10 +163,10 @@ async function writeEntries(tx: Tx, evidenceId: string, entries: IepEvidenceEntr
   });
 }
 
-const log = (tx: Tx, planId: string, evidenceId: string, goalId: string | null, action: IepAction, principal: AuthPrincipal, reason: string | null = null) =>
+export const log = (tx: Tx, planId: string, evidenceId: string, goalId: string | null, action: IepAction, principal: AuthPrincipal, reason: string | null = null) =>
   tx.iepChange.create({ data: { plan_id: planId, evidence_id: evidenceId, goal_id: goalId, action, reason, changed_by_id: principal.user.id } });
 
-async function respond(planId: string, week: string, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+export async function respond(planId: string, week: string, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
   const [plan, evidence] = await Promise.all([loadPlan(prismaClient, planId), findEvidence(prismaClient, planId, week)]);
   const holidayNames = await IepCoverageService.holidayNamesOf(unitsOf(plan).find((unit) => unit.start === week)!);
   return toResponse(plan, week, evidence, principal, holidayNames);
@@ -176,6 +178,8 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
   const writable = goals.some((goal) => canWriteGoal(goal, principal));
   // A closed plan is written again only for a week the coordinator reopened.
   const open = plan.closed_at === null || state === "DRAFT";
+  // A file is added or taken away while the week is a draft, by the teacher of the student.
+  const canAttach = writable && open && state !== "SUBMITTED" && plan.readiness === IepReadiness.READY;
   return {
     plan_id: plan.id,
     student: { id: plan.student.id, nis: plan.student.nis, full_name: plan.student.full_name },
@@ -193,6 +197,7 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
       can_write: canWriteGoal(goal, principal),
     })),
     entries: (evidence?.entries ?? []).map(toEntryResponse),
+    attachments: (evidence?.attachments ?? []).map((row) => toAttachmentResponse(row, canAttach)),
     no_school: holidayNames.length > 0,
     holiday_names: holidayNames,
     can_write: writable && open && state !== "SUBMITTED" && plan.readiness === IepReadiness.READY && holidayNames.length === 0,
@@ -294,6 +299,7 @@ export class IepEvidenceService {
   static async discard(planId: string, query: IepEvidenceDiscardQuery, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanWrite(found.student_id, principal);
+    let files: string[] = [];
     await serializable(async (tx) => {
       const plan = await planForWriteIn(tx, planId);
       if (!plan.goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
@@ -301,9 +307,12 @@ export class IepEvidenceService {
       if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
       if (existing.version !== query.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing.status !== IepEvidenceStatus.DRAFT) throw new ResponseError(409, IepErrorMessage.EVIDENCE_NOT_DRAFT);
+      // The files of a week thrown away go with it.
+      files = (await tx.iepAttachment.findMany({ where: { evidence_id: existing.id }, select: { storage_key: true } })).map((row) => row.storage_key);
       await tx.iepWeeklyEvidence.delete({ where: { id: existing.id } });
       await tx.iepChange.create({ data: { plan_id: plan.id, action: IepAction.EVIDENCE_DISCARDED, reason: `Week of ${query.week_starting}`, changed_by_id: principal.user.id } });
     });
+    await Promise.all(files.map((key) => mediaStorage.delete(key)));
     return respond(planId, query.week_starting, principal);
   }
 

@@ -120,6 +120,7 @@ model User {
   iep_goal_versions           IepGoalVersion[]
   iep_changes                 IepChange[]
   iep_evidence_authored       IepWeeklyEvidence[]
+  iep_attachments             IepAttachment[]
   iep_report_versions         IepReportVersion[]
   iep_report_reviews          IepReportReview[]
   iep_notes_written           IepPlanNote[]                 @relation("IepNoteAuthor")
@@ -323,6 +324,7 @@ model Student {
   iep_plans                IepPlan[]
   iep_changes              IepChange[]
   iep_evidence             IepWeeklyEvidence[]
+  iep_attachments          IepAttachment[]
   iep_reports              IepReport[]
   guardians                Guardian[]
   synced_at                DateTime
@@ -469,6 +471,8 @@ enum IepAction {
   NOTE_ADDED
   NOTE_RESOLVED
   NOTE_WITHDRAWN
+  ATTACHMENT_ADDED
+  ATTACHMENT_REMOVED
 }
 
 enum IepEvidenceStatus {
@@ -651,6 +655,7 @@ model IepWeeklyEvidence {
   author        User               @relation(fields: [author_id], references: [id], onDelete: Restrict)
   submitted_at  DateTime?
   entries       IepEvidenceEntry[]
+  attachments   IepAttachment[]
   changes       IepChange[]
   created_at    DateTime           @default(now())
   updated_at    DateTime           @updatedAt
@@ -658,6 +663,37 @@ model IepWeeklyEvidence {
   @@unique([plan_id, week_starting])
   @@index([student_id, week_starting])
   @@map("iep_weekly_evidence")
+}
+
+// What a file can be: found by its content, never by its name.
+enum IepAttachmentType {
+  JPEG
+  PNG
+  WEBP
+  PDF
+}
+
+// A private file a teacher adds to the evidence of a week: a photo or a document. Staff of the student read it; families never do.
+// The file lives in private storage under storage_key, which is never sent to anyone; it is read through the authorized download.
+model IepAttachment {
+  id                String            @id @default(uuid()) @db.Uuid
+  evidence_id       String            @db.Uuid
+  evidence          IepWeeklyEvidence @relation(fields: [evidence_id], references: [id], onDelete: Cascade)
+  student_id        String            @db.Uuid
+  student           Student           @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  uploaded_by_id    String            @db.Uuid
+  uploaded_by       User              @relation(fields: [uploaded_by_id], references: [id], onDelete: Restrict)
+  original_name     String            @db.VarChar(255)
+  content_type      IepAttachmentType
+  size_bytes        Int
+  checksum_sha256   String            @db.Char(64)
+  storage_key       String            @unique @db.VarChar(120)
+  // The teacher said the family agreed to the file being kept.
+  consent_confirmed Boolean
+  created_at        DateTime          @default(now())
+
+  @@index([evidence_id, created_at])
+  @@map("iep_attachments")
 }
 
 // One goal in one week: how it went, scored 1 to 5, and what to do next. It keeps the version of the goal it was written against.

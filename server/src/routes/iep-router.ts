@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { LIMITS } from "../constants/limits";
 import { IepController } from "../controller/iep-controller";
 import { authMiddleware } from "../middleware/auth-middleware";
 import {
@@ -9,9 +11,12 @@ import {
   readLimiterMiddleware,
   writeLimiterMiddleware,
 } from "../middleware/rate-limiter";
-import { IepReviewStage } from "../constants/iep";
+import { IepErrorMessage, IepReviewStage } from "../constants/iep";
 import { Permission } from "../permissions";
 import type { AuthVariables } from "../type/hono-context";
+
+// The form around the file: a few fields and the boundaries.
+const ATTACHMENT_FORM_OVERHEAD = 16 * 1024;
 
 export const iepRouter = new Hono<{ Variables: AuthVariables }>();
 
@@ -70,6 +75,16 @@ iepRouter.post(
 iepRouter.get("/work", readLimiterMiddleware, ...canWrite, (c) =>
   IepController.work(c),
 );
+// Private files of the weekly evidence: added and taken away by the SE teacher, read by the staff of the student.
+iepRouter.post(
+  "/plans/:id/evidence/attachments",
+  writeLimiterMiddleware,
+  bodyLimit({ maxSize: LIMITS.IEP_ATTACHMENT_BYTES_MAX + ATTACHMENT_FORM_OVERHEAD, onError: (c) => c.json({ errors: IepErrorMessage.ATTACHMENT_TOO_BIG }, 413) }),
+  ...canWrite,
+  (c) => IepController.uploadAttachment(c),
+);
+iepRouter.get("/attachments/:id", readLimiterMiddleware, ...canRead, (c) => IepController.downloadAttachment(c));
+iepRouter.delete("/attachments/:id", writeLimiterMiddleware, ...canWrite, (c) => IepController.removeAttachment(c));
 iepRouter.get("/queue-counts", readLimiterMiddleware, ...canReview, (c) =>
   IepController.queueCounts(c),
 );
