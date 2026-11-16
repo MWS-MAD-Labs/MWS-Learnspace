@@ -36,6 +36,7 @@ export enum NavLabel {
   OBSERVATION_LOG = "Observation Log",
   SCHOOL_HOURS = "School Hours",
   FAMILY_PORTAL = "Family Portal",
+  SCHOOL_WEEKS = "School Weeks",
 }
 
 export enum NavSectionLabel {
@@ -1593,6 +1594,42 @@ export enum IepIncompleteText {
   OVERDUE = "Overdue",
   OVERDUE_WEEKS = "weeks late",
   OVERDUE_ONE = "week late",
+}
+
+// The weeks the IEP plans follow, and the screen where a coordinator moves their dates.
+export enum SchoolWeekText {
+  TITLE = "School Weeks",
+  INTRO = "Four weeks a month: the first starts on the first day of the month, the last runs to its end. Change a date when the school year needs it.",
+  LOADING = "Loading the weeks...",
+  FAILED_TITLE = "Could not load the weeks",
+  NO_YEAR = "There is no active academic year yet.",
+  EMPTY = "No weeks for this semester yet. They are made when the plans are prepared.",
+  CAPTION = "Weeks of the semester",
+  SEMESTER_LABEL = "Semester",
+  COLUMN_MONTH = "Month",
+  COLUMN_WEEK = "Week",
+  COLUMN_DATES = "Dates",
+  COLUMN_DAYS = "Days",
+  COLUMN_CLOSES = "Closes",
+  COLUMN_STATUS = "Status",
+  COLUMN_ACTIONS = "Action",
+  CLOSES_MONTH = "Month",
+  CLOSES_MID_SEMESTER = "Mid Semester",
+  CLOSES_SEMESTER = "Semester",
+  CLOSES_MANY = "periods",
+  EDITED = "Edited",
+  LOCKED = "Locked",
+  EDIT = "Edit Dates",
+  EDIT_TITLE = "Change Week Dates",
+  EDIT_HINT = "The plans of this week and their drafts of evidence follow the new dates.",
+  LOCKED_HINT = "A plan of this week has submitted evidence or a report, so its dates stay.",
+  START_LABEL = "First Day",
+  END_LABEL = "Last Day",
+  SAVE = "Save",
+  SAVED = "The week was changed.",
+  ERROR_DATES = "Choose the first and the last day.",
+  ERROR_ORDER = "The week must end on or after its first day.",
+  ERROR_OUTSIDE = "The week must stay inside its semester.",
 }
 
 // The reports the system keeps up for a student: this week, this month, this semester, running until their days are over.

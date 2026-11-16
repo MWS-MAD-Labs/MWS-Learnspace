@@ -121,8 +121,8 @@ describe("the Report tab", () => {
 
   it("lists every month of the school year, with No report yet for the months without one", async () => {
     const calendar = [
-      { id: "6a000000-0000-4000-8000-000000000001", month: "2026-10", week_number: 1, start_date: "2026-10-01", end_date: "2026-10-11", days: 11, closing: [] },
-      { id: "6a000000-0000-4000-8000-000000000002", month: "2026-11", week_number: 1, start_date: "2026-11-01", end_date: "2026-11-08", days: 8, closing: [] },
+      { id: "6a000000-0000-4000-8000-000000000001", month: "2026-10", week_number: 1, start_date: "2026-10-01", end_date: "2026-10-11", days: 11, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false },
+      { id: "6a000000-0000-4000-8000-000000000002", month: "2026-11", week_number: 1, start_date: "2026-11-01", end_date: "2026-11-08", days: 8, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false },
     ];
     mockApi({
       [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })],

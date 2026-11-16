@@ -1,0 +1,52 @@
+<script lang="ts">
+  import { Pencil } from "@lucide/svelte";
+  import { Badge, EmptyState, IconButton, ListPopover, Table } from "#lib/components/ui/index.ts";
+  import { ClassText, SchoolWeekText } from "#lib/constants/copy.ts";
+  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import type { SchoolWeeksState } from "#lib/stores/school-weeks.svelte.ts";
+  import { CLOSING_LABEL, WEEK_COLUMNS, WeekColumn, weekCell, weekMonthLabel, weekNumberLabel } from "#lib/utils/iep-weeks.ts";
+
+  let { weeks }: { weeks: SchoolWeeksState } = $props();
+</script>
+
+{#if weeks.items.length === 0}
+  <EmptyState title={SchoolWeekText.EMPTY} />
+{:else}
+  <Table columns={WEEK_COLUMNS} rows={weeks.items} rowKey={(week) => week.id} caption={SchoolWeekText.CAPTION}>
+    {#snippet cell(week, column)}
+      {#if column.key === WeekColumn.CLOSES}
+        {#if week.closing.length === 0}
+          {ClassText.EMPTY_VALUE}
+        {:else if week.closing.length === 1}
+          {CLOSING_LABEL[week.closing[0]!]}
+        {:else}
+          <ListPopover
+            id="school-week-closes-{week.id}"
+            label="{week.closing.length} {SchoolWeekText.CLOSES_MANY}"
+            dialogLabel="{SchoolWeekText.COLUMN_CLOSES}: {weekNumberLabel(week)}, {weekMonthLabel(week)}"
+            groups={[{ items: week.closing.map((kind) => ({ label: CLOSING_LABEL[kind] })) }]}
+          />
+        {/if}
+      {:else if column.key === WeekColumn.STATUS}
+        {#if week.locked}
+          <Badge label={SchoolWeekText.LOCKED} tone={BadgeTone.WARNING} />
+        {:else if week.edited}
+          <Badge label={SchoolWeekText.EDITED} tone={BadgeTone.INFO} />
+        {:else}
+          {ClassText.EMPTY_VALUE}
+        {/if}
+      {:else if column.key === WeekColumn.ACTIONS}
+        <IconButton
+          label="{week.locked ? SchoolWeekText.LOCKED_HINT : SchoolWeekText.EDIT}: {weekNumberLabel(week)}, {weekMonthLabel(week)}"
+          icon={Pencil}
+          variant={ButtonVariant.GHOST}
+          size={IconButtonSize.COMPACT}
+          disabled={week.locked}
+          onclick={() => weeks.openEdit(week)}
+        />
+      {:else}
+        {weekCell(week, column.key)}
+      {/if}
+    {/snippet}
+  </Table>
+{/if}

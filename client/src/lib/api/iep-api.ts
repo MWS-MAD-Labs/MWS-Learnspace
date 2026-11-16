@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepQueueCountsPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepReadiness } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { iepDesignResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepQueueCountsResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
+import { iepDesignResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepQueueCountsResponseSchema, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -25,7 +25,18 @@ export async function fetchIepWeeks(): Promise<ApiResult<IepCalendarWeek[]>> {
   return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
 }
 
-export const fetchIepWork = (): Promise<ApiResult<IepWork>> => read(iepWorkPath(), iepWorkResponseSchema);
+// The weeks of one semester, for the screen that moves their dates.
+export async function fetchIepSemesterWeeks(semesterId: string): Promise<ApiResult<IepCalendarWeek[]>> {
+  const result = await read(iepSemesterWeeksPath(semesterId), iepWeeksResponseSchema);
+  return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
+}
+
+// Moves the first and the last day of a week. The server refuses an overlap, a day outside the semester, and a week that is locked.
+export async function updateIepWeek(weekId: string, body: { start_date: string; end_date: string }): Promise<ChangeResult<IepCalendarWeek>> {
+  return change(await putJsonWithRefresh(iepWeekPath(weekId), body), [HttpStatus.OK], (parsed) => iepWeekResponseSchema.safeParse(parsed).data?.data ?? null);
+}
+
+export const fetchIepWork =(): Promise<ApiResult<IepWork>> => read(iepWorkPath(), iepWorkResponseSchema);
 
 export const fetchIepQueueCounts = (): Promise<ApiResult<IepQueueCounts>> => read(iepQueueCountsPath(), iepQueueCountsResponseSchema);
 

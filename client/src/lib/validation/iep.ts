@@ -116,8 +116,13 @@ export const iepCalendarWeekSchema = z.object({
   end_date: date,
   days: z.number().int().min(1).max(LIMITS.IEP_WEEK_DAYS_MAX),
   closing: z.array(z.enum(["MONTH", "MID_SEMESTER", "SEMESTER"])).max(3),
+  semester_id: z.uuid(),
+  // A person moved its dates, and a plan of it already holds submitted evidence or a report (then its dates stay).
+  edited: z.boolean(),
+  locked: z.boolean(),
 });
-export const iepWeeksResponseSchema = z.object({ data: z.object({ items: z.array(iepCalendarWeekSchema).max(LIMITS.IEP_CALENDAR_WEEKS_MAX) }) });
+export const iepWeekResponseSchema = z.object({ data: iepCalendarWeekSchema });
+export const iepWeeksResponseSchema =z.object({ data: z.object({ items: z.array(iepCalendarWeekSchema).max(LIMITS.IEP_CALENDAR_WEEKS_MAX) }) });
 
 // The students an SE teacher still owes evidence for this week.
 export const iepWorkSchema = z.object({

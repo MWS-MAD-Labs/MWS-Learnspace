@@ -172,6 +172,8 @@ export type IepPath =
   | `/api/iep/goals/${string}`
   | `/api/iep/attachments/${string}`
   | `/api/iep/report-queue?${string}`
+  | `/api/iep/weeks/${string}`
+  | `/api/iep/weeks?${string}`
   | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`;
 
@@ -186,6 +188,9 @@ export type IepWorkPath = "/api/iep/work";
 export const iepWorkPath = (): IepWorkPath => "/api/iep/work";
 export type IepWeeksPath = "/api/iep/weeks";
 export const iepWeeksPath = (): IepWeeksPath => "/api/iep/weeks";
+// The weeks of one semester, and one week to change.
+export const iepSemesterWeeksPath = (semesterId: string): IepPath => `/api/iep/weeks?${new URLSearchParams({ semester_id: semesterId })}`;
+export const iepWeekPath = (weekId: string): IepPath => `/api/iep/weeks/${encodeURIComponent(weekId)}`;
 export type IepCountsPath = "/api/iep/queue-counts";
 export const iepQueueCountsPath = (): IepCountsPath => "/api/iep/queue-counts";
 export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepPath =>
