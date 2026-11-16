@@ -6,8 +6,8 @@ import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
-  goalVersionInclude,
   outstandingOf,
+  goalVersionInclude,
   planInclude,
   planStatusOf,
   toGoalResponse,
@@ -19,6 +19,7 @@ import {
   type IepQueueCountsResponse,
   type IepStudentListResponse,
   type PlanRow,
+  type VersionRow,
 } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
@@ -237,24 +238,27 @@ export class IepService {
     const student = await tx.student.findUniqueOrThrow({ where: { id: plan.student_id }, select: studentSelect });
     if (student.supports.length === 0) return false;
     await tx.iepPlan.update({ where: { id: planId }, data: { copied_from_id: before.id, version: { increment: 1 } } });
-    for (const goal of copied) {
-      const created = await tx.iepGoal.create({ data: { plan_id: planId } });
-      await IepService.createVersion(tx, created.id, 1, goal, student.supports, principal);
+    for (const { request, chainId } of copied) {
+      // The copy is the same goal carried on: it points to the first goal of its chain.
+      const created = await tx.iepGoal.create({ data: { plan_id: planId, origin_goal_id: chainId } });
+      await IepService.createVersion(tx, created.id, 1, request, student.supports, principal);
       await log(tx, planId, created.id, IepAction.GOAL_ADDED, principal);
     }
     return true;
   }
 
   // The active goals of a plan with the words of their latest version, to start the next plan from.
-  private static async goalsToCopy(tx: Tx, planId: string): Promise<IepGoalRequest[]> {
+  private static async goalsToCopy(tx: Tx, planId: string): Promise<{ request: IepGoalRequest; chainId: string }[]> {
     const goals = await tx.iepGoal.findMany({
       where: { plan_id: planId, status: IepGoalStatus.ACTIVE },
       orderBy: { created_at: "asc" },
-      select: { versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true, success_criteria: true } } },
+      select: { id: true, origin_goal_id: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true, success_criteria: true } } },
     });
     return goals.flatMap((goal) => {
       const version = goal.versions[0];
-      return version ? [{ goal_points: splitPoints(version.goal_text), strategy_points: splitPoints(version.strategy_support), criteria_points: splitPoints(version.success_criteria) }] : [];
+      return version
+        ? [{ chainId: goal.origin_goal_id ?? goal.id, request: { goal_points: splitPoints(version.goal_text), strategy_points: splitPoints(version.strategy_support), criteria_points: splitPoints(version.success_criteria) } }]
+        : [];
     });
   }
 
@@ -444,11 +448,27 @@ export class IepService {
     };
   }
 
+  // For each goal carried on from an earlier week, the versions of the goals of its chain before this plan, oldest first.
+  private static async earlierVersions(db: typeof prismaClient, plan: PlanRow): Promise<Map<string, VersionRow[]>> {
+    const chains = new Map(plan.goals.filter((goal) => goal.origin_goal_id !== null).map((goal) => [goal.id, goal.origin_goal_id!]));
+    if (chains.size === 0) return new Map();
+    const origins = [...new Set(chains.values())];
+    const before = await db.iepGoal.findMany({
+      where: { OR: [{ id: { in: origins } }, { origin_goal_id: { in: origins } }], plan: { period_start: { lt: plan.period_start } } },
+      orderBy: [{ plan: { period_start: "asc" } }, { created_at: "asc" }],
+      select: { id: true, origin_goal_id: true, versions: { orderBy: { version: "asc" }, include: goalVersionInclude } },
+    });
+    const found = new Map<string, VersionRow[]>();
+    for (const [goalId, origin] of chains) found.set(goalId, before.filter((goal) => (goal.origin_goal_id ?? goal.id) === origin).flatMap((goal) => goal.versions));
+    return found;
+  }
+
   // The goals with whether each can be deleted: the caller may and no evidence was written against it. The same rules deleteGoal applies.
   private static async goalsOf(db: typeof prismaClient, plan: PlanRow, mayDelete: boolean): Promise<IepGoalResponse[]> {
     const withEvidence = mayDelete
       ? new Set((await db.iepEvidenceEntry.groupBy({ by: ["goal_id"], where: { goal_id: { in: plan.goals.map((goal) => goal.id) } } })).map((row) => row.goal_id))
       : new Set<string>();
-    return plan.goals.map((goal) => toGoalResponse(goal, mayDelete && !withEvidence.has(goal.id)));
+    const earlier = await IepService.earlierVersions(db, plan);
+    return plan.goals.map((goal) => toGoalResponse(goal, mayDelete && !withEvidence.has(goal.id), earlier.get(goal.id) ?? []));
   }
 }

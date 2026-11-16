@@ -12,6 +12,7 @@ import type { IepProgressResponse, IepStudentListResponse } from "../model/iep-m
 import { toParentSafeReport, type IepCoverageResponse, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { addDays, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
+import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
 import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WRITER } from "./iep-world";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
@@ -419,6 +420,8 @@ describe("review of the weekly report", () => {
 
 describe("the monthly, mid semester and semester reports", () => {
   it("sums up every approved weekly report of the month, and keeps where each came from", async () => {
+    // The plans are prepared before the weeks are written, so each week carries the goal of the one before: one chain.
+    await IepPlanAutomationService.prepare(world.id("ana"), [W2, W3].map((start) => ({ start, end: addDays(start, 6) })));
     const made = await approvedWeeks([W1, W2, W3]);
 
     const res = await summaryOf(await signIn(teacher, WRITER), "ana");

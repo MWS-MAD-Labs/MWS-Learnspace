@@ -37,7 +37,7 @@ const submittedIn = (studentIds: string[], from: Date, to: Date): Prisma.IepEvid
 export async function loadCoverage(db: Db, studentId: string, period: { start: Date; end: Date }): Promise<CoverageEntry[]> {
   const entries = await db.iepEvidenceEntry.findMany({ where: submittedIn([studentId], period.start, period.end), include: coverageEntryInclude });
   const versions = await db.iepGoalVersion.findMany({ where: { id: { in: [...new Set(entries.map((entry) => entry.goal_version_id))] } }, select: { id: true, goal_text: true, strategy_support: true, success_criteria: true } });
-  const goals = await db.iepGoal.findMany({ where: { id: { in: [...new Set(entries.map((entry) => entry.goal_id))] } }, select: { id: true, status: true } });
+  const goals = await db.iepGoal.findMany({ where: { id: { in: [...new Set(entries.map((entry) => entry.goal_id))] } }, select: { id: true, status: true, origin_goal_id: true } });
   const versionById = new Map(versions.map((version) => [version.id, version]));
   const goalById = new Map(goals.map((goal) => [goal.id, goal]));
   return entries.map((entry) => ({ ...entry, goal_version: versionById.get(entry.goal_version_id)!, goal: goalById.get(entry.goal_id)! }));

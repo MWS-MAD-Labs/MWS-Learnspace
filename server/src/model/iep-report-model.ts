@@ -6,6 +6,8 @@ import { formatIsoDate } from "../utils/date";
 // What a report holds once built. It is stored as it was, so a later change to the evidence never rewrites it.
 export type IepReportSnapshotGoal = {
   goal_id: string;
+  // The first goal of the chain this goal carries on, so a summary follows one goal through the weeks. Older snapshots do not have it.
+  chain_id?: string;
   goal_version_id: string;
   goal_text: string;
   strategy_support: string;
@@ -194,7 +196,7 @@ export const coverageEntryInclude = { evidence: { select: { week_starting: true 
 
 export type CoverageEntry = Prisma.IepEvidenceEntryGetPayload<{ include: typeof coverageEntryInclude }> & {
   goal_version: { goal_text: string; strategy_support: string; success_criteria: string };
-  goal: { status: "ACTIVE" | "ACHIEVED" };
+  goal: { status: "ACTIVE" | "ACHIEVED"; origin_goal_id: string | null };
 };
 
 export const coverageHash = (entries: readonly { id: string; updated_at: Date }[]) =>
@@ -223,13 +225,15 @@ export function buildSummarySnapshot(
   weeksMissing: string[] = [],
 ): IepReportSnapshot {
   const ordered = [...sources].sort((a, b) => a.plan.period_start.localeCompare(b.plan.period_start));
+  // A goal is followed by its chain, so a goal whose words changed on the way stays one; a snapshot made before chains has the words.
   const merged = new Map<string, IepReportSnapshotGoal>();
   const idOf = new Map<string, string>();
   for (const source of ordered) {
     for (const goal of source.snapshot.goals) {
-      const before = merged.get(goal.goal_text);
+      const key = goal.chain_id ?? `words:${goal.goal_text}`;
+      const before = merged.get(key);
       idOf.set(goal.goal_id, before?.goal_id ?? goal.goal_id);
-      merged.set(goal.goal_text, before ? { ...goal, goal_id: before.goal_id, evidence_count: before.evidence_count + goal.evidence_count } : goal);
+      merged.set(key, before ? { ...goal, goal_id: before.goal_id, chain_id: before.chain_id, evidence_count: before.evidence_count + goal.evidence_count } : goal);
     }
   }
   const entries = ordered.flatMap((source) => source.snapshot.entries.map((entry) => ({ ...entry, goal_id: idOf.get(entry.goal_id) ?? entry.goal_id }))).sort((a, b) => a.week_starting.localeCompare(b.week_starting));
@@ -275,6 +279,7 @@ export function buildSnapshot(
       const latest = goalEntries[goalEntries.length - 1]!;
       return {
         goal_id: latest.goal_id,
+        chain_id: latest.goal.origin_goal_id ?? latest.goal_id,
         goal_version_id: latest.goal_version_id,
         goal_text: latest.goal_version.goal_text,
         strategy_support: latest.goal_version.strategy_support,

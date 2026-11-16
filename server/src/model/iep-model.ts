@@ -127,15 +127,31 @@ export const toVersionResponse = (row: VersionRow): IepGoalVersionResponse => ({
   created_by: row.created_by.email,
 });
 
-export const toGoalResponse = (goal: PlanRow["goals"][number], canDelete = false): IepGoalResponse => ({
-  id: goal.id,
-  status: goal.status,
-  lifecycle_version: goal.lifecycle_version,
-  achieved_at: goal.achieved_at?.toISOString() ?? null,
-  can_delete: canDelete,
-  current: toVersionResponse(goal.versions[0]!),
-  history: goal.versions.slice(1).map(toVersionResponse),
-});
+const sameWords = (a: VersionRow, b: VersionRow) => a.goal_text === b.goal_text && a.strategy_support === b.strategy_support && a.success_criteria === b.success_criteria;
+
+// The versions of a goal, newest first, with those of the goals it carries on before its own (`earlier`, oldest first). A copy starts
+// from the words of the goal before it, so a version that only repeats the one before it is left out. The numbers run on from the first
+// goal of the chain: a goal carried into the third week and changed there is "Version 2", not "Version 1" again.
+export function chainedVersions(own: readonly VersionRow[], earlier: readonly VersionRow[]): IepGoalVersionResponse[] {
+  const oldestFirst = [...earlier, ...[...own].reverse()];
+  const distinct = oldestFirst.filter((row, index) => index === 0 || !sameWords(row, oldestFirst[index - 1]!));
+  return distinct.map((row, index) => ({ ...toVersionResponse(row), version: index + 1 })).reverse();
+}
+
+export const toGoalResponse = (goal: PlanRow["goals"][number], canDelete = false, earlier: readonly VersionRow[] = []): IepGoalResponse => {
+  const versions = earlier.length > 0 ? chainedVersions(goal.versions, earlier) : goal.versions.map(toVersionResponse);
+  return {
+    id: goal.id,
+    status: goal.status,
+    lifecycle_version: goal.lifecycle_version,
+    achieved_at: goal.achieved_at?.toISOString() ?? null,
+    can_delete: canDelete,
+    current: versions[0]!,
+    history: versions.slice(1),
+  };
+};
+
+export type { VersionRow };
 
 export const planStatusOf = (plan: { readiness: "DRAFT" | "READY"; closed_at: Date | null } | null): IepPlanStatus =>
   plan === null ? IepPlanStatus.NOT_STARTED : plan.closed_at !== null ? IepPlanStatus.CLOSED : plan.readiness === "READY" ? IepPlanStatus.READY : IepPlanStatus.DRAFT;

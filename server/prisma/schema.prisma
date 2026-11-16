@@ -542,6 +542,10 @@ model IepGoal {
   status            IepGoalStatus      @default(ACTIVE)
   lifecycle_version Int                @default(1)
   achieved_at       DateTime?
+  // The first goal of the chain this goal carries on: a goal carried into the next week is the same goal. Null for the first one.
+  origin_goal_id    String?            @db.Uuid
+  origin            IepGoal?           @relation("IepGoalChain", fields: [origin_goal_id], references: [id], onDelete: SetNull)
+  carried           IepGoal[]          @relation("IepGoalChain")
   versions          IepGoalVersion[]
   changes           IepChange[]
   notes             IepPlanNote[]
@@ -550,6 +554,7 @@ model IepGoal {
   updated_at        DateTime           @updatedAt
 
   @@index([plan_id, status])
+  @@index([origin_goal_id])
   @@map("iep_goals")
 }
 
