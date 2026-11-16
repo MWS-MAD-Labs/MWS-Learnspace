@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepQueueCountsPath, iepWeeksPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepQueueCountsPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepReadiness } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { iepDesignResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepQueueCountsResponseSchema, iepWeeksResponseSchema, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
+import { iepDesignResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepQueueCountsResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -24,6 +24,8 @@ export async function fetchIepWeeks(): Promise<ApiResult<IepCalendarWeek[]>> {
   const result = await read(iepWeeksPath(), iepWeeksResponseSchema);
   return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
 }
+
+export const fetchIepWork = (): Promise<ApiResult<IepWork>> => read(iepWorkPath(), iepWorkResponseSchema);
 
 export const fetchIepQueueCounts = (): Promise<ApiResult<IepQueueCounts>> => read(iepQueueCountsPath(), iepQueueCountsResponseSchema);
 

@@ -15,4 +15,7 @@ export const sourcesFor = (permissions: readonly string[], sources: Partial<Reco
   (Object.keys(sources) as AttentionKey[]).filter((key) => sources[key]!.permissions.some((permission) => permissions.includes(permission)));
 
 // A menu item shows the dot when its source says something waits.
-export const showsDot = (item: Pick<NavItem, "attention">, flags: AttentionFlags): boolean => item.attention !== undefined && flags[item.attention] === true;
+export const showsDot = (item: Pick<NavItem, "attention">, flags: AttentionFlags): boolean => {
+  const keys: readonly AttentionKey[] = item.attention === undefined ? [] : typeof item.attention === "string" ? [item.attention] : item.attention;
+  return keys.some((key) => flags[key] === true);
+};

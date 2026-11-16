@@ -57,6 +57,8 @@ export const LIMITS = {
   IEP_WEEK_DAYS_MAX: 62,
   // Four weeks a month for the semesters of a school year, with room for the ones a manager adds.
   IEP_CALENDAR_WEEKS_MAX: 120,
+  // The students shown in the weekly work of an SE teacher; the server sends this many at most.
+  IEP_WORK_MAX: 100,
   IEP_STATUS_MAX: 40,
   // A note of the coordinator on a plan or one of its goals, and the most a plan is read with.
   IEP_NOTE_MAX: 500,

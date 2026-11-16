@@ -19,7 +19,7 @@ export type NavItem = {
   // One permission, or a list where any one is enough.
   permission: Permission | readonly Permission[];
   // Shows a red dot while this has something waiting for the person.
-  attention?: AttentionKey;
+  attention?: AttentionKey | readonly AttentionKey[];
 };
 
 // A section with a label can be collapsed. Without a label it is always open.
@@ -58,7 +58,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: ClipboardList,
         permission: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD],
       },
-      { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ, attention: AttentionKey.IEP },
+      { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ, attention: [AttentionKey.IEP, AttentionKey.IEP_WORK] },
     ],
   },
   {

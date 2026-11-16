@@ -18,7 +18,8 @@ describe("who has something waiting", () => {
   it("asks a source only for the people who hold one of its permissions", () => {
     expect(sourcesFor([Permission.IEP_MANAGE], ATTENTION_SOURCES)).toEqual([AttentionKey.IEP]);
     expect(sourcesFor([Permission.IEP_APPROVE], ATTENTION_SOURCES)).toEqual([AttentionKey.IEP]);
-    expect(sourcesFor([Permission.IEP_READ, Permission.IEP_WRITE], ATTENTION_SOURCES)).toEqual([]);
+    expect(sourcesFor([Permission.IEP_READ, Permission.IEP_WRITE], ATTENTION_SOURCES)).toEqual([AttentionKey.IEP_WORK]);
+    expect(sourcesFor([Permission.IEP_READ], ATTENTION_SOURCES)).toEqual([]);
     expect(sourcesFor([Permission.USE], ATTENTION_SOURCES)).toEqual([]);
   });
 

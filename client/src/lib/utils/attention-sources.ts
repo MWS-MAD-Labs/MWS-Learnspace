@@ -1,4 +1,4 @@
-import { fetchIepQueueCounts } from "#lib/api/iep-api.ts";
+import { fetchIepQueueCounts, fetchIepWork } from "#lib/api/iep-api.ts";
 import { AttentionKey } from "#lib/constants/attention.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -10,6 +10,14 @@ export const ATTENTION_SOURCES: Partial<Record<AttentionKey, AttentionSource>> =
     permissions: [Permission.IEP_MANAGE, Permission.IEP_APPROVE],
     load: async () => {
       const result = await fetchIepQueueCounts();
+      return result.status === LoadStatus.OK ? result.data.attention : null;
+    },
+  },
+  // The SE teacher has the weeks of their students to write.
+  [AttentionKey.IEP_WORK]: {
+    permissions: [Permission.IEP_WRITE],
+    load: async () => {
+      const result = await fetchIepWork();
       return result.status === LoadStatus.OK ? result.data.attention : null;
     },
   },

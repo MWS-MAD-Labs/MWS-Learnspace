@@ -2,4 +2,6 @@
 // has something to wait for, then its source in lib/utils/attention-sources.ts.
 export enum AttentionKey {
   IEP = "iep",
+  // What an SE teacher still owes for this week.
+  IEP_WORK = "iep-work",
 }

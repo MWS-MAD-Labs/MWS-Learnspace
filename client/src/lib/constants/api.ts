@@ -180,6 +180,8 @@ export enum IepQuery {
   SIZE = "size",
 }
 
+export type IepWorkPath = "/api/iep/work";
+export const iepWorkPath = (): IepWorkPath => "/api/iep/work";
 export type IepWeeksPath = "/api/iep/weeks";
 export const iepWeeksPath = (): IepWeeksPath => "/api/iep/weeks";
 export type IepCountsPath = "/api/iep/queue-counts";
@@ -231,6 +233,7 @@ export type ApiUrl =
   | IepPath
   | IepCountsPath
   | IepWeeksPath
+  | IepWorkPath
   | ClassesPath
   | ClassStudentsPath
   | ClassAttendancePath

@@ -1,21 +1,26 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import DashboardHeader from "#lib/components/dashboard/DashboardHeader.svelte";
+  import IepWork from "#lib/components/dashboard/IepWork.svelte";
   import AuditSummary from "#lib/components/dashboard/AuditSummary.svelte";
   import ObservationSummary from "#lib/components/dashboard/ObservationSummary.svelte";
   import SchoolSummary from "#lib/components/dashboard/SchoolSummary.svelte";
   import { Permission } from "#lib/constants/permissions.ts";
   import { AuditSummaryState } from "#lib/stores/audit-summary.svelte.ts";
   import { holidays } from "#lib/stores/holidays.svelte.ts";
+  import { IepWorkState } from "#lib/stores/iep-work.svelte.ts";
   import { ObservationSummaryState } from "#lib/stores/observation-summary.svelte.ts";
   import { SchoolSummaryState } from "#lib/stores/school-summary.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { showsAttendanceDashboard } from "#lib/utils/dashboard.ts";
+  import { showsAttendanceDashboard, showsIepWork } from "#lib/utils/dashboard.ts";
 
   // Those who assign observations get the overview of them, whatever else they hold.
   const canSeeObservations = session.user?.permissions.includes(Permission.OBSERVATION_MANAGE) ?? false;
   const canSeeAttendance = session.user ? showsAttendanceDashboard(session.user) : false;
   const canSeeAudit = session.user?.permissions.includes(Permission.AUDIT_READ) ?? false;
+  // The SE teacher sees the students whose evidence of this week is still to write.
+  const canSeeIepWork = session.user ? showsIepWork(session.user) : false;
+  const iepWork = new IepWorkState();
   const observationSummary = new ObservationSummaryState();
   const auditSummary = new AuditSummaryState();
   const summary = new SchoolSummaryState(session.user?.permissions ?? []);
@@ -31,6 +36,9 @@
     if (canSeeObservations) untrack(() => observationSummary.load());
   });
   $effect(() => {
+    if (canSeeIepWork) untrack(() => iepWork.load());
+  });
+  $effect(() => {
     if (canSeeAudit) untrack(() => auditSummary.load());
   });
 </script>
@@ -40,6 +48,10 @@
 
   {#if canSeeAttendance}
     <SchoolSummary {summary} />
+  {/if}
+
+  {#if canSeeIepWork}
+    <IepWork work={iepWork} />
   {/if}
 
   {#if canSeeObservations}

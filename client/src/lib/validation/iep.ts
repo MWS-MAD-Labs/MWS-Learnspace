@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md.
@@ -119,6 +119,23 @@ export const iepCalendarWeekSchema = z.object({
 });
 export const iepWeeksResponseSchema = z.object({ data: z.object({ items: z.array(iepCalendarWeekSchema).max(LIMITS.IEP_CALENDAR_WEEKS_MAX) }) });
 
+// The students an SE teacher still owes evidence for this week.
+export const iepWorkSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+        plan: iepPlanInfoSchema,
+        state: z.enum([IepEvidenceState.NOT_STARTED, IepEvidenceState.DRAFT]),
+        goal_count: z.number().int().min(1).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
+      }),
+    )
+    .max(LIMITS.IEP_WORK_MAX),
+  total: z.number().int().min(0),
+  attention: z.boolean(),
+});
+export const iepWorkResponseSchema = z.object({ data: iepWorkSchema });
+
 export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), ready_to_mark: z.number().int().min(0), reports_to_review: z.number().int().min(0), attention: z.boolean() });
 export const iepQueueCountsResponseSchema = z.object({ data: iepQueueCountsSchema });
 
@@ -130,6 +147,8 @@ export type IepList = z.infer<typeof iepListSchema>;
 export type IepQueueCounts = z.infer<typeof iepQueueCountsSchema>;
 export type IepPlanInfo = z.infer<typeof iepPlanInfoSchema>;
 export type IepPlanItem = z.infer<typeof iepPlanItemSchema>;
+export type IepWork = z.infer<typeof iepWorkSchema>;
+export type IepWorkItem = IepWork["items"][number];
 export type IepCalendarWeek = z.infer<typeof iepCalendarWeekSchema>;
 export type IepNote = z.infer<typeof iepNoteSchema>;
 

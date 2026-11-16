@@ -1611,3 +1611,17 @@ export enum IepClosingText {
   INTRO = "This week closes the period. The goals of every week of it are gathered here, the achieved ones too.",
   NONE = "The summary appears once a weekly report of the period is approved.",
 }
+
+// The weekly work of an SE teacher on the Dashboard: the students whose evidence of this week is still to write.
+export enum IepWorkText {
+  TITLE = "IEP This Week",
+  LOADING = "Loading the IEP work of this week...",
+  FAILED_TITLE = "Could not load the IEP work of this week",
+  INTRO = "These students still need the evidence of this week.",
+  EMPTY = "Nothing to write this week. The evidence of every student you support is in.",
+  LIST_LABEL = "Students to write evidence for",
+  WRITE = "Write Evidence",
+  GOALS_ONE = "active goal",
+  GOALS_MANY = "active goals",
+  MORE = "more students are not shown. Open the IEP to see all of them.",
+}

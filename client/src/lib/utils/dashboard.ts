@@ -12,6 +12,9 @@ const ATTENDANCE_PERMISSIONS: readonly Permission[] = [
 export const showsAttendanceDashboard = (user: Pick<Me, "permissions">) =>
   ATTENDANCE_PERMISSIONS.some((permission) => user.permissions.includes(permission));
 
+// The weekly work of the SE teacher is for those who write the evidence, nobody else.
+export const showsIepWork = (user: Pick<Me, "permissions">) => user.permissions.includes(Permission.IEP_WRITE);
+
 const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name, undefined, { numeric: true });
 
 
