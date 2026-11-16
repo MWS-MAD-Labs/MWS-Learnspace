@@ -117,15 +117,15 @@ describe("adding a file to the evidence of a week", () => {
     expect(await prismaClient.iepAttachment.count()).toBe(0);
   });
 
-  it("keeps a week to five files, and removes the file that did not make it", async () => {
+  it("keeps a week to three files, and removes the file that did not make it", async () => {
     const { planId } = await ready();
     const cookie = await signIn(world.teacherOne, WRITER);
     for (let index = 0; index < LIMITS.IEP_ATTACHMENTS_MAX; index += 1) expect((await upload(planId, cookie, { bytes: JPEG, name: `${index}.jpg` })).status).toBe(201);
 
-    const sixth = await upload(planId, cookie, { bytes: JPEG, name: "6.jpg" });
+    const fourth = await upload(planId, cookie, { bytes: JPEG, name: "4.jpg" });
 
-    expect(sixth.status).toBe(409);
-    expect(sixth.body.errors).toBe(IepErrorMessage.ATTACHMENT_TOO_MANY);
+    expect(fourth.status).toBe(409);
+    expect(fourth.body.errors).toBe(IepErrorMessage.ATTACHMENT_TOO_MANY);
     expect(await prismaClient.iepAttachment.count()).toBe(LIMITS.IEP_ATTACHMENTS_MAX);
   });
 
