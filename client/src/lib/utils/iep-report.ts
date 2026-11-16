@@ -7,12 +7,13 @@ import {
   IepReportText,
   IepReportTypeLabel,
   IepReviewDecisionLabel,
+  IepReviewQueueText,
 } from "#lib/constants/copy.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { iepStudentReportsRoute } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewStage } from "#lib/constants/iep.ts";
+import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewQueue, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
 import { formatSchoolDateTime, shortDateLabel, todayIn } from "./school-date.ts";
@@ -176,3 +177,40 @@ export function latestByColumn(reports: readonly IepReportItem[]): OverviewColum
     { type: IepReportType.SEMESTER, title: REPORT_TYPE_LABEL[IepReportType.SEMESTER], report: newest([IepReportType.MID_SEMESTER, IepReportType.SEMESTER]) },
   ];
 }
+
+// ---- The queue of a reviewer
+
+export const REVIEW_QUEUE_COLUMNS: readonly TableColumn[] = [
+  column(ReportColumn.STUDENT, IepReportColumnLabel.STUDENT),
+  column(ReportColumn.TYPE, IepReportColumnLabel.TYPE),
+  column(ReportColumn.PERIOD, IepReportColumnLabel.PERIOD),
+  column(ReportColumn.STATUS, IepReportColumnLabel.STATUS),
+  column(ReportColumn.UPDATED, IepReportColumnLabel.UPDATED),
+];
+
+export const REVIEW_QUEUE_LABEL: Record<IepReviewQueue, IepReviewQueueText> = {
+  [IepReviewQueue.AWAITING]: IepReviewQueueText.AWAITING,
+  [IepReviewQueue.REVISION_REQUESTED]: IepReviewQueueText.REVISION_REQUESTED,
+  [IepReviewQueue.APPROVED]: IepReviewQueueText.APPROVED,
+  [IepReviewQueue.ALL]: IepReviewQueueText.ALL,
+};
+
+export const REVIEW_QUEUE_EMPTY: Record<IepReviewQueue, IepReviewQueueText> = {
+  [IepReviewQueue.AWAITING]: IepReviewQueueText.EMPTY_AWAITING,
+  [IepReviewQueue.REVISION_REQUESTED]: IepReviewQueueText.EMPTY_REVISION_REQUESTED,
+  [IepReviewQueue.APPROVED]: IepReviewQueueText.EMPTY_APPROVED,
+  [IepReviewQueue.ALL]: IepReviewQueueText.EMPTY_ALL,
+};
+
+export const REVIEW_QUEUE_TABS = Object.values(IepReviewQueue).map((value) => ({ value, label: REVIEW_QUEUE_LABEL[value] }));
+
+export const REVIEW_STAGE_LABEL: Record<IepReviewStage, IepReviewQueueText> = {
+  [IepReviewStage.COORDINATOR]: IepReviewQueueText.STAGE_COORDINATOR,
+  [IepReviewStage.DIRECTOR]: IepReviewQueueText.STAGE_DIRECTOR,
+};
+
+// The director never reviews a weekly report: it ends with the coordinator.
+export const reviewTypeOptions = (stage: IepReviewStage) => REPORT_TYPE_OPTIONS.filter((option) => stage === IepReviewStage.COORDINATOR || option.value !== IepReportType.WEEKLY);
+
+// The stage a reviewer opens on, the first they hold; null for someone who reviews nothing.
+export const firstReviewStage = (permissions: readonly string[]): IepReviewStage | null => reviewStages(permissions)[0] ?? null;

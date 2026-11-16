@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepReportQueuePath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
 import { AttentionKey } from "#lib/constants/attention.ts";
-import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepReviewQueueText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -87,9 +87,14 @@ describe("/iep", () => {
     expect(cells(bodyRows()[1]!)[5]).toBe("-");
   });
 
-  it("gives the coordinator tabs with how many each list holds, and asks the server for the list that was chosen", async () => {
-    const REPORTS = iepStudentsPath({ queue: "REPORTS_TO_REVIEW", page: "1", size: "10" });
-    const fetch = mockApi({ [LIST]: [ok(iepList([iepStudent(), iepStudent({ student: BUDI })]))], [REPORTS]: [ok(iepList([iepStudent({ awaiting_review: 2 })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
+  it("gives the coordinator tabs with how many each list holds, and opens the queue of reports on Reports to Review", async () => {
+    const QUEUE = iepReportQueuePath({ stage: "COORDINATOR", queue: "AWAITING", page: "1", size: "10" });
+    const fetch = mockApi({
+      [LIST]: [ok(iepList([iepStudent(), iepStudent({ student: BUDI })]))],
+      [QUEUE]: [ok({ items: [reportItem({ status: IepReportStatus.COORDINATOR_REVIEW })], paging: { page: 1, size: 10, total: 1, total_pages: 1 } })],
+      [iepStudentsPath({ queue: "REPORTS_TO_REVIEW", page: "1", size: "10" })]: [ok(iepList([iepStudent({ awaiting_review: 2 })]))],
+      [iepQueueCountsPath()]: [ok(COUNTS)],
+    });
     as(MANAGER);
     render(ListPage);
     await screen.findByRole("table");
@@ -98,10 +103,11 @@ describe("/iep", () => {
     expect(screen.getByRole("tab", { name: new RegExp(IepListText.ALL_STUDENTS) })).toHaveAttribute("aria-selected", "true");
     await userEvent.click(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) }));
 
-    await vi.waitFor(() => expect(bodyRows()).toHaveLength(1));
-    expect(fetch.mock.calls.some(([url]) => String(url).includes("queue=REPORTS_TO_REVIEW"))).toBe(true);
+    await screen.findByRole("table", { name: IepReviewQueueText.CAPTION });
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/api/iep/report-queue"))).toBe(true);
     expect(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) })).toHaveAttribute("aria-selected", "true");
   });
+
 
   it("puts a dot on the lists that have something waiting, and tells the menu when nothing waits any more", async () => {
     const { attention } = await import("#lib/stores/attention.svelte.ts");

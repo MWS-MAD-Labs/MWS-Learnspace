@@ -1,21 +1,23 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
+  import IepReviewQueue from "#lib/components/iep/IepReviewQueue.svelte";
   import IepStudentTable from "#lib/components/iep/IepStudentTable.svelte";
   import { ErrorState, InlineLoader, Select, TabList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepListText, IepText } from "#lib/constants/copy.ts";
-  import { ALL_PLAN_STATUSES, IepPlanStatus } from "#lib/constants/iep.ts";
+  import { ALL_PLAN_STATUSES, IepPlanStatus, IepQueue } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { IepListState } from "#lib/stores/iep-list.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { canReviewReports } from "#lib/utils/iep-report.ts";
+  import { canReviewReports, reviewStages } from "#lib/utils/iep-report.ts";
   import { PLAN_STATUS_LABEL, iepQueueTabs } from "#lib/utils/iep.ts";
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const list = new IepListState();
   const reviewer = $derived(canReviewReports(session.user?.permissions ?? []));
+  const stages = $derived(reviewStages(session.user?.permissions ?? []));
   const coordinator = $derived(session.user?.permissions.includes(Permission.IEP_MANAGE) ?? false);
   const tabs = $derived(iepQueueTabs(session.user?.permissions ?? [], list.counts));
   type StatusFilter = IepPlanStatus | typeof ALL_PLAN_STATUSES;
@@ -42,15 +44,19 @@
     {#if tabs.length > 1}
       <TabList id="iep-queue" label={IepListText.TABS_LABEL} {tabs} value={list.queue} onchange={(value) => list.setQueue(value)} />
     {/if}
-    <div class="bar">
-      <Select id="iep-status" label={IepText.STATUS_LABEL} options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />
-    </div>
-    {#if list.status === LoadStatus.OK && list.data}
-      <IepStudentTable {list} {reviewer} {coordinator} />
-    {:else if list.status === LoadStatus.UNAVAILABLE || list.status === LoadStatus.FORBIDDEN || list.status === LoadStatus.NOT_FOUND}
-      <ErrorState title={IepText.FAILED_TITLE} onretry={() => list.load()} />
+    {#if list.queue === IepQueue.REPORTS_TO_REVIEW && stages.length > 0}
+      <IepReviewQueue {stages} />
     {:else}
-      <InlineLoader label={IepText.LOADING} />
+      <div class="bar">
+        <Select id="iep-status" label={IepText.STATUS_LABEL} options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />
+      </div>
+      {#if list.status === LoadStatus.OK && list.data}
+        <IepStudentTable {list} {reviewer} {coordinator} />
+      {:else if list.status === LoadStatus.UNAVAILABLE || list.status === LoadStatus.FORBIDDEN || list.status === LoadStatus.NOT_FOUND}
+        <ErrorState title={IepText.FAILED_TITLE} onretry={() => list.load()} />
+      {:else}
+        <InlineLoader label={IepText.LOADING} />
+      {/if}
     {/if}
   </section>
 {/if}

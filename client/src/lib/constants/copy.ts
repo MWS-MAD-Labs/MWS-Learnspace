@@ -1644,3 +1644,22 @@ export enum IepWorkText {
   GOALS_MANY = "active goals",
   MORE = "more students are not shown. Open the IEP to see all of them.",
 }
+
+// The reports a reviewer works through: those waiting for them, sent back, approved, or all that were sent.
+export enum IepReviewQueueText {
+  TABS_LABEL = "Lists of reports",
+  AWAITING = "Awaiting My Review",
+  REVISION_REQUESTED = "Revision Requested",
+  APPROVED = "Approved",
+  ALL = "All Reports",
+  STAGE_LABEL = "Review As",
+  STAGE_COORDINATOR = "Coordinator",
+  STAGE_DIRECTOR = "Director",
+  CAPTION = "Reports to review",
+  LOADING = "Loading the reports...",
+  FAILED_TITLE = "Could not load the reports",
+  EMPTY_AWAITING = "No report is waiting for your review.",
+  EMPTY_REVISION_REQUESTED = "No report is waiting for a revision.",
+  EMPTY_APPROVED = "No report was approved yet.",
+  EMPTY_ALL = "No report was sent for review yet.",
+}

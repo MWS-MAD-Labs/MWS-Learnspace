@@ -171,6 +171,7 @@ export type IepPath =
   | `/api/iep/plans/${string}`
   | `/api/iep/goals/${string}`
   | `/api/iep/attachments/${string}`
+  | `/api/iep/report-queue?${string}`
   | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`;
 
@@ -212,6 +213,7 @@ export enum IepReportQuery {
 
 const reportQuery = (params: Partial<Record<IepReportQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 export const iepStudentReportsPath = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `${iepStudentPath(studentId)}/reports?${reportQuery(params)}`;
+export const iepReportQueuePath = (params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `/api/iep/report-queue?${reportQuery(params)}`;
 export const iepReportPath = (reportId: string): IepPath => `/api/iep/reports/${encodeURIComponent(reportId)}`;
 export const iepReportSubmitPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/submit`;
 export const iepReportDecisionPath = (reportId: string, stage: "coordinator" | "director"): IepPath => `${iepReportPath(reportId)}/${stage}-decision`;

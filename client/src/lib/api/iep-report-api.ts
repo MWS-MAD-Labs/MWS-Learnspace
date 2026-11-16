@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
 import { IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
@@ -19,6 +19,9 @@ const parseReport = (body: unknown): IepReport | null => reportResponseSchema.sa
 
 export const fetchStudentReports = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): Promise<ApiResult<IepReportList>> =>
   read(iepStudentReportsPath(studentId, params), reportListResponseSchema);
+
+// The reports a reviewer is to look at, across the students of their unit.
+export const fetchReportQueue = (params: Partial<Record<IepReportQuery, string>>): Promise<ApiResult<IepReportList>> => read(iepReportQueuePath(params), reportListResponseSchema);
 
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
 
