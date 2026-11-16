@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
+  import IepEvidenceAttachments from "#lib/components/iep/IepEvidenceAttachments.svelte";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
   import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
   import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
@@ -98,6 +99,9 @@
             <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} {state} />
           {/each}
         </div>
+      {/if}
+      {#if state.attachments.length > 0 || state.canAttach}
+        <IepEvidenceAttachments {state} />
       {/if}
       <IepEvidenceReopenDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}

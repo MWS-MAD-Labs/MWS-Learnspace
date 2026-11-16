@@ -31,6 +31,16 @@ async function withRefresh(send: () => Promise<JsonResponse>): Promise<JsonRespo
   return send();
 }
 
+// A form with a file. The browser writes the content type, with the boundary, so none is set here.
+async function sendForm(path: ApiUrl, form: FormData): Promise<JsonResponse> {
+  try {
+    const response = await fetch(path, { method: HttpMethod.POST, credentials: "include", headers: { Accept: "application/json" }, body: form });
+    return { status: response.status, body: await response.json().catch(() => null) };
+  } catch {
+    return { status: NETWORK_ERROR_STATUS, body: null };
+  }
+}
+
 export const getJson = (path: ApiUrl | GuardianUrl) => sendJson(path, HttpMethod.GET);
 
 // The guardian portal has its own session, so these two never try the Hub token refresh.
@@ -41,5 +51,7 @@ export const getJsonWithRefresh = (path: ApiUrl) => withRefresh(() => getJson(pa
 export const putJsonWithRefresh = (path: ApiUrl, body: unknown) => withRefresh(() => sendJson(path, HttpMethod.PUT, body));
 
 export const postJsonWithRefresh = (path: ApiUrl, body: unknown) => withRefresh(() => sendJson(path, HttpMethod.POST, body));
+
+export const postFormWithRefresh = (path: ApiUrl, form: FormData) => withRefresh(() => sendForm(path, form));
 
 export const deleteJsonWithRefresh = (path: ApiUrl) => withRefresh(() => sendJson(path, HttpMethod.DELETE));

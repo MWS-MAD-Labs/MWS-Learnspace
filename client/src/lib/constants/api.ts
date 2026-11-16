@@ -170,6 +170,7 @@ export type IepPath =
   | `${ApiPath.IEP_STUDENTS}?${string}`
   | `/api/iep/plans/${string}`
   | `/api/iep/goals/${string}`
+  | `/api/iep/attachments/${string}`
   | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`;
 
@@ -225,6 +226,8 @@ const query = (params: Partial<Record<IepEvidenceQuery, string>>) => new URLSear
 export const iepEvidencePath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/evidence`;
 export const iepEvidenceWeekPath = (planId: string, week: string): IepPath => `${iepEvidencePath(planId)}?${query({ [IepEvidenceQuery.WEEK_STARTING]: week })}`;
 export const iepEvidenceWeeksPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/weeks`;
+export const iepAttachmentsPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/attachments`;
+export const iepAttachmentPath = (attachmentId: string): IepPath => `/api/iep/attachments/${encodeURIComponent(attachmentId)}`;
 export const iepEvidenceSubmitPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/submit`;
 export const iepEvidenceReopenPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/reopen`;
 

@@ -1,11 +1,11 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepEvidenceDiscardPath, iepEvidenceReopenPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
+import { iepAttachmentPath, iepAttachmentsPath, iepEvidenceDiscardPath, iepEvidenceReopenPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { evidenceResponseSchema, evidenceWeeksResponseSchema, type Evidence, type EvidenceEntryBody, type EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -33,6 +33,19 @@ export async function submitEvidence(planId: string, body: WeekBody): Promise<Ch
 
 export async function reopenEvidence(planId: string, body: { week_starting: string; expected_version: number; reason: string; confirmed: true }): Promise<ChangeResult<Evidence>> {
   return change(await postJsonWithRefresh(iepEvidenceReopenPath(planId), body), [HttpStatus.OK], parseEvidence);
+}
+
+// Adds a private file to the evidence of a week; the answer is the week, with its files.
+export async function uploadAttachment(planId: string, week: string, file: File): Promise<ChangeResult<Evidence>> {
+  const form = new FormData();
+  form.set("week_starting", week);
+  form.set("consent", "true");
+  form.set("file", file);
+  return change(await postFormWithRefresh(iepAttachmentsPath(planId), form), [HttpStatus.CREATED], parseEvidence);
+}
+
+export async function deleteAttachment(attachmentId: string): Promise<ChangeResult<Evidence>> {
+  return change(await deleteJsonWithRefresh(iepAttachmentPath(attachmentId)), [HttpStatus.OK], parseEvidence);
 }
 
 export async function discardEvidence(planId: string, week: string, version: number): Promise<ChangeResult<Evidence>> {

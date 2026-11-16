@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepEvidenceState } from "#lib/constants/iep.ts";
+import { IepAttachmentType, IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md, "Bukti mingguan".
@@ -38,6 +38,16 @@ export const evidenceEntrySchema = z.object({
   updated_at: z.string(),
 });
 
+export const attachmentSchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1).max(LIMITS.IEP_ATTACHMENT_NAME_MAX),
+  content_type: z.enum(IepAttachmentType),
+  size_bytes: z.number().int().min(1).max(LIMITS.IEP_ATTACHMENT_BYTES_MAX),
+  created_at: z.string(),
+  uploaded_by: z.string().max(LIMITS.EMAIL_MAX),
+  can_delete: z.boolean(),
+});
+
 export const evidenceSchema = z.object({
   student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
   week_starting: date,
@@ -46,6 +56,7 @@ export const evidenceSchema = z.object({
   submitted_at: z.string().nullable(),
   goals: z.array(evidenceGoalSchema).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
   entries: z.array(evidenceEntrySchema).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
+  attachments: z.array(attachmentSchema).max(LIMITS.IEP_ATTACHMENTS_MAX),
   no_school: z.boolean(),
   holiday_names: z.array(z.string().max(LIMITS.HOLIDAY_NAME_MAX)).max(LIMITS.IEP_COVERAGE_HOLIDAYS_MAX),
   can_write: z.boolean(),
@@ -61,6 +72,7 @@ export const evidenceResponseSchema = z.object({ data: evidenceSchema });
 export const evidenceWeeksResponseSchema = z.object({ data: evidenceWeeksSchema });
 
 export type EvidenceGoal = z.infer<typeof evidenceGoalSchema>;
+export type EvidenceAttachment = z.infer<typeof attachmentSchema>;
 export type EvidenceEntry = z.infer<typeof evidenceEntrySchema>;
 export type Evidence = z.infer<typeof evidenceSchema>;
 export type EvidenceWeeks = z.infer<typeof evidenceWeeksSchema>;

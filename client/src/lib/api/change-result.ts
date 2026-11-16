@@ -35,6 +35,6 @@ export function change<T>(response: JsonResponse, success: number[], read: (body
     const data = read(response.body);
     return data === null ? { status: LoadStatus.UNAVAILABLE } : { status: LoadStatus.OK, data };
   }
-  if (response.status === HttpStatus.BAD_REQUEST || response.status === HttpStatus.CONFLICT) return refusal(response);
+  if (response.status === HttpStatus.BAD_REQUEST || response.status === HttpStatus.CONFLICT || response.status === HttpStatus.PAYLOAD_TOO_LARGE) return refusal(response);
   return otherStatus(response);
 }

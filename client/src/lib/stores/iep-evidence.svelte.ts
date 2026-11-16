@@ -1,4 +1,4 @@
-import { discardEvidence, fetchEvidence, fetchEvidenceWeeks, reopenEvidence, saveEvidence, submitEvidence } from "#lib/api/iep-evidence-api.ts";
+import { deleteAttachment, discardEvidence, fetchEvidence, fetchEvidenceWeeks, reopenEvidence, saveEvidence, submitEvidence, uploadAttachment } from "#lib/api/iep-evidence-api.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepEvidenceFormText, IepEvidenceText, IepGoalListText, ToastMessage } from "#lib/constants/copy.ts";
@@ -19,7 +19,8 @@ import {
   type EntryField,
   type EntryForms,
 } from "#lib/utils/iep-evidence.ts";
-import type { Evidence } from "#lib/validation/iep-evidence.ts";
+import { attachmentIssue } from "#lib/utils/iep-attachments.ts";
+import type { Evidence, EvidenceAttachment } from "#lib/validation/iep-evidence.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
@@ -243,6 +244,94 @@ export class IepEvidenceWeekState {
     const result = await discardEvidence(this.planId, this.week, this.evidence.version);
     this.saving = false;
     if (await this.#settle(result, IepGoalListText.DISCARDED)) this.onSubmitted();
+  }
+
+  // ---- Attachments
+
+  chosen = $state<File | null>(null);
+  consent = $state(false);
+  attachError = $state<string | null>(null);
+  uploading = $state(false);
+  // Rises when the picker is to be emptied, so the same file can be chosen again.
+  pickerKey = $state(0);
+
+  get attachments(): EvidenceAttachment[] {
+    return this.evidence?.attachments ?? [];
+  }
+
+  // A file is added while the week is open for writing and has started; the server holds the same rules.
+  get canAttach(): boolean {
+    return this.open && !this.notStarted && !this.uploading && !this.saving;
+  }
+
+  // Adding needs a file the limits allow and the word that the family agrees.
+  get canUpload(): boolean {
+    return this.canAttach && this.chosen !== null && this.attachError === null && this.consent;
+  }
+
+  choose(file: File | null) {
+    this.chosen = file;
+    this.attachError = file ? attachmentIssue(file, this.attachments.length) : null;
+  }
+
+  setConsent(consent: boolean) {
+    this.consent = consent;
+  }
+
+  // The answer is the week as the server has it; what is typed in the forms and not saved stays as it is.
+  #keepForms(evidence: Evidence) {
+    if (!this.evidence) return;
+    this.evidence = { ...this.evidence, state: evidence.state, version: evidence.version, attachments: evidence.attachments };
+  }
+
+  async addAttachment() {
+    const file = this.chosen;
+    if (!this.canUpload || !file) return;
+    this.uploading = true;
+    const result = await uploadAttachment(this.planId, this.week, file);
+    this.uploading = false;
+    switch (result.status) {
+      case LoadStatus.OK:
+        this.#keepForms(result.data);
+        this.chosen = null;
+        this.pickerKey += 1;
+        this.consent = false;
+        this.attachError = null;
+        toast.success(IepEvidenceText.ATTACH_ADDED);
+        return;
+      case LoadStatus.INVALID:
+      case LoadStatus.CONFLICT:
+        this.attachError = result.message;
+        toast.error(result.message);
+        return;
+      case LoadStatus.REDIRECTING:
+        return;
+      case LoadStatus.FORBIDDEN:
+      case LoadStatus.NOT_FOUND:
+        await this.load();
+        return;
+      default:
+        toast.error(ToastMessage.FAILED);
+    }
+  }
+
+  // Takes a file away for good, after asking.
+  async removeAttachment(attachment: EvidenceAttachment) {
+    if (!attachment.can_delete || this.uploading || this.saving) return;
+    const sure = await confirm.ask({ title: IepEvidenceText.ATTACH_REMOVE_TITLE, message: `${attachment.name}. ${IepEvidenceText.ATTACH_REMOVE_MESSAGE}`, confirmLabel: IepEvidenceText.ATTACH_REMOVE });
+    if (!sure) return;
+    this.saving = true;
+    const result = await deleteAttachment(attachment.id);
+    this.saving = false;
+    if (result.status === LoadStatus.OK) {
+      this.#keepForms(result.data);
+      toast.success(IepEvidenceText.ATTACH_REMOVED);
+    } else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) {
+      toast.error(result.message);
+    } else if (result.status !== LoadStatus.REDIRECTING) {
+      toast.error(ToastMessage.FAILED);
+      await this.load();
+    }
   }
 
   // ---- Reopen

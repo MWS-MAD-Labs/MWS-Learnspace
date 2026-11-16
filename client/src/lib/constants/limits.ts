@@ -71,6 +71,10 @@ export const LIMITS = {
   IEP_EVIDENCE_OUTCOME_MAX: 4000,
   IEP_EVIDENCE_CONTEXT_MAX: 500,
   IEP_EVIDENCE_ENTRIES_MAX: 50,
+  // A private file added to the evidence of a week, as on the server: how big, how many, how long its name.
+  IEP_ATTACHMENT_BYTES_MAX: 5 * 1024 * 1024,
+  IEP_ATTACHMENTS_MAX: 5,
+  IEP_ATTACHMENT_NAME_MAX: 255,
   IEP_SCORE_MIN: 1,
   IEP_SCORE_MAX: 5,
   IEP_ACHIEVED_SCORE_MIN: 4,

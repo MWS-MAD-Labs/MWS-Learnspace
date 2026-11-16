@@ -35,6 +35,14 @@ export enum IepReadiness {
 }
 
 // Where one week of evidence stands (same values as the server).
+// What a file of the evidence can be, as the server says.
+export enum IepAttachmentType {
+  JPEG = "JPEG",
+  PNG = "PNG",
+  WEBP = "WEBP",
+  PDF = "PDF",
+}
+
 export enum IepEvidenceState {
   NOT_STARTED = "NOT_STARTED",
   DRAFT = "DRAFT",
