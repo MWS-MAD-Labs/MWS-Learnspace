@@ -5,7 +5,7 @@ import { HttpStatus } from "#lib/constants/ui.ts";
 import { evidenceResponseSchema, evidenceWeeksResponseSchema, type Evidence, type EvidenceEntryBody, type EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getBlobWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -42,6 +42,13 @@ export async function uploadAttachment(planId: string, week: string, file: File)
   form.set("consent", "true");
   form.set("file", file);
   return change(await postFormWithRefresh(iepAttachmentsPath(planId), form), [HttpStatus.CREATED], parseEvidence);
+}
+
+// The bytes of a file, to show a small preview of a photo. Read with the same authorization as the download.
+export async function fetchAttachmentBlob(attachmentId: string): Promise<ApiResult<Blob>> {
+  const response = await getBlobWithRefresh(iepAttachmentPath(attachmentId));
+  if (response.status === HttpStatus.OK && response.blob) return { status: LoadStatus.OK, data: response.blob };
+  return otherStatus({ status: response.status, body: null });
 }
 
 export async function deleteAttachment(attachmentId: string): Promise<ChangeResult<Evidence>> {

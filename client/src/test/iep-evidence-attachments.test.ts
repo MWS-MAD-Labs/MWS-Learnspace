@@ -55,7 +55,7 @@ afterEach(() => {
 describe("what the picker allows", () => {
   it("accepts a photo or a PDF within the limits, and says why not otherwise", () => {
     expect(attachmentIssue({ size: 1000, type: "image/jpeg" }, 0)).toBeNull();
-    expect(attachmentIssue({ size: 1000, type: "application/pdf" }, 4)).toBeNull();
+    expect(attachmentIssue({ size: 1000, type: "application/pdf" }, LIMITS.IEP_ATTACHMENTS_MAX - 1)).toBeNull();
     expect(attachmentIssue({ size: 1000, type: "application/zip" }, 0)).toBe(IepEvidenceText.ATTACH_TYPE_ERROR);
     expect(attachmentIssue({ size: LIMITS.IEP_ATTACHMENT_BYTES_MAX + 1, type: "image/png" }, 0)).toBe(IepEvidenceText.ATTACH_SIZE_ERROR);
     expect(attachmentIssue({ size: 0, type: "image/png" }, 0)).toBe(IepEvidenceText.ATTACH_EMPTY_ERROR);
@@ -83,7 +83,7 @@ describe("the files of a week", () => {
 
     const list = screen.getByRole("list", { name: IepEvidenceText.ATTACHMENTS_LIST });
     expect(within(list).getByText("work.png")).toBeInTheDocument();
-    expect(within(list).getByText(/PNG, 2 KB, .*sari@millennia21.id/)).toBeInTheDocument();
+    expect(within(list).getByText(/PNG, 2 KB, .*sari$/)).toBeInTheDocument();
     const link = within(list).getByRole("link", { name: `${IepEvidenceText.ATTACH_DOWNLOAD}: work.png` });
     expect(link).toHaveAttribute("href", iepAttachmentPath(FILE_ID));
     expect(link).toHaveAttribute("download", "work.png");
@@ -125,11 +125,11 @@ describe("adding a file", () => {
 
   it("refuses at once a file of the wrong kind or too big, with the reason and without a request", async () => {
     const fetch = await open(week([]));
-    const input = screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE);
 
-    await userEvent.upload(input, new File([new Uint8Array(10)], "run.zip", { type: "application/zip" }), { applyAccept: false });
+    await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), new File([new Uint8Array(10)], "run.zip", { type: "application/zip" }), { applyAccept: false });
     expect(screen.getByRole("alert")).toHaveTextContent(IepEvidenceText.ATTACH_TYPE_ERROR);
-    await userEvent.upload(input, png("big.png", LIMITS.IEP_ATTACHMENT_BYTES_MAX + 1));
+    await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ATTACH_CANCEL }));
+    await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png("big.png", LIMITS.IEP_ATTACHMENT_BYTES_MAX + 1));
     expect(screen.getByRole("alert")).toHaveTextContent(IepEvidenceText.ATTACH_SIZE_ERROR);
     await userEvent.click(screen.getByRole("checkbox", { name: IepEvidenceText.ATTACH_CONSENT }));
     expect(screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD })).toBeDisabled();
@@ -191,5 +191,80 @@ describe("taking a file away", () => {
     expect(calls(fetch, "DELETE")).toHaveLength(0);
     expect(screen.getByText("work.png")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: `${IepEvidenceText.ATTACH_REMOVE}: sheet.pdf` })).toBeNull();
+  });
+});
+
+describe("the room of the week", () => {
+  const many = (count: number) => Array.from({ length: count }, (_, index) => file({ id: `a7a70000-0000-4000-8000-00000000001${index}`, name: `file-${index}.pdf`, content_type: IepAttachmentType.PDF }));
+
+  it("says how many of the files of the week are used", async () => {
+    await open(week(many(1)));
+    expect(screen.getByText("1 of 3 files")).toBeInTheDocument();
+  });
+
+  it("puts a message in place of the box once the limit is reached, and brings the box back when one is removed", async () => {
+    vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    await open(week(many(LIMITS.IEP_ATTACHMENTS_MAX)), WRITER, { [iepAttachmentPath("a7a70000-0000-4000-8000-000000000010")]: [ok(week(many(LIMITS.IEP_ATTACHMENTS_MAX).slice(1)))] });
+
+    expect(screen.getByRole("status")).toHaveTextContent(IepEvidenceText.ATTACH_FULL);
+    expect(screen.getByText(`${LIMITS.IEP_ATTACHMENTS_MAX} of ${LIMITS.IEP_ATTACHMENTS_MAX} files`)).toBeInTheDocument();
+    expect(screen.queryByLabelText(IepEvidenceText.ATTACH_CHOOSE)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: `${IepEvidenceText.ATTACH_REMOVE}: file-0.pdf` }));
+
+    expect(await screen.findByLabelText(IepEvidenceText.ATTACH_CHOOSE)).toBeInTheDocument();
+    expect(screen.queryByText(IepEvidenceText.ATTACH_FULL)).toBeNull();
+  });
+
+  it("keeps the numbers of the copy in step with the limits", () => {
+    expect(IepEvidenceText.ATTACH_FULL).toContain(String(LIMITS.IEP_ATTACHMENTS_MAX));
+    expect(IepEvidenceText.ATTACH_COUNT_ERROR).toContain(String(LIMITS.IEP_ATTACHMENTS_MAX));
+  });
+});
+
+describe("the box to add a file", () => {
+  it("takes a file that is dropped on it, and shows what was chosen with a way to cancel", async () => {
+    await open(week([]));
+    const box = screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE).closest("label")!;
+
+    await fireEvent.dragOver(box);
+    expect(within(box).getByText(IepEvidenceText.ATTACH_DROP_ACTIVE)).toBeInTheDocument();
+    await fireEvent.drop(box, { dataTransfer: { files: [png("dropped.png")] } });
+
+    const chosen = await screen.findByLabelText(IepEvidenceText.ATTACH_CHOSEN);
+    expect(within(chosen).getByText("dropped.png")).toBeInTheDocument();
+    expect(within(chosen).getByText("2 KB")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ATTACH_CANCEL }));
+    expect(screen.queryByLabelText(IepEvidenceText.ATTACH_CHOSEN)).toBeNull();
+    expect(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE)).toBeInTheDocument();
+  });
+
+  it("shows a small picture of a photo that was chosen, and none for a PDF", async () => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:chosen"), revokeObjectURL: vi.fn() }));
+    await open(week([]));
+
+    await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png("photo.png"));
+    expect(screen.getByAltText(IepEvidenceText.ATTACH_PREVIEW)).toHaveAttribute("src", "blob:chosen");
+    await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ATTACH_CANCEL }));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:chosen");
+    await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png("sheet.pdf", 1000, "application/pdf"));
+    expect(screen.queryByAltText(IepEvidenceText.ATTACH_PREVIEW)).toBeNull();
+  });
+
+  it("ignores a file dropped when the week cannot take one", async () => {
+    await open(week([file({ can_delete: false })], { state: IepEvidenceState.SUBMITTED, can_write: false }));
+
+    expect(screen.queryByLabelText(IepEvidenceText.ATTACH_CHOOSE)).toBeNull();
+  });
+});
+
+describe("the small pictures of the files added", () => {
+  it("reads a photo with the authorization of the page, and leaves a PDF alone", async () => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:added"), revokeObjectURL: vi.fn() }));
+    const pdf = file({ id: "a7a70000-0000-4000-8000-000000000002", name: "sheet.pdf", content_type: IepAttachmentType.PDF });
+    const fetch = await open(week([file(), pdf]), WRITER, { [iepAttachmentPath(FILE_ID)]: [{ status: 200, body: {} }] });
+
+    await vi.waitFor(() => expect(document.querySelector("img[src='blob:added']")).not.toBeNull());
+    const asked = (fetch.mock.calls as unknown as [unknown][]).map(([url]) => String(url)).filter((url) => url.includes("/api/iep/attachments/"));
+    expect(asked).toEqual([iepAttachmentPath(FILE_ID)]);
   });
 });

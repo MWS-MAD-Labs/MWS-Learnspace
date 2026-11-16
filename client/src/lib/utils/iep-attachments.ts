@@ -28,6 +28,16 @@ export function formatFileSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / KB))} KB`;
 }
 
+const IMAGE_TYPES: readonly IepAttachmentType[] = [IepAttachmentType.JPEG, IepAttachmentType.PNG, IepAttachmentType.WEBP];
+
+// A photo can be shown small; a PDF gets an icon.
+export const isImageType = (type: IepAttachmentType): boolean => IMAGE_TYPES.includes(type);
+export const isImageFile = (file: Pick<File, "type">): boolean => file.type.startsWith("image/");
+
+// How much of the room of the week is used: "1 of 3 files".
+export const slotsLabel = (count: number): string => `${count} of ${LIMITS.IEP_ATTACHMENTS_MAX} files`;
+export const remainingSlots = (count: number): number => Math.max(0, LIMITS.IEP_ATTACHMENTS_MAX - count);
+
 // Why a file cannot be added, or null when it can. The same limits as the server, which has the last word.
 export function attachmentIssue(file: Pick<File, "size" | "type">, alreadyAdded: number): IepEvidenceText | null {
   if (alreadyAdded >= LIMITS.IEP_ATTACHMENTS_MAX) return IepEvidenceText.ATTACH_COUNT_ERROR;

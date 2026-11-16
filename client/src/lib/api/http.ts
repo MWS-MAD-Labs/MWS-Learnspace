@@ -41,6 +41,24 @@ async function sendForm(path: ApiUrl, form: FormData): Promise<JsonResponse> {
   }
 }
 
+// A file, read with the cookie of the app. The answer is the bytes, or the status when there are none.
+export type BlobResponse = { status: number; blob: Blob | null };
+
+async function sendBlob(path: ApiUrl): Promise<BlobResponse> {
+  try {
+    const response = await fetch(path, { method: HttpMethod.GET, credentials: "include" });
+    return { status: response.status, blob: response.ok ? await response.blob() : null };
+  } catch {
+    return { status: NETWORK_ERROR_STATUS, blob: null };
+  }
+}
+
+export async function getBlobWithRefresh(path: ApiUrl): Promise<BlobResponse> {
+  const response = await sendBlob(path);
+  if (response.status !== HttpStatus.UNAUTHORIZED) return response;
+  return (await refreshHubToken()) ? sendBlob(path) : response;
+}
+
 export const getJson = (path: ApiUrl | GuardianUrl) => sendJson(path, HttpMethod.GET);
 
 // The guardian portal has its own session, so these two never try the Hub token refresh.

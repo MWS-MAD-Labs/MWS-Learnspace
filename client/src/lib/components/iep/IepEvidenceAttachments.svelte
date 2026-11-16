@@ -1,22 +1,42 @@
 <script lang="ts">
-  import { Download, Trash2 } from "@lucide/svelte";
-  import { Button, Card, Checkbox, IconButton } from "#lib/components/ui/index.ts";
-  import { IepEvidenceText } from "#lib/constants/copy.ts";
+  import { Download, FileText, Trash2, Upload, X } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
+  import { Badge, Button, Card, Checkbox, IconButton } from "#lib/components/ui/index.ts";
   import { iepAttachmentPath } from "#lib/constants/api.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
-  import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import { ATTACHMENT_ACCEPT, ATTACHMENT_TYPE_LABEL, formatFileSize } from "#lib/utils/iep-attachments.ts";
-  import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+  import { IepEvidenceText } from "#lib/constants/copy.ts";
+  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
+  import { ATTACHMENT_ACCEPT, ATTACHMENT_TYPE_LABEL, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
+  import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
 
   let { state: week }: { state: IepEvidenceWeekState } = $props();
 
+  // Only the look of the box while a file is dragged over it; what was chosen lives in the state.
+  let over = $state(false);
+
+  // The small pictures of the photos added are read as the files come, and let go of when the page is left.
+  $effect(() => {
+    for (const file of week.attachments) void week.loadPreview(file);
+  });
+  onDestroy(() => week.releasePreviews());
+
+  const full = $derived(remainingSlots(week.attachments.length) === 0);
+
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    over = false;
+    if (week.canAttach && !full) week.choose(event.dataTransfer?.files?.[0] ?? null);
+  }
 </script>
 
 <Card>
   <section class="files" aria-labelledby="iep-attachments-title">
     <header class="head">
-      <h2 id="iep-attachments-title">{IepEvidenceText.ATTACHMENTS}</h2>
+      <div class="title">
+        <h2 id="iep-attachments-title">{IepEvidenceText.ATTACHMENTS}</h2>
+        <Badge label={slotsLabel(week.attachments.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />
+      </div>
       <p class="muted">{IepEvidenceText.ATTACHMENTS_INTRO}</p>
     </header>
 
@@ -26,11 +46,18 @@
       <ul class="list" aria-label={IepEvidenceText.ATTACHMENTS_LIST}>
         {#each week.attachments as file (file.id)}
           <li class="file">
-            <div class="what">
-              <span class="name">{file.name}</span>
-              <span class="muted">{ATTACHMENT_TYPE_LABEL[file.content_type]}, {formatFileSize(file.size_bytes)}, {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(file.created_at)))}, {file.uploaded_by}</span>
+            <div class="thumb" aria-hidden="true">
+              {#if week.previews[file.id]}
+                <img src={week.previews[file.id]} alt="" />
+              {:else}
+                <FileText size={22} />
+              {/if}
             </div>
-            <a class="download" href={iepAttachmentPath(file.id)} download={file.name} aria-label="{IepEvidenceText.ATTACH_DOWNLOAD}: {file.name}"><Download size={16} aria-hidden="true" /></a>
+            <div class="what">
+              <span class="name" title={file.name}>{file.name}</span>
+              <span class="muted">{ATTACHMENT_TYPE_LABEL[file.content_type]}, {formatFileSize(file.size_bytes)}, {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(file.created_at)))}, {file.uploaded_by.split("@")[0]}</span>
+            </div>
+            <a class="download" href={iepAttachmentPath(file.id)} download={file.name} aria-label="{IepEvidenceText.ATTACH_DOWNLOAD}: {file.name}" title={IepEvidenceText.ATTACH_DOWNLOAD}><Download size={16} aria-hidden="true" /></a>
             {#if file.can_delete}
               <IconButton label="{IepEvidenceText.ATTACH_REMOVE}: {file.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading || week.saving} onclick={() => week.removeAttachment(file)} />
             {/if}
@@ -40,19 +67,52 @@
     {/if}
 
     {#if week.canAttach}
-      <div class="add">
-        {#key week.pickerKey}
-          <label class="pick">
-            <span class="pick-label">{IepEvidenceText.ATTACH_CHOOSE}</span>
-            <input type="file" accept={ATTACHMENT_ACCEPT} aria-label={IepEvidenceText.ATTACH_CHOOSE} onchange={(event) => week.choose(event.currentTarget.files?.[0] ?? null)} />
-          </label>
-        {/key}
-        {#if week.chosen}<p class="muted" aria-label={IepEvidenceText.ATTACH_CHOSEN}>{week.chosen.name}, {formatFileSize(week.chosen.size)}</p>{/if}
-        <p class="muted">{IepEvidenceText.ATTACH_RULES}</p>
-        {#if week.attachError}<p class="error" role="alert">{week.attachError}</p>{/if}
-        <Checkbox id="iep-attachment-consent" label={IepEvidenceText.ATTACH_CONSENT} checked={week.consent} onchange={(checked) => week.setConsent(checked)} />
-        <div><Button label={IepEvidenceText.ATTACH_ADD} loading={week.uploading} disabled={!week.canUpload} onclick={() => week.addAttachment()} /></div>
-      </div>
+      {#if full}
+        <p class="full" role="status">{IepEvidenceText.ATTACH_FULL}</p>
+      {:else}
+        <div class="add">
+          {#if week.chosen === null}
+            {#key week.pickerKey}
+              <label
+                class="drop"
+                class:over
+                ondragover={(event) => {
+                  event.preventDefault();
+                  over = true;
+                }}
+                ondragleave={() => (over = false)}
+                ondrop={drop}
+              >
+                <Upload size={22} aria-hidden="true" />
+                <span class="drop-text">{over ? IepEvidenceText.ATTACH_DROP_ACTIVE : IepEvidenceText.ATTACH_DROP}</span>
+                <span class="pick">{IepEvidenceText.ATTACH_CHOOSE}</span>
+                <input class="input" type="file" accept={ATTACHMENT_ACCEPT} aria-label={IepEvidenceText.ATTACH_CHOOSE} onchange={(event) => week.choose(event.currentTarget.files?.[0] ?? null)} />
+                <span class="muted">{IepEvidenceText.ATTACH_RULES}</span>
+              </label>
+            {/key}
+          {:else}
+            <div class="chosen" aria-label={IepEvidenceText.ATTACH_CHOSEN}>
+              <div class="thumb" aria-hidden="true">
+                {#if week.chosenPreview}
+                  <img src={week.chosenPreview} alt={IepEvidenceText.ATTACH_PREVIEW} />
+                {:else}
+                  <FileText size={22} />
+                {/if}
+              </div>
+              <div class="what">
+                <span class="name" title={week.chosen.name}>{week.chosen.name}</span>
+                <span class="muted">{formatFileSize(week.chosen.size)}</span>
+              </div>
+              <IconButton label={IepEvidenceText.ATTACH_CANCEL} icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.choose(null)} />
+            </div>
+          {/if}
+          {#if week.attachError}<p class="error" role="alert">{week.attachError}</p>{/if}
+          <div class="confirm">
+            <Checkbox id="iep-attachment-consent" label={IepEvidenceText.ATTACH_CONSENT} checked={week.consent} onchange={(checked) => week.setConsent(checked)} />
+            <Button label={IepEvidenceText.ATTACH_ADD} loading={week.uploading} disabled={!week.canUpload} onclick={() => week.addAttachment()} />
+          </div>
+        </div>
+      {/if}
     {/if}
   </section>
 </Card>
@@ -79,6 +139,13 @@
     gap: var(--space-1);
   }
 
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
   .muted {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
@@ -89,22 +156,55 @@
     font-size: var(--text-sm);
   }
 
+  .full {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
   .list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
-  .file {
+  .file,
+  .chosen {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-3);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+  }
+
+  .thumb {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
   }
 
   .what {
@@ -116,8 +216,10 @@
   }
 
   .name {
+    overflow: hidden;
     font-weight: 600;
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .download {
@@ -133,24 +235,59 @@
   .add {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: var(--space-3);
   }
 
-  .pick {
-    display: inline-flex;
+  .drop {
+    position: relative;
+    display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    font-size: var(--text-sm);
-    font-weight: 600;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-5, var(--space-4));
+    border: 2px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    color: var(--color-text);
+    text-align: center;
+    cursor: pointer;
+    @include transition(border-color, background-color);
 
-    input {
-      font: inherit;
-      font-weight: 400;
+    &:hover,
+    &.over,
+    &:focus-within {
+      border-color: var(--color-primary);
+      background: var(--color-primary-soft);
+    }
+
+    .input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
     }
   }
 
-  .pick-label {
-    color: var(--color-text);
+  .drop-text {
+    font-size: var(--text-sm);
+  }
+
+  .pick {
+    padding: var(--space-1) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
 </style>

@@ -1,4 +1,4 @@
-import { deleteAttachment, discardEvidence, fetchEvidence, fetchEvidenceWeeks, reopenEvidence, saveEvidence, submitEvidence, uploadAttachment } from "#lib/api/iep-evidence-api.ts";
+import { deleteAttachment, discardEvidence, fetchAttachmentBlob, fetchEvidence, fetchEvidenceWeeks, reopenEvidence, saveEvidence, submitEvidence, uploadAttachment } from "#lib/api/iep-evidence-api.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepEvidenceFormText, IepEvidenceText, IepGoalListText, ToastMessage } from "#lib/constants/copy.ts";
@@ -19,7 +19,7 @@ import {
   type EntryField,
   type EntryForms,
 } from "#lib/utils/iep-evidence.ts";
-import { attachmentIssue } from "#lib/utils/iep-attachments.ts";
+import { attachmentIssue, isImageFile, isImageType } from "#lib/utils/iep-attachments.ts";
 import type { Evidence, EvidenceAttachment } from "#lib/validation/iep-evidence.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -269,9 +269,46 @@ export class IepEvidenceWeekState {
     return this.canAttach && this.chosen !== null && this.attachError === null && this.consent;
   }
 
+  // Small pictures: of the file chosen and not added yet, and of the photos added, by file. Made from object URLs, which are let go of
+  // when the picture is no longer needed.
+  chosenPreview = $state<string | null>(null);
+  previews = $state<Record<string, string>>({});
+  readonly #loading = new Set<string>();
+
+  #objectUrl(blob: Blob): string | null {
+    return typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null;
+  }
+
+  #forget(url: string | null) {
+    if (url !== null && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
+  }
+
   choose(file: File | null) {
+    this.#forget(this.chosenPreview);
     this.chosen = file;
+    this.chosenPreview = file && isImageFile(file) ? this.#objectUrl(file) : null;
     this.attachError = file ? attachmentIssue(file, this.attachments.length) : null;
+    // A new choice is a new picker, so the same file can be chosen again after it was dropped.
+    this.pickerKey += 1;
+  }
+
+  // The preview of a photo added, read with the authorization of the page; a file that is not a photo has none.
+  async loadPreview(attachment: EvidenceAttachment) {
+    if (!isImageType(attachment.content_type) || this.previews[attachment.id] || this.#loading.has(attachment.id)) return;
+    this.#loading.add(attachment.id);
+    const result = await fetchAttachmentBlob(attachment.id);
+    this.#loading.delete(attachment.id);
+    if (result.status !== LoadStatus.OK) return;
+    const url = this.#objectUrl(result.data);
+    if (url !== null) this.previews = { ...this.previews, [attachment.id]: url };
+  }
+
+  // Lets go of every picture, for when the page is left.
+  releasePreviews() {
+    this.#forget(this.chosenPreview);
+    for (const url of Object.values(this.previews)) this.#forget(url);
+    this.chosenPreview = null;
+    this.previews = {};
   }
 
   setConsent(consent: boolean) {
@@ -293,8 +330,7 @@ export class IepEvidenceWeekState {
     switch (result.status) {
       case LoadStatus.OK:
         this.#keepForms(result.data);
-        this.chosen = null;
-        this.pickerKey += 1;
+        this.choose(null);
         this.consent = false;
         this.attachError = null;
         toast.success(IepEvidenceText.ATTACH_ADDED);
@@ -325,6 +361,9 @@ export class IepEvidenceWeekState {
     this.saving = false;
     if (result.status === LoadStatus.OK) {
       this.#keepForms(result.data);
+      const { [attachment.id]: gone, ...rest } = this.previews;
+      this.#forget(gone ?? null);
+      this.previews = rest;
       toast.success(IepEvidenceText.ATTACH_REMOVED);
     } else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) {
       toast.error(result.message);
