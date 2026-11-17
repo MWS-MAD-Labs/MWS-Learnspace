@@ -127,6 +127,12 @@ model User {
   iep_notes_resolved          IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications            IepReportPublication[]
   iep_evidence_entries        IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
+  mtss_strategies             MtssStrategy[]
+  mtss_cases_led              MtssCase[]                    @relation("MtssCaseLead")
+  mtss_cases_opened           MtssCase[]                    @relation("MtssCaseOpener")
+  mtss_memberships            MtssCaseMember[]
+  mtss_screens                MtssSafetyScreen[]
+  mtss_changes                MtssChange[]
   observation_changes         ObservationChange[]
   fedc_observations           FedcObservation[]
   created_at                  DateTime                      @default(now())
@@ -176,19 +182,19 @@ model Semester {
 // The weeks of a semester that the IEP plans follow: four a month, the first from the start of the month and the last to its end.
 // Made from the dates of Central, then kept as they are; a person with iep.weeks.manage may move their dates.
 model IepWeek {
-  id            String   @id @default(uuid()) @db.Uuid
-  semester_id   String   @db.Uuid
-  semester      Semester @relation(fields: [semester_id], references: [id], onDelete: Cascade)
+  id           String    @id @default(uuid()) @db.Uuid
+  semester_id  String    @db.Uuid
+  semester     Semester  @relation(fields: [semester_id], references: [id], onDelete: Cascade)
   // The month the week counts for, as YYYY-MM.
-  month         String   @db.VarChar(7)
-  week_number   Int
-  start_date    DateTime @db.Date
-  end_date      DateTime @db.Date
+  month        String    @db.VarChar(7)
+  week_number  Int
+  start_date   DateTime  @db.Date
+  end_date     DateTime  @db.Date
   // Set when a person changed the dates; null while they are the ones made from Central.
-  edited_by_id  String?  @db.Uuid
-  edited_at     DateTime?
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  edited_by_id String?   @db.Uuid
+  edited_at    DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
 
   @@unique([semester_id, month, week_number])
   @@index([semester_id, start_date])
@@ -326,6 +332,7 @@ model Student {
   iep_evidence             IepWeeklyEvidence[]
   iep_attachments          IepAttachment[]
   iep_reports              IepReport[]
+  mtss_cases               MtssCase[]
   guardians                Guardian[]
   synced_at                DateTime
   created_at               DateTime                @default(now())
@@ -513,26 +520,26 @@ enum IepReviewDecision {
 // is written, marked ready by the coordinator, filled with weekly evidence, and closed when its report is made. version rises
 // on every change, so a stale save is refused.
 model IepPlan {
-  id             String                  @id @default(uuid()) @db.Uuid
-  student_id     String                  @db.Uuid
-  student        Student                 @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  period_start   DateTime                @db.Date
+  id             String              @id @default(uuid()) @db.Uuid
+  student_id     String              @db.Uuid
+  student        Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  period_start   DateTime            @db.Date
   weeks          Int
-  period_end     DateTime                @db.Date
-  readiness      IepReadiness            @default(DRAFT)
+  period_end     DateTime            @db.Date
+  readiness      IepReadiness        @default(DRAFT)
   // Set when the report of the plan is made: the goals are not changed any more.
   closed_at      DateTime?
-  copied_from_id String?                 @db.Uuid
-  copied_from    IepPlan?                @relation("IepPlanCopy", fields: [copied_from_id], references: [id], onDelete: SetNull)
-  copies         IepPlan[]               @relation("IepPlanCopy")
-  version        Int                     @default(1)
+  copied_from_id String?             @db.Uuid
+  copied_from    IepPlan?            @relation("IepPlanCopy", fields: [copied_from_id], references: [id], onDelete: SetNull)
+  copies         IepPlan[]           @relation("IepPlanCopy")
+  version        Int                 @default(1)
   goals          IepGoal[]
   changes        IepChange[]
   notes          IepPlanNote[]
   evidence       IepWeeklyEvidence[]
   report         IepReport?
-  created_at     DateTime                @default(now())
-  updated_at     DateTime                @updatedAt
+  created_at     DateTime            @default(now())
+  updated_at     DateTime            @updatedAt
 
   @@index([student_id, period_start])
   @@map("iep_plans")
@@ -676,19 +683,19 @@ enum IepAttachmentType {
 // A private file a teacher adds to the evidence of a week: a photo or a document. Staff of the student read it; families never do.
 // The file lives in private storage under storage_key, which is never sent to anyone; it is read through the authorized download.
 model IepAttachment {
-  id                String            @id @default(uuid()) @db.Uuid
-  evidence_id       String            @db.Uuid
-  evidence          IepWeeklyEvidence @relation(fields: [evidence_id], references: [id], onDelete: Cascade)
-  student_id        String            @db.Uuid
-  student           Student           @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  uploaded_by_id    String            @db.Uuid
-  uploaded_by       User              @relation(fields: [uploaded_by_id], references: [id], onDelete: Restrict)
-  original_name     String            @db.VarChar(255)
-  content_type      IepAttachmentType
-  size_bytes        Int
-  checksum_sha256   String            @db.Char(64)
-  storage_key       String            @unique @db.VarChar(120)
-  created_at        DateTime          @default(now())
+  id              String            @id @default(uuid()) @db.Uuid
+  evidence_id     String            @db.Uuid
+  evidence        IepWeeklyEvidence @relation(fields: [evidence_id], references: [id], onDelete: Cascade)
+  student_id      String            @db.Uuid
+  student         Student           @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  uploaded_by_id  String            @db.Uuid
+  uploaded_by     User              @relation(fields: [uploaded_by_id], references: [id], onDelete: Restrict)
+  original_name   String            @db.VarChar(255)
+  content_type    IepAttachmentType
+  size_bytes      Int
+  checksum_sha256 String            @db.Char(64)
+  storage_key     String            @unique @db.VarChar(120)
+  created_at      DateTime          @default(now())
 
   @@index([evidence_id, created_at])
   @@map("iep_attachments")
@@ -987,13 +994,13 @@ model SchoolHour {
 // How long guardians can read and stay signed in, and whether the portal is on at all. One row, id "default". The days it can
 // be opened are the access periods.
 model GuardianPortalSetting {
-  id            String      @id
-  is_open       Boolean     @default(true)
+  id            String   @id
+  is_open       Boolean  @default(true)
   // How many days after it was shared a guardian can read a report. Null for no limit.
   report_days   Int?
-  session_hours Int         @default(168)
-  updated_by_id String?     @db.Uuid
-  updated_at    DateTime    @default(now()) @updatedAt
+  session_hours Int      @default(168)
+  updated_by_id String?  @db.Uuid
+  updated_at    DateTime @default(now()) @updatedAt
 
   @@map("guardian_portal_settings")
 }
@@ -1035,4 +1042,175 @@ model GuardianAccessPeriod {
 
   @@index([opens_on, closes_on])
   @@map("guardian_access_periods")
+}
+
+// MTSS: where a student needs more support than the class gives, how it is decided and followed. A case belongs to one student.
+enum MtssArea {
+  LITERACY
+  MATHEMATICS
+  INDONESIAN
+  ENGLISH
+  BEHAVIOR
+  SEL
+  ATTENDANCE
+  OTHER
+}
+
+enum MtssTier {
+  TIER_1
+  TIER_2
+  TIER_3
+}
+
+enum MtssCaseStatus {
+  INTAKE
+  DATA_REVIEW
+  PLANNING
+  ACTIVE
+  UNDER_REVIEW
+  MONITORING
+  CLOSED
+}
+
+enum MtssSafetyOutcome {
+  CLEAR_FOR_MTSS
+  PARALLEL_FORMAL_PATHWAY
+  STOP_AND_ESCALATE
+}
+
+enum MtssTeamRole {
+  LEAD
+  MEMBER
+}
+
+enum MtssAction {
+  CASE_OPENED
+  CASE_EDITED
+  LEAD_CHANGED
+  TEAM_CHANGED
+  STRATEGY_CREATED
+  STRATEGY_EDITED
+  STRATEGY_ACTIVE_CHANGED
+}
+
+// The library the intervention plans draw on.
+model MtssStrategy {
+  id               String       @id @default(uuid()) @db.Uuid
+  name             String       @db.VarChar(100)
+  // The name in lower case, so two names that differ by case are one.
+  name_key         String       @unique @db.VarChar(100)
+  overview         String       @db.VarChar(2000)
+  how_it_works     String       @db.VarChar(2000)
+  tiers            MtssTier[]
+  areas            MtssArea[]
+  best_for         String[]
+  steps            String[]
+  materials        String[]
+  duration_minutes Int?
+  group_friendly   Boolean
+  tags             String[]
+  is_active        Boolean      @default(true)
+  version          Int          @default(1)
+  created_by_id    String       @db.Uuid
+  created_by       User         @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  changes          MtssChange[]
+  created_at       DateTime     @default(now())
+  updated_at       DateTime     @updatedAt
+
+  @@index([is_active])
+  @@map("mtss_strategies")
+}
+
+model MtssCase {
+  id             String             @id @default(uuid()) @db.Uuid
+  // MTSS-YYYY-NNNN, in the order cases are opened in the year.
+  case_number    String             @unique @db.VarChar(20)
+  student_id     String             @db.Uuid
+  student        Student            @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  status         MtssCaseStatus     @default(INTAKE)
+  // Null until the team decides.
+  tier           MtssTier?
+  concern        String             @db.VarChar(2000)
+  strengths      String             @db.VarChar(2000)
+  student_voice  String?            @db.VarChar(2000)
+  family_input   String?            @db.VarChar(2000)
+  lead_id        String             @db.Uuid
+  lead           User               @relation("MtssCaseLead", fields: [lead_id], references: [id], onDelete: Restrict)
+  opened_by_id   String             @db.Uuid
+  opened_by      User               @relation("MtssCaseOpener", fields: [opened_by_id], references: [id], onDelete: Restrict)
+  next_review_at DateTime?          @db.Date
+  closed_at      DateTime?
+  closure_reason String?            @db.VarChar(500)
+  version        Int                @default(1)
+  areas          MtssCaseArea[]
+  members        MtssCaseMember[]
+  safety_screens MtssSafetyScreen[]
+  changes        MtssChange[]
+  opened_at      DateTime           @default(now())
+  created_at     DateTime           @default(now())
+  updated_at     DateTime           @updatedAt
+
+  @@index([student_id, status])
+  @@index([lead_id, status])
+  @@map("mtss_cases")
+}
+
+model MtssCaseArea {
+  case_id String   @db.Uuid
+  case    MtssCase @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  area    MtssArea
+
+  @@id([case_id, area])
+  @@map("mtss_case_areas")
+}
+
+model MtssCaseMember {
+  case_id String       @db.Uuid
+  case    MtssCase     @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  user_id String       @db.Uuid
+  user    User         @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  role    MtssTeamRole
+
+  @@id([case_id, user_id])
+  @@index([user_id])
+  @@map("mtss_case_members")
+}
+
+// Routing facts only. No detail of a concern, investigation or diagnosis is kept here.
+model MtssSafetyScreen {
+  id                  String            @id @default(uuid()) @db.Uuid
+  case_id             String            @db.Uuid
+  case                MtssCase          @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  completed_by_id     String            @db.Uuid
+  completed_by        User              @relation(fields: [completed_by_id], references: [id], onDelete: Restrict)
+  immediate_danger    Boolean
+  safeguarding        Boolean
+  self_harm_or_threat Boolean
+  medical_concern     Boolean
+  developmental_need  Boolean
+  formal_request      Boolean
+  outcome             MtssSafetyOutcome
+  // A number or name in the other system, never its content.
+  pathway_reference   String?           @db.VarChar(100)
+  completed_at        DateTime          @default(now())
+
+  @@index([case_id, completed_at])
+  @@map("mtss_safety_screens")
+}
+
+model MtssChange {
+  id            String        @id @default(uuid()) @db.Uuid
+  case_id       String?       @db.Uuid
+  case          MtssCase?     @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  strategy_id   String?       @db.Uuid
+  strategy      MtssStrategy? @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
+  action        MtssAction
+  reason        String?       @db.VarChar(500)
+  changed_by_id String        @db.Uuid
+  changed_by    User          @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
+  created_at    DateTime      @default(now())
+
+  @@index([case_id, created_at])
+  @@index([strategy_id, created_at])
+  @@map("mtss_changes")
 }

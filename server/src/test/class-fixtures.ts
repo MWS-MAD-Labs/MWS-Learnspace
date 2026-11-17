@@ -88,6 +88,12 @@ export async function deleteTestObservationData() {
   await prismaClient.observationDefinition.deleteMany({ where: { key: { startsWith: TEST_RUN_ID } } });
 }
 
+// MTSS cases hold users and students, so they go first, and the strategies of this run (named with its id) with them.
+export async function deleteTestMtssData() {
+  await prismaClient.mtssCase.deleteMany({ where: { student: ownCentralId } });
+  await prismaClient.mtssStrategy.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
+}
+
 // School hours belong to a unit and to the user who made them, so they go before both. Only the units of this run.
 export const deleteTestSchoolHours = () => prismaClient.schoolHour.deleteMany({ where: { unit: ownCentralId } });
 
@@ -103,6 +109,7 @@ export async function deleteTestClassData() {
 }
 
 export async function deleteAllTestData() {
+  await deleteTestMtssData();
   await deleteTestObservationData();
   await deleteTestHolidays();
   await deleteTestSchoolHours();
