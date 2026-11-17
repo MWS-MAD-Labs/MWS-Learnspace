@@ -319,6 +319,32 @@ describe("the lead and the team", () => {
   });
 });
 
+describe("the people to pick", () => {
+  type Row = { person_id: string; name: string; email: string };
+
+  it("lists who may lead a case, and who may sit on its team, by name or email", async () => {
+    await appear(world.teacherOne, WRITER);
+    await appear(world.teacherTwo, READER);
+    await appear(world.noIep, [Permission.USE]);
+    const cookie = await signIn(world.coordinator, MANAGER);
+    const ids = async (query: string) => (await call<Page<Row>>("GET", `/api/mtss/people?${query}`, cookie)).body.data!.items.map((row) => row.person_id);
+
+    const leads = await ids("role=LEAD&size=100");
+    const members = await ids("role=MEMBER&size=100");
+
+    expect(leads).toContain(world.teacherOne.sub);
+    expect(leads).not.toContain(world.teacherTwo.sub);
+    expect(members).toEqual(expect.arrayContaining([world.teacherOne.sub, world.teacherTwo.sub]));
+    expect(members).not.toContain(world.noIep.sub);
+    expect(await ids(`role=MEMBER&search=${encodeURIComponent(world.teacherTwo.email.slice(0, 12))}&size=100`)).toContain(world.teacherTwo.sub);
+  });
+
+  it("is for readers only, and refuses an unknown role", async () => {
+    expect((await call("GET", "/api/mtss/people", await signIn(world.noIep, [Permission.USE]))).status).toBe(403);
+    expect((await call("GET", "/api/mtss/people?role=BOSS", await signIn(world.coordinator, MANAGER))).status).toBe(400);
+  });
+});
+
 describe("the record of changes", () => {
   it("notes who opened, edited, handed over and changed the team of a case", async () => {
     const lead = await signIn(world.teacherOne, WRITER);

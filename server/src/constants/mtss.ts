@@ -5,7 +5,14 @@ export enum MtssActiveFilter {
   ALL = "all",
 }
 
+// Who a person is looked for as: a lead needs to write cases, a team member only to see them.
+export enum MtssPeopleRole {
+  LEAD = "LEAD",
+  MEMBER = "MEMBER",
+}
+
 export enum MtssErrorMessage {
+  INVALID_PEOPLE_ROLE = "role must be LEAD or MEMBER",
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a whole number of 1 or more",
   INVALID_PAGE_SIZE = "Page size is out of range",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MtssActiveFilter, MtssErrorMessage } from "../constants/mtss";
+import { MtssActiveFilter, MtssErrorMessage, MtssPeopleRole } from "../constants/mtss";
 import { LIMITS } from "../constants/limits";
 import { MtssArea, MtssCaseStatus, MtssTier } from "../generated/prisma/client";
 
@@ -98,6 +98,14 @@ export class MtssValidation {
     })
     .strict();
 
+  static readonly PEOPLE_QUERY = z
+    .object({
+      role: z.enum(MtssPeopleRole, { error: MtssErrorMessage.INVALID_PEOPLE_ROLE }).default(MtssPeopleRole.MEMBER),
+      search: z.string().trim().max(LIMITS.MTSS_SEARCH_MAX).optional(),
+      ...page(),
+    })
+    .strict();
+
   static readonly SAFETY = z
     .object({
       immediate_danger: z.boolean(),
@@ -136,6 +144,7 @@ export type MtssStrategyRequest = z.infer<typeof MtssValidation.STRATEGY>;
 export type MtssStrategyUpdateRequest = z.infer<typeof MtssValidation.STRATEGY_UPDATE>;
 export type MtssStrategyActiveRequest = z.infer<typeof MtssValidation.STRATEGY_ACTIVE>;
 export type MtssStudentQuery = z.infer<typeof MtssValidation.STUDENT_QUERY>;
+export type MtssPeopleQuery = z.infer<typeof MtssValidation.PEOPLE_QUERY>;
 export type MtssCaseQuery = z.infer<typeof MtssValidation.CASE_QUERY>;
 export type MtssOpenCaseRequest = z.infer<typeof MtssValidation.OPEN_CASE>;
 export type MtssCaseUpdateRequest = z.infer<typeof MtssValidation.CASE_UPDATE>;

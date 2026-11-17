@@ -11,6 +11,8 @@ export const pagingOf = (page: number, size: number, total: number): MtssPaging 
 
 export type MtssPersonRef = { person_id: string; name: string };
 
+export type MtssPersonRow = MtssPersonRef & { email: string };
+
 export type MtssStrategyResponse = {
   id: string;
   name: string;

@@ -54,6 +54,18 @@ export class MtssAccessService {
     return MtssAccessService.isManager(principal) || (has(principal, Permission.MTSS_WRITE) && teamUserIds.includes(principal.user.id));
   }
 
+  // The people one can pick for a case: active users who may lead it (write or manage) or sit on its team (anyone who reads).
+  static peopleWhere(role: "LEAD" | "MEMBER", search: string | undefined): Prisma.UserWhereInput {
+    const may: Prisma.UserWhereInput =
+      role === "LEAD"
+        ? { OR: [{ permissions: { has: Permission.MTSS_WRITE } }, { permissions: { has: Permission.MTSS_MANAGE } }] }
+        : { permissions: { has: Permission.MTSS_READ } };
+    return {
+      status: UserStatus.ACTIVE,
+      AND: [may, ...(search ? [{ OR: [{ full_name: { contains: search, mode: "insensitive" as const } }, { email: { contains: search, mode: "insensitive" as const } }] }] : [])],
+    };
+  }
+
   // A person who may be lead of a case: one who writes or manages MTSS. Looked up by Central person id.
   static async leadCandidate(personId: string) {
     const user = await prismaClient.user.findUnique({ where: { central_person_id: personId }, select: { id: true, status: true, permissions: true } });

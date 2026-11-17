@@ -42,6 +42,11 @@ export class MtssController {
     return c.json({ data: await MtssCaseService.students(query, c.get("principal")) });
   }
 
+  static async people(c: Ctx) {
+    const query = Validation.validate(MtssValidation.PEOPLE_QUERY, c.req.query());
+    return c.json({ data: await MtssCaseService.people(query) });
+  }
+
   static async cases(c: Ctx) {
     const query = Validation.validate(MtssValidation.CASE_QUERY, c.req.query());
     return c.json({ data: await MtssCaseService.list(query, c.get("principal")) });

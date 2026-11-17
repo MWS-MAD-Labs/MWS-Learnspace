@@ -5,7 +5,7 @@ import { ResponseError } from "../error/response-error";
 import { MtssAction, MtssCaseStatus, MtssSafetyOutcome, MtssTeamRole, type MtssArea, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import { pagingOf, type MtssCaseResponse, type MtssPaging, type MtssStudentRow } from "../model/mtss-model";
+import { pagingOf, type MtssCaseResponse, type MtssPaging, type MtssPersonRow, type MtssStudentRow } from "../model/mtss-model";
 import { todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import { safetyOutcome } from "../utils/mtss-safety";
@@ -14,6 +14,7 @@ import type {
   MtssCaseUpdateRequest,
   MtssLeadRequest,
   MtssOpenCaseRequest,
+  MtssPeopleQuery,
   MtssStudentQuery,
   MtssTeamRequest,
 } from "../validation/mtss-validation";
@@ -119,6 +120,25 @@ export class MtssCaseService {
           tier: entry.tier,
         })),
       })),
+      paging: pagingOf(query.page, query.size, total),
+    };
+  }
+
+  // People to pick as lead or as team members, by name or email.
+  static async people(query: MtssPeopleQuery): Promise<{ items: MtssPersonRow[]; paging: MtssPaging }> {
+    const where = MtssAccessService.peopleWhere(query.role, query.search);
+    const [total, rows] = await Promise.all([
+      prismaClient.user.count({ where }),
+      prismaClient.user.findMany({
+        where,
+        select: { central_person_id: true, full_name: true, email: true },
+        orderBy: [{ full_name: "asc" }, { email: "asc" }],
+        skip: (query.page - 1) * query.size,
+        take: query.size,
+      }),
+    ]);
+    return {
+      items: rows.map((row) => ({ person_id: row.central_person_id, name: row.full_name ?? row.email, email: row.email })),
       paging: pagingOf(query.page, query.size, total),
     };
   }
