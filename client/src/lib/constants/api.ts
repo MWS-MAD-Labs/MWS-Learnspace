@@ -241,6 +241,7 @@ export const iepEvidenceReopenPath = (planId: string): IepPath => `${iepEvidence
 export type ApiUrl =
   | ApiPath
   | IepPath
+  | MtssPath
   | IepCountsPath
   | IepWeeksPath
   | IepWorkPath
@@ -294,3 +295,39 @@ export const iepReportCoveragePath = (planId: string): IepPath => `${iepPlanRead
 export const iepGoalPath = (goalId: string, lifecycleVersion: number): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}?expected_lifecycle_version=${lifecycleVersion}`;
 export const iepEvidenceDiscardPath = (planId: string, week: string, version: number): IepPath =>
   `${iepEvidencePath(planId)}?${new URLSearchParams({ week_starting: week, expected_version: String(version) })}`;
+
+export type MtssPath =
+  | "/api/mtss/strategies"
+  | `/api/mtss/strategies?${string}`
+  | `/api/mtss/strategies/${string}`
+  | `/api/mtss/students?${string}`
+  | `/api/mtss/people?${string}`
+  | "/api/mtss/cases"
+  | `/api/mtss/cases?${string}`
+  | `/api/mtss/cases/${string}`;
+
+export enum MtssQuery {
+  TIER = "tier",
+  AREA = "area",
+  IS_ACTIVE = "is_active",
+  SEARCH = "search",
+  STATUS = "status",
+  PAGE = "page",
+  SIZE = "size",
+  HAS_OPEN_CASE = "has_open_case",
+  ROLE = "role",
+}
+
+const mtssQuery = (params: Partial<Record<MtssQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
+
+export const mtssStrategiesPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/strategies?${mtssQuery(params)}`;
+export const mtssStrategyPath = (id: string): MtssPath => `/api/mtss/strategies/${encodeURIComponent(id)}`;
+export const mtssStrategyActivePath = (id: string): MtssPath => `${mtssStrategyPath(id)}/active` as MtssPath;
+export const mtssStudentsPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/students?${mtssQuery(params)}`;
+export const mtssPeoplePath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/people?${mtssQuery(params)}`;
+export const mtssCasesPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/cases?${mtssQuery(params)}`;
+export const mtssCasePath = (id: string): MtssPath => `/api/mtss/cases/${encodeURIComponent(id)}`;
+export const mtssCaseLeadPath = (id: string): MtssPath => `${mtssCasePath(id)}/lead` as MtssPath;
+export const mtssCaseTeamPath = (id: string): MtssPath => `${mtssCasePath(id)}/team` as MtssPath;
+export const MTSS_CASES_PATH: MtssPath = "/api/mtss/cases";
+export const MTSS_STRATEGIES_PATH: MtssPath = "/api/mtss/strategies";
