@@ -54,6 +54,8 @@ export type MtssCaseResponse = {
   can_manage: boolean;
   // The team is set by a manager or by the lead.
   can_team: boolean;
+  // The team may propose a decision: the case is open, none waits, and the person is a manager or on the team who writes.
+  can_propose: boolean;
   // The decision waiting for a manager, if there is one.
   pending_decision: { id: string; type: MtssDecisionType; proposed_by: MtssPersonRef; proposed_at: string } | null;
 };

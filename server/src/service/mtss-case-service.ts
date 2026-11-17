@@ -70,6 +70,11 @@ const toResponse = (row: Row, principal: AuthPrincipal): MtssCaseResponse => {
     can_edit: row.status === MtssCaseStatus.INTAKE && MtssAccessService.canEditCase(row.members.map((member) => member.user_id), principal),
     can_manage: manager,
     can_team: manager || row.lead.central_person_id === principal.claims.sub,
+    can_propose:
+      row.status !== MtssCaseStatus.CLOSED &&
+      row.decisions.length === 0 &&
+      MtssAccessService.canWriteCases(principal) &&
+      MtssAccessService.canEditCase(row.members.map((member) => member.user_id), principal),
     pending_decision: row.decisions[0]
       ? { id: row.decisions[0].id, type: row.decisions[0].type, proposed_by: ref(row.decisions[0].proposed_by), proposed_at: row.decisions[0].proposed_at.toISOString() }
       : null,

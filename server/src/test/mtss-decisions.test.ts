@@ -32,7 +32,7 @@ type Decision = {
   can_decide: boolean;
   can_withdraw: boolean;
 };
-type Case = { id: string; status: string; tier: string | null; next_review_at: string | null; version: number; pending_decision: { id: string; type: string } | null };
+type Case = { id: string; can_propose: boolean; status: string; tier: string | null; next_review_at: string | null; version: number; pending_decision: { id: string; type: string } | null };
 type Page<T> = { items: T[]; paging: { total: number } };
 
 const today = todayIn(SCHOOL_TIME_ZONE);
@@ -100,6 +100,15 @@ describe("proposing a decision", () => {
     const current = await getCase(caseId, teacher);
     expect(current).toMatchObject({ status: "INTAKE", tier: null });
     expect(current.pending_decision).toMatchObject({ id: response.body.data!.id, type: "START_TARGETED" });
+    expect(current.can_propose).toBe(false);
+  });
+
+  it("is offered to the team and the manager while the case is open and none waits, and to nobody else", async () => {
+    const { teacher, manager, caseId } = await setup();
+
+    expect((await getCase(caseId, teacher)).can_propose).toBe(true);
+    expect((await getCase(caseId, manager)).can_propose).toBe(true);
+    expect((await getCase(caseId, await signIn(world.teacherOne, READER))).can_propose).toBe(false);
   });
 
   it("is refused for someone out of reach, a reader, and a writer who is not on the team", async () => {
