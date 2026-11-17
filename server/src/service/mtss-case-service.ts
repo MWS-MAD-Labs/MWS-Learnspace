@@ -68,6 +68,7 @@ const toResponse = (row: Row, principal: AuthPrincipal): MtssCaseResponse => {
     version: row.version,
     can_edit: row.status === MtssCaseStatus.INTAKE && MtssAccessService.canEditCase(row.members.map((member) => member.user_id), principal),
     can_manage: manager,
+    can_team: manager || row.lead.central_person_id === principal.claims.sub,
   };
 };
 

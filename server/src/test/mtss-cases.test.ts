@@ -26,6 +26,7 @@ type Case = {
   version: number;
   can_edit: boolean;
   can_manage: boolean;
+  can_team: boolean;
 };
 type Page<T> = { items: T[]; paging: { total: number } };
 
@@ -69,7 +70,7 @@ describe("opening a case", () => {
     expect(response.status).toBe(201);
     const made = response.body.data!;
     expect(made.case_number).toMatch(/^MTSS-\d{4}-\d{4}$/);
-    expect(made).toMatchObject({ status: "INTAKE", tier: null, areas: ["LITERACY"], can_edit: true, can_manage: false, version: 1 });
+    expect(made).toMatchObject({ status: "INTAKE", tier: null, areas: ["LITERACY"], can_edit: true, can_manage: false, can_team: true, version: 1 });
     expect(made.student.full_name).toBe("Ana");
     expect(made.lead.person_id).toBe(world.teacherOne.sub);
     expect(made.team).toEqual([expect.objectContaining({ person_id: world.teacherOne.sub, role: "LEAD" })]);

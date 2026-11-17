@@ -6,7 +6,7 @@ import { signAccessToken } from "../dev-stack/hub";
 import { loadKeys } from "../dev-stack/keys";
 import { startDevStack, type DevStack } from "../dev-stack/server";
 import { DevWorld } from "../dev-stack/world";
-import { Permission, permissions } from "../permissions";
+import { permissions } from "../permissions";
 import { AuthValidation } from "../validation/auth-validation";
 
 const APP_ORIGIN = "http://localhost:5181";
@@ -165,7 +165,7 @@ describe("the dev stack over HTTP", () => {
       expect(parsed.success).toBe(true);
       expect(parsed.data).toMatchObject({ person_id: wali.personId, application_id: APPLICATION_ID, role: "Homeroom Teacher", is_active: true });
       expect(parsed.data!.permissions.every((key) => permissions.has(key))).toBe(true);
-      expect(parsed.data!.permissions).toEqual([Permission.USE, Permission.ATTENDANCE_RECORD]);
+      expect(parsed.data!.permissions).toEqual([...wali.permissions]);
     });
 
     it("has nothing for a person with no access, for another application, or for someone unknown", async () => {

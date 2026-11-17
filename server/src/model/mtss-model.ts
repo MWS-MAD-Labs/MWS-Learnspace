@@ -52,6 +52,8 @@ export type MtssCaseResponse = {
   version: number;
   can_edit: boolean;
   can_manage: boolean;
+  // The team is set by a manager or by the lead.
+  can_team: boolean;
 };
 
 export type MtssStudentRow = {

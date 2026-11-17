@@ -232,7 +232,7 @@ describe("the scenarios", () => {
 
     runScenario(data, Scenario.REVOKE_RECORD);
 
-    expect(data.entitlement(wali.personId)!.permissions).toEqual([Permission.USE]);
+    expect(data.entitlement(wali.personId)!.permissions).toEqual(wali.permissions.filter((key) => key !== Permission.ATTENDANCE_RECORD));
     expect(runScenario(data, Scenario.REVOKE_RECORD)).toContain("already");
     const other = DEV_ACTORS.find((actor) => actor.id === "guru-se")!;
     expect(data.entitlement(other.personId)!.permissions).toEqual(other.permissions);
