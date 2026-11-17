@@ -37,6 +37,22 @@ export enum MtssTeamRole {
   MEMBER = "MEMBER",
 }
 
+export enum MtssDecisionType {
+  CONTINUE_TIER_1 = "CONTINUE_TIER_1",
+  START_TARGETED = "START_TARGETED",
+  CHANGE_SUPPORT = "CHANGE_SUPPORT",
+  INTENSIFY = "INTENSIFY",
+  FADE = "FADE",
+  CLOSE = "CLOSE",
+}
+
+export enum MtssDecisionStatus {
+  PROPOSED = "PROPOSED",
+  APPROVED = "APPROVED",
+  REJECTED = "REJECTED",
+  WITHDRAWN = "WITHDRAWN",
+}
+
 // Which strategies the library shows. Retired ones and both are for a manager.
 export enum MtssActiveFilter {
   TRUE = "true",
@@ -48,6 +64,7 @@ export enum MtssActiveFilter {
 export enum MtssTab {
   CASES = "cases",
   STRATEGIES = "strategies",
+  DECISIONS = "decisions",
 }
 
 // The six facts of the safety screen, in the order they are asked.

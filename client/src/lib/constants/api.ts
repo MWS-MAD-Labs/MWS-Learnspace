@@ -302,6 +302,8 @@ export type MtssPath =
   | `/api/mtss/strategies/${string}`
   | `/api/mtss/students?${string}`
   | `/api/mtss/people?${string}`
+  | `/api/mtss/decisions?${string}`
+  | `/api/mtss/decisions/${string}`
   | "/api/mtss/cases"
   | `/api/mtss/cases?${string}`
   | `/api/mtss/cases/${string}`;
@@ -325,6 +327,9 @@ export const mtssStrategyPath = (id: string): MtssPath => `/api/mtss/strategies/
 export const mtssStrategyActivePath = (id: string): MtssPath => `${mtssStrategyPath(id)}/active` as MtssPath;
 export const mtssStudentsPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/students?${mtssQuery(params)}`;
 export const mtssPeoplePath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/people?${mtssQuery(params)}`;
+export const mtssDecisionsPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/decisions?${mtssQuery(params)}`;
+export const mtssCaseDecisionsPath = (caseId: string): MtssPath => `${mtssCasePath(caseId)}/decisions` as MtssPath;
+export const mtssDecisionActionPath = (id: string, action: "approve" | "reject" | "withdraw"): MtssPath => `/api/mtss/decisions/${encodeURIComponent(id)}/${action}`;
 export const mtssCasesPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/cases?${mtssQuery(params)}`;
 export const mtssCasePath = (id: string): MtssPath => `/api/mtss/cases/${encodeURIComponent(id)}`;
 export const mtssCaseLeadPath = (id: string): MtssPath => `${mtssCasePath(id)}/lead` as MtssPath;

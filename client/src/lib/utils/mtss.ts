@@ -1,10 +1,10 @@
-import { MtssAreaText, MtssOutcomeText, MtssStatusText, MtssText, MtssTierText } from "#lib/constants/copy.ts";
+import { MtssAreaText, MtssDecisionCopy, MtssDecisionStatusText, MtssDecisionText, MtssOutcomeText, MtssStatusText, MtssText, MtssTierText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { MtssArea, MtssCaseStatus, MtssSafetyFact, MtssSafetyOutcome, MtssTab, MtssTier } from "#lib/constants/mtss.ts";
+import { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssSafetyFact, MtssSafetyOutcome, MtssTab, MtssTier } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { MtssCase, MtssCaseUpdateBody, MtssOpenCaseBody, MtssStrategy, MtssStrategyBody } from "#lib/validation/mtss.ts";
-import { shortDateLabel } from "./school-date.ts";
+import type { MtssCase, MtssCaseUpdateBody, MtssOpenCaseBody, MtssProposeBody, MtssStrategy, MtssStrategyBody } from "#lib/validation/mtss.ts";
+import { addDays, shortDateLabel } from "./school-date.ts";
 
 export const AREA_LABEL: Record<MtssArea, MtssAreaText> = {
   [MtssArea.LITERACY]: MtssAreaText.LITERACY,
@@ -64,12 +64,13 @@ export const OUTCOME_MEANING: Record<MtssSafetyOutcome, MtssText> = {
 export const areaOptions = Object.values(MtssArea).map((value) => ({ value, label: AREA_LABEL[value] }));
 export const tierOptions = Object.values(MtssTier).map((value) => ({ value, label: TIER_LABEL[value] }));
 
-// The views a person has: both for anyone who may read MTSS, none for anyone else.
+// The views a person has: cases and strategies for anyone who may read MTSS, and the decisions that wait for a manager. None for anyone else.
 export function mtssTabs(permissions: readonly string[]) {
   if (!permissions.includes(Permission.MTSS_READ)) return [];
   return [
     { value: MtssTab.CASES, label: MtssText.TAB_CASES },
     { value: MtssTab.STRATEGIES, label: MtssText.TAB_STRATEGIES },
+    ...(permissions.includes(Permission.MTSS_MANAGE) ? [{ value: MtssTab.DECISIONS, label: MtssDecisionCopy.TAB }] : []),
   ];
 }
 
@@ -287,3 +288,109 @@ export function caseUpdateBody(form: Pick<CaseForm, "areas" | "concern" | "stren
 }
 
 export const SAFETY_FACTS: readonly MtssSafetyFact[] = Object.values(MtssSafetyFact);
+
+export const DECISION_LABEL: Record<MtssDecisionType, MtssDecisionText> = {
+  [MtssDecisionType.CONTINUE_TIER_1]: MtssDecisionText.CONTINUE_TIER_1,
+  [MtssDecisionType.START_TARGETED]: MtssDecisionText.START_TARGETED,
+  [MtssDecisionType.CHANGE_SUPPORT]: MtssDecisionText.CHANGE_SUPPORT,
+  [MtssDecisionType.INTENSIFY]: MtssDecisionText.INTENSIFY,
+  [MtssDecisionType.FADE]: MtssDecisionText.FADE,
+  [MtssDecisionType.CLOSE]: MtssDecisionText.CLOSE,
+};
+
+export const DECISION_STATUS_LABEL: Record<MtssDecisionStatus, MtssDecisionStatusText> = {
+  [MtssDecisionStatus.PROPOSED]: MtssDecisionStatusText.PROPOSED,
+  [MtssDecisionStatus.APPROVED]: MtssDecisionStatusText.APPROVED,
+  [MtssDecisionStatus.REJECTED]: MtssDecisionStatusText.REJECTED,
+  [MtssDecisionStatus.WITHDRAWN]: MtssDecisionStatusText.WITHDRAWN,
+};
+
+export const DECISION_STATUS_TONE: Record<MtssDecisionStatus, BadgeTone> = {
+  [MtssDecisionStatus.PROPOSED]: BadgeTone.WARNING,
+  [MtssDecisionStatus.APPROVED]: BadgeTone.SUCCESS,
+  [MtssDecisionStatus.REJECTED]: BadgeTone.DANGER,
+  [MtssDecisionStatus.WITHDRAWN]: BadgeTone.NEUTRAL,
+};
+
+// Where a decision leaves a case, from the tier it is at now (null: not decided). Same table as the server; null when it does not fit.
+export function decisionResult(type: MtssDecisionType, tier: MtssTier | null): { tier: MtssTier | null; status: MtssCaseStatus } | null {
+  switch (type) {
+    case MtssDecisionType.CONTINUE_TIER_1:
+      return tier === null || tier === MtssTier.TIER_1 ? { tier: MtssTier.TIER_1, status: MtssCaseStatus.MONITORING } : null;
+    case MtssDecisionType.START_TARGETED:
+      return tier === null || tier === MtssTier.TIER_1 ? { tier: MtssTier.TIER_2, status: MtssCaseStatus.PLANNING } : null;
+    case MtssDecisionType.CHANGE_SUPPORT:
+      return tier === MtssTier.TIER_2 || tier === MtssTier.TIER_3 ? { tier, status: MtssCaseStatus.PLANNING } : null;
+    case MtssDecisionType.INTENSIFY:
+      return tier === null || tier === MtssTier.TIER_1 || tier === MtssTier.TIER_2 ? { tier: MtssTier.TIER_3, status: MtssCaseStatus.PLANNING } : null;
+    case MtssDecisionType.FADE:
+      if (tier === MtssTier.TIER_3) return { tier: MtssTier.TIER_2, status: MtssCaseStatus.MONITORING };
+      if (tier === MtssTier.TIER_2) return { tier: MtssTier.TIER_1, status: MtssCaseStatus.MONITORING };
+      return null;
+    case MtssDecisionType.CLOSE:
+      return { tier, status: MtssCaseStatus.CLOSED };
+  }
+}
+
+// The decisions a team may propose for a case at this tier.
+export const decisionOptions = (tier: MtssTier | null) =>
+  Object.values(MtssDecisionType)
+    .filter((type) => decisionResult(type, tier) !== null)
+    .map((type) => ({ value: type, label: DECISION_LABEL[type] }));
+
+// "Tier 1 to Tier 2, Planning" for a proposal, so the person sees what approval does.
+export function decisionEffect(type: MtssDecisionType, tier: MtssTier | null): string {
+  const result = decisionResult(type, tier);
+  if (!result) return "";
+  const from = tier ? TIER_LABEL[tier] : MtssDecisionCopy.NOT_DECIDED;
+  const to = result.tier ? TIER_LABEL[result.tier] : MtssDecisionCopy.NOT_DECIDED;
+  return from === to ? STATUS_LABEL[result.status] : `${from} ${MtssDecisionCopy.FROM_TO} ${to}, ${STATUS_LABEL[result.status]}`;
+}
+
+export const REVIEW_DAYS_MAX = LIMITS.MTSS_REVIEW_DAYS_MAX;
+export const earliestReview = (today: string) => addDays(today, 1);
+export const latestReview = (today: string) => addDays(today, REVIEW_DAYS_MAX);
+
+export type ProposeForm = { type: MtssDecisionType | ""; rationale: string; review: string; closure: string };
+
+export const emptyProposeForm = (): ProposeForm => ({ type: "", rationale: "", review: "", closure: "" });
+
+export type ProposeErrors = Partial<Record<"type" | "rationale" | "review" | "closure", MtssDecisionCopy>>;
+
+// The same rules as the server: a type, why, a review day after today (none when closing), and a reason when closing.
+export function proposeErrors(form: ProposeForm, today: string): ProposeErrors {
+  const errors: ProposeErrors = {};
+  if (form.type === "") errors.type = MtssDecisionCopy.ERROR_TYPE;
+  if (form.rationale.trim() === "") errors.rationale = MtssDecisionCopy.ERROR_RATIONALE;
+  if (form.type === MtssDecisionType.CLOSE) {
+    if (form.closure.trim() === "") errors.closure = MtssDecisionCopy.ERROR_CLOSURE;
+  } else if (form.type !== "") {
+    if (form.review === "" || form.review <= today) errors.review = MtssDecisionCopy.ERROR_REVIEW;
+    else if (form.review > latestReview(today)) errors.review = MtssDecisionCopy.ERROR_REVIEW_FAR;
+  }
+  return errors;
+}
+
+export function proposeBody(form: ProposeForm): MtssProposeBody | null {
+  if (form.type === "") return null;
+  const closing = form.type === MtssDecisionType.CLOSE;
+  return { type: form.type, rationale: form.rationale.trim(), next_review_at: closing ? null : form.review, closure_reason: closing ? form.closure.trim() : null };
+}
+
+export enum DecisionColumn {
+  STUDENT = "student",
+  TYPE = "type",
+  PROPOSED_BY = "proposed_by",
+  PROPOSED = "proposed",
+  STATUS = "status",
+}
+
+export const DECISION_COLUMNS: readonly TableColumn[] = [
+  { key: DecisionColumn.STUDENT, label: MtssDecisionCopy.COLUMN_STUDENT },
+  { key: DecisionColumn.TYPE, label: MtssDecisionCopy.COLUMN_TYPE },
+  { key: DecisionColumn.PROPOSED_BY, label: MtssDecisionCopy.COLUMN_PROPOSED_BY },
+  { key: DecisionColumn.PROPOSED, label: MtssDecisionCopy.COLUMN_PROPOSED },
+  { key: DecisionColumn.STATUS, label: MtssDecisionCopy.COLUMN_STATUS },
+];
+
+export const dayLabel = (iso: string) => shortDateLabel(iso.slice(0, 10));

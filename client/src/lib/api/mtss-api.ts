@@ -1,10 +1,13 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MTSS_CASES_PATH, MTSS_STRATEGIES_PATH, mtssCaseLeadPath, mtssCasePath, mtssCaseTeamPath, mtssCasesPath, mtssPeoplePath, mtssStrategiesPath, mtssStrategyActivePath, mtssStrategyPath, mtssStudentsPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
+import { MTSS_CASES_PATH, MTSS_STRATEGIES_PATH, mtssCaseLeadPath, mtssCaseDecisionsPath, mtssCasePath, mtssCaseTeamPath, mtssDecisionActionPath, mtssDecisionsPath, mtssCasesPath, mtssPeoplePath, mtssStrategiesPath, mtssStrategyActivePath, mtssStrategyPath, mtssStudentsPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
+  mtssCaseDecisionsResponseSchema,
   mtssCaseListResponseSchema,
   mtssCaseResponseSchema,
+  mtssDecisionQueueResponseSchema,
+  mtssDecisionResponseSchema,
   mtssPeopleResponseSchema,
   mtssStrategyListResponseSchema,
   mtssStrategyResponseSchema,
@@ -12,8 +15,11 @@ import {
   type MtssCase,
   type MtssCaseList,
   type MtssCaseUpdateBody,
+  type MtssDecision,
+  type MtssDecisionQueue,
   type MtssOpenCaseBody,
   type MtssPerson,
+  type MtssProposeBody,
   type MtssStrategy,
   type MtssStrategyBody,
   type MtssStrategyList,
@@ -78,6 +84,31 @@ export async function setMtssCaseLead(id: string, body: { lead_person_id: string
 
 export async function setMtssCaseTeam(id: string, body: { members: string[]; expected_version: number }): Promise<ChangeResult<MtssCase>> {
   return change(await putJsonWithRefresh(mtssCaseTeamPath(id), body), [HttpStatus.OK], parseCase);
+}
+
+const parseDecision = (body: unknown): MtssDecision | null => mtssDecisionResponseSchema.safeParse(body).data?.data ?? null;
+
+export async function fetchMtssCaseDecisions(caseId: string): Promise<ApiResult<MtssDecision[]>> {
+  const result = await read(mtssCaseDecisionsPath(caseId), mtssCaseDecisionsResponseSchema);
+  return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
+}
+
+export const fetchMtssDecisionQueue = (params: Params): Promise<ApiResult<MtssDecisionQueue>> => read(mtssDecisionsPath(params), mtssDecisionQueueResponseSchema);
+
+export async function proposeMtssDecision(caseId: string, body: MtssProposeBody): Promise<ChangeResult<MtssDecision>> {
+  return change(await postJsonWithRefresh(mtssCaseDecisionsPath(caseId), body), [HttpStatus.CREATED], parseDecision);
+}
+
+export async function approveMtssDecision(id: string, body: { expected_version: number }): Promise<ChangeResult<MtssDecision>> {
+  return change(await putJsonWithRefresh(mtssDecisionActionPath(id, "approve"), body), [HttpStatus.OK], parseDecision);
+}
+
+export async function rejectMtssDecision(id: string, body: { note: string; expected_version: number }): Promise<ChangeResult<MtssDecision>> {
+  return change(await putJsonWithRefresh(mtssDecisionActionPath(id, "reject"), body), [HttpStatus.OK], parseDecision);
+}
+
+export async function withdrawMtssDecision(id: string, body: { expected_version: number }): Promise<ChangeResult<MtssDecision>> {
+  return change(await putJsonWithRefresh(mtssDecisionActionPath(id, "withdraw"), body), [HttpStatus.OK], parseDecision);
 }
 
 // A 422 is the safety screen stopping the case. Its reason is shown in the form like any other refusal.

@@ -1,5 +1,5 @@
-import { MtssArea, MtssCaseStatus, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "#lib/constants/mtss.ts";
-import type { MtssCase, MtssStrategy } from "#lib/validation/mtss.ts";
+import { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "#lib/constants/mtss.ts";
+import type { MtssCase, MtssDecision, MtssStrategy } from "#lib/validation/mtss.ts";
 
 export const STRATEGY_ID = "5a000000-0000-4000-8000-000000000001";
 export const CASE_ID = "7c000000-0000-4000-8000-000000000001";
@@ -47,6 +47,32 @@ export const mtssCase = (over: Partial<MtssCase> = {}): MtssCase => ({
   can_edit: true,
   can_manage: false,
   can_team: true,
+  can_propose: true,
+  pending_decision: null,
+  ...over,
+});
+
+export const DECISION_ID = "8d000000-0000-4000-8000-000000000001";
+
+export const decision = (over: Partial<MtssDecision> = {}): MtssDecision => ({
+  id: DECISION_ID,
+  case: { id: CASE_ID, case_number: "MTSS-2026-0001", student: { id: STUDENT_ID, full_name: "Ana Putri" } },
+  type: MtssDecisionType.START_TARGETED,
+  status: MtssDecisionStatus.PROPOSED,
+  from_tier: null,
+  to_tier: MtssTier.TIER_2,
+  to_status: MtssCaseStatus.PLANNING,
+  rationale: "Data shows a gap",
+  closure_reason: null,
+  next_review_at: "2026-12-14",
+  proposed_by: LEAD,
+  proposed_at: "2026-11-17T03:00:00.000Z",
+  decided_by: null,
+  decided_at: null,
+  decision_note: null,
+  version: 1,
+  can_decide: false,
+  can_withdraw: true,
   ...over,
 });
 

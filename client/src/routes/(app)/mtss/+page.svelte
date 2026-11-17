@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import MtssCaseTable from "#lib/components/mtss/MtssCaseTable.svelte";
+  import MtssDecisionQueue from "#lib/components/mtss/MtssDecisionQueue.svelte";
   import MtssStrategyDetail from "#lib/components/mtss/MtssStrategyDetail.svelte";
   import MtssStrategyDialog from "#lib/components/mtss/MtssStrategyDialog.svelte";
   import MtssStrategyTable from "#lib/components/mtss/MtssStrategyTable.svelte";
@@ -13,6 +14,7 @@
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { MtssCasesState } from "#lib/stores/mtss-cases.svelte.ts";
+  import { MtssDecisionQueueState } from "#lib/stores/mtss-decision-queue.svelte.ts";
   import { MtssStrategiesState } from "#lib/stores/mtss-strategies.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { STATUS_LABEL, TIER_LABEL, areaOptions, canKeepStrategies, canOpenCase, mtssTabs, tierOptions } from "#lib/utils/mtss.ts";
@@ -26,7 +28,9 @@
   let tab = $state<MtssTab>(MtssTab.CASES);
   const cases = new MtssCasesState();
   const library = new MtssStrategiesState();
+  const queue = new MtssDecisionQueueState();
   let strategiesLoaded = false;
+  let queueLoaded = false;
 
   const statusOptions = [{ value: ALL, label: MtssText.ALL_STATUSES }, ...Object.values(MtssCaseStatus).map((value) => ({ value, label: STATUS_LABEL[value] }))];
   const caseAreaOptions = [{ value: ALL, label: MtssText.ALL_AREAS }, ...areaOptions];
@@ -51,6 +55,10 @@
     if (next === MtssTab.STRATEGIES && !strategiesLoaded) {
       strategiesLoaded = true;
       void library.load();
+    }
+    if (next === MtssTab.DECISIONS && !queueLoaded) {
+      queueLoaded = true;
+      void queue.load();
     }
   }
 </script>
@@ -81,6 +89,8 @@
       {:else}
         <InlineLoader label={MtssText.LOADING} />
       {/if}
+    {:else if tab === MtssTab.DECISIONS}
+      <MtssDecisionQueue {queue} />
     {:else}
       <div class="bar">
         <Select id="mtss-tier" label={MtssText.TIER_FILTER} options={tierFilterOptions} value={library.tier} onchange={(value) => library.setTier(value)} />

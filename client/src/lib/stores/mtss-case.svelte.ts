@@ -48,6 +48,13 @@ export class MtssCaseState {
     this.status = LoadStatus.OK;
   }
 
+  // The case again, without the loader, after something changed it elsewhere on the page.
+  async refresh() {
+    if (!this.item) return;
+    const result = await fetchMtssCase(this.item.id);
+    if (result.status === LoadStatus.OK) this.item = result.data;
+  }
+
   // After a change: the case as the server now has it. A refusal because the case moved on reads it again.
   async #result(result: Awaited<ReturnType<typeof updateMtssCase>>, saved: MtssText): Promise<boolean> {
     this.saving = false;

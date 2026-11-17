@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MtssArea, MtssCaseStatus, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "#lib/constants/mtss.ts";
+import { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "#lib/constants/mtss.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-mtss.md. Read, not written: text from before a limit may be longer than can be written now.
@@ -54,7 +54,33 @@ export const mtssCaseSchema = z.object({
   can_edit: z.boolean(),
   can_manage: z.boolean(),
   can_team: z.boolean(),
+  can_propose: z.boolean(),
+  pending_decision: z.object({ id: z.uuid(), type: z.enum(MtssDecisionType), proposed_by: person, proposed_at: z.string() }).nullable(),
 });
+
+export const mtssDecisionSchema = z.object({
+  id: z.uuid(),
+  case: z.object({ id: z.uuid(), case_number: z.string().max(20), student: z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX) }) }),
+  type: z.enum(MtssDecisionType),
+  status: z.enum(MtssDecisionStatus),
+  from_tier: z.enum(MtssTier).nullable(),
+  to_tier: z.enum(MtssTier).nullable(),
+  to_status: z.enum(MtssCaseStatus),
+  rationale: text,
+  closure_reason: z.string().nullable(),
+  next_review_at: z.string().nullable(),
+  proposed_by: person,
+  proposed_at: z.string(),
+  decided_by: person.nullable(),
+  decided_at: z.string().nullable(),
+  decision_note: z.string().nullable(),
+  version: z.number().int().positive(),
+  can_decide: z.boolean(),
+  can_withdraw: z.boolean(),
+});
+export const mtssDecisionResponseSchema = z.object({ data: mtssDecisionSchema });
+export const mtssCaseDecisionsResponseSchema = z.object({ data: z.object({ items: z.array(mtssDecisionSchema) }) });
+export const mtssDecisionQueueResponseSchema = z.object({ data: z.object({ items: z.array(mtssDecisionSchema), paging }) });
 
 export const mtssCaseListSchema = z.object({ items: z.array(mtssCaseSchema), paging });
 export const mtssCaseListResponseSchema = z.object({ data: mtssCaseListSchema });
@@ -76,6 +102,8 @@ export type MtssPerson = z.infer<typeof mtssPersonSchema>;
 export type MtssStrategy = z.infer<typeof mtssStrategySchema>;
 export type MtssStrategyList = z.infer<typeof mtssStrategyListSchema>;
 export type MtssCase = z.infer<typeof mtssCaseSchema>;
+export type MtssDecision = z.infer<typeof mtssDecisionSchema>;
+export type MtssDecisionQueue = z.infer<typeof mtssDecisionQueueResponseSchema>["data"];
 export type MtssCaseList = z.infer<typeof mtssCaseListSchema>;
 export type MtssStudent = z.infer<typeof mtssStudentSchema>;
 export type MtssStudentList = z.infer<typeof mtssStudentListResponseSchema>["data"];
@@ -100,6 +128,8 @@ export type MtssOpenCaseBody = {
   family_input: string | null;
   safety: MtssSafetyBody;
 };
+
+export type MtssProposeBody = { type: MtssDecisionType; rationale: string; next_review_at: string | null; closure_reason: string | null };
 
 export type MtssCaseUpdateBody = { areas: MtssArea[]; concern: string; strengths: string; student_voice: string | null; family_input: string | null; expected_version: number };
 
