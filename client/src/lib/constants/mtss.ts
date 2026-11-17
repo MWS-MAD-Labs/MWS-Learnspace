@@ -60,6 +60,14 @@ export enum MtssActiveFilter {
   ALL = "all",
 }
 
+// The four steps of the form that opens a case, in the order they are taken.
+export enum MtssCaseStep {
+  STUDENT = "student",
+  CONCERN = "concern",
+  SAFETY = "safety",
+  REVIEW = "review",
+}
+
 // The two views of the MTSS page.
 export enum MtssTab {
   CASES = "cases",

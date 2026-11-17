@@ -2,8 +2,8 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MTSS_CASES_PATH, mtssCaseLeadPath, mtssCasePath, mtssCaseTeamPath, mtssPeoplePath, mtssStudentsPath } from "#lib/constants/api.ts";
-import { MtssSafetyText, MtssText } from "#lib/constants/copy.ts";
-import { MtssArea, MtssTeamRole } from "#lib/constants/mtss.ts";
+import { MtssSafetyText, MtssText, MtssWizardText } from "#lib/constants/copy.ts";
+import { MtssCaseStep, MtssArea, MtssTeamRole } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route, mtssCaseRoute } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -20,6 +20,7 @@ const { default: NewCasePage } = await import("../routes/(app)/mtss/cases/new/+p
 const { MtssCaseState } = await import("#lib/stores/mtss-case.svelte.ts");
 const { default: CasePage } = await import("../routes/(app)/mtss/cases/[id]/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
+const { MtssCaseFormState } = await import("#lib/stores/mtss-case-form.svelte.ts");
 
 const READER = [Permission.USE, Permission.MTSS_READ];
 const WRITER = [...READER, Permission.MTSS_WRITE];
@@ -28,6 +29,11 @@ const MANAGER = [...READER, Permission.MTSS_MANAGE];
 const students = mtssStudentsPath({ size: "25" });
 const person = (id: string, name: string) => ({ person_id: id, name, email: `${id}@millennia21.id` });
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => (fetch.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === method);
+// The searches that were asked for, in the order they were made (the first, empty one is left out).
+const searches = (fetch: ReturnType<typeof vi.fn>) =>
+  (fetch.mock.calls as unknown as [unknown][])
+    .map(([url]) => new URL(String(url), "http://x").searchParams.get("search"))
+    .filter((value): value is string => value !== null && value !== "");
 const bodyOf = (fetch: ReturnType<typeof vi.fn>, method: string) => JSON.parse(String(calls(fetch, method)[0]![1]!.body));
 
 afterEach(() => {
@@ -37,7 +43,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the form that opens a case", () => {
+describe("the form that opens a case, in four steps", () => {
   const studentList = ok({ items: [{ id: STUDENT_ID, nis: "2401", full_name: "Ana Putri", class: { id: "c1000000-0000-4000-8000-000000000001", name: "Class 3A" }, open_cases: [] }], paging: paging(1) });
   const open = (permissions: string[], routes: Parameters<typeof mockApi>[0] = {}) => {
     const fetch = mockApi({ [students]: [studentList], ...routes });
@@ -45,30 +51,132 @@ describe("the form that opens a case", () => {
     render(NewCasePage);
     return fetch;
   };
-  const fill = async () => {
-    await userEvent.click(await screen.findByRole("button", { name: /^Student/ }));
-    await userEvent.click(screen.getByRole("option", { name: "Ana Putri (Class 3A)" }));
+  const next = () => userEvent.click(screen.getByRole("button", { name: MtssWizardText.NEXT }));
+  const chooseStudent = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: /Ana Putri/ }));
+  };
+  const fillConcern = async () => {
     await userEvent.click(screen.getByRole("button", { name: new RegExp(MtssText.AREAS_LABEL) }));
     await userEvent.click(screen.getByRole("option", { name: "Literacy" }));
     await userEvent.type(screen.getByLabelText(MtssText.CONCERN_LABEL), "Reads below the class");
     await userEvent.type(screen.getByLabelText(MtssText.STRENGTHS_LABEL), "Curious");
   };
+  const toSafety = async () => {
+    await chooseStudent();
+    await next();
+    await fillConcern();
+    await next();
+  };
+  const toReview = async () => {
+    await toSafety();
+    await next();
+  };
+  const step = () => screen.getByRole("heading", { level: 2 });
 
-  it("keeps Open Case off until a student, an area, the concern and the strengths are given", async () => {
+  it("starts on the student, with Next off until one is chosen", async () => {
     open(WRITER);
-    const save = await screen.findByRole("button", { name: MtssText.SAVE_CASE });
-    expect(save).toBeDisabled();
+    const button = await screen.findByRole("button", { name: MtssWizardText.NEXT });
+    expect(button).toBeDisabled();
+    expect(step()).toHaveTextContent("Step 1 of 4: Student");
+    expect(within(screen.getByRole("navigation", { name: MtssWizardText.STEPS_LABEL })).getByRole("button", { name: MtssWizardText.STEP_STUDENT })).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByRole("button", { name: MtssWizardText.BACK })).not.toBeInTheDocument();
 
-    await fill();
+    await chooseStudent();
 
-    expect(save).toBeEnabled();
+    expect(screen.getByRole("group", { name: MtssWizardText.CHOSEN })).toHaveTextContent("Ana Putri");
+    expect(button).toBeEnabled();
+  });
+
+  it("changes the student after one was picked", async () => {
+    open(WRITER);
+    await chooseStudent();
+
+    await userEvent.click(screen.getByRole("button", { name: MtssWizardText.CHANGE_STUDENT }));
+
+    expect(await screen.findByRole("button", { name: /Ana Putri/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: MtssWizardText.NEXT })).toBeDisabled();
+  });
+
+  it("searches the students when the typing pauses, once for what was typed", async () => {
+    const fetch = open(WRITER, { [mtssStudentsPath({ search: "ana", size: "25" })]: [studentList] });
+    await userEvent.type(await screen.findByPlaceholderText(MtssWizardText.SEARCH_PLACEHOLDER), "ana");
+
+    await vi.waitFor(() => expect(searches(fetch)).toEqual(["ana"]));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(searches(fetch)).toEqual(["ana"]);
+  });
+
+  it("keeps Next off in the concern step until the areas, the concern and the strengths are given, and keeps them on Back", async () => {
+    open(WRITER);
+    await chooseStudent();
+    await next();
+    expect(step()).toHaveTextContent("Step 2 of 4: Concern");
+    const button = screen.getByRole("button", { name: MtssWizardText.NEXT });
+    expect(button).toBeDisabled();
+
+    await fillConcern();
+    expect(button).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: MtssWizardText.BACK }));
+    expect(step()).toHaveTextContent("Step 1 of 4: Student");
+    await next();
+
+    expect(screen.getByLabelText(MtssText.CONCERN_LABEL)).toHaveValue("Reads below the class");
+    expect(screen.getByRole("button", { name: MtssWizardText.NEXT })).toBeEnabled();
+  });
+
+  it("says what the safety screen means as soon as a fact is ticked, and does not let a stopped case go on", async () => {
+    open(WRITER);
+    await toSafety();
+    expect(step()).toHaveTextContent("Step 3 of 4: Safety");
+    const status = () => screen.getByRole("status");
+    expect(status()).toHaveTextContent(MtssText.OUTCOME_CLEAR);
+
+    await userEvent.click(screen.getByLabelText(MtssSafetyText.DEVELOPMENTAL_NEED));
+    expect(status()).toHaveTextContent(MtssText.OUTCOME_PARALLEL);
+    expect(screen.getByLabelText(new RegExp(MtssText.PATHWAY_LABEL))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: MtssWizardText.NEXT })).toBeEnabled();
+
+    await userEvent.click(screen.getByLabelText(MtssSafetyText.IMMEDIATE_DANGER));
+    expect(status()).toHaveTextContent(MtssText.OUTCOME_STOP);
+    expect(screen.getByRole("button", { name: MtssWizardText.NEXT })).toBeDisabled();
+  });
+
+  it("shows what was written in the review, and takes the person back to a step to change it", async () => {
+    open(WRITER);
+    await toReview();
+    expect(step()).toHaveTextContent("Step 4 of 4: Review");
+    expect(screen.getByText("Ana Putri")).toBeInTheDocument();
+    expect(screen.getByText("Reads below the class")).toBeInTheDocument();
+    expect(screen.getByText("Literacy")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: MtssText.SAVE_CASE })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: `${MtssWizardText.EDIT}: ${MtssWizardText.STEP_CONCERN}` }));
+
+    expect(step()).toHaveTextContent("Step 2 of 4: Concern");
+    expect(screen.getByLabelText(MtssText.CONCERN_LABEL)).toHaveValue("Reads below the class");
+    expect(screen.getByRole("button", { name: MtssWizardText.STEP_REVIEW })).toBeEnabled();
+  });
+
+  it("does not open a step ahead before the ones behind it are right", async () => {
+    open(WRITER);
+    await chooseStudent();
+    await next();
+
+    expect(screen.getByRole("button", { name: MtssWizardText.STEP_SAFETY })).toBeDisabled();
+    expect(screen.getByRole("button", { name: MtssWizardText.STEP_REVIEW })).toBeDisabled();
+    await fillConcern();
+    expect(screen.getByRole("button", { name: MtssWizardText.STEP_SAFETY })).toBeEnabled();
   });
 
   it("opens the case with the intake and the safety facts, then goes to it", async () => {
     const opened = mtssCase();
     const fetch = open(WRITER, { [MTSS_CASES_PATH]: [{ status: 201, body: { data: opened } }] });
-    await fill();
+    await chooseStudent();
+    await next();
+    await fillConcern();
     await userEvent.type(screen.getByLabelText(MtssText.VOICE_LABEL), "I like stories");
+    await next();
+    await next();
     await userEvent.click(screen.getByRole("button", { name: MtssText.SAVE_CASE }));
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
@@ -84,47 +192,25 @@ describe("the form that opens a case", () => {
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(mtssCaseRoute(CASE_ID)));
   });
 
-  it("says what the safety screen means as soon as a fact is ticked, and does not let a stopped case go", async () => {
-    const fetch = open(WRITER);
-    await fill();
-    const status = () => screen.getByRole("status");
-    expect(status()).toHaveTextContent(MtssText.OUTCOME_CLEAR);
-
-    await userEvent.click(screen.getByLabelText(MtssSafetyText.DEVELOPMENTAL_NEED));
-    expect(status()).toHaveTextContent(MtssText.OUTCOME_PARALLEL);
-    expect(screen.getByLabelText(new RegExp(MtssText.PATHWAY_LABEL))).toBeInTheDocument();
-
-    await userEvent.click(screen.getByLabelText(MtssSafetyText.IMMEDIATE_DANGER));
-    expect(status()).toHaveTextContent(MtssText.OUTCOME_STOP);
-    expect(screen.getByRole("button", { name: MtssText.SAVE_CASE })).toBeDisabled();
-    expect(calls(fetch, "POST")).toHaveLength(0);
-  });
-
   it("sends the reference of the formal pathway when there is one", async () => {
     const fetch = open(WRITER, { [MTSS_CASES_PATH]: [{ status: 201, body: { data: mtssCase() } }] });
-    await fill();
+    await toSafety();
     await userEvent.click(screen.getByLabelText(MtssSafetyText.FORMAL_REQUEST));
     await userEvent.type(screen.getByLabelText(new RegExp(MtssText.PATHWAY_LABEL)), "SE-2026-14");
+    await next();
     await userEvent.click(screen.getByRole("button", { name: MtssText.SAVE_CASE }));
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     expect(bodyOf(fetch, "POST").safety).toMatchObject({ formal_request: true, pathway_reference: "SE-2026-14" });
   });
 
-  it("shows the reason of the server and stays on the form when the area is already open", async () => {
+  it("shows the reason of the server in the review when the area is already open", async () => {
     open(WRITER, { [MTSS_CASES_PATH]: [{ status: 409, body: { errors: "This student already has an open case for this area" } }] });
-    await fill();
+    await toReview();
     await userEvent.click(screen.getByRole("button", { name: MtssText.SAVE_CASE }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This student already has an open case for this area");
     expect(goto).not.toHaveBeenCalledWith(mtssCaseRoute(CASE_ID));
-  });
-
-  it("searches the students by what is typed", async () => {
-    const fetch = open(WRITER, { [mtssStudentsPath({ search: "ana", size: "25" })]: [studentList] });
-    await userEvent.type(await screen.findByPlaceholderText(MtssText.STUDENT_SEARCH_PLACEHOLDER), "ana{enter}");
-
-    await vi.waitFor(() => expect((fetch.mock.calls as unknown as [unknown][]).some(([url]) => String(url).includes("search=ana"))).toBe(true));
   });
 
   it("sends a reader back to the list and asks for nothing", () => {
@@ -236,5 +322,41 @@ describe("one case", () => {
     for (let index = 0; index < 10; index += 1) state.addMember(person(`x${index}`, `Member ${index}`));
     expect(state.team).toHaveLength(8);
     expect(state.canSaveTeam).toBe(true);
+  });
+});
+
+describe("the state of the form that opens a case", () => {
+  const student = { id: "s1", nis: "1", full_name: "Ana", class: null, open_cases: [] };
+  const filled = () => {
+    const intake = new MtssCaseFormState();
+    intake.chooseStudent(student);
+    intake.setAreas([MtssArea.LITERACY]);
+    intake.set("concern", "c");
+    intake.set("strengths", "s");
+    return intake;
+  };
+
+  it("does not jump to a step ahead of the one it is at while a step before it is wrong", () => {
+    const intake = new MtssCaseFormState();
+
+    intake.goTo(MtssCaseStep.REVIEW);
+
+    expect(intake.step).toBe(MtssCaseStep.STUDENT);
+  });
+
+  it("jumps ahead when everything before the step is right", () => {
+    const intake = filled();
+
+    intake.goTo(MtssCaseStep.REVIEW);
+
+    expect(intake.step).toBe(MtssCaseStep.REVIEW);
+  });
+
+  it("opens the case only from the review", () => {
+    const intake = filled();
+
+    expect(intake.canSubmit).toBe(false);
+    intake.goTo(MtssCaseStep.REVIEW);
+    expect(intake.canSubmit).toBe(true);
   });
 });

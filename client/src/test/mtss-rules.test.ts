@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MtssText, NavLabel } from "#lib/constants/copy.ts";
 import { NAV_SECTIONS } from "#lib/constants/navigation.ts";
-import { MtssArea, MtssSafetyFact, MtssSafetyOutcome, MtssTab, MtssTier } from "#lib/constants/mtss.ts";
+import { MtssArea, MtssCaseStep, MtssSafetyFact, MtssSafetyOutcome, MtssTab, MtssTier } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { visibleNavSections } from "#lib/utils/navigation.ts";
-import { canKeepStrategies, canOpenCase, caseFormErrors, caseUpdateBody, emptyCaseForm, emptyStrategyForm, hasErrors, mtssTabs, openCaseBody, outcomeOf, pointsOf, strategyBody, strategyFormErrors, tagsOf } from "#lib/utils/mtss.ts";
+import { canGoToStep, canKeepStrategies, canOpenCase, caseFormErrors, caseUpdateBody, emptyCaseForm, emptyStrategyForm, hasErrors, mtssTabs, openCaseBody, outcomeOf, pointsOf, stepErrors, strategyBody, strategyFormErrors, tagsOf } from "#lib/utils/mtss.ts";
 
 const READ = [Permission.USE, Permission.MTSS_READ];
 const labelsFor = (permissions: Permission[]) => visibleNavSections(permissions, NAV_SECTIONS).flatMap((section) => section.items.map((item) => item.label));
@@ -104,5 +104,38 @@ describe("the case form", () => {
 
     expect(body).toMatchObject({ student_id: "s1", concern: "c", student_voice: null, family_input: "f" });
     expect(caseUpdateBody({ areas: [MtssArea.SEL], concern: " c ", strengths: "s", student_voice: "", family_input: "" }, 3)).toEqual({ areas: [MtssArea.SEL], concern: "c", strengths: "s", student_voice: null, family_input: null, expected_version: 3 });
+  });
+});
+
+describe("the steps that open a case", () => {
+  const whole = () => ({ ...emptyCaseForm(), student_id: "s1", areas: [MtssArea.LITERACY], concern: "c", strengths: "s" });
+  const keys = (form: ReturnType<typeof whole>, step: MtssCaseStep) => Object.keys(stepErrors(form, step)).sort();
+
+  it("holds each step to its own part of the form", () => {
+    const empty = emptyCaseForm();
+
+    expect(keys(empty, MtssCaseStep.STUDENT)).toEqual(["student_id"]);
+    expect(keys(empty, MtssCaseStep.CONCERN)).toEqual(["areas", "concern", "strengths"]);
+    expect(keys(empty, MtssCaseStep.SAFETY)).toEqual([]);
+    expect(keys(empty, MtssCaseStep.REVIEW)).toEqual(["areas", "concern", "strengths", "student_id"]);
+    expect(keys({ ...whole(), pathway_reference: "SE-1" }, MtssCaseStep.SAFETY)).toEqual(["pathway_reference"]);
+    expect(keys(whole(), MtssCaseStep.REVIEW)).toEqual([]);
+  });
+
+  it("goes back freely, and ahead only when everything before the step is right", () => {
+    const empty = emptyCaseForm();
+
+    expect(canGoToStep(empty, MtssCaseStep.CONCERN, MtssCaseStep.STUDENT)).toBe(true);
+    expect(canGoToStep(empty, MtssCaseStep.STUDENT, MtssCaseStep.CONCERN)).toBe(false);
+    expect(canGoToStep({ ...empty, student_id: "s1" }, MtssCaseStep.STUDENT, MtssCaseStep.CONCERN)).toBe(true);
+    expect(canGoToStep({ ...empty, student_id: "s1" }, MtssCaseStep.STUDENT, MtssCaseStep.REVIEW)).toBe(false);
+    expect(canGoToStep(whole(), MtssCaseStep.STUDENT, MtssCaseStep.REVIEW)).toBe(true);
+  });
+
+  it("does not go past the safety step when the screen stops the case", () => {
+    const stopped = { ...whole(), safety: { ...emptyCaseForm().safety, [MtssSafetyFact.IMMEDIATE_DANGER]: true } };
+
+    expect(canGoToStep(stopped, MtssCaseStep.CONCERN, MtssCaseStep.SAFETY)).toBe(true);
+    expect(canGoToStep(stopped, MtssCaseStep.SAFETY, MtssCaseStep.REVIEW)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
-import { MtssAreaText, MtssDecisionCopy, MtssDecisionStatusText, MtssDecisionText, MtssOutcomeText, MtssStatusText, MtssText, MtssTierText } from "#lib/constants/copy.ts";
+import { MtssAreaText, MtssDecisionCopy, MtssDecisionStatusText, MtssDecisionText, MtssOutcomeText, MtssStatusText, MtssText, MtssTierText, MtssWizardText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssSafetyFact, MtssSafetyOutcome, MtssTab, MtssTier } from "#lib/constants/mtss.ts";
+import { MtssArea, MtssCaseStatus, MtssCaseStep, MtssDecisionStatus, MtssDecisionType, MtssSafetyFact, MtssSafetyOutcome, MtssTab, MtssTier } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { MtssCase, MtssCaseUpdateBody, MtssOpenCaseBody, MtssProposeBody, MtssStrategy, MtssStrategyBody } from "#lib/validation/mtss.ts";
@@ -394,3 +394,39 @@ export const DECISION_COLUMNS: readonly TableColumn[] = [
 ];
 
 export const dayLabel = (iso: string) => shortDateLabel(iso.slice(0, 10));
+
+// The steps of the form that opens a case.
+export const CASE_STEPS: readonly { value: MtssCaseStep; label: MtssWizardText }[] = [
+  { value: MtssCaseStep.STUDENT, label: MtssWizardText.STEP_STUDENT },
+  { value: MtssCaseStep.CONCERN, label: MtssWizardText.STEP_CONCERN },
+  { value: MtssCaseStep.SAFETY, label: MtssWizardText.STEP_SAFETY },
+  { value: MtssCaseStep.REVIEW, label: MtssWizardText.STEP_REVIEW },
+];
+
+export const stepIndex = (step: MtssCaseStep) => CASE_STEPS.findIndex((entry) => entry.value === step);
+
+// What must be right before a step is left, from the rules of the whole form: the student, then the intake, then the pathway
+// reference. Review holds them all.
+export function stepErrors(form: CaseForm, step: MtssCaseStep): CaseFormErrors {
+  const all = caseFormErrors(form, true);
+  switch (step) {
+    case MtssCaseStep.STUDENT:
+      return all.student_id ? { student_id: all.student_id } : {};
+    case MtssCaseStep.CONCERN: {
+      const { areas, concern, strengths } = all;
+      return { ...(areas ? { areas } : {}), ...(concern ? { concern } : {}), ...(strengths ? { strengths } : {}) };
+    }
+    case MtssCaseStep.SAFETY:
+      return all.pathway_reference ? { pathway_reference: all.pathway_reference } : {};
+    case MtssCaseStep.REVIEW:
+      return all;
+  }
+}
+
+// A step can be gone to when it is behind the one the person is at, or the next one with everything before it right.
+export function canGoToStep(form: CaseForm, from: MtssCaseStep, to: MtssCaseStep): boolean {
+  const target = stepIndex(to);
+  if (target <= stepIndex(from)) return true;
+  if (target > stepIndex(MtssCaseStep.SAFETY) && outcomeOf(form.safety) === MtssSafetyOutcome.STOP_AND_ESCALATE) return false;
+  return CASE_STEPS.slice(0, target).every((entry) => !hasErrors(stepErrors(form, entry.value)));
+}
