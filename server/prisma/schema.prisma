@@ -133,6 +133,8 @@ model User {
   mtss_memberships            MtssCaseMember[]
   mtss_screens                MtssSafetyScreen[]
   mtss_changes                MtssChange[]
+  mtss_decisions_proposed     MtssDecision[]                @relation("MtssDecisionProposer")
+  mtss_decisions_decided      MtssDecision[]                @relation("MtssDecisionDecider")
   observation_changes         ObservationChange[]
   fedc_observations           FedcObservation[]
   created_at                  DateTime                      @default(now())
@@ -1091,6 +1093,28 @@ enum MtssAction {
   STRATEGY_CREATED
   STRATEGY_EDITED
   STRATEGY_ACTIVE_CHANGED
+  DECISION_PROPOSED
+  DECISION_APPROVED
+  DECISION_REJECTED
+  DECISION_WITHDRAWN
+}
+
+// What the team decides about a case. Each type has one result for the tier and the status of the case.
+enum MtssDecisionType {
+  CONTINUE_TIER_1
+  START_TARGETED
+  CHANGE_SUPPORT
+  INTENSIFY
+  FADE
+  CLOSE
+}
+
+// A decision is proposed, then a manager approves or rejects it, or the proposer withdraws it.
+enum MtssDecisionStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  WITHDRAWN
 }
 
 // The library the intervention plans draw on.
@@ -1146,6 +1170,7 @@ model MtssCase {
   members        MtssCaseMember[]
   safety_screens MtssSafetyScreen[]
   changes        MtssChange[]
+  decisions      MtssDecision[]
   opened_at      DateTime           @default(now())
   created_at     DateTime           @default(now())
   updated_at     DateTime           @updatedAt
@@ -1213,4 +1238,35 @@ model MtssChange {
   @@index([case_id, created_at])
   @@index([strategy_id, created_at])
   @@map("mtss_changes")
+}
+
+// A proposal about a case: its tier and where it goes next. Approved by a manager other than the proposer.
+model MtssDecision {
+  id             String             @id @default(uuid()) @db.Uuid
+  case_id        String             @db.Uuid
+  case           MtssCase           @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  type           MtssDecisionType
+  status         MtssDecisionStatus @default(PROPOSED)
+  // The tier of the case when it was proposed, and the one it takes when approved. Null where there is none.
+  from_tier      MtssTier?
+  to_tier        MtssTier?
+  // The status the case takes when approved.
+  to_status      MtssCaseStatus
+  rationale      String             @db.VarChar(2000)
+  closure_reason String?            @db.VarChar(500)
+  next_review_at DateTime?          @db.Date
+  proposed_by_id String             @db.Uuid
+  proposed_by    User               @relation("MtssDecisionProposer", fields: [proposed_by_id], references: [id], onDelete: Restrict)
+  proposed_at    DateTime           @default(now())
+  decided_by_id  String?            @db.Uuid
+  decided_by     User?              @relation("MtssDecisionDecider", fields: [decided_by_id], references: [id], onDelete: Restrict)
+  decided_at     DateTime?
+  decision_note  String?            @db.VarChar(500)
+  version        Int                @default(1)
+  created_at     DateTime           @default(now())
+  updated_at     DateTime           @updatedAt
+
+  @@index([case_id, status])
+  @@index([status, proposed_at])
+  @@map("mtss_decisions")
 }

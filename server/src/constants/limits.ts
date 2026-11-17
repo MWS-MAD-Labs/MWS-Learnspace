@@ -94,6 +94,9 @@ export const LIMITS = {
   MTSS_CASE_AREAS_MAX: 4,
   MTSS_CASE_TEAM_MAX: 8,
   MTSS_PATHWAY_REFERENCE_MAX: 100,
+  MTSS_REASON_MAX: 500,
+  // A review date may be set this many days ahead at most.
+  MTSS_REVIEW_DAYS_MAX: 366,
   MTSS_SEARCH_MAX: 100,
   MTSS_PAGE_SIZE_DEFAULT: 25,
   MTSS_PAGE_SIZE_MAX: 100,

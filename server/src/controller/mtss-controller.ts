@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { MtssCaseService } from "../service/mtss-case-service";
+import { MtssDecisionService } from "../service/mtss-decision-service";
 import { MtssStrategyService } from "../service/mtss-strategy-service";
 import type { AuthVariables } from "../type/hono-context";
 import { MtssValidation } from "../validation/mtss-validation";
@@ -72,6 +73,40 @@ export class MtssController {
     const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
     const request = Validation.validate(MtssValidation.LEAD, await body(c));
     return c.json({ data: await MtssCaseService.setLead(params.id, request, c.get("principal")) });
+  }
+
+  static async decisions(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    return c.json({ data: await MtssDecisionService.forCase(params.id, c.get("principal")) });
+  }
+
+  static async decisionQueue(c: Ctx) {
+    const query = Validation.validate(MtssValidation.DECISION_QUERY, c.req.query());
+    return c.json({ data: await MtssDecisionService.queue(query, c.get("principal")) });
+  }
+
+  static async propose(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.PROPOSE, await body(c));
+    return c.json({ data: await MtssDecisionService.propose(params.id, request, c.get("principal")) }, 201);
+  }
+
+  static async approve(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.DECIDE, await body(c));
+    return c.json({ data: await MtssDecisionService.approve(params.id, request, c.get("principal")) });
+  }
+
+  static async reject(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.REJECT, await body(c));
+    return c.json({ data: await MtssDecisionService.reject(params.id, request, c.get("principal")) });
+  }
+
+  static async withdraw(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.DECIDE, await body(c));
+    return c.json({ data: await MtssDecisionService.withdraw(params.id, request, c.get("principal")) });
   }
 
   static async setTeam(c: Ctx) {

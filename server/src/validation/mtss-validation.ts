@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MtssActiveFilter, MtssErrorMessage, MtssPeopleRole } from "../constants/mtss";
 import { LIMITS } from "../constants/limits";
-import { MtssArea, MtssCaseStatus, MtssTier } from "../generated/prisma/client";
+import { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssTier } from "../generated/prisma/client";
 
 const id = () => z.uuid(MtssErrorMessage.INVALID_ID);
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -57,6 +57,8 @@ const caseFields = {
   family_input: text(LIMITS.MTSS_CASE_TEXT_MAX).nullable().default(null),
 };
 
+const date = () => z.string({ error: MtssErrorMessage.INVALID_DATE }).regex(/^\d{4}-\d{2}-\d{2}$/, MtssErrorMessage.INVALID_DATE);
+
 const personId = () => z.string().trim().min(1).max(64);
 
 export class MtssValidation {
@@ -106,6 +108,33 @@ export class MtssValidation {
     })
     .strict();
 
+  static readonly PROPOSE = z
+    .object({
+      type: z.enum(MtssDecisionType, { error: MtssErrorMessage.INVALID_DECISION_TYPE }),
+      rationale: text(LIMITS.MTSS_CASE_TEXT_MAX),
+      next_review_at: date().nullable().default(null),
+      closure_reason: text(LIMITS.MTSS_REASON_MAX).nullable().default(null),
+    })
+    .strict()
+    .superRefine((value, ctx) => {
+      const closing = value.type === MtssDecisionType.CLOSE;
+      if (closing && value.next_review_at !== null) ctx.addIssue({ code: "custom", message: MtssErrorMessage.REVIEW_DATE_NOT_ALLOWED });
+      if (!closing && value.next_review_at === null) ctx.addIssue({ code: "custom", message: MtssErrorMessage.REVIEW_DATE_REQUIRED });
+      if (closing && value.closure_reason === null) ctx.addIssue({ code: "custom", message: MtssErrorMessage.CLOSURE_REASON_REQUIRED });
+      if (!closing && value.closure_reason !== null) ctx.addIssue({ code: "custom", message: MtssErrorMessage.CLOSURE_REASON_NOT_ALLOWED });
+    });
+
+  static readonly DECIDE = z.object({ expected_version: version() }).strict();
+
+  static readonly REJECT = z.object({ note: text(LIMITS.MTSS_REASON_MAX), expected_version: version() }).strict();
+
+  static readonly DECISION_QUERY = z
+    .object({
+      status: z.enum(MtssDecisionStatus, { error: MtssErrorMessage.INVALID_DECISION_STATUS }).default(MtssDecisionStatus.PROPOSED),
+      ...page(),
+    })
+    .strict();
+
   static readonly SAFETY = z
     .object({
       immediate_danger: z.boolean(),
@@ -145,6 +174,10 @@ export type MtssStrategyUpdateRequest = z.infer<typeof MtssValidation.STRATEGY_U
 export type MtssStrategyActiveRequest = z.infer<typeof MtssValidation.STRATEGY_ACTIVE>;
 export type MtssStudentQuery = z.infer<typeof MtssValidation.STUDENT_QUERY>;
 export type MtssPeopleQuery = z.infer<typeof MtssValidation.PEOPLE_QUERY>;
+export type MtssProposeRequest = z.infer<typeof MtssValidation.PROPOSE>;
+export type MtssDecideRequest = z.infer<typeof MtssValidation.DECIDE>;
+export type MtssRejectRequest = z.infer<typeof MtssValidation.REJECT>;
+export type MtssDecisionQuery = z.infer<typeof MtssValidation.DECISION_QUERY>;
 export type MtssCaseQuery = z.infer<typeof MtssValidation.CASE_QUERY>;
 export type MtssOpenCaseRequest = z.infer<typeof MtssValidation.OPEN_CASE>;
 export type MtssCaseUpdateRequest = z.infer<typeof MtssValidation.CASE_UPDATE>;

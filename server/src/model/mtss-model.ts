@@ -1,4 +1,4 @@
-import type { MtssArea, MtssCaseStatus, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
+import type { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
 
 export type MtssPaging = { page: number; size: number; total: number; total_pages: number };
 
@@ -54,6 +54,30 @@ export type MtssCaseResponse = {
   can_manage: boolean;
   // The team is set by a manager or by the lead.
   can_team: boolean;
+  // The decision waiting for a manager, if there is one.
+  pending_decision: { id: string; type: MtssDecisionType; proposed_by: MtssPersonRef; proposed_at: string } | null;
+};
+
+export type MtssDecisionResponse = {
+  id: string;
+  case: { id: string; case_number: string; student: { id: string; full_name: string } };
+  type: MtssDecisionType;
+  status: MtssDecisionStatus;
+  from_tier: MtssTier | null;
+  to_tier: MtssTier | null;
+  to_status: MtssCaseStatus;
+  rationale: string;
+  closure_reason: string | null;
+  next_review_at: string | null;
+  proposed_by: MtssPersonRef;
+  proposed_at: string;
+  decided_by: MtssPersonRef | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  version: number;
+  // A manager other than the proposer may approve or reject a decision that waits; only its proposer may withdraw it.
+  can_decide: boolean;
+  can_withdraw: boolean;
 };
 
 export type MtssStudentRow = {

@@ -2,7 +2,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { MtssErrorMessage } from "../constants/mtss";
 import { ResponseError } from "../error/response-error";
-import { MtssAction, MtssCaseStatus, MtssSafetyOutcome, MtssTeamRole, type MtssArea, type Prisma } from "../generated/prisma/client";
+import { MtssAction, MtssCaseStatus, MtssDecisionStatus, MtssSafetyOutcome, MtssTeamRole, type MtssArea, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { pagingOf, type MtssCaseResponse, type MtssPaging, type MtssPersonRow, type MtssStudentRow } from "../model/mtss-model";
@@ -26,6 +26,7 @@ const include = {
   areas: { select: { area: true }, orderBy: { area: "asc" } },
   lead: person,
   members: { select: { role: true, user_id: true, user: person }, orderBy: [{ role: "asc" }, { user_id: "asc" }] },
+  decisions: { where: { status: MtssDecisionStatus.PROPOSED }, take: 1, select: { id: true, type: true, proposed_at: true, proposed_by: person } },
   safety_screens: { orderBy: { completed_at: "desc" }, take: 1, select: { outcome: true, pathway_reference: true, completed_at: true, completed_by: person } },
 } satisfies Prisma.MtssCaseInclude;
 type Row = Prisma.MtssCaseGetPayload<{ include: typeof include }>;
@@ -69,6 +70,9 @@ const toResponse = (row: Row, principal: AuthPrincipal): MtssCaseResponse => {
     can_edit: row.status === MtssCaseStatus.INTAKE && MtssAccessService.canEditCase(row.members.map((member) => member.user_id), principal),
     can_manage: manager,
     can_team: manager || row.lead.central_person_id === principal.claims.sub,
+    pending_decision: row.decisions[0]
+      ? { id: row.decisions[0].id, type: row.decisions[0].type, proposed_by: ref(row.decisions[0].proposed_by), proposed_at: row.decisions[0].proposed_at.toISOString() }
+      : null,
   };
 };
 
