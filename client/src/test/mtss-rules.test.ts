@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { MtssText, NavLabel } from "#lib/constants/copy.ts";
+import { TeacherRole } from "#lib/constants/academic.ts";
 import { MtssSortOrder, MtssView } from "#lib/constants/mtss.ts";
 import { NAV_SECTIONS } from "#lib/constants/navigation.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { SortDirection } from "#lib/constants/ui.ts";
-import { CLASS_COLUMNS, STUDENT_COLUMNS, durationLabel, mtssView, orderOf } from "#lib/utils/mtss.ts";
+import { CLASS_COLUMNS, STUDENT_COLUMNS, durationLabel, mtssView, orderOf, teacherGroups } from "#lib/utils/mtss.ts";
 import { visibleNavSections } from "#lib/utils/navigation.ts";
 
 const READER = [Permission.USE, Permission.MTSS_READ];
@@ -55,7 +56,7 @@ describe("the order a sort asks for", () => {
 
 describe("how long a student has been in MTSS", () => {
   it.each([
-    [null, "Not in MTSS"],
+    [null, ""],
     ["2026-11-16T01:00:00.000Z", "Today"],
     ["2026-11-15T01:00:00.000Z", "1 day"],
     ["2026-11-02T01:00:00.000Z", "14 days"],
@@ -66,5 +67,30 @@ describe("how long a student has been in MTSS", () => {
     ["2026-12-01T01:00:00.000Z", "Today"],
   ])("opened %s is %s", (openSince, label) => {
     expect(durationLabel(openSince, TODAY)).toBe(label);
+  });
+});
+
+describe("the teachers of a class by role", () => {
+  const teacher = (name: string, role: TeacherRole, subject: string | null = null) => ({ person_id: `p-${name}`, name, role, subject });
+
+  it("puts homeroom first, then supporting homeroom, then subject teachers, each by name", () => {
+    const groups = teacherGroups([
+      teacher("Rina", TeacherRole.SUBJECT_TEACHER, "English"),
+      teacher("Sari", TeacherRole.SUPPORTING_HOMEROOM),
+      teacher("Budi", TeacherRole.SUBJECT_TEACHER, "Mathematics"),
+      teacher("Wali", TeacherRole.HOMEROOM),
+    ]);
+
+    expect(groups.map((group) => group.label)).toEqual(["Homeroom", "Supporting Homeroom", "Subject Teacher"]);
+    expect(groups[2]!.teachers.map((entry) => entry.name)).toEqual(["Budi", "Rina"]);
+  });
+
+  it("leaves out a role nobody holds, and keeps eight subject teachers in one group", () => {
+    const eight = Array.from({ length: 8 }, (_, index) => teacher(`T${index}`, TeacherRole.SUBJECT_TEACHER, `S${index}`));
+    const groups = teacherGroups(eight);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.teachers).toHaveLength(8);
+    expect(teacherGroups([])).toEqual([]);
   });
 });

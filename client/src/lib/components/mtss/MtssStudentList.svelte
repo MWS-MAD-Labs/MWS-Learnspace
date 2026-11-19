@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Badge, EmptyState, ErrorState, InlineLoader, ListPopover, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
   import { GENDER_LABEL, LoadStatus } from "#lib/constants/academic.ts";
-  import { MtssText } from "#lib/constants/copy.ts";
+  import { ClassText, MtssText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { MtssStudentColumn } from "#lib/constants/mtss.ts";
   import { EmptyStateVariant } from "#lib/constants/ui.ts";
@@ -66,7 +66,7 @@
             />
           {/if}
         {:else if column.key === MtssStudentColumn.DURATION}
-          {durationLabel(item.open_since, today)}
+          {durationLabel(item.open_since, today) || ClassText.EMPTY_VALUE}
         {/if}
       {/snippet}
     </Table>

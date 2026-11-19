@@ -1,8 +1,9 @@
-import { GENDER_LABEL, Gender } from "#lib/constants/academic.ts";
-import { MtssDurationText, MtssText } from "#lib/constants/copy.ts";
+import { GENDER_LABEL, Gender, TEACHER_ROLE_LABEL, TeacherRole } from "#lib/constants/academic.ts";
+import { MtssDurationText, MtssText, type TeacherRoleText } from "#lib/constants/copy.ts";
 import { ALL, MtssClassColumn, MtssSortOrder, MtssStudentColumn, MtssStudentStatus, MtssView } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone, SortDirection, type TableColumn } from "#lib/constants/ui.ts";
+import type { MtssClassDetail } from "#lib/validation/mtss.ts";
 import type { SortState } from "./table.ts";
 
 // MTSS opens on the classes of the unit for a manager, and on the students a teacher works with for everyone else.
@@ -51,12 +52,25 @@ const DAYS_IN_YEAR = 365;
 
 const plural = (count: number, one: MtssDurationText, many: MtssDurationText) => `${count} ${count === 1 ? one : many}`;
 
-// How long a student has had an open case: days under a month, months under a year, then years. Nothing without a case.
+// How long a student has had an open case: days under a month, months under a year, then years. Empty without a case.
 export function durationLabel(openSince: string | null, today: string): string {
-  if (openSince === null) return MtssText.NO_DURATION;
+  if (openSince === null) return "";
   const days = Math.max(0, Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${openSince.slice(0, 10)}T00:00:00Z`)) / DAY_MS));
   if (days === 0) return MtssDurationText.TODAY;
   if (days < DAYS_IN_MONTH) return plural(days, MtssDurationText.DAY, MtssDurationText.DAYS);
   if (days < DAYS_IN_YEAR) return plural(Math.floor(days / DAYS_IN_MONTH), MtssDurationText.MONTH, MtssDurationText.MONTHS);
   return plural(Math.floor(days / DAYS_IN_YEAR), MtssDurationText.YEAR, MtssDurationText.YEARS);
+}
+
+const ROLE_ORDER: readonly TeacherRole[] = [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM, TeacherRole.SUBJECT_TEACHER];
+
+export type TeacherGroup = { role: TeacherRole; label: TeacherRoleText; teachers: MtssClassDetail["teachers"] };
+
+// The teachers of a class by role, homeroom first, each group by name. A role nobody holds is left out.
+export function teacherGroups(teachers: MtssClassDetail["teachers"]): TeacherGroup[] {
+  return ROLE_ORDER.map((role) => ({
+    role,
+    label: TEACHER_ROLE_LABEL[role],
+    teachers: teachers.filter((teacher) => teacher.role === role).toSorted((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || (a.subject ?? "").localeCompare(b.subject ?? "")),
+  })).filter((group) => group.teachers.length > 0);
 }

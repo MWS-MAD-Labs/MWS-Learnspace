@@ -1747,7 +1747,6 @@ export enum MtssText {
   SE_TEACHERS_LIST = "SE Teachers",
   HOMEROOM_MANY = "teachers",
   HOMEROOM_LIST = "Homeroom Teachers",
-  NO_DURATION = "Not in MTSS",
   TEACHERS_TITLE = "Teachers",
   TEACHERS_NONE = "No teacher is registered for this class.",
   BACK = "Back To Classes",

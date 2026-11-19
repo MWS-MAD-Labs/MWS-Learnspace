@@ -76,18 +76,30 @@ describe("/mtss for a teacher", () => {
       "SE Teacher",
       "Duration",
     ]);
-    expect(cellsOf(rows(MtssText.STUDENTS_CAPTION)[0]!)).toEqual(["Ana Putri", "2401", "Grade 3", "Female", "Active", "Sari Dewi", "Not in MTSS"]);
+    expect(cellsOf(rows(MtssText.STUDENTS_CAPTION)[0]!)).toEqual(["Ana Putri", "2401", "Grade 3", "Female", "Active", "Sari Dewi", "-"]);
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(screen.queryByRole("table", { name: MtssText.CLASSES_CAPTION })).not.toBeInTheDocument();
   });
 
-  it("shows the teachers of the class above the list when the teacher has one class", async () => {
+  it("shows the teachers of the class above the list, grouped by role with the subject of each subject teacher", async () => {
     open();
 
-    expect(await screen.findByText("Budi Hartono")).toBeInTheDocument();
-    expect(screen.getByText("Rina Wulan")).toBeInTheDocument();
-    expect(screen.getByText(/Subject Teacher \(Mathematics\)/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Teachers (2)" })).toBeInTheDocument();
+    const homeroom = screen.getByRole("region", { name: "Homeroom" });
+    expect(within(homeroom).getByText("Budi Hartono")).toBeInTheDocument();
+    const subjects = screen.getByRole("region", { name: "Subject Teacher" });
+    expect(within(subjects).getByText("Rina Wulan")).toBeInTheDocument();
+    expect(within(subjects).getByText("Mathematics")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Supporting Homeroom" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(MtssText.CLASS_FILTER)).not.toBeInTheDocument();
+  });
+
+  it("keeps a class with eight subject teachers in one group", async () => {
+    const teachers = Array.from({ length: 8 }, (_, index) => ({ person_id: `p-${index}`, name: `Teacher ${index}`, role: "SUBJECT_TEACHER" as never, subject: `Subject ${index}` }));
+    open({ [mtssClassPath(CLASS_ID)]: [ok(classDetail({ teachers }))] });
+
+    expect(await screen.findByRole("heading", { name: "Teachers (8)" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Subject Teacher" })).getAllByRole("listitem")).toHaveLength(8);
   });
 
   it("says You for the special education teacher who asked, and a count for several", async () => {
@@ -117,6 +129,7 @@ describe("/mtss for a teacher", () => {
     const [first, second] = rows(MtssText.STUDENTS_CAPTION);
     expect(cellsOf(first!)[6]).toBe("3 months");
     expect(cellsOf(second!)[6]).toBe("2 days");
+    expect(screen.queryByText("Not in MTSS")).not.toBeInTheDocument();
   });
 
   it("lets a teacher of several classes pick one, and then shows that class and its teachers", async () => {
