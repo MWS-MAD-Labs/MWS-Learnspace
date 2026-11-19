@@ -1,0 +1,69 @@
+import { MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStatus, MtssProgressMode, MtssSafetyOutcome, MtssTier } from "#lib/constants/mtss.ts";
+import type { MtssFocusArea, MtssGoalTemplate, MtssIntervention, MtssStrategy } from "#lib/validation/mtss.ts";
+
+export const AREA_ID = "a1000000-0000-4000-8000-000000000001";
+export const OTHER_AREA_ID = "a1000000-0000-4000-8000-000000000002";
+export const GOAL_ID = "b1000000-0000-4000-8000-000000000001";
+export const LEVEL_GOAL_ID = "b1000000-0000-4000-8000-000000000002";
+export const STRATEGY_ID = "c1000000-0000-4000-8000-000000000001";
+export const SECOND_STRATEGY_ID = "c1000000-0000-4000-8000-000000000002";
+export const INTERVENTION_ID = "d1000000-0000-4000-8000-000000000001";
+
+export const area = (over: Partial<MtssFocusArea> = {}): MtssFocusArea => ({ id: AREA_ID, name: "Indonesian", ...over });
+
+export const goal = (over: Partial<MtssGoalTemplate> = {}): MtssGoalTemplate => ({
+  id: GOAL_ID,
+  focus_area: { id: AREA_ID, name: "Indonesian" },
+  tiers: [MtssTier.TIER_1, MtssTier.TIER_2, MtssTier.TIER_3],
+  title: "Reading Fluency",
+  mode: MtssProgressMode.QUANTITATIVE,
+  unit: "words per minute",
+  direction: MtssDirection.HIGHER_IS_BETTER,
+  criteria: [MtssCriterion.TARGET_ONCE, MtssCriterion.TARGET_THREE_IN_ROW],
+  is_active: true,
+  version: 1,
+  ...over,
+});
+
+export const levelGoal = (over: Partial<MtssGoalTemplate> = {}): MtssGoalTemplate =>
+  goal({ id: LEVEL_GOAL_ID, title: "Self-Regulation", mode: MtssProgressMode.QUALITATIVE, unit: null, direction: null, criteria: [MtssCriterion.CONSISTENT_TWICE_IN_ROW], ...over });
+
+export const strategy = (over: Partial<MtssStrategy> = {}): MtssStrategy => ({
+  id: STRATEGY_ID,
+  name: "Read Aloud",
+  overview: "The teacher reads with the student.",
+  tiers: [MtssTier.TIER_1, MtssTier.TIER_2, MtssTier.TIER_3],
+  duration_minutes: 15,
+  group_friendly: true,
+  is_active: true,
+  ...over,
+});
+
+export const intervention = (over: Partial<MtssIntervention> = {}): MtssIntervention => ({
+  id: INTERVENTION_ID,
+  student: { id: "5d000000-0000-4000-8000-000000000001", nis: "2401", full_name: "Ana Putri" },
+  class: { id: "7c000000-0000-4000-8000-000000000001", name: "Class 3A" },
+  focus_area: { id: AREA_ID, name: "Indonesian" },
+  tier: MtssTier.TIER_2,
+  status: MtssInterventionStatus.ACTIVE,
+  owner: { person_id: "p-owner", name: "Rina Wulan" },
+  goal: { template_id: GOAL_ID, title: "Reading Fluency", mode: MtssProgressMode.QUANTITATIVE, unit: "words per minute", direction: MtssDirection.HIGHER_IS_BETTER },
+  baseline: { value: 40, signal: null },
+  target_value: 60,
+  criterion: MtssCriterion.TARGET_THREE_IN_ROW,
+  frequency: MtssFrequency.WEEKLY,
+  duration_weeks: 6,
+  started_on: "2026-11-02",
+  review_on: "2026-12-14",
+  strategies: [{ id: STRATEGY_ID, name: "Read Aloud" }],
+  safety: { outcome: MtssSafetyOutcome.CLEAR_FOR_MTSS, pathway_reference: null, completed_at: "2026-11-02T03:00:00.000Z" },
+  progress: { baseline: 40, latest: 52, target: 60, unit: "words per minute", direction: MtssDirection.HIGHER_IS_BETTER },
+  check_ins_done: 2,
+  criterion_met: false,
+  next_check_in_due: "2026-11-20",
+  can_check_in: true,
+  can_edit: true,
+  can_end: true,
+  version: 1,
+  ...over,
+});

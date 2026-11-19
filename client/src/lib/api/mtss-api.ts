@@ -1,0 +1,51 @@
+import type { z } from "zod";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
+import { HttpStatus } from "#lib/constants/ui.ts";
+import {
+  mtssFocusAreasResponseSchema,
+  mtssGoalTemplateListResponseSchema,
+  mtssInterventionListResponseSchema,
+  mtssInterventionOptionsResponseSchema,
+  mtssInterventionResponseSchema,
+  mtssStrategyListResponseSchema,
+  type MtssFocusArea,
+  type MtssGoalTemplate,
+  type MtssIntervention,
+  type MtssInterventionList,
+  type MtssInterventionOptions,
+  type MtssStrategy,
+  type StartInterventionBody,
+} from "#lib/validation/mtss.ts";
+import type { ApiResult } from "./academic-api.ts";
+import { change, otherStatus, type ChangeResult } from "./change-result.ts";
+import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
+
+async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
+  const response = await getJsonWithRefresh(path);
+  if (response.status !== HttpStatus.OK) return otherStatus(response);
+  const parsed = schema.safeParse(response.body);
+  return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
+}
+
+type Params = Partial<Record<MtssQuery, string>>;
+
+export const fetchInterventions = (params: Params): Promise<ApiResult<MtssInterventionList>> => read(mtssInterventionsPath(params), mtssInterventionListResponseSchema);
+export const fetchInterventionOptions = (classId: string): Promise<ApiResult<MtssInterventionOptions>> => read(mtssInterventionOptionsPath(classId), mtssInterventionOptionsResponseSchema);
+export const fetchFocusAreas = (): Promise<ApiResult<MtssFocusArea[]>> => read(MTSS_FOCUS_AREAS_PATH, mtssFocusAreasResponseSchema);
+
+export async function fetchGoalTemplates(params: Params): Promise<ApiResult<MtssGoalTemplate[]>> {
+  const result = await read(mtssGoalTemplatesPath(params), mtssGoalTemplateListResponseSchema);
+  return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
+}
+
+export async function fetchStrategies(params: Params): Promise<ApiResult<MtssStrategy[]>> {
+  const result = await read(mtssStrategiesPath(params), mtssStrategyListResponseSchema);
+  return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
+}
+
+const parseIntervention = (body: unknown): MtssIntervention | null => mtssInterventionResponseSchema.safeParse(body).data?.data ?? null;
+
+export async function startIntervention(body: StartInterventionBody): Promise<ChangeResult<MtssIntervention>> {
+  return change(await postJsonWithRefresh(MTSS_INTERVENTIONS_PATH, body), [HttpStatus.CREATED], parseIntervention);
+}

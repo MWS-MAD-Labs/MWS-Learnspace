@@ -10,7 +10,7 @@ import type { SortState } from "./table.ts";
 export const canSeeDuration = (permissions: readonly string[]) => permissions.includes(Permission.MTSS_READ);
 
 // The columns of a student list. How long a student has been in MTSS is only for someone who may read MTSS.
-export const rosterColumns = (showDuration: boolean): readonly TableColumn[] => [
+export const rosterColumns = (showDuration: boolean, showActions = false): readonly TableColumn[] => [
   { key: RosterColumn.NAME, label: RosterText.COLUMN_NAME },
   { key: RosterColumn.NIS, label: RosterText.COLUMN_NIS, sortable: true },
   { key: RosterColumn.GRADE, label: RosterText.COLUMN_GRADE },
@@ -18,6 +18,7 @@ export const rosterColumns = (showDuration: boolean): readonly TableColumn[] => 
   { key: RosterColumn.STATUS, label: RosterText.COLUMN_STATUS },
   { key: RosterColumn.SE_TEACHER, label: RosterText.COLUMN_SE_TEACHER },
   ...(showDuration ? [{ key: RosterColumn.DURATION, label: RosterText.COLUMN_DURATION }] : []),
+  ...(showActions ? [{ key: RosterColumn.ACTIONS, label: RosterText.COLUMN_ACTIONS }] : []),
 ];
 
 export const GENDER_FILTER_OPTIONS = [

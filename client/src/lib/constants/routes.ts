@@ -31,6 +31,7 @@ export const classRoute = (classId: string) => `${Route.CLASSES}/${encodeURIComp
 
 export enum ClassTab {
   TEACHERS = "teachers",
+  INTERVENTIONS = "interventions",
   ATTENDANCE = "attendance",
   RECAP = "recap",
 }
@@ -39,6 +40,12 @@ export const classAttendanceRoute = (classId: string, date?: string) =>
   `${classRoute(classId)}/${ClassTab.ATTENDANCE}${date ? `?${new URLSearchParams({ date })}` : ""}`;
 
 export const classTeachersRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.TEACHERS}`;
+
+export const classInterventionsRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.INTERVENTIONS}`;
+
+// The form that starts an intervention, with a student chosen when it is opened from the student.
+export const classInterventionNewRoute = (classId: string, studentId?: string) =>
+  `${classInterventionsRoute(classId)}/new${studentId ? `?${new URLSearchParams({ student: studentId })}` : ""}`;
 
 export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 

@@ -1,0 +1,85 @@
+// The values MTSS interventions keep in fixed sets, as on the server (server/src/generated/prisma and constants/mtss-tier.ts).
+export enum MtssTier {
+  TIER_1 = "TIER_1",
+  TIER_2 = "TIER_2",
+  TIER_3 = "TIER_3",
+}
+
+export enum MtssInterventionStatus {
+  ACTIVE = "ACTIVE",
+  PAUSED = "PAUSED",
+  COMPLETED = "COMPLETED",
+}
+
+export enum MtssProgressMode {
+  QUANTITATIVE = "QUANTITATIVE",
+  QUALITATIVE = "QUALITATIVE",
+}
+
+export enum MtssDirection {
+  HIGHER_IS_BETTER = "HIGHER_IS_BETTER",
+  LOWER_IS_BETTER = "LOWER_IS_BETTER",
+}
+
+export enum MtssCriterion {
+  TARGET_ONCE = "TARGET_ONCE",
+  TARGET_TWICE_IN_ROW = "TARGET_TWICE_IN_ROW",
+  TARGET_THREE_IN_ROW = "TARGET_THREE_IN_ROW",
+  TARGET_HELD_TWO_WEEKS = "TARGET_HELD_TWO_WEEKS",
+  CONSISTENT_TWICE_IN_ROW = "CONSISTENT_TWICE_IN_ROW",
+  CONSISTENT_THREE_IN_ROW = "CONSISTENT_THREE_IN_ROW",
+}
+
+export enum MtssFrequency {
+  BIWEEKLY = "BIWEEKLY",
+  WEEKLY = "WEEKLY",
+  TWICE_WEEKLY = "TWICE_WEEKLY",
+  DAILY = "DAILY",
+}
+
+export enum MtssSignal {
+  EMERGING = "EMERGING",
+  DEVELOPING = "DEVELOPING",
+  CONSISTENT = "CONSISTENT",
+}
+
+export enum MtssSafetyOutcome {
+  CLEAR_FOR_MTSS = "CLEAR_FOR_MTSS",
+  PARALLEL_FORMAL_PATHWAY = "PARALLEL_FORMAL_PATHWAY",
+  STOP_AND_ESCALATE = "STOP_AND_ESCALATE",
+}
+
+// The six facts of the safety screen, named as the server's fields.
+export enum MtssSafetyFact {
+  IMMEDIATE_DANGER = "immediate_danger",
+  SAFETY_CONCERN = "safeguarding",
+  SELF_HARM_OR_THREAT = "self_harm_or_threat",
+  MEDICAL_CONCERN = "medical_concern",
+  DEVELOPMENTAL_NEED = "developmental_need",
+  FORMAL_REQUEST = "formal_request",
+}
+
+// The steps of the form that starts an intervention. Safety is left out for Tier 1.
+export enum MtssInterventionStep {
+  STUDENT = "student",
+  FOCUS_AREA = "focus_area",
+  TIER = "tier",
+  GOAL = "goal",
+  STRATEGY = "strategy",
+  SCHEDULE = "schedule",
+  SAFETY = "safety",
+  REVIEW = "review",
+}
+
+export enum InterventionColumn {
+  STUDENT = "student",
+  FOCUS_AREA = "focus_area",
+  TIER = "tier",
+  STRATEGY = "strategy",
+  OWNER = "owner",
+  STATUS = "status",
+  PROGRESS = "progress",
+  NEXT_CHECK_IN = "next_check_in",
+}
+
+export const ALL = "ALL" as const;

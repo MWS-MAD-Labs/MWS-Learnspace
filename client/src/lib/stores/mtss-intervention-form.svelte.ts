@@ -1,0 +1,294 @@
+import { fetchClassRoster } from "#lib/api/roster-api.ts";
+import { fetchGoalTemplates, fetchInterventionOptions, fetchStrategies, startIntervention } from "#lib/api/mtss-api.ts";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { MtssQuery, RosterQuery } from "#lib/constants/api.ts";
+import { InterventionStepText, InterventionText } from "#lib/constants/copy.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { MtssInterventionStep, MtssSafetyOutcome, type MtssSafetyFact, type MtssSignal, type MtssTier } from "#lib/constants/mtss.ts";
+import type { RosterStudent } from "#lib/validation/roster.ts";
+import { StudentStatus } from "#lib/constants/roster.ts";
+import {
+  TIER_RULES,
+  canGoToStep,
+  emptyInterventionForm,
+  hasErrors,
+  interventionBody,
+  outcomeOf,
+  stepErrors,
+  stepsFor,
+  type InterventionForm,
+} from "#lib/utils/mtss-intervention.ts";
+import type { MtssGoalTemplate, MtssInterventionOptions, MtssStrategy } from "#lib/validation/mtss.ts";
+import { toast } from "./toast.svelte.ts";
+
+const STUDENT_PICK_SIZE = "25";
+const GOAL_PICK_SIZE = "100";
+
+// State of the form that starts an intervention, taken in steps: the student, the focus area, the tier, the goal, the strategies,
+// the schedule, the safety screen for Tier 2 and 3, and a review. What a step offers follows what the earlier steps chose.
+export class MtssInterventionFormState {
+  form = $state<InterventionForm>(emptyInterventionForm());
+  step = $state<MtssInterventionStep>(MtssInterventionStep.STUDENT);
+  query = $state("");
+  students = $state<RosterStudent[]>([]);
+  studentStatus = $state<LoadStatus>(LoadStatus.LOADING);
+  chosen = $state<RosterStudent | null>(null);
+  options = $state<MtssInterventionOptions | null>(null);
+  optionsStatus = $state<LoadStatus>(LoadStatus.LOADING);
+  goals = $state<MtssGoalTemplate[]>([]);
+  goalStatus = $state<LoadStatus>(LoadStatus.LOADING);
+  strategies = $state<MtssStrategy[]>([]);
+  strategyStatus = $state<LoadStatus>(LoadStatus.LOADING);
+  // A field shows its problem only after something was changed on the step the person is at.
+  touched = $state(false);
+  // Said when a change of the focus area or the tier threw away a goal or strategies that no longer fit.
+  notice = $state<string | null>(null);
+  saving = $state(false);
+  refusal = $state<string | null>(null);
+  readonly classId: string;
+  #studentRequest = 0;
+  #goalKey = "";
+  #strategyKey = "";
+
+  constructor(classId: string) {
+    this.classId = classId;
+  }
+
+  readonly tier = $derived(this.form.tier);
+  readonly rule = $derived(this.tier === null ? null : TIER_RULES[this.tier]);
+  readonly steps = $derived(stepsFor(this.tier));
+  readonly goal = $derived(this.goals.find((item) => item.id === this.form.goal_template_id) ?? null);
+  readonly errors = $derived(stepErrors(this.form, MtssInterventionStep.REVIEW, this.goal));
+  readonly stepErrors = $derived(stepErrors(this.form, this.step, this.goal));
+  readonly visibleErrors = $derived(this.touched ? this.stepErrors : {});
+  readonly outcome = $derived(outcomeOf(this.form.safety));
+  readonly stopped = $derived(this.rule?.needsSafetyScreen === true && this.outcome === MtssSafetyOutcome.STOP_AND_ESCALATE);
+  readonly stepNumber = $derived(this.steps.findIndex((entry) => entry.value === this.step) + 1);
+  readonly isFirst = $derived(this.stepNumber === 1);
+  readonly isLast = $derived(this.step === MtssInterventionStep.REVIEW);
+  readonly canNext = $derived(!this.isLast && !hasErrors(this.stepErrors) && !(this.step === MtssInterventionStep.SAFETY && this.stopped));
+  readonly canSubmit = $derived(this.isLast && !hasErrors(this.errors) && !this.stopped && !this.saving);
+  // The areas the person may start, each with whether this student already has one running there.
+  readonly areaChoices = $derived(
+    (this.options?.areas ?? []).map((area) => ({
+      area,
+      running: (this.options?.students.find((entry) => entry.student_id === this.form.student_id)?.active_area_ids ?? []).includes(area.id),
+    })),
+  );
+  readonly parallel = $derived(this.outcome === MtssSafetyOutcome.PARALLEL_FORMAL_PATHWAY);
+
+  // The options and the first students. A student can be chosen before, when the form is opened from the student.
+  async load(studentId = "") {
+    this.form = emptyInterventionForm(studentId);
+    const [options] = await Promise.all([fetchInterventionOptions(this.classId), this.searchStudents()]);
+    this.optionsStatus = options.status;
+    if (options.status === LoadStatus.OK) this.options = options.data;
+    if (studentId !== "") {
+      const found = this.students.find((student) => student.id === studentId);
+      if (found) this.chosen = found;
+      else this.form = { ...this.form, student_id: "" };
+    }
+  }
+
+  async searchStudents(query = this.query) {
+    this.query = query.slice(0, LIMITS.ROSTER_SEARCH_MAX);
+    const request = ++this.#studentRequest;
+    this.studentStatus = LoadStatus.LOADING;
+    const result = await fetchClassRoster(this.classId)({
+      [RosterQuery.SEARCH]: this.query.trim(),
+      [RosterQuery.STATUS]: StudentStatus.ACTIVE,
+      [RosterQuery.SIZE]: STUDENT_PICK_SIZE,
+    });
+    if (request !== this.#studentRequest) return;
+    if (result.status !== LoadStatus.OK) {
+      this.studentStatus = result.status;
+      return;
+    }
+    this.students = result.data.items;
+    this.studentStatus = LoadStatus.OK;
+  }
+
+  clearSearch() {
+    return this.searchStudents("");
+  }
+
+  #changed() {
+    this.touched = true;
+    this.refusal = null;
+  }
+
+  chooseStudent(student: RosterStudent) {
+    this.chosen = student;
+    this.form = { ...this.form, student_id: student.id };
+    this.#changed();
+  }
+
+  changeStudent() {
+    this.chosen = null;
+    this.form = { ...this.form, student_id: "" };
+    this.touched = false;
+    this.refusal = null;
+  }
+
+  // A goal and strategies belong to a focus area and a tier. When either changes, what no longer fits is thrown away, and a
+  // schedule that the new tier does not allow with it.
+  #drop() {
+    const had = this.form.goal_template_id !== "" || this.form.strategy_ids.length > 0;
+    this.form = {
+      ...this.form,
+      goal_template_id: "",
+      criterion: null,
+      baseline_value: "",
+      target_value: "",
+      baseline_signal: null,
+      strategy_ids: [],
+    };
+    this.goals = [];
+    this.strategies = [];
+    this.#goalKey = "";
+    this.#strategyKey = "";
+    this.notice = had ? InterventionStepText.CLEARED : null;
+  }
+
+  setFocusArea(id: string) {
+    if (id === this.form.focus_area_id) return;
+    this.form = { ...this.form, focus_area_id: id };
+    this.#drop();
+    this.#changed();
+  }
+
+  setTier(tier: MtssTier) {
+    if (tier === this.form.tier) return;
+    const rule = TIER_RULES[tier];
+    this.form = {
+      ...this.form,
+      tier,
+      duration_weeks: this.form.duration_weeks !== null && rule.durations.includes(this.form.duration_weeks) ? this.form.duration_weeks : null,
+      frequency: this.form.frequency !== null && rule.frequencies.includes(this.form.frequency) ? this.form.frequency : null,
+    };
+    this.#drop();
+    this.#changed();
+  }
+
+  chooseGoal(goal: MtssGoalTemplate) {
+    this.form = { ...this.form, goal_template_id: goal.id, criterion: goal.criteria.length === 1 ? goal.criteria[0]! : null, baseline_value: "", target_value: "", baseline_signal: null };
+    this.#changed();
+  }
+
+  set<K extends "baseline_value" | "target_value" | "pathway_reference">(field: K, value: string) {
+    this.form = { ...this.form, [field]: value };
+    this.#changed();
+  }
+
+  setBaselineSignal(signal: MtssSignal) {
+    this.form = { ...this.form, baseline_signal: signal };
+    this.#changed();
+  }
+
+  setCriterion(criterion: InterventionForm["criterion"]) {
+    this.form = { ...this.form, criterion };
+    this.#changed();
+  }
+
+  toggleStrategy(id: string) {
+    const has = this.form.strategy_ids.includes(id);
+    if (!has && this.form.strategy_ids.length >= LIMITS.MTSS_STRATEGIES_MAX) return;
+    this.form = { ...this.form, strategy_ids: has ? this.form.strategy_ids.filter((entry) => entry !== id) : [...this.form.strategy_ids, id] };
+    this.#changed();
+  }
+
+  setDuration(weeks: number) {
+    this.form = { ...this.form, duration_weeks: weeks };
+    this.#changed();
+  }
+
+  setFrequency(frequency: InterventionForm["frequency"]) {
+    this.form = { ...this.form, frequency };
+    this.#changed();
+  }
+
+  setFact(fact: MtssSafetyFact, value: boolean) {
+    this.form = { ...this.form, safety: { ...this.form.safety, [fact]: value } };
+    this.#changed();
+  }
+
+  // The goals of the focus area and the tier, read when the person comes to the step, and again only if either changed.
+  async loadGoals() {
+    if (this.form.tier === null || this.form.focus_area_id === "") return;
+    const key = `${this.form.focus_area_id}:${this.form.tier}`;
+    if (key === this.#goalKey) return;
+    this.#goalKey = key;
+    this.goalStatus = LoadStatus.LOADING;
+    const result = await fetchGoalTemplates({ [MtssQuery.FOCUS_AREA_ID]: this.form.focus_area_id, [MtssQuery.TIER]: this.form.tier, [MtssQuery.SIZE]: GOAL_PICK_SIZE });
+    if (key !== this.#goalKey) return;
+    this.goalStatus = result.status;
+    if (result.status === LoadStatus.OK) this.goals = result.data;
+  }
+
+  // The strategies that fit: the focus area or a universal one, and the tier.
+  async loadStrategies() {
+    if (this.form.tier === null || this.form.focus_area_id === "") return;
+    const key = `${this.form.focus_area_id}:${this.form.tier}`;
+    if (key === this.#strategyKey) return;
+    this.#strategyKey = key;
+    this.strategyStatus = LoadStatus.LOADING;
+    const result = await fetchStrategies({
+      [MtssQuery.FOCUS_AREA_ID]: this.form.focus_area_id,
+      [MtssQuery.TIER]: this.form.tier,
+      [MtssQuery.INCLUDE_UNIVERSAL]: "true",
+      [MtssQuery.SIZE]: GOAL_PICK_SIZE,
+    });
+    if (key !== this.#strategyKey) return;
+    this.strategyStatus = result.status;
+    if (result.status === LoadStatus.OK) this.strategies = result.data;
+  }
+
+  #enter(step: MtssInterventionStep) {
+    this.step = step;
+    this.touched = false;
+    if (step === MtssInterventionStep.GOAL) void this.loadGoals();
+    if (step === MtssInterventionStep.STRATEGY) void this.loadStrategies();
+  }
+
+  next() {
+    if (!this.canNext) {
+      this.touched = true;
+      return;
+    }
+    this.#enter(this.steps[this.stepNumber]!.value);
+  }
+
+  back() {
+    if (this.isFirst) return;
+    this.#enter(this.steps[this.stepNumber - 2]!.value);
+  }
+
+  goTo(step: MtssInterventionStep) {
+    if (step === this.step || !canGoToStep(this.form, this.goal, this.step, step)) return;
+    this.#enter(step);
+  }
+
+  // Starts the intervention. Returns true when it started, so the page can leave the form.
+  async submit(): Promise<boolean> {
+    const goal = this.goal;
+    if (!this.canSubmit || goal === null) return false;
+    const body = interventionBody(this.form, goal);
+    if (body === null) return false;
+    this.saving = true;
+    const result = await startIntervention(body);
+    this.saving = false;
+    switch (result.status) {
+      case LoadStatus.OK:
+        toast.success(InterventionText.STARTED);
+        return true;
+      case LoadStatus.INVALID:
+      case LoadStatus.CONFLICT:
+        this.refusal = result.message;
+        return false;
+      default:
+        this.refusal = null;
+        toast.error(InterventionText.FAILED_TITLE);
+        return false;
+    }
+  }
+}

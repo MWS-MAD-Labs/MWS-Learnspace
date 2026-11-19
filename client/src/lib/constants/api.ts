@@ -248,6 +248,7 @@ export type ApiUrl =
   | ClassStudentsPath
   | ClassRosterPath
   | ClassTeachersPath
+  | MtssPath
   | ClassAttendancePath
   | AttendanceOverviewPath
   | AttendanceAuditPath
@@ -315,3 +316,31 @@ const rosterQuery = (params: Partial<Record<RosterQuery, string>>) => new URLSea
 
 export const classRosterPath = (classId: string, params: Partial<Record<RosterQuery, string>> = {}): ClassRosterPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/roster?${rosterQuery(params)}`;
 export const classTeachersPath = (classId: string): ClassTeachersPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/teachers`;
+
+// MTSS: the interventions of a class, the goals and strategies to choose from, and the focus areas.
+export type MtssPath =
+  | "/api/mtss/interventions"
+  | `/api/mtss/interventions?${string}`
+  | `/api/mtss/interventions/options?${string}`
+  | `/api/mtss/goal-templates?${string}`
+  | `/api/mtss/strategies?${string}`
+  | "/api/mtss/focus-areas";
+
+export enum MtssQuery {
+  CLASS_ID = "class_id",
+  FOCUS_AREA_ID = "focus_area_id",
+  TIER = "tier",
+  STATUS = "status",
+  INCLUDE_UNIVERSAL = "include_universal",
+  PAGE = "page",
+  SIZE = "size",
+}
+
+const mtssQuery = (params: Partial<Record<MtssQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
+
+export const MTSS_INTERVENTIONS_PATH: MtssPath = "/api/mtss/interventions";
+export const MTSS_FOCUS_AREAS_PATH: MtssPath = "/api/mtss/focus-areas";
+export const mtssInterventionsPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/interventions?${mtssQuery(params)}`;
+export const mtssInterventionOptionsPath = (classId: string): MtssPath => `/api/mtss/interventions/options?${mtssQuery({ [MtssQuery.CLASS_ID]: classId })}`;
+export const mtssGoalTemplatesPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/goal-templates?${mtssQuery(params)}`;
+export const mtssStrategiesPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/strategies?${mtssQuery(params)}`;

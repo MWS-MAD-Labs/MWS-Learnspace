@@ -48,6 +48,13 @@ export const LIMITS = {
   OBSERVATION_TREND_WEEKS: 8,
   // The search of a student list, as on the server.
   ROSTER_SEARCH_MAX: 100,
+  // An intervention: a baseline or target, the strategies it draws on, and the note of a safety pathway.
+  MTSS_VALUE_MAX: 1_000_000,
+  MTSS_NAME_MAX: 100,
+  MTSS_UNIT_MAX: 30,
+  MTSS_TEXT_MAX: 2000,
+  MTSS_PATHWAY_REFERENCE_MAX: 100,
+  MTSS_STRATEGIES_MAX: 3,
   // Teachers of a class or supporting a student, at most this many are read.
   ROSTER_LIST_MAX: 100,
   IEP_TEXT_MAX: 2000,

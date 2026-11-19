@@ -22,6 +22,17 @@ describe("class tabs", () => {
     expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.ATTENDANCE, ClassTabLabel.RECAP]);
   });
 
+  it.each([
+    ["an MTSS reader", [Permission.USE, Permission.MTSS_READ]],
+    ["an MTSS writer", [Permission.USE, Permission.MTSS_READ, Permission.MTSS_WRITE]],
+  ])("shows Interventions for %s, after Teachers", (_who, permissions) => {
+    expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.INTERVENTIONS, ClassTabLabel.RECAP]);
+  });
+
+  it("hides Interventions from someone without MTSS read", () => {
+    expect(labels([Permission.USE, Permission.ATTENDANCE_RECORD])).not.toContain(ClassTabLabel.INTERVENTIONS);
+  });
+
   it("points every tab at its own class", () => {
     expect(visibleClassTabs([Permission.ATTENDANCE_RECORD], "abc").map((tab) => tab.href)).toEqual(["/classes/abc", "/classes/abc/teachers", "/classes/abc/attendance", "/classes/abc/recap"]);
   });

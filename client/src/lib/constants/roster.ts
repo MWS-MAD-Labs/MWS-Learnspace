@@ -21,6 +21,7 @@ export enum RosterColumn {
   STATUS = "status",
   SE_TEACHER = "se_teacher",
   DURATION = "duration",
+  ACTIONS = "actions",
 }
 
 export enum TeacherColumn {

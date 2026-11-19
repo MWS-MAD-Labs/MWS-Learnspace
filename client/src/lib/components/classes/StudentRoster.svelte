@@ -1,24 +1,28 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { Badge, EmptyState, ErrorState, InlineLoader, ListPopover, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
   import { GENDER_LABEL, LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, RosterText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { RosterColumn } from "#lib/constants/roster.ts";
   import { EmptyStateVariant } from "#lib/constants/ui.ts";
+  import type { RosterStudent } from "#lib/validation/roster.ts";
   import type { StudentRosterState } from "#lib/stores/student-roster.svelte.ts";
   import { GENDER_FILTER_OPTIONS, STATUS_FILTER_OPTIONS, durationLabel, rosterColumns, statusLabel, statusTone } from "#lib/utils/roster.ts";
 
   type Props = {
     id: string;
+    // A control at the end of each row, such as starting an intervention for the student.
+    rowAction?: Snippet<[RosterStudent]>;
     roster: StudentRosterState;
     today: string;
     // How long each student has had an open MTSS case, for someone who may read MTSS.
     showDuration: boolean;
   };
 
-  let { id, roster, today, showDuration }: Props = $props();
+  let { id, roster, today, showDuration, rowAction }: Props = $props();
 
-  const columns = $derived(rosterColumns(showDuration));
+  const columns = $derived(rosterColumns(showDuration, rowAction !== undefined));
 </script>
 
 <div class="bar">
@@ -72,6 +76,8 @@
           {/if}
         {:else if column.key === RosterColumn.DURATION}
           {durationLabel(item.open_since, today) || ClassText.EMPTY_VALUE}
+        {:else if column.key === RosterColumn.ACTIONS}
+          {@render rowAction?.(item)}
         {/if}
       {/snippet}
     </Table>
