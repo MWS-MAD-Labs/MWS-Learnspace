@@ -33,6 +33,19 @@ mtssRouter.post("/goal-templates", writeLimiterMiddleware, ...canManage, (c) => 
 mtssRouter.put("/goal-templates/:id", writeLimiterMiddleware, ...canManage, (c) => MtssController.updateGoalTemplate(c));
 mtssRouter.put("/goal-templates/:id/active", writeLimiterMiddleware, ...canManage, (c) => MtssController.setGoalTemplateActive(c));
 
+mtssRouter.get("/interventions/options", readLimiterMiddleware, ...canRead, (c) => MtssController.interventionOptions(c));
+mtssRouter.get("/interventions", readLimiterMiddleware, ...canRead, (c) => MtssController.interventions(c));
+mtssRouter.post("/interventions", writeLimiterMiddleware, ...canWrite, (c) => MtssController.startIntervention(c));
+mtssRouter.get("/interventions/:id", readLimiterMiddleware, ...canRead, (c) => MtssController.intervention(c));
+mtssRouter.put("/interventions/:id", writeLimiterMiddleware, ...canWrite, (c) => MtssController.updateIntervention(c));
+mtssRouter.put("/interventions/:id/pause", writeLimiterMiddleware, ...canWrite, (c) => MtssController.pauseIntervention(c));
+mtssRouter.put("/interventions/:id/resume", writeLimiterMiddleware, ...canWrite, (c) => MtssController.resumeIntervention(c));
+mtssRouter.post("/interventions/:id/end", writeLimiterMiddleware, ...canWrite, (c) => MtssController.endIntervention(c));
+mtssRouter.put("/interventions/:id/owner", writeLimiterMiddleware, ...canManage, (c) => MtssController.setInterventionOwner(c));
+mtssRouter.get("/interventions/:id/check-ins", readLimiterMiddleware, ...canRead, (c) => MtssController.checkIns(c));
+mtssRouter.post("/interventions/:id/check-ins", writeLimiterMiddleware, ...canWrite, (c) => MtssController.addCheckIn(c));
+mtssRouter.put("/check-ins/:id", writeLimiterMiddleware, ...canWrite, (c) => MtssController.updateCheckIn(c));
+
 mtssRouter.get("/students", readLimiterMiddleware, ...canRead, (c) => MtssController.students(c));
 mtssRouter.get("/people", readLimiterMiddleware, ...canRead, (c) => MtssController.people(c));
 mtssRouter.get("/cases", readLimiterMiddleware, ...canRead, (c) => MtssController.cases(c));

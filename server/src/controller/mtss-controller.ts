@@ -3,6 +3,7 @@ import { MtssCaseService } from "../service/mtss-case-service";
 import { MtssDecisionService } from "../service/mtss-decision-service";
 import { MtssFocusAreaService } from "../service/mtss-focus-area-service";
 import { MtssGoalTemplateService } from "../service/mtss-goal-template-service";
+import { MtssInterventionService } from "../service/mtss-intervention-service";
 import { MtssStrategyService } from "../service/mtss-strategy-service";
 import type { AuthVariables } from "../type/hono-context";
 import { MtssValidation } from "../validation/mtss-validation";
@@ -101,6 +102,73 @@ export class MtssController {
     const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
     const request = Validation.validate(MtssValidation.GOAL_TEMPLATE_ACTIVE, await body(c));
     return c.json({ data: await MtssGoalTemplateService.setActive(params.id, request, c.get("principal")) });
+  }
+
+  static async interventionOptions(c: Ctx) {
+    const query = Validation.validate(MtssValidation.INTERVENTION_OPTIONS_QUERY, c.req.query());
+    return c.json({ data: await MtssInterventionService.options(query, c.get("principal")) });
+  }
+
+  static async interventions(c: Ctx) {
+    const query = Validation.validate(MtssValidation.INTERVENTION_QUERY, c.req.query());
+    return c.json({ data: await MtssInterventionService.list(query, c.get("principal")) });
+  }
+
+  static async intervention(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    return c.json({ data: await MtssInterventionService.get(params.id, c.get("principal")) });
+  }
+
+  static async startIntervention(c: Ctx) {
+    const request = Validation.validate(MtssValidation.INTERVENTION, await body(c));
+    return c.json({ data: await MtssInterventionService.create(request, c.get("principal")) }, 201);
+  }
+
+  static async updateIntervention(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.INTERVENTION_UPDATE, await body(c));
+    return c.json({ data: await MtssInterventionService.update(params.id, request, c.get("principal")) });
+  }
+
+  static async pauseIntervention(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.INTERVENTION_PAUSE, await body(c));
+    return c.json({ data: await MtssInterventionService.pause(params.id, request, c.get("principal")) });
+  }
+
+  static async resumeIntervention(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.INTERVENTION_RESUME, await body(c));
+    return c.json({ data: await MtssInterventionService.resume(params.id, request, c.get("principal")) });
+  }
+
+  static async endIntervention(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.INTERVENTION_END, await body(c));
+    return c.json({ data: await MtssInterventionService.end(params.id, request, c.get("principal")) });
+  }
+
+  static async setInterventionOwner(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.INTERVENTION_OWNER, await body(c));
+    return c.json({ data: await MtssInterventionService.setOwner(params.id, request, c.get("principal")) });
+  }
+
+  static async checkIns(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    return c.json({ data: await MtssInterventionService.checkIns(params.id, c.get("principal")) });
+  }
+
+  static async addCheckIn(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.CHECK_IN, await body(c));
+    return c.json({ data: await MtssInterventionService.addCheckIn(params.id, request, c.get("principal")) }, 201);
+  }
+
+  static async updateCheckIn(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    const request = Validation.validate(MtssValidation.CHECK_IN_UPDATE, await body(c));
+    return c.json({ data: await MtssInterventionService.updateCheckIn(params.id, request, c.get("principal")) });
   }
 
   static async students(c: Ctx) {

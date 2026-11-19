@@ -91,6 +91,7 @@ export async function deleteTestObservationData() {
 
 // MTSS cases hold users and students, so they go first, and the strategies of this run (named with its id) with them.
 export async function deleteTestMtssData() {
+  await prismaClient.mtssIntervention.deleteMany({ where: { student: ownCentralId } });
   await prismaClient.mtssCase.deleteMany({ where: { student: ownCentralId } });
   await prismaClient.mtssStrategy.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
 }

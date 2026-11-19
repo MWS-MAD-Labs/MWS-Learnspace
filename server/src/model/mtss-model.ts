@@ -1,4 +1,4 @@
-import type { MtssArea, MtssCaseStatus, MtssCriterion, MtssDirection, MtssProgressMode, TeacherRole, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
+import type { MtssArea, MtssCaseStatus, MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStatus, MtssNextStep, MtssOutcome, MtssPauseReason, MtssProgressMode, MtssSignal, MtssSkipReason, MtssWeeklyFocus, TeacherRole, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
 
 export type MtssPaging = { page: number; size: number; total: number; total_pages: number };
 
@@ -60,6 +60,57 @@ export type MtssGoalTemplateResponse = {
 };
 
 export type MtssRuleOptions = { subjects: { key: string; name: string }[]; job_positions: string[]; roles: TeacherRole[] };
+
+export type MtssCheckInResponse = {
+  id: string;
+  date: string;
+  performed: boolean;
+  skip_reason: MtssSkipReason | null;
+  value: number | null;
+  signal: MtssSignal | null;
+  note: string | null;
+  weekly_focus: MtssWeeklyFocus | null;
+  author: MtssPersonRef;
+  version: number;
+  can_edit: boolean;
+};
+
+export type MtssInterventionResponse = {
+  id: string;
+  student: { id: string; nis: string | null; full_name: string };
+  class: { id: string; name: string } | null;
+  focus_area: { id: string; name: string };
+  tier: MtssTier;
+  status: MtssInterventionStatus;
+  owner: MtssPersonRef;
+  goal: { template_id: string; title: string; mode: MtssProgressMode; unit: string | null; direction: MtssDirection | null };
+  baseline: { value: number | null; signal: MtssSignal | null };
+  target_value: number | null;
+  criterion: MtssCriterion;
+  frequency: MtssFrequency;
+  duration_weeks: number;
+  started_on: string;
+  review_on: string;
+  strategies: { id: string; name: string }[];
+  safety: { outcome: MtssSafetyOutcome; pathway_reference: string | null; completed_at: string } | null;
+  pause_reason: MtssPauseReason | null;
+  outcome: MtssOutcome | null;
+  next_step: MtssNextStep | null;
+  completed_at: string | null;
+  progress: { baseline: number | MtssSignal | null; latest: number | MtssSignal | null; target: number | null; unit: string | null; direction: MtssDirection | null };
+  check_ins_done: number;
+  criterion_met: boolean;
+  next_check_in_due: string | null;
+  can_check_in: boolean;
+  can_edit: boolean;
+  can_end: boolean;
+  version: number;
+};
+
+export type MtssInterventionOptions = {
+  areas: MtssFocusAreaResponse[];
+  students: { student_id: string; active_area_ids: string[] }[];
+};
 
 export type MtssCaseResponse = {
   id: string;

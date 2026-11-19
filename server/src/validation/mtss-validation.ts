@@ -2,7 +2,25 @@ import { z } from "zod";
 import { MtssActiveFilter, MtssErrorMessage, MtssPeopleRole } from "../constants/mtss";
 import { RosterValidation } from "./roster-validation";
 import { LIMITS } from "../constants/limits";
-import { MtssArea, MtssCaseStatus, MtssCriterion, MtssDecisionStatus, MtssDecisionType, MtssDirection, MtssProgressMode, MtssTier, TeacherRole } from "../generated/prisma/client";
+import {
+  MtssArea,
+  MtssCaseStatus,
+  MtssCriterion,
+  MtssDecisionStatus,
+  MtssDecisionType,
+  MtssDirection,
+  MtssFrequency,
+  MtssInterventionStatus,
+  MtssNextStep,
+  MtssOutcome,
+  MtssPauseReason,
+  MtssProgressMode,
+  MtssSignal,
+  MtssSkipReason,
+  MtssTier,
+  MtssWeeklyFocus,
+  TeacherRole,
+} from "../generated/prisma/client";
 import { keyOf } from "../utils/mtss-focus-area";
 
 const id = () => z.uuid(MtssErrorMessage.INVALID_ID);
@@ -110,6 +128,31 @@ const goalFits = (value: { mode: MtssProgressMode; unit: string | null; directio
   if (!fitsMeasure || !fitsCriteria) context.addIssue({ code: "custom", message: quantitative ? MtssErrorMessage.GOAL_MODE_QUANTITATIVE : MtssErrorMessage.GOAL_MODE_QUALITATIVE });
 };
 
+const measure = () => z.number().min(0).max(LIMITS.MTSS_VALUE_MAX);
+const strategyIds = () => z.array(id()).max(3).refine(unique, MtssErrorMessage.DUPLICATE_VALUE);
+
+// What a check-in says. Which of the value, the signal and the reasons fit is worked out against the intervention and its mode.
+const checkInFields = {
+  performed: z.boolean(),
+  skip_reason: z.enum(MtssSkipReason, { error: MtssErrorMessage.INVALID_SKIP_REASON }).nullable().default(null),
+  value: measure().nullable().default(null),
+  signal: z.enum(MtssSignal, { error: MtssErrorMessage.INVALID_SIGNAL }).nullable().default(null),
+  note: text(LIMITS.MTSS_CHECK_IN_NOTE_MAX).nullable().default(null),
+  weekly_focus: z.enum(MtssWeeklyFocus, { error: MtssErrorMessage.INVALID_WEEKLY_FOCUS }).nullable().default(null),
+};
+
+const safetyFacts = z
+  .object({
+    immediate_danger: z.boolean(),
+    safeguarding: z.boolean(),
+    self_harm_or_threat: z.boolean(),
+    medical_concern: z.boolean(),
+    developmental_need: z.boolean(),
+    formal_request: z.boolean(),
+    pathway_reference: text(LIMITS.MTSS_PATHWAY_REFERENCE_MAX).nullable().default(null),
+  })
+.strict();
+
 export class MtssValidation {
   static readonly PARAMS = z.object({ id: id() }).strict();
 
@@ -152,6 +195,68 @@ export class MtssValidation {
       ...page(),
     })
     .strict();
+
+  static readonly INTERVENTION_OPTIONS_QUERY = z.object({ class_id: z.uuid(MtssErrorMessage.INVALID_CLASS_ID) }).strict();
+
+  static readonly INTERVENTION_QUERY = z
+    .object({
+      class_id: z.uuid(MtssErrorMessage.INVALID_CLASS_ID).optional(),
+      student_id: id().optional(),
+      focus_area_id: id().optional(),
+      tier: tier().optional(),
+      status: z.enum(MtssInterventionStatus, { error: MtssErrorMessage.INVALID_INTERVENTION_STATUS }).optional(),
+      ...page(),
+    })
+    .strict();
+
+  // A baseline and a target are numbers for a number goal; an observation goal has a baseline level. Which fits is worked out
+  // against the goal, and whether they are required against the tier.
+  static readonly INTERVENTION = z
+    .object({
+      student_id: id(),
+      focus_area_id: id(),
+      tier: tier(),
+      goal_template_id: id(),
+      baseline_value: measure().nullable().default(null),
+      target_value: measure().nullable().default(null),
+      baseline_signal: z.enum(MtssSignal, { error: MtssErrorMessage.INVALID_SIGNAL }).nullable().default(null),
+      criterion: z.enum(MtssCriterion, { error: MtssErrorMessage.INVALID_CRITERION }),
+      duration_weeks: z.number().int().min(1).max(52),
+      frequency: z.enum(MtssFrequency, { error: MtssErrorMessage.INVALID_FREQUENCY }),
+      strategy_ids: strategyIds().default([]),
+      safety: safetyFacts.nullable().default(null),
+    })
+    .strict();
+
+  static readonly INTERVENTION_UPDATE = z
+    .object({
+      target_value: measure().nullable().default(null),
+      criterion: z.enum(MtssCriterion, { error: MtssErrorMessage.INVALID_CRITERION }),
+      frequency: z.enum(MtssFrequency, { error: MtssErrorMessage.INVALID_FREQUENCY }),
+      strategy_ids: strategyIds().default([]),
+      expected_version: version(),
+    })
+    .strict();
+
+  static readonly INTERVENTION_PAUSE = z
+    .object({ reason: z.enum(MtssPauseReason, { error: MtssErrorMessage.INVALID_PAUSE_REASON }), expected_version: version() })
+    .strict();
+
+  static readonly INTERVENTION_RESUME = z.object({ expected_version: version() }).strict();
+
+  static readonly INTERVENTION_END = z
+    .object({
+      outcome: z.enum(MtssOutcome, { error: MtssErrorMessage.INVALID_OUTCOME }),
+      next_step: z.enum(MtssNextStep, { error: MtssErrorMessage.INVALID_NEXT_STEP }),
+      expected_version: version(),
+    })
+    .strict();
+
+  static readonly INTERVENTION_OWNER = z.object({ owner_person_id: personId(), expected_version: version() }).strict();
+
+  static readonly CHECK_IN = z.object({ date: date(), ...checkInFields }).strict();
+
+  static readonly CHECK_IN_UPDATE = z.object({ ...checkInFields, expected_version: version() }).strict();
 
   static readonly GOAL_TEMPLATE = z.object(goalShape).strict().superRefine(goalFits);
 
@@ -208,17 +313,7 @@ export class MtssValidation {
     })
     .strict();
 
-  static readonly SAFETY = z
-    .object({
-      immediate_danger: z.boolean(),
-      safeguarding: z.boolean(),
-      self_harm_or_threat: z.boolean(),
-      medical_concern: z.boolean(),
-      developmental_need: z.boolean(),
-      formal_request: z.boolean(),
-      pathway_reference: text(LIMITS.MTSS_PATHWAY_REFERENCE_MAX).nullable().default(null),
-    })
-    .strict();
+  static readonly SAFETY = safetyFacts;
 
   static readonly OPEN_CASE = z
     .object({
@@ -250,6 +345,16 @@ export type MtssGoalTemplateQuery = z.infer<typeof MtssValidation.GOAL_TEMPLATE_
 export type MtssGoalTemplateRequest = z.infer<typeof MtssValidation.GOAL_TEMPLATE>;
 export type MtssGoalTemplateUpdateRequest = z.infer<typeof MtssValidation.GOAL_TEMPLATE_UPDATE>;
 export type MtssGoalTemplateActiveRequest = z.infer<typeof MtssValidation.GOAL_TEMPLATE_ACTIVE>;
+export type MtssInterventionOptionsQuery = z.infer<typeof MtssValidation.INTERVENTION_OPTIONS_QUERY>;
+export type MtssInterventionQuery = z.infer<typeof MtssValidation.INTERVENTION_QUERY>;
+export type MtssInterventionRequest = z.infer<typeof MtssValidation.INTERVENTION>;
+export type MtssInterventionUpdateRequest = z.infer<typeof MtssValidation.INTERVENTION_UPDATE>;
+export type MtssInterventionPauseRequest = z.infer<typeof MtssValidation.INTERVENTION_PAUSE>;
+export type MtssInterventionResumeRequest = z.infer<typeof MtssValidation.INTERVENTION_RESUME>;
+export type MtssInterventionEndRequest = z.infer<typeof MtssValidation.INTERVENTION_END>;
+export type MtssInterventionOwnerRequest = z.infer<typeof MtssValidation.INTERVENTION_OWNER>;
+export type MtssCheckInRequest = z.infer<typeof MtssValidation.CHECK_IN>;
+export type MtssCheckInUpdateRequest = z.infer<typeof MtssValidation.CHECK_IN_UPDATE>;
 export type MtssStrategyQuery = z.infer<typeof MtssValidation.STRATEGY_QUERY>;
 export type MtssStrategyRequest = z.infer<typeof MtssValidation.STRATEGY>;
 export type MtssStrategyUpdateRequest = z.infer<typeof MtssValidation.STRATEGY_UPDATE>;

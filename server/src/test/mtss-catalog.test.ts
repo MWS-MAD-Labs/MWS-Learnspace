@@ -53,6 +53,7 @@ const seeded: Record<string, string> = {};
 
 async function clear() {
   await prismaClient.teachingAssignment.deleteMany({ where: { class: { central_id: { startsWith: TEST_RUN_ID } } } });
+  await prismaClient.mtssIntervention.deleteMany({ where: { student: { central_id: { startsWith: TEST_RUN_ID } } } });
   await prismaClient.mtssGoalTemplate.deleteMany({ where: { title: { startsWith: TEST_RUN_ID } } });
   await prismaClient.mtssFocusArea.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
   await deleteTestMtssData();
