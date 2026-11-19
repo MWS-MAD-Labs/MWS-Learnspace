@@ -16,8 +16,9 @@ export class MtssAccessService {
     return has(principal, Permission.MTSS_MANAGE);
   }
 
-  static async reach(principal: AuthPrincipal): Promise<Prisma.StudentWhereInput> {
-    const base: Prisma.StudentWhereInput = { is_active: true };
+  // The students a person reaches. A roster that lists inactive students too leaves the active check to its own filter.
+  static async reach(principal: AuthPrincipal, activeOnly = true): Promise<Prisma.StudentWhereInput> {
+    const base: Prisma.StudentWhereInput = activeOnly ? { is_active: true } : {};
     if (MtssAccessService.isManager(principal)) {
       const scope = await UnitScopeService.of(principal);
       return scope.all ? base : { ...base, class: UnitScopeService.classWhere(scope) };
@@ -29,6 +30,23 @@ export class MtssAccessService {
         { supports: { some: { member_person_id: person } } },
         { class: { teaching_assignments: { some: { member_person_id: person } } } },
         { mtss_cases: { some: { members: { some: { user_id: principal.user.id } } } } },
+      ],
+    };
+  }
+
+  // The classes a person may open in the roster: the classes of the unit for a manager, and for anyone else the classes they
+  // teach or hold a supported student in.
+  static async classWhere(principal: AuthPrincipal): Promise<Prisma.ClassWhereInput> {
+    if (MtssAccessService.isManager(principal)) {
+      const scope = await UnitScopeService.of(principal);
+      return scope.all ? { is_active: true } : { is_active: true, ...UnitScopeService.classWhere(scope) };
+    }
+    const person = principal.claims.sub;
+    return {
+      is_active: true,
+      OR: [
+        { teaching_assignments: { some: { member_person_id: person } } },
+        { students: { some: { is_active: true, supports: { some: { member_person_id: person } } } } },
       ],
     };
   }

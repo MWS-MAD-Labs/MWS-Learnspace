@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { MtssCaseService } from "../service/mtss-case-service";
 import { MtssDecisionService } from "../service/mtss-decision-service";
+import { MtssRosterService } from "../service/mtss-roster-service";
 import { MtssStrategyService } from "../service/mtss-strategy-service";
 import type { AuthVariables } from "../type/hono-context";
 import { MtssValidation } from "../validation/mtss-validation";
@@ -41,6 +42,16 @@ export class MtssController {
   static async students(c: Ctx) {
     const query = Validation.validate(MtssValidation.STUDENT_QUERY, c.req.query());
     return c.json({ data: await MtssCaseService.students(query, c.get("principal")) });
+  }
+
+  static async classes(c: Ctx) {
+    const query = Validation.validate(MtssValidation.CLASS_QUERY, c.req.query());
+    return c.json({ data: await MtssRosterService.classes(query, c.get("principal")) });
+  }
+
+  static async classDetail(c: Ctx) {
+    const params = Validation.validate(MtssValidation.PARAMS, c.req.param());
+    return c.json({ data: await MtssRosterService.detail(params.id, c.get("principal")) });
   }
 
   static async people(c: Ctx) {

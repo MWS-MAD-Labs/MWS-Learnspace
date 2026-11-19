@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { MtssActiveFilter, MtssErrorMessage, MtssPeopleRole } from "../constants/mtss";
+import { MtssActiveFilter, MtssErrorMessage, MtssPeopleRole, MtssSortOrder, MtssStudentSort, MtssStudentStatus } from "../constants/mtss";
 import { LIMITS } from "../constants/limits";
-import { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssTier } from "../generated/prisma/client";
+import { Gender, MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssTier } from "../generated/prisma/client";
 
 const id = () => z.uuid(MtssErrorMessage.INVALID_ID);
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -85,6 +85,17 @@ export class MtssValidation {
       search: z.string().trim().max(LIMITS.MTSS_SEARCH_MAX).optional(),
       class_id: id().optional(),
       has_open_case: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+      gender: z.enum(Gender, { error: MtssErrorMessage.INVALID_GENDER }).optional(),
+      status: z.enum(MtssStudentStatus, { error: MtssErrorMessage.INVALID_STUDENT_STATUS }).optional(),
+      sort: z.enum(MtssStudentSort, { error: MtssErrorMessage.INVALID_SORT }).optional(),
+      order: z.enum(MtssSortOrder, { error: MtssErrorMessage.INVALID_ORDER }).default(MtssSortOrder.ASC),
+      ...page(),
+    })
+    .strict();
+
+  static readonly CLASS_QUERY = z
+    .object({
+      search: z.string().trim().max(LIMITS.MTSS_SEARCH_MAX).optional(),
       ...page(),
     })
     .strict();
@@ -172,6 +183,7 @@ export type MtssStrategyQuery = z.infer<typeof MtssValidation.STRATEGY_QUERY>;
 export type MtssStrategyRequest = z.infer<typeof MtssValidation.STRATEGY>;
 export type MtssStrategyUpdateRequest = z.infer<typeof MtssValidation.STRATEGY_UPDATE>;
 export type MtssStrategyActiveRequest = z.infer<typeof MtssValidation.STRATEGY_ACTIVE>;
+export type MtssClassQuery = z.infer<typeof MtssValidation.CLASS_QUERY>;
 export type MtssStudentQuery = z.infer<typeof MtssValidation.STUDENT_QUERY>;
 export type MtssPeopleQuery = z.infer<typeof MtssValidation.PEOPLE_QUERY>;
 export type MtssProposeRequest = z.infer<typeof MtssValidation.PROPOSE>;
