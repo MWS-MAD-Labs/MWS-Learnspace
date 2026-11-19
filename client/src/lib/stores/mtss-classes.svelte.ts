@@ -1,26 +1,30 @@
-import { fetchMtssDecisionQueue } from "#lib/api/mtss-api.ts";
+import { fetchMtssClasses } from "#lib/api/mtss-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { MtssQuery } from "#lib/constants/api.ts";
-import { MtssDecisionStatus } from "#lib/constants/mtss.ts";
-import { DEFAULT_PAGE_SIZE, type PageSize } from "#lib/constants/ui.ts";
+import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { auditSlice } from "#lib/utils/audit.ts";
-import type { MtssDecisionQueue } from "#lib/validation/mtss.ts";
+import type { MtssClassList } from "#lib/validation/mtss.ts";
 
-// State of the Decisions view of a manager: the decisions of the students of the unit, the ones that wait first.
-export class MtssDecisionQueueState {
+// State of the class list: the classes a person may open, searched by name and paged by the server.
+export class MtssClassesState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
-  data = $state<MtssDecisionQueue | null>(null);
-  filter = $state<MtssDecisionStatus>(MtssDecisionStatus.PROPOSED);
+  data = $state<MtssClassList | null>(null);
+  search = $state("");
   page = $state(1);
   pageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
   #request = 0;
 
   readonly slice = $derived(this.data ? auditSlice(this.data.paging, this.data.items.length) : null);
+  readonly filtered = $derived(this.search.trim() !== "");
 
   async load() {
     const request = ++this.#request;
     this.status = LoadStatus.LOADING;
-    const result = await fetchMtssDecisionQueue({ [MtssQuery.STATUS]: this.filter, [MtssQuery.PAGE]: String(this.page), [MtssQuery.SIZE]: this.pageSize });
+    const result = await fetchMtssClasses({
+      [MtssQuery.SEARCH]: this.search.trim(),
+      [MtssQuery.PAGE]: String(this.page),
+      [MtssQuery.SIZE]: this.pageSize,
+    });
     if (request !== this.#request) return;
     if (result.status !== LoadStatus.OK) {
       this.status = result.status;
@@ -30,10 +34,18 @@ export class MtssDecisionQueueState {
     this.status = LoadStatus.OK;
   }
 
-  setFilter(value: MtssDecisionStatus) {
-    this.filter = value;
+  setSearch(value: string) {
+    this.search = value;
+  }
+
+  runSearch() {
     this.page = 1;
     return this.load();
+  }
+
+  clearSearch() {
+    this.search = "";
+    return this.runSearch();
   }
 
   goTo(page: number) {

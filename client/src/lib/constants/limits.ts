@@ -46,23 +46,10 @@ export const LIMITS = {
   OBSERVATION_PAGE_SIZE_DEFAULT: 25,
   OBSERVATION_PAGE_SIZE_MAX: 100,
   OBSERVATION_TREND_WEEKS: 8,
-  // MTSS, as on the server: a strategy, a case and the lists that hold them.
-  MTSS_STRATEGY_NAME_MAX: 100,
-  MTSS_STRATEGY_TEXT_MAX: 2000,
-  MTSS_STRATEGY_POINTS_MAX: 10,
-  MTSS_STRATEGY_POINT_MAX: 240,
-  MTSS_STRATEGY_TAGS_MAX: 8,
-  MTSS_STRATEGY_TAG_MAX: 30,
-  MTSS_STRATEGY_MINUTES_MIN: 5,
-  MTSS_STRATEGY_MINUTES_MAX: 240,
-  MTSS_CASE_TEXT_MAX: 2000,
-  MTSS_CASE_AREAS_MAX: 4,
-  MTSS_CASE_TEAM_MAX: 8,
-  MTSS_PATHWAY_REFERENCE_MAX: 100,
-  MTSS_REASON_MAX: 500,
-  // A review day may be set this many days ahead at most, as on the server.
-  MTSS_REVIEW_DAYS_MAX: 366,
+  // MTSS, as on the server: the search of a roster.
   MTSS_SEARCH_MAX: 100,
+  // Teachers listed for a class or supporting a student, at most this many are read.
+  MTSS_LIST_MAX: 100,
   IEP_TEXT_MAX: 2000,
   // A goal, its strategy and its criteria are written in points, as many as this and as long as this.
   IEP_POINTS_MAX: 8,
