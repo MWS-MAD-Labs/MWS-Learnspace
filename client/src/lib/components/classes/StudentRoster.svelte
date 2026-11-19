@@ -3,7 +3,7 @@
   import { GENDER_LABEL, LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, RosterText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ALL, RosterColumn } from "#lib/constants/roster.ts";
+  import { RosterColumn } from "#lib/constants/roster.ts";
   import { EmptyStateVariant } from "#lib/constants/ui.ts";
   import type { StudentRosterState } from "#lib/stores/student-roster.svelte.ts";
   import { GENDER_FILTER_OPTIONS, STATUS_FILTER_OPTIONS, durationLabel, rosterColumns, statusLabel, statusTone } from "#lib/utils/roster.ts";
@@ -14,20 +14,14 @@
     today: string;
     // How long each student has had an open MTSS case, for someone who may read MTSS.
     showDuration: boolean;
-    // Classes to narrow the list to, when a person works in more than one.
-    classes?: readonly { id: string; name: string }[];
   };
 
-  let { id, roster, today, showDuration, classes = [] }: Props = $props();
+  let { id, roster, today, showDuration }: Props = $props();
 
   const columns = $derived(rosterColumns(showDuration));
-  const classOptions = $derived([{ value: ALL, label: RosterText.ALL_CLASSES }, ...classes.map((item) => ({ value: item.id, label: item.name }))]);
 </script>
 
 <div class="bar">
-  {#if classes.length > 1}
-    <Select id="{id}-class" label={RosterText.CLASS_FILTER} options={classOptions} value={roster.classFilter} onchange={(value) => roster.setClass(value)} />
-  {/if}
   <Select id="{id}-gender" label={RosterText.GENDER_FILTER} options={[...GENDER_FILTER_OPTIONS]} value={roster.genderFilter} onchange={(value) => roster.setGender(value)} />
   <Select id="{id}-status" label={RosterText.STATUS_FILTER} options={[...STATUS_FILTER_OPTIONS]} value={roster.statusFilter} onchange={(value) => roster.setStatus(value)} />
   <SearchInput

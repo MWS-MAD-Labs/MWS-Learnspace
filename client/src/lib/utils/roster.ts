@@ -1,9 +1,13 @@
 import { GENDER_LABEL, Gender, TEACHER_ROLE_LABEL, TeacherRole } from "#lib/constants/academic.ts";
 import { RosterDurationText, RosterText } from "#lib/constants/copy.ts";
 import { ALL, RosterColumn, SortOrder, StudentStatus, TeacherColumn } from "#lib/constants/roster.ts";
+import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone, SortDirection, type TableColumn } from "#lib/constants/ui.ts";
 import type { ClassTeacher } from "#lib/validation/roster.ts";
 import type { SortState } from "./table.ts";
+
+// How long a student has had an open MTSS case is only for someone who may read MTSS.
+export const canSeeDuration = (permissions: readonly string[]) => permissions.includes(Permission.MTSS_READ);
 
 // The columns of a student list. How long a student has been in MTSS is only for someone who may read MTSS.
 export const rosterColumns = (showDuration: boolean): readonly TableColumn[] => [

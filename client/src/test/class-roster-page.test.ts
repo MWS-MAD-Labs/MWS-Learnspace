@@ -21,7 +21,7 @@ const CLASS_USER = [Permission.USE];
 const MTSS_USER = [Permission.USE, Permission.MTSS_READ];
 
 const list = (items: unknown[], size = 10) => ok({ items, paging: paging(items.length, 1, size) });
-// The parameters in the order the store writes them: search, gender, status, sort, order, page, size. A class sends no class_id.
+// The parameters in the order the store writes them: search, gender, status, sort, order, page, size.
 const ORDER = ["search", "gender", "status", "sort", "order", "page", "size"] as const;
 const rosterPath = (params: Partial<Record<(typeof ORDER)[number], string>> = {}) => {
   const all: Partial<Record<(typeof ORDER)[number], string>> = { status: "ACTIVE", page: "1", size: "10", ...params };
@@ -161,7 +161,7 @@ describe("the students of a class", () => {
     await vi.waitFor(() => expect(urls(fetch)).toContain(rosterPath({ sort: "nis", order: "desc" })));
   });
 
-  it("pages ten at a time by default and up to a hundred, and never names a class in the request", async () => {
+  it("pages ten at a time by default and up to a hundred", async () => {
     const fetch = open({ [rosterPath({ size: "100" })]: [list([rosterStudent()], 100)] });
     await screen.findByRole("table", { name: RosterText.STUDENTS_CAPTION });
     expect(urls(fetch)).toContain(rosterPath());
@@ -170,8 +170,6 @@ describe("the students of a class", () => {
     await userEvent.click(screen.getByRole("option", { name: "100" }));
 
     await vi.waitFor(() => expect(urls(fetch)).toContain(rosterPath({ size: "100" })));
-    expect(urls(fetch).every((url) => !url.includes("class_id"))).toBe(true);
-    expect(screen.queryByLabelText(RosterText.CLASS_FILTER)).not.toBeInTheDocument();
   });
 
   it("says there is no student when there is none", async () => {

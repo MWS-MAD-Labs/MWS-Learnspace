@@ -241,7 +241,6 @@ export const iepEvidenceReopenPath = (planId: string): IepPath => `${iepEvidence
 export type ApiUrl =
   | ApiPath
   | IepPath
-  | MtssPath
   | IepCountsPath
   | IepWeeksPath
   | IepWorkPath
@@ -298,14 +297,12 @@ export const iepGoalPath = (goalId: string, lifecycleVersion: number): IepPath =
 export const iepEvidenceDiscardPath = (planId: string, week: string, version: number): IepPath =>
   `${iepEvidencePath(planId)}?${new URLSearchParams({ week_starting: week, expected_version: String(version) })}`;
 
-export type MtssPath = `/api/mtss/students?${string}`;
 export type ClassRosterPath = `${ApiPath.CLASSES}/${string}/roster${string}`;
 export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
 
-// The query of a student list, of a class and of MTSS.
+// The query of the student list of a class.
 export enum RosterQuery {
   SEARCH = "search",
-  CLASS_ID = "class_id",
   GENDER = "gender",
   STATUS = "status",
   SORT = "sort",
@@ -316,6 +313,5 @@ export enum RosterQuery {
 
 const rosterQuery = (params: Partial<Record<RosterQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 
-export const mtssStudentsPath = (params: Partial<Record<RosterQuery, string>> = {}): MtssPath => `/api/mtss/students?${rosterQuery(params)}`;
 export const classRosterPath = (classId: string, params: Partial<Record<RosterQuery, string>> = {}): ClassRosterPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/roster?${rosterQuery(params)}`;
 export const classTeachersPath = (classId: string): ClassTeachersPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/teachers`;

@@ -4,7 +4,8 @@ import { RosterText } from "#lib/constants/copy.ts";
 import { SortOrder } from "#lib/constants/roster.ts";
 import { SortDirection } from "#lib/constants/ui.ts";
 import { classSortValue, type ClassTableRow } from "#lib/utils/academic.ts";
-import { TEACHER_COLUMNS, durationLabel, orderOf, rosterColumns, teacherSearchTexts, teacherSortValue } from "#lib/utils/roster.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { TEACHER_COLUMNS, canSeeDuration, durationLabel, orderOf, rosterColumns, teacherSearchTexts, teacherSortValue } from "#lib/utils/roster.ts";
 
 const TODAY = "2026-11-16";
 
@@ -80,5 +81,16 @@ describe("the sort values of the class list", () => {
     const values = [row(9), row(100), row(null), row(24)].map((entry) => classSortValue(entry, "students"));
 
     expect([...values].sort()).toEqual(["", "000009", "000024", "000100"]);
+  });
+});
+
+describe("who sees how long a student has been in MTSS", () => {
+  it.each([
+    [[Permission.USE], false],
+    [[Permission.USE, Permission.STUDENTS_READ_ALL], false],
+    [[Permission.USE, Permission.MTSS_READ], true],
+    [[Permission.USE, Permission.MTSS_READ, Permission.MTSS_MANAGE], true],
+  ])("for %j", (permissions, seen) => {
+    expect(canSeeDuration(permissions)).toBe(seen);
   });
 });

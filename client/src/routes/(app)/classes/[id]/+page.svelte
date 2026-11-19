@@ -9,7 +9,7 @@
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { StudentRosterState } from "#lib/stores/student-roster.svelte.ts";
-  import { canSeeDuration } from "#lib/utils/mtss.ts";
+  import { canSeeDuration } from "#lib/utils/roster.ts";
 
   // A new list per class, so moving between classes never shows the old students.
   const roster = $derived(new StudentRosterState(fetchClassRoster(page.params.id ?? "")));

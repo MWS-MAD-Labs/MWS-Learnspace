@@ -37,7 +37,6 @@ export enum NavLabel {
   SCHOOL_HOURS = "School Hours",
   FAMILY_PORTAL = "Family Portal",
   SCHOOL_WEEKS = "School Weeks",
-  MTSS = "MTSS",
 }
 
 export enum NavSectionLabel {
@@ -1711,13 +1710,7 @@ export enum IepReviewQueueText {
   EMPTY_ALL = "No report was sent for review yet.",
 }
 
-export enum MtssText {
-  TITLE = "MTSS",
-  LOADING = "Loading",
-  FAILED_TITLE = "MTSS could not be loaded",
-}
-
-// The student list and the teacher list of a class, which MTSS shows too.
+// The student list and the teacher list of a class.
 export enum RosterText {
   STUDENTS_CAPTION = "Students",
   EMPTY_STUDENTS_TITLE = "No student to show",
@@ -1728,9 +1721,7 @@ export enum RosterText {
   SEARCH_CLEAR = "Clear Search",
   GENDER_FILTER = "Gender",
   STATUS_FILTER = "Status",
-  CLASS_FILTER = "Class",
   ALL_GENDERS = "All Genders",
-  ALL_CLASSES = "All Classes",
   STATUS_ACTIVE = "Active",
   STATUS_INACTIVE = "Inactive",
   COLUMN_NAME = "Full Name",

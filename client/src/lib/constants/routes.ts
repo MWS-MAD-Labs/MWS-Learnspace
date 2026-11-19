@@ -16,7 +16,6 @@ export enum Route {
   SCHOOL_HOURS = "/school-hours",
   FAMILY_PORTAL = "/family-portal",
   SCHOOL_WEEKS = "/school-weeks",
-  MTSS = "/mtss",
 }
 
 
