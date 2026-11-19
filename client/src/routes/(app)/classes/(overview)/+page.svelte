@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import AllClasses from "#lib/components/classes/AllClasses.svelte";
   import ClassTable from "#lib/components/classes/ClassTable.svelte";
   import StudentTable from "#lib/components/classes/StudentTable.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
-  import { ALL_CLASS_COLUMNS, LoadStatus, MY_CLASS_COLUMNS, SUPPORTED_STUDENT_COLUMNS } from "#lib/constants/academic.ts";
+  import { LoadStatus, MY_CLASS_COLUMNS, SUPPORTED_STUDENT_COLUMNS } from "#lib/constants/academic.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { ClassesPageState } from "#lib/stores/classes-page.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
@@ -43,26 +44,7 @@
       {#if classes.hasMine || classes.hasSupported}
         <h2>{ClassText.ALL_CLASSES}</h2>
       {/if}
-      {#if classes.all.length === 0}
-        <EmptyState title={ClassText.NO_CLASSES} />
-      {:else}
-        <ClassTable
-          id="all-classes"
-          caption={ClassText.ALL_CLASSES}
-          columns={ALL_CLASS_COLUMNS}
-          view={classes.allView}
-          academicYears={classes.academicYears}
-          academicYearId={classes.academicYearId}
-          grades={classes.gradeOptions}
-          grade={classes.grade}
-          units={classes.unitOptions}
-          unit={classes.unit}
-          onAcademicYear={(value) => classes.setAcademicYear(value)}
-          onGrade={(value) => classes.setGrade(value)}
-          onUnit={(value) => classes.setUnit(value)}
-          onReset={() => classes.resetClassFilters()}
-        />
-      {/if}
+      <AllClasses id="all-classes" {classes} />
     </section>
   {/if}
 {:else if classes.status === LoadStatus.UNAVAILABLE || classes.status === LoadStatus.FORBIDDEN || classes.status === LoadStatus.NOT_FOUND}

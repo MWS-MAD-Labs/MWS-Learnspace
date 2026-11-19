@@ -71,6 +71,7 @@ describe("/classes", () => {
     ["read-all", [Permission.USE, Permission.STUDENTS_READ_ALL]],
     ["attendance read", [Permission.USE, Permission.ATTENDANCE_READ]],
     ["attendance manage", [Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]],
+    ["MTSS manage", [Permission.USE, Permission.MTSS_READ, Permission.MTSS_MANAGE]],
   ])("shows only All Classes to someone with %s who teaches no class", async (_, permissions) => {
     mockApi(withYears({
       [ApiPath.MY_SUPPORT_STUDENTS]: [ok([])],
@@ -83,6 +84,27 @@ describe("/classes", () => {
     expect(screen.queryByRole("heading", { name: ClassText.ALL_CLASSES })).toBeNull();
     expect(screen.queryByRole("heading", { name: ClassText.MY_CLASSES })).toBeNull();
     expect(screen.queryByText(ClassText.NOTHING_TO_SHOW)).toBeNull();
+  });
+
+  it("tells how many students each class has and who its homeroom teachers are, with a count for several", async () => {
+    mockApi(withYears({
+      [ApiPath.MY_SUPPORT_STUDENTS]: [ok([])],
+      [ApiPath.MY_TEACHING_ASSIGNMENTS]: [ok([])],
+      [ApiPath.CLASSES]: [
+        ok([
+          validClass({ student_count: 24, homeroom: [{ person_id: "p-1", name: "Budi Hartono" }] }),
+          validClass({ id: OTHER_CLASS_ID, name: "Grade 1 Beta", student_count: 18, homeroom: [{ person_id: "p-2", name: "Ayu" }, { person_id: "p-3", name: "Bayu" }] }),
+          validClass({ id: "7c000000-0000-4000-8000-000000000003", name: "Grade 1 Gamma", student_count: 0, homeroom: [] }),
+        ]),
+      ],
+    }));
+    renderAs([Permission.USE, Permission.STUDENTS_READ_ALL]);
+
+    const table = await screen.findByRole("table", { name: ClassText.ALL_CLASSES });
+    const cells = (name: string) => within(within(table).getByRole("link", { name }).closest("tr") as HTMLElement).getAllByRole("cell").map((cell) => cell.textContent?.trim());
+    expect(cells("Grade 1 Alpha")).toEqual(expect.arrayContaining(["24", "Budi Hartono"]));
+    expect(cells("Grade 1 Beta")).toEqual(expect.arrayContaining(["18", `2 ${ListText.HOMEROOM_MANY}`]));
+    expect(cells("Grade 1 Gamma").slice(-2)).toEqual(["0", ClassText.EMPTY_VALUE]);
   });
 
   it("shows My Classes before All Classes to a teacher who may also see every class", async () => {

@@ -12,17 +12,17 @@ describe("class tabs", () => {
     ["an auditor", [Permission.USE, Permission.AUDIT_READ]],
   ])("hides Attendance for %s", (_who, permissions) => {
     expect(canUseAttendanceTab(permissions)).toBe(false);
-    expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.RECAP]);
+    expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.RECAP]);
   });
 
   it.each([
     ["a homeroom teacher", [Permission.USE, Permission.ATTENDANCE_RECORD]],
     ["an attendance admin, who corrects", [Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]],
-  ])("shows Attendance for %s, between Students and Recap", (_who, permissions) => {
-    expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.ATTENDANCE, ClassTabLabel.RECAP]);
+  ])("shows Attendance for %s, after Students and Teachers, before Recap", (_who, permissions) => {
+    expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.ATTENDANCE, ClassTabLabel.RECAP]);
   });
 
   it("points every tab at its own class", () => {
-    expect(visibleClassTabs([Permission.ATTENDANCE_RECORD], "abc").map((tab) => tab.href)).toEqual(["/classes/abc", "/classes/abc/attendance", "/classes/abc/recap"]);
+    expect(visibleClassTabs([Permission.ATTENDANCE_RECORD], "abc").map((tab) => tab.href)).toEqual(["/classes/abc", "/classes/abc/teachers", "/classes/abc/attendance", "/classes/abc/recap"]);
   });
 });

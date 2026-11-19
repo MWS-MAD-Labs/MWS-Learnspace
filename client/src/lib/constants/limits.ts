@@ -46,10 +46,10 @@ export const LIMITS = {
   OBSERVATION_PAGE_SIZE_DEFAULT: 25,
   OBSERVATION_PAGE_SIZE_MAX: 100,
   OBSERVATION_TREND_WEEKS: 8,
-  // MTSS, as on the server: the search of a roster.
-  MTSS_SEARCH_MAX: 100,
-  // Teachers listed for a class or supporting a student, at most this many are read.
-  MTSS_LIST_MAX: 100,
+  // The search of a student list, as on the server.
+  ROSTER_SEARCH_MAX: 100,
+  // Teachers of a class or supporting a student, at most this many are read.
+  ROSTER_LIST_MAX: 100,
   IEP_TEXT_MAX: 2000,
   // A goal, its strategy and its criteria are written in points, as many as this and as long as this.
   IEP_POINTS_MAX: 8,

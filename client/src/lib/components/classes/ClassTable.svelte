@@ -102,6 +102,21 @@
           {/if}
         {:else if column.key === ClassColumn.UNIT}
           {row.unit ?? ClassText.NO_UNIT}
+        {:else if column.key === ClassColumn.STUDENTS}
+          {row.studentCount ?? ClassText.EMPTY_VALUE}
+        {:else if column.key === ClassColumn.HOMEROOM}
+          {#if row.homeroom.length === 1}
+            {row.homeroom[0]}
+          {:else if row.homeroom.length > 1}
+            <ListPopover
+              id="{id}-homeroom-{row.id}"
+              label="{row.homeroom.length} {ListText.HOMEROOM_MANY}"
+              dialogLabel="{ListText.HOMEROOM_LIST} {row.name}"
+              groups={[{ items: row.homeroom.map((name) => ({ label: name })) }]}
+            />
+          {:else}
+            {ClassText.EMPTY_VALUE}
+          {/if}
         {:else if column.key === ClassColumn.ASSIGNMENT}
           {#if row.dutyItems.length > 0}
             <ListPopover

@@ -247,6 +247,8 @@ export type ApiUrl =
   | IepWorkPath
   | ClassesPath
   | ClassStudentsPath
+  | ClassRosterPath
+  | ClassTeachersPath
   | ClassAttendancePath
   | AttendanceOverviewPath
   | AttendanceAuditPath
@@ -296,9 +298,12 @@ export const iepGoalPath = (goalId: string, lifecycleVersion: number): IepPath =
 export const iepEvidenceDiscardPath = (planId: string, week: string, version: number): IepPath =>
   `${iepEvidencePath(planId)}?${new URLSearchParams({ week_starting: week, expected_version: String(version) })}`;
 
-export type MtssPath = `/api/mtss/students?${string}` | `/api/mtss/classes?${string}` | `/api/mtss/classes/${string}`;
+export type MtssPath = `/api/mtss/students?${string}`;
+export type ClassRosterPath = `${ApiPath.CLASSES}/${string}/roster${string}`;
+export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
 
-export enum MtssQuery {
+// The query of a student list, of a class and of MTSS.
+export enum RosterQuery {
   SEARCH = "search",
   CLASS_ID = "class_id",
   GENDER = "gender",
@@ -309,8 +314,8 @@ export enum MtssQuery {
   SIZE = "size",
 }
 
-const mtssQuery = (params: Partial<Record<MtssQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
+const rosterQuery = (params: Partial<Record<RosterQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 
-export const mtssStudentsPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/students?${mtssQuery(params)}`;
-export const mtssClassesPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/classes?${mtssQuery(params)}`;
-export const mtssClassPath = (id: string): MtssPath => `/api/mtss/classes/${encodeURIComponent(id)}`;
+export const mtssStudentsPath = (params: Partial<Record<RosterQuery, string>> = {}): MtssPath => `/api/mtss/students?${rosterQuery(params)}`;
+export const classRosterPath = (classId: string, params: Partial<Record<RosterQuery, string>> = {}): ClassRosterPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/roster?${rosterQuery(params)}`;
+export const classTeachersPath = (classId: string): ClassTeachersPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/teachers`;

@@ -126,6 +126,7 @@ export enum ClassTabLabel {
   STUDENTS = "Students",
   ATTENDANCE = "Attendance",
   RECAP = "Recap",
+  TEACHERS = "Teachers",
   NAVIGATION = "Class sections",
 }
 
@@ -376,6 +377,8 @@ export enum ListText {
   GRADE_LIST = "Additional grades of this class",
   TEACHER_MANY = "Support Teachers",
   TEACHER_LIST = "Support teachers of",
+  HOMEROOM_MANY = "teachers",
+  HOMEROOM_LIST = "Homeroom teachers of",
 }
 
 export enum TeacherRoleText {
@@ -1710,20 +1713,18 @@ export enum IepReviewQueueText {
 
 export enum MtssText {
   TITLE = "MTSS",
-  CLASSES_CAPTION = "Classes with their students",
-  STUDENTS_CAPTION = "Students in MTSS",
   LOADING = "Loading",
   FAILED_TITLE = "MTSS could not be loaded",
-  EMPTY_CLASSES_TITLE = "No class to show",
-  EMPTY_CLASSES_MESSAGE = "Classes of your unit appear here.",
-  EMPTY_CLASSES_FILTERED = "No class matches your search.",
+}
+
+// The student list and the teacher list of a class, which MTSS shows too.
+export enum RosterText {
+  STUDENTS_CAPTION = "Students",
   EMPTY_STUDENTS_TITLE = "No student to show",
   EMPTY_STUDENTS_MESSAGE = "Students you teach or support appear here.",
   EMPTY_STUDENTS_FILTERED = "No student matches your filters.",
   SEARCH_STUDENTS = "Search Student",
   SEARCH_STUDENTS_PLACEHOLDER = "Search by name or NIS",
-  SEARCH_CLASSES = "Search Class",
-  SEARCH_CLASSES_PLACEHOLDER = "Search by class name",
   SEARCH_CLEAR = "Clear Search",
   GENDER_FILTER = "Gender",
   STATUS_FILTER = "Status",
@@ -1739,31 +1740,27 @@ export enum MtssText {
   COLUMN_STATUS = "Status",
   COLUMN_SE_TEACHER = "SE Teacher",
   COLUMN_DURATION = "Duration",
-  COLUMN_CLASS = "Class",
-  COLUMN_STUDENTS = "Students",
-  COLUMN_HOMEROOM = "Homeroom",
   YOU = "You",
   SE_TEACHERS_MANY = "teachers",
   SE_TEACHERS_LIST = "SE Teachers",
   HOMEROOM_MANY = "teachers",
   HOMEROOM_LIST = "Homeroom Teachers",
+  FAILED_TITLE = "The students could not be loaded",
+  LOADING = "Loading students",
   TEACHERS_TITLE = "Teachers",
   TEACHERS_CAPTION = "Teachers of the class",
+  TEACHERS_NONE = "No teacher is registered for this class.",
+  TEACHERS_NO_MATCH = "No teacher matches your search.",
+  TEACHERS_FAILED = "The teachers could not be loaded",
+  TEACHERS_LOADING = "Loading teachers",
   COLUMN_TEACHER = "Teacher",
   COLUMN_ROLE = "Role",
   COLUMN_SUBJECT = "Subject",
   SEARCH_TEACHERS = "Search Teacher",
   SEARCH_TEACHERS_PLACEHOLDER = "Search by name, role or subject",
-  TEACHERS_NO_MATCH = "No teacher matches your search.",
-  TEACHERS_NONE = "No teacher is registered for this class.",
-  BACK = "Back To Classes",
-  NOT_FOUND_TITLE = "Class not found",
-  NOT_FOUND_MESSAGE = "The class does not exist, or it is not one of yours.",
-  FORBIDDEN_TITLE = "You cannot open this class",
-  FORBIDDEN_MESSAGE = "This class is outside your unit and your classes.",
 }
 
-export enum MtssDurationText {
+export enum RosterDurationText {
   TODAY = "Today",
   DAY = "day",
   DAYS = "days",

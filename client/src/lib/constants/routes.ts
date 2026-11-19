@@ -19,7 +19,6 @@ export enum Route {
   MTSS = "/mtss",
 }
 
-export const mtssClassRoute = (classId: string) => `${Route.MTSS}/classes/${encodeURIComponent(classId)}`;
 
 export const observationRoute = (assignmentId: string) => `${Route.OBSERVATIONS}/${encodeURIComponent(assignmentId)}`;
 
@@ -32,12 +31,15 @@ export const studentObservationsRoute = (studentId: string) => `${Route.OBSERVAT
 export const classRoute = (classId: string) => `${Route.CLASSES}/${encodeURIComponent(classId)}`;
 
 export enum ClassTab {
+  TEACHERS = "teachers",
   ATTENDANCE = "attendance",
   RECAP = "recap",
 }
 
 export const classAttendanceRoute = (classId: string, date?: string) =>
   `${classRoute(classId)}/${ClassTab.ATTENDANCE}${date ? `?${new URLSearchParams({ date })}` : ""}`;
+
+export const classTeachersRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.TEACHERS}`;
 
 export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 

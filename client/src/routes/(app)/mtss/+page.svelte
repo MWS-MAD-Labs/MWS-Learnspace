@@ -1,50 +1,33 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import MtssClassList from "#lib/components/mtss/MtssClassList.svelte";
-  import MtssStudentList from "#lib/components/mtss/MtssStudentList.svelte";
-  import MtssTeacherTable from "#lib/components/mtss/MtssTeacherTable.svelte";
-  import { PageHeader } from "#lib/components/ui/index.ts";
+  import AllClasses from "#lib/components/classes/AllClasses.svelte";
+  import StudentRoster from "#lib/components/classes/StudentRoster.svelte";
+  import { ErrorState, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { MtssText } from "#lib/constants/copy.ts";
-  import { ALL, MtssView } from "#lib/constants/mtss.ts";
+  import { ClassText, MtssText } from "#lib/constants/copy.ts";
+  import { MtssView } from "#lib/constants/mtss.ts";
   import { Route } from "#lib/constants/routes.ts";
-  import { PageSize } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
-  import { MtssClassState } from "#lib/stores/mtss-class.svelte.ts";
-  import { MtssClassesState } from "#lib/stores/mtss-classes.svelte.ts";
-  import { MtssRosterState } from "#lib/stores/mtss-roster.svelte.ts";
+  import { ClassesPageState } from "#lib/stores/classes-page.svelte.ts";
+  import { MtssTeacherState } from "#lib/stores/mtss-teacher.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { mtssView } from "#lib/utils/mtss.ts";
+  import { canSeeDuration, mtssView } from "#lib/utils/mtss.ts";
 
   const view = $derived(mtssView(session.user?.permissions ?? []));
 
-  const classes = new MtssClassesState();
-  const teacherClasses = $derived(classes.data?.items ?? []);
-  // A teacher in one class works in that class; in several, in the one picked or all of them.
-  const single = $derived(teacherClasses.length === 1 ? teacherClasses[0]!.id : null);
-  const roster = new MtssRosterState(() => single);
-  const card = new MtssClassState();
-  const shown = $derived(single ?? (roster.classFilter === ALL ? null : roster.classFilter));
+  // A manager goes in by the same list of classes as the classes page; a teacher goes straight to their students.
+  const classes = new ClassesPageState(true);
+  const teacher = new MtssTeacherState();
 
   // Someone with no part in MTSS has no business here: this address goes home.
   $effect(() => {
     if (session.user && view === null) void goto(Route.HOME, { replaceState: true });
   });
 
-  $effect(() => {
-    if (view === MtssView.STUDENTS && shown) void card.load(shown);
-  });
-
-  onMount(async () => {
-    if (view === MtssView.CLASSES) {
-      void classes.load();
-    } else if (view === MtssView.STUDENTS) {
-      // The classes first, so a teacher with one class is not asked for twice. All of them are read for the filter.
-      classes.pageSize = PageSize.EXTRA_LARGE;
-      await classes.load();
-      void roster.load();
-    }
+  onMount(() => {
+    if (view === MtssView.CLASSES) void classes.load();
+    else if (view === MtssView.STUDENTS) void teacher.load();
   });
 </script>
 
@@ -52,12 +35,19 @@
   <section class="page">
     <PageHeader title={MtssText.TITLE} />
     {#if view === MtssView.CLASSES}
-      <MtssClassList list={classes} />
-    {:else}
-      {#if shown && card.status === LoadStatus.OK && card.data}
-        <MtssTeacherTable detail={card.data} />
+      {#if classes.status === LoadStatus.OK}
+        <AllClasses id="mtss-classes" {classes} />
+      {:else if classes.status === LoadStatus.UNAVAILABLE || classes.status === LoadStatus.FORBIDDEN || classes.status === LoadStatus.NOT_FOUND}
+        <ErrorState title={ClassText.FAILED_TITLE} onretry={() => classes.load()} />
+      {:else}
+        <InlineLoader label={ClassText.LOADING} />
       {/if}
-      <MtssStudentList {roster} today={schoolToday()} classes={teacherClasses} />
+    {:else if teacher.status === LoadStatus.OK}
+      <StudentRoster id="mtss-students" roster={teacher.roster} today={schoolToday()} showDuration={canSeeDuration(session.user?.permissions ?? [])} classes={teacher.classes} />
+    {:else if teacher.status === LoadStatus.LOADING}
+      <InlineLoader label={MtssText.LOADING} />
+    {:else}
+      <ErrorState title={MtssText.FAILED_TITLE} onretry={() => teacher.load()} />
     {/if}
   </section>
 {/if}

@@ -61,6 +61,8 @@ export enum ClassColumn {
   ADDITIONAL_GRADES = "additional_grades",
   UNIT = "unit",
   ASSIGNMENT = "assignment",
+  STUDENTS = "students",
+  HOMEROOM = "homeroom",
 }
 
 export const MY_CLASS_COLUMNS: readonly TableColumn[] = [
@@ -76,6 +78,8 @@ export const ALL_CLASS_COLUMNS: readonly TableColumn[] = [
   { key: ClassColumn.GRADE, label: "Grade", sortable: true },
   { key: ClassColumn.ADDITIONAL_GRADES, label: "Additional Grades" },
   { key: ClassColumn.UNIT, label: "Unit", sortable: true },
+  { key: ClassColumn.STUDENTS, label: "Students", sortable: true },
+  { key: ClassColumn.HOMEROOM, label: "Homeroom" },
 ];
 
 const column = (key: StudentColumn, label: StudentColumnLabel, sortable = false): TableColumn => ({ key, label, sortable });

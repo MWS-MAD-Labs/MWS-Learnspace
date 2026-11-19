@@ -15,6 +15,8 @@ export const classSchema = z.object({
   unit: unitSchema.nullable(),
   grade: gradeSchema,
   additional_grades: z.array(gradeSchema),
+  student_count: z.number().int().min(0),
+  homeroom: z.array(z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX) })).max(LIMITS.ROSTER_LIST_MAX),
 });
 
 export const teachingAssignmentSchema = z.object({

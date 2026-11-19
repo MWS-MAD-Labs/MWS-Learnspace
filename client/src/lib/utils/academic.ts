@@ -20,6 +20,9 @@ export type ClassTableRow = {
   grade: string;
   additionalGrades: string[];
   unit: string | null;
+  // How many active students the class has and who its homeroom teachers are. Not known for a class read from an assignment.
+  studentCount: number | null;
+  homeroom: string[];
   duties: string[];
   dutyItems: DutyItem[];
 };
@@ -78,6 +81,8 @@ export const toAssignedClassRow = (entry: ClassDuties): ClassTableRow => ({
   grade: entry.class.grade.name,
   additionalGrades: [],
   unit: entry.class.unit?.name ?? null,
+  studentCount: null,
+  homeroom: [],
   duties: entry.duties,
   dutyItems: entry.items,
 });
@@ -90,6 +95,8 @@ export const toClassTableRow = (klass: SchoolClass, academicYear: string | null)
   grade: klass.grade.name,
   additionalGrades: klass.additional_grades.map((grade) => grade.name),
   unit: klass.unit?.name ?? null,
+  studentCount: klass.student_count,
+  homeroom: klass.homeroom.map((teacher) => teacher.name),
   duties: [],
   dutyItems: [],
 });
@@ -100,6 +107,7 @@ export const classSearchTexts = (row: ClassTableRow) => [
   row.grade,
   row.unit ?? "",
   ...row.additionalGrades,
+  ...row.homeroom,
   ...row.duties,
 ];
 
@@ -111,6 +119,8 @@ export function classSortValue(row: ClassTableRow, key: string): string {
       return row.grade;
     case ClassColumn.UNIT:
       return row.unit ?? "";
+    case ClassColumn.STUDENTS:
+      return row.studentCount === null ? "" : String(row.studentCount).padStart(6, "0");
     default:
       return "";
   }
@@ -125,6 +135,7 @@ const ALL_CLASSES_PERMISSIONS: readonly Permission[] = [
   Permission.STUDENTS_READ_ALL,
   Permission.ATTENDANCE_READ,
   Permission.ATTENDANCE_MANAGE,
+  Permission.MTSS_MANAGE,
 ];
 
 export const canSeeAllClasses = (permissions: readonly string[]) =>

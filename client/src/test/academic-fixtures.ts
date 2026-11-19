@@ -14,6 +14,8 @@ export const validClass = (overrides: Partial<SchoolClass> = {}): SchoolClass =>
   unit: UNIT,
   grade: GRADE,
   additional_grades: [],
+  student_count: 0,
+  homeroom: [],
   ...overrides,
 });
 

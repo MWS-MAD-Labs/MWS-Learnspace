@@ -1,30 +1,30 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { page } from "$app/state";
-  import StudentTable from "#lib/components/classes/StudentTable.svelte";
-  import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
-  import { CLASS_STUDENT_COLUMNS, LoadStatus } from "#lib/constants/academic.ts";
+  import StudentRoster from "#lib/components/classes/StudentRoster.svelte";
+  import { EmptyState } from "#lib/components/ui/index.ts";
+  import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { ClassDetailState } from "#lib/stores/class-detail.svelte.ts";
+  import { fetchClassRoster } from "#lib/api/roster-api.ts";
+  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { session } from "#lib/stores/session.svelte.ts";
+  import { StudentRosterState } from "#lib/stores/student-roster.svelte.ts";
+  import { canSeeDuration } from "#lib/utils/mtss.ts";
 
-  const detail = $derived(new ClassDetailState(page.params.id ?? ""));
+  // A new list per class, so moving between classes never shows the old students.
+  const roster = $derived(new StudentRosterState(fetchClassRoster(page.params.id ?? "")));
 
+  // Only a new class loads again: what the list reads while loading (search, filters) must not start another load.
   $effect(() => {
-    detail.load();
+    const current = roster;
+    untrack(() => void current.load());
   });
 </script>
 
-{#if detail.status === LoadStatus.OK}
-  {#if detail.view.total === 0}
-    <EmptyState title={ClassText.NO_STUDENTS} />
-  {:else}
-    <StudentTable id="class-students" view={detail.view} columns={CLASS_STUDENT_COLUMNS} caption={ClassText.TITLE} />
-  {/if}
-{:else if detail.status === LoadStatus.FORBIDDEN}
+{#if roster.status === LoadStatus.FORBIDDEN}
   <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
-{:else if detail.status === LoadStatus.NOT_FOUND}
+{:else if roster.status === LoadStatus.NOT_FOUND}
   <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
-{:else if detail.status === LoadStatus.UNAVAILABLE}
-  <ErrorState onretry={() => detail.load()} />
 {:else}
-  <InlineLoader label={ClassText.STUDENTS_LOADING} />
+  <StudentRoster id="class-students" {roster} today={schoolToday()} showDuration={canSeeDuration(session.user?.permissions ?? [])} />
 {/if}
