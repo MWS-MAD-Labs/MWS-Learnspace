@@ -19,6 +19,20 @@ mtssRouter.post("/strategies", writeLimiterMiddleware, ...canManage, (c) => Mtss
 mtssRouter.put("/strategies/:id", writeLimiterMiddleware, ...canManage, (c) => MtssController.updateStrategy(c));
 mtssRouter.put("/strategies/:id/active", writeLimiterMiddleware, ...canManage, (c) => MtssController.setStrategyActive(c));
 
+mtssRouter.get("/focus-areas", readLimiterMiddleware, ...canRead, (c) => MtssController.focusAreas(c));
+mtssRouter.get("/focus-areas/options", readLimiterMiddleware, ...canManage, (c) => MtssController.focusAreaOptions(c));
+mtssRouter.get("/focus-areas/allowed", readLimiterMiddleware, ...canRead, (c) => MtssController.allowedFocusAreas(c));
+mtssRouter.get("/focus-areas/:id", readLimiterMiddleware, ...canRead, (c) => MtssController.focusArea(c));
+mtssRouter.post("/focus-areas", writeLimiterMiddleware, ...canManage, (c) => MtssController.createFocusArea(c));
+mtssRouter.put("/focus-areas/:id", writeLimiterMiddleware, ...canManage, (c) => MtssController.updateFocusArea(c));
+mtssRouter.put("/focus-areas/:id/active", writeLimiterMiddleware, ...canManage, (c) => MtssController.setFocusAreaActive(c));
+
+mtssRouter.get("/goal-templates", readLimiterMiddleware, ...canRead, (c) => MtssController.goalTemplates(c));
+mtssRouter.get("/goal-templates/:id", readLimiterMiddleware, ...canRead, (c) => MtssController.goalTemplate(c));
+mtssRouter.post("/goal-templates", writeLimiterMiddleware, ...canManage, (c) => MtssController.createGoalTemplate(c));
+mtssRouter.put("/goal-templates/:id", writeLimiterMiddleware, ...canManage, (c) => MtssController.updateGoalTemplate(c));
+mtssRouter.put("/goal-templates/:id/active", writeLimiterMiddleware, ...canManage, (c) => MtssController.setGoalTemplateActive(c));
+
 mtssRouter.get("/students", readLimiterMiddleware, ...canRead, (c) => MtssController.students(c));
 mtssRouter.get("/people", readLimiterMiddleware, ...canRead, (c) => MtssController.people(c));
 mtssRouter.get("/cases", readLimiterMiddleware, ...canRead, (c) => MtssController.cases(c));

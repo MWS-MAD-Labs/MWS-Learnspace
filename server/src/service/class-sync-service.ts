@@ -138,6 +138,7 @@ async function writeAssignments(
           member_person_id: incoming.memberPersonId,
           member_email: incoming.memberEmail,
           member_name: incoming.memberName,
+          member_job_position: incoming.memberJobPosition,
           synced_at: syncedAt,
         },
       });
@@ -156,6 +157,7 @@ async function writeAssignments(
       member_person_id: assignment.memberPersonId,
       member_email: assignment.memberEmail,
       member_name: assignment.memberName,
+      member_job_position: assignment.memberJobPosition,
       synced_at: syncedAt,
     })),
   });

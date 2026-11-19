@@ -11,15 +11,18 @@ const READER = [Permission.USE, Permission.MTSS_READ];
 const WRITER = [...READER, Permission.MTSS_WRITE];
 const MANAGER = [...READER, Permission.MTSS_MANAGE];
 
-type Strategy = { id: string; name: string; tiers: string[]; areas: string[]; tags: string[]; is_active: boolean; version: number; created_by: { person_id: string; name: string } };
+type Strategy = { id: string; name: string; tiers: string[]; focus_areas: { id: string; name: string }[]; tags: string[]; is_active: boolean; version: number; created_by: { person_id: string; name: string } };
 type Page = { items: Strategy[]; paging: { page: number; size: number; total: number; total_pages: number } };
+
+// The focus areas that come with the system, by the name in lower case.
+const area: Record<string, string> = {};
 
 const strategy = (over: Record<string, unknown> = {}) => ({
   name: `${TEST_RUN_ID} Check In Check Out`,
   overview: "A daily check in with an adult.",
   how_it_works: "The student meets the mentor before and after school.",
   tiers: ["TIER_2"],
-  areas: ["BEHAVIOR", "SEL"],
+  focus_area_ids: [area.behavior, area.sel],
   best_for: ["Students who need a predictable start"],
   steps: ["Greet", "Set a goal", "Review"],
   materials: ["Card"],
@@ -29,7 +32,10 @@ const strategy = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-beforeAll(() => world.setup());
+beforeAll(async () => {
+  await world.setup();
+  for (const row of await prismaClient.mtssFocusArea.findMany({ select: { id: true, name_key: true } })) area[row.name_key] = row.id;
+});
 afterAll(async () => {
   await deleteTestMtssData();
   await world.teardown();
@@ -54,7 +60,8 @@ describe("the strategy library", () => {
     const refused = await call("POST", "/api/mtss/strategies", await signIn(world.teacherOne, WRITER), strategy({ name: `${TEST_RUN_ID} Other` }));
 
     expect(created.status).toBe(201);
-    expect(created.body.data).toMatchObject({ tiers: ["TIER_2"], areas: ["BEHAVIOR", "SEL"], tags: ["mentor"], is_active: true, version: 1 });
+    expect(created.body.data).toMatchObject({ tiers: ["TIER_2"], tags: ["mentor"], is_active: true, version: 1 });
+    expect(created.body.data!.focus_areas.map((item) => item.name)).toEqual(["Behavior", "SEL"]);
     expect(created.body.data!.created_by.person_id).toBe(world.coordinator.sub);
     expect(refused.status).toBe(403);
   });
@@ -74,7 +81,7 @@ describe("the strategy library", () => {
 
     expect((await post({ tiers: ["TIER_2", "TIER_2"] })).status).toBe(400);
     expect((await post({ tiers: ["TIER_9"] })).status).toBe(400);
-    expect((await post({ areas: [] })).status).toBe(400);
+    expect((await post({ focus_area_ids: [] })).status).toBe(400);
     expect((await post({ steps: ["one\ntwo"] })).status).toBe(400);
     expect((await post({ steps: Array.from({ length: 11 }, (_, index) => `Step ${index}`) })).status).toBe(400);
     expect((await post({ duration_minutes: 4 })).status).toBe(400);
@@ -131,13 +138,13 @@ describe("the strategy library", () => {
 
   it("filters by tier, area and search, and pages", async () => {
     const manager = await signIn(world.coordinator, MANAGER);
-    await call("POST", "/api/mtss/strategies", manager, strategy({ name: `${TEST_RUN_ID} Alpha`, tiers: ["TIER_1"], areas: ["LITERACY"], tags: ["reading"] }));
-    await call("POST", "/api/mtss/strategies", manager, strategy({ name: `${TEST_RUN_ID} Beta`, tiers: ["TIER_3"], areas: ["MATHEMATICS"], tags: ["numbers"] }));
+    await call("POST", "/api/mtss/strategies", manager, strategy({ name: `${TEST_RUN_ID} Alpha`, tiers: ["TIER_1"], focus_area_ids: [area.literacy], tags: ["reading"] }));
+    await call("POST", "/api/mtss/strategies", manager, strategy({ name: `${TEST_RUN_ID} Beta`, tiers: ["TIER_3"], focus_area_ids: [area.mathematics], tags: ["numbers"] }));
     const names = async (query: string) =>
       (await call<Page>("GET", `/api/mtss/strategies?search=${TEST_RUN_ID}${query}`, manager)).body.data!.items.map((item) => item.name);
 
     expect(await names("&tier=TIER_1")).toEqual([`${TEST_RUN_ID} Alpha`]);
-    expect(await names("&area=MATHEMATICS")).toEqual([`${TEST_RUN_ID} Beta`]);
+    expect(await names(`&focus_area_id=${area.mathematics}`)).toEqual([`${TEST_RUN_ID} Beta`]);
     expect((await call<Page>("GET", `/api/mtss/strategies?search=numbers`, manager)).body.data!.items.map((item) => item.name)).toContain(`${TEST_RUN_ID} Beta`);
     const first = await call<Page>("GET", `/api/mtss/strategies?search=${TEST_RUN_ID}&size=1`, manager);
     expect(first.body.data!.items).toHaveLength(1);

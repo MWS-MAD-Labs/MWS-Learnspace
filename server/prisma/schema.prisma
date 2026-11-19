@@ -128,6 +128,8 @@ model User {
   iep_publications            IepReportPublication[]
   iep_evidence_entries        IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
   mtss_strategies             MtssStrategy[]
+  mtss_focus_areas            MtssFocusArea[]
+  mtss_goal_templates         MtssGoalTemplate[]
   mtss_cases_led              MtssCase[]                    @relation("MtssCaseLead")
   mtss_cases_opened           MtssCase[]                    @relation("MtssCaseOpener")
   mtss_memberships            MtssCaseMember[]
@@ -282,21 +284,23 @@ model Subject {
 
 // Central has no assignment id, so rows are matched by class, role, subject and member.
 model TeachingAssignment {
-  id                String              @id @default(uuid()) @db.Uuid
-  class_id          String              @db.Uuid
-  class             Class               @relation(fields: [class_id], references: [id], onDelete: Cascade)
-  role              TeacherRole
-  subject_id        String?             @db.Uuid
-  subject           Subject?            @relation(fields: [subject_id], references: [id], onDelete: Restrict)
-  member_type       WorkforceMemberType
-  member_central_id String              @db.VarChar(64)
+  id                  String              @id @default(uuid()) @db.Uuid
+  class_id            String              @db.Uuid
+  class               Class               @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  role                TeacherRole
+  subject_id          String?             @db.Uuid
+  subject             Subject?            @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  member_type         WorkforceMemberType
+  member_central_id   String              @db.VarChar(64)
   // Central person id, the same as users.central_person_id. Teachers are matched by it.
-  member_person_id  String              @db.VarChar(64)
-  member_email      String              @db.VarChar(100)
-  member_name       String              @db.VarChar(150)
-  synced_at         DateTime
-  created_at        DateTime            @default(now())
-  updated_at        DateTime            @updatedAt
+  member_person_id    String              @db.VarChar(64)
+  member_email        String              @db.VarChar(100)
+  member_name         String              @db.VarChar(150)
+  // The job position of the member in Central. Empty until the sync that brings it.
+  member_job_position String?             @db.VarChar(100)
+  synced_at           DateTime
+  created_at          DateTime            @default(now())
+  updated_at          DateTime            @updatedAt
 
   @@index([member_person_id])
   @@index([class_id])
@@ -1097,6 +1101,34 @@ enum MtssAction {
   DECISION_APPROVED
   DECISION_REJECTED
   DECISION_WITHDRAWN
+  FOCUS_AREA_CREATED
+  FOCUS_AREA_EDITED
+  FOCUS_AREA_ACTIVE_CHANGED
+  GOAL_TEMPLATE_CREATED
+  GOAL_TEMPLATE_EDITED
+  GOAL_TEMPLATE_ACTIVE_CHANGED
+}
+
+// How progress is measured: by a number with a unit, or by a level of observation. A goal template fixes it.
+enum MtssProgressMode {
+  QUANTITATIVE
+  QUALITATIVE
+}
+
+// For a number: whether a higher value is progress (words per minute) or a lower one (incidents per week).
+enum MtssDirection {
+  HIGHER_IS_BETTER
+  LOWER_IS_BETTER
+}
+
+// When a goal counts as met, in a form the server can work out from the check-ins.
+enum MtssCriterion {
+  TARGET_ONCE
+  TARGET_TWICE_IN_ROW
+  TARGET_THREE_IN_ROW
+  TARGET_HELD_TWO_WEEKS
+  CONSISTENT_TWICE_IN_ROW
+  CONSISTENT_THREE_IN_ROW
 }
 
 // What the team decides about a case. Each type has one result for the tier and the status of the case.
@@ -1119,27 +1151,27 @@ enum MtssDecisionStatus {
 
 // The library the intervention plans draw on.
 model MtssStrategy {
-  id               String       @id @default(uuid()) @db.Uuid
-  name             String       @db.VarChar(100)
+  id               String                  @id @default(uuid()) @db.Uuid
+  name             String                  @db.VarChar(100)
   // The name in lower case, so two names that differ by case are one.
-  name_key         String       @unique @db.VarChar(100)
-  overview         String       @db.VarChar(2000)
-  how_it_works     String       @db.VarChar(2000)
+  name_key         String                  @unique @db.VarChar(100)
+  overview         String                  @db.VarChar(2000)
+  how_it_works     String                  @db.VarChar(2000)
   tiers            MtssTier[]
-  areas            MtssArea[]
+  focus_areas      MtssStrategyFocusArea[]
   best_for         String[]
   steps            String[]
   materials        String[]
   duration_minutes Int?
   group_friendly   Boolean
   tags             String[]
-  is_active        Boolean      @default(true)
-  version          Int          @default(1)
-  created_by_id    String       @db.Uuid
-  created_by       User         @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  is_active        Boolean                 @default(true)
+  version          Int                     @default(1)
+  created_by_id    String                  @db.Uuid
+  created_by       User                    @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
   changes          MtssChange[]
-  created_at       DateTime     @default(now())
-  updated_at       DateTime     @updatedAt
+  created_at       DateTime                @default(now())
+  updated_at       DateTime                @updatedAt
 
   @@index([is_active])
   @@map("mtss_strategies")
@@ -1224,20 +1256,106 @@ model MtssSafetyScreen {
 }
 
 model MtssChange {
-  id            String        @id @default(uuid()) @db.Uuid
-  case_id       String?       @db.Uuid
-  case          MtssCase?     @relation(fields: [case_id], references: [id], onDelete: Cascade)
-  strategy_id   String?       @db.Uuid
-  strategy      MtssStrategy? @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
-  action        MtssAction
-  reason        String?       @db.VarChar(500)
-  changed_by_id String        @db.Uuid
-  changed_by    User          @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
-  created_at    DateTime      @default(now())
+  id               String            @id @default(uuid()) @db.Uuid
+  focus_area_id    String?           @db.Uuid
+  focus_area       MtssFocusArea?    @relation(fields: [focus_area_id], references: [id], onDelete: Cascade)
+  goal_template_id String?           @db.Uuid
+  goal_template    MtssGoalTemplate? @relation(fields: [goal_template_id], references: [id], onDelete: Cascade)
+  case_id          String?           @db.Uuid
+  case             MtssCase?         @relation(fields: [case_id], references: [id], onDelete: Cascade)
+  strategy_id      String?           @db.Uuid
+  strategy         MtssStrategy?     @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
+  action           MtssAction
+  reason           String?           @db.VarChar(500)
+  changed_by_id    String            @db.Uuid
+  changed_by       User              @relation(fields: [changed_by_id], references: [id], onDelete: Restrict)
+  created_at       DateTime          @default(now())
 
   @@index([case_id, created_at])
   @@index([strategy_id, created_at])
+  @@index([focus_area_id, created_at])
+  @@index([goal_template_id, created_at])
   @@map("mtss_changes")
+}
+
+// A focus area an intervention is made for. Administrators make them, and each says who may make an intervention for it.
+model MtssFocusArea {
+  id             String                  @id @default(uuid()) @db.Uuid
+  name           String                  @db.VarChar(60)
+  // The name in lower case, so two names that differ by case are one.
+  name_key       String                  @unique @db.VarChar(60)
+  // The strategies of a universal area fit every focus area.
+  is_universal   Boolean                 @default(false)
+  is_active      Boolean                 @default(true)
+  version        Int                     @default(1)
+  // Empty for the areas that come with the system.
+  created_by_id  String?                 @db.Uuid
+  created_by     User?                   @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  rules          MtssFocusAreaRule[]
+  strategies     MtssStrategyFocusArea[]
+  goal_templates MtssGoalTemplate[]
+  changes        MtssChange[]
+  created_at     DateTime                @default(now())
+  updated_at     DateTime                @updatedAt
+
+  @@index([is_active])
+  @@map("mtss_focus_areas")
+}
+
+// One way to be allowed: a teaching assignment in the class that matches every condition the rule has (a subject, a job position,
+// a role). A rule has at least one condition. The area is open to someone who matches any of its rules.
+model MtssFocusAreaRule {
+  id               String        @id @default(uuid()) @db.Uuid
+  focus_area_id    String        @db.Uuid
+  focus_area       MtssFocusArea @relation(fields: [focus_area_id], references: [id], onDelete: Cascade)
+  // The key of a subject (its name in lower case, as in subjects.name_key), so it holds for subjects that are synced later.
+  subject_key      String?       @db.VarChar(100)
+  // The job position of the teacher in Central, kept in lower case without extra spaces.
+  job_position_key String?       @db.VarChar(100)
+  role             TeacherRole?
+
+  @@index([focus_area_id])
+  @@map("mtss_focus_area_rules")
+}
+
+model MtssStrategyFocusArea {
+  strategy_id   String        @db.Uuid
+  strategy      MtssStrategy  @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
+  focus_area_id String        @db.Uuid
+  focus_area    MtssFocusArea @relation(fields: [focus_area_id], references: [id], onDelete: Restrict)
+
+  @@id([strategy_id, focus_area_id])
+  @@index([focus_area_id])
+  @@map("mtss_strategy_focus_areas")
+}
+
+// A goal a teacher can pick for an intervention. It fixes how progress is measured, so no one writes a goal by hand.
+model MtssGoalTemplate {
+  id            String           @id @default(uuid()) @db.Uuid
+  focus_area_id String           @db.Uuid
+  focus_area    MtssFocusArea    @relation(fields: [focus_area_id], references: [id], onDelete: Restrict)
+  tiers         MtssTier[]
+  title         String           @db.VarChar(100)
+  // The title in lower case, unique within a focus area.
+  title_key     String           @db.VarChar(100)
+  mode          MtssProgressMode
+  // The unit and the direction go with a number; a level of observation has neither.
+  unit          String?          @db.VarChar(30)
+  direction     MtssDirection?
+  // The criteria a teacher may choose from for this goal. They must fit the mode.
+  criteria      MtssCriterion[]
+  is_active     Boolean          @default(true)
+  version       Int              @default(1)
+  // Empty for the goals that come with the system.
+  created_by_id String?          @db.Uuid
+  created_by    User?            @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  changes       MtssChange[]
+  created_at    DateTime         @default(now())
+  updated_at    DateTime         @updatedAt
+
+  @@unique([focus_area_id, title_key])
+  @@index([is_active])
+  @@map("mtss_goal_templates")
 }
 
 // A proposal about a case: its tier and where it goes next. Approved by a manager other than the proposer.

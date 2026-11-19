@@ -38,6 +38,8 @@ export const centralAssignmentSchema = z.object({
       .max(LIMITS.EMAIL_MAX)
       .transform((email) => email.toLowerCase()),
     full_name: label(LIMITS.MEMBER_NAME_MAX),
+    // The job position in Central. Left out by an older Central, then the assignment has none.
+    job_position: z.string().trim().max(LIMITS.JOB_POSITION_MAX).nullish().transform((value) => (value ? value : null)),
   }),
 });
 

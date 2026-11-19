@@ -45,12 +45,13 @@ export const centralAssignment = (classLabel: string, overrides: Record<string, 
   ...overrides,
 });
 
-export const memberFor = (email: string, label = "member", personId = centralId(`${label}-person`)) => ({
+export const memberFor = (email: string, label = "member", personId = centralId(`${label}-person`), jobPosition: string | null = null) => ({
   type: WorkforceMemberType.EMPLOYEE,
   id: centralId(label),
   person_id: personId,
   email,
   full_name: "Test Teacher",
+  job_position: jobPosition,
 });
 
 const ownCentralId = { central_id: { startsWith: TEST_RUN_ID } };

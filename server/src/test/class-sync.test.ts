@@ -195,6 +195,20 @@ describe("ClassSyncService.syncClasses", () => {
     });
   });
 
+  it("keeps the job position of a teacher from Central, changes it when Central does, and has none from an older Central", async () => {
+    await syncWith([centralClass("job")], [centralAssignment("job", { workforce_member: memberFor("job@millennia21.id", "teacher", centralId("job-person"), "Teacher Bahasa Indonesia") })]);
+    const [first] = await findTestAssignments();
+    expect(first!.member_job_position).toBe("Teacher Bahasa Indonesia");
+
+    const moved = await syncWith([centralClass("job")], [centralAssignment("job", { workforce_member: memberFor("job@millennia21.id", "teacher", centralId("job-person"), "Homeroom Teacher") })]);
+    expect(moved).toMatchObject({ summary: { assignments_updated: 1, assignments_created: 0 } });
+    expect((await findTestAssignments())[0]).toMatchObject({ id: first!.id, member_job_position: "Homeroom Teacher" });
+
+    const { job_position: _left, ...older } = memberFor("job@millennia21.id", "teacher", centralId("job-person"));
+    await syncWith([centralClass("job")], [centralAssignment("job", { workforce_member: older as ReturnType<typeof memberFor> })]);
+    expect((await findTestAssignments())[0]!.member_job_position).toBeNull();
+  });
+
   it("lowercases teacher emails", async () => {
     await syncWith([centralClass("mail")], [centralAssignment("mail", { workforce_member: memberFor("Teacher.Upper@Millennia21.id") })]);
 

@@ -43,7 +43,8 @@ export const existingAssignmentKey = (row: ExistingAssignment) =>
 export const sameMember = (local: ExistingAssignment, incoming: IncomingAssignment) =>
   local.member_person_id === incoming.memberPersonId &&
   local.member_email === incoming.memberEmail &&
-  local.member_name === incoming.memberName;
+  local.member_name === incoming.memberName &&
+  local.member_job_position === incoming.memberJobPosition;
 
 const sameGrade = (local: ExistingGrade, incoming: IncomingGrade) =>
   local.name === incoming.name && (!incoming.hasUnit || (local.unit?.central_id ?? null) === incoming.unitCentralId);

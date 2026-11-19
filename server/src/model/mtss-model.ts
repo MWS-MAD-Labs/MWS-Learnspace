@@ -1,4 +1,4 @@
-import type { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
+import type { MtssArea, MtssCaseStatus, MtssCriterion, MtssDirection, MtssProgressMode, TeacherRole, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
 
 export type MtssPaging = { page: number; size: number; total: number; total_pages: number };
 
@@ -19,7 +19,7 @@ export type MtssStrategyResponse = {
   overview: string;
   how_it_works: string;
   tiers: MtssTier[];
-  areas: MtssArea[];
+  focus_areas: { id: string; name: string }[];
   best_for: string[];
   steps: string[];
   materials: string[];
@@ -32,6 +32,34 @@ export type MtssStrategyResponse = {
   created_at: string;
   updated_at: string;
 };
+
+export type MtssFocusAreaRuleResponse = { subject: { key: string; name: string } | null; job_position: string | null; role: TeacherRole | null };
+
+export type MtssFocusAreaResponse = {
+  id: string;
+  name: string;
+  is_universal: boolean;
+  is_active: boolean;
+  rules: MtssFocusAreaRuleResponse[];
+  version: number;
+  created_by: MtssPersonRef | null;
+};
+
+export type MtssGoalTemplateResponse = {
+  id: string;
+  focus_area: { id: string; name: string };
+  tiers: MtssTier[];
+  title: string;
+  mode: MtssProgressMode;
+  unit: string | null;
+  direction: MtssDirection | null;
+  criteria: MtssCriterion[];
+  is_active: boolean;
+  version: number;
+  created_by: MtssPersonRef | null;
+};
+
+export type MtssRuleOptions = { subjects: { key: string; name: string }[]; job_positions: string[]; roles: TeacherRole[] };
 
 export type MtssCaseResponse = {
   id: string;

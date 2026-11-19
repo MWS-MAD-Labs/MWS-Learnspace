@@ -9,7 +9,10 @@ import { serializable } from "../utils/iep-transaction";
 import type { MtssStrategyActiveRequest, MtssStrategyQuery, MtssStrategyRequest, MtssStrategyUpdateRequest } from "../validation/mtss-validation";
 import { MtssAccessService } from "./mtss-access-service";
 
-const include = { created_by: { select: { central_person_id: true, full_name: true, email: true } } } satisfies Prisma.MtssStrategyInclude;
+const include = {
+  focus_areas: { select: { focus_area: { select: { id: true, name: true } } } },
+  created_by: { select: { central_person_id: true, full_name: true, email: true } },
+} satisfies Prisma.MtssStrategyInclude;
 type Row = Prisma.MtssStrategyGetPayload<{ include: typeof include }>;
 
 const toResponse = (row: Row): MtssStrategyResponse => ({
@@ -18,7 +21,7 @@ const toResponse = (row: Row): MtssStrategyResponse => ({
   overview: row.overview,
   how_it_works: row.how_it_works,
   tiers: row.tiers,
-  areas: row.areas,
+  focus_areas: row.focus_areas.map((link) => link.focus_area).sort((a, b) => a.name.localeCompare(b.name)),
   best_for: row.best_for,
   steps: row.steps,
   materials: row.materials,
@@ -32,13 +35,12 @@ const toResponse = (row: Row): MtssStrategyResponse => ({
   updated_at: row.updated_at.toISOString(),
 });
 
-const data = (request: MtssStrategyRequest) => ({
+const data = (request: Omit<MtssStrategyRequest, "focus_area_ids">) => ({
   name: request.name,
   name_key: request.name.toLowerCase(),
   overview: request.overview,
   how_it_works: request.how_it_works,
   tiers: request.tiers,
-  areas: request.areas,
   best_for: request.best_for,
   steps: request.steps,
   materials: request.materials,
@@ -46,6 +48,11 @@ const data = (request: MtssStrategyRequest) => ({
   group_friendly: request.group_friendly,
   tags: request.tags,
 });
+
+// Every focus area of a strategy has to exist.
+async function assertFocusAreas(tx: Prisma.TransactionClient, ids: string[]) {
+  if ((await tx.mtssFocusArea.count({ where: { id: { in: ids } } })) !== ids.length) throw new ResponseError(404, MtssErrorMessage.STRATEGY_FOCUS_AREA_NOT_FOUND);
+}
 
 // The library of strategies the intervention plans draw on. Strategies are retired, never deleted.
 export class MtssStrategyService {
@@ -57,7 +64,7 @@ export class MtssStrategyService {
     const where: Prisma.MtssStrategyWhereInput = {
       ...(query.is_active === MtssActiveFilter.ALL ? {} : { is_active: query.is_active === MtssActiveFilter.TRUE }),
       ...(query.tier ? { tiers: { has: query.tier } } : {}),
-      ...(query.area ? { areas: { has: query.area } } : {}),
+      ...(query.focus_area_id ? { focus_areas: { some: { focus_area: { OR: [{ id: query.focus_area_id }, ...(query.include_universal ? [{ is_universal: true }] : [])] } } } } : {}),
       ...(search ? { OR: [{ name_key: { contains: search } }, { tags: { has: search } }] } : {}),
     };
     const [total, rows] = await Promise.all([
@@ -77,7 +84,12 @@ export class MtssStrategyService {
     const id = await serializable(async (tx) => {
       const taken = await tx.mtssStrategy.count({ where: { name_key: request.name.toLowerCase() } });
       if (taken > 0) throw new ResponseError(409, MtssErrorMessage.STRATEGY_EXISTS);
-      const row = await tx.mtssStrategy.create({ data: { ...data(request), created_by_id: principal.user.id }, select: { id: true } });
+      await assertFocusAreas(tx, request.focus_area_ids);
+      const { focus_area_ids, ...fields } = request;
+      const row = await tx.mtssStrategy.create({
+        data: { ...data(fields), created_by_id: principal.user.id, focus_areas: { create: focus_area_ids.map((focus_area_id) => ({ focus_area_id })) } },
+        select: { id: true },
+      });
       await tx.mtssChange.create({ data: { strategy_id: row.id, action: MtssAction.STRATEGY_CREATED, changed_by_id: principal.user.id } });
       return row.id;
     });
@@ -91,7 +103,10 @@ export class MtssStrategyService {
       if (current.version !== request.expected_version) throw new ResponseError(409, MtssErrorMessage.VERSION_CONFLICT);
       const other = await tx.mtssStrategy.count({ where: { name_key: request.name.toLowerCase(), id: { not: id } } });
       if (other > 0) throw new ResponseError(409, MtssErrorMessage.STRATEGY_EXISTS);
-      const { expected_version: _expected, ...fields } = request;
+      await assertFocusAreas(tx, request.focus_area_ids);
+      const { expected_version: _expected, focus_area_ids, ...fields } = request;
+      await tx.mtssStrategyFocusArea.deleteMany({ where: { strategy_id: id } });
+      await tx.mtssStrategyFocusArea.createMany({ data: focus_area_ids.map((focus_area_id) => ({ strategy_id: id, focus_area_id })) });
       await tx.mtssStrategy.update({ where: { id }, data: { ...data(fields), version: { increment: 1 } } });
       await tx.mtssChange.create({ data: { strategy_id: id, action: MtssAction.STRATEGY_EDITED, changed_by_id: principal.user.id } });
     });

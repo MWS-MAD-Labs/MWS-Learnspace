@@ -2,7 +2,8 @@ import { z } from "zod";
 import { MtssActiveFilter, MtssErrorMessage, MtssPeopleRole } from "../constants/mtss";
 import { RosterValidation } from "./roster-validation";
 import { LIMITS } from "../constants/limits";
-import { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssTier } from "../generated/prisma/client";
+import { MtssArea, MtssCaseStatus, MtssCriterion, MtssDecisionStatus, MtssDecisionType, MtssDirection, MtssProgressMode, MtssTier, TeacherRole } from "../generated/prisma/client";
+import { keyOf } from "../utils/mtss-focus-area";
 
 const id = () => z.uuid(MtssErrorMessage.INVALID_ID);
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -37,7 +38,7 @@ const strategyFields = {
   overview: text(LIMITS.MTSS_STRATEGY_TEXT_MAX),
   how_it_works: text(LIMITS.MTSS_STRATEGY_TEXT_MAX),
   tiers: z.array(tier()).min(1).max(3).refine(unique, MtssErrorMessage.DUPLICATE_VALUE),
-  areas: areas(),
+  focus_area_ids: z.array(id()).min(1).max(LIMITS.MTSS_STRATEGY_FOCUS_AREAS_MAX).refine(unique, MtssErrorMessage.DUPLICATE_VALUE),
   best_for: points().default([]),
   steps: points().default([]),
   materials: points().default([]),
@@ -62,13 +63,62 @@ const date = () => z.string({ error: MtssErrorMessage.INVALID_DATE }).regex(/^\d
 
 const personId = () => z.string().trim().min(1).max(64);
 
+// A focus area rule: one or more conditions on a teaching assignment. A job position or a subject is written in any case and spacing.
+const key = (max: number) => z.string().trim().min(1).max(max).transform(keyOf);
+const rule = () =>
+  z
+    .object({
+      subject_key: key(LIMITS.SUBJECT_NAME_MAX).nullable().default(null),
+      job_position: key(LIMITS.JOB_POSITION_MAX).nullable().default(null),
+      role: z.enum(TeacherRole).nullable().default(null),
+    })
+    .strict()
+    .refine((value) => value.subject_key !== null || value.job_position !== null || value.role !== null, MtssErrorMessage.RULE_NEEDS_CONDITION);
+
+const rules = () =>
+  z
+    .array(rule())
+    .max(LIMITS.MTSS_FOCUS_AREA_RULES_MAX)
+    .refine((items) => new Set(items.map((item) => JSON.stringify([item.subject_key, item.job_position, item.role]))).size === items.length, MtssErrorMessage.RULE_DUPLICATE);
+
+const focusAreaFields = { name: text(LIMITS.MTSS_FOCUS_AREA_NAME_MAX), is_universal: z.boolean().default(false), rules: rules() };
+
+const QUANTITATIVE_CRITERIA = [MtssCriterion.TARGET_ONCE, MtssCriterion.TARGET_TWICE_IN_ROW, MtssCriterion.TARGET_THREE_IN_ROW, MtssCriterion.TARGET_HELD_TWO_WEEKS] as const;
+const QUALITATIVE_CRITERIA = [MtssCriterion.CONSISTENT_TWICE_IN_ROW, MtssCriterion.CONSISTENT_THREE_IN_ROW] as const;
+
+// The criteria that fit each mode, as the server counts them from the check-ins.
+export const CRITERIA_BY_MODE: Record<MtssProgressMode, readonly MtssCriterion[]> = {
+  [MtssProgressMode.QUANTITATIVE]: QUANTITATIVE_CRITERIA,
+  [MtssProgressMode.QUALITATIVE]: QUALITATIVE_CRITERIA,
+};
+
+const goalShape = {
+  focus_area_id: id(),
+  tiers: z.array(tier()).min(1).max(3).refine(unique, MtssErrorMessage.DUPLICATE_VALUE),
+  title: text(LIMITS.MTSS_GOAL_TITLE_MAX),
+  mode: z.enum(MtssProgressMode, { error: MtssErrorMessage.INVALID_MODE }),
+  unit: text(LIMITS.MTSS_GOAL_UNIT_MAX).nullable().default(null),
+  direction: z.enum(MtssDirection, { error: MtssErrorMessage.INVALID_DIRECTION }).nullable().default(null),
+  criteria: z.array(z.enum(MtssCriterion, { error: MtssErrorMessage.INVALID_CRITERION })).min(1).max(LIMITS.MTSS_GOAL_CRITERIA_MAX).refine(unique, MtssErrorMessage.DUPLICATE_VALUE),
+};
+
+// A number comes with a unit and a direction and counts toward a target; an observation has neither and counts consistency.
+const goalFits = (value: { mode: MtssProgressMode; unit: string | null; direction: MtssDirection | null; criteria: MtssCriterion[] }, context: z.RefinementCtx) => {
+  const quantitative = value.mode === MtssProgressMode.QUANTITATIVE;
+  const fitsMeasure = quantitative ? value.unit !== null && value.direction !== null : value.unit === null && value.direction === null;
+  const fitsCriteria = value.criteria.every((criterion) => CRITERIA_BY_MODE[value.mode].includes(criterion));
+  if (!fitsMeasure || !fitsCriteria) context.addIssue({ code: "custom", message: quantitative ? MtssErrorMessage.GOAL_MODE_QUANTITATIVE : MtssErrorMessage.GOAL_MODE_QUALITATIVE });
+};
+
 export class MtssValidation {
   static readonly PARAMS = z.object({ id: id() }).strict();
 
   static readonly STRATEGY_QUERY = z
     .object({
       tier: tier().optional(),
-      area: area().optional(),
+      focus_area_id: id().optional(),
+      // Also the strategies of a universal focus area, which fit every area. For choosing a strategy for an intervention.
+      include_universal: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
       is_active: z.enum(MtssActiveFilter, { error: MtssErrorMessage.INVALID_ACTIVE }).default(MtssActiveFilter.TRUE),
       search: z.string().trim().max(LIMITS.MTSS_SEARCH_MAX).optional(),
       ...page(),
@@ -80,6 +130,34 @@ export class MtssValidation {
   static readonly STRATEGY_UPDATE = z.object({ ...strategyFields, expected_version: version() }).strict();
 
   static readonly STRATEGY_ACTIVE = z.object({ is_active: z.boolean(), expected_version: version() }).strict();
+
+  static readonly FOCUS_AREA_QUERY = z
+    .object({ is_active: z.enum(MtssActiveFilter, { error: MtssErrorMessage.INVALID_ACTIVE }).default(MtssActiveFilter.TRUE) })
+    .strict();
+
+  static readonly FOCUS_AREA = z.object(focusAreaFields).strict();
+
+  static readonly FOCUS_AREA_UPDATE = z.object({ ...focusAreaFields, expected_version: version() }).strict();
+
+  static readonly FOCUS_AREA_ACTIVE = z.object({ is_active: z.boolean(), expected_version: version() }).strict();
+
+  // The focus areas the person may make an intervention for in one class.
+  static readonly ALLOWED_QUERY = z.object({ class_id: z.uuid(MtssErrorMessage.INVALID_CLASS_ID) }).strict();
+
+  static readonly GOAL_TEMPLATE_QUERY = z
+    .object({
+      focus_area_id: id().optional(),
+      tier: tier().optional(),
+      is_active: z.enum(MtssActiveFilter, { error: MtssErrorMessage.INVALID_ACTIVE }).default(MtssActiveFilter.TRUE),
+      ...page(),
+    })
+    .strict();
+
+  static readonly GOAL_TEMPLATE = z.object(goalShape).strict().superRefine(goalFits);
+
+  static readonly GOAL_TEMPLATE_UPDATE = z.object({ ...goalShape, expected_version: version() }).strict().superRefine(goalFits);
+
+  static readonly GOAL_TEMPLATE_ACTIVE = z.object({ is_active: z.boolean(), expected_version: version() }).strict();
 
   // The students of MTSS, by every class a person reaches: the student list query with an optional class.
   static readonly STUDENT_QUERY = RosterValidation.QUERY.extend({ class_id: id().optional() }).strict();
@@ -163,6 +241,15 @@ export class MtssValidation {
     .strict();
 }
 
+export type MtssFocusAreaQuery = z.infer<typeof MtssValidation.FOCUS_AREA_QUERY>;
+export type MtssFocusAreaRequest = z.infer<typeof MtssValidation.FOCUS_AREA>;
+export type MtssFocusAreaUpdateRequest = z.infer<typeof MtssValidation.FOCUS_AREA_UPDATE>;
+export type MtssFocusAreaActiveRequest = z.infer<typeof MtssValidation.FOCUS_AREA_ACTIVE>;
+export type MtssAllowedQuery = z.infer<typeof MtssValidation.ALLOWED_QUERY>;
+export type MtssGoalTemplateQuery = z.infer<typeof MtssValidation.GOAL_TEMPLATE_QUERY>;
+export type MtssGoalTemplateRequest = z.infer<typeof MtssValidation.GOAL_TEMPLATE>;
+export type MtssGoalTemplateUpdateRequest = z.infer<typeof MtssValidation.GOAL_TEMPLATE_UPDATE>;
+export type MtssGoalTemplateActiveRequest = z.infer<typeof MtssValidation.GOAL_TEMPLATE_ACTIVE>;
 export type MtssStrategyQuery = z.infer<typeof MtssValidation.STRATEGY_QUERY>;
 export type MtssStrategyRequest = z.infer<typeof MtssValidation.STRATEGY>;
 export type MtssStrategyUpdateRequest = z.infer<typeof MtssValidation.STRATEGY_UPDATE>;

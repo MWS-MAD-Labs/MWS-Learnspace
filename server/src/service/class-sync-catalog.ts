@@ -15,6 +15,7 @@ export type IncomingAssignment = {
   memberPersonId: string;
   memberEmail: string;
   memberName: string;
+  memberJobPosition: string | null;
 };
 
 // Everything one class sync writes, keyed by Central id or natural key.
@@ -31,7 +32,7 @@ const collapseSpaces = (value: string) => value.replace(/\s+/g, " ").trim();
 export const subjectKey = (name: string) => collapseSpaces(name).toLowerCase();
 
 // Who the member is (person, email, name) is not part of the key, so those changes update the row.
-export const assignmentKey = (assignment: Omit<IncomingAssignment, "memberPersonId" | "memberEmail" | "memberName">) =>
+export const assignmentKey = (assignment: Omit<IncomingAssignment, "memberPersonId" | "memberEmail" | "memberName" | "memberJobPosition">) =>
   JSON.stringify([
     assignment.classCentralId,
     assignment.role,
@@ -95,6 +96,7 @@ export function buildClassCatalog(classes: CentralClass[], assignments: CentralA
       memberPersonId: item.workforce_member.person_id,
       memberEmail: item.workforce_member.email,
       memberName: item.workforce_member.full_name,
+      memberJobPosition: item.workforce_member.job_position,
     };
     catalog.assignments.set(assignmentKey(incoming), incoming);
   }
