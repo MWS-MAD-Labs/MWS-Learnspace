@@ -29,27 +29,39 @@
 <style lang="scss">
   .steps {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
+    flex-direction: column;
+    gap: var(--space-1);
     margin: 0;
     padding: 0;
     list-style: none;
+
+    @media (max-width: 56rem) {
+      flex-flow: row wrap;
+      gap: var(--space-2) var(--space-3);
+    }
   }
 
   .button {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) 0;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
     border: 0;
+    border-radius: var(--radius-md);
     background: none;
     color: var(--color-text-muted);
     font: inherit;
     font-size: var(--text-sm);
+    text-align: left;
     cursor: pointer;
 
     &:disabled {
       cursor: default;
+    }
+
+    &:not(:disabled):hover {
+      background: var(--color-surface-sunken);
     }
 
     &:focus-visible {
@@ -60,18 +72,20 @@
 
   .mark {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: 1.5rem;
     height: 1.5rem;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border-radius: 50%;
     background: var(--color-surface);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
   }
 
   .current .button {
-    color: var(--color-text);
+    background: var(--color-surface-sunken);
+    color: var(--color-primary);
     font-weight: 600;
   }
 

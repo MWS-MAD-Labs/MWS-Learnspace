@@ -1,7 +1,7 @@
 import { fetchFocusAreas, fetchInterventionOptions, fetchInterventions } from "#lib/api/mtss-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { MtssQuery } from "#lib/constants/api.ts";
-import { ALL, type MtssInterventionStatus, type MtssTier } from "#lib/constants/mtss.ts";
+import { ALL, MtssInterventionStatus, type MtssTier } from "#lib/constants/mtss.ts";
 import { DEFAULT_PAGE_SIZE, type PageSize } from "#lib/constants/ui.ts";
 import { auditSlice } from "#lib/utils/audit.ts";
 import type { MtssFocusArea, MtssInterventionList, MtssInterventionOptions } from "#lib/validation/mtss.ts";
@@ -13,6 +13,8 @@ export class MtssInterventionsState {
   data = $state<MtssInterventionList | null>(null);
   focusAreas = $state<MtssFocusArea[]>([]);
   options = $state<MtssInterventionOptions | null>(null);
+  // How many interventions of the whole class are in each status, for the tiles above the table. Null until read.
+  counts = $state<Record<MtssInterventionStatus, number> | null>(null);
   areaFilter = $state<string>(ALL);
   tierFilter = $state<MtssTier | typeof ALL>(ALL);
   statusFilter = $state<MtssInterventionStatus | typeof ALL>(ALL);
@@ -55,6 +57,16 @@ export class MtssInterventionsState {
     const [areas, options] = await Promise.all([fetchFocusAreas(), fetchInterventionOptions(this.classId)]);
     if (areas.status === LoadStatus.OK) this.focusAreas = areas.data;
     if (options.status === LoadStatus.OK) this.options = options.data;
+    await this.loadCounts();
+  }
+
+  async loadCounts() {
+    const statuses = Object.values(MtssInterventionStatus);
+    const results = await Promise.all(
+      statuses.map((status) => fetchInterventions({ [MtssQuery.CLASS_ID]: this.classId, [MtssQuery.STATUS]: status, [MtssQuery.PAGE]: "1", [MtssQuery.SIZE]: DEFAULT_PAGE_SIZE })),
+    );
+    if (results.some((result) => result.status !== LoadStatus.OK)) return;
+    this.counts = Object.fromEntries(statuses.map((status, index) => [status, (results[index] as { data: MtssInterventionList }).data.paging.total])) as Record<MtssInterventionStatus, number>;
   }
 
   #reload() {

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Badge, EmptyState, ErrorState, InlineLoader, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
+  import { Badge, ErrorState, InlineLoader, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, InterventionText } from "#lib/constants/copy.ts";
   import { InterventionColumn } from "#lib/constants/mtss.ts";
-  import { BadgeTone, EmptyStateVariant } from "#lib/constants/ui.ts";
+  import { BadgeTone } from "#lib/constants/ui.ts";
   import type { MtssInterventionsState } from "#lib/stores/mtss-interventions.svelte.ts";
   import { INTERVENTION_COLUMNS, STATUS_LABEL, STATUS_TONE, TIER_LABEL, TIER_TONE, dueLabel, isOverdue, progressLabel } from "#lib/utils/mtss-intervention.ts";
 
@@ -12,11 +12,10 @@
 
 {#if list.status === LoadStatus.OK && list.data && list.slice}
   {#if list.slice.total === 0}
-    <EmptyState
-      title={list.filtered ? InterventionText.EMPTY_FILTERED : InterventionText.EMPTY_TITLE}
-      message={list.filtered ? undefined : InterventionText.EMPTY_MESSAGE}
-      variant={list.filtered ? EmptyStateVariant.FILTER : EmptyStateVariant.DEFAULT}
-    />
+    <p class="empty">
+      <strong>{list.filtered ? InterventionText.EMPTY_FILTERED : InterventionText.EMPTY_TITLE}</strong>
+      {#if !list.filtered}<span>{InterventionText.EMPTY_MESSAGE}</span>{/if}
+    </p>
   {:else}
     <Table columns={INTERVENTION_COLUMNS} rows={list.data.items} rowKey={(item) => item.id} caption={InterventionText.CAPTION}>
       {#snippet cell(item, column)}
@@ -66,6 +65,21 @@
 {/if}
 
 <style lang="scss">
+  .empty {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-sunken);
+
+    span {
+      color: var(--color-text-muted);
+    }
+  }
+
   .name {
     font-weight: 500;
   }

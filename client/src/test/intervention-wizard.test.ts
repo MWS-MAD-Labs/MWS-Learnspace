@@ -139,6 +139,35 @@ describe("the student and the focus area", () => {
   });
 });
 
+describe("the summary beside the step", () => {
+  it("fills in as the steps are done, and leaves the review to the step itself", async () => {
+    open();
+    await screen.findByRole("button", { name: /Ana Putri/ });
+    expect(screen.getAllByText(InterventionStepText.SUMMARY_EMPTY).length).toBe(6);
+
+    await toTier("Tier 2");
+    const box = within(screen.getByLabelText(InterventionStepText.SUMMARY));
+    expect(box.getByText("Ana Putri")).toBeInTheDocument();
+    expect(box.getByText("Indonesian")).toBeInTheDocument();
+    expect(box.getByText("Tier 2")).toBeInTheDocument();
+    expect(screen.getAllByText(InterventionStepText.SUMMARY_EMPTY).length).toBe(3);
+
+    await fillNumberGoal();
+    expect(within(screen.getByLabelText(InterventionStepText.SUMMARY)).getByText("40 to 60 words per minute")).toBeInTheDocument();
+    await next();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
+    expect(within(screen.getByLabelText(InterventionStepText.SUMMARY)).getByText("Read Aloud")).toBeInTheDocument();
+    await next();
+    await userEvent.click(await screen.findByRole("radio", { name: "6 weeks" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
+    expect(within(screen.getByLabelText(InterventionStepText.SUMMARY)).getByText(/Review Date/)).toBeInTheDocument();
+    await next();
+    await next();
+
+    expect(screen.queryByLabelText(InterventionStepText.SUMMARY)).not.toBeInTheDocument();
+  });
+});
+
 describe("the tier and its rules", () => {
   it("shows what each tier asks, and asks for a tier before going on", async () => {
     open();

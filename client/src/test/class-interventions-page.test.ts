@@ -147,6 +147,30 @@ describe("the interventions of a class", () => {
   });
 });
 
+describe("the counts above the table", () => {
+  it("shows how many interventions of the class are active, paused and completed, whatever the filters", async () => {
+    const count = (total: number) => ok({ items: [], paging: paging(total, 1, 10) });
+    open({
+      [listPath({ status: "ACTIVE" })]: [count(12)],
+      [listPath({ status: "PAUSED" })]: [count(1)],
+      [listPath({ status: "COMPLETED" })]: [count(5)],
+    });
+
+    const tiles = await screen.findByLabelText(InterventionText.STATS);
+    expect(within(tiles).getAllByRole("term").map((term) => term.textContent)).toEqual(["Active", "Paused", "Completed"]);
+    expect(within(tiles).getAllByRole("definition").map((value) => value.textContent)).toEqual(["12", "1", "5"]);
+  });
+
+  it("shows no tiles when a count cannot be read", async () => {
+    const count = ok({ items: [], paging: paging(3, 1, 10) });
+    const fetch = open({ [listPath({ status: "ACTIVE" })]: [{ status: 500, body: {} }], [listPath({ status: "PAUSED" })]: [count], [listPath({ status: "COMPLETED" })]: [count] });
+    await screen.findByRole("table", { name: InterventionText.CAPTION });
+    await vi.waitFor(() => expect(urls(fetch)).toContain(listPath({ status: "COMPLETED" })));
+
+    expect(screen.queryByLabelText(InterventionText.STATS)).not.toBeInTheDocument();
+  });
+});
+
 describe("starting an intervention from the list", () => {
   it("offers Start Intervention only when the server names a focus area the person may start in this class", async () => {
     open({ [mtssInterventionOptionsPath(CLASS)]: [ok({ areas: [area()], students: [] })] }, WRITER);

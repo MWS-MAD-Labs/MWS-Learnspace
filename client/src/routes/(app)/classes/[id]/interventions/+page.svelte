@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import InterventionStats from "#lib/components/mtss/InterventionStats.svelte";
   import InterventionFilters from "#lib/components/mtss/InterventionFilters.svelte";
   import InterventionTable from "#lib/components/mtss/InterventionTable.svelte";
   import { Button } from "#lib/components/ui/index.ts";
@@ -34,6 +35,7 @@
 
 {#if allowed}
   <div class="page">
+    <InterventionStats {list} />
     <div class="bar">
       <InterventionFilters {list} />
       {#if list.canStart}

@@ -1765,6 +1765,7 @@ export enum RosterDurationText {
 
 export enum InterventionText {
   CAPTION = "Interventions of the class",
+  STATS = "Interventions by status",
   LOADING = "Loading interventions",
   FAILED_TITLE = "The interventions could not be loaded",
   EMPTY_TITLE = "No intervention yet",
@@ -1797,6 +1798,9 @@ export enum InterventionText {
 }
 
 export enum InterventionStepText {
+  SUMMARY = "Summary",
+  SUMMARY_EMPTY = "Not chosen yet",
+  SUMMARY_REVIEW = "Review Date",
   STEPS_LABEL = "Steps to start an intervention",
   STEP = "Step",
   OF = "of",
