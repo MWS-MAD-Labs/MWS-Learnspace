@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import MtssClassList from "#lib/components/mtss/MtssClassList.svelte";
   import MtssStudentList from "#lib/components/mtss/MtssStudentList.svelte";
-  import MtssTeacherCard from "#lib/components/mtss/MtssTeacherCard.svelte";
+  import MtssTeacherTable from "#lib/components/mtss/MtssTeacherTable.svelte";
   import { PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { MtssText } from "#lib/constants/copy.ts";
@@ -55,7 +55,7 @@
       <MtssClassList list={classes} />
     {:else}
       {#if shown && card.status === LoadStatus.OK && card.data}
-        <MtssTeacherCard detail={card.data} />
+        <MtssTeacherTable detail={card.data} />
       {/if}
       <MtssStudentList {roster} today={schoolToday()} classes={teacherClasses} />
     {/if}

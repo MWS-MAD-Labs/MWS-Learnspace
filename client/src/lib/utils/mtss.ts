@@ -1,5 +1,5 @@
 import { GENDER_LABEL, Gender, TEACHER_ROLE_LABEL, TeacherRole } from "#lib/constants/academic.ts";
-import { MtssDurationText, MtssText, type TeacherRoleText } from "#lib/constants/copy.ts";
+import { MtssDurationText, MtssText } from "#lib/constants/copy.ts";
 import { ALL, MtssClassColumn, MtssSortOrder, MtssStudentColumn, MtssStudentStatus, MtssView } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone, SortDirection, type TableColumn } from "#lib/constants/ui.ts";
@@ -64,13 +64,33 @@ export function durationLabel(openSince: string | null, today: string): string {
 
 const ROLE_ORDER: readonly TeacherRole[] = [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM, TeacherRole.SUBJECT_TEACHER];
 
-export type TeacherGroup = { role: TeacherRole; label: TeacherRoleText; teachers: MtssClassDetail["teachers"] };
-
-// The teachers of a class by role, homeroom first, each group by name. A role nobody holds is left out.
-export function teacherGroups(teachers: MtssClassDetail["teachers"]): TeacherGroup[] {
-  return ROLE_ORDER.map((role) => ({
-    role,
-    label: TEACHER_ROLE_LABEL[role],
-    teachers: teachers.filter((teacher) => teacher.role === role).toSorted((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || (a.subject ?? "").localeCompare(b.subject ?? "")),
-  })).filter((group) => group.teachers.length > 0);
+export enum TeacherColumn {
+  NAME = "name",
+  ROLE = "role",
+  SUBJECT = "subject",
 }
+
+export const TEACHER_COLUMNS: readonly TableColumn[] = [
+  { key: TeacherColumn.NAME, label: MtssText.COLUMN_TEACHER, sortable: true },
+  { key: TeacherColumn.ROLE, label: MtssText.COLUMN_ROLE, sortable: true },
+  { key: TeacherColumn.SUBJECT, label: MtssText.COLUMN_SUBJECT, sortable: true },
+];
+
+type ClassTeacher = MtssClassDetail["teachers"][number];
+
+// What a column sorts by. The role sorts in the order of the roles (homeroom first), not by its letters.
+export function teacherSortValue(teacher: ClassTeacher, key: string): string {
+  switch (key) {
+    case TeacherColumn.NAME:
+      return teacher.name;
+    case TeacherColumn.ROLE:
+      return String(ROLE_ORDER.indexOf(teacher.role)).padStart(2, "0");
+    default:
+      return teacher.subject ?? "";
+  }
+}
+
+export const teacherSearchTexts = (teacher: ClassTeacher): string[] => [teacher.name, TEACHER_ROLE_LABEL[teacher.role], teacher.subject ?? ""];
+
+// Homeroom first, then by name, until a person sorts by something else.
+export const TEACHER_INITIAL_SORT: SortState = { key: TeacherColumn.ROLE, direction: SortDirection.ASC };

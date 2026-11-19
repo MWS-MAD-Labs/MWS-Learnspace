@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import MtssStudentList from "#lib/components/mtss/MtssStudentList.svelte";
-  import MtssTeacherCard from "#lib/components/mtss/MtssTeacherCard.svelte";
+  import MtssTeacherTable from "#lib/components/mtss/MtssTeacherTable.svelte";
   import { EmptyState, ErrorState, IconLink, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { MtssText } from "#lib/constants/copy.ts";
@@ -29,7 +29,7 @@
 
   {#if detail.status === LoadStatus.OK && detail.data}
     <PageHeader title={detail.data.name} action={back} />
-    <MtssTeacherCard detail={detail.data} />
+    <MtssTeacherTable detail={detail.data} />
     <MtssStudentList {roster} today={schoolToday()} />
   {:else if detail.status === LoadStatus.NOT_FOUND}
     <PageHeader title={MtssText.NOT_FOUND_TITLE} action={back} />

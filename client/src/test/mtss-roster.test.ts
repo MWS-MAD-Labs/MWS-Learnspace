@@ -67,7 +67,7 @@ describe("/mtss for a teacher", () => {
     open();
 
     await screen.findByRole("table", { name: MtssText.STUDENTS_CAPTION });
-    expect(within(screen.getByRole("table")).getAllByRole("columnheader").map((head) => head.textContent?.trim())).toEqual([
+    expect(within(screen.getByRole("table", { name: MtssText.STUDENTS_CAPTION })).getAllByRole("columnheader").map((head) => head.textContent?.trim())).toEqual([
       "Full Name",
       "NIS",
       "Grade",
@@ -81,25 +81,62 @@ describe("/mtss for a teacher", () => {
     expect(screen.queryByRole("table", { name: MtssText.CLASSES_CAPTION })).not.toBeInTheDocument();
   });
 
-  it("shows the teachers of the class above the list, grouped by role with the subject of each subject teacher", async () => {
+  const teacherRows = () => within(screen.getByRole("table", { name: MtssText.TEACHERS_CAPTION })).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()));
+  const manyTeachers = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ person_id: `p-${index}`, name: `Teacher ${String(index).padStart(2, "0")}`, role: "SUBJECT_TEACHER" as never, subject: `Subject ${index}` }));
+
+  it("shows the teachers of the class as a table, homeroom first, with the subject of each", async () => {
     open();
 
     expect(await screen.findByRole("heading", { name: "Teachers (2)" })).toBeInTheDocument();
-    const homeroom = screen.getByRole("region", { name: "Homeroom" });
-    expect(within(homeroom).getByText("Budi Hartono")).toBeInTheDocument();
-    const subjects = screen.getByRole("region", { name: "Subject Teacher" });
-    expect(within(subjects).getByText("Rina Wulan")).toBeInTheDocument();
-    expect(within(subjects).getByText("Mathematics")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Supporting Homeroom" })).not.toBeInTheDocument();
+    await screen.findByRole("table", { name: MtssText.TEACHERS_CAPTION });
+    expect(within(screen.getByRole("table", { name: MtssText.TEACHERS_CAPTION })).getAllByRole("columnheader").map((head) => head.textContent?.trim())).toEqual(["Teacher", "Role", "Subject"]);
+    expect(teacherRows()).toEqual([
+      ["Budi Hartono", "Homeroom", "-"],
+      ["Rina Wulan", "Subject Teacher", "Mathematics"],
+    ]);
     expect(screen.queryByLabelText(MtssText.CLASS_FILTER)).not.toBeInTheDocument();
   });
 
-  it("keeps a class with eight subject teachers in one group", async () => {
-    const teachers = Array.from({ length: 8 }, (_, index) => ({ person_id: `p-${index}`, name: `Teacher ${index}`, role: "SUBJECT_TEACHER" as never, subject: `Subject ${index}` }));
-    open({ [mtssClassPath(CLASS_ID)]: [ok(classDetail({ teachers }))] });
+  it("puts the homeroom teacher first even when the server sends the subject teachers first", async () => {
+    const subject = { person_id: "p-s", name: "Aaron", role: "SUBJECT_TEACHER" as never, subject: "Art" };
+    const home = { person_id: "p-h", name: "Zed", role: "HOMEROOM" as never, subject: null };
+    const support = { person_id: "p-p", name: "Mia", role: "SUPPORTING_HOMEROOM" as never, subject: null };
+    open({ [mtssClassPath(CLASS_ID)]: [ok(classDetail({ teachers: [subject, support, home] }))] });
+    await screen.findByRole("table", { name: MtssText.TEACHERS_CAPTION });
+
+    expect(teacherRows().map((row) => row[0])).toEqual(["Zed", "Mia", "Aaron"]);
+  });
+
+  it("offers neither search nor paging to a class whose teachers fit one page", async () => {
+    open({ [mtssClassPath(CLASS_ID)]: [ok(classDetail({ teachers: manyTeachers(8) }))] });
 
     expect(await screen.findByRole("heading", { name: "Teachers (8)" })).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Subject Teacher" })).getAllByRole("listitem")).toHaveLength(8);
+    expect(teacherRows()).toHaveLength(8);
+    expect(screen.queryByPlaceholderText(MtssText.SEARCH_TEACHERS_PLACEHOLDER)).not.toBeInTheDocument();
+  });
+
+  it("pages and searches the teachers of a class with more than ten", async () => {
+    open({ [mtssClassPath(CLASS_ID)]: [ok(classDetail({ teachers: manyTeachers(12) }))] });
+    await screen.findByRole("heading", { name: "Teachers (12)" });
+    expect(teacherRows()).toHaveLength(10);
+
+    await userEvent.type(screen.getByPlaceholderText(MtssText.SEARCH_TEACHERS_PLACEHOLDER), "Teacher 11");
+
+    expect(teacherRows()).toEqual([["Teacher 11", "Subject Teacher", "Subject 11"]]);
+    await userEvent.clear(screen.getByPlaceholderText(MtssText.SEARCH_TEACHERS_PLACEHOLDER));
+    await userEvent.type(screen.getByPlaceholderText(MtssText.SEARCH_TEACHERS_PLACEHOLDER), "nobody");
+    expect(await screen.findByText(MtssText.TEACHERS_NO_MATCH)).toBeInTheDocument();
+  });
+
+  it("sorts the teachers by name when the column is clicked", async () => {
+    open();
+    await screen.findByRole("table", { name: MtssText.TEACHERS_CAPTION });
+
+    await userEvent.click(screen.getByRole("button", { name: MtssText.COLUMN_TEACHER }));
+    await userEvent.click(screen.getByRole("button", { name: MtssText.COLUMN_TEACHER }));
+
+    expect(teacherRows().map((row) => row[0])).toEqual(["Rina Wulan", "Budi Hartono"]);
   });
 
   it("says You for the special education teacher who asked, and a count for several", async () => {
@@ -190,7 +227,7 @@ describe("/mtss for a teacher", () => {
       [studentsOf({ class_id: CLASS_ID, sort: "nis", order: "desc" })]: [list([student()])],
     });
     await screen.findByRole("table", { name: MtssText.STUDENTS_CAPTION });
-    expect(screen.getAllByRole("columnheader").filter((head) => head.getAttribute("aria-sort") !== null)).toHaveLength(1);
+    expect(within(screen.getByRole("table", { name: MtssText.STUDENTS_CAPTION })).getAllByRole("columnheader").filter((head) => head.getAttribute("aria-sort") !== null)).toHaveLength(1);
 
     await userEvent.click(screen.getByRole("button", { name: MtssText.COLUMN_NIS }));
     await vi.waitFor(() => expect(urls(fetch)).toContain(studentsOf({ class_id: CLASS_ID, sort: "nis", order: "asc" })));

@@ -5,7 +5,7 @@ import { MtssSortOrder, MtssView } from "#lib/constants/mtss.ts";
 import { NAV_SECTIONS } from "#lib/constants/navigation.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { SortDirection } from "#lib/constants/ui.ts";
-import { CLASS_COLUMNS, STUDENT_COLUMNS, durationLabel, mtssView, orderOf, teacherGroups } from "#lib/utils/mtss.ts";
+import { CLASS_COLUMNS, STUDENT_COLUMNS, durationLabel, mtssView, orderOf, teacherSearchTexts, teacherSortValue, TEACHER_COLUMNS } from "#lib/utils/mtss.ts";
 import { visibleNavSections } from "#lib/utils/navigation.ts";
 
 const READER = [Permission.USE, Permission.MTSS_READ];
@@ -70,27 +70,30 @@ describe("how long a student has been in MTSS", () => {
   });
 });
 
-describe("the teachers of a class by role", () => {
+describe("the teachers of a class in a table", () => {
   const teacher = (name: string, role: TeacherRole, subject: string | null = null) => ({ person_id: `p-${name}`, name, role, subject });
 
-  it("puts homeroom first, then supporting homeroom, then subject teachers, each by name", () => {
-    const groups = teacherGroups([
-      teacher("Rina", TeacherRole.SUBJECT_TEACHER, "English"),
-      teacher("Sari", TeacherRole.SUPPORTING_HOMEROOM),
-      teacher("Budi", TeacherRole.SUBJECT_TEACHER, "Mathematics"),
-      teacher("Wali", TeacherRole.HOMEROOM),
-    ]);
-
-    expect(groups.map((group) => group.label)).toEqual(["Homeroom", "Supporting Homeroom", "Subject Teacher"]);
-    expect(groups[2]!.teachers.map((entry) => entry.name)).toEqual(["Budi", "Rina"]);
+  it("has teacher, role and subject columns, all sortable", () => {
+    expect(TEACHER_COLUMNS.map((column) => [column.label, column.sortable])).toEqual([["Teacher", true], ["Role", true], ["Subject", true]]);
   });
 
-  it("leaves out a role nobody holds, and keeps eight subject teachers in one group", () => {
-    const eight = Array.from({ length: 8 }, (_, index) => teacher(`T${index}`, TeacherRole.SUBJECT_TEACHER, `S${index}`));
-    const groups = teacherGroups(eight);
+  it("sorts roles in the order homeroom, supporting homeroom, subject teacher, not by their letters", () => {
+    const value = (role: TeacherRole) => teacherSortValue(teacher("A", role), "role");
 
-    expect(groups).toHaveLength(1);
-    expect(groups[0]!.teachers).toHaveLength(8);
-    expect(teacherGroups([])).toEqual([]);
+    expect([value(TeacherRole.SUBJECT_TEACHER), value(TeacherRole.HOMEROOM), value(TeacherRole.SUPPORTING_HOMEROOM)].sort()).toEqual([
+      value(TeacherRole.HOMEROOM),
+      value(TeacherRole.SUPPORTING_HOMEROOM),
+      value(TeacherRole.SUBJECT_TEACHER),
+    ]);
+  });
+
+  it("sorts by name and by subject, and leaves the subject of a homeroom teacher empty", () => {
+    expect(teacherSortValue(teacher("Budi", TeacherRole.HOMEROOM), "name")).toBe("Budi");
+    expect(teacherSortValue(teacher("Rina", TeacherRole.SUBJECT_TEACHER, "English"), "subject")).toBe("English");
+    expect(teacherSortValue(teacher("Wali", TeacherRole.HOMEROOM), "subject")).toBe("");
+  });
+
+  it("is searched by name, role label and subject", () => {
+    expect(teacherSearchTexts(teacher("Rina", TeacherRole.SUBJECT_TEACHER, "English"))).toEqual(["Rina", "Subject Teacher", "English"]);
   });
 });
