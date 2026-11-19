@@ -1,4 +1,4 @@
-import type { Gender, MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier, TeacherRole } from "../generated/prisma/client";
+import type { MtssArea, MtssCaseStatus, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
 
 export type MtssPaging = { page: number; size: number; total: number; total_pages: number };
 
@@ -80,36 +80,4 @@ export type MtssDecisionResponse = {
   // A manager other than the proposer may approve or reject a decision that waits; only its proposer may withdraw it.
   can_decide: boolean;
   can_withdraw: boolean;
-};
-
-export type MtssStudentRow = {
-  id: string;
-  nis: string | null;
-  full_name: string;
-  class: { id: string; name: string } | null;
-  grade: { id: string; name: string } | null;
-  gender: Gender;
-  // The status Central gives the student.
-  is_active: boolean;
-  // The special education teachers who support the student.
-  // is_you marks the person who asked, so a screen can say "You" for them.
-  se_teachers: (MtssPersonRef & { is_you: boolean })[];
-  // When the oldest open case of the student was opened, null without one. The screen turns it into a duration.
-  open_since: string | null;
-  open_cases: { id: string; case_number: string; areas: MtssArea[]; status: MtssCaseStatus; tier: MtssTier | null }[];
-};
-
-export type MtssClassRow = {
-  id: string;
-  name: string;
-  grade: { id: string; name: string };
-  student_count: number;
-  homeroom: MtssPersonRef[];
-};
-
-export type MtssClassDetail = {
-  id: string;
-  name: string;
-  grade: { id: string; name: string };
-  teachers: { person_id: string; name: string; role: TeacherRole; subject: string | null }[];
 };

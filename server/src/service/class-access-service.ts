@@ -1,7 +1,7 @@
 import { AcademicErrorMessage } from "../constants/academic";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
-import { TeacherRole } from "../generated/prisma/client";
+import { TeacherRole, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { Permission } from "../permissions";
@@ -45,6 +45,21 @@ export class ClassAccessService {
       where: { class_id: classId, member_person_id: principal.claims.sub },
     });
     if (assignments === 0) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+  }
+
+  // The students of the class a person may list, or 403. The whole class for a teacher of it and for whoever sees every class of
+  // the unit (students.read_all or MTSS manage); a special education teacher with no other part in the class sees only the
+  // students they support.
+  static async rosterScope(classId: string, principal: AuthPrincipal): Promise<Prisma.StudentWhereInput> {
+    const { permissions } = principal.user;
+    const wide = permissions.includes(Permission.STUDENTS_READ_ALL) || permissions.includes(Permission.MTSS_MANAGE);
+    if (wide && (await ClassAccessService.inUnitScope(classId, principal))) return { class_id: classId };
+    const person = principal.claims.sub;
+    const teaches = await prismaClient.teachingAssignment.count({ where: { class_id: classId, member_person_id: person } });
+    if (teaches > 0) return { class_id: classId };
+    const supported = await prismaClient.student.count({ where: { class_id: classId, is_active: true, supports: { some: { member_person_id: person } } } });
+    if (supported === 0) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    return { class_id: classId, supports: { some: { member_person_id: person } } };
   }
 
   // Rights add up: a subject teacher who also supports one student sees the class

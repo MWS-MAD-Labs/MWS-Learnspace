@@ -24,6 +24,9 @@ export type ClassResponse = {
   additional_grades: NamedRef[];
 };
 
+// A class of the list with how many active students it has and its homeroom teachers.
+export type ClassListItem = ClassResponse & { student_count: number; homeroom: { person_id: string; name: string }[] };
+
 export type SubjectResponse = NamedRef;
 
 export type TeachingAssignmentResponse = {

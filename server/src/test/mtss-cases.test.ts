@@ -202,19 +202,13 @@ describe("reading cases", () => {
     expect(unit.body.data!.paging.total).toBe(2);
   });
 
-  it("lists the students in reach with their open cases", async () => {
+  it("lists the students in reach, by name or NIS", async () => {
     const teacherTwo = await signIn(world.teacherTwo, WRITER);
-    await call("POST", "/api/mtss/cases", teacherTwo, open("dee"));
 
-    const all = await call<Page<{ full_name: string; open_cases: { areas: string[] }[] }>>("GET", "/api/mtss/students", teacherTwo);
-    const withCase = await call<Page<{ full_name: string }>>("GET", "/api/mtss/students?has_open_case=true", teacherTwo);
-    const without = await call<Page<{ full_name: string }>>("GET", "/api/mtss/students?has_open_case=false", teacherTwo);
+    const all = await call<Page<{ full_name: string }>>("GET", "/api/mtss/students", teacherTwo);
     const search = await call<Page<{ full_name: string }>>("GET", "/api/mtss/students?search=bo", teacherTwo);
 
     expect(all.body.data!.items.map((item) => item.full_name).sort()).toEqual(["Bo", "Dee"]);
-    expect(all.body.data!.items.find((item) => item.full_name === "Dee")!.open_cases[0]!.areas).toEqual(["LITERACY"]);
-    expect(withCase.body.data!.items.map((item) => item.full_name)).toEqual(["Dee"]);
-    expect(without.body.data!.items.map((item) => item.full_name)).toEqual(["Bo"]);
     expect(search.body.data!.items.map((item) => item.full_name)).toEqual(["Bo"]);
   });
 });

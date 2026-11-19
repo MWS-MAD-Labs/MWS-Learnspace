@@ -16,6 +16,10 @@ classRouter.get("/", readLimiterMiddleware, ...canUse, (c) => ClassController.li
 
 classRouter.get("/:id/students", readLimiterMiddleware, ...canUse, (c) => ClassController.listStudents(c));
 
+classRouter.get("/:id/roster", readLimiterMiddleware, ...canUse, (c) => ClassController.roster(c));
+
+classRouter.get("/:id/teachers", readLimiterMiddleware, ...canUse, (c) => ClassController.teachers(c));
+
 classRouter.get("/:id/attendance", readLimiterMiddleware, ...canUse, (c) => AttendanceController.getDay(c));
 
 classRouter.put("/:id/attendance", writeLimiterMiddleware, ...canUse, (c) => AttendanceController.save(c));

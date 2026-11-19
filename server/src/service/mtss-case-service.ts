@@ -1,11 +1,11 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
-import { MtssErrorMessage, MtssStudentStatus } from "../constants/mtss";
+import { MtssErrorMessage } from "../constants/mtss";
 import { ResponseError } from "../error/response-error";
 import { MtssAction, MtssCaseStatus, MtssDecisionStatus, MtssSafetyOutcome, MtssTeamRole, type MtssArea, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import { pagingOf, type MtssCaseResponse, type MtssPaging, type MtssPersonRow, type MtssStudentRow } from "../model/mtss-model";
+import { pagingOf, type MtssCaseResponse, type MtssPaging, type MtssPersonRow } from "../model/mtss-model";
 import { todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import { safetyOutcome } from "../utils/mtss-safety";
@@ -19,6 +19,7 @@ import type {
   MtssTeamRequest,
 } from "../validation/mtss-validation";
 import { MtssAccessService } from "./mtss-access-service";
+import { StudentRosterService } from "./student-roster-service";
 
 const person = { select: { central_person_id: true, full_name: true, email: true } } as const;
 const include = {
@@ -83,68 +84,11 @@ const toResponse = (row: Row, principal: AuthPrincipal): MtssCaseResponse => {
 
 // Cases of students in reach: opened with a safety screen, one open case per student and area, led by a teacher with a team.
 export class MtssCaseService {
-  static async students(query: MtssStudentQuery, principal: AuthPrincipal): Promise<{ items: MtssStudentRow[]; paging: MtssPaging }> {
+  // The students a person reaches, over every class, as the student list of a class shows them.
+  static async students(query: MtssStudentQuery, principal: AuthPrincipal) {
     const reach = await MtssAccessService.reach(principal, false);
-    const search = query.search;
-    const where: Prisma.StudentWhereInput = {
-      AND: [
-        reach,
-        // Active unless the roster asks for the inactive ones.
-        { is_active: query.status !== MtssStudentStatus.INACTIVE },
-        ...(query.gender ? [{ gender: query.gender }] : []),
-        ...(query.class_id ? [{ class_id: query.class_id }] : []),
-        ...(search ? [{ OR: [{ full_name: { contains: search, mode: "insensitive" as const } }, { nis: { contains: search } }] }] : []),
-        ...(query.has_open_case === undefined
-          ? []
-          : [query.has_open_case ? { mtss_cases: { some: { status: { in: OPEN } } } } : { mtss_cases: { none: { status: { in: OPEN } } } }]),
-      ],
-    };
-    const [total, rows] = await Promise.all([
-      prismaClient.student.count({ where }),
-      prismaClient.student.findMany({
-        where,
-        select: {
-          id: true,
-          nis: true,
-          full_name: true,
-          gender: true,
-          is_active: true,
-          class: { select: { id: true, name: true } },
-          grade: { select: { id: true, name: true } },
-          supports: { select: { member_person_id: true, member_name: true }, orderBy: [{ member_name: "asc" }, { member_person_id: "asc" }] },
-          mtss_cases: {
-            where: { status: { in: OPEN } },
-            orderBy: { opened_at: "desc" },
-            select: { id: true, case_number: true, status: true, opened_at: true, tier: true, areas: { select: { area: true }, orderBy: { area: "asc" } } },
-          },
-        },
-        // NIS can be empty: those come last either way, and the name settles ties.
-        orderBy: query.sort ? [{ nis: { sort: query.order, nulls: "last" } }, { full_name: "asc" }] : [{ full_name: "asc" }],
-        skip: (query.page - 1) * query.size,
-        take: query.size,
-      }),
-    ]);
-    return {
-      items: rows.map((row) => ({
-        id: row.id,
-        nis: row.nis,
-        full_name: row.full_name,
-        class: row.class,
-        grade: row.grade,
-        gender: row.gender,
-        is_active: row.is_active,
-        se_teachers: row.supports.map((support) => ({ person_id: support.member_person_id, name: support.member_name, is_you: support.member_person_id === principal.claims.sub })),
-        open_since: row.mtss_cases.length === 0 ? null : row.mtss_cases.reduce((oldest, entry) => (entry.opened_at < oldest ? entry.opened_at : oldest), row.mtss_cases[0]!.opened_at).toISOString(),
-        open_cases: row.mtss_cases.map((entry) => ({
-          id: entry.id,
-          case_number: entry.case_number,
-          areas: entry.areas.map((a) => a.area),
-          status: entry.status,
-          tier: entry.tier,
-        })),
-      })),
-      paging: pagingOf(query.page, query.size, total),
-    };
+    const { class_id: classId, ...roster } = query;
+    return StudentRosterService.list({ AND: [reach, ...(classId ? [{ class_id: classId }] : [])] }, roster, { personId: principal.claims.sub, withDuration: true });
   }
 
   // People to pick as lead or as team members, by name or email.

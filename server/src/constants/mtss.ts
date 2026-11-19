@@ -11,27 +11,7 @@ export enum MtssPeopleRole {
   MEMBER = "MEMBER",
 }
 
-// The status of a student in a roster: the status Central gives, active or not.
-export enum MtssStudentStatus {
-  ACTIVE = "ACTIVE",
-  INACTIVE = "INACTIVE",
-}
-
-export enum MtssStudentSort {
-  NIS = "nis",
-}
-
-export enum MtssSortOrder {
-  ASC = "asc",
-  DESC = "desc",
-}
-
 export enum MtssErrorMessage {
-  INVALID_GENDER = "Invalid gender",
-  INVALID_STUDENT_STATUS = "Status must be ACTIVE or INACTIVE",
-  INVALID_SORT = "Students can be sorted by nis only",
-  INVALID_ORDER = "Order must be asc or desc",
-  CLASS_NOT_FOUND = "Class not found",
   INVALID_PEOPLE_ROLE = "role must be LEAD or MEMBER",
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a whole number of 1 or more",

@@ -34,23 +34,6 @@ export class MtssAccessService {
     };
   }
 
-  // The classes a person may open in the roster: the classes of the unit for a manager, and for anyone else the classes they
-  // teach or hold a supported student in.
-  static async classWhere(principal: AuthPrincipal): Promise<Prisma.ClassWhereInput> {
-    if (MtssAccessService.isManager(principal)) {
-      const scope = await UnitScopeService.of(principal);
-      return scope.all ? { is_active: true } : { is_active: true, ...UnitScopeService.classWhere(scope) };
-    }
-    const person = principal.claims.sub;
-    return {
-      is_active: true,
-      OR: [
-        { teaching_assignments: { some: { member_person_id: person } } },
-        { students: { some: { is_active: true, supports: { some: { member_person_id: person } } } } },
-      ],
-    };
-  }
-
   static async inReach(studentId: string, principal: AuthPrincipal): Promise<boolean> {
     return (await prismaClient.student.count({ where: { id: studentId, ...(await MtssAccessService.reach(principal)) } })) > 0;
   }

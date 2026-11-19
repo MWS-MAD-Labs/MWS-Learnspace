@@ -20,8 +20,6 @@ mtssRouter.put("/strategies/:id", writeLimiterMiddleware, ...canManage, (c) => M
 mtssRouter.put("/strategies/:id/active", writeLimiterMiddleware, ...canManage, (c) => MtssController.setStrategyActive(c));
 
 mtssRouter.get("/students", readLimiterMiddleware, ...canRead, (c) => MtssController.students(c));
-mtssRouter.get("/classes", readLimiterMiddleware, ...canRead, (c) => MtssController.classes(c));
-mtssRouter.get("/classes/:id", readLimiterMiddleware, ...canRead, (c) => MtssController.classDetail(c));
 mtssRouter.get("/people", readLimiterMiddleware, ...canRead, (c) => MtssController.people(c));
 mtssRouter.get("/cases", readLimiterMiddleware, ...canRead, (c) => MtssController.cases(c));
 mtssRouter.get("/cases/:id", readLimiterMiddleware, ...canRead, (c) => MtssController.getCase(c));

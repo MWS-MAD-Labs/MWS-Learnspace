@@ -24,7 +24,6 @@ type Row = {
   open_since: string | null;
 };
 type Page<T> = { items: T[]; paging: { total: number; size: number } };
-type ClassRow = { id: string; name: string; student_count: number; homeroom: { person_id: string; name: string }[] };
 
 const students = (cookie: string, query = "") => call<Page<Row>>("GET", `/api/mtss/students${query}`, cookie);
 const classId = async (label: string) => (await prismaClient.class.findFirstOrThrow({ where: { central_id: centralId(label) } })).id;
@@ -53,7 +52,7 @@ beforeEach(async () => {
   await prismaClient.student.updateMany({ where: { id: { in: Object.values(world.ids()) } }, data: { is_active: true } });
 });
 
-describe("the student roster", () => {
+describe("the student list of MTSS", () => {
   it("lists the students a homeroom teacher reaches through the class, with the fields of the roster", async () => {
     await teach("a", world.teacherOne);
     const response = await students(await signIn(world.teacherOne, READER));
@@ -158,53 +157,112 @@ describe("the student roster", () => {
   });
 });
 
-describe("the classes of the roster", () => {
-  const classes = (cookie: string, query = "") => call<Page<ClassRow>>("GET", `/api/mtss/classes${query}`, cookie);
+describe("the student list of a class", () => {
+  const roster = (cookie: string, classLabel: string, query = "") => classId(classLabel).then((id) => call<Page<Row>>("GET", `/api/classes/${id}/roster${query}`, cookie));
+  const TEACHES = [Permission.USE];
+  const READ_MTSS = [Permission.USE, Permission.MTSS_READ];
 
-  it("gives a manager the classes of the unit with the count of students and the homeroom teacher", async () => {
-    await teach("a", world.teacherOne, TeacherRole.HOMEROOM, "Teacher One");
-    const response = await classes(await signIn(world.coordinator, MANAGER));
+  it("lists the whole class for a teacher of it, with the same fields as MTSS, and no duration without MTSS access", async () => {
+    await teach("a", world.teacherOne);
+    await call("POST", "/api/mtss/cases", await signIn(world.coordinator, MANAGER), {
+      student_id: world.id("ana"),
+      areas: ["LITERACY"],
+      concern: "Reads below",
+      strengths: "Kind",
+      safety: { immediate_danger: false, safeguarding: false, self_harm_or_threat: false, medical_concern: false, developmental_need: false, formal_request: false },
+    });
 
-    expect(response.status).toBe(200);
-    const items = response.body.data!.items;
-    expect(items.map((row) => row.name)).toContain("Class a");
-    expect(items.map((row) => row.name)).not.toContain("Class b");
-    const own = items.find((row) => row.name === "Class a")!;
-    expect(own.student_count).toBe(3);
-    expect(own.homeroom).toEqual([{ person_id: world.teacherOne.sub, name: "Teacher One" }]);
+    const plain = await roster(await signIn(world.teacherOne, TEACHES), "a");
+    const withMtss = await roster(await signIn(world.teacherOne, READ_MTSS), "a");
+
+    expect(plain.status).toBe(200);
+    expect(plain.body.data!.items.map((row) => row.full_name).sort()).toEqual(["Ana", "Cy", "Dee"]);
+    expect(plain.body.data!.items.every((row) => row.open_since === null)).toBe(true);
+    expect(plain.body.data!.items.find((row) => row.full_name === "Ana")).toMatchObject({ gender: "FEMALE", is_active: true });
+    expect(withMtss.body.data!.items.find((row) => row.full_name === "Ana")!.open_since).not.toBeNull();
+    expect(withMtss.body.data!.items.find((row) => row.full_name === "Cy")!.open_since).toBeNull();
   });
 
-  it("gives a teacher the classes they teach, and a special education teacher the class of a student they support", async () => {
-    await teach("b", world.coordinatorTwo);
-    const teacher = await classes(await signIn(world.coordinatorTwo, READER));
-    const special = await classes(await signIn(world.teacherTwo, READER));
+  it("shows a special education teacher only the students that teacher supports, and nothing of other classes", async () => {
+    const cookie = await signIn(world.teacherTwo, TEACHES);
 
-    expect(teacher.body.data!.items.map((row) => row.name)).toEqual(["Class b"]);
-    expect(special.body.data!.items.map((row) => row.name).sort()).toEqual(["Class a", "Class b"]);
-    expect(special.body.data!.items.find((row) => row.name === "Class a")!.student_count).toBe(1);
+    expect((await roster(cookie, "a")).body.data!.items.map((row) => row.full_name)).toEqual(["Dee"]);
+    expect((await roster(cookie, "b")).body.data!.items.map((row) => row.full_name)).toEqual(["Bo"]);
   });
 
-  it("opens the detail with the teachers of the class, for those who may see the class only", async () => {
-    await teach("a", world.teacherOne, TeacherRole.HOMEROOM, "Teacher One");
-    await teach("a", world.teacherTwo, TeacherRole.SUBJECT_TEACHER, "Teacher Two");
-    const id = await classId("a");
-    const detail = (cookie: string, target = id) => call<{ name: string; teachers: { name: string; role: string }[] }>("GET", `/api/mtss/classes/${target}`, cookie);
-
-    const own = await detail(await signIn(world.teacherOne, READER));
-    expect(own.status).toBe(200);
-    expect(own.body.data!.teachers.map((row) => [row.name, row.role])).toEqual([["Teacher One", "HOMEROOM"], ["Teacher Two", "SUBJECT_TEACHER"]]);
-    expect((await detail(await signIn(world.coordinator, MANAGER))).status).toBe(200);
-    expect((await detail(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).status).toBe(403);
-    expect((await detail(await signIn(world.coordinatorTwo, READER))).status).toBe(403);
-    expect((await detail(await signIn(world.coordinator, MANAGER), "00000000-0000-4000-8000-000000000000")).status).toBe(404);
-    expect((await detail(await signIn(world.coordinator, MANAGER), "nope")).status).toBe(400);
+  it("opens the whole class to a manager of MTSS in its unit and to students.read_all, not to another unit or a stranger", async () => {
+    expect((await roster(await signIn(world.coordinator, MANAGER), "a")).body.data!.items).toHaveLength(3);
+    expect((await roster(await signIn(world.coordinatorTwo, [Permission.USE, Permission.STUDENTS_READ_ALL]), "a")).status).toBe(200);
+    expect((await roster(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY), "a")).status).toBe(403);
+    expect((await roster(await signIn(world.noIep, TEACHES), "a")).status).toBe(403);
   });
 
-  it("filters by name and refuses a query it does not know", async () => {
+  it("filters, sorts by NIS and pages like the list of MTSS, and refuses what it does not know", async () => {
+    const cookie = await signIn(world.coordinator, MANAGER);
+    await prismaClient.student.update({ where: { id: world.id("ana") }, data: { nis: "200" } });
+    await prismaClient.student.update({ where: { id: world.id("cy") }, data: { nis: "100", gender: "MALE" } });
+    await prismaClient.student.update({ where: { id: world.id("dee") }, data: { nis: null } });
+    try {
+      expect((await roster(cookie, "a", "?sort=nis&order=asc")).body.data!.items.map((row) => row.full_name)).toEqual(["Cy", "Ana", "Dee"]);
+      expect((await roster(cookie, "a", "?sort=nis&order=desc")).body.data!.items.map((row) => row.full_name)).toEqual(["Ana", "Cy", "Dee"]);
+      expect((await roster(cookie, "a", "?gender=MALE")).body.data!.items.map((row) => row.full_name)).toEqual(["Cy"]);
+      expect((await roster(cookie, "a", "?search=ana")).body.data!.items).toHaveLength(1);
+      expect((await roster(cookie, "a", "?size=2")).body.data!.items).toHaveLength(2);
+      expect((await roster(cookie, "a", "?size=101")).status).toBe(400);
+      for (const query of ["?gender=OTHER", "?status=GONE", "?sort=name", "?order=up", "?class_id=x", "?extra=1"]) expect((await roster(cookie, "a", query)).status).toBe(400);
+    } finally {
+      await prismaClient.student.update({ where: { id: world.id("cy") }, data: { gender: "FEMALE" } });
+    }
+  });
+
+  it("lists the inactive students only when asked", async () => {
+    const cookie = await signIn(world.coordinator, MANAGER);
+    await prismaClient.student.update({ where: { id: world.id("dee") }, data: { is_active: false } });
+
+    expect((await roster(cookie, "a")).body.data!.items.map((row) => row.full_name).sort()).toEqual(["Ana", "Cy"]);
+    expect((await roster(cookie, "a", "?status=INACTIVE")).body.data!.items.map((row) => [row.full_name, row.is_active])).toEqual([["Dee", false]]);
+  });
+
+  it("is not found for a class that does not exist", async () => {
     const cookie = await signIn(world.coordinator, MANAGER);
 
-    expect((await classes(cookie, "?search=zzz")).body.data!.items).toEqual([]);
-    expect((await classes(cookie, "?extra=1")).status).toBe(400);
-    expect((await classes(cookie, "?size=101")).status).toBe(400);
+    expect((await call("GET", "/api/classes/00000000-0000-4000-8000-000000000000/roster", cookie)).status).toBe(404);
+    expect((await call("GET", "/api/classes/nope/roster", cookie)).status).toBe(400);
+  });
+});
+
+describe("the teachers of a class", () => {
+  type Teacher = { person_id: string; name: string; role: string; subject: string | null };
+  const teachers = async (cookie: string, label: string) => call<Teacher[]>("GET", `/api/classes/${await classId(label)}/teachers`, cookie);
+
+  it("lists them with role and subject for whoever may list the students", async () => {
+    await teach("a", world.teacherOne, TeacherRole.HOMEROOM, "Teacher One");
+    await teach("a", world.coordinatorTwo, TeacherRole.SUBJECT_TEACHER, "Teacher Two");
+
+    const response = await teachers(await signIn(world.teacherOne, [Permission.USE]), "a");
+
+    expect(response.status).toBe(200);
+    expect(response.body.data!.map((row) => [row.name, row.role])).toEqual([["Teacher One", "HOMEROOM"], ["Teacher Two", "SUBJECT_TEACHER"]]);
+    expect((await teachers(await signIn(world.coordinator, MANAGER), "a")).status).toBe(200);
+    expect((await teachers(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY), "a")).status).toBe(403);
+    expect((await teachers(await signIn(world.noIep, [Permission.USE]), "a")).status).toBe(403);
+  });
+});
+
+describe("the class list with counts and homeroom teachers", () => {
+  type Item = { id: string; name: string; student_count: number; homeroom: { person_id: string; name: string }[] };
+  const classes = (cookie: string) => call<Item[]>("GET", "/api/classes", cookie);
+
+  it("says how many active students each class has and who its homeroom teachers are", async () => {
+    await teach("a", world.teacherOne, TeacherRole.HOMEROOM, "Teacher One");
+    await teach("a", world.coordinatorTwo, TeacherRole.SUBJECT_TEACHER, "Teacher Two");
+    await prismaClient.student.update({ where: { id: world.id("dee") }, data: { is_active: false } });
+
+    const items = (await classes(await signIn(world.coordinator, MANAGER))).body.data!;
+
+    const own = items.find((item) => item.name === "Class a")!;
+    expect(own.student_count).toBe(2);
+    expect(own.homeroom).toEqual([{ person_id: world.teacherOne.sub, name: "Teacher One" }]);
+    expect(items.find((item) => item.name === "Class b")).toBeUndefined();
   });
 });
