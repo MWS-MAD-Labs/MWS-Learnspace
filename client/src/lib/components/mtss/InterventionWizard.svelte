@@ -13,7 +13,7 @@
   import { MtssInterventionStep } from "#lib/constants/mtss.ts";
   import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { MtssInterventionFormState } from "#lib/stores/mtss-intervention-form.svelte.ts";
-  import { canGoToStep } from "#lib/utils/mtss-intervention.ts";
+  import { STEP_HINT, canGoToStep } from "#lib/utils/mtss-intervention.ts";
 
   let { intake, today, oncancel, onsubmit }: { intake: MtssInterventionFormState; today: string; oncancel: () => void; onsubmit: () => void } = $props();
 
@@ -40,6 +40,9 @@
     <Card>
       <div class="body">
         <h2>{InterventionStepText.STEP} {intake.stepNumber} {InterventionStepText.OF} {intake.steps.length}: {title}</h2>
+        {#if STEP_HINT[intake.step]}
+          <p class="hint">{STEP_HINT[intake.step]}</p>
+        {/if}
         {#if intake.notice}
           <p class="notice" role="status">{intake.notice}</p>
         {/if}
@@ -140,6 +143,12 @@
   h3 {
     margin: 0;
     font-size: var(--text-md);
+  }
+
+  .hint {
+    margin: calc(-1 * var(--space-2)) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .notice {

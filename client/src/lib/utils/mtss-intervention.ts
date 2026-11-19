@@ -161,6 +161,17 @@ export function progressLabel(item: Pick<MtssIntervention, "progress" | "goal">)
 export const isOverdue = (due: string | null, today: string) => due !== null && due < today;
 export const dueLabel = (due: string | null) => (due === null ? "" : shortDateLabel(due));
 
+// What each step is for, shown under its title. The review has its own text.
+export const STEP_HINT: Partial<Record<MtssInterventionStep, string>> = {
+  [MtssInterventionStep.STUDENT]: InterventionStepText.HINT_STUDENT,
+  [MtssInterventionStep.FOCUS_AREA]: InterventionStepText.HINT_FOCUS_AREA,
+  [MtssInterventionStep.TIER]: InterventionStepText.HINT_TIER,
+  [MtssInterventionStep.GOAL]: InterventionStepText.HINT_GOAL,
+  [MtssInterventionStep.STRATEGY]: InterventionStepText.HINT_STRATEGY,
+  [MtssInterventionStep.SCHEDULE]: InterventionStepText.HINT_SCHEDULE,
+  [MtssInterventionStep.SAFETY]: InterventionStepText.HINT_SAFETY,
+};
+
 // The steps of the form for a tier. A tier is chosen before the safety step, so before it Tier 1 shows no safety step.
 const ALL_STEPS: readonly { value: MtssInterventionStep; label: InterventionStepText }[] = [
   { value: MtssInterventionStep.STUDENT, label: InterventionStepText.STUDENT },

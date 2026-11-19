@@ -11,6 +11,7 @@ import {
   parseNumber,
   progressLabel,
   reviewOn,
+  STEP_HINT,
   stepErrors,
   stepsFor,
   type InterventionForm,
@@ -220,5 +221,14 @@ describe("what the list says about an intervention", () => {
 
   it("reviews an intervention after its weeks", () => {
     expect(reviewOn("2026-11-16", 6)).toBe("2026-12-28");
+  });
+});
+
+describe("what each step says it is for", () => {
+  it("has a hint for every step but the review, which has its own text", () => {
+    const steps = Object.values(MtssInterventionStep).filter((step) => step !== MtssInterventionStep.REVIEW);
+
+    expect(steps.every((step) => (STEP_HINT[step] ?? "").length > 20)).toBe(true);
+    expect(STEP_HINT[MtssInterventionStep.REVIEW]).toBeUndefined();
   });
 });

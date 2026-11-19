@@ -42,6 +42,7 @@
             <button type="button" class="row" onclick={() => intake.chooseStudent(student)}>
               <span class="name">{student.full_name}</span>
               <span class="muted">{student.grade?.name ?? ""}{student.nis ? ` (${student.nis})` : ""}</span>
+              <span class="muted">{GENDER_LABEL[student.gender]}</span>
             </button>
           </li>
         {/each}
@@ -61,23 +62,21 @@
   }
 
   .results {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    max-height: 18rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
-    overflow-y: auto;
     list-style: none;
   }
 
   .row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
+    flex-direction: column;
+    gap: var(--space-1);
     width: 100%;
-    padding: var(--space-2) var(--space-3);
+    height: 100%;
+    padding: var(--space-3) var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -88,6 +87,7 @@
 
     &:hover,
     &:focus-visible {
+      border-color: var(--color-primary);
       background: var(--color-surface-sunken);
     }
   }

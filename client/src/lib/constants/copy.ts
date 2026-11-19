@@ -1800,6 +1800,13 @@ export enum InterventionText {
 export enum InterventionStepText {
   SUMMARY = "Summary",
   SUMMARY_EMPTY = "Not chosen yet",
+  HINT_STUDENT = "Pick the student who needs extra support. Only students of this class are listed.",
+  HINT_FOCUS_AREA = "A focus area is the skill or behavior the intervention works on. A student can have one running intervention per focus area.",
+  HINT_TIER = "The tier sets how long the intervention lasts, how often you check in, and whether a safety screen is needed.",
+  HINT_GOAL = "Choose what the student should reach, where they start, and when the goal counts as met.",
+  HINT_STRATEGY = "Pick the strategies the teacher will use. Each one comes from the strategy library.",
+  HINT_SCHEDULE = "The duration and the check-in frequency are the ones this tier allows. The review date follows from the duration.",
+  HINT_SAFETY = "A short screen before a Tier 2 or Tier 3 intervention starts. Tick every statement that is true for this student.",
   SUMMARY_REVIEW = "Review Date",
   STEPS_LABEL = "Steps to start an intervention",
   STEP = "Step",
