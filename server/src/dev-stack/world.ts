@@ -4,7 +4,7 @@ import type { Permission } from "../permissions";
 import { UnitKey, actorById, actorByPerson, type DevActor } from "./actors";
 
 // What the fake Central holds, in the shapes the Learnspace sync reads (see validation/central-*.ts).
-export type CentralMember = { type: "EMPLOYEE"; id: string; person_id: string; email: string; full_name: string };
+export type CentralMember = { type: "EMPLOYEE"; id: string; person_id: string; email: string; full_name: string; job_position: string };
 export type CentralYear = {
   academic_year_id: string;
   academic_year: string;
@@ -97,7 +97,7 @@ const CLASS_SPECS: readonly ClassSpec[] = [
 const FIRST_NAMES = ["Alya", "Budi", "Citra", "Dimas", "Eka", "Farah", "Galih", "Hana", "Indra", "Jihan", "Kirana", "Lukman", "Maya", "Nadia", "Oka", "Putri", "Raka", "Salsa", "Tegar", "Umar", "Vina", "Wulan", "Xavier", "Yuni", "Zaki"];
 const LAST_NAMES = ["Pratama", "Santoso", "Wijaya", "Lestari", "Hidayat", "Kusuma", "Permata", "Saputra"];
 
-const member = (actor: DevActor): CentralMember => ({ type: "EMPLOYEE", id: `dev-emp-${actor.id}`, person_id: actor.personId, email: actor.email, full_name: actor.name });
+const member = (actor: DevActor): CentralMember => ({ type: "EMPLOYEE", id: `dev-emp-${actor.id}`, person_id: actor.personId, email: actor.email, full_name: actor.name, job_position: actor.role });
 
 // The academic year that holds today: it began on the 1st of July, so the week, month and semester views always have days.
 export function buildYear(today: string): CentralYear {
