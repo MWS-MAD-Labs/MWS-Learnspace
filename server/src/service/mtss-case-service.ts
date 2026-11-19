@@ -133,7 +133,7 @@ export class MtssCaseService {
         grade: row.grade,
         gender: row.gender,
         is_active: row.is_active,
-        se_teachers: row.supports.map((support) => ({ person_id: support.member_person_id, name: support.member_name })),
+        se_teachers: row.supports.map((support) => ({ person_id: support.member_person_id, name: support.member_name, is_you: support.member_person_id === principal.claims.sub })),
         open_since: row.mtss_cases.length === 0 ? null : row.mtss_cases.reduce((oldest, entry) => (entry.opened_at < oldest ? entry.opened_at : oldest), row.mtss_cases[0]!.opened_at).toISOString(),
         open_cases: row.mtss_cases.map((entry) => ({
           id: entry.id,

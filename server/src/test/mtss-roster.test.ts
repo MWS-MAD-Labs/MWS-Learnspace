@@ -20,7 +20,7 @@ type Row = {
   is_active: boolean;
   grade: { name: string } | null;
   class: { id: string; name: string } | null;
-  se_teachers: { person_id: string; name: string }[];
+  se_teachers: { person_id: string; name: string; is_you: boolean }[];
   open_since: string | null;
 };
 type Page<T> = { items: T[]; paging: { total: number; size: number } };
@@ -66,6 +66,9 @@ describe("the student roster", () => {
     expect(ana.grade?.name).toBe("Grade 1");
     expect(ana.se_teachers).toHaveLength(1);
     expect(ana.se_teachers[0]!.person_id).toBe(world.teacherOne.sub);
+    expect(ana.se_teachers[0]!.is_you).toBe(true);
+    const other = (await students(await signIn(world.coordinator, MANAGER))).body.data!.items.find((row) => row.full_name === "Ana")!;
+    expect(other.se_teachers[0]!.is_you).toBe(false);
   });
 
   it("shows a special education teacher only the students that teacher supports", async () => {

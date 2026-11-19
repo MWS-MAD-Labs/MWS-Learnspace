@@ -92,7 +92,8 @@ export type MtssStudentRow = {
   // The status Central gives the student.
   is_active: boolean;
   // The special education teachers who support the student.
-  se_teachers: MtssPersonRef[];
+  // is_you marks the person who asked, so a screen can say "You" for them.
+  se_teachers: (MtssPersonRef & { is_you: boolean })[];
   // When the oldest open case of the student was opened, null without one. The screen turns it into a duration.
   open_since: string | null;
   open_cases: { id: string; case_number: string; areas: MtssArea[]; status: MtssCaseStatus; tier: MtssTier | null }[];
