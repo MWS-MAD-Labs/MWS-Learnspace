@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import InterventionEditDialog from "#lib/components/mtss/InterventionEditDialog.svelte";
   import InterventionActionDialogs from "#lib/components/mtss/InterventionActionDialogs.svelte";
   import CheckInDialog from "#lib/components/mtss/CheckInDialog.svelte";
   import CheckInTable from "#lib/components/mtss/CheckInTable.svelte";
@@ -55,6 +56,7 @@
             items={[
               ...(actions.resume ? [{ label: InterventionActionText.RESUME, action: () => void state.actions.resume() }] : []),
               ...(actions.pause ? [{ label: InterventionActionText.PAUSE, action: () => state.actions.openPause() }] : []),
+              ...(actions.edit ? [{ label: InterventionActionText.EDIT, action: () => void state.edit.open() }] : []),
               ...(actions.end ? [{ label: InterventionActionText.END, action: () => state.actions.openEnd() }] : []),
               ...(actions.owner ? [{ label: InterventionActionText.OWNER, action: () => state.actions.openOwner() }] : []),
             ]}
@@ -79,6 +81,7 @@
     </div>
     <CheckInDialog {state} {today} />
     <InterventionActionDialogs actions={state.actions} />
+    <InterventionEditDialog edit={state.edit} />
   {:else if state.status === LoadStatus.NOT_FOUND || state.status === LoadStatus.FORBIDDEN}
     <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
   {:else if state.status === LoadStatus.UNAVAILABLE}

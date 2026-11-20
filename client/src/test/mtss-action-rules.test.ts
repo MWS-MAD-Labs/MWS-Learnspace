@@ -10,17 +10,17 @@ const as = (status: MtssInterventionStatus, can: boolean) => intervention({ stat
 
 describe("which changes an intervention offers the person", () => {
   it("offers pause and end, and not resume, to someone who may change a running intervention", () => {
-    expect(interventionActions(as(MtssInterventionStatus.ACTIVE, true), WRITER)).toEqual({ pause: true, resume: false, end: true, owner: false });
+    expect(interventionActions(as(MtssInterventionStatus.ACTIVE, true), WRITER)).toEqual({ pause: true, resume: false, edit: true, end: true, owner: false });
   });
 
   it("offers resume and end, and not pause, for a paused intervention", () => {
-    expect(interventionActions(as(MtssInterventionStatus.PAUSED, true), WRITER)).toEqual({ pause: false, resume: true, end: true, owner: false });
+    expect(interventionActions(as(MtssInterventionStatus.PAUSED, true), WRITER)).toEqual({ pause: false, resume: true, edit: true, end: true, owner: false });
   });
 
   it("offers nothing for an intervention that has ended, not even to a manager", () => {
     const actions = interventionActions(as(MtssInterventionStatus.COMPLETED, true), MANAGER);
 
-    expect(actions).toEqual({ pause: false, resume: false, end: false, owner: false });
+    expect(actions).toEqual({ pause: false, resume: false, edit: false, end: false, owner: false });
     expect(hasActions(actions)).toBe(false);
   });
 

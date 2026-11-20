@@ -1,12 +1,13 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
+import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssGoalTemplatePath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   mtssCheckInResponseSchema,
   mtssCheckInsResponseSchema,
   mtssFocusAreasResponseSchema,
   mtssGoalTemplateListResponseSchema,
+  mtssGoalTemplateResponseSchema,
   mtssInterventionListResponseSchema,
   mtssInterventionOptionsResponseSchema,
   mtssInterventionResponseSchema,
@@ -18,6 +19,7 @@ import {
   type MtssPerson,
   type OwnerBody,
   type PauseBody,
+  type UpdateInterventionBody,
   type ResumeBody,
   type MtssCheckIn,
   type MtssFocusArea,
@@ -89,3 +91,9 @@ export const pauseIntervention = (id: string, body: PauseBody) => interventionAc
 export const resumeIntervention = (id: string, body: ResumeBody) => interventionAction(id, MtssInterventionAction.RESUME, "PUT", body);
 export const endIntervention = (id: string, body: EndBody) => interventionAction(id, MtssInterventionAction.END, "POST", body);
 export const changeInterventionOwner = (id: string, body: OwnerBody) => interventionAction(id, MtssInterventionAction.OWNER, "PUT", body);
+
+export const fetchGoalTemplate = (id: string): Promise<ApiResult<MtssGoalTemplate>> => read(mtssGoalTemplatePath(id), mtssGoalTemplateResponseSchema);
+
+export async function updateIntervention(id: string, body: UpdateInterventionBody): Promise<ChangeResult<MtssIntervention>> {
+  return change(await putJsonWithRefresh(mtssInterventionPath(id), body), [HttpStatus.OK], parseIntervention);
+}

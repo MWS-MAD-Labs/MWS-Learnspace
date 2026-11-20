@@ -94,6 +94,8 @@ export const mtssPersonSchema = z.object({ person_id: z.string().min(1).max(LIMI
 export const mtssPeopleResponseSchema = z.object({ data: z.object({ items: z.array(mtssPersonSchema), paging }) });
 export type MtssPerson = z.infer<typeof mtssPersonSchema>;
 
+// What changing an intervention sends: its target, criterion, frequency and strategies. Tier, goal and mode never change.
+export type UpdateInterventionBody = { target_value: number | null; criterion: MtssCriterion; frequency: MtssFrequency; strategy_ids: string[]; expected_version: number };
 export type PauseBody = { reason: MtssPauseReason; expected_version: number };
 export type ResumeBody = { expected_version: number };
 export type EndBody = { outcome: MtssOutcome; next_step: MtssNextStep; expected_version: number };
@@ -124,6 +126,7 @@ export const mtssGoalTemplateSchema = z.object({
   version: z.number().int().positive(),
 });
 
+export const mtssGoalTemplateResponseSchema = z.object({ data: mtssGoalTemplateSchema });
 export const mtssGoalTemplateListResponseSchema = z.object({ data: z.object({ items: z.array(mtssGoalTemplateSchema), paging }) });
 
 export const mtssStrategySchema = z.object({

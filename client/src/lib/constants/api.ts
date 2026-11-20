@@ -327,6 +327,7 @@ export type MtssPath =
   | `/api/mtss/interventions/${string}`
   | `/api/mtss/check-ins/${string}`
   | `/api/mtss/people?${string}`
+  | `/api/mtss/goal-templates/${string}`
   | "/api/mtss/focus-areas";
 
 export enum MtssQuery {
@@ -360,6 +361,7 @@ export enum MtssInterventionAction {
 }
 
 export const mtssInterventionActionPath = (id: string, action: MtssInterventionAction): MtssPath => `/api/mtss/interventions/${encodeURIComponent(id)}/${action}`;
+export const mtssGoalTemplatePath = (id: string): MtssPath => `/api/mtss/goal-templates/${encodeURIComponent(id)}`;
 export const mtssPeoplePath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/people?${mtssQuery(params)}`;
 export const mtssCheckInPath = (id: string): MtssPath => `/api/mtss/check-ins/${encodeURIComponent(id)}`;
 export const mtssInterventionsPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/interventions?${mtssQuery(params)}`;

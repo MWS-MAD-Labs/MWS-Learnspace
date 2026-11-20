@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath } from "#lib/constants/api.ts";
+import { MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssInterventionActionPath, mtssGoalTemplatePath, mtssInterventionPath, mtssPeoplePath, mtssStrategiesPath } from "#lib/constants/api.ts";
 import { CheckInText, InterventionActionText, InterventionDetailText } from "#lib/constants/copy.ts";
 import { MtssInterventionStatus, MtssSignal } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -9,7 +9,7 @@ import { classRoute } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { CHECK_IN_ID, INTERVENTION_ID, SECOND_CHECK_IN_ID, SECOND_STRATEGY_ID, STRATEGY_ID, checkIn, intervention, levelGoal } from "./intervention-fixtures.ts";
+import { CHECK_IN_ID, GOAL_ID, INTERVENTION_ID, AREA_ID, goal, strategy, SECOND_CHECK_IN_ID, SECOND_STRATEGY_ID, STRATEGY_ID, checkIn, intervention, levelGoal } from "./intervention-fixtures.ts";
 import { MtssProgressMode } from "#lib/constants/mtss.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -400,5 +400,81 @@ describe("pausing, resuming, ending and the owner", () => {
 
     await vi.waitFor(() => expect(call(fetch, "PUT")).toHaveLength(1));
     expect(call(fetch, "PUT")[0]!.body).toEqual({ owner_person_id: "p-new", expected_version: 1 });
+  });
+});
+
+describe("changing the intervention", () => {
+  const choices = {
+    [mtssGoalTemplatePath(GOAL_ID)]: [ok(goal())],
+    [mtssStrategiesPath({ focus_area_id: AREA_ID, tier: "TIER_2", include_universal: "true", size: "100" })]: [ok({ items: [strategy(), strategy({ id: SECOND_STRATEGY_ID, name: "Pair Reading" })], paging: { page: 1, size: 100, total: 2, total_pages: 1 } })],
+  };
+  const openEdit = async (routes: Parameters<typeof mockApi>[0] = {}, made = intervention()) => {
+    const fetch = open({ ...choices, ...routes }, made);
+    await userEvent.click(await screen.findByRole("button", { name: InterventionActionText.MORE }));
+    await userEvent.click(screen.getByRole("menuitem", { name: InterventionActionText.EDIT }));
+    return { fetch, form: dialog() };
+  };
+
+  it("offers Edit Intervention only to someone who may change it", async () => {
+    open({}, intervention({ can_edit: false, can_end: false }));
+    await screen.findByLabelText(InterventionDetailText.FACTS);
+
+    expect(screen.queryByRole("button", { name: InterventionActionText.MORE })).not.toBeInTheDocument();
+  });
+
+  it("opens as the intervention is, with the criteria of the goal, the frequencies of the tier and the strategies that fit, and Save off", async () => {
+    const { form } = await openEdit();
+
+    expect(await form.findByLabelText(/^Target \(words per minute\)/)).toHaveValue(60);
+    expect(form.getByRole("radio", { name: "Target reached three times in a row" })).toBeChecked();
+    expect(form.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent?.trim())).toEqual(["Target reached once", "Target reached three times in a row", "Once a week", "Twice a week"]);
+    expect(form.getByRole("checkbox", { name: "Read Aloud" })).toBeChecked();
+    expect(form.getByRole("checkbox", { name: "Pair Reading" })).not.toBeChecked();
+    expect(form.getByRole("button", { name: InterventionActionText.EDIT_SAVE })).toBeDisabled();
+  });
+
+  it("sends what changed with the version, and reads the intervention again", async () => {
+    const changed = intervention({ target_value: 65, version: 2 });
+    const { fetch, form } = await openEdit({ [mtssInterventionPath(INTERVENTION_ID)]: [ok(intervention()), ok(changed), ok(changed)] });
+    const target = await form.findByLabelText(/^Target \(/);
+    await userEvent.clear(target);
+    await userEvent.type(target, "65");
+    await userEvent.click(form.getByRole("radio", { name: "Twice a week" }));
+    await userEvent.click(form.getByRole("checkbox", { name: "Pair Reading" }));
+    expect(form.getByRole("button", { name: InterventionActionText.EDIT_SAVE })).toBeEnabled();
+
+    await userEvent.click(form.getByRole("button", { name: InterventionActionText.EDIT_SAVE }));
+
+    await vi.waitFor(() => expect(posts(fetch, "PUT")).toHaveLength(1));
+    expect(JSON.parse(String(posts(fetch, "PUT")[0]![1]!.body))).toEqual({ target_value: 65, criterion: "TARGET_THREE_IN_ROW", frequency: "TWICE_WEEKLY", strategy_ids: [STRATEGY_ID, SECOND_STRATEGY_ID], expected_version: 1 });
+    await vi.waitFor(() => expect(toast.items.map((entry) => entry.message)).toContain(InterventionActionText.EDIT_SAVED));
+    expect(await screen.findByText("65 words per minute")).toBeInTheDocument();
+  });
+
+  it("refuses a target that is not better than the baseline, as soon as it is typed", async () => {
+    const { form } = await openEdit();
+    const target = await form.findByLabelText(/^Target \(/);
+
+    await userEvent.clear(target);
+    await userEvent.type(target, "30");
+
+    expect(await form.findByText("The target has to be higher than the baseline.")).toBeInTheDocument();
+    expect(form.getByRole("button", { name: InterventionActionText.EDIT_SAVE })).toBeDisabled();
+  });
+
+  it("does not ask for a target when there is no baseline to compare it with", async () => {
+    const { form } = await openEdit({ [mtssInterventionPath(INTERVENTION_ID)]: [ok(intervention({ baseline: { value: null, signal: null }, target_value: null })), ok(intervention())] }, intervention({ baseline: { value: null, signal: null }, target_value: null }));
+    await form.findByRole("checkbox", { name: "Read Aloud" });
+    expect(form.queryByLabelText(/^Target \(/)).not.toBeInTheDocument();
+  });
+
+  it("shows the reason of the server and keeps the dialog when someone else changed it first", async () => {
+    const { form } = await openEdit({ [mtssInterventionPath(INTERVENTION_ID)]: [ok(intervention()), { status: 409, body: { errors: "Someone else changed this intervention" } }] });
+    await userEvent.click(await form.findByRole("radio", { name: "Twice a week" }));
+
+    await userEvent.click(form.getByRole("button", { name: InterventionActionText.EDIT_SAVE }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent("Someone else changed this intervention");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

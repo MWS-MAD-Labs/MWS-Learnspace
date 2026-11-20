@@ -33,9 +33,10 @@ export function interventionActions(intervention: MtssIntervention, permissions:
   return {
     pause: intervention.can_edit && running,
     resume: intervention.can_edit && paused,
+    edit: intervention.can_edit && (running || paused),
     end: intervention.can_end && (running || paused),
     owner: permissions.includes(Permission.MTSS_MANAGE) && (running || paused),
   };
 }
 
-export const hasActions = (actions: ReturnType<typeof interventionActions>) => actions.pause || actions.resume || actions.end || actions.owner;
+export const hasActions = (actions: ReturnType<typeof interventionActions>) => actions.pause || actions.resume || actions.edit || actions.end || actions.owner;
