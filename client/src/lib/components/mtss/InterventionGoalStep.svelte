@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChoiceCards, InlineLoader, RadioGroup, TextInput } from "#lib/components/ui/index.ts";
+  import { InlineLoader, RadioGroup, TextInput } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { InterventionStepText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -15,7 +15,7 @@
     goal.mode === MtssProgressMode.QUANTITATIVE
       ? `${InterventionStepText.GOAL_NUMBER}: ${goal.unit}, ${goal.direction === MtssDirection.LOWER_IS_BETTER ? InterventionStepText.GOAL_LOWER : InterventionStepText.GOAL_HIGHER}`
       : InterventionStepText.GOAL_LEVEL;
-  const goalOptions = $derived(intake.goals.map((goal) => ({ value: goal.id, label: goal.title, detail: measure(goal) })));
+  const goalOptions = $derived(intake.goals.map((goal) => ({ value: goal.id, label: `${goal.title} (${measure(goal)})` })));
   const signals = Object.values(MtssSignal).map((signal) => ({ value: signal, label: SIGNAL_LABEL[signal] }));
   const criteria = $derived((intake.goal?.criteria ?? []).map((criterion) => ({ value: criterion, label: CRITERION_LABEL[criterion] })));
 </script>
@@ -25,7 +25,7 @@
 {:else if goalOptions.length === 0}
   <p class="muted">{InterventionStepText.GOAL_NONE}</p>
 {:else}
-  <ChoiceCards id="intervention-goal" legend={InterventionStepText.GOAL_LEGEND} options={goalOptions} value={intake.form.goal_template_id === "" ? undefined : intake.form.goal_template_id} onchange={(id) => intake.chooseGoal(intake.goals.find((goal) => goal.id === id)!)} minWidth="16rem" />
+  <RadioGroup id="intervention-goal" legend={InterventionStepText.GOAL_LEGEND} options={goalOptions} value={intake.form.goal_template_id === "" ? undefined : intake.form.goal_template_id} onchange={(id) => intake.chooseGoal(intake.goals.find((goal) => goal.id === id)!)} />
   {#if errors.goal}
     <p class="error" role="alert">{errors.goal}</p>
   {/if}
@@ -33,55 +33,54 @@
   {#if intake.goal}
     <div class="measure">
       {#if intake.goal.mode === MtssProgressMode.QUANTITATIVE}
-        <TextInput
-          id="intervention-baseline"
-          label="{InterventionStepText.BASELINE} ({intake.goal.unit})"
-          type={InputType.NUMBER}
-          min={0}
-          max={LIMITS.MTSS_VALUE_MAX}
-          value={intake.form.baseline_value}
-          error={errors.baseline}
-          oninput={(value) => intake.set("baseline_value", value)}
-        />
-        <TextInput
-          id="intervention-target"
-          label="{InterventionStepText.TARGET} ({intake.goal.unit})"
-          type={InputType.NUMBER}
-          min={0}
-          max={LIMITS.MTSS_VALUE_MAX}
-          value={intake.form.target_value}
-          error={errors.target}
-          oninput={(value) => intake.set("target_value", value)}
-        />
-      {:else}
-        <div class="wide">
-          <RadioGroup id="intervention-level" legend={InterventionStepText.BASELINE_LEVEL} options={signals} value={intake.form.baseline_signal ?? undefined} onchange={(signal) => intake.setBaselineSignal(signal)} />
-          {#if errors.level}
-            <p class="error" role="alert">{errors.level}</p>
-          {/if}
+        <div class="pair">
+          <TextInput
+            id="intervention-baseline"
+            label="{InterventionStepText.BASELINE} ({intake.goal.unit})"
+            type={InputType.NUMBER}
+            min={0}
+            max={LIMITS.MTSS_VALUE_MAX}
+            value={intake.form.baseline_value}
+            error={errors.baseline}
+            oninput={(value) => intake.set("baseline_value", value)}
+          />
+          <TextInput
+            id="intervention-target"
+            label="{InterventionStepText.TARGET} ({intake.goal.unit})"
+            type={InputType.NUMBER}
+            min={0}
+            max={LIMITS.MTSS_VALUE_MAX}
+            value={intake.form.target_value}
+            error={errors.target}
+            oninput={(value) => intake.set("target_value", value)}
+          />
         </div>
-      {/if}
-      <div class="criterion">
-        <RadioGroup id="intervention-criterion" legend={InterventionStepText.CRITERION} options={criteria} value={intake.form.criterion ?? undefined} onchange={(criterion) => intake.setCriterion(criterion)} />
-        {#if errors.criterion}
-          <p class="error" role="alert">{errors.criterion}</p>
+      {:else}
+        <RadioGroup id="intervention-level" legend={InterventionStepText.BASELINE_LEVEL} options={signals} value={intake.form.baseline_signal ?? undefined} onchange={(signal) => intake.setBaselineSignal(signal)} />
+        {#if errors.level}
+          <p class="error" role="alert">{errors.level}</p>
         {/if}
-      </div>
+      {/if}
+      <RadioGroup id="intervention-criterion" legend={InterventionStepText.CRITERION} options={criteria} value={intake.form.criterion ?? undefined} onchange={(criterion) => intake.setCriterion(criterion)} />
+      {#if errors.criterion}
+        <p class="error" role="alert">{errors.criterion}</p>
+      {/if}
     </div>
   {/if}
 {/if}
 
 <style lang="scss">
   .measure {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: var(--space-4);
     margin-top: var(--space-4);
   }
 
-  .wide,
-  .criterion {
-    min-width: 0;
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
   }
 
   .muted {

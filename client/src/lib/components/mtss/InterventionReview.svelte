@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Badge, Button } from "#lib/components/ui/index.ts";
   import { GENDER_LABEL } from "#lib/constants/academic.ts";
-  import { InterventionStepText } from "#lib/constants/copy.ts";
+  import { ClassText, InterventionStepText } from "#lib/constants/copy.ts";
   import { MtssInterventionStep, MtssProgressMode } from "#lib/constants/mtss.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { MtssInterventionFormState } from "#lib/stores/mtss-intervention-form.svelte.ts";
@@ -18,39 +18,29 @@
   const edit = (what: string) => `${InterventionStepText.EDIT}: ${what}`;
 </script>
 
-<div class="review">
-  <div class="tiles">
-    <section class="tile">
-      <header>
-        <h3>{InterventionStepText.STUDENT}</h3>
-        <Button label={edit(InterventionStepText.STUDENT)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.STUDENT)} />
-      </header>
+<dl class="review">
+  <div class="row">
+    <dt>{InterventionStepText.STUDENT}</dt>
+    <dd>
       <p>{intake.chosen?.full_name}</p>
-      {#if intake.chosen?.grade}<p class="muted">{intake.chosen.grade.name}</p>{/if}
+      <p class="muted">{intake.chosen?.grade?.name ?? ClassText.EMPTY_VALUE}</p>
       {#if intake.chosen}<p class="muted">{GENDER_LABEL[intake.chosen.gender]}</p>{/if}
-    </section>
-
-    <section class="tile">
-      <header>
-        <h3>{InterventionStepText.FOCUS_AREA}</h3>
-        <Button label={edit(InterventionStepText.FOCUS_AREA)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.FOCUS_AREA)} />
-      </header>
-      <p>{area}</p>
-    </section>
-
-    <section class="tile">
-      <header>
-        <h3>{InterventionStepText.TIER}</h3>
-        <Button label={edit(InterventionStepText.TIER)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.TIER)} />
-      </header>
-      <p>{form.tier ? TIER_LABEL[form.tier] : ""}</p>
-    </section>
-
-    <section class="tile">
-      <header>
-        <h3>{InterventionStepText.GOAL}</h3>
-        <Button label={edit(InterventionStepText.GOAL)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.GOAL)} />
-      </header>
+    </dd>
+    <dd class="edit"><Button label={edit(InterventionStepText.STUDENT)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.STUDENT)} /></dd>
+  </div>
+  <div class="row">
+    <dt>{InterventionStepText.FOCUS_AREA}</dt>
+    <dd><p>{area}</p></dd>
+    <dd class="edit"><Button label={edit(InterventionStepText.FOCUS_AREA)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.FOCUS_AREA)} /></dd>
+  </div>
+  <div class="row">
+    <dt>{InterventionStepText.TIER}</dt>
+    <dd><p>{form.tier ? TIER_LABEL[form.tier] : ""}</p></dd>
+    <dd class="edit"><Button label={edit(InterventionStepText.TIER)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.TIER)} /></dd>
+  </div>
+  <div class="row">
+    <dt>{InterventionStepText.GOAL}</dt>
+    <dd>
       {#if goal}
         <p>{goal.title}</p>
         {#if goal.mode === MtssProgressMode.QUANTITATIVE}
@@ -65,84 +55,77 @@
           <p class="muted">{InterventionStepText.CRITERION}: {CRITERION_LABEL[form.criterion]}</p>
         {/if}
       {/if}
-    </section>
-
-    <section class="tile">
-      <header>
-        <h3>{InterventionStepText.STRATEGY}</h3>
-        <Button label={edit(InterventionStepText.STRATEGY)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.STRATEGY)} />
-      </header>
-      {#if strategies.length === 0}
-        <p class="muted">{InterventionStepText.REVIEW_NONE}</p>
+    </dd>
+    <dd class="edit"><Button label={edit(InterventionStepText.GOAL)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.GOAL)} /></dd>
+  </div>
+  <div class="row">
+    <dt>{InterventionStepText.STRATEGY}</dt>
+    <dd>
+      {#each strategies as strategy (strategy.id)}
+        <p>{strategy.name}</p>
       {:else}
-        {#each strategies as strategy (strategy.id)}
-          <p>{strategy.name}</p>
-        {/each}
-      {/if}
-    </section>
-
-    <section class="tile">
-      <header>
-        <h3>{InterventionStepText.SCHEDULE}</h3>
-        <Button label={edit(InterventionStepText.SCHEDULE)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.SCHEDULE)} />
-      </header>
+        <p class="muted">{InterventionStepText.REVIEW_NONE}</p>
+      {/each}
+    </dd>
+    <dd class="edit"><Button label={edit(InterventionStepText.STRATEGY)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.STRATEGY)} /></dd>
+  </div>
+  <div class="row">
+    <dt>{InterventionStepText.SCHEDULE}</dt>
+    <dd>
       {#if form.duration_weeks !== null && form.frequency !== null}
         <p>{form.duration_weeks} {InterventionStepText.WEEKS}</p>
         <p>{FREQUENCY_LABEL[form.frequency]}</p>
         <p class="muted">{InterventionStepText.STARTS}: {shortDateLabel(start)}</p>
         <p class="muted">{InterventionStepText.REVIEW_ON}: {shortDateLabel(reviewOn(start, form.duration_weeks))}</p>
       {/if}
-    </section>
-
-    {#if intake.rule?.needsSafetyScreen}
-      <section class="tile">
-        <header>
-          <h3>{InterventionStepText.SAFETY}</h3>
-          <Button label={edit(InterventionStepText.SAFETY)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.SAFETY)} />
-        </header>
-        <div class="outcome" role="status">
-          <Badge label={OUTCOME_LABEL[intake.outcome]} tone={OUTCOME_TONE[intake.outcome]} />
-          <span class="muted">{OUTCOME_MEANING[intake.outcome]}</span>
-        </div>
-      </section>
-    {/if}
+    </dd>
+    <dd class="edit"><Button label={edit(InterventionStepText.SCHEDULE)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.SCHEDULE)} /></dd>
   </div>
-  <p class="muted">{InterventionStepText.REVIEW_HINT}</p>
-</div>
+  {#if intake.rule?.needsSafetyScreen}
+    <div class="row">
+      <dt>{InterventionStepText.SAFETY}</dt>
+      <dd role="status">
+        <p><Badge label={OUTCOME_LABEL[intake.outcome]} tone={OUTCOME_TONE[intake.outcome]} /></p>
+        <p class="muted">{OUTCOME_MEANING[intake.outcome]}</p>
+      </dd>
+      <dd class="edit"><Button label={edit(InterventionStepText.SAFETY)} variant={ButtonVariant.GHOST} onclick={() => intake.goTo(MtssInterventionStep.SAFETY)} /></dd>
+    </div>
+  {/if}
+</dl>
+<p class="muted">{InterventionStepText.REVIEW_HINT}</p>
 
 <style lang="scss">
   .review {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    gap: var(--space-3);
-  }
-
-  .tile {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-  }
-
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  h3 {
     margin: 0;
-    font-size: var(--text-md);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    align-items: start;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--color-border-subtle);
+
+    &:first-child {
+      border-top: 0;
+    }
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      dt {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
   }
 
   p {
@@ -154,10 +137,7 @@
     font-size: var(--text-sm);
   }
 
-  .outcome {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
+  .edit {
+    justify-self: end;
   }
 </style>

@@ -140,44 +140,6 @@ describe("the student and the focus area", () => {
   });
 });
 
-describe("what was chosen so far", () => {
-  const chips = () => within(screen.getByRole("list", { name: InterventionStepText.SUMMARY })).getAllByRole("listitem").map((item) => item.textContent);
-
-  it("shows a chip for each value chosen, one for each, and the name of the step for what is still to come", async () => {
-    open();
-    await screen.findByRole("button", { name: /Ana Putri/ });
-    expect(chips()).toEqual(["Student", "Focus Area", "Tier", "Goal", "Strategy", "Schedule"]);
-
-    await toTier("Tier 2");
-    expect(chips()).toEqual(["Ana Putri", "Indonesian", "Tier 2", "Goal", "Strategy", "Schedule"]);
-
-    await fillNumberGoal();
-    await next();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Pair Reading" }));
-    expect(chips()).toEqual(["Ana Putri", "Indonesian", "Tier 2", "Reading Fluency", "40 to 60 words per minute", "Read Aloud", "Pair Reading", "Schedule"]);
-    await next();
-    await userEvent.click(await screen.findByRole("radio", { name: "6 weeks" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
-    expect(chips().slice(-2)).toEqual(["6 weeks", "Once a week"]);
-  });
-
-  it("leaves the review to the step itself", async () => {
-    open();
-    await toTier("Tier 2");
-    await fillNumberGoal();
-    await next();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
-    await next();
-    await userEvent.click(await screen.findByRole("radio", { name: "6 weeks" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
-    await next();
-    await next();
-
-    expect(screen.queryByRole("list", { name: InterventionStepText.SUMMARY })).not.toBeInTheDocument();
-  });
-});
-
 describe("the buttons of the wizard", () => {
   it("has Cancel on the first step only, where Back would be, and Back and Next on the others", async () => {
     open();
@@ -214,10 +176,17 @@ describe("the tier and its rules", () => {
 
     expect(heading()).toHaveTextContent("Step 3 of 7: Tier");
     expect(nextButton()).toBeDisabled();
-    const table = screen.getByRole("table", { name: InterventionStepText.COMPARE_LABEL });
-    expect(within(table).getByText("2 / 4 / 6 weeks")).toBeInTheDocument();
-    expect(within(table).getByText("6 / 8 weeks")).toBeInTheDocument();
-    expect(within(table).getByText("4 / 6 weeks")).toBeInTheDocument();
+    expect(screen.queryByLabelText(InterventionStepText.COMPARE_LABEL)).not.toBeInTheDocument();
+
+    await userEvent.click(await radio(/^Tier 2/));
+    const rules = within(screen.getByLabelText(InterventionStepText.COMPARE_LABEL));
+    expect(rules.getByText("6 / 8 weeks")).toBeInTheDocument();
+    expect(rules.getByText("Once a week / Twice a week")).toBeInTheDocument();
+    expect(rules.getByText(InterventionStepText.RULE_SAFETY_YES)).toBeInTheDocument();
+
+    await userEvent.click(await radio(/^Tier 1/));
+    expect(within(screen.getByLabelText(InterventionStepText.COMPARE_LABEL)).getByText("2 / 4 / 6 weeks")).toBeInTheDocument();
+    expect(within(screen.getByLabelText(InterventionStepText.COMPARE_LABEL)).getByText(InterventionStepText.RULE_SAFETY_NO)).toBeInTheDocument();
   });
 
   it("has no safety step for Tier 1, and a safety step for Tier 2", async () => {
@@ -239,8 +208,8 @@ describe("the goal", () => {
     const fetch = open();
     await toTier("Tier 2");
 
-    expect(await radio(/^Reading Fluency Measured by a number: words per minute, higher is better$/)).toBeInTheDocument();
-    expect(await radio(/^Self-Regulation Measured by observation$/)).toBeInTheDocument();
+    expect(await radio(/Reading Fluency \(Measured by a number: words per minute, higher is better\)/)).toBeInTheDocument();
+    expect(await radio(/Self-Regulation \(Measured by observation\)/)).toBeInTheDocument();
     expect(urls(fetch)).toContain(goalsPath("TIER_2"));
     expect(nextButton()).toBeDisabled();
     await fillNumberGoal();

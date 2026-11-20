@@ -98,36 +98,17 @@
 
   .yesno {
     display: flex;
-    gap: var(--space-2);
+    gap: var(--space-4);
     margin: 0;
     padding: 0;
     border: 0;
   }
 
   .choice {
-    position: relative;
-    padding: var(--space-1) var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     cursor: pointer;
-
-    &:has(input:checked) {
-      border-color: var(--color-primary);
-      background: var(--color-primary);
-      color: var(--color-text-inverse);
-      font-weight: 600;
-    }
-
-    &:has(input:focus-visible) {
-      outline: 2px solid var(--color-focus);
-      outline-offset: 2px;
-    }
-
-    input {
-      position: absolute;
-      opacity: 0;
-      pointer-events: none;
-    }
   }
 
   .outcome {

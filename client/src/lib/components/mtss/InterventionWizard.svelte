@@ -1,5 +1,4 @@
 <script lang="ts">
-  import InterventionChips from "./InterventionChips.svelte";
   import InterventionAreaStep from "./InterventionAreaStep.svelte";
   import InterventionGoalStep from "./InterventionGoalStep.svelte";
   import InterventionReview from "./InterventionReview.svelte";
@@ -32,9 +31,6 @@
   <Card>
     <Stepper label={InterventionStepText.STEPS_LABEL} steps={intake.steps} current={intake.step} reachable={(step) => canGoToStep(intake.form, intake.goal, intake.step, step)} ongo={(step) => intake.goTo(step)} />
   </Card>
-  {#if !intake.isLast}
-    <InterventionChips {intake} />
-  {/if}
 
   <Card>
     <div class="body">
