@@ -20,7 +20,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { Permission } from "../permissions";
 import type { MtssCheckInResponse, MtssInterventionChange, MtssInterventionOptions, MtssInterventionResponse, MtssPaging } from "../model/mtss-model";
 import { pagingOf } from "../model/mtss-model";
-import { addDays, formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
+import { addDays, daysBetween, formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import { openToAssignments, type AssignmentFacts, type FocusAreaRule } from "../utils/mtss-focus-area";
 import { criterionMet, type DoneCheckIn } from "../utils/mtss-progress";
@@ -151,7 +151,8 @@ function toResponse(row: Row, viewer: Viewer, classes: Map<string, string>, hist
     },
     check_ins_done: done.length,
     criterion_met: criterionMet(row.criterion, row.direction, target, done),
-    next_check_in_due: row.status === MtssInterventionStatus.ACTIVE ? addDays(lastAny ? isoOf(lastAny.date) : isoOf(row.started_on), FREQUENCY_DAYS[row.frequency]) : null,
+    next_check_in_due: row.status === MtssInterventionStatus.ACTIVE ? addDays(scheduleFrom(row, lastAny ? isoOf(lastAny.date) : null), FREQUENCY_DAYS[row.frequency]) : null,
+    resumed_on: row.resumed_on ? isoOf(row.resumed_on) : null,
     can_check_in: row.status === MtssInterventionStatus.ACTIVE && (owner ? viewer.canWrite : mayWorkOn(viewer, row.student_id, row.class_id, toRules(row.focus_area.rules))),
     can_edit: mayManage,
     can_end: mayManage,
@@ -159,6 +160,11 @@ function toResponse(row: Row, viewer: Viewer, classes: Map<string, string>, hist
     ...(history ? { history } : {}),
   };
 }
+
+// The day the next check-in counts from: the last check-in, the start, or the day it was resumed, whichever is latest. A pause is
+// not a late check-in, so the days of a pause do not make the next one overdue.
+const scheduleFrom = (row: { started_on: Date; resumed_on: Date | null }, lastCheckIn: string | null) =>
+  [isoOf(row.started_on), row.resumed_on ? isoOf(row.resumed_on) : null, lastCheckIn].filter((day): day is string => day !== null).sort().at(-1)!;
 
 async function classNames(ids: string[]) {
   const rows = await prismaClient.class.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
@@ -430,7 +436,14 @@ export class MtssInterventionService {
   static resume(id: string, request: MtssInterventionResumeRequest, principal: AuthPrincipal) {
     return MtssInterventionService.change(id, request.expected_version, principal, async (tx, current) => {
       if (current.status !== MtssInterventionStatus.PAUSED) throw new ResponseError(409, MtssErrorMessage.INTERVENTION_NOT_PAUSED);
-      await tx.mtssIntervention.update({ where: { id }, data: { status: MtssInterventionStatus.ACTIVE, pause_reason: null, paused_at: null, version: { increment: 1 } } });
+      // The days of the pause are given back to the plan: the review moves by them, and the next check-in counts from today.
+      const paused = await tx.mtssIntervention.findUniqueOrThrow({ where: { id }, select: { paused_at: true, review_on: true } });
+      const day = today();
+      const days = paused.paused_at ? Math.max(daysBetween(todayIn(SCHOOL_TIME_ZONE, paused.paused_at), day), 0) : 0;
+      await tx.mtssIntervention.update({
+        where: { id },
+        data: { status: MtssInterventionStatus.ACTIVE, pause_reason: null, paused_at: null, resumed_on: parseIsoDate(day), review_on: parseIsoDate(addDays(isoOf(paused.review_on), days)), version: { increment: 1 } },
+      });
       await log(tx, id, MtssAction.INTERVENTION_RESUMED, principal.user.id);
     });
   }

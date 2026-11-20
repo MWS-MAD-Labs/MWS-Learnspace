@@ -1442,6 +1442,8 @@ model MtssIntervention {
   opened_by        User                       @relation("MtssInterventionOpener", fields: [opened_by_id], references: [id], onDelete: Restrict)
   pause_reason     MtssPauseReason?
   paused_at        DateTime?
+  // The day it last went back to running: the next check-in counts from it, since a pause is not a late check-in.
+  resumed_on       DateTime?                  @db.Date
   outcome          MtssOutcome?
   next_step        MtssNextStep?
   completed_at     DateTime?

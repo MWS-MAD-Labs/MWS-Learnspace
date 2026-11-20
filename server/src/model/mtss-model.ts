@@ -91,6 +91,8 @@ export type MtssInterventionResponse = {
   duration_weeks: number;
   started_on: string;
   review_on: string;
+  // The day it was last resumed after a pause, if it ever was.
+  resumed_on: string | null;
   strategies: { id: string; name: string; overview: string; duration_minutes: number | null; group_friendly: boolean }[];
   safety: { outcome: MtssSafetyOutcome; pathway_reference: string | null; completed_at: string } | null;
   pause_reason: MtssPauseReason | null;

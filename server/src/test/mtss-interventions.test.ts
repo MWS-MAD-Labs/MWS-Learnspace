@@ -45,6 +45,7 @@ type Intervention = {
   can_edit: boolean;
   can_end: boolean;
   version: number;
+  resumed_on: string | null;
   history?: { action: string; at: string; by: Person; reason: string | null }[];
 };
 type CheckIn = { id: string; date: string; performed: boolean; value: number | null; signal: string | null; weekly_focus: string | null; author: Person; version: number; can_edit: boolean };
@@ -723,5 +724,63 @@ describe("what the detail tells about an intervention", () => {
 
     expect(list.body.data!.items.length).toBeGreaterThan(0);
     expect(list.body.data!.items.every((item) => item.history === undefined)).toBe(true);
+  });
+});
+
+describe("what a pause does to the plan", () => {
+  const pausedFor = async (id: string, days: number) => prismaClient.mtssIntervention.update({ where: { id }, data: { paused_at: new Date(Date.now() - days * 86_400_000) } });
+  const pause = (cookie: string, id: string, version: number) => call<Intervention>("PUT", `/api/mtss/interventions/${id}/pause`, cookie, { reason: "SCHOOL_BREAK", expected_version: version });
+  const resume = (cookie: string, id: string, version: number) => call<Intervention>("PUT", `/api/mtss/interventions/${id}/resume`, cookie, { expected_version: version });
+
+  it("gives the days of the pause back: the review moves by them, and the next check-in counts from the day it was resumed", async () => {
+    const cookie = await bahasa();
+    const made = (await start(cookie, tier2("cy"))).body.data!;
+    await startedDaysAgo(made.id, 20);
+    expect((await get(cookie, made.id)).next_check_in_due).toBe(addDays(TODAY(), -13));
+    const review = (await get(cookie, made.id)).review_on;
+    await pause(cookie, made.id, 1);
+    await pausedFor(made.id, 15);
+
+    const resumed = (await resume(cookie, made.id, 2)).body.data!;
+
+    expect(resumed.review_on).toBe(addDays(review, 15));
+    expect(resumed.resumed_on).toBe(TODAY());
+    expect(resumed.next_check_in_due).toBe(addDays(TODAY(), 7));
+    expect(resumed.status).toBe("ACTIVE");
+  });
+
+  it("counts the next check-in from the last one when it was written after the resume", async () => {
+    const cookie = await bahasa();
+    const made = (await start(cookie, tier2("cy"))).body.data!;
+    await startedDaysAgo(made.id, 10);
+    await pause(cookie, made.id, 1);
+    await pausedFor(made.id, 3);
+    await resume(cookie, made.id, 2);
+    await checkIn(cookie, made.id, done(0, 50));
+
+    expect((await get(cookie, made.id)).next_check_in_due).toBe(addDays(TODAY(), 7));
+  });
+
+  it("gives back every pause, one after the other, and a pause that began today gives back no days", async () => {
+    const cookie = await bahasa();
+    const made = (await start(cookie, tier2("cy"))).body.data!;
+    const review = (await get(cookie, made.id)).review_on;
+    await pause(cookie, made.id, 1);
+    expect((await resume(cookie, made.id, 2)).body.data!.review_on).toBe(review);
+    await pause(cookie, made.id, 3);
+    await pausedFor(made.id, 4);
+    expect((await resume(cookie, made.id, 4)).body.data!.review_on).toBe(addDays(review, 4));
+    await pause(cookie, made.id, 5);
+    await pausedFor(made.id, 2);
+
+    expect((await resume(cookie, made.id, 6)).body.data!.review_on).toBe(addDays(review, 6));
+  });
+
+  it("keeps the plan of an intervention that was never paused", async () => {
+    const cookie = await bahasa();
+    const made = (await start(cookie, tier2("cy"))).body.data!;
+
+    expect(made.resumed_on).toBeNull();
+    expect(made.next_check_in_due).toBe(addDays(TODAY(), 7));
   });
 });
