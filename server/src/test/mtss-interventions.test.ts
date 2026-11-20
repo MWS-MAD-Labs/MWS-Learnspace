@@ -255,6 +255,33 @@ describe("what a tier asks of an intervention", () => {
     expect(await refused(tier2("cy", { tier: "TIER_3", duration_weeks: 4, frequency: "DAILY" }))).toBe(201);
   });
 
+  it("lets a custom schedule last a few weeks and start on an earlier day, within limits", async () => {
+    const cookie = await bahasa();
+    const made = await start(cookie, tier2("cy", { custom_schedule: true, duration_weeks: 1, started_on: addDays(TODAY(), -10) }));
+
+    expect(made.status).toBe(201);
+    expect(made.body.data).toMatchObject({ duration_weeks: 1, started_on: addDays(TODAY(), -10), review_on: addDays(TODAY(), -3) });
+  });
+
+  it("starts today and lasts as the tier allows unless the schedule is custom", async () => {
+    const cookie = await bahasa();
+    const made = await start(cookie, tier2("cy", { custom_schedule: true, duration_weeks: 3 }));
+
+    expect(made.body.data).toMatchObject({ duration_weeks: 3, started_on: TODAY(), review_on: addDays(TODAY(), 21) });
+  });
+
+  it("refuses a custom schedule past 12 weeks, a start in the future or more than 30 days back, and a start date without a custom schedule", async () => {
+    expect(await refused(tier2("cy", { custom_schedule: true, duration_weeks: 13 }))).toBe(400);
+    expect(await refused(tier2("cy", { custom_schedule: true, started_on: addDays(TODAY(), 1) }))).toBe(400);
+    expect(await refused(tier2("cy", { custom_schedule: true, started_on: addDays(TODAY(), -31) }))).toBe(400);
+    expect(await refused(tier2("cy", { started_on: addDays(TODAY(), -3) }))).toBe(400);
+    expect(await refused(tier2("cy", { custom_schedule: true, started_on: addDays(TODAY(), -30), duration_weeks: 12 }))).toBe(201);
+  });
+
+  it("still holds the frequencies of the tier for a custom schedule", async () => {
+    expect(await refused(tier2("cy", { custom_schedule: true, duration_weeks: 2, frequency: "DAILY" }))).toBe(400);
+  });
+
   it("asks a baseline and a target of Tier 2 and 3, both or neither of Tier 1, and a target better than the baseline", async () => {
     expect(await refused(tier2("cy", { baseline_value: null, target_value: null }))).toBe(400);
     expect(await refused(tier2("cy", { target_value: null }))).toBe(400);

@@ -43,6 +43,11 @@ export const TIER_RULES: Record<MtssTier, TierRule> = {
 
 export const MAX_STRATEGIES_PER_INTERVENTION = 3;
 
+// A custom schedule leaves the tier's durations: any whole number of weeks up to this, and a start date up to this many days
+// back for an intervention that began before it was entered.
+export const CUSTOM_SCHEDULE_MAX_WEEKS = 12;
+export const CUSTOM_SCHEDULE_BACKDATE_DAYS = 30;
+
 // Days between two check-ins for each frequency. Twice a week is every four days.
 export const FREQUENCY_DAYS: Record<MtssFrequency, number> = {
   [MtssFrequency.BIWEEKLY]: 14,

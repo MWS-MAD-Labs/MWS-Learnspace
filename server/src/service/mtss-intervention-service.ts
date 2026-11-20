@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { MtssErrorMessage } from "../constants/mtss";
-import { CHECK_IN_BACKDATE_DAYS, FREQUENCY_DAYS, MAX_STRATEGIES_PER_INTERVENTION, TIER_RULES } from "../constants/mtss-tier";
+import { CHECK_IN_BACKDATE_DAYS, CUSTOM_SCHEDULE_BACKDATE_DAYS, CUSTOM_SCHEDULE_MAX_WEEKS, FREQUENCY_DAYS, MAX_STRATEGIES_PER_INTERVENTION, TIER_RULES } from "../constants/mtss-tier";
 import { ResponseError } from "../error/response-error";
 import {
   MtssAction,
@@ -282,7 +282,14 @@ export class MtssInterventionService {
     if (!goal.criteria.includes(request.criterion)) throw new ResponseError(400, MtssErrorMessage.CRITERION_NOT_FOR_GOAL);
 
     const rule = TIER_RULES[request.tier];
-    if (!rule.durations.includes(request.duration_weeks)) throw new ResponseError(400, MtssErrorMessage.DURATION_NOT_FOR_TIER);
+    if (request.custom_schedule) {
+      if (request.duration_weeks > CUSTOM_SCHEDULE_MAX_WEEKS) throw new ResponseError(400, MtssErrorMessage.CUSTOM_DURATION_TOO_LONG);
+    } else {
+      if (request.started_on !== null) throw new ResponseError(400, MtssErrorMessage.START_DATE_NEEDS_CUSTOM);
+      if (!rule.durations.includes(request.duration_weeks)) throw new ResponseError(400, MtssErrorMessage.DURATION_NOT_FOR_TIER);
+    }
+    const startedOn = request.started_on ?? today();
+    if (startedOn > today() || startedOn < addDays(today(), -CUSTOM_SCHEDULE_BACKDATE_DAYS)) throw new ResponseError(400, MtssErrorMessage.START_DATE_OUT_OF_RANGE);
     if (!rule.frequencies.includes(request.frequency)) throw new ResponseError(400, MtssErrorMessage.FREQUENCY_NOT_FOR_TIER);
     assertMeasure(request.tier, goal.mode, goal.direction, request);
     await assertStrategies(prismaClient, request.strategy_ids, request.tier, area.id);
@@ -299,7 +306,6 @@ export class MtssInterventionService {
       throw new ResponseError(400, MtssErrorMessage.SAFETY_NOT_FOR_TIER_1);
     }
 
-    const startedOn = today();
     const classId = student.class_id;
     try {
       const id = await serializable(async (tx) => {

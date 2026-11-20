@@ -223,6 +223,9 @@ export class MtssValidation {
       criterion: z.enum(MtssCriterion, { error: MtssErrorMessage.INVALID_CRITERION }),
       duration_weeks: z.number().int().min(1).max(52),
       frequency: z.enum(MtssFrequency, { error: MtssErrorMessage.INVALID_FREQUENCY }),
+      // A custom schedule may last any number of weeks and start on an earlier day.
+      custom_schedule: z.boolean({ error: MtssErrorMessage.INVALID_CUSTOM_SCHEDULE }).default(false),
+      started_on: date().nullable().default(null),
       strategy_ids: strategyIds().default([]),
       safety: safetyFacts.nullable().default(null),
     })
