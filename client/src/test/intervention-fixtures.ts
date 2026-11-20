@@ -68,6 +68,7 @@ export const intervention = (over: Partial<MtssIntervention> = {}): MtssInterven
   duration_weeks: 6,
   started_on: "2026-11-02",
   review_on: "2026-12-14",
+  resumed_on: null,
   strategies: [strategyOf(STRATEGY_ID, "Read Aloud")],
   safety: { outcome: MtssSafetyOutcome.CLEAR_FOR_MTSS, pathway_reference: null, completed_at: "2026-11-02T03:00:00.000Z" },
   progress: { baseline: 40, latest: 52, target: 60, unit: "words per minute", direction: MtssDirection.HIGHER_IS_BETTER },

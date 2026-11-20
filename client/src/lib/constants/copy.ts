@@ -2108,6 +2108,7 @@ export enum InterventionActionText {
   OUTCOME_LABEL = "Outcome",
   NEXT_STEP_LABEL = "Next Step",
   ENDED_ON = "Ended",
+  RESUMED_ON = "Resumed On",
 }
 
 export enum CatalogText {

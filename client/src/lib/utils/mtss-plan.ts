@@ -18,8 +18,8 @@ export const GOAL_MET_CHECK_INS: Record<MtssTier, number> = { [MtssTier.TIER_1]:
 export type PlanRow = { key: string; due: string; status: PlanStatus; checkIn: MtssCheckIn | null };
 
 // The check-ins of an intervention as a plan: each one that was written beside the day it was due, and the next few that are
-// still to come. A check-in is due one frequency after the last one, or after the start, so a late one moves the next. Only a
-// running intervention has check-ins to come.
+// still to come. A check-in is due one frequency after the last one, after the start, or after the day it was resumed, so a late
+// one moves the next. Only a running intervention has check-ins to come.
 export function checkInPlan(intervention: MtssIntervention, checkIns: readonly MtssCheckIn[], today: string, upcomingMax = 3): { rows: PlanRow[]; more: number } {
   const step = FREQUENCY_DAYS[intervention.frequency];
   const rows: PlanRow[] = [];
@@ -29,6 +29,8 @@ export function checkInPlan(intervention: MtssIntervention, checkIns: readonly M
     last = checkIn.date;
   }
   if (intervention.status !== MtssInterventionStatus.ACTIVE) return { rows, more: 0 };
+  // A pause is not a late check-in: after a resume the next one counts from the day it was resumed, if that is after the last.
+  if (intervention.resumed_on && intervention.resumed_on > last) last = intervention.resumed_on;
   const coming: string[] = [];
   for (let day = addDays(last, step); day <= intervention.review_on; day = addDays(day, step)) coming.push(day);
   coming.slice(0, upcomingMax).forEach((due, index) => {

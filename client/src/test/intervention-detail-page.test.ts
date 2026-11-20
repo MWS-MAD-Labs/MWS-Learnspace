@@ -79,6 +79,19 @@ describe("the intervention", () => {
     expect(facts.queryByText(/higher is better/)).not.toBeInTheDocument();
   });
 
+  it("tells the day it was resumed after a pause, and nothing for one that was never paused", async () => {
+    open({}, due({ resumed_on: "2026-11-12" }));
+    expect(await within(await screen.findByLabelText(InterventionDetailText.FACTS)).findByText("12 Nov")).toBeInTheDocument();
+    expect(screen.getByText("Resumed On")).toBeInTheDocument();
+  });
+
+  it("has no Resumed On for an intervention that was never paused", async () => {
+    open();
+    await screen.findByLabelText(InterventionDetailText.FACTS);
+
+    expect(screen.queryByText("Resumed On")).not.toBeInTheDocument();
+  });
+
   it("says one check-in, not check-ins, when Tier 1 needs one for Goal Met", async () => {
     open({}, due({ tier: "TIER_1" as never }));
 

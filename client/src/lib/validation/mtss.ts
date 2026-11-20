@@ -48,6 +48,7 @@ export const mtssInterventionSchema = z.object({
   duration_weeks: z.number().int().positive(),
   started_on: z.string(),
   review_on: z.string(),
+  resumed_on: z.string().nullable(),
   strategies: z.array(named.extend({ overview: z.string().max(LIMITS.MTSS_STRATEGY_TEXT_MAX), duration_minutes: z.number().int().positive().nullable(), group_friendly: z.boolean() })).max(LIMITS.MTSS_STRATEGIES_MAX),
   safety: z.object({ outcome: z.enum(MtssSafetyOutcome), pathway_reference: z.string().nullable(), completed_at: z.string() }).nullable(),
   progress: z.object({

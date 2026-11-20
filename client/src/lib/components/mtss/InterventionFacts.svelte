@@ -59,6 +59,12 @@
     <dt>{InterventionDetailText.STARTED}</dt>
     <dd>{shortDateLabel(intervention.started_on)}</dd>
   </div>
+  {#if intervention.resumed_on}
+    <div>
+      <dt>{InterventionActionText.RESUMED_ON}</dt>
+      <dd>{shortDateLabel(intervention.resumed_on)}</dd>
+    </div>
+  {/if}
   <div>
     <dt>{InterventionDetailText.REVIEW}</dt>
     <dd>{shortDateLabel(intervention.review_on)}</dd>

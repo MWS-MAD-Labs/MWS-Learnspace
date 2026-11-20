@@ -44,6 +44,14 @@ describe("the check-ins as a plan", () => {
     expect(checkInPlan(running({ review_on: "2026-11-05" }), [], "2026-11-02")).toEqual({ rows: [], more: 0 });
   });
 
+  it("counts the next check-in from the day it was resumed when that is after the last check-in, and from the last when it is not", () => {
+    const resumed = running({ resumed_on: "2026-11-23" });
+
+    expect(shape(checkInPlan(resumed, [checkIn({ date: "2026-11-09" })], "2026-11-24")).slice(1, 3)).toEqual([["2026-11-30", PlanStatus.UPCOMING], ["2026-12-07", PlanStatus.UPCOMING]]);
+    expect(shape(checkInPlan(resumed, [checkIn({ date: "2026-11-25" })], "2026-11-26")).slice(1, 2)).toEqual([["2026-12-02", PlanStatus.UPCOMING]]);
+    expect(shape(checkInPlan(resumed, [], "2026-11-24"))[0]).toEqual(["2026-11-30", PlanStatus.UPCOMING]);
+  });
+
   it("has no check-ins to come for an intervention that is paused or has ended", () => {
     for (const status of [MtssInterventionStatus.PAUSED, MtssInterventionStatus.COMPLETED]) {
       const plan = checkInPlan(running({ status }), [checkIn({ date: "2026-11-09" })], "2026-11-16");
