@@ -13,7 +13,7 @@
 {#if intake.optionsStatus === LoadStatus.OK && options.length === 0}
   <p class="muted">{InterventionStepText.AREA_NONE}</p>
 {:else}
-  <RadioGroup id="intervention-area" legend={InterventionStepText.AREA_LEGEND} stacked {options} disabled={!intake.canChooseArea} value={intake.form.focus_area_id === "" ? undefined : intake.form.focus_area_id} onchange={(value) => intake.setFocusArea(value)} />
+  <RadioGroup id="intervention-area" legend={InterventionStepText.AREA_LEGEND} stacked showLegend={false} {options} disabled={!intake.canChooseArea} value={intake.form.focus_area_id === "" ? undefined : intake.form.focus_area_id} onchange={(value) => intake.setFocusArea(value)} />
   {#if !intake.canChooseArea}
     <p class="muted">{InterventionStepText.NEED_STUDENT}</p>
   {/if}

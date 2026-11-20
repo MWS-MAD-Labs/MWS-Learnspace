@@ -104,6 +104,10 @@
     border: 0;
   }
 
+  .choice input {
+    accent-color: var(--color-primary);
+  }
+
   .choice {
     display: inline-flex;
     align-items: center;

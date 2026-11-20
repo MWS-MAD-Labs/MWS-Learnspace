@@ -16,6 +16,8 @@
     hideLabel?: boolean;
     // Shows "n/max" under the field. Needs maxlength.
     showCount?: boolean;
+    // Marks the field with a star in the label and tells screen readers it is required.
+    required?: boolean;
     error?: string;
     simpleFocus?: boolean;
     element?: HTMLInputElement;
@@ -26,6 +28,7 @@
     id,
     label,
     value = $bindable(""),
+    required = false,
     type = InputType.TEXT,
     placeholder,
     maxlength,
@@ -42,7 +45,7 @@
 </script>
 
 <div class="field">
-  <label for={id} class:hidden={hideLabel}>{label}</label>
+  <label for={id} class:hidden={hideLabel} class:required>{label}</label>
   <input
     bind:this={element}
     {id}
@@ -55,6 +58,7 @@
     bind:value
     class:invalid={error}
     class:simple-focus={simpleFocus}
+    aria-required={required ? true : undefined}
     aria-invalid={error ? true : undefined}
     aria-describedby={[showCount ? `${id}-count` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
     oninput={(event) => oninput?.(event.currentTarget.value)}
@@ -85,6 +89,11 @@
 
     &.hidden {
       @include visually-hidden;
+    }
+
+    &.required::after {
+      color: var(--color-danger);
+      content: " *";
     }
   }
 

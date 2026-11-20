@@ -27,7 +27,7 @@ const CLASS = "3f000000-0000-4000-8000-000000000001";
 const TODAY = "2026-11-16";
 const WRITER = [Permission.USE, Permission.MTSS_READ, Permission.MTSS_WRITE];
 
-const rosterPath = classRosterPath(CLASS, { status: "ACTIVE", size: "25" });
+const rosterPath = classRosterPath(CLASS, { status: "ACTIVE", page: "1", size: "10" });
 const goalsPath = (tier: string, areaId = AREA_ID) => mtssGoalTemplatesPath({ focus_area_id: areaId, tier, size: "100" });
 const strategiesPath = (tier: string, areaId = AREA_ID) => mtssStrategiesPath({ focus_area_id: areaId, tier, include_universal: "true", size: "100" });
 const list = (items: unknown[]) => ok({ items, paging: paging(items.length) });
@@ -107,7 +107,6 @@ describe("the form as it opens", () => {
     expect(screen.getByRole("radio", { name: /^Tier 2/ })).toBeDisabled();
     expect(startButton()).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 
@@ -145,6 +144,42 @@ describe("the form as it opens", () => {
 
     expect(goto).toHaveBeenCalledWith(classRoute(CLASS), { replaceState: true });
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("what must be filled in", () => {
+  const starred = () => screen.getAllByRole("heading", { level: 2 }).filter((item) => item.classList.contains("required")).map((item) => item.textContent);
+
+  it("stars the parts that are always asked, and a strategy only when the tier asks for one", async () => {
+    open();
+    await chooseStudent();
+    await chooseArea();
+    expect(starred()).toEqual(["Student", "Focus Area", "Tier", "Goal"]);
+    expect(screen.getByText(InterventionStepText.REQUIRED_NOTE)).toBeInTheDocument();
+
+    await chooseTier("Tier 2");
+    expect(starred()).toEqual(["Student", "Focus Area", "Tier", "Goal", "Strategy"]);
+
+    await chooseTier("Tier 1");
+    expect(starred()).toEqual(["Student", "Focus Area", "Tier", "Goal"]);
+  });
+
+  it("stars the baseline and the target when the tier asks for them, the criterion, and the schedule", async () => {
+    open();
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 2");
+    await userEvent.click(await radio(/Reading Fluency/));
+
+    expect(screen.getByLabelText(/^Baseline \(/)).toHaveAttribute("aria-required", "true");
+    expect(screen.getByLabelText(/^Target \(/)).toHaveAttribute("aria-required", "true");
+    for (const legend of [InterventionStepText.CRITERION, InterventionStepText.DURATION, InterventionStepText.FREQUENCY]) {
+      expect(within(screen.getByRole("group", { name: legend })).getByText(legend)).toHaveClass("required");
+    }
+
+    await chooseTier("Tier 1");
+    await userEvent.click(await radio(/Reading Fluency/));
+    expect(screen.getByLabelText(/^Baseline \(/)).not.toHaveAttribute("aria-required");
   });
 });
 
@@ -202,13 +237,26 @@ describe("each part waits for the one before it", () => {
 
   it("keeps the student chosen in the table when a search no longer finds them", async () => {
     const bima = rosterStudent({ id: "5d000000-0000-4000-8000-000000000009", full_name: "Bima Aditya" });
-    open({ [rosterPath]: [list([rosterStudent(), bima])], [classRosterPath(CLASS, { search: "Bima", status: "ACTIVE", size: "25" })]: [list([bima])] });
+    open({ [rosterPath]: [list([rosterStudent(), bima])], [classRosterPath(CLASS, { search: "Bima", status: "ACTIVE", page: "1", size: "10" })]: [list([bima])] });
     await chooseStudent();
 
     await userEvent.type(screen.getByPlaceholderText(InterventionStepText.SEARCH_PLACEHOLDER), "Bima{Enter}");
 
     expect(await screen.findByRole("radio", { name: "Bima Aditya" })).not.toBeChecked();
     expect(await studentRadio()).toBeChecked();
+  });
+
+  it("pages the students ten at a time and reads the next page from the server", async () => {
+    const second = classRosterPath(CLASS, { status: "ACTIVE", page: "2", size: "10" });
+    const bima = rosterStudent({ id: "5d000000-0000-4000-8000-000000000009", full_name: "Bima Aditya" });
+    const fetch = open({ [rosterPath]: [ok({ items: [rosterStudent()], paging: paging(12, 1, 10) })], [second]: [ok({ items: [bima], paging: paging(12, 2, 10) })] });
+    await studentRadio();
+    expect(screen.getByText("1-1 of 12")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await studentRadio("Bima Aditya")).toBeInTheDocument();
+    expect(urls(fetch)).toContain(second);
   });
 
   it("drops the focus area when the student chosen later already has one running there", async () => {

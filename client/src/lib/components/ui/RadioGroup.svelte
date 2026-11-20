@@ -8,16 +8,20 @@
     options: readonly Option[];
     value?: T;
     disabled?: boolean;
-    // Shows the legend as a heading, and the options one under the other.
+    // The options one under the other.
     stacked?: boolean;
+    // Shows the legend as a heading. Stacked groups show it unless told not to, for a group that a heading above already names.
+    showLegend?: boolean;
+    // Marks the legend with a star.
+    required?: boolean;
     onchange?: (value: T) => void;
   };
 
-  let { id, legend, options, value, disabled = false, stacked = false, onchange }: Props = $props();
+  let { id, legend, options, value, disabled = false, stacked = false, showLegend = stacked, required = false, onchange }: Props = $props();
 </script>
 
 <fieldset class="group" {disabled}>
-  <legend class="legend" class:shown={stacked}>{legend}</legend>
+  <legend class="legend" class:shown={showLegend} class:required>{legend}</legend>
   <div class="options" class:stacked>
     {#each options as option (option.value)}
       <label class="option" for="{id}-{option.value}">
@@ -57,6 +61,11 @@
       overflow: visible;
       clip-path: none;
       font-weight: 600;
+    }
+
+    &.required::after {
+      color: var(--color-danger);
+      content: " *";
     }
   }
 

@@ -15,6 +15,9 @@
   let { intake, today, oncancel, onsubmit }: { intake: MtssInterventionFormState; today: string; oncancel: () => void; onsubmit: () => void } = $props();
 
   const errors = $derived(intake.visibleErrors);
+  // The parts that must be filled in: a strategy only when the tier asks for one, and the safety screen comes with its answers.
+  const isRequired = (section: InterventionSection) =>
+    section === InterventionSection.STUDENT || section === InterventionSection.FOCUS_AREA || section === InterventionSection.TIER || section === InterventionSection.GOAL || (section === InterventionSection.STRATEGY && intake.strategyRequired);
 </script>
 
 <form
@@ -29,7 +32,7 @@
     <div class="sections">
       {#each intake.sections as section (section.value)}
         <section class="section" aria-labelledby="intervention-section-{section.value}">
-          <h2 id="intervention-section-{section.value}">{section.label}</h2>
+          <h2 id="intervention-section-{section.value}" class:required={isRequired(section.value)}>{section.label}</h2>
           {#if section.value === InterventionSection.STUDENT}
             <InterventionStudentStep {intake} />
           {:else if section.value === InterventionSection.FOCUS_AREA}
@@ -63,6 +66,8 @@
         </section>
       {/each}
 
+      <p class="muted">{InterventionStepText.REQUIRED_NOTE}</p>
+
       {#if intake.refusal}
         <p class="refusal" role="alert">{intake.refusal}</p>
       {/if}
@@ -78,6 +83,7 @@
   .sections {
     display: flex;
     flex-direction: column;
+    font-size: var(--text-sm);
   }
 
   .section {
@@ -96,6 +102,11 @@
   h2 {
     margin: 0;
     font-size: var(--text-md);
+
+    &.required::after {
+      color: var(--color-danger);
+      content: " *";
+    }
   }
 
   .muted {

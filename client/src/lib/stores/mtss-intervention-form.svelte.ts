@@ -1,6 +1,8 @@
 import { fetchClassRoster } from "#lib/api/roster-api.ts";
 import { fetchGoalTemplates, fetchInterventionOptions, fetchStrategies, startIntervention } from "#lib/api/mtss-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
+import { DEFAULT_PAGE_SIZE, type PageSize } from "#lib/constants/ui.ts";
+import { auditSlice } from "#lib/utils/audit.ts";
 import { MtssQuery, RosterQuery } from "#lib/constants/api.ts";
 import { InterventionStepText, InterventionText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -20,7 +22,6 @@ import {
 import type { MtssGoalTemplate, MtssInterventionOptions, MtssStrategy } from "#lib/validation/mtss.ts";
 import { toast } from "./toast.svelte.ts";
 
-const STUDENT_PICK_SIZE = "25";
 const GOAL_PICK_SIZE = "100";
 
 // State of the form that starts an intervention, one page: the student, the focus area, the tier, the goal, the strategies, the
@@ -30,6 +31,9 @@ export class MtssInterventionFormState {
   query = $state("");
   students = $state<RosterStudent[]>([]);
   studentStatus = $state<LoadStatus>(LoadStatus.LOADING);
+  studentPage = $state(1);
+  studentPageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
+  studentPaging = $state<{ page: number; size: number; total: number; total_pages: number } | null>(null);
   chosen = $state<RosterStudent | null>(null);
   options = $state<MtssInterventionOptions | null>(null);
   optionsStatus = $state<LoadStatus>(LoadStatus.LOADING);
@@ -53,6 +57,10 @@ export class MtssInterventionFormState {
   readonly tier = $derived(this.form.tier);
   readonly rule = $derived(this.tier === null ? null : TIER_RULES[this.tier]);
   readonly sections = $derived(sectionsFor(this.tier));
+  readonly studentSlice = $derived(this.studentPaging ? auditSlice(this.studentPaging, this.students.length) : null);
+  // What the tier asks for, to mark the fields that must be filled in.
+  readonly strategyRequired = $derived((this.rule?.minStrategies ?? 0) > 0);
+  readonly measureRequired = $derived(this.rule?.needsMeasure === true);
   readonly goal = $derived(this.goals.find((item) => item.id === this.form.goal_template_id) ?? null);
   readonly errors = $derived(sectionErrors(this.form, undefined, this.goal));
   // What is missing is not pointed at before it could be filled in. A number that does not fit, or a custom schedule that does
@@ -94,14 +102,16 @@ export class MtssInterventionFormState {
     }
   }
 
-  async searchStudents(query = this.query) {
+  async searchStudents(query = this.query, page = 1) {
     this.query = query.slice(0, LIMITS.ROSTER_SEARCH_MAX);
+    this.studentPage = page;
     const request = ++this.#studentRequest;
     this.studentStatus = LoadStatus.LOADING;
     const result = await fetchClassRoster(this.classId)({
       [RosterQuery.SEARCH]: this.query.trim(),
       [RosterQuery.STATUS]: StudentStatus.ACTIVE,
-      [RosterQuery.SIZE]: STUDENT_PICK_SIZE,
+      [RosterQuery.PAGE]: String(page),
+      [RosterQuery.SIZE]: this.studentPageSize,
     });
     if (request !== this.#studentRequest) return;
     if (result.status !== LoadStatus.OK) {
@@ -109,11 +119,21 @@ export class MtssInterventionFormState {
       return;
     }
     this.students = result.data.items;
+    this.studentPaging = result.data.paging;
     this.studentStatus = LoadStatus.OK;
   }
 
   clearSearch() {
     return this.searchStudents("");
+  }
+
+  goToStudentPage(page: number) {
+    return this.searchStudents(this.query, page);
+  }
+
+  setStudentPageSize(size: PageSize) {
+    this.studentPageSize = size;
+    return this.searchStudents(this.query, 1);
   }
 
   #changed() {

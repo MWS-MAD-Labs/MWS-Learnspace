@@ -23,13 +23,13 @@
 <div class="fields">
   <div class="choices">
     <div>
-      <RadioGroup id="intervention-duration" legend={InterventionStepText.DURATION} stacked options={durations} value={durationValue} onchange={(value) => (value === CUSTOM ? intake.setCustomSchedule() : intake.setDuration(Number(value)))} />
+      <RadioGroup id="intervention-duration" legend={InterventionStepText.DURATION} stacked required options={durations} value={durationValue} onchange={(value) => (value === CUSTOM ? intake.setCustomSchedule() : intake.setDuration(Number(value)))} />
       {#if errors.duration && !intake.form.custom_schedule}
         <p class="error" role="alert">{errors.duration}</p>
       {/if}
     </div>
     <div>
-      <RadioGroup id="intervention-frequency" legend={InterventionStepText.FREQUENCY} stacked options={frequencies} value={intake.form.frequency ?? undefined} onchange={(frequency) => intake.setFrequency(frequency)} />
+      <RadioGroup id="intervention-frequency" legend={InterventionStepText.FREQUENCY} stacked required options={frequencies} value={intake.form.frequency ?? undefined} onchange={(frequency) => intake.setFrequency(frequency)} />
       {#if errors.frequency}
         <p class="error" role="alert">{errors.frequency}</p>
       {/if}
@@ -41,6 +41,7 @@
       <TextInput
         id="intervention-custom-weeks"
         label={InterventionStepText.CUSTOM_WEEKS}
+        required
         type={InputType.NUMBER}
         min={1}
         max={LIMITS.MTSS_CUSTOM_WEEKS_MAX}

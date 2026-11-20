@@ -10,7 +10,7 @@
   const rule = $derived(intake.form.tier === null ? null : TIER_RULES[intake.form.tier]);
 </script>
 
-<RadioGroup id="intervention-tier" legend={InterventionStepText.TIER_LEGEND} stacked {options} disabled={!intake.canChooseTier} value={intake.form.tier ?? undefined} onchange={(value) => intake.setTier(value)} />
+<RadioGroup id="intervention-tier" legend={InterventionStepText.TIER_LEGEND} stacked showLegend={false} {options} disabled={!intake.canChooseTier} value={intake.form.tier ?? undefined} onchange={(value) => intake.setTier(value)} />
 {#if !intake.canChooseTier}
   <p class="muted">{InterventionStepText.NEED_AREA}</p>
 {/if}

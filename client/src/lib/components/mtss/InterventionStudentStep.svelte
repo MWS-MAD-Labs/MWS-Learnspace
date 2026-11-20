@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { InlineLoader, SearchInput, Table } from "#lib/components/ui/index.ts";
+  import { InlineLoader, Pagination, SearchInput, Table } from "#lib/components/ui/index.ts";
   import { GENDER_LABEL, LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, InterventionStepText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -53,6 +53,9 @@
         {/if}
       {/snippet}
     </Table>
+    {#if intake.studentSlice}
+      <Pagination id="intervention-students-pages" slice={intake.studentSlice} pageSize={intake.studentPageSize} onpage={(page) => intake.goToStudentPage(page)} onpagesize={(size) => intake.setStudentPageSize(size)} />
+    {/if}
   {/if}
   {#if error}
     <p class="error" role="alert">{error}</p>

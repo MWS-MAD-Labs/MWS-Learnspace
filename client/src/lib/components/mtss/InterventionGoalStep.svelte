@@ -25,7 +25,7 @@
 {:else if goalOptions.length === 0}
   <p class="muted">{InterventionStepText.GOAL_NONE}</p>
 {:else}
-  <RadioGroup id="intervention-goal" legend={InterventionStepText.GOAL_LEGEND} stacked options={goalOptions} value={intake.form.goal_template_id === "" ? undefined : intake.form.goal_template_id} onchange={(id) => intake.chooseGoal(intake.goals.find((goal) => goal.id === id)!)} />
+  <RadioGroup id="intervention-goal" legend={InterventionStepText.GOAL_LEGEND} stacked showLegend={false} options={goalOptions} value={intake.form.goal_template_id === "" ? undefined : intake.form.goal_template_id} onchange={(id) => intake.chooseGoal(intake.goals.find((goal) => goal.id === id)!)} />
   {#if errors.goal}
     <p class="error" role="alert">{errors.goal}</p>
   {/if}
@@ -37,6 +37,7 @@
           <TextInput
             id="intervention-baseline"
             label="{InterventionStepText.BASELINE} ({intake.goal.unit})"
+          required={intake.measureRequired}
             type={InputType.NUMBER}
             min={0}
             max={LIMITS.MTSS_VALUE_MAX}
@@ -47,6 +48,7 @@
           <TextInput
             id="intervention-target"
             label="{InterventionStepText.TARGET} ({intake.goal.unit})"
+          required={intake.measureRequired}
             type={InputType.NUMBER}
             min={0}
             max={LIMITS.MTSS_VALUE_MAX}
@@ -56,12 +58,12 @@
           />
         </div>
       {:else}
-        <RadioGroup id="intervention-level" legend={InterventionStepText.BASELINE_LEVEL} stacked options={signals} value={intake.form.baseline_signal ?? undefined} onchange={(signal) => intake.setBaselineSignal(signal)} />
+        <RadioGroup id="intervention-level" legend={InterventionStepText.BASELINE_LEVEL} stacked required={intake.measureRequired} options={signals} value={intake.form.baseline_signal ?? undefined} onchange={(signal) => intake.setBaselineSignal(signal)} />
         {#if errors.level}
           <p class="error" role="alert">{errors.level}</p>
         {/if}
       {/if}
-      <RadioGroup id="intervention-criterion" legend={InterventionStepText.CRITERION} stacked options={criteria} value={intake.form.criterion ?? undefined} onchange={(criterion) => intake.setCriterion(criterion)} />
+      <RadioGroup id="intervention-criterion" legend={InterventionStepText.CRITERION} stacked required options={criteria} value={intake.form.criterion ?? undefined} onchange={(criterion) => intake.setCriterion(criterion)} />
       {#if errors.criterion}
         <p class="error" role="alert">{errors.criterion}</p>
       {/if}

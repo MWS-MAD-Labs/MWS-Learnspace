@@ -1879,6 +1879,7 @@ export enum InterventionStepText {
   CUSTOM_WEEKS = "Weeks",
   NEED_AREA_TIER = "Choose a focus area and a tier first.",
   NEED_TIER = "Choose a tier first.",
+  REQUIRED_NOTE = "* Required",
   TIER_ONE_OPTIONAL = "Baseline and target are optional in Tier 1.",
   STRATEGY_NOTE_MIN = "Choose 1 to 3 strategies.",
   STRATEGY_NOTE_ANY = "Choose up to 3 strategies.",
