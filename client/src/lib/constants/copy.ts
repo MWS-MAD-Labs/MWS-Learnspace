@@ -2023,3 +2023,57 @@ export enum CheckInText {
   ERROR_FOCUS = "Choose a focus.",
   ERROR_REASON = "Choose a reason.",
 }
+
+export enum PauseReasonText {
+  STUDENT_ABSENT_LONG = "Student absent for a long time",
+  SCHOOL_BREAK = "School break",
+  WAITING_FOR_TEAM = "Waiting for the team",
+  OTHER = "Other",
+}
+
+export enum OutcomeText {
+  GOAL_MET = "Goal met",
+  PARTIAL_PROGRESS = "Partial progress",
+  NO_PROGRESS = "No progress",
+  STUDENT_LEFT = "Student left",
+  NO_LONGER_NEEDED = "No longer needed",
+}
+
+export enum NextStepText {
+  FADE = "Fade the support",
+  CONTINUE_SAME_SUPPORT = "Continue the same support",
+  INTENSIFY = "Intensify the support",
+  CLOSE = "Close",
+}
+
+export enum InterventionActionText {
+  PAUSE = "Pause",
+  RESUME = "Resume",
+  END = "End Intervention",
+  OWNER = "Change Owner",
+  MORE = "More actions",
+  PAUSE_TITLE = "Pause Intervention",
+  PAUSE_REASON = "Reason",
+  PAUSE_SAVE = "Pause Intervention",
+  END_TITLE = "End Intervention",
+  END_OUTCOME = "Outcome",
+  END_NEXT = "Next Step",
+  END_SAVE = "End Intervention",
+  OWNER_TITLE = "Change Owner",
+  OWNER_SEARCH = "Search Teacher",
+  OWNER_PLACEHOLDER = "Search by name or email",
+  OWNER_NONE = "No teacher matches.",
+  OWNER_SAVE = "Change Owner",
+  OWNER_COLUMN_NAME = "Name",
+  OWNER_COLUMN_EMAIL = "Email",
+  OWNER_CAPTION = "Teachers who can own the intervention",
+  PAUSED = "Intervention paused.",
+  RESUMED = "Intervention resumed.",
+  ENDED = "Intervention ended.",
+  OWNER_CHANGED = "Owner changed.",
+  FAILED = "The change could not be saved.",
+  PAUSE_REASON_LABEL = "Paused Because",
+  OUTCOME_LABEL = "Outcome",
+  NEXT_STEP_LABEL = "Next Step",
+  ENDED_ON = "Ended",
+}

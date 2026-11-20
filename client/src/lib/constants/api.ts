@@ -326,6 +326,7 @@ export type MtssPath =
   | `/api/mtss/strategies?${string}`
   | `/api/mtss/interventions/${string}`
   | `/api/mtss/check-ins/${string}`
+  | `/api/mtss/people?${string}`
   | "/api/mtss/focus-areas";
 
 export enum MtssQuery {
@@ -334,6 +335,8 @@ export enum MtssQuery {
   TIER = "tier",
   STATUS = "status",
   INCLUDE_UNIVERSAL = "include_universal",
+  ROLE = "role",
+  SEARCH = "search",
   PAGE = "page",
   SIZE = "size",
 }
@@ -344,6 +347,20 @@ export const MTSS_INTERVENTIONS_PATH: MtssPath = "/api/mtss/interventions";
 export const MTSS_FOCUS_AREAS_PATH: MtssPath = "/api/mtss/focus-areas";
 export const mtssInterventionPath = (id: string): MtssPath => `/api/mtss/interventions/${encodeURIComponent(id)}`;
 export const mtssCheckInsPath = (interventionId: string): MtssPath => `/api/mtss/interventions/${encodeURIComponent(interventionId)}/check-ins`;
+// Whom the people list offers: those who may lead, so own an intervention.
+export enum MtssPeopleRole {
+  LEAD = "LEAD",
+}
+
+export enum MtssInterventionAction {
+  PAUSE = "pause",
+  RESUME = "resume",
+  END = "end",
+  OWNER = "owner",
+}
+
+export const mtssInterventionActionPath = (id: string, action: MtssInterventionAction): MtssPath => `/api/mtss/interventions/${encodeURIComponent(id)}/${action}`;
+export const mtssPeoplePath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/people?${mtssQuery(params)}`;
 export const mtssCheckInPath = (id: string): MtssPath => `/api/mtss/check-ins/${encodeURIComponent(id)}`;
 export const mtssInterventionsPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/interventions?${mtssQuery(params)}`;
 export const mtssInterventionOptionsPath = (classId: string): MtssPath => `/api/mtss/interventions/options?${mtssQuery({ [MtssQuery.CLASS_ID]: classId })}`;

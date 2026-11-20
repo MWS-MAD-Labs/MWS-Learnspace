@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Badge } from "#lib/components/ui/index.ts";
-  import { ClassText, InterventionDetailText, InterventionText } from "#lib/constants/copy.ts";
+  import { ClassText, InterventionActionText, InterventionDetailText, InterventionText } from "#lib/constants/copy.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { MtssProgressMode } from "#lib/constants/mtss.ts";
+  import { NEXT_STEP_TEXT, OUTCOME_TEXT, PAUSE_REASON_LABEL } from "#lib/utils/mtss-action.ts";
   import { CRITERION_LABEL, FREQUENCY_LABEL, OUTCOME_LABEL, OUTCOME_TONE, SIGNAL_LABEL, STATUS_LABEL, STATUS_TONE, TIER_LABEL, TIER_TONE, isOverdue } from "#lib/utils/mtss-intervention.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { MtssIntervention } from "#lib/validation/mtss.ts";
@@ -90,6 +91,30 @@
       {/each}
     </dd>
   </div>
+  {#if intervention.pause_reason}
+    <div>
+      <dt>{InterventionActionText.PAUSE_REASON_LABEL}</dt>
+      <dd>{PAUSE_REASON_LABEL[intervention.pause_reason]}</dd>
+    </div>
+  {/if}
+  {#if intervention.outcome}
+    <div>
+      <dt>{InterventionActionText.OUTCOME_LABEL}</dt>
+      <dd>{OUTCOME_TEXT[intervention.outcome]}</dd>
+    </div>
+  {/if}
+  {#if intervention.next_step}
+    <div>
+      <dt>{InterventionActionText.NEXT_STEP_LABEL}</dt>
+      <dd>{NEXT_STEP_TEXT[intervention.next_step]}</dd>
+    </div>
+  {/if}
+  {#if intervention.completed_at}
+    <div>
+      <dt>{InterventionActionText.ENDED_ON}</dt>
+      <dd>{shortDateLabel(intervention.completed_at.slice(0, 10))}</dd>
+    </div>
+  {/if}
   {#if intervention.safety}
     <div>
       <dt>{InterventionDetailText.SAFETY}</dt>

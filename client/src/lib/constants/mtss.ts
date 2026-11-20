@@ -94,6 +94,28 @@ export enum MtssWeeklyFocus {
   NEEDS_SUPPORT = "NEEDS_SUPPORT",
 }
 
+export enum MtssPauseReason {
+  STUDENT_ABSENT_LONG = "STUDENT_ABSENT_LONG",
+  SCHOOL_BREAK = "SCHOOL_BREAK",
+  WAITING_FOR_TEAM = "WAITING_FOR_TEAM",
+  OTHER = "OTHER",
+}
+
+export enum MtssOutcome {
+  GOAL_MET = "GOAL_MET",
+  PARTIAL_PROGRESS = "PARTIAL_PROGRESS",
+  NO_PROGRESS = "NO_PROGRESS",
+  STUDENT_LEFT = "STUDENT_LEFT",
+  NO_LONGER_NEEDED = "NO_LONGER_NEEDED",
+}
+
+export enum MtssNextStep {
+  FADE = "FADE",
+  CONTINUE_SAME_SUPPORT = "CONTINUE_SAME_SUPPORT",
+  INTENSIFY = "INTENSIFY",
+  CLOSE = "CLOSE",
+}
+
 export enum CheckInColumn {
   DATE = "date",
   RESULT = "result",
@@ -112,6 +134,12 @@ export enum InterventionPickColumn {
   GRADE = "grade",
   GENDER = "gender",
   ACTION = "action",
+}
+
+export enum OwnerPickColumn {
+  PICK = "pick",
+  NAME = "name",
+  EMAIL = "email",
 }
 
 export enum StrategyPickColumn {

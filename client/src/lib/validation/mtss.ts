@@ -5,6 +5,9 @@ import {
   MtssDirection,
   MtssFrequency,
   MtssInterventionStatus,
+  MtssNextStep,
+  MtssOutcome,
+  MtssPauseReason,
   MtssProgressMode,
   MtssSafetyOutcome,
   MtssSignal,
@@ -45,6 +48,10 @@ export const mtssInterventionSchema = z.object({
     unit: z.string().nullable(),
     direction: z.enum(MtssDirection).nullable(),
   }),
+  pause_reason: z.enum(MtssPauseReason).nullable().optional(),
+  outcome: z.enum(MtssOutcome).nullable().optional(),
+  next_step: z.enum(MtssNextStep).nullable().optional(),
+  completed_at: z.string().nullable().optional(),
   check_ins_done: z.number().int().min(0),
   criterion_met: z.boolean(),
   next_check_in_due: z.string().nullable(),
@@ -82,6 +89,15 @@ export type CheckInBody = {
   weekly_focus: MtssWeeklyFocus | null;
 };
 export type CheckInUpdateBody = Omit<CheckInBody, "date"> & { expected_version: number };
+
+export const mtssPersonSchema = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX), email: z.string().max(LIMITS.EMAIL_MAX) });
+export const mtssPeopleResponseSchema = z.object({ data: z.object({ items: z.array(mtssPersonSchema), paging }) });
+export type MtssPerson = z.infer<typeof mtssPersonSchema>;
+
+export type PauseBody = { reason: MtssPauseReason; expected_version: number };
+export type ResumeBody = { expected_version: number };
+export type EndBody = { outcome: MtssOutcome; next_step: MtssNextStep; expected_version: number };
+export type OwnerBody = { owner_person_id: string; expected_version: number };
 
 export const mtssInterventionListResponseSchema = z.object({ data: z.object({ items: z.array(mtssInterventionSchema), paging }) });
 export const mtssInterventionResponseSchema = z.object({ data: mtssInterventionSchema });

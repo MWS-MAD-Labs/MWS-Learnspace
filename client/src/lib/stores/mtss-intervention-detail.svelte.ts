@@ -2,6 +2,7 @@ import { addCheckIn, fetchCheckIns, fetchIntervention, updateCheckIn } from "#li
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { CheckInText } from "#lib/constants/copy.ts";
 import type { MtssSignal, MtssSkipReason, MtssWeeklyFocus } from "#lib/constants/mtss.ts";
+import { MtssInterventionActionsState } from "./mtss-intervention-actions.svelte.ts";
 import { chartData, hasProgress } from "#lib/utils/mtss-chart.ts";
 import { checkInBody, checkInErrors, emptyCheckInForm, formFromCheckIn, hasCheckInErrors, type CheckInForm } from "#lib/utils/mtss-check-in.ts";
 import type { MtssCheckIn, MtssIntervention } from "#lib/validation/mtss.ts";
@@ -18,10 +19,12 @@ export class MtssInterventionState {
   saving = $state(false);
   refusal = $state<string | null>(null);
   readonly id: string;
+  readonly actions: MtssInterventionActionsState;
   #today = "";
 
   constructor(id: string) {
     this.id = id;
+    this.actions = new MtssInterventionActionsState(this);
   }
 
   readonly chart = $derived(this.intervention ? chartData(this.intervention, this.checkIns) : null);

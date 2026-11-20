@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mtssCheckInPath, mtssCheckInsPath, mtssInterventionPath } from "#lib/constants/api.ts";
-import { CheckInText, InterventionDetailText } from "#lib/constants/copy.ts";
-import { MtssSignal } from "#lib/constants/mtss.ts";
+import { MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath } from "#lib/constants/api.ts";
+import { CheckInText, InterventionActionText, InterventionDetailText } from "#lib/constants/copy.ts";
+import { MtssInterventionStatus, MtssSignal } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { classRoute } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -284,5 +284,121 @@ describe("when the intervention cannot be read", () => {
     open({ [mtssInterventionPath(INTERVENTION_ID)]: [{ status: 500, body: {} }] });
 
     expect(await screen.findByText(InterventionDetailText.FAILED_TITLE)).toBeInTheDocument();
+  });
+});
+
+describe("pausing, resuming, ending and the owner", () => {
+  const MANAGER = [...READER, Permission.MTSS_WRITE, Permission.MTSS_MANAGE];
+  const menu = async () => userEvent.click(await screen.findByRole("button", { name: InterventionActionText.MORE }));
+  const item = (name: string) => screen.getByRole("menuitem", { name });
+  const call = (fetch: ReturnType<typeof vi.fn>, method: string) => posts(fetch, method).map(([url, init]) => ({ url: String(url), body: JSON.parse(String(init!.body)) }));
+  const person = { person_id: "p-new", name: "Dewi Sari", email: "dewi@dev.local" };
+
+  it("offers the menu only when there is something to do, and pause for a running intervention", async () => {
+    open();
+    await menu();
+
+    expect(screen.getByRole("menuitem", { name: InterventionActionText.PAUSE })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: InterventionActionText.END })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: InterventionActionText.RESUME })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: InterventionActionText.OWNER })).not.toBeInTheDocument();
+  });
+
+  it("has no menu for someone who may not change the intervention, or for one that has ended", async () => {
+    open({}, intervention({ can_edit: false, can_end: false }));
+    await screen.findByLabelText(InterventionDetailText.FACTS);
+    expect(screen.queryByRole("button", { name: InterventionActionText.MORE })).not.toBeInTheDocument();
+  });
+
+  it("offers a new owner to a manager", async () => {
+    open({}, intervention(), MANAGER);
+    await menu();
+
+    expect(screen.getByRole("menuitem", { name: InterventionActionText.OWNER })).toBeInTheDocument();
+  });
+
+  it("asks a reason to pause, and sends it with the version", async () => {
+    const fetch = open({ [mtssInterventionActionPath(INTERVENTION_ID, MtssInterventionAction.PAUSE)]: [ok(intervention({ status: MtssInterventionStatus.PAUSED }))] });
+    await menu();
+    await userEvent.click(item(InterventionActionText.PAUSE));
+    const form = dialog();
+    expect(form.getByRole("button", { name: InterventionActionText.PAUSE_SAVE })).toBeDisabled();
+
+    await userEvent.click(form.getByRole("radio", { name: "School break" }));
+    await userEvent.click(form.getByRole("button", { name: InterventionActionText.PAUSE_SAVE }));
+
+    await vi.waitFor(() => expect(call(fetch, "PUT")).toHaveLength(1));
+    expect(call(fetch, "PUT")[0]).toEqual({ url: expect.stringContaining("/pause"), body: { reason: "SCHOOL_BREAK", expected_version: 1 } });
+    await vi.waitFor(() => expect(toast.items.map((entry) => entry.message)).toContain(InterventionActionText.PAUSED));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("resumes a paused intervention without asking anything, and shows why it was paused", async () => {
+    const paused = intervention({ status: MtssInterventionStatus.PAUSED, pause_reason: "WAITING_FOR_TEAM" as never, version: 3 });
+    const fetch = open({ [mtssInterventionActionPath(INTERVENTION_ID, MtssInterventionAction.RESUME)]: [ok(intervention())], [mtssInterventionPath(INTERVENTION_ID)]: [ok(paused), ok(intervention())] });
+    expect(await screen.findByText("Waiting for the team")).toBeInTheDocument();
+    await menu();
+
+    await userEvent.click(item(InterventionActionText.RESUME));
+
+    await vi.waitFor(() => expect(call(fetch, "PUT")).toHaveLength(1));
+    expect(call(fetch, "PUT")[0]!.body).toEqual({ expected_version: 3 });
+    await vi.waitFor(() => expect(screen.queryByText("Waiting for the team")).not.toBeInTheDocument());
+  });
+
+  it("asks an outcome and a next step to end, and shows both after", async () => {
+    const ended = intervention({ status: MtssInterventionStatus.COMPLETED, outcome: "PARTIAL_PROGRESS" as never, next_step: "FADE" as never, completed_at: "2026-11-16T03:00:00.000Z", can_edit: false, can_end: false, can_check_in: false });
+    const fetch = open({ [mtssInterventionActionPath(INTERVENTION_ID, MtssInterventionAction.END)]: [{ status: 200, body: { data: ended } }], [mtssInterventionPath(INTERVENTION_ID)]: [ok(intervention()), ok(ended)] });
+    await menu();
+    await userEvent.click(item(InterventionActionText.END));
+    const form = dialog();
+    expect(form.getByRole("button", { name: InterventionActionText.END_SAVE })).toBeDisabled();
+
+    await userEvent.click(form.getByRole("radio", { name: "Partial progress" }));
+    expect(form.getByRole("button", { name: InterventionActionText.END_SAVE })).toBeDisabled();
+    await userEvent.click(form.getByRole("radio", { name: "Fade the support" }));
+    await userEvent.click(form.getByRole("button", { name: InterventionActionText.END_SAVE }));
+
+    await vi.waitFor(() => expect(call(fetch, "POST")).toHaveLength(1));
+    expect(call(fetch, "POST")[0]!.body).toEqual({ outcome: "PARTIAL_PROGRESS", next_step: "FADE", expected_version: 1 });
+    expect(await screen.findByText("Fade the support")).toBeInTheDocument();
+    expect(screen.getByText("Partial progress")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: InterventionActionText.MORE })).not.toBeInTheDocument();
+  });
+
+  it("shows the reason of the server and keeps the dialog when the goal cannot be called met yet", async () => {
+    open({ [mtssInterventionActionPath(INTERVENTION_ID, MtssInterventionAction.END)]: [{ status: 409, body: { errors: "Goal met needs 3 check-ins that happened" } }] });
+    await menu();
+    await userEvent.click(item(InterventionActionText.END));
+    const form = dialog();
+    await userEvent.click(form.getByRole("radio", { name: "Goal met" }));
+    await userEvent.click(form.getByRole("radio", { name: "Close" }));
+
+    await userEvent.click(form.getByRole("button", { name: InterventionActionText.END_SAVE }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent("Goal met needs 3 check-ins that happened");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("searches the teachers who may own it, and sends the one chosen, not the one who owns it now", async () => {
+    const fetch = open(
+      {
+        [mtssPeoplePath({ role: "LEAD", page: "1", size: "10" })]: [ok({ items: [{ person_id: "p-owner", name: "Rina Wulan", email: "rina@dev.local" }, person], paging: { page: 1, size: 10, total: 2, total_pages: 1 } })],
+        [mtssInterventionActionPath(INTERVENTION_ID, MtssInterventionAction.OWNER)]: [ok(intervention({ owner: { person_id: "p-new", name: "Dewi Sari" } }))],
+      },
+      intervention(),
+      MANAGER,
+    );
+    await menu();
+    await userEvent.click(item(InterventionActionText.OWNER));
+    const form = dialog();
+
+    await userEvent.click(await form.findByRole("radio", { name: "Rina Wulan" }));
+    expect(form.getByRole("button", { name: InterventionActionText.OWNER_SAVE })).toBeDisabled();
+    await userEvent.click(form.getByRole("radio", { name: "Dewi Sari" }));
+    await userEvent.click(form.getByRole("button", { name: InterventionActionText.OWNER_SAVE }));
+
+    await vi.waitFor(() => expect(call(fetch, "PUT")).toHaveLength(1));
+    expect(call(fetch, "PUT")[0]!.body).toEqual({ owner_person_id: "p-new", expected_version: 1 });
   });
 });

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, mtssCheckInPath, mtssCheckInsPath, mtssInterventionPath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
+import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   mtssCheckInResponseSchema,
@@ -10,9 +10,15 @@ import {
   mtssInterventionListResponseSchema,
   mtssInterventionOptionsResponseSchema,
   mtssInterventionResponseSchema,
+  mtssPeopleResponseSchema,
   mtssStrategyListResponseSchema,
   type CheckInBody,
   type CheckInUpdateBody,
+  type EndBody,
+  type MtssPerson,
+  type OwnerBody,
+  type PauseBody,
+  type ResumeBody,
   type MtssCheckIn,
   type MtssFocusArea,
   type MtssGoalTemplate,
@@ -67,3 +73,19 @@ export async function addCheckIn(interventionId: string, body: CheckInBody): Pro
 export async function updateCheckIn(id: string, body: CheckInUpdateBody): Promise<ChangeResult<MtssCheckIn>> {
   return change(await putJsonWithRefresh(mtssCheckInPath(id), body), [HttpStatus.OK], parseCheckIn);
 }
+
+export async function fetchPeople(params: Params): Promise<ApiResult<{ items: MtssPerson[]; total: number }>> {
+  const result = await read(mtssPeoplePath(params), mtssPeopleResponseSchema);
+  return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: { items: result.data.items, total: result.data.paging.total } } : result;
+}
+
+const interventionAction = async (id: string, action: MtssInterventionAction, method: "PUT" | "POST", body: unknown): Promise<ChangeResult<MtssIntervention>> => {
+  const path = mtssInterventionActionPath(id, action);
+  const response = method === "PUT" ? await putJsonWithRefresh(path, body) : await postJsonWithRefresh(path, body);
+  return change(response, [HttpStatus.OK], parseIntervention);
+};
+
+export const pauseIntervention = (id: string, body: PauseBody) => interventionAction(id, MtssInterventionAction.PAUSE, "PUT", body);
+export const resumeIntervention = (id: string, body: ResumeBody) => interventionAction(id, MtssInterventionAction.RESUME, "PUT", body);
+export const endIntervention = (id: string, body: EndBody) => interventionAction(id, MtssInterventionAction.END, "POST", body);
+export const changeInterventionOwner = (id: string, body: OwnerBody) => interventionAction(id, MtssInterventionAction.OWNER, "PUT", body);

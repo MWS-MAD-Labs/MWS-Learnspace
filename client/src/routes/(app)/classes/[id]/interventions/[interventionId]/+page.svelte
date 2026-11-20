@@ -2,25 +2,28 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import InterventionActionDialogs from "#lib/components/mtss/InterventionActionDialogs.svelte";
   import CheckInDialog from "#lib/components/mtss/CheckInDialog.svelte";
   import CheckInTable from "#lib/components/mtss/CheckInTable.svelte";
   import InterventionChart from "#lib/components/mtss/InterventionChart.svelte";
   import InterventionFacts from "#lib/components/mtss/InterventionFacts.svelte";
-  import { Button, Card, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, Button, Card, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ArrowLeft } from "@lucide/svelte";
-  import { CheckInText, ClassText, InterventionDetailText } from "#lib/constants/copy.ts";
+  import { CheckInText, ClassText, InterventionActionText, InterventionDetailText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { classInterventionsRoute, classRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { MtssInterventionState } from "#lib/stores/mtss-intervention-detail.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { chartSummary } from "#lib/utils/mtss-chart.ts";
+  import { hasActions, interventionActions } from "#lib/utils/mtss-action.ts";
 
   const classId = $derived(page.params.id ?? "");
   const state = $derived(new MtssInterventionState(page.params.interventionId ?? ""));
   const allowed = $derived(session.user?.permissions.includes(Permission.MTSS_READ) ?? false);
   const today = $derived(schoolToday());
+  const permissions = $derived(session.user?.permissions ?? []);
 
   // Someone who may not read MTSS has no such page: this address goes back to the students.
   $effect(() => {
@@ -37,12 +40,25 @@
 {#if allowed}
   {#if state.status === LoadStatus.OK && state.intervention && state.chart}
     {@const intervention = state.intervention}
+    {@const actions = interventionActions(intervention, permissions)}
     <div class="page">
       <header class="head">
         <IconLink href={classInterventionsRoute(classId)} label={InterventionDetailText.BACK} icon={ArrowLeft} />
         <h2>{intervention.student.full_name}</h2>
         {#if intervention.can_check_in}
           <Button label={CheckInText.ADD} onclick={() => state.openAdd(today)} />
+        {/if}
+        {#if hasActions(actions)}
+          <ActionsMenu
+            id="intervention-actions"
+            label={InterventionActionText.MORE}
+            items={[
+              ...(actions.resume ? [{ label: InterventionActionText.RESUME, action: () => void state.actions.resume() }] : []),
+              ...(actions.pause ? [{ label: InterventionActionText.PAUSE, action: () => state.actions.openPause() }] : []),
+              ...(actions.end ? [{ label: InterventionActionText.END, action: () => state.actions.openEnd() }] : []),
+              ...(actions.owner ? [{ label: InterventionActionText.OWNER, action: () => state.actions.openOwner() }] : []),
+            ]}
+          />
         {/if}
       </header>
       <Card>
@@ -62,6 +78,7 @@
       </Card>
     </div>
     <CheckInDialog {state} {today} />
+    <InterventionActionDialogs actions={state.actions} />
   {:else if state.status === LoadStatus.NOT_FOUND || state.status === LoadStatus.FORBIDDEN}
     <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
   {:else if state.status === LoadStatus.UNAVAILABLE}
