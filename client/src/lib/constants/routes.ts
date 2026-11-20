@@ -47,6 +47,9 @@ export const classInterventionsRoute = (classId: string) => `${classRoute(classI
 export const classInterventionNewRoute = (classId: string, studentId?: string) =>
   `${classInterventionsRoute(classId)}/new${studentId ? `?${new URLSearchParams({ student: studentId })}` : ""}`;
 
+// One intervention of the class: its facts, its progress and its check-ins.
+export const classInterventionRoute = (classId: string, interventionId: string) => `${classInterventionsRoute(classId)}/${encodeURIComponent(interventionId)}`;
+
 export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 
 export enum GuardianRoute {

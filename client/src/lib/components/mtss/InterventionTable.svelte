@@ -5,9 +5,11 @@
   import { InterventionColumn } from "#lib/constants/mtss.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import type { MtssInterventionsState } from "#lib/stores/mtss-interventions.svelte.ts";
+  import { classInterventionRoute } from "#lib/constants/routes.ts";
   import { INTERVENTION_COLUMNS, STATUS_LABEL, STATUS_TONE, TIER_LABEL, TIER_TONE, dueLabel, isOverdue, progressLabel } from "#lib/utils/mtss-intervention.ts";
 
   let { list, today }: { list: MtssInterventionsState; today: string } = $props();
+  const classId = $derived(list.classId);
 </script>
 
 {#if list.status === LoadStatus.OK && list.data && list.slice}
@@ -20,7 +22,7 @@
     <Table columns={INTERVENTION_COLUMNS} rows={list.data.items} rowKey={(item) => item.id} caption={InterventionText.CAPTION}>
       {#snippet cell(item, column)}
         {#if column.key === InterventionColumn.STUDENT}
-          <span class="name">{item.student.full_name}</span>
+          <a class="name" href={classInterventionRoute(classId, item.id)}>{item.student.full_name}</a>
         {:else if column.key === InterventionColumn.FOCUS_AREA}
           {item.focus_area.name}
         {:else if column.key === InterventionColumn.TIER}
@@ -81,7 +83,14 @@
   }
 
   .name {
+    color: var(--color-primary);
     font-weight: 500;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
   }
 
   .muted {

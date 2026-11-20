@@ -81,6 +81,30 @@ export enum InterventionColumn {
   NEXT_CHECK_IN = "next_check_in",
 }
 
+export enum MtssSkipReason {
+  STUDENT_ABSENT = "STUDENT_ABSENT",
+  SCHOOL_HOLIDAY = "SCHOOL_HOLIDAY",
+  SCHEDULE_CONFLICT = "SCHEDULE_CONFLICT",
+  TEACHER_UNAVAILABLE = "TEACHER_UNAVAILABLE",
+}
+
+export enum MtssWeeklyFocus {
+  CONTINUE = "CONTINUE",
+  TRY_SOMETHING_NEW = "TRY_SOMETHING_NEW",
+  NEEDS_SUPPORT = "NEEDS_SUPPORT",
+}
+
+export enum CheckInColumn {
+  DATE = "date",
+  RESULT = "result",
+  VALUE = "value",
+  REASON = "reason",
+  FOCUS = "focus",
+  NOTE = "note",
+  AUTHOR = "author",
+  ACTIONS = "actions",
+}
+
 // Columns of the tables inside the form: the students to choose from and the strategies.
 export enum InterventionPickColumn {
   NAME = "name",

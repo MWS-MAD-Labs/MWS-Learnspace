@@ -1,5 +1,5 @@
 import { MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStatus, MtssProgressMode, MtssSafetyOutcome, MtssTier } from "#lib/constants/mtss.ts";
-import type { MtssFocusArea, MtssGoalTemplate, MtssIntervention, MtssStrategy } from "#lib/validation/mtss.ts";
+import type { MtssCheckIn, MtssFocusArea, MtssGoalTemplate, MtssIntervention, MtssStrategy } from "#lib/validation/mtss.ts";
 
 export const AREA_ID = "a1000000-0000-4000-8000-000000000001";
 export const OTHER_AREA_ID = "a1000000-0000-4000-8000-000000000002";
@@ -65,5 +65,23 @@ export const intervention = (over: Partial<MtssIntervention> = {}): MtssInterven
   can_edit: true,
   can_end: true,
   version: 1,
+  ...over,
+});
+
+export const CHECK_IN_ID = "e1000000-0000-4000-8000-000000000001";
+export const SECOND_CHECK_IN_ID = "e1000000-0000-4000-8000-000000000002";
+
+export const checkIn = (over: Partial<MtssCheckIn> = {}): MtssCheckIn => ({
+  id: CHECK_IN_ID,
+  date: "2026-11-09",
+  performed: true,
+  skip_reason: null,
+  value: 45,
+  signal: null,
+  note: "Read two pages without help.",
+  weekly_focus: "CONTINUE" as MtssCheckIn["weekly_focus"],
+  author: { person_id: "p-owner", name: "Rina Wulan" },
+  version: 1,
+  can_edit: true,
   ...over,
 });

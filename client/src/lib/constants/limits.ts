@@ -55,6 +55,8 @@ export const LIMITS = {
   MTSS_TEXT_MAX: 2000,
   MTSS_PATHWAY_REFERENCE_MAX: 100,
   MTSS_STRATEGIES_MAX: 3,
+  MTSS_CHECK_IN_NOTE_MAX: 500,
+  MTSS_CHECK_IN_BACKDATE_DAYS: 7,
   MTSS_CUSTOM_WEEKS_MAX: 12,
   MTSS_START_BACKDATE_DAYS: 30,
   // Teachers of a class or supporting a student, at most this many are read.

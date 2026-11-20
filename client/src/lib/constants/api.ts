@@ -324,6 +324,8 @@ export type MtssPath =
   | `/api/mtss/interventions/options?${string}`
   | `/api/mtss/goal-templates?${string}`
   | `/api/mtss/strategies?${string}`
+  | `/api/mtss/interventions/${string}`
+  | `/api/mtss/check-ins/${string}`
   | "/api/mtss/focus-areas";
 
 export enum MtssQuery {
@@ -340,6 +342,9 @@ const mtssQuery = (params: Partial<Record<MtssQuery, string>>) => new URLSearchP
 
 export const MTSS_INTERVENTIONS_PATH: MtssPath = "/api/mtss/interventions";
 export const MTSS_FOCUS_AREAS_PATH: MtssPath = "/api/mtss/focus-areas";
+export const mtssInterventionPath = (id: string): MtssPath => `/api/mtss/interventions/${encodeURIComponent(id)}`;
+export const mtssCheckInsPath = (interventionId: string): MtssPath => `/api/mtss/interventions/${encodeURIComponent(interventionId)}/check-ins`;
+export const mtssCheckInPath = (id: string): MtssPath => `/api/mtss/check-ins/${encodeURIComponent(id)}`;
 export const mtssInterventionsPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/interventions?${mtssQuery(params)}`;
 export const mtssInterventionOptionsPath = (classId: string): MtssPath => `/api/mtss/interventions/options?${mtssQuery({ [MtssQuery.CLASS_ID]: classId })}`;
 export const mtssGoalTemplatesPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/goal-templates?${mtssQuery(params)}`;

@@ -1,14 +1,19 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
+import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, mtssCheckInPath, mtssCheckInsPath, mtssInterventionPath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
+  mtssCheckInResponseSchema,
+  mtssCheckInsResponseSchema,
   mtssFocusAreasResponseSchema,
   mtssGoalTemplateListResponseSchema,
   mtssInterventionListResponseSchema,
   mtssInterventionOptionsResponseSchema,
   mtssInterventionResponseSchema,
   mtssStrategyListResponseSchema,
+  type CheckInBody,
+  type CheckInUpdateBody,
+  type MtssCheckIn,
   type MtssFocusArea,
   type MtssGoalTemplate,
   type MtssIntervention,
@@ -19,7 +24,7 @@ import {
 } from "#lib/validation/mtss.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
+import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -48,4 +53,17 @@ const parseIntervention = (body: unknown): MtssIntervention | null => mtssInterv
 
 export async function startIntervention(body: StartInterventionBody): Promise<ChangeResult<MtssIntervention>> {
   return change(await postJsonWithRefresh(MTSS_INTERVENTIONS_PATH, body), [HttpStatus.CREATED], parseIntervention);
+}
+
+export const fetchIntervention = (id: string): Promise<ApiResult<MtssIntervention>> => read(mtssInterventionPath(id), mtssInterventionResponseSchema);
+export const fetchCheckIns = (interventionId: string): Promise<ApiResult<MtssCheckIn[]>> => read(mtssCheckInsPath(interventionId), mtssCheckInsResponseSchema);
+
+const parseCheckIn = (body: unknown): MtssCheckIn | null => mtssCheckInResponseSchema.safeParse(body).data?.data ?? null;
+
+export async function addCheckIn(interventionId: string, body: CheckInBody): Promise<ChangeResult<MtssCheckIn>> {
+  return change(await postJsonWithRefresh(mtssCheckInsPath(interventionId), body), [HttpStatus.CREATED], parseCheckIn);
+}
+
+export async function updateCheckIn(id: string, body: CheckInUpdateBody): Promise<ChangeResult<MtssCheckIn>> {
+  return change(await putJsonWithRefresh(mtssCheckInPath(id), body), [HttpStatus.OK], parseCheckIn);
 }

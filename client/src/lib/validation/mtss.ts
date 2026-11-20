@@ -8,7 +8,9 @@ import {
   MtssProgressMode,
   MtssSafetyOutcome,
   MtssSignal,
+  MtssSkipReason,
   MtssTier,
+  MtssWeeklyFocus,
 } from "#lib/constants/mtss.ts";
 
 // Shapes from docs/server/api-mtss.md (interventions, goals, strategies, focus areas). Read, not written.
@@ -51,6 +53,35 @@ export const mtssInterventionSchema = z.object({
   can_end: z.boolean(),
   version: z.number().int().positive(),
 });
+
+export const mtssCheckInSchema = z.object({
+  id: z.uuid(),
+  date: z.string(),
+  performed: z.boolean(),
+  skip_reason: z.enum(MtssSkipReason).nullable(),
+  value: z.number().nullable(),
+  signal: z.enum(MtssSignal).nullable(),
+  note: z.string().max(LIMITS.MTSS_CHECK_IN_NOTE_MAX).nullable(),
+  weekly_focus: z.enum(MtssWeeklyFocus).nullable(),
+  author: person,
+  version: z.number().int().positive(),
+  can_edit: z.boolean(),
+});
+export const mtssCheckInsResponseSchema = z.object({ data: z.array(mtssCheckInSchema) });
+export const mtssCheckInResponseSchema = z.object({ data: mtssCheckInSchema });
+export type MtssCheckIn = z.infer<typeof mtssCheckInSchema>;
+
+// What a check-in sends: which of the value, the signal and the reasons is filled follows the intervention and the result.
+export type CheckInBody = {
+  date: string;
+  performed: boolean;
+  skip_reason: MtssSkipReason | null;
+  value: number | null;
+  signal: MtssSignal | null;
+  note: string | null;
+  weekly_focus: MtssWeeklyFocus | null;
+};
+export type CheckInUpdateBody = Omit<CheckInBody, "date"> & { expected_version: number };
 
 export const mtssInterventionListResponseSchema = z.object({ data: z.object({ items: z.array(mtssInterventionSchema), paging }) });
 export const mtssInterventionResponseSchema = z.object({ data: mtssInterventionSchema });
