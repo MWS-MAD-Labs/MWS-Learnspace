@@ -143,6 +143,33 @@ export enum GoalColumn {
   ACTIONS = "actions",
 }
 
+// What was done to an intervention, as the server writes it down.
+export enum MtssChangeAction {
+  STARTED = "INTERVENTION_STARTED",
+  EDITED = "INTERVENTION_EDITED",
+  PAUSED = "INTERVENTION_PAUSED",
+  RESUMED = "INTERVENTION_RESUMED",
+  ENDED = "INTERVENTION_ENDED",
+  OWNER_CHANGED = "INTERVENTION_OWNER_CHANGED",
+  CHECK_IN_RECORDED = "CHECK_IN_RECORDED",
+  CHECK_IN_EDITED = "CHECK_IN_EDITED",
+}
+
+export enum HistoryColumn {
+  WHEN = "when",
+  WHAT = "what",
+  BY = "by",
+}
+
+// Where a check-in stands in the plan: written, skipped, due now, late, or still to come.
+export enum PlanStatus {
+  DONE = "done",
+  SKIPPED = "skipped",
+  DUE = "due",
+  OVERDUE = "overdue",
+  UPCOMING = "upcoming",
+}
+
 export enum StrategyColumn {
   NAME = "name",
   FOCUS_AREAS = "focus_areas",
@@ -155,8 +182,9 @@ export enum StrategyColumn {
 }
 
 export enum CheckInColumn {
+  DUE = "due",
   DATE = "date",
-  RESULT = "result",
+  STATUS = "status",
   VALUE = "value",
   REASON = "reason",
   FOCUS = "focus",

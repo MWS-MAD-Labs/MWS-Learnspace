@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { TeacherRole } from "#lib/constants/academic.ts";
+import { Gender, TeacherRole } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import {
+  MtssChangeAction,
   MtssCriterion,
   MtssDirection,
   MtssFrequency,
@@ -26,7 +27,14 @@ export const mtssFocusAreaSchema = named.extend({ is_universal: z.boolean().opti
 
 export const mtssInterventionSchema = z.object({
   id: z.uuid(),
-  student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX) }),
+  student: z.object({
+    id: z.uuid(),
+    nis: z.string().max(LIMITS.NIS_MAX).nullable(),
+    full_name: z.string().max(LIMITS.STUDENT_NAME_MAX),
+    gender: z.enum(Gender),
+    grade: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX) }).nullable(),
+    se_teachers: z.array(person).max(LIMITS.ROSTER_LIST_MAX),
+  }),
   class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX) }).nullable(),
   focus_area: named,
   tier: z.enum(MtssTier),
@@ -40,7 +48,7 @@ export const mtssInterventionSchema = z.object({
   duration_weeks: z.number().int().positive(),
   started_on: z.string(),
   review_on: z.string(),
-  strategies: z.array(named).max(LIMITS.MTSS_STRATEGIES_MAX),
+  strategies: z.array(named.extend({ overview: z.string().max(LIMITS.MTSS_STRATEGY_TEXT_MAX), duration_minutes: z.number().int().positive().nullable(), group_friendly: z.boolean() })).max(LIMITS.MTSS_STRATEGIES_MAX),
   safety: z.object({ outcome: z.enum(MtssSafetyOutcome), pathway_reference: z.string().nullable(), completed_at: z.string() }).nullable(),
   progress: z.object({
     baseline: z.union([z.number(), z.enum(MtssSignal)]).nullable(),
@@ -60,6 +68,7 @@ export const mtssInterventionSchema = z.object({
   can_edit: z.boolean(),
   can_end: z.boolean(),
   version: z.number().int().positive(),
+  history: z.array(z.object({ action: z.enum(MtssChangeAction), at: z.string(), by: person, reason: z.string().max(LIMITS.MTSS_HISTORY_REASON_MAX).nullable() })).optional(),
 });
 
 export const mtssCheckInSchema = z.object({

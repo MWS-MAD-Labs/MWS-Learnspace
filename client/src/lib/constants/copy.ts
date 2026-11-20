@@ -1991,6 +1991,23 @@ export enum InterventionDetailText {
   NOT_DUE = "Next check-in is due",
   DETAILS = "Details",
   SUMMARY = "Summary",
+  STUDENT = "Student",
+  PLAN = "Plan",
+  NAME = "Name",
+  NIS = "NIS",
+  GRADE = "Grade",
+  CLASS = "Class",
+  GENDER = "Gender",
+  SE_TEACHERS = "SE Teachers",
+  MEASURED_BY = "Measured By",
+  GOAL_MET_AFTER = "Goal Met After",
+  GOAL_MET_UNIT = "check-ins done",
+  GOAL_MET_UNIT_ONE = "check-in done",
+  DURATION = "Duration",
+  DURATION_UNIT = "weeks",
+  SAFETY_DONE = "Done On",
+  SAFETY_REFERENCE = "Pathway Reference",
+  STRATEGIES_NONE = "No strategy was chosen.",
 }
 
 export enum CheckInText {
@@ -2260,4 +2277,32 @@ export enum StrategyCatalogText {
   FAILED = "The change could not be saved.",
   EMPTY_TITLE = "No strategy yet",
   TAB_STRATEGIES = "Strategies",
+}
+
+export enum InterventionHistoryText {
+  TITLE = "History",
+  CAPTION = "What was done to the intervention",
+  NONE = "Nothing has been done yet.",
+  COLUMN_WHEN = "When",
+  COLUMN_WHAT = "What",
+  COLUMN_BY = "By",
+  STARTED = "Started",
+  EDITED = "Plan changed",
+  PAUSED = "Paused",
+  RESUMED = "Resumed",
+  ENDED = "Ended",
+  OWNER_CHANGED = "Owner changed to",
+  OWNER_CHANGED_PLAIN = "Owner changed",
+}
+
+export enum PlanStatusText {
+  DONE = "Done",
+  SKIPPED = "Skipped",
+  DUE = "Due Today",
+  OVERDUE = "Overdue",
+  UPCOMING = "Upcoming",
+  COLUMN_DUE = "Due",
+  COLUMN_DATE = "Written On",
+  COLUMN_STATUS = "Status",
+  MORE = "more until the review on",
 }

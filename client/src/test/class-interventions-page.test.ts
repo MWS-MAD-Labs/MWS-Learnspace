@@ -8,7 +8,7 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { classInterventionNewRoute, classRoute } from "#lib/constants/routes.ts";
 import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { AREA_ID, OTHER_AREA_ID, STRATEGY_ID, SECOND_STRATEGY_ID, area, intervention } from "./intervention-fixtures.ts";
+import { AREA_ID, OTHER_AREA_ID, STRATEGY_ID, SECOND_STRATEGY_ID, area, intervention, strategyOf, studentOf } from "./intervention-fixtures.ts";
 import { paging } from "./roster-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -74,8 +74,8 @@ describe("the interventions of a class", () => {
     open({
       [listPath()]: [
         list([
-          intervention({ strategies: [{ id: STRATEGY_ID, name: "Read Aloud" }, { id: SECOND_STRATEGY_ID, name: "Pair Reading" }] }),
-          intervention({ id: "d1000000-0000-4000-8000-000000000002", student: { id: "5d000000-0000-4000-8000-000000000002", nis: null, full_name: "Bima" }, tier: MtssTier.TIER_1, strategies: [] }),
+          intervention({ strategies: [strategyOf(STRATEGY_ID, "Read Aloud"), strategyOf(SECOND_STRATEGY_ID, "Pair Reading")] }),
+          intervention({ id: "d1000000-0000-4000-8000-000000000002", student: studentOf({ id: "5d000000-0000-4000-8000-000000000002", nis: null, full_name: "Bima" }), tier: MtssTier.TIER_1, strategies: [] }),
         ]),
       ],
     });
@@ -92,8 +92,8 @@ describe("the interventions of a class", () => {
       [listPath()]: [
         list([
           intervention({ next_check_in_due: "2026-11-10" }),
-          intervention({ id: "d1000000-0000-4000-8000-000000000002", student: { id: "5d000000-0000-4000-8000-000000000002", nis: null, full_name: "Bima" }, status: MtssInterventionStatus.COMPLETED, next_check_in_due: null }),
-          intervention({ id: "d1000000-0000-4000-8000-000000000003", student: { id: "5d000000-0000-4000-8000-000000000003", nis: null, full_name: "Citra" }, next_check_in_due: "2026-11-20" }),
+          intervention({ id: "d1000000-0000-4000-8000-000000000002", student: studentOf({ id: "5d000000-0000-4000-8000-000000000002", nis: null, full_name: "Bima" }), status: MtssInterventionStatus.COMPLETED, next_check_in_due: null }),
+          intervention({ id: "d1000000-0000-4000-8000-000000000003", student: studentOf({ id: "5d000000-0000-4000-8000-000000000003", nis: null, full_name: "Citra" }), next_check_in_due: "2026-11-20" }),
         ]),
       ],
     });

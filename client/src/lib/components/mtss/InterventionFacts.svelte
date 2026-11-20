@@ -3,8 +3,10 @@
   import { ClassText, InterventionActionText, InterventionDetailText, InterventionText } from "#lib/constants/copy.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { MtssProgressMode } from "#lib/constants/mtss.ts";
+  import { measureText } from "#lib/utils/mtss-goal-catalog.ts";
+  import { GOAL_MET_CHECK_INS } from "#lib/utils/mtss-plan.ts";
   import { NEXT_STEP_TEXT, OUTCOME_TEXT, PAUSE_REASON_LABEL } from "#lib/utils/mtss-action.ts";
-  import { CRITERION_LABEL, FREQUENCY_LABEL, OUTCOME_LABEL, OUTCOME_TONE, SIGNAL_LABEL, isOverdue } from "#lib/utils/mtss-intervention.ts";
+  import { CRITERION_LABEL, FREQUENCY_LABEL, SIGNAL_LABEL, isOverdue } from "#lib/utils/mtss-intervention.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { MtssIntervention } from "#lib/validation/mtss.ts";
 
@@ -27,6 +29,10 @@
     <dd>{intervention.goal.title}</dd>
   </div>
   <div>
+    <dt>{InterventionDetailText.MEASURED_BY}</dt>
+    <dd>{measureText(intervention.goal)}</dd>
+  </div>
+  <div>
     <dt>{InterventionDetailText.CRITERION}</dt>
     <dd>{CRITERION_LABEL[intervention.criterion]}</dd>
   </div>
@@ -43,8 +49,16 @@
     <dd>{FREQUENCY_LABEL[intervention.frequency]}</dd>
   </div>
   <div>
+    <dt>{InterventionDetailText.GOAL_MET_AFTER}</dt>
+    <dd>{GOAL_MET_CHECK_INS[intervention.tier]} {GOAL_MET_CHECK_INS[intervention.tier] === 1 ? InterventionDetailText.GOAL_MET_UNIT_ONE : InterventionDetailText.GOAL_MET_UNIT}</dd>
+  </div>
+  <div>
     <dt>{InterventionDetailText.CHECK_INS_DONE}</dt>
     <dd>{intervention.check_ins_done}</dd>
+  </div>
+  <div>
+    <dt>{InterventionDetailText.DURATION}</dt>
+    <dd>{intervention.duration_weeks} {InterventionDetailText.DURATION_UNIT}</dd>
   </div>
   <div>
     <dt>{InterventionDetailText.STARTED}</dt>
@@ -69,16 +83,6 @@
     <dt>{InterventionDetailText.CRITERION_MET}</dt>
     <dd>{intervention.criterion_met ? InterventionDetailText.YES : InterventionDetailText.NO}</dd>
   </div>
-  <div>
-    <dt>{InterventionDetailText.STRATEGIES}</dt>
-    <dd>
-      {#each intervention.strategies as strategy (strategy.id)}
-        <span class="line">{strategy.name}</span>
-      {:else}
-        {ClassText.EMPTY_VALUE}
-      {/each}
-    </dd>
-  </div>
   {#if intervention.pause_reason}
     <div>
       <dt>{InterventionActionText.PAUSE_REASON_LABEL}</dt>
@@ -101,12 +105,6 @@
     <div>
       <dt>{InterventionActionText.ENDED_ON}</dt>
       <dd>{shortDateLabel(intervention.completed_at.slice(0, 10))}</dd>
-    </div>
-  {/if}
-  {#if intervention.safety}
-    <div>
-      <dt>{InterventionDetailText.SAFETY}</dt>
-      <dd><Badge label={OUTCOME_LABEL[intervention.safety.outcome]} tone={OUTCOME_TONE[intervention.safety.outcome]} /></dd>
     </div>
   {/if}
 </dl>

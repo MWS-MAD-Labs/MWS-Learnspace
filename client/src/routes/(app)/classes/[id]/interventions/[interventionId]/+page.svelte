@@ -8,10 +8,14 @@
   import CheckInTable from "#lib/components/mtss/CheckInTable.svelte";
   import InterventionChart from "#lib/components/mtss/InterventionChart.svelte";
   import InterventionFacts from "#lib/components/mtss/InterventionFacts.svelte";
+  import InterventionHistory from "#lib/components/mtss/InterventionHistory.svelte";
+  import InterventionSafety from "#lib/components/mtss/InterventionSafety.svelte";
+  import InterventionStrategies from "#lib/components/mtss/InterventionStrategies.svelte";
+  import InterventionStudent from "#lib/components/mtss/InterventionStudent.svelte";
   import { ActionsMenu, Badge, Button, Card, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ArrowLeft } from "@lucide/svelte";
-  import { CheckInText, ClassText, InterventionActionText, InterventionDetailText } from "#lib/constants/copy.ts";
+  import { CheckInText, ClassText, InterventionActionText, InterventionDetailText, InterventionHistoryText, InterventionStepText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { classInterventionsRoute, classRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -76,10 +80,24 @@
       </div>
       <Card>
         <div class="sections">
+          <section class="section" aria-labelledby="intervention-student">
+            <h3 id="intervention-student">{InterventionDetailText.STUDENT}</h3>
+            <InterventionStudent {intervention} />
+          </section>
           <section class="section" aria-labelledby="intervention-details">
-            <h3 id="intervention-details">{InterventionDetailText.DETAILS}</h3>
+            <h3 id="intervention-details">{InterventionDetailText.PLAN}</h3>
             <InterventionFacts {intervention} {today} />
           </section>
+          <section class="section" aria-labelledby="intervention-strategies">
+            <h3 id="intervention-strategies">{InterventionDetailText.STRATEGIES}</h3>
+            <InterventionStrategies {intervention} />
+          </section>
+          {#if intervention.safety}
+            <section class="section" aria-labelledby="intervention-safety">
+              <h3 id="intervention-safety">{InterventionStepText.SAFETY}</h3>
+              <InterventionSafety safety={intervention.safety} />
+            </section>
+          {/if}
           <section class="section" aria-labelledby="intervention-progress">
             <h3 id="intervention-progress">{InterventionDetailText.CHART_TITLE}</h3>
             {#if state.hasProgress}
@@ -90,7 +108,11 @@
           </section>
           <section class="section" aria-labelledby="intervention-check-ins">
             <h3 id="intervention-check-ins">{InterventionDetailText.HISTORY}</h3>
-            <CheckInTable {intervention} checkIns={state.checkIns} onedit={(checkIn) => state.openEdit(checkIn, today)} />
+            <CheckInTable {intervention} checkIns={state.checkIns} {today} onedit={(checkIn) => state.openEdit(checkIn, today)} />
+          </section>
+          <section class="section" aria-labelledby="intervention-history">
+            <h3 id="intervention-history">{InterventionHistoryText.TITLE}</h3>
+            <InterventionHistory history={intervention.history ?? []} />
           </section>
         </div>
       </Card>

@@ -39,9 +39,22 @@ export const strategy = (over: Partial<MtssStrategy> = {}): MtssStrategy => ({
   ...over,
 });
 
+// The student of an intervention, whole, unless a test says otherwise.
+export const studentOf = (over: Partial<MtssIntervention["student"]>): MtssIntervention["student"] => ({
+  id: "5d000000-0000-4000-8000-000000000001",
+  nis: "2401",
+  full_name: "Ana Putri",
+  gender: "FEMALE" as MtssIntervention["student"]["gender"],
+  grade: { id: "9a000000-0000-4000-8000-000000000001", name: "Grade 3 Alpha" },
+  se_teachers: [{ person_id: "p-se", name: "Guru SE" }],
+  ...over,
+});
+
+export const strategyOf = (id: string, name: string, over: Partial<MtssIntervention["strategies"][number]> = {}): MtssIntervention["strategies"][number] => ({ id, name, overview: "The teacher reads with the student.", duration_minutes: 15, group_friendly: true, ...over });
+
 export const intervention = (over: Partial<MtssIntervention> = {}): MtssIntervention => ({
   id: INTERVENTION_ID,
-  student: { id: "5d000000-0000-4000-8000-000000000001", nis: "2401", full_name: "Ana Putri" },
+  student: studentOf({}),
   class: { id: "7c000000-0000-4000-8000-000000000001", name: "Class 3A" },
   focus_area: { id: AREA_ID, name: "Indonesian" },
   tier: MtssTier.TIER_2,
@@ -55,7 +68,7 @@ export const intervention = (over: Partial<MtssIntervention> = {}): MtssInterven
   duration_weeks: 6,
   started_on: "2026-11-02",
   review_on: "2026-12-14",
-  strategies: [{ id: STRATEGY_ID, name: "Read Aloud" }],
+  strategies: [strategyOf(STRATEGY_ID, "Read Aloud")],
   safety: { outcome: MtssSafetyOutcome.CLEAR_FOR_MTSS, pathway_reference: null, completed_at: "2026-11-02T03:00:00.000Z" },
   progress: { baseline: 40, latest: 52, target: 60, unit: "words per minute", direction: MtssDirection.HIGHER_IS_BETTER },
   check_ins_done: 2,

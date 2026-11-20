@@ -2,14 +2,14 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssInterventionActionPath, mtssGoalTemplatePath, mtssInterventionPath, mtssPeoplePath, mtssStrategiesPath } from "#lib/constants/api.ts";
-import { CheckInText, InterventionActionText, InterventionDetailText } from "#lib/constants/copy.ts";
+import { CheckInText, InterventionActionText, InterventionDetailText, InterventionHistoryText, InterventionStepText } from "#lib/constants/copy.ts";
 import { MtssInterventionStatus, MtssSignal } from "#lib/constants/mtss.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { classRoute } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { CHECK_IN_ID, GOAL_ID, INTERVENTION_ID, AREA_ID, goal, strategy, SECOND_CHECK_IN_ID, SECOND_STRATEGY_ID, STRATEGY_ID, checkIn, intervention, levelGoal } from "./intervention-fixtures.ts";
+import { CHECK_IN_ID, GOAL_ID, INTERVENTION_ID, AREA_ID, goal, strategy, SECOND_CHECK_IN_ID, SECOND_STRATEGY_ID, STRATEGY_ID, checkIn, intervention, levelGoal, strategyOf } from "./intervention-fixtures.ts";
 import { MtssProgressMode } from "#lib/constants/mtss.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -63,8 +63,8 @@ afterEach(() => {
 });
 
 describe("the intervention", () => {
-  it("shows what it is, one value to each fact, and the strategies one under the other", async () => {
-    open({}, intervention({ strategies: [{ id: STRATEGY_ID, name: "Read Aloud" }, { id: SECOND_STRATEGY_ID, name: "Pair Reading" }] }));
+  it("shows what it is, one value to each fact", async () => {
+    open();
 
     const summary = within(await screen.findByRole("group", { name: InterventionDetailText.SUMMARY }));
     expect(summary.getByText("Indonesian")).toBeInTheDocument();
@@ -72,12 +72,52 @@ describe("the intervention", () => {
     expect(summary.getByText("Active")).toBeInTheDocument();
     const facts = within(screen.getByLabelText(InterventionDetailText.FACTS));
     expect(facts.queryByText("Indonesian")).not.toBeInTheDocument();
-    expect(facts.getByText("Rina Wulan")).toBeInTheDocument();
-    expect(facts.getByText("40 words per minute")).toBeInTheDocument();
-    expect(facts.getByText("60 words per minute")).toBeInTheDocument();
-    expect(facts.getByText("Read Aloud")).toBeInTheDocument();
-    expect(facts.getByText("Pair Reading")).toBeInTheDocument();
-    expect(facts.getByText("Clear For MTSS")).toBeInTheDocument();
+    for (const value of ["Rina Wulan", "Reading Fluency", "A number: words per minute (higher is better)", "40 words per minute", "60 words per minute", "3 check-ins done", "6 weeks"]) {
+      expect(facts.getByText(value)).toBeInTheDocument();
+    }
+  });
+
+  it("says one check-in, not check-ins, when Tier 1 needs one for Goal Met", async () => {
+    open({}, due({ tier: "TIER_1" as never }));
+
+    expect(await screen.findByText("1 check-in done")).toBeInTheDocument();
+  });
+
+  it("tells who the student is: the number, the grade, the class, the gender and the special education teachers", async () => {
+    open();
+
+    const student = within(await screen.findByRole("region", { name: InterventionDetailText.STUDENT }));
+    for (const value of ["Ana Putri", "2401", "Grade 3 Alpha", "Class 3A", "Female", "Guru SE"]) expect(student.getByText(value)).toBeInTheDocument();
+  });
+
+  it("tells each strategy with what it is, how long a session takes and whether it works in a group", async () => {
+    open({}, due({ strategies: [strategyOf(STRATEGY_ID, "Read Aloud"), strategyOf(SECOND_STRATEGY_ID, "Word Cards", { overview: "Daily word card practice.", duration_minutes: null, group_friendly: false })] }));
+
+    const list = within(await screen.findByRole("region", { name: InterventionDetailText.STRATEGIES }));
+    const items = list.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim());
+    expect(items).toEqual(["Read Aloud The teacher reads with the student. 15 minutes Group", "Word Cards Daily word card practice. Individual"]);
+  });
+
+  it("says nothing was chosen when an intervention has no strategy", async () => {
+    open({}, due({ strategies: [] }));
+
+    expect(await screen.findByText(InterventionDetailText.STRATEGIES_NONE)).toBeInTheDocument();
+  });
+
+  it("tells the result of the safety screen, when it was done, and the reference of a formal pathway", async () => {
+    open({}, due({ safety: { outcome: "PARALLEL_FORMAL_PATHWAY" as never, pathway_reference: "SE-14", completed_at: "2026-11-02T03:00:00.000Z" } }));
+
+    const safety = within(await screen.findByRole("region", { name: InterventionStepText.SAFETY }));
+    expect(safety.getByText("Formal Pathway Alongside")).toBeInTheDocument();
+    expect(safety.getByText("2 Nov 2026, 10:00")).toBeInTheDocument();
+    expect(safety.getByText("SE-14")).toBeInTheDocument();
+  });
+
+  it("has no safety section for an intervention that had no screen", async () => {
+    open({}, due({ safety: null }));
+    await screen.findByLabelText(InterventionDetailText.FACTS);
+
+    expect(screen.queryByRole("region", { name: InterventionStepText.SAFETY })).not.toBeInTheDocument();
   });
 
   it("marks a next check-in that was due before today as overdue", async () => {
@@ -102,19 +142,56 @@ describe("the intervention", () => {
     open({ [mtssCheckInsPath(INTERVENTION_ID)]: [ok([])] });
 
     expect(await screen.findByText(InterventionDetailText.CHART_NONE)).toBeInTheDocument();
-    expect(screen.getByText(InterventionDetailText.HISTORY_NONE)).toBeInTheDocument();
+    const rows = within(screen.getByRole("table", { name: InterventionDetailText.HISTORY_CAPTION })).getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.trim()))).toEqual([["9 Nov", "-", "Overdue"], ["16 Nov", "-", "Upcoming"], ["23 Nov", "-", "Upcoming"]]);
   });
 
-  it("lists the check-ins with their date, result, value, reason, focus, note and author", async () => {
+  it("lists the check-ins as a plan: each with the day it was due, the day it was written, its result, value, reason, focus, note and author", async () => {
     open({ [mtssCheckInsPath(INTERVENTION_ID)]: [ok([checkIn(), checkIn({ id: SECOND_CHECK_IN_ID, date: "2026-11-12", performed: false, value: null, skip_reason: "STUDENT_ABSENT" as never, weekly_focus: null, note: null, can_edit: false })])] });
 
     const table = within(await screen.findByRole("table", { name: InterventionDetailText.HISTORY_CAPTION }));
     const rows = table.getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getAllByRole("cell").map((cell) => cell.textContent?.trim())).toEqual(["9 Nov", "Done", "45 words per minute", "-", "Continue as planned", "Read two pages without help.", "Rina Wulan", ""]);
-    expect(within(rows[1]!).getAllByRole("cell").map((cell) => cell.textContent?.trim()).slice(0, 5)).toEqual(["12 Nov", "Skipped", "-", "Student absent", "-"]);
+    const text = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
+    expect(text(rows[0]!)).toEqual(["9 Nov", "9 Nov", "Done", "45 words per minute", "-", "Continue as planned", "Read two pages without help.", "Rina Wulan", ""]);
+    expect(text(rows[1]!).slice(0, 5)).toEqual(["16 Nov", "12 Nov", "Skipped", "-", "Student absent"]);
     expect(within(rows[0]!).getByRole("button", { name: "Edit Check-In 9 Nov" })).toBeInTheDocument();
     expect(within(rows[1]!).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the next check-ins to come, the one due today marked, and how many more there are until the review", async () => {
+    open();
+
+    const table = within(await screen.findByRole("table", { name: InterventionDetailText.HISTORY_CAPTION }));
+    const rows = table.getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.trim()))).toEqual([["9 Nov", "9 Nov", "Done"], ["16 Nov", "-", "Due Today"], ["23 Nov", "-", "Upcoming"], ["30 Nov", "-", "Upcoming"]]);
+    expect(screen.getByText("2 more until the review on 14 Dec")).toBeInTheDocument();
+  });
+
+  it("has no check-ins to come for an intervention that is paused or has ended", async () => {
+    open({}, due({ status: MtssInterventionStatus.PAUSED, next_check_in_due: null }));
+    const table = within(await screen.findByRole("table", { name: InterventionDetailText.HISTORY_CAPTION }));
+
+    expect(table.getAllByRole("row").slice(1)).toHaveLength(1);
+    expect(screen.queryByText(/more until the review/)).not.toBeInTheDocument();
+  });
+
+  it("tells what was done to the plan with who did it and when, and leaves the check-ins to their own table", async () => {
+    open({}, due({
+      history: [
+        { action: "CHECK_IN_RECORDED" as never, at: "2026-11-09T04:00:00.000Z", by: { person_id: "p-owner", name: "Rina Wulan" }, reason: null },
+        { action: "INTERVENTION_OWNER_CHANGED" as never, at: "2026-11-05T04:00:00.000Z", by: { person_id: "p-manager", name: "Manager One" }, reason: "Dewi Sari" },
+        { action: "INTERVENTION_PAUSED" as never, at: "2026-11-04T04:00:00.000Z", by: { person_id: "p-owner", name: "Rina Wulan" }, reason: "SCHOOL_BREAK" },
+        { action: "INTERVENTION_STARTED" as never, at: "2026-11-02T03:00:00.000Z", by: { person_id: "p-owner", name: "Rina Wulan" }, reason: null },
+      ],
+    }));
+
+    const table = within(await screen.findByRole("table", { name: InterventionHistoryText.CAPTION }));
+    const rows = table.getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()))).toEqual([
+      ["5 Nov 2026, 11:00", "Owner changed to Dewi Sari", "Manager One"],
+      ["4 Nov 2026, 11:00", "Paused: School break", "Rina Wulan"],
+      ["2 Nov 2026, 10:00", "Started", "Rina Wulan"],
+    ]);
   });
 });
 

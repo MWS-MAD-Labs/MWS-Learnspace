@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MtssCriterion, MtssFrequency, MtssTier } from "#lib/constants/mtss.ts";
 import { canEditTarget, editBody, editErrors, editFormFrom, hasEditChanges, type InterventionEditForm } from "#lib/utils/mtss-edit.ts";
-import { STRATEGY_ID, SECOND_STRATEGY_ID, goal, intervention, levelGoal } from "./intervention-fixtures.ts";
+import { STRATEGY_ID, SECOND_STRATEGY_ID, goal, intervention, levelGoal, strategyOf } from "./intervention-fixtures.ts";
 
 const running = intervention();
 const form = (over: Partial<InterventionEditForm> = {}): InterventionEditForm => ({ ...editFormFrom(running), ...over });
@@ -69,7 +69,7 @@ describe("whether anything changed", () => {
   });
 
   it("does not count the same strategies in another order, or the same target written another way", () => {
-    const two = intervention({ strategies: [{ id: STRATEGY_ID, name: "A" }, { id: SECOND_STRATEGY_ID, name: "B" }] });
+    const two = intervention({ strategies: [strategyOf(STRATEGY_ID, "A"), strategyOf(SECOND_STRATEGY_ID, "B")] });
 
     expect(hasEditChanges(form({ strategy_ids: [SECOND_STRATEGY_ID, STRATEGY_ID] }), two)).toBe(false);
     expect(hasEditChanges(form({ target: "60.0" }), running)).toBe(false);
