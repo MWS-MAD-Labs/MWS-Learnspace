@@ -33,9 +33,17 @@
           {#if section.value === InterventionSection.STUDENT}
             <InterventionStudentStep {intake} />
           {:else if section.value === InterventionSection.FOCUS_AREA}
-            <InterventionAreaStep {intake} />
+            {#if intake.canChooseArea}
+              <InterventionAreaStep {intake} />
+            {:else}
+              <p class="muted">{InterventionStepText.NEED_STUDENT}</p>
+            {/if}
           {:else if section.value === InterventionSection.TIER}
-            <InterventionTierStep {intake} />
+            {#if intake.canChooseTier}
+              <InterventionTierStep {intake} />
+            {:else}
+              <p class="muted">{InterventionStepText.NEED_AREA}</p>
+            {/if}
           {:else if section.value === InterventionSection.GOAL}
             {#if intake.notice}
               <p class="notice" role="status">{intake.notice}</p>

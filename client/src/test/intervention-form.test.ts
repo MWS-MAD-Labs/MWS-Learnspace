@@ -98,8 +98,11 @@ describe("the form as it opens", () => {
     await screen.findByRole("button", { name: /Ana Putri/ });
 
     expect(sectionNames()).toEqual(["Student", "Focus Area", "Tier", "Goal", "Strategy", "Schedule"]);
+    expect(screen.getByText(InterventionStepText.NEED_STUDENT)).toBeInTheDocument();
+    expect(screen.getByText(InterventionStepText.NEED_AREA)).toBeInTheDocument();
     expect(screen.getAllByText(InterventionStepText.NEED_AREA_TIER)).toHaveLength(2);
     expect(screen.getByText(InterventionStepText.NEED_TIER)).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(startButton()).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
@@ -154,6 +157,7 @@ describe("the focus area and the tier", () => {
 
   it("says so when no focus area may be started in the class", async () => {
     open({ [mtssInterventionOptionsPath(CLASS)]: [ok({ areas: [], students: [] })] });
+    await chooseStudent();
 
     expect(await screen.findByText(InterventionStepText.AREA_NONE)).toBeInTheDocument();
   });
@@ -161,17 +165,47 @@ describe("the focus area and the tier", () => {
   it("shows what the chosen tier asks, and the safety screen for Tier 2 and 3 only", async () => {
     open();
     await chooseStudent();
+    await chooseArea();
     expect(screen.queryByLabelText(InterventionStepText.COMPARE_LABEL)).not.toBeInTheDocument();
 
     await chooseTier("Tier 2");
     const rules = within(screen.getByLabelText(InterventionStepText.COMPARE_LABEL));
     expect(rules.getByText("6 / 8 weeks")).toBeInTheDocument();
     expect(rules.getByText(InterventionStepText.RULE_SAFETY_YES)).toBeInTheDocument();
-    expect(sectionNames()).toContain("Safety");
+    expect(sectionNames()).toContain("Safety Screen");
 
     await chooseTier("Tier 1");
     expect(within(screen.getByLabelText(InterventionStepText.COMPARE_LABEL)).getByText("2 / 4 / 6 weeks")).toBeInTheDocument();
-    expect(sectionNames()).not.toContain("Safety");
+    expect(sectionNames()).not.toContain("Safety Screen");
+  });
+});
+
+describe("each part waits for the one before it", () => {
+  it("opens the focus area for a student and the tier for a focus area", async () => {
+    open();
+    await screen.findByRole("button", { name: /Ana Putri/ });
+    expect(screen.queryByRole("group", { name: InterventionStepText.AREA_LEGEND })).not.toBeInTheDocument();
+
+    await chooseStudent();
+    expect(screen.getByRole("group", { name: InterventionStepText.AREA_LEGEND })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: InterventionStepText.TIER_LEGEND })).not.toBeInTheDocument();
+    expect(screen.queryByText(InterventionStepText.NEED_STUDENT)).not.toBeInTheDocument();
+
+    await chooseArea();
+    expect(screen.getByRole("group", { name: InterventionStepText.TIER_LEGEND })).toBeInTheDocument();
+    expect(screen.queryByText(InterventionStepText.NEED_AREA)).not.toBeInTheDocument();
+  });
+
+  it("drops the focus area when the student chosen later already has one running there", async () => {
+    open({ [rosterPath]: [list([rosterStudent(), rosterStudent({ id: "5d000000-0000-4000-8000-000000000009", full_name: "Bima Aditya" })])], [mtssInterventionOptionsPath(CLASS)]: [ok({ areas: [area()], students: [{ student_id: "5d000000-0000-4000-8000-000000000009", active_area_ids: [AREA_ID] }] })] });
+    await chooseStudent();
+    await chooseArea();
+    await userEvent.click(screen.getByRole("button", { name: InterventionStepText.CHANGE_STUDENT }));
+
+    await userEvent.click(await screen.findByRole("button", { name: /Bima Aditya/ }));
+
+    expect(await radio(/^Indonesian/)).not.toBeChecked();
+    expect(screen.getByText(InterventionStepText.NEED_AREA)).toBeInTheDocument();
   });
 });
 

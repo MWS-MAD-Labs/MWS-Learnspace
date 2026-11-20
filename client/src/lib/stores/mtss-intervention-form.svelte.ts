@@ -67,6 +67,9 @@ export class MtssInterventionFormState {
   readonly outcome = $derived(outcomeOf(this.form.safety));
   readonly stopped = $derived(this.rule?.needsSafetyScreen === true && this.outcome === MtssSafetyOutcome.STOP_AND_ESCALATE);
   readonly canSubmit = $derived(!hasErrors(this.errors) && !this.stopped && !this.saving);
+  // Each part waits for the one before it: the focus area for a student, the tier for a focus area.
+  readonly canChooseArea = $derived(this.form.student_id !== "");
+  readonly canChooseTier = $derived(this.canChooseArea && this.form.focus_area_id !== "");
   // The goals and the strategies are read for a focus area and a tier, so they wait for both.
   readonly ready = $derived(this.form.focus_area_id !== "" && this.form.tier !== null);
   // The areas the person may start, each with whether this student already has one running there.
@@ -121,6 +124,12 @@ export class MtssInterventionFormState {
     this.chosen = student;
     this.form = { ...this.form, student_id: student.id };
     this.#changed();
+    // A focus area chosen before is dropped when this student already has one running there.
+    const running = this.options?.students.find((entry) => entry.student_id === student.id)?.active_area_ids ?? [];
+    if (running.includes(this.form.focus_area_id)) {
+      this.form = { ...this.form, focus_area_id: "" };
+      this.#drop();
+    }
   }
 
   changeStudent() {
