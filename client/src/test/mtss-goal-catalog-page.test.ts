@@ -171,7 +171,8 @@ describe("adding a goal", () => {
 describe("changing, retiring and restoring a goal", () => {
   it("opens a goal as it is, keeps Save off until something differs, and sends the version", async () => {
     const fetch = open({ [mtssGoalTemplatePath(goal().id)]: [ok(goal({ title: "Reading Speed", version: 2 }))] });
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Goal Reading Fluency" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Catalog Goal Actions: Reading Fluency" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit Goal" }));
     const form = dialog();
 
     expect(form.getByLabelText(/^Goal Title/)).toHaveValue("Reading Fluency");
@@ -187,7 +188,8 @@ describe("changing, retiring and restoring a goal", () => {
 
   it("asks before retiring, and retires with the version when confirmed", async () => {
     const fetch = open({ [mtssGoalTemplateActivePath(goal().id)]: [ok(goal({ is_active: false, version: 2 }))] });
-    await userEvent.click(await screen.findByRole("button", { name: "Retire Reading Fluency" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Catalog Goal Actions: Reading Fluency" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Retire" }));
     expect(confirm.request?.title).toBe(GoalCatalogText.RETIRE_TITLE);
     expect(calls(fetch, "PUT")).toHaveLength(0);
 
@@ -199,7 +201,8 @@ describe("changing, retiring and restoring a goal", () => {
 
   it("does not retire when the question is declined", async () => {
     const fetch = open();
-    await userEvent.click(await screen.findByRole("button", { name: "Retire Reading Fluency" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Catalog Goal Actions: Reading Fluency" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Retire" }));
 
     confirm.answer(false);
 
@@ -210,7 +213,8 @@ describe("changing, retiring and restoring a goal", () => {
 
   it("restores a retired goal without asking", async () => {
     const fetch = open({ [listPath()]: [list([goal({ is_active: false })])], [mtssGoalTemplateActivePath(goal().id)]: [ok(goal())] });
-    await userEvent.click(await screen.findByRole("button", { name: "Restore Reading Fluency" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Catalog Goal Actions: Reading Fluency" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Restore" }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(calls(fetch, "PUT")[0]!.body).toEqual({ is_active: true, expected_version: 1 });

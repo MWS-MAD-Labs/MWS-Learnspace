@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Archive, ArchiveRestore, Pencil } from "@lucide/svelte";
-  import { Badge, IconButton, ListPopover, Table } from "#lib/components/ui/index.ts";
+    import { Badge, ActionsMenu, ListPopover, Table } from "#lib/components/ui/index.ts";
   import { CatalogText, ClassText, FocusAreaText } from "#lib/constants/copy.ts";
   import { CatalogShow, FocusAreaColumn } from "#lib/constants/mtss.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
@@ -46,14 +45,14 @@
       {:else if column.key === FocusAreaColumn.CREATED_BY}
         {area.created_by?.name ?? FocusAreaText.SYSTEM}
       {:else}
-        <span class="actions">
-          <IconButton label="{FocusAreaText.EDIT} {area.name}" icon={Pencil} onclick={() => areas.openEdit(area)} />
-          {#if area.is_active}
-            <IconButton label="{FocusAreaText.RETIRE} {area.name}" icon={Archive} onclick={() => void areas.retire(area)} />
-          {:else}
-            <IconButton label="{FocusAreaText.RESTORE} {area.name}" icon={ArchiveRestore} onclick={() => void areas.restore(area)} />
-          {/if}
-        </span>
+        <ActionsMenu
+          id="focus-area-actions-{area.id}"
+          label="{FocusAreaText.ROW_ACTIONS}: {area.name}"
+          items={[
+            { label: FocusAreaText.EDIT, action: () => areas.openEdit(area) },
+            area.is_active ? { label: FocusAreaText.RETIRE, action: () => void areas.retire(area) } : { label: FocusAreaText.RESTORE, action: () => void areas.restore(area) },
+          ]}
+        />
       {/if}
     {/snippet}
   </Table>
@@ -64,10 +63,6 @@
     font-weight: 500;
   }
 
-  .actions {
-    display: inline-flex;
-    gap: var(--space-1);
-  }
 
   .empty {
     margin: 0;

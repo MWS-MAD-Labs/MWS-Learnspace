@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Archive, ArchiveRestore, Pencil } from "@lucide/svelte";
-  import { Badge, IconButton, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
+    import { Badge, ActionsMenu, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
   import { CatalogText, FocusAreaText, GoalCatalogText } from "#lib/constants/copy.ts";
   import { GoalColumn } from "#lib/constants/mtss.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
@@ -61,14 +60,14 @@
         {:else if column.key === GoalColumn.CREATED_BY}
           {goal.created_by?.name ?? FocusAreaText.SYSTEM}
         {:else}
-          <span class="actions">
-            <IconButton label="{GoalCatalogText.EDIT} {goal.title}" icon={Pencil} onclick={() => goals.openEdit(goal)} />
-            {#if goal.is_active}
-              <IconButton label="{GoalCatalogText.RETIRE} {goal.title}" icon={Archive} onclick={() => void goals.retire(goal)} />
-            {:else}
-              <IconButton label="{GoalCatalogText.RESTORE} {goal.title}" icon={ArchiveRestore} onclick={() => void goals.restore(goal)} />
-            {/if}
-          </span>
+          <ActionsMenu
+            id="goal-actions-{goal.id}"
+            label="{GoalCatalogText.ROW_ACTIONS}: {goal.title}"
+            items={[
+              { label: GoalCatalogText.EDIT, action: () => goals.openEdit(goal) },
+              goal.is_active ? { label: GoalCatalogText.RETIRE, action: () => void goals.retire(goal) } : { label: GoalCatalogText.RESTORE, action: () => void goals.restore(goal) },
+            ]}
+          />
         {/if}
       {/snippet}
     </Table>
@@ -81,10 +80,6 @@
     font-weight: 500;
   }
 
-  .actions {
-    display: inline-flex;
-    gap: var(--space-1);
-  }
 
   .empty {
     margin: 0;

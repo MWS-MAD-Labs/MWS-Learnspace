@@ -1,7 +1,7 @@
 <script lang="ts">
   import { MoreHorizontal } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { ButtonVariant, KeyboardKey } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize, KeyboardKey } from "#lib/constants/ui.ts";
   import { FloatingAlign, floating } from "#lib/utils/floating.ts";
   import IconButton from "./IconButton.svelte";
 
@@ -54,6 +54,7 @@
     {label}
     icon={MoreHorizontal}
     variant={ButtonVariant.GHOST}
+    size={IconButtonSize.COMPACT}
     haspopup="menu"
     expanded={open}
     controls={id}

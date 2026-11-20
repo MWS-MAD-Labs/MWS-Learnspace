@@ -3,7 +3,7 @@
   import { Badge, IconButton, LongText, Pagination, Table } from "#lib/components/ui/index.ts";
   import { CheckInText, ClassText, InterventionDetailText, PlanStatusText } from "#lib/constants/copy.ts";
   import { CheckInColumn, PlanStatus } from "#lib/constants/mtss.ts";
-  import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonVariant, IconButtonSize, type TableColumn } from "#lib/constants/ui.ts";
   import { SKIP_REASON_LABEL, WEEKLY_FOCUS_LABEL, checkInValueLabel } from "#lib/utils/mtss-check-in.ts";
   import type { ListPageState } from "#lib/stores/list-page.svelte.ts";
   import { checkInPlan } from "#lib/utils/mtss-plan.ts";
@@ -58,7 +58,7 @@
       {:else if column.key === CheckInColumn.AUTHOR}
         {checkIn?.author.name ?? ClassText.EMPTY_VALUE}
       {:else if checkIn?.can_edit}
-        <IconButton label="{CheckInText.EDIT} {shortDateLabel(checkIn.date)}" icon={Pencil} onclick={() => onedit(checkIn)} />
+        <IconButton label="{CheckInText.EDIT} {shortDateLabel(checkIn.date)}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => onedit(checkIn)} />
       {/if}
     {/snippet}
   </Table>

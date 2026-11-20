@@ -37,3 +37,12 @@ describe("weekdayName", () => {
     expect(weekdayName(date)).toBe(name);
   });
 });
+
+it("keeps the bare burgundy icon to the ghost variant and a small box to the compact size", async () => {
+  const { default: IconButton } = await import("#lib/components/ui/IconButton.svelte");
+  const { Plus } = await import("@lucide/svelte");
+  const { ButtonVariant, IconButtonSize } = await import("#lib/constants/ui.ts");
+  render(IconButton, { label: "Bare", icon: Plus, variant: ButtonVariant.GHOST, size: IconButtonSize.COMPACT });
+
+  expect(screen.getByRole("button", { name: "Bare" })).toHaveClass("ghost", "compact");
+});

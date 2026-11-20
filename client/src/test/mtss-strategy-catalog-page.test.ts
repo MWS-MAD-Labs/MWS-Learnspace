@@ -176,7 +176,8 @@ describe("adding a strategy", () => {
 describe("changing, retiring and restoring a strategy", () => {
   it("opens a strategy as it is, keeps Save off until something differs, and sends the version", async () => {
     const fetch = open({ [mtssStrategyPath(STRATEGY_ID)]: [ok(catalogStrategy({ name: "Read Together", version: 2 }))] });
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Strategy Read Aloud" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Strategy Actions: Read Aloud" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit Strategy" }));
     const form = dialog();
 
     expect(form.getByLabelText(/^Strategy Name/)).toHaveValue("Read Aloud");
@@ -192,7 +193,8 @@ describe("changing, retiring and restoring a strategy", () => {
 
   it("asks before retiring, and retires with the version when confirmed", async () => {
     const fetch = open({ [mtssStrategyActivePath(STRATEGY_ID)]: [ok(catalogStrategy({ is_active: false, version: 2 }))] });
-    await userEvent.click(await screen.findByRole("button", { name: "Retire Read Aloud" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Strategy Actions: Read Aloud" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Retire" }));
     expect(confirm.request?.title).toBe(StrategyCatalogText.RETIRE_TITLE);
     expect(calls(fetch, "PUT")).toHaveLength(0);
 
@@ -204,7 +206,8 @@ describe("changing, retiring and restoring a strategy", () => {
 
   it("does not retire when the question is declined", async () => {
     const fetch = open();
-    await userEvent.click(await screen.findByRole("button", { name: "Retire Read Aloud" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Strategy Actions: Read Aloud" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Retire" }));
 
     confirm.answer(false);
 
@@ -215,7 +218,8 @@ describe("changing, retiring and restoring a strategy", () => {
 
   it("restores a retired strategy without asking", async () => {
     const fetch = open({ [listPath()]: [list([catalogStrategy({ is_active: false })])], [mtssStrategyActivePath(STRATEGY_ID)]: [ok(catalogStrategy())] });
-    await userEvent.click(await screen.findByRole("button", { name: "Restore Read Aloud" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Strategy Actions: Read Aloud" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Restore" }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(calls(fetch, "PUT")[0]!.body).toEqual({ is_active: true, expected_version: 1 });

@@ -61,8 +61,8 @@
   }
 
   .compact {
-    min-height: 1.75rem;
-    width: 1.75rem;
+    min-height: 1.5rem;
+    width: 1.5rem;
   }
 
   .default {
@@ -73,7 +73,15 @@
     @include button-outline;
   }
 
+  // A bare icon for the actions of a row: no border or background, burgundy, with a soft tint only on hover and focus.
   .ghost {
     @include button-ghost;
+    color: var(--color-primary);
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: var(--color-primary-soft);
+      color: var(--color-primary-hover);
+    }
   }
 </style>

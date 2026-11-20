@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Archive, ArchiveRestore, Pencil } from "@lucide/svelte";
-  import { Badge, IconButton, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
+    import { Badge, ActionsMenu, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
   import { CatalogText, ClassText, FocusAreaText, InterventionStepText, StrategyCatalogText } from "#lib/constants/copy.ts";
   import { StrategyColumn } from "#lib/constants/mtss.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
@@ -60,14 +59,14 @@
         {:else if column.key === StrategyColumn.CREATED_BY}
           {strategy.created_by?.name ?? FocusAreaText.SYSTEM}
         {:else}
-          <span class="actions">
-            <IconButton label="{StrategyCatalogText.EDIT} {strategy.name}" icon={Pencil} onclick={() => strategies.openEdit(strategy)} />
-            {#if strategy.is_active}
-              <IconButton label="{StrategyCatalogText.RETIRE} {strategy.name}" icon={Archive} onclick={() => void strategies.retire(strategy)} />
-            {:else}
-              <IconButton label="{StrategyCatalogText.RESTORE} {strategy.name}" icon={ArchiveRestore} onclick={() => void strategies.restore(strategy)} />
-            {/if}
-          </span>
+          <ActionsMenu
+            id="strategy-actions-{strategy.id}"
+            label="{StrategyCatalogText.ROW_ACTIONS}: {strategy.name}"
+            items={[
+              { label: StrategyCatalogText.EDIT, action: () => strategies.openEdit(strategy) },
+              strategy.is_active ? { label: StrategyCatalogText.RETIRE, action: () => void strategies.retire(strategy) } : { label: StrategyCatalogText.RESTORE, action: () => void strategies.restore(strategy) },
+            ]}
+          />
         {/if}
       {/snippet}
     </Table>
@@ -80,10 +79,6 @@
     font-weight: 500;
   }
 
-  .actions {
-    display: inline-flex;
-    gap: var(--space-1);
-  }
 
   .empty {
     margin: 0;

@@ -22,3 +22,9 @@ it("shows a horizontal three dot button with no background of its own", () => {
   expect(trigger).toHaveClass("ghost");
   expect(trigger.querySelector("svg")).toHaveClass("lucide-ellipsis");
 });
+
+it("is a small icon, like the single action of a row", () => {
+  render(ActionsMenu, { id: "actions", label: "Row Actions", items: [{ label: "Details", action: vi.fn() }] });
+
+  expect(screen.getByRole("button", { name: "Row Actions" })).toHaveClass("compact");
+});

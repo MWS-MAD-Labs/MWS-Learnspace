@@ -2125,6 +2125,7 @@ export enum CatalogText {
 }
 
 export enum FocusAreaText {
+  ROW_ACTIONS = "Focus Area Actions",
   CAPTION = "Focus areas",
   ADD = "Add Focus Area",
   EDIT = "Edit Focus Area",
@@ -2172,6 +2173,7 @@ export enum FocusAreaText {
 }
 
 export enum GoalCatalogText {
+  ROW_ACTIONS = "Catalog Goal Actions",
   CAPTION = "Goals of the catalog",
   ADD = "Add Goal",
   EDIT = "Edit Goal",
@@ -2227,6 +2229,7 @@ export enum GoalCatalogText {
 }
 
 export enum StrategyCatalogText {
+  ROW_ACTIONS = "Strategy Actions",
   CAPTION = "Strategies of the catalog",
   ADD = "Add Strategy",
   EDIT = "Edit Strategy",

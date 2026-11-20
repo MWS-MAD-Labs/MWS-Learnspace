@@ -7,6 +7,7 @@
   import { EmptyState, IconButton } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, InterventionText } from "#lib/constants/copy.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { classInterventionNewRoute } from "#lib/constants/routes.ts";
   import { fetchClassRoster } from "#lib/api/roster-api.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -34,7 +35,7 @@
 
 {#snippet startAction(student: { id: string })}
   {#if start.canStart(student.id)}
-    <IconButton label={InterventionText.START_FOR} icon={Plus} onclick={() => goto(classInterventionNewRoute(classId, student.id))} />
+    <IconButton label={InterventionText.START_FOR} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goto(classInterventionNewRoute(classId, student.id))} />
   {/if}
 {/snippet}
 
