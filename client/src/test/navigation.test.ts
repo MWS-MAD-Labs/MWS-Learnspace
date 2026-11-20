@@ -25,6 +25,14 @@ describe("visibleNavSections", () => {
     expect(sectionOf([Permission.USE, Permission.DIRECTORY_READ])).toBe(NavSectionId.ADMIN);
   });
 
+  it("shows the MTSS Catalog under Administration only to an MTSS manager", () => {
+    const sectionOf = (permissions: Permission[]) => visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.MTSS_CATALOG))?.id;
+
+    expect(sectionOf([Permission.USE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.MTSS_READ, Permission.MTSS_WRITE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.MTSS_MANAGE])).toBe(NavSectionId.ADMIN);
+  });
+
   it("groups Observations and IEP under Special Education, apart from Learning", () => {
     const sectionOf = (permissions: Permission[], label: NavLabel) =>
       visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === label))?.id;

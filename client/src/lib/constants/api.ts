@@ -328,6 +328,8 @@ export type MtssPath =
   | `/api/mtss/check-ins/${string}`
   | `/api/mtss/people?${string}`
   | `/api/mtss/goal-templates/${string}`
+  | `/api/mtss/focus-areas?${string}`
+  | `/api/mtss/focus-areas/${string}`
   | "/api/mtss/focus-areas";
 
 export enum MtssQuery {
@@ -336,6 +338,7 @@ export enum MtssQuery {
   TIER = "tier",
   STATUS = "status",
   INCLUDE_UNIVERSAL = "include_universal",
+  IS_ACTIVE = "is_active",
   ROLE = "role",
   SEARCH = "search",
   PAGE = "page",
@@ -361,6 +364,10 @@ export enum MtssInterventionAction {
 }
 
 export const mtssInterventionActionPath = (id: string, action: MtssInterventionAction): MtssPath => `/api/mtss/interventions/${encodeURIComponent(id)}/${action}`;
+export const mtssFocusAreasCatalogPath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/focus-areas?${mtssQuery(params)}`;
+export const mtssFocusAreaPath = (id: string): MtssPath => `/api/mtss/focus-areas/${encodeURIComponent(id)}`;
+export const mtssFocusAreaActivePath = (id: string): MtssPath => `/api/mtss/focus-areas/${encodeURIComponent(id)}/active`;
+export const MTSS_FOCUS_AREA_OPTIONS_PATH: MtssPath = "/api/mtss/focus-areas/options";
 export const mtssGoalTemplatePath = (id: string): MtssPath => `/api/mtss/goal-templates/${encodeURIComponent(id)}`;
 export const mtssPeoplePath = (params: Partial<Record<MtssQuery, string>> = {}): MtssPath => `/api/mtss/people?${mtssQuery(params)}`;
 export const mtssCheckInPath = (id: string): MtssPath => `/api/mtss/check-ins/${encodeURIComponent(id)}`;

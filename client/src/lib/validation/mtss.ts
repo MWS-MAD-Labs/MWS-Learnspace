@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TeacherRole } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import {
   MtssCriterion,
@@ -100,6 +101,39 @@ export type PauseBody = { reason: MtssPauseReason; expected_version: number };
 export type ResumeBody = { expected_version: number };
 export type EndBody = { outcome: MtssOutcome; next_step: MtssNextStep; expected_version: number };
 export type OwnerBody = { owner_person_id: string; expected_version: number };
+
+// A focus area as the catalog shows it, with who may use it. An area of the system has no one who made it.
+export const mtssFocusAreaCatalogSchema = z.object({
+  id: z.uuid(),
+  name: z.string().max(LIMITS.MTSS_FOCUS_AREA_NAME_MAX),
+  is_universal: z.boolean(),
+  is_active: z.boolean(),
+  rules: z.array(
+    z.object({
+      subject: z.object({ key: z.string().max(LIMITS.MTSS_NAME_MAX), name: z.string().max(LIMITS.MTSS_NAME_MAX) }).nullable(),
+      job_position: z.string().max(LIMITS.MTSS_NAME_MAX).nullable(),
+      role: z.enum(TeacherRole).nullable(),
+    }),
+  ).max(LIMITS.MTSS_FOCUS_AREA_RULES_MAX),
+  version: z.number().int().positive(),
+  created_by: person.nullable(),
+});
+export const mtssFocusAreaCatalogListResponseSchema = z.object({ data: z.array(mtssFocusAreaCatalogSchema) });
+export const mtssFocusAreaCatalogResponseSchema = z.object({ data: mtssFocusAreaCatalogSchema });
+export const mtssFocusAreaOptionsResponseSchema = z.object({
+  data: z.object({
+    subjects: z.array(z.object({ key: z.string().max(LIMITS.MTSS_NAME_MAX), name: z.string().max(LIMITS.MTSS_NAME_MAX) })),
+    job_positions: z.array(z.string().max(LIMITS.MTSS_NAME_MAX)),
+    roles: z.array(z.enum(TeacherRole)),
+  }),
+});
+export type MtssFocusAreaCatalog = z.infer<typeof mtssFocusAreaCatalogSchema>;
+export type MtssFocusAreaOptions = z.infer<typeof mtssFocusAreaOptionsResponseSchema>["data"];
+
+// What saving a focus area sends: a name, whether it fits every focus, and the rules of who may use it.
+export type FocusAreaBody = { name: string; is_universal: boolean; rules: { subject_key?: string; job_position?: string; role?: TeacherRole }[] };
+export type FocusAreaUpdateBody = FocusAreaBody & { expected_version: number };
+export type FocusAreaActiveBody = { is_active: boolean; expected_version: number };
 
 export const mtssInterventionListResponseSchema = z.object({ data: z.object({ items: z.array(mtssInterventionSchema), paging }) });
 export const mtssInterventionResponseSchema = z.object({ data: mtssInterventionSchema });

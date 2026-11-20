@@ -1,5 +1,5 @@
 import { MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStatus, MtssProgressMode, MtssSafetyOutcome, MtssTier } from "#lib/constants/mtss.ts";
-import type { MtssCheckIn, MtssFocusArea, MtssGoalTemplate, MtssIntervention, MtssStrategy } from "#lib/validation/mtss.ts";
+import type { MtssCheckIn, MtssFocusArea, MtssFocusAreaCatalog, MtssGoalTemplate, MtssIntervention, MtssStrategy } from "#lib/validation/mtss.ts";
 
 export const AREA_ID = "a1000000-0000-4000-8000-000000000001";
 export const OTHER_AREA_ID = "a1000000-0000-4000-8000-000000000002";
@@ -83,5 +83,16 @@ export const checkIn = (over: Partial<MtssCheckIn> = {}): MtssCheckIn => ({
   author: { person_id: "p-owner", name: "Rina Wulan" },
   version: 1,
   can_edit: true,
+  ...over,
+});
+
+export const catalogArea = (over: Partial<MtssFocusAreaCatalog> = {}): MtssFocusAreaCatalog => ({
+  id: AREA_ID,
+  name: "Indonesian",
+  is_universal: false,
+  is_active: true,
+  rules: [{ subject: { key: "bahasa indonesia", name: "Bahasa Indonesia" }, job_position: null, role: null }],
+  version: 1,
+  created_by: { person_id: "p-manager", name: "Manager One" },
   ...over,
 });

@@ -1,4 +1,4 @@
-import { AlarmClock, CalendarOff, CalendarRange, DoorOpen, Target, ClipboardCheck, ClipboardList, ClipboardClock, History, LayoutDashboard, School, Users } from "@lucide/svelte";
+import { AlarmClock, ListChecks, CalendarOff, CalendarRange, DoorOpen, Target, ClipboardCheck, ClipboardList, ClipboardClock, History, LayoutDashboard, School, Users } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { AttentionKey } from "./attention.ts";
 import { NavLabel, NavSectionLabel } from "./copy.ts";
@@ -69,6 +69,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { label: NavLabel.HOLIDAYS, href: Route.HOLIDAYS, icon: CalendarOff, permission: Permission.ATTENDANCE_MANAGE },
       { label: NavLabel.SCHOOL_HOURS, href: Route.SCHOOL_HOURS, icon: AlarmClock, permission: Permission.ATTENDANCE_MANAGE },
       { label: NavLabel.SCHOOL_WEEKS, href: Route.SCHOOL_WEEKS, icon: CalendarRange, permission: Permission.IEP_CALENDAR },
+      { label: NavLabel.MTSS_CATALOG, href: Route.MTSS_CATALOG, icon: ListChecks, permission: Permission.MTSS_MANAGE },
       { label: NavLabel.FAMILY_PORTAL, href: Route.FAMILY_PORTAL, icon: DoorOpen, permission: Permission.GUARDIAN_READ },
       { label: NavLabel.AUDIT_LOG, href: Route.AUDIT, icon: History, permission: Permission.AUDIT_READ },
       { label: NavLabel.OBSERVATION_LOG, href: Route.OBSERVATION_AUDIT, icon: ClipboardClock, permission: Permission.AUDIT_READ },

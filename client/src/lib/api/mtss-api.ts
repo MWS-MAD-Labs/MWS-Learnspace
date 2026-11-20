@@ -1,10 +1,13 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssGoalTemplatePath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, type MtssQuery } from "#lib/constants/api.ts";
+import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssFocusAreaActivePath, mtssFocusAreaPath, mtssFocusAreasCatalogPath, MTSS_FOCUS_AREA_OPTIONS_PATH, mtssGoalTemplatePath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, MtssQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   mtssCheckInResponseSchema,
   mtssCheckInsResponseSchema,
+  mtssFocusAreaCatalogListResponseSchema,
+  mtssFocusAreaCatalogResponseSchema,
+  mtssFocusAreaOptionsResponseSchema,
   mtssFocusAreasResponseSchema,
   mtssGoalTemplateListResponseSchema,
   mtssGoalTemplateResponseSchema,
@@ -16,6 +19,11 @@ import {
   type CheckInBody,
   type CheckInUpdateBody,
   type EndBody,
+  type FocusAreaActiveBody,
+  type FocusAreaBody,
+  type FocusAreaUpdateBody,
+  type MtssFocusAreaCatalog,
+  type MtssFocusAreaOptions,
   type MtssPerson,
   type OwnerBody,
   type PauseBody,
@@ -96,4 +104,21 @@ export const fetchGoalTemplate = (id: string): Promise<ApiResult<MtssGoalTemplat
 
 export async function updateIntervention(id: string, body: UpdateInterventionBody): Promise<ChangeResult<MtssIntervention>> {
   return change(await putJsonWithRefresh(mtssInterventionPath(id), body), [HttpStatus.OK], parseIntervention);
+}
+
+export const fetchFocusAreaCatalog = (isActive: string): Promise<ApiResult<MtssFocusAreaCatalog[]>> => read(mtssFocusAreasCatalogPath({ [MtssQuery.IS_ACTIVE]: isActive }), mtssFocusAreaCatalogListResponseSchema);
+export const fetchFocusAreaOptions = (): Promise<ApiResult<MtssFocusAreaOptions>> => read(MTSS_FOCUS_AREA_OPTIONS_PATH, mtssFocusAreaOptionsResponseSchema);
+
+const parseFocusArea = (body: unknown): MtssFocusAreaCatalog | null => mtssFocusAreaCatalogResponseSchema.safeParse(body).data?.data ?? null;
+
+export async function createFocusArea(body: FocusAreaBody): Promise<ChangeResult<MtssFocusAreaCatalog>> {
+  return change(await postJsonWithRefresh(MTSS_FOCUS_AREAS_PATH, body), [HttpStatus.CREATED], parseFocusArea);
+}
+
+export async function updateFocusArea(id: string, body: FocusAreaUpdateBody): Promise<ChangeResult<MtssFocusAreaCatalog>> {
+  return change(await putJsonWithRefresh(mtssFocusAreaPath(id), body), [HttpStatus.OK], parseFocusArea);
+}
+
+export async function setFocusAreaActive(id: string, body: FocusAreaActiveBody): Promise<ChangeResult<MtssFocusAreaCatalog>> {
+  return change(await putJsonWithRefresh(mtssFocusAreaActivePath(id), body), [HttpStatus.OK], parseFocusArea);
 }

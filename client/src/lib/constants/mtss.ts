@@ -116,6 +116,22 @@ export enum MtssNextStep {
   CLOSE = "CLOSE",
 }
 
+// What the catalog lists: what is in use, what was retired, or both. The values are what the server reads.
+export enum CatalogShow {
+  ACTIVE = "true",
+  RETIRED = "false",
+  ALL = "all",
+}
+
+export enum FocusAreaColumn {
+  NAME = "name",
+  UNIVERSAL = "universal",
+  RULES = "rules",
+  STATUS = "status",
+  CREATED_BY = "created_by",
+  ACTIONS = "actions",
+}
+
 export enum CheckInColumn {
   DATE = "date",
   RESULT = "result",
