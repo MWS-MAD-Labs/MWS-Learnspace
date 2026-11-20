@@ -18,7 +18,7 @@ const MANAGER = [...READER, Permission.MTSS_MANAGE];
 type Person = { person_id: string; name: string };
 type Intervention = {
   id: string;
-  student: { id: string; full_name: string };
+  student: { id: string; nis: string | null; full_name: string; gender: string; grade: { id: string; name: string } | null; se_teachers: Person[] };
   class: { id: string; name: string } | null;
   focus_area: { id: string; name: string };
   tier: string;
@@ -32,7 +32,7 @@ type Intervention = {
   duration_weeks: number;
   started_on: string;
   review_on: string;
-  strategies: { id: string; name: string }[];
+  strategies: { id: string; name: string; overview: string; duration_minutes: number | null; group_friendly: boolean }[];
   safety: { outcome: string; pathway_reference: string | null } | null;
   pause_reason: string | null;
   outcome: string | null;
@@ -45,6 +45,7 @@ type Intervention = {
   can_edit: boolean;
   can_end: boolean;
   version: number;
+  history?: { action: string; at: string; by: Person; reason: string | null }[];
 };
 type CheckIn = { id: string; date: string; performed: boolean; value: number | null; signal: string | null; weekly_focus: string | null; author: Person; version: number; can_edit: boolean };
 type Page<T> = { items: T[]; paging: { total: number } };
@@ -660,5 +661,67 @@ describe("the record of an intervention", () => {
     expect(changes.map((change) => change.action)).toEqual(["INTERVENTION_STARTED", "CHECK_IN_RECORDED", "INTERVENTION_EDITED", "INTERVENTION_PAUSED", "INTERVENTION_RESUMED", "INTERVENTION_ENDED"]);
     expect(changes[3]!.reason).toBe("SCHOOL_BREAK");
     expect(changes[5]!.reason).toBe("NO_LONGER_NEEDED");
+  });
+});
+
+describe("what the detail tells about an intervention", () => {
+  const act = (cookie: string, id: string, path: string, body: unknown, method = "PUT") => call<Intervention>(method, `/api/mtss/interventions/${id}/${path}`, cookie, body);
+
+  it("gives the student with the grade, the gender and who supports them, and each strategy with what a teacher reads to choose it", async () => {
+    const made = (await start(await bahasa(), tier2("cy"))).body.data!;
+    const detail = await get(await bahasa(), made.id);
+
+    expect(detail.student).toMatchObject({ id: world.id("cy"), full_name: expect.any(String), gender: expect.any(String) });
+    expect(detail.student.se_teachers).toEqual([]);
+    expect(Object.keys(detail.student).sort()).toEqual(["full_name", "gender", "grade", "id", "nis", "se_teachers"]);
+    expect(detail.strategies).toEqual([{ id: ids.strategy, name: `${TEST_RUN_ID} Read Aloud`, overview: "o", duration_minutes: null, group_friendly: false }]);
+  });
+
+  it("names the special education teachers who support the student", async () => {
+    const made = (await start(await bahasa(), tier2("ana"))).body.data!;
+    const detail = await get(await bahasa(), made.id);
+
+    expect(detail.student.se_teachers.map((teacher) => teacher.person_id)).toEqual([world.teacherOne.sub]);
+  });
+
+  it("lists what was done to it, newest first, with who did it and the reason or result", async () => {
+    const cookie = await bahasa();
+    const made = (await start(cookie, tier2("cy"))).body.data!;
+    const manager = await signIn(world.coordinator, MANAGER);
+    await assign("a", world.teacherOne, TeacherRole.SUBJECT_TEACHER, SUBJECT, JOB);
+    await call("GET", "/api/mtss/focus-areas", await signIn(world.teacherOne, WRITER));
+    expect((await act(cookie, made.id, "pause", { reason: "SCHOOL_BREAK", expected_version: 1 })).status).toBe(200);
+    expect((await act(cookie, made.id, "resume", { expected_version: 2 })).status).toBe(200);
+    expect((await act(manager, made.id, "owner", { owner_person_id: world.teacherOne.sub, expected_version: 3 })).status).toBe(200);
+    await startedDaysAgo(made.id, 10);
+    const history = (await get(manager, made.id)).history!;
+
+    expect(history.map((change) => change.action)).toEqual(["INTERVENTION_OWNER_CHANGED", "INTERVENTION_RESUMED", "INTERVENTION_PAUSED", "INTERVENTION_STARTED"]);
+    expect(history.map((change) => change.reason)).toEqual([expect.any(String), null, "SCHOOL_BREAK", null]);
+    expect(history[0]!.reason).not.toBe(world.teacherOne.sub);
+    expect(history[0]!.by.person_id).toBe(world.coordinator.sub);
+    expect(history[3]!.by.person_id).toBe(world.coordinatorTwo.sub);
+    expect(history.map((change) => change.at)).toEqual([...history.map((change) => change.at)].sort().reverse());
+  });
+
+  it("records the end with its outcome, the change of the plan and the check-ins", async () => {
+    const cookie = await bahasa();
+    const made = (await start(cookie, tier1("cy"))).body.data!;
+    await startedDaysAgo(made.id, 10);
+    await checkIn(cookie, made.id, done(1, 55));
+    expect((await call<Intervention>("PUT", `/api/mtss/interventions/${made.id}`, cookie, { target_value: null, criterion: "TARGET_ONCE", frequency: "WEEKLY", strategy_ids: [], expected_version: 1 })).status).toBe(200);
+    expect((await act(cookie, made.id, "end", { outcome: "PARTIAL_PROGRESS", next_step: "FADE", expected_version: 2 }, "POST")).status).toBe(200);
+
+    const history = (await get(cookie, made.id)).history!;
+    expect(history.map((change) => [change.action, change.reason])).toEqual([["INTERVENTION_ENDED", "PARTIAL_PROGRESS"], ["INTERVENTION_EDITED", null], ["CHECK_IN_RECORDED", null], ["INTERVENTION_STARTED", null]]);
+  });
+
+  it("gives the history of one intervention, not of the rows of a list", async () => {
+    const cookie = await bahasa();
+    await start(cookie, tier2("cy"));
+    const list = await call<Page<Intervention>>("GET", `/api/mtss/interventions?class_id=${await classOf("a")}`, cookie);
+
+    expect(list.body.data!.items.length).toBeGreaterThan(0);
+    expect(list.body.data!.items.every((item) => item.history === undefined)).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import type { MtssArea, MtssCaseStatus, MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStatus, MtssNextStep, MtssOutcome, MtssPauseReason, MtssProgressMode, MtssSignal, MtssSkipReason, MtssWeeklyFocus, TeacherRole, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
+import type { Gender, MtssAction, MtssArea, MtssCaseStatus, MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStatus, MtssNextStep, MtssOutcome, MtssPauseReason, MtssProgressMode, MtssSignal, MtssSkipReason, MtssWeeklyFocus, TeacherRole, MtssDecisionStatus, MtssDecisionType, MtssSafetyOutcome, MtssTeamRole, MtssTier } from "../generated/prisma/client";
 
 export type MtssPaging = { page: number; size: number; total: number; total_pages: number };
 
@@ -77,7 +77,7 @@ export type MtssCheckInResponse = {
 
 export type MtssInterventionResponse = {
   id: string;
-  student: { id: string; nis: string | null; full_name: string };
+  student: { id: string; nis: string | null; full_name: string; gender: Gender; grade: { id: string; name: string } | null; se_teachers: MtssPersonRef[] };
   class: { id: string; name: string } | null;
   focus_area: { id: string; name: string };
   tier: MtssTier;
@@ -91,7 +91,7 @@ export type MtssInterventionResponse = {
   duration_weeks: number;
   started_on: string;
   review_on: string;
-  strategies: { id: string; name: string }[];
+  strategies: { id: string; name: string; overview: string; duration_minutes: number | null; group_friendly: boolean }[];
   safety: { outcome: MtssSafetyOutcome; pathway_reference: string | null; completed_at: string } | null;
   pause_reason: MtssPauseReason | null;
   outcome: MtssOutcome | null;
@@ -105,7 +105,12 @@ export type MtssInterventionResponse = {
   can_edit: boolean;
   can_end: boolean;
   version: number;
+  // What happened to it, newest first. Read for one intervention only, not for a list.
+  history?: MtssInterventionChange[];
 };
+
+// One change of an intervention: what was done, when, by whom, and the reason or result that came with it (for a new owner, who).
+export type MtssInterventionChange = { action: MtssAction; at: string; by: MtssPersonRef; reason: string | null };
 
 export type MtssInterventionOptions = {
   areas: MtssFocusAreaResponse[];

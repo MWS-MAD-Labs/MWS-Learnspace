@@ -18,7 +18,7 @@ import {
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { Permission } from "../permissions";
-import type { MtssCheckInResponse, MtssInterventionOptions, MtssInterventionResponse, MtssPaging } from "../model/mtss-model";
+import type { MtssCheckInResponse, MtssInterventionChange, MtssInterventionOptions, MtssInterventionResponse, MtssPaging } from "../model/mtss-model";
 import { pagingOf } from "../model/mtss-model";
 import { addDays, formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
@@ -45,10 +45,19 @@ const OPEN: MtssInterventionStatus[] = [MtssInterventionStatus.ACTIVE, MtssInter
 const person = { select: { central_person_id: true, full_name: true, email: true } } as const;
 
 const include = {
-  student: { select: { id: true, nis: true, full_name: true } },
+  student: {
+    select: {
+      id: true,
+      nis: true,
+      full_name: true,
+      gender: true,
+      grade: { select: { id: true, name: true } },
+      supports: { select: { member_person_id: true, member_name: true }, orderBy: [{ member_name: "asc" }, { member_person_id: "asc" }] },
+    },
+  },
   focus_area: { select: { id: true, name: true, rules: true } },
   owner: person,
-  strategies: { select: { strategy: { select: { id: true, name: true } } } },
+  strategies: { select: { strategy: { select: { id: true, name: true, overview: true, duration_minutes: true, group_friendly: true } } } },
   check_ins: { select: { date: true, performed: true, value: true, signal: true }, orderBy: { date: "asc" } },
   safety_screens: { orderBy: { completed_at: "desc" }, take: 1, select: { outcome: true, pathway_reference: true, completed_at: true } },
 } satisfies Prisma.MtssInterventionInclude;
@@ -95,7 +104,7 @@ const mayWorkOn = (viewer: Viewer, studentId: string, classId: string, rules: Fo
 
 const today = () => todayIn(SCHOOL_TIME_ZONE);
 
-function toResponse(row: Row, viewer: Viewer, classes: Map<string, string>): MtssInterventionResponse {
+function toResponse(row: Row, viewer: Viewer, classes: Map<string, string>, history?: MtssInterventionChange[]): MtssInterventionResponse {
   const done: DoneCheckIn[] = row.check_ins.filter((entry) => entry.performed).map((entry) => ({ date: isoOf(entry.date), value: num(entry.value), signal: entry.signal }));
   const last = done.at(-1);
   const target = num(row.target_value);
@@ -106,7 +115,14 @@ function toResponse(row: Row, viewer: Viewer, classes: Map<string, string>): Mts
   const quantitative = row.mode === MtssProgressMode.QUANTITATIVE;
   return {
     id: row.id,
-    student: row.student,
+    student: {
+      id: row.student.id,
+      nis: row.student.nis,
+      full_name: row.student.full_name,
+      gender: row.student.gender,
+      grade: row.student.grade,
+      se_teachers: row.student.supports.map((support) => ({ person_id: support.member_person_id, name: support.member_name })),
+    },
     class: classes.has(row.class_id) ? { id: row.class_id, name: classes.get(row.class_id)! } : null,
     focus_area: { id: row.focus_area.id, name: row.focus_area.name },
     tier: row.tier,
@@ -140,6 +156,7 @@ function toResponse(row: Row, viewer: Viewer, classes: Map<string, string>): Mts
     can_edit: mayManage,
     can_end: mayManage,
     version: row.version,
+    ...(history ? { history } : {}),
   };
 }
 
@@ -158,6 +175,12 @@ async function load(id: string) {
   const row = await prismaClient.mtssIntervention.findUnique({ where: { id }, include });
   if (!row) throw new ResponseError(404, MtssErrorMessage.INTERVENTION_NOT_FOUND);
   return row;
+}
+
+// What was done to an intervention, newest first, from the changes that were written as it happened.
+async function historyOf(interventionId: string): Promise<MtssInterventionChange[]> {
+  const rows = await prismaClient.mtssChange.findMany({ where: { intervention_id: interventionId }, include: { changed_by: person }, orderBy: { created_at: "desc" } });
+  return rows.map((row) => ({ action: row.action, at: row.created_at.toISOString(), by: ref(row.changed_by), reason: row.reason }));
 }
 
 const log = (tx: Prisma.TransactionClient, interventionId: string, action: MtssAction, userId: string, reason?: string) =>
@@ -259,7 +282,7 @@ export class MtssInterventionService {
   static async get(id: string, principal: AuthPrincipal): Promise<MtssInterventionResponse> {
     const row = await load(id);
     await assertCanRead(row, principal);
-    return toResponse(row, await viewerOf(principal), await classNames([row.class_id]));
+    return toResponse(row, await viewerOf(principal), await classNames([row.class_id]), await historyOf(id));
   }
 
   static async create(request: MtssInterventionRequest, principal: AuthPrincipal): Promise<MtssInterventionResponse> {
@@ -434,10 +457,12 @@ export class MtssInterventionService {
     const owner = await MtssAccessService.leadCandidate(request.owner_person_id);
     if (!owner) throw new ResponseError(400, MtssErrorMessage.OWNER_NOT_FOUND);
     await assertOwnerCanWorkOn(await load(id), request.owner_person_id);
+    const newOwner = await prismaClient.user.findUniqueOrThrow({ where: { id: owner }, select: { central_person_id: true, full_name: true, email: true } });
+    const newOwnerName = ref(newOwner).name;
     return MtssInterventionService.change(id, request.expected_version, principal, async (tx, current) => {
       if (current.status === MtssInterventionStatus.COMPLETED) throw new ResponseError(409, MtssErrorMessage.INTERVENTION_ENDED);
       await tx.mtssIntervention.update({ where: { id }, data: { owner_id: owner, version: { increment: 1 } } });
-      await log(tx, id, MtssAction.INTERVENTION_OWNER_CHANGED, principal.user.id);
+      await log(tx, id, MtssAction.INTERVENTION_OWNER_CHANGED, principal.user.id, newOwnerName);
     });
   }
 
