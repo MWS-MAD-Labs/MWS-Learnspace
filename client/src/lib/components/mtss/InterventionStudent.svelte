@@ -66,6 +66,8 @@
     align-items: center;
     gap: var(--space-2);
     margin: 0;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
   }
 
   .line {

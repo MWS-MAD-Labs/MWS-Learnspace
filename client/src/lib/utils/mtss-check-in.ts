@@ -1,9 +1,9 @@
-import { CheckInText, InterventionDetailText, SkipReasonText, WeeklyFocusText } from "#lib/constants/copy.ts";
+import { CheckInText, SkipReasonText, WeeklyFocusText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { MtssInterventionStatus, MtssProgressMode, MtssSkipReason, MtssWeeklyFocus, type MtssSignal } from "#lib/constants/mtss.ts";
 import type { CheckInBody, MtssCheckIn, MtssIntervention } from "#lib/validation/mtss.ts";
 import { parseNumber, SIGNAL_LABEL } from "./mtss-intervention.ts";
-import { addDays, isIsoDate, maxDate, shortDateLabel } from "./school-date.ts";
+import { addDays, daysBetween, isIsoDate, maxDate, shortDateLabel } from "./school-date.ts";
 
 export const SKIP_REASON_LABEL: Record<MtssSkipReason, SkipReasonText> = {
   [MtssSkipReason.STUDENT_ABSENT]: SkipReasonText.STUDENT_ABSENT,
@@ -64,8 +64,12 @@ export function lateNote(intervention: MtssIntervention, today: string): string 
   return due < range.min ? CheckInText.LATE_LIMIT : `${CheckInText.LATE_DUE} ${shortDateLabel(due)}.`;
 }
 
-// What the page says beside the button while it waits.
-export const notDueNote = (intervention: MtssIntervention) => (intervention.next_check_in_due === null ? "" : `${InterventionDetailText.NOT_DUE} ${shortDateLabel(intervention.next_check_in_due)}`);
+// What the button says: Check-In when it can be used, and how long until then while it waits.
+export function checkInButtonLabel(intervention: MtssIntervention, today: string): string {
+  if (canAddCheckIn(intervention, today) || intervention.next_check_in_due === null) return CheckInText.ADD;
+  const days = daysBetween(today, intervention.next_check_in_due);
+  return `${CheckInText.ADD} ${CheckInText.COUNTDOWN} ${days} ${days === 1 ? CheckInText.DAY : CheckInText.DAYS}`;
+}
 
 export type CheckInFormErrors = Partial<Record<"date" | "result" | "value" | "signal" | "focus" | "reason", string>>;
 

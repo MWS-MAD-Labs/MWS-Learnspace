@@ -72,9 +72,11 @@ describe("the intervention", () => {
     expect(summary.getByText("Active")).toBeInTheDocument();
     const facts = within(screen.getByLabelText(InterventionDetailText.FACTS));
     expect(facts.queryByText("Indonesian")).not.toBeInTheDocument();
-    for (const value of ["Rina Wulan", "Reading Fluency", "A number: words per minute (higher is better)", "40 words per minute", "60 words per minute", "3 check-ins done", "6 weeks"]) {
+    for (const value of ["Rina Wulan", "Reading Fluency", "40 words per minute", "60 words per minute", "3 check-ins done", "6 weeks"]) {
       expect(facts.getByText(value)).toBeInTheDocument();
     }
+    expect(facts.queryByText("Measured By")).not.toBeInTheDocument();
+    expect(facts.queryByText(/higher is better/)).not.toBeInTheDocument();
   });
 
   it("says one check-in, not check-ins, when Tier 1 needs one for Goal Met", async () => {
@@ -198,20 +200,27 @@ describe("the intervention", () => {
 describe("when a check-in can be added", () => {
   const button = async () => screen.findByRole("button", { name: CheckInText.ADD });
 
-  it("waits before the next check-in is due, says when it is due, and does not open", async () => {
+  it("waits before the next check-in is due, counts the days on the button itself, and does not open", async () => {
     open({}, intervention({ next_check_in_due: "2026-11-20" }));
 
-    expect(await button()).toBeDisabled();
-    expect(screen.getByText("Next check-in is due 20 Nov")).toBeInTheDocument();
-    await userEvent.click(await button());
+    const waiting = await screen.findByRole("button", { name: "Check-In in 4 days" });
+    expect(waiting).toBeDisabled();
+    expect(screen.queryByText(/^Next check-in is due/)).not.toBeInTheDocument();
+    await userEvent.click(waiting);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("counts one day as one day", async () => {
+    open({}, intervention({ next_check_in_due: "2026-11-17" }));
+
+    expect(await screen.findByRole("button", { name: "Check-In in 1 day" })).toBeDisabled();
   });
 
   it("is on the day it is due, with no note beside the button", async () => {
     open();
 
     expect(await button()).toBeEnabled();
-    expect(screen.queryByText(/^Next check-in is due/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Check-In in/ })).not.toBeInTheDocument();
   });
 
   it("is on when it is late, and opens on the day it was due with a line saying so", async () => {
@@ -258,6 +267,43 @@ describe("when a check-in can be added", () => {
     await screen.findByLabelText(InterventionDetailText.FACTS);
 
     expect(screen.queryByRole("button", { name: CheckInText.ADD })).not.toBeInTheDocument();
+  });
+});
+
+describe("many check-ins and many changes", () => {
+  const manyCheckIns = Array.from({ length: 12 }, (_, index) => checkIn({ id: `e1000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`, date: `2026-11-${String(3 + index).padStart(2, "0")}`, value: 40 + index }));
+  const changes = Array.from({ length: 12 }, (_, index) => ({ action: "INTERVENTION_EDITED" as never, at: `2026-11-${String(2 + index).padStart(2, "0")}T04:00:00.000Z`, by: { person_id: "p-owner", name: "Rina Wulan" }, reason: null }));
+  const dueCheckIns = () => within(screen.getByRole("table", { name: InterventionDetailText.HISTORY_CAPTION }));
+  const rowsOf = (table: ReturnType<typeof within>) => table.getAllByRole("row").slice(1).map((row: HTMLElement) => within(row).getAllByRole("cell")[0]!.textContent?.trim());
+
+  it("pages the check-ins and opens on the last page, so the newest and the ones to come are in view", async () => {
+    open({ [mtssCheckInsPath(INTERVENTION_ID)]: [ok(manyCheckIns)] }, due({ started_on: "2026-11-02", next_check_in_due: "2026-11-21" }));
+    await screen.findByRole("table", { name: InterventionDetailText.HISTORY_CAPTION });
+
+    expect(screen.getByText("11-15 of 15")).toBeInTheDocument();
+    expect(rowsOf(dueCheckIns())).toHaveLength(5);
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Previous" })[0]!);
+
+    expect(screen.getByText("1-10 of 15")).toBeInTheDocument();
+    expect(rowsOf(dueCheckIns())).toHaveLength(10);
+  });
+
+  it("keeps the shown check-ins on one page when there are few, and says how many there are", async () => {
+    open();
+    await screen.findByRole("table", { name: InterventionDetailText.HISTORY_CAPTION });
+
+    expect(screen.getByText("1-4 of 4")).toBeInTheDocument();
+  });
+
+  it("pages the history from its newest change", async () => {
+    open({}, due({ history: changes }));
+    const table = within(await screen.findByRole("table", { name: InterventionHistoryText.CAPTION }));
+
+    expect(table.getAllByRole("row").slice(1)).toHaveLength(10);
+    expect(screen.getByText("1-10 of 12")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Next" }).at(-1)!);
+    expect(screen.getByText("11-12 of 12")).toBeInTheDocument();
   });
 });
 

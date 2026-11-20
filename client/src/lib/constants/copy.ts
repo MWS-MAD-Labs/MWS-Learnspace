@@ -1988,7 +1988,6 @@ export enum InterventionDetailText {
   HISTORY = "Check-Ins",
   HISTORY_NONE = "No check-in yet.",
   HISTORY_CAPTION = "Check-ins of the intervention",
-  NOT_DUE = "Next check-in is due",
   DETAILS = "Details",
   SUMMARY = "Summary",
   STUDENT = "Student",
@@ -2011,9 +2010,12 @@ export enum InterventionDetailText {
 }
 
 export enum CheckInText {
-  ADD = "Add Check-In",
+  ADD = "Check-In",
+  COUNTDOWN = "in",
+  DAY = "day",
+  DAYS = "days",
   EDIT = "Edit Check-In",
-  TITLE_ADD = "Add Check-In",
+  TITLE_ADD = "Check-In",
   TITLE_EDIT = "Edit Check-In",
   SAVE = "Save Check-In",
   DATE = "Date",

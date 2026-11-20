@@ -45,6 +45,8 @@
   }
 
   .name {
+    color: var(--color-primary);
+    font-size: var(--text-sm);
     font-weight: 600;
   }
 

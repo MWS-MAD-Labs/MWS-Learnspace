@@ -3,7 +3,6 @@
   import { ClassText, InterventionActionText, InterventionDetailText, InterventionText } from "#lib/constants/copy.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { MtssProgressMode } from "#lib/constants/mtss.ts";
-  import { measureText } from "#lib/utils/mtss-goal-catalog.ts";
   import { GOAL_MET_CHECK_INS } from "#lib/utils/mtss-plan.ts";
   import { NEXT_STEP_TEXT, OUTCOME_TEXT, PAUSE_REASON_LABEL } from "#lib/utils/mtss-action.ts";
   import { CRITERION_LABEL, FREQUENCY_LABEL, SIGNAL_LABEL, isOverdue } from "#lib/utils/mtss-intervention.ts";
@@ -27,10 +26,6 @@
   <div>
     <dt>{InterventionDetailText.GOAL}</dt>
     <dd>{intervention.goal.title}</dd>
-  </div>
-  <div>
-    <dt>{InterventionDetailText.MEASURED_BY}</dt>
-    <dd>{measureText(intervention.goal)}</dd>
   </div>
   <div>
     <dt>{InterventionDetailText.CRITERION}</dt>
@@ -135,6 +130,8 @@
     align-items: center;
     gap: var(--space-2);
     margin: 0;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
   }
 
   .line {

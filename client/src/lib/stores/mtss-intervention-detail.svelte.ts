@@ -2,6 +2,7 @@ import { addCheckIn, fetchCheckIns, fetchIntervention, updateCheckIn } from "#li
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { CheckInText } from "#lib/constants/copy.ts";
 import type { MtssSignal, MtssSkipReason, MtssWeeklyFocus } from "#lib/constants/mtss.ts";
+import { ListPageState } from "./list-page.svelte.ts";
 import { MtssInterventionActionsState } from "./mtss-intervention-actions.svelte.ts";
 import { MtssInterventionEditState } from "./mtss-intervention-edit.svelte.ts";
 import { chartData, hasProgress } from "#lib/utils/mtss-chart.ts";
@@ -21,6 +22,9 @@ export class MtssInterventionState {
   refusal = $state<string | null>(null);
   readonly id: string;
   readonly actions: MtssInterventionActionsState;
+  // The check-ins open on their last page, the history on its first.
+  readonly planPage = new ListPageState(true);
+  readonly historyPage = new ListPageState(false);
   readonly edit: MtssInterventionEditState;
   #today = "";
 

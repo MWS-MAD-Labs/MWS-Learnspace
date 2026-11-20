@@ -15,7 +15,7 @@
   import { ActionsMenu, Badge, Button, Card, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ArrowLeft } from "@lucide/svelte";
-  import { CheckInText, ClassText, InterventionActionText, InterventionDetailText, InterventionHistoryText, InterventionStepText } from "#lib/constants/copy.ts";
+  import { ClassText, InterventionActionText, InterventionDetailText, InterventionHistoryText, InterventionStepText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { classInterventionsRoute, classRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -23,7 +23,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { chartSummary } from "#lib/utils/mtss-chart.ts";
   import { hasActions, interventionActions } from "#lib/utils/mtss-action.ts";
-  import { canAddCheckIn, notDueNote } from "#lib/utils/mtss-check-in.ts";
+  import { canAddCheckIn, checkInButtonLabel } from "#lib/utils/mtss-check-in.ts";
   import { STATUS_LABEL, STATUS_TONE, TIER_LABEL, TIER_TONE } from "#lib/utils/mtss-intervention.ts";
 
   const classId = $derived(page.params.id ?? "");
@@ -54,10 +54,7 @@
         <IconLink href={classInterventionsRoute(classId)} label={InterventionDetailText.BACK} icon={ArrowLeft} />
         <h2>{intervention.student.full_name}</h2>
         {#if intervention.can_check_in}
-          {#if !canAdd}
-            <span class="due">{notDueNote(intervention)}</span>
-          {/if}
-          <Button label={CheckInText.ADD} disabled={!canAdd} onclick={() => state.openAdd(today)} />
+          <Button label={checkInButtonLabel(intervention, today)} disabled={!canAdd} onclick={() => state.openAdd(today)} />
         {/if}
         {#if hasActions(actions)}
           <ActionsMenu
@@ -108,11 +105,11 @@
           </section>
           <section class="section" aria-labelledby="intervention-check-ins">
             <h3 id="intervention-check-ins">{InterventionDetailText.HISTORY}</h3>
-            <CheckInTable {intervention} checkIns={state.checkIns} {today} onedit={(checkIn) => state.openEdit(checkIn, today)} />
+            <CheckInTable {intervention} checkIns={state.checkIns} {today} paging={state.planPage} onedit={(checkIn) => state.openEdit(checkIn, today)} />
           </section>
           <section class="section" aria-labelledby="intervention-history">
             <h3 id="intervention-history">{InterventionHistoryText.TITLE}</h3>
-            <InterventionHistory history={intervention.history ?? []} />
+            <InterventionHistory history={intervention.history ?? []} paging={state.historyPage} />
           </section>
         </div>
       </Card>
@@ -148,11 +145,6 @@
     }
   }
 
-  .due {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
   .summary {
     display: flex;
     flex-wrap: wrap;
@@ -164,6 +156,7 @@
   .sections {
     display: flex;
     flex-direction: column;
+    font-size: var(--text-sm);
   }
 
   .section {

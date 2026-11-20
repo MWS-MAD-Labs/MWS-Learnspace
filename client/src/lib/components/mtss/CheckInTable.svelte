@@ -1,17 +1,20 @@
 <script lang="ts">
   import { Pencil } from "@lucide/svelte";
-  import { Badge, IconButton, LongText, Table } from "#lib/components/ui/index.ts";
+  import { Badge, IconButton, LongText, Pagination, Table } from "#lib/components/ui/index.ts";
   import { CheckInText, ClassText, InterventionDetailText, PlanStatusText } from "#lib/constants/copy.ts";
   import { CheckInColumn, PlanStatus } from "#lib/constants/mtss.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
   import { SKIP_REASON_LABEL, WEEKLY_FOCUS_LABEL, checkInValueLabel } from "#lib/utils/mtss-check-in.ts";
+  import type { ListPageState } from "#lib/stores/list-page.svelte.ts";
   import { checkInPlan } from "#lib/utils/mtss-plan.ts";
+  import { paginate } from "#lib/utils/table.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { MtssCheckIn, MtssIntervention } from "#lib/validation/mtss.ts";
 
-  let { intervention, checkIns, today, onedit }: { intervention: MtssIntervention; checkIns: readonly MtssCheckIn[]; today: string; onedit: (checkIn: MtssCheckIn) => void } = $props();
+  let { intervention, checkIns, today, paging, onedit }: { intervention: MtssIntervention; checkIns: readonly MtssCheckIn[]; today: string; paging: ListPageState; onedit: (checkIn: MtssCheckIn) => void } = $props();
 
   const plan = $derived(checkInPlan(intervention, checkIns, today));
+  const slice = $derived(paginate(plan.rows, paging.at(plan.rows.length), paging.perPage));
   const STATUS: Record<PlanStatus, { label: PlanStatusText; tone: BadgeTone }> = {
     [PlanStatus.DONE]: { label: PlanStatusText.DONE, tone: BadgeTone.SUCCESS },
     [PlanStatus.SKIPPED]: { label: PlanStatusText.SKIPPED, tone: BadgeTone.NEUTRAL },
@@ -35,7 +38,7 @@
 {#if plan.rows.length === 0}
   <p class="muted">{InterventionDetailText.HISTORY_NONE}</p>
 {:else}
-  <Table {columns} rows={plan.rows} rowKey={(row) => row.key} caption={InterventionDetailText.HISTORY_CAPTION}>
+  <Table {columns} rows={slice.rows} rowKey={(row) => row.key} caption={InterventionDetailText.HISTORY_CAPTION}>
     {#snippet cell(row, column)}
       {@const checkIn = row.checkIn}
       {#if column.key === CheckInColumn.DUE}
@@ -59,7 +62,8 @@
       {/if}
     {/snippet}
   </Table>
-  {#if plan.more > 0}
+  <Pagination id="check-in-pages" {slice} pageSize={paging.size} onpage={(page) => paging.go(page)} onpagesize={(size) => paging.setSize(size)} />
+  {#if plan.more > 0 && slice.page === slice.totalPages}
     <p class="muted">{plan.more} {PlanStatusText.MORE} {shortDateLabel(intervention.review_on)}</p>
   {/if}
 {/if}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MtssInterventionStatus, MtssProgressMode, MtssSignal, MtssSkipReason, MtssWeeklyFocus } from "#lib/constants/mtss.ts";
 import { chartData, chartSummary, hasProgress } from "#lib/utils/mtss-chart.ts";
-import { canAddCheckIn, defaultCheckInDate, lateNote, notDueNote, checkInBody, checkInDateRange, checkInErrors, checkInValueLabel, emptyCheckInForm, formFromCheckIn, type CheckInForm } from "#lib/utils/mtss-check-in.ts";
+import { canAddCheckIn, checkInButtonLabel, defaultCheckInDate, lateNote, checkInBody, checkInDateRange, checkInErrors, checkInValueLabel, emptyCheckInForm, formFromCheckIn, type CheckInForm } from "#lib/utils/mtss-check-in.ts";
 import { SECOND_CHECK_IN_ID, checkIn, intervention, levelGoal } from "./intervention-fixtures.ts";
 
 const TODAY = "2026-11-16";
@@ -167,9 +167,12 @@ describe("when a check-in can be added", () => {
     expect(lateNote(due(null), TODAY)).toBeNull();
   });
 
-  it("says when the next one is due beside the button", () => {
-    expect(notDueNote(due("2026-11-20"))).toBe("Next check-in is due 20 Nov");
-    expect(notDueNote(due(null))).toBe("");
+  it("names the button Check-In when it can be used, and counts the days to it while it waits", () => {
+    expect(checkInButtonLabel(due(TODAY), TODAY)).toBe("Check-In");
+    expect(checkInButtonLabel(due("2026-11-10"), TODAY)).toBe("Check-In");
+    expect(checkInButtonLabel(due("2026-11-17"), TODAY)).toBe("Check-In in 1 day");
+    expect(checkInButtonLabel(due("2026-11-30"), TODAY)).toBe("Check-In in 14 days");
+    expect(checkInButtonLabel(due(null), TODAY)).toBe("Check-In");
   });
 
   it("refuses a day that already has a check-in, but not when a check-in is changed", () => {
