@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MTSS_INTERVENTIONS_PATH, classRosterPath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssStrategiesPath } from "#lib/constants/api.ts";
@@ -10,6 +10,7 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { AREA_ID, GOAL_ID, LEVEL_GOAL_ID, OTHER_AREA_ID, SECOND_STRATEGY_ID, STRATEGY_ID, area, goal, intervention, levelGoal, strategy } from "./intervention-fixtures.ts";
+import { shortDateLabel } from "#lib/utils/school-date.ts";
 import { STUDENT_ID, paging, rosterStudent } from "./roster-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -139,32 +140,70 @@ describe("the student and the focus area", () => {
   });
 });
 
-describe("the summary beside the step", () => {
-  it("fills in as the steps are done, and leaves the review to the step itself", async () => {
+describe("what was chosen so far", () => {
+  const chips = () => within(screen.getByRole("list", { name: InterventionStepText.SUMMARY })).getAllByRole("listitem").map((item) => item.textContent);
+
+  it("shows a chip for each value chosen, one for each, and the name of the step for what is still to come", async () => {
     open();
     await screen.findByRole("button", { name: /Ana Putri/ });
-    expect(screen.getAllByText(InterventionStepText.SUMMARY_EMPTY).length).toBe(6);
+    expect(chips()).toEqual(["Student", "Focus Area", "Tier", "Goal", "Strategy", "Schedule"]);
 
     await toTier("Tier 2");
-    const box = within(screen.getByLabelText(InterventionStepText.SUMMARY));
-    expect(box.getByText("Ana Putri")).toBeInTheDocument();
-    expect(box.getByText("Indonesian")).toBeInTheDocument();
-    expect(box.getByText("Tier 2")).toBeInTheDocument();
-    expect(screen.getAllByText(InterventionStepText.SUMMARY_EMPTY).length).toBe(3);
+    expect(chips()).toEqual(["Ana Putri", "Indonesian", "Tier 2", "Goal", "Strategy", "Schedule"]);
 
     await fillNumberGoal();
-    expect(within(screen.getByLabelText(InterventionStepText.SUMMARY)).getByText("40 to 60 words per minute")).toBeInTheDocument();
     await next();
     await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
-    expect(within(screen.getByLabelText(InterventionStepText.SUMMARY)).getByText("Read Aloud")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Pair Reading" }));
+    expect(chips()).toEqual(["Ana Putri", "Indonesian", "Tier 2", "Reading Fluency", "40 to 60 words per minute", "Read Aloud", "Pair Reading", "Schedule"]);
     await next();
     await userEvent.click(await screen.findByRole("radio", { name: "6 weeks" }));
     await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
-    expect(within(screen.getByLabelText(InterventionStepText.SUMMARY)).getByText(/Review Date/)).toBeInTheDocument();
+    expect(chips().slice(-2)).toEqual(["6 weeks", "Once a week"]);
+  });
+
+  it("leaves the review to the step itself", async () => {
+    open();
+    await toTier("Tier 2");
+    await fillNumberGoal();
+    await next();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
+    await next();
+    await userEvent.click(await screen.findByRole("radio", { name: "6 weeks" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
     await next();
     await next();
 
-    expect(screen.queryByLabelText(InterventionStepText.SUMMARY)).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: InterventionStepText.SUMMARY })).not.toBeInTheDocument();
+  });
+});
+
+describe("the buttons of the wizard", () => {
+  it("has Cancel on the first step only, where Back would be, and Back and Next on the others", async () => {
+    open();
+    await toStudent();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: InterventionStepText.BACK })).not.toBeInTheDocument();
+
+    await next();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: InterventionStepText.BACK })).toBeInTheDocument();
+    expect(nextButton()).toBeDisabled();
+  });
+
+  it("turns Next into Start Intervention on the last step", async () => {
+    open();
+    await toTier("Tier 1");
+    await userEvent.click(await radio(/Reading Fluency/));
+    await userEvent.click(await radio("Target reached once"));
+    await next();
+    await next();
+    await userEvent.click(await screen.findByRole("radio", { name: "4 weeks" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Every 2 weeks" }));
+    await next();
+
+    expect(screen.queryByRole("button", { name: InterventionStepText.NEXT })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: InterventionText.START })).toBeInTheDocument();
   });
 });
 
@@ -175,9 +214,10 @@ describe("the tier and its rules", () => {
 
     expect(heading()).toHaveTextContent("Step 3 of 7: Tier");
     expect(nextButton()).toBeDisabled();
-    expect(screen.getByText(/Lasts: 6, 8 weeks/)).toBeInTheDocument();
-    expect(screen.getByText(/Lasts: 4, 6 weeks/)).toBeInTheDocument();
-    expect(screen.getByText(/Lasts: 2, 4, 6 weeks/)).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: InterventionStepText.COMPARE_LABEL });
+    expect(within(table).getByText("2 / 4 / 6 weeks")).toBeInTheDocument();
+    expect(within(table).getByText("6 / 8 weeks")).toBeInTheDocument();
+    expect(within(table).getByText("4 / 6 weeks")).toBeInTheDocument();
   });
 
   it("has no safety step for Tier 1, and a safety step for Tier 2", async () => {
@@ -199,8 +239,8 @@ describe("the goal", () => {
     const fetch = open();
     await toTier("Tier 2");
 
-    expect(await radio(/Reading Fluency \(Measured by a number: words per minute, higher is better\)/)).toBeInTheDocument();
-    expect(await radio(/Self-Regulation \(Measured by observation\)/)).toBeInTheDocument();
+    expect(await radio(/^Reading Fluency Measured by a number: words per minute, higher is better$/)).toBeInTheDocument();
+    expect(await radio(/^Self-Regulation Measured by observation$/)).toBeInTheDocument();
     expect(urls(fetch)).toContain(goalsPath("TIER_2"));
     expect(nextButton()).toBeDisabled();
     await fillNumberGoal();
@@ -306,19 +346,61 @@ describe("the schedule", () => {
     await next();
   }
 
-  it("offers only the durations and frequencies of the tier, and says the review day", async () => {
+  it("offers the durations and frequencies of the tier and a custom one, and draws the check-ins", async () => {
     open();
     await toSchedule();
 
     const durations = within(screen.getByRole("group", { name: InterventionStepText.DURATION })).getAllByRole("radio").map((item) => item.closest("label")?.textContent?.trim());
     const frequencies = within(screen.getByRole("group", { name: InterventionStepText.FREQUENCY })).getAllByRole("radio").map((item) => item.closest("label")?.textContent?.trim());
-    expect(durations).toEqual(["6 weeks", "8 weeks"]);
+    expect(durations).toEqual(["6 weeks", "8 weeks", "Custom"]);
     expect(frequencies).toEqual(["Once a week", "Twice a week"]);
     expect(nextButton()).toBeDisabled();
+    expect(screen.queryByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "6 weeks" }));
     await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
-    expect(screen.getByText(/Review on/)).toHaveTextContent(/28/);
+    const line = within(screen.getByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE }));
+    expect(line.getAllByRole("listitem")).toHaveLength(7);
+    expect(line.getByText(shortDateLabel("2026-12-28"))).toBeInTheDocument();
     expect(nextButton()).toBeEnabled();
+  });
+
+  it("takes a custom number of weeks and a start day that has already passed", async () => {
+    const fetch = open({ [MTSS_INTERVENTIONS_PATH]: [{ status: 201, body: { data: intervention() } }] });
+    await toSchedule();
+    await userEvent.click(screen.getByRole("radio", { name: "Custom" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
+    expect(nextButton()).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText(InterventionStepText.CUSTOM_WEEKS), "1");
+    expect(nextButton()).toBeEnabled();
+    fireEvent.input(screen.getByLabelText(InterventionStepText.START_DATE), { target: { value: "2026-11-09" } });
+    const line = within(screen.getByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE }));
+    expect(line.getByText(shortDateLabel("2026-11-09"))).toBeInTheDocument();
+    expect(line.getByText(shortDateLabel("2026-11-16"))).toBeInTheDocument();
+
+    await next();
+    await next();
+    await userEvent.click(screen.getByRole("button", { name: InterventionText.START }));
+    await vi.waitFor(() => expect(posts(fetch)).toHaveLength(1));
+    expect(JSON.parse(String(posts(fetch)[0]![1]!.body))).toMatchObject({ custom_schedule: true, duration_weeks: 1, started_on: "2026-11-09" });
+  });
+
+  it("refuses a custom number of weeks past twelve and a start day too far back or ahead", async () => {
+    open();
+    await toSchedule();
+    await userEvent.click(screen.getByRole("radio", { name: "Custom" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
+    const weeks = screen.getByLabelText(InterventionStepText.CUSTOM_WEEKS);
+
+    await userEvent.type(weeks, "13");
+    expect(nextButton()).toBeDisabled();
+    await userEvent.clear(weeks);
+    await userEvent.type(weeks, "12");
+    expect(nextButton()).toBeEnabled();
+    fireEvent.input(screen.getByLabelText(InterventionStepText.START_DATE), { target: { value: "2026-10-01" } });
+    expect(nextButton()).toBeDisabled();
+    fireEvent.input(screen.getByLabelText(InterventionStepText.START_DATE), { target: { value: "2026-11-17" } });
+    expect(nextButton()).toBeDisabled();
   });
 });
 
@@ -341,12 +423,12 @@ describe("the safety screen", () => {
     expect(screen.getByRole("status")).toHaveTextContent(InterventionStepText.OUTCOME_CLEAR);
     expect(nextButton()).toBeEnabled();
 
-    await userEvent.click(screen.getByLabelText(InterventionStepText.FACT_DEVELOPMENTAL));
+    await userEvent.click(within(screen.getByRole("group", { name: InterventionStepText.FACT_DEVELOPMENTAL })).getByRole("radio", { name: InterventionStepText.ANSWER_YES }));
     expect(screen.getByRole("status")).toHaveTextContent(InterventionStepText.OUTCOME_PARALLEL);
     expect(screen.getByLabelText(new RegExp(InterventionStepText.PATHWAY_LABEL))).toBeInTheDocument();
     expect(nextButton()).toBeEnabled();
 
-    await userEvent.click(screen.getByLabelText(InterventionStepText.FACT_DANGER));
+    await userEvent.click(within(screen.getByRole("group", { name: InterventionStepText.FACT_DANGER })).getByRole("radio", { name: InterventionStepText.ANSWER_YES }));
     expect(screen.getByRole("status")).toHaveTextContent(InterventionStepText.OUTCOME_STOP);
     expect(nextButton()).toBeDisabled();
   });
@@ -373,6 +455,10 @@ describe("starting the intervention", () => {
     expect(screen.getByText("Ana Putri")).toBeInTheDocument();
     expect(screen.getByText("Reading Fluency")).toBeInTheDocument();
     expect(screen.getByText("Read Aloud")).toBeInTheDocument();
+    expect(screen.getByText("Baseline: 40 words per minute")).toBeInTheDocument();
+    expect(screen.getByText("Target: 60 words per minute")).toBeInTheDocument();
+    expect(screen.getByText("6 weeks")).toBeInTheDocument();
+    expect(screen.getByText("Once a week")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: InterventionText.START })).toBeEnabled();
 
     await userEvent.click(screen.getByRole("button", { name: `${InterventionStepText.EDIT}: ${InterventionStepText.SCHEDULE}` }));
@@ -399,6 +485,8 @@ describe("starting the intervention", () => {
       criterion: "TARGET_THREE_IN_ROW",
       duration_weeks: 6,
       frequency: "WEEKLY",
+      custom_schedule: false,
+      started_on: null,
       strategy_ids: [STRATEGY_ID],
       safety: { immediate_danger: false, safeguarding: false, self_harm_or_threat: false, medical_concern: false, developmental_need: false, formal_request: false, pathway_reference: null },
     });
@@ -480,6 +568,28 @@ describe("the form state when the tier or the area changes", () => {
     form.toggleStrategy(STRATEGY_ID);
     form.setFocusArea(OTHER_AREA_ID);
     expect(form.form.strategy_ids).toEqual([]);
+  });
+});
+
+describe("the form state for a custom schedule", () => {
+  it("keeps a custom number of weeks when the tier changes, and drops the custom schedule when a duration of the tier is chosen", async () => {
+    const { MtssInterventionFormState } = await import("#lib/stores/mtss-intervention-form.svelte.ts");
+    const { MtssTier } = await import("#lib/constants/mtss.ts");
+    const form = new MtssInterventionFormState(CLASS);
+    form.setTier(MtssTier.TIER_2);
+    form.setCustomSchedule();
+    form.setCustomWeeks("3");
+    form.setStartDate("2026-11-09");
+
+    form.setTier(MtssTier.TIER_3);
+    expect(form.form).toMatchObject({ custom_schedule: true, duration_weeks: 3, started_on: "2026-11-09" });
+
+    form.setDuration(6);
+    expect(form.form).toMatchObject({ custom_schedule: false, duration_weeks: 6, started_on: "" });
+
+    form.setCustomSchedule();
+    form.setCustomWeeks("abc");
+    expect(form.form.duration_weeks).toBeNull();
   });
 });
 

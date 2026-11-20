@@ -55,6 +55,8 @@ export const LIMITS = {
   MTSS_TEXT_MAX: 2000,
   MTSS_PATHWAY_REFERENCE_MAX: 100,
   MTSS_STRATEGIES_MAX: 3,
+  MTSS_CUSTOM_WEEKS_MAX: 12,
+  MTSS_START_BACKDATE_DAYS: 30,
   // Teachers of a class or supporting a student, at most this many are read.
   ROSTER_LIST_MAX: 100,
   IEP_TEXT_MAX: 2000,

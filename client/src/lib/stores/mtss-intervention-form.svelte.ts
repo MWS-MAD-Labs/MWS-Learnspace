@@ -163,7 +163,7 @@ export class MtssInterventionFormState {
     this.form = {
       ...this.form,
       tier,
-      duration_weeks: this.form.duration_weeks !== null && rule.durations.includes(this.form.duration_weeks) ? this.form.duration_weeks : null,
+      duration_weeks: this.form.custom_schedule || (this.form.duration_weeks !== null && rule.durations.includes(this.form.duration_weeks)) ? this.form.duration_weeks : null,
       frequency: this.form.frequency !== null && rule.frequencies.includes(this.form.frequency) ? this.form.frequency : null,
     };
     this.#drop();
@@ -197,8 +197,26 @@ export class MtssInterventionFormState {
     this.#changed();
   }
 
+  // One of the durations of the tier: the schedule is no longer custom, and starts today.
   setDuration(weeks: number) {
+    this.form = { ...this.form, duration_weeks: weeks, custom_schedule: false, started_on: "" };
+    this.#changed();
+  }
+
+  setCustomSchedule() {
+    this.form = { ...this.form, custom_schedule: true };
+    this.#changed();
+  }
+
+  // The weeks of a custom schedule, as typed. Nothing that is not a whole number counts.
+  setCustomWeeks(text: string) {
+    const weeks = /^\d{1,3}$/.test(text.trim()) ? Number(text.trim()) : null;
     this.form = { ...this.form, duration_weeks: weeks };
+    this.#changed();
+  }
+
+  setStartDate(date: string) {
+    this.form = { ...this.form, started_on: date };
     this.#changed();
   }
 

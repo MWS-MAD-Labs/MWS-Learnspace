@@ -29,31 +29,41 @@
 <style lang="scss">
   .steps {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+    align-items: center;
     margin: 0;
-    padding: 0;
+    padding: var(--space-1) 0;
+    overflow-x: auto;
     list-style: none;
+  }
 
-    @media (max-width: 56rem) {
-      flex-flow: row wrap;
-      gap: var(--space-2) var(--space-3);
-    }
+  .step + .step::before {
+    display: inline-block;
+    width: var(--space-6);
+    height: 1px;
+    margin-right: var(--space-2);
+    background: var(--color-border);
+    vertical-align: middle;
+    content: "";
+  }
+
+  .step {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
   }
 
   .button {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: var(--space-3);
-    width: 100%;
-    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
     border: 0;
     border-radius: var(--radius-md);
     background: none;
     color: var(--color-text-muted);
     font: inherit;
     font-size: var(--text-sm);
-    text-align: left;
+    white-space: nowrap;
     cursor: pointer;
 
     &:disabled {
@@ -72,7 +82,6 @@
 
   .mark {
     display: inline-flex;
-    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: 1.5rem;
@@ -84,7 +93,6 @@
   }
 
   .current .button {
-    background: var(--color-surface-sunken);
     color: var(--color-primary);
     font-weight: 600;
   }

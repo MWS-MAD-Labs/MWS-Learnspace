@@ -110,6 +110,8 @@ export type StartInterventionBody = {
   criterion: MtssCriterion;
   duration_weeks: number;
   frequency: MtssFrequency;
+  custom_schedule: boolean;
+  started_on: string | null;
   strategy_ids: string[];
   safety: {
     immediate_danger: boolean;

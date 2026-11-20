@@ -3,6 +3,7 @@ import { MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStep, Mtss
 import {
   TIER_RULES,
   canGoToStep,
+  checkInDates,
   dueLabel,
   emptyInterventionForm,
   interventionBody,
@@ -11,9 +12,9 @@ import {
   parseNumber,
   progressLabel,
   reviewOn,
-  STEP_HINT,
   stepErrors,
   stepsFor,
+  startsOn,
   type InterventionForm,
 } from "#lib/utils/mtss-intervention.ts";
 import { goal, intervention, levelGoal } from "./intervention-fixtures.ts";
@@ -113,6 +114,43 @@ describe("what is wrong at each step", () => {
     expect(keys(filled({ tier: MtssTier.TIER_3, duration_weeks: 4, frequency: MtssFrequency.DAILY }), STEP.SCHEDULE)).toEqual([]);
   });
 
+  it("takes any whole number of weeks from 1 to 12 for a custom schedule, and a start day today or up to 30 days back", () => {
+    const custom = (over: Partial<InterventionForm>) => filled({ custom_schedule: true, duration_weeks: 1, ...over });
+    const at = (form: InterventionForm) => Object.keys(stepErrors(form, STEP.SCHEDULE, goal(), "2026-11-16")).sort();
+
+    expect(at(custom({}))).toEqual([]);
+    expect(at(custom({ duration_weeks: 12 }))).toEqual([]);
+    expect(at(custom({ duration_weeks: 13 }))).toEqual(["duration"]);
+    expect(at(custom({ duration_weeks: 0 }))).toEqual(["duration"]);
+    expect(at(custom({ duration_weeks: 1.5 }))).toEqual(["duration"]);
+    expect(at(custom({ duration_weeks: null }))).toEqual(["duration"]);
+    expect(at(custom({ started_on: "2026-11-16" }))).toEqual([]);
+    expect(at(custom({ started_on: "2026-10-17" }))).toEqual([]);
+    expect(at(custom({ started_on: "2026-10-16" }))).toEqual(["start"]);
+    expect(at(custom({ started_on: "2026-11-17" }))).toEqual(["start"]);
+    expect(at(custom({ started_on: "2026-13-40" }))).toEqual(["start"]);
+    expect(at(custom({ frequency: MtssFrequency.DAILY }))).toEqual(["frequency"]);
+    expect(at(filled({ duration_weeks: 3 }))).toEqual(["duration"]);
+  });
+
+  it("sends a custom schedule with its start day, and no start day for a schedule of the tier", () => {
+    const custom = interventionBody(filled({ custom_schedule: true, duration_weeks: 1, started_on: "2026-11-09" }), goal())!;
+    const preset = interventionBody(filled({ started_on: "2026-11-09" }), goal())!;
+
+    expect(custom).toMatchObject({ custom_schedule: true, duration_weeks: 1, started_on: "2026-11-09" });
+    expect(preset).toMatchObject({ custom_schedule: false, started_on: null });
+    expect(interventionBody(filled({ custom_schedule: true, duration_weeks: 2 }), goal())!.started_on).toBeNull();
+  });
+
+  it("spaces the check-ins as the server does, from the start day until the review", () => {
+    expect(checkInDates("2026-11-16", 2, MtssFrequency.WEEKLY)).toEqual(["2026-11-23"]);
+    expect(checkInDates("2026-11-16", 3, MtssFrequency.TWICE_WEEKLY)).toEqual(["2026-11-20", "2026-11-24", "2026-11-28", "2026-12-02", "2026-12-06"]);
+    expect(checkInDates("2026-11-16", 1, MtssFrequency.BIWEEKLY)).toEqual([]);
+    expect(checkInDates("2026-11-16", 1, MtssFrequency.DAILY)).toHaveLength(6);
+    expect(startsOn(filled({ custom_schedule: true, started_on: "2026-11-09" }), "2026-11-16")).toBe("2026-11-09");
+    expect(startsOn(filled({ started_on: "2026-11-09" }), "2026-11-16")).toBe("2026-11-16");
+  });
+
   it("takes a pathway reference with a formal pathway only, in the safety step of Tier 2 and 3", () => {
     const parallel = { ...emptyInterventionForm().safety, [MtssSafetyFact.DEVELOPMENTAL_NEED]: true };
 
@@ -159,6 +197,8 @@ describe("the request the form sends", () => {
       criterion: "TARGET_THREE_IN_ROW",
       duration_weeks: 6,
       frequency: "WEEKLY",
+      custom_schedule: false,
+      started_on: null,
       strategy_ids: ["x1"],
       safety: { immediate_danger: false, safeguarding: false, self_harm_or_threat: false, medical_concern: false, developmental_need: false, formal_request: false, pathway_reference: null },
     });
@@ -221,14 +261,5 @@ describe("what the list says about an intervention", () => {
 
   it("reviews an intervention after its weeks", () => {
     expect(reviewOn("2026-11-16", 6)).toBe("2026-12-28");
-  });
-});
-
-describe("what each step says it is for", () => {
-  it("has a hint for every step but the review, which has its own text", () => {
-    const steps = Object.values(MtssInterventionStep).filter((step) => step !== MtssInterventionStep.REVIEW);
-
-    expect(steps.every((step) => (STEP_HINT[step] ?? "").length > 20)).toBe(true);
-    expect(STEP_HINT[MtssInterventionStep.REVIEW]).toBeUndefined();
   });
 });

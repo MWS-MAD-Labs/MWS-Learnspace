@@ -6,6 +6,7 @@ export { default as Badge } from "./Badge.svelte";
 export { default as Button } from "./Button.svelte";
 export { default as Card } from "./Card.svelte";
 export { default as ConfirmDialog } from "./ConfirmDialog.svelte";
+export { default as ChoiceCards } from "./ChoiceCards.svelte";
 export { default as Checkbox } from "./Checkbox.svelte";
 export { default as CodeInput } from "./CodeInput.svelte";
 export { default as CheckboxGroup } from "./CheckboxGroup.svelte";

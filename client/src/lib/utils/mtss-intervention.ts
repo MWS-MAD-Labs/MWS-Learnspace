@@ -21,7 +21,8 @@ import {
 } from "#lib/constants/mtss.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { MtssGoalTemplate, MtssIntervention, StartInterventionBody } from "#lib/validation/mtss.ts";
-import { addDays, shortDateLabel } from "./school-date.ts";
+import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+import { addDays, isIsoDate, shortDateLabel, todayIn } from "./school-date.ts";
 
 // What each tier asks of an intervention. The same as the server (server/src/constants/mtss-tier.ts), so the form offers only
 // what the server accepts.
@@ -161,17 +162,6 @@ export function progressLabel(item: Pick<MtssIntervention, "progress" | "goal">)
 export const isOverdue = (due: string | null, today: string) => due !== null && due < today;
 export const dueLabel = (due: string | null) => (due === null ? "" : shortDateLabel(due));
 
-// What each step is for, shown under its title. The review has its own text.
-export const STEP_HINT: Partial<Record<MtssInterventionStep, string>> = {
-  [MtssInterventionStep.STUDENT]: InterventionStepText.HINT_STUDENT,
-  [MtssInterventionStep.FOCUS_AREA]: InterventionStepText.HINT_FOCUS_AREA,
-  [MtssInterventionStep.TIER]: InterventionStepText.HINT_TIER,
-  [MtssInterventionStep.GOAL]: InterventionStepText.HINT_GOAL,
-  [MtssInterventionStep.STRATEGY]: InterventionStepText.HINT_STRATEGY,
-  [MtssInterventionStep.SCHEDULE]: InterventionStepText.HINT_SCHEDULE,
-  [MtssInterventionStep.SAFETY]: InterventionStepText.HINT_SAFETY,
-};
-
 // The steps of the form for a tier. A tier is chosen before the safety step, so before it Tier 1 shows no safety step.
 const ALL_STEPS: readonly { value: MtssInterventionStep; label: InterventionStepText }[] = [
   { value: MtssInterventionStep.STUDENT, label: InterventionStepText.STUDENT },
@@ -198,6 +188,9 @@ export type InterventionForm = {
   criterion: MtssCriterion | null;
   duration_weeks: number | null;
   frequency: MtssFrequency | null;
+  // A custom schedule lasts any number of weeks and may start on an earlier day. An empty start date is today.
+  custom_schedule: boolean;
+  started_on: string;
   strategy_ids: string[];
   safety: Record<MtssSafetyFact, boolean>;
   pathway_reference: string;
@@ -214,12 +207,14 @@ export const emptyInterventionForm = (studentId = ""): InterventionForm => ({
   criterion: null,
   duration_weeks: null,
   frequency: null,
+  custom_schedule: false,
+  started_on: "",
   strategy_ids: [],
   safety: Object.fromEntries(SAFETY_FACTS.map((fact) => [fact, false])) as Record<MtssSafetyFact, boolean>,
   pathway_reference: "",
 });
 
-export type InterventionFormErrors = Partial<Record<"student" | "focus_area" | "tier" | "goal" | "criterion" | "baseline" | "target" | "level" | "strategies" | "duration" | "frequency" | "pathway", string>>;
+export type InterventionFormErrors = Partial<Record<"student" | "focus_area" | "tier" | "goal" | "criterion" | "baseline" | "target" | "level" | "strategies" | "duration" | "start" | "frequency" | "pathway", string>>;
 
 export const hasErrors = (errors: InterventionFormErrors) => Object.keys(errors).length > 0;
 
@@ -234,7 +229,7 @@ export function parseNumber(text: string): number | null {
 const isNumber = (text: string) => parseNumber(text) !== null;
 
 // What is wrong at a step, from the rules of the tier and what the goal measures. Review holds every step.
-export function stepErrors(form: InterventionForm, step: MtssInterventionStep, goal: MtssGoalTemplate | null): InterventionFormErrors {
+export function stepErrors(form: InterventionForm, step: MtssInterventionStep, goal: MtssGoalTemplate | null, today: string = todayIn(SCHOOL_TIME_ZONE)): InterventionFormErrors {
   const errors: InterventionFormErrors = {};
   const rule = form.tier === null ? null : TIER_RULES[form.tier];
   const all = step === MtssInterventionStep.REVIEW;
@@ -246,7 +241,10 @@ export function stepErrors(form: InterventionForm, step: MtssInterventionStep, g
     errors.strategies = InterventionStepText.ERROR_STRATEGIES;
   }
   if ((all || step === MtssInterventionStep.SCHEDULE) && rule) {
-    if (form.duration_weeks === null || !rule.durations.includes(form.duration_weeks)) errors.duration = InterventionStepText.ERROR_DURATION;
+    if (form.custom_schedule) {
+      if (form.duration_weeks === null || !Number.isInteger(form.duration_weeks) || form.duration_weeks < 1 || form.duration_weeks > LIMITS.MTSS_CUSTOM_WEEKS_MAX) errors.duration = InterventionStepText.ERROR_CUSTOM_WEEKS;
+      if (form.started_on !== "" && !startDateFits(form.started_on, today)) errors.start = InterventionStepText.ERROR_START_DATE;
+    } else if (form.duration_weeks === null || !rule.durations.includes(form.duration_weeks)) errors.duration = InterventionStepText.ERROR_DURATION;
     if (form.frequency === null || !rule.frequencies.includes(form.frequency)) errors.frequency = InterventionStepText.ERROR_FREQUENCY;
   }
   if ((all || step === MtssInterventionStep.SAFETY) && rule?.needsSafetyScreen && form.pathway_reference.trim() !== "" && outcomeOf(form.safety) !== MtssSafetyOutcome.PARALLEL_FORMAL_PATHWAY) {
@@ -289,6 +287,16 @@ function goalErrors(form: InterventionForm, rule: TierRule, goal: MtssGoalTempla
   return errors;
 }
 
+// A start date is today or a day back, up to the most the server takes.
+export function startDateFits(date: string, today: string): boolean {
+  try {
+    return isIsoDate(date) && date <= today && date >= addDays(today, -LIMITS.MTSS_START_BACKDATE_DAYS);
+  } catch {
+    // A day that does not exist, such as month 13, does not parse.
+    return false;
+  }
+}
+
 // A step can be gone to when it is behind the one the person is at, or ahead when every step before it is right.
 export function canGoToStep(form: InterventionForm, goal: MtssGoalTemplate | null, from: MtssInterventionStep, to: MtssInterventionStep): boolean {
   const steps = stepsFor(form.tier).map((step) => step.value);
@@ -315,10 +323,30 @@ export function interventionBody(form: InterventionForm, goal: MtssGoalTemplate)
     criterion: form.criterion,
     duration_weeks: form.duration_weeks,
     frequency: form.frequency,
+    custom_schedule: form.custom_schedule,
+    started_on: form.custom_schedule && form.started_on !== "" ? form.started_on : null,
     strategy_ids: form.strategy_ids,
     safety: TIER_RULES[form.tier].needsSafetyScreen ? { ...form.safety, pathway_reference: parallel && form.pathway_reference.trim() !== "" ? form.pathway_reference.trim() : null } : null,
   };
 }
 
-// The day an intervention is reviewed: today and its duration.
-export const reviewOn = (today: string, weeks: number) => addDays(today, weeks * 7);
+// The day an intervention is reviewed: the day it starts and its duration.
+export const reviewOn = (start: string, weeks: number) => addDays(start, weeks * 7);
+
+// The day an intervention starts: the day typed for a custom schedule, otherwise today.
+export const startsOn = (form: InterventionForm, today: string) => (form.custom_schedule && form.started_on !== "" ? form.started_on : today);
+
+export const FREQUENCY_DAYS: Record<MtssFrequency, number> = {
+  [MtssFrequency.BIWEEKLY]: 14,
+  [MtssFrequency.WEEKLY]: 7,
+  [MtssFrequency.TWICE_WEEKLY]: 4,
+  [MtssFrequency.DAILY]: 1,
+};
+
+// The days a check-in falls due while the intervention lasts, from the day it starts, as the server spaces them.
+export function checkInDates(start: string, weeks: number, frequency: MtssFrequency): string[] {
+  const end = reviewOn(start, weeks);
+  const dates: string[] = [];
+  for (let day = addDays(start, FREQUENCY_DAYS[frequency]); day < end; day = addDays(day, FREQUENCY_DAYS[frequency])) dates.push(day);
+  return dates;
+}

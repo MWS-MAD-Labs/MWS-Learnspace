@@ -82,4 +82,20 @@ export enum InterventionColumn {
   NEXT_CHECK_IN = "next_check_in",
 }
 
+// Columns of the tables inside the form: the students to choose from and the strategies.
+export enum InterventionPickColumn {
+  NAME = "name",
+  NIS = "nis",
+  GRADE = "grade",
+  GENDER = "gender",
+  ACTION = "action",
+}
+
+export enum StrategyPickColumn {
+  NAME = "name",
+  OVERVIEW = "overview",
+  DURATION = "duration",
+  FORMAT = "format",
+}
+
 export const ALL = "ALL" as const;
