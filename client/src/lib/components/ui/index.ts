@@ -32,7 +32,6 @@ export { default as Select } from "./Select.svelte";
 export { default as Switch } from "./Switch.svelte";
 export { default as SearchInput } from "./SearchInput.svelte";
 export { default as Spinner } from "./Spinner.svelte";
-export { default as Stepper } from "./Stepper.svelte";
 export { default as StatusScreen } from "./StatusScreen.svelte";
 export { default as Table } from "./Table.svelte";
 export { default as TabList } from "./TabList.svelte";

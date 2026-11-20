@@ -59,8 +59,8 @@ export enum MtssSafetyFact {
   FORMAL_REQUEST = "formal_request",
 }
 
-// The steps of the form that starts an intervention. Safety is left out for Tier 1.
-export enum MtssInterventionStep {
+// The parts of the form that starts an intervention. Safety is left out for Tier 1.
+export enum InterventionSection {
   STUDENT = "student",
   FOCUS_AREA = "focus_area",
   TIER = "tier",
@@ -68,7 +68,6 @@ export enum MtssInterventionStep {
   STRATEGY = "strategy",
   SCHEDULE = "schedule",
   SAFETY = "safety",
-  REVIEW = "review",
 }
 
 export enum InterventionColumn {

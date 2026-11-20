@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStep, MtssProgressMode, MtssSafetyFact, MtssSafetyOutcome, MtssSignal, MtssTier } from "#lib/constants/mtss.ts";
+import { MtssCriterion, MtssDirection, MtssFrequency, InterventionSection, MtssProgressMode, MtssSafetyFact, MtssSafetyOutcome, MtssSignal, MtssTier } from "#lib/constants/mtss.ts";
 import {
   TIER_RULES,
-  canGoToStep,
   checkInDates,
   dueLabel,
   emptyInterventionForm,
@@ -12,14 +11,14 @@ import {
   parseNumber,
   progressLabel,
   reviewOn,
-  stepErrors,
-  stepsFor,
+  sectionErrors,
+  sectionsFor,
   startsOn,
   type InterventionForm,
 } from "#lib/utils/mtss-intervention.ts";
 import { goal, intervention, levelGoal } from "./intervention-fixtures.ts";
 
-const STEP = MtssInterventionStep;
+const STEP = InterventionSection;
 const filled = (over: Partial<InterventionForm> = {}): InterventionForm => ({
   ...emptyInterventionForm("s1"),
   focus_area_id: "a1",
@@ -33,7 +32,7 @@ const filled = (over: Partial<InterventionForm> = {}): InterventionForm => ({
   strategy_ids: ["x1"],
   ...over,
 });
-const keys = (form: InterventionForm, step: MtssInterventionStep, chosen = goal()) => Object.keys(stepErrors(form, step, chosen)).sort();
+const keys = (form: InterventionForm, step: InterventionSection | undefined, chosen = goal()) => Object.keys(sectionErrors(form, step, chosen)).sort();
 
 describe("what a tier asks, as the server asks it", () => {
   it("is the table of the tiers: durations, frequencies, data, strategies and the safety screen", () => {
@@ -42,11 +41,12 @@ describe("what a tier asks, as the server asks it", () => {
     expect(TIER_RULES[MtssTier.TIER_3]).toEqual({ durations: [4, 6], frequencies: ["TWICE_WEEKLY", "DAILY"], needsMeasure: true, minStrategies: 1, needsSafetyScreen: true });
   });
 
-  it("shows the safety step for Tier 2 and 3 only", () => {
-    expect(stepsFor(MtssTier.TIER_1).map((step) => step.value)).not.toContain(STEP.SAFETY);
-    expect(stepsFor(MtssTier.TIER_2).map((step) => step.value)).toContain(STEP.SAFETY);
-    expect(stepsFor(null).map((step) => step.value)).not.toContain(STEP.SAFETY);
-    expect(stepsFor(MtssTier.TIER_3).map((step) => step.value).at(-1)).toBe(STEP.REVIEW);
+  it("shows the safety screen for Tier 2 and 3 only, as the last part", () => {
+    expect(sectionsFor(MtssTier.TIER_1).map((section) => section.value)).not.toContain(STEP.SAFETY);
+    expect(sectionsFor(MtssTier.TIER_2).map((section) => section.value)).toContain(STEP.SAFETY);
+    expect(sectionsFor(null).map((section) => section.value)).not.toContain(STEP.SAFETY);
+    expect(sectionsFor(MtssTier.TIER_3).map((section) => section.value).at(-1)).toBe(STEP.SAFETY);
+    expect(sectionsFor(MtssTier.TIER_1).map((section) => section.label)).toEqual(["Student", "Focus Area", "Tier", "Goal", "Strategy", "Schedule"]);
   });
 });
 
@@ -74,7 +74,7 @@ describe("what is wrong at each step", () => {
     expect(keys(filled({ baseline_value: "abc" }), STEP.GOAL)).toEqual(["baseline"]);
     expect(keys(filled({ target_value: "40" }), STEP.GOAL)).toEqual(["target"]);
     expect(keys(filled({ target_value: "30" }), STEP.GOAL)).toEqual(["target"]);
-    expect(stepErrors(filled({ target_value: "30" }), STEP.GOAL, goal()).target).toContain("higher");
+    expect(sectionErrors(filled({ target_value: "30" }), STEP.GOAL, goal()).target).toContain("higher");
   });
 
   it("counts a lower value as better when the goal says so", () => {
@@ -82,7 +82,7 @@ describe("what is wrong at each step", () => {
 
     expect(keys(filled({ baseline_value: "8", target_value: "3" }), STEP.GOAL, lower)).toEqual([]);
     expect(keys(filled({ baseline_value: "8", target_value: "12" }), STEP.GOAL, lower)).toEqual(["target"]);
-    expect(stepErrors(filled({ baseline_value: "8", target_value: "12" }), STEP.GOAL, lower).target).toContain("lower");
+    expect(sectionErrors(filled({ baseline_value: "8", target_value: "12" }), STEP.GOAL, lower).target).toContain("lower");
   });
 
   it("lets Tier 1 leave the baseline and the target out, but not give half of them", () => {
@@ -116,7 +116,7 @@ describe("what is wrong at each step", () => {
 
   it("takes any whole number of weeks from 1 to 12 for a custom schedule, and a start day today or up to 30 days back", () => {
     const custom = (over: Partial<InterventionForm>) => filled({ custom_schedule: true, duration_weeks: 1, ...over });
-    const at = (form: InterventionForm) => Object.keys(stepErrors(form, STEP.SCHEDULE, goal(), "2026-11-16")).sort();
+    const at = (form: InterventionForm) => Object.keys(sectionErrors(form, STEP.SCHEDULE, goal(), "2026-11-16")).sort();
 
     expect(at(custom({}))).toEqual([]);
     expect(at(custom({ duration_weeks: 12 }))).toEqual([]);
@@ -159,28 +159,9 @@ describe("what is wrong at each step", () => {
     expect(keys(filled({ tier: MtssTier.TIER_1, pathway_reference: "SE-1" }), STEP.SAFETY)).toEqual([]);
   });
 
-  it("holds every step in the review", () => {
-    expect(keys(filled(), STEP.REVIEW)).toEqual([]);
-    expect(keys(filled({ student_id: "", duration_weeks: null }), STEP.REVIEW)).toEqual(["duration", "student"]);
-  });
-});
-
-describe("going to a step", () => {
-  it("goes back freely and ahead only when every step before it is right", () => {
-    const empty = emptyInterventionForm();
-
-    expect(canGoToStep(empty, null, STEP.FOCUS_AREA, STEP.STUDENT)).toBe(true);
-    expect(canGoToStep(empty, null, STEP.STUDENT, STEP.FOCUS_AREA)).toBe(false);
-    expect(canGoToStep(filled(), goal(), STEP.STUDENT, STEP.REVIEW)).toBe(true);
-    expect(canGoToStep(filled({ duration_weeks: null }), goal(), STEP.STUDENT, STEP.REVIEW)).toBe(false);
-  });
-
-  it("does not go past the safety step when the screen stops the intervention, and has no safety step for Tier 1", () => {
-    const stopped = filled({ safety: { ...emptyInterventionForm().safety, [MtssSafetyFact.IMMEDIATE_DANGER]: true } });
-
-    expect(canGoToStep(stopped, goal(), STEP.SAFETY, STEP.REVIEW)).toBe(false);
-    expect(canGoToStep(filled({ tier: MtssTier.TIER_1 }), goal(), STEP.SCHEDULE, STEP.SAFETY)).toBe(false);
-    expect(canGoToStep(filled({ tier: MtssTier.TIER_1, duration_weeks: 4, frequency: MtssFrequency.BIWEEKLY, strategy_ids: [] }), goal(), STEP.SCHEDULE, STEP.REVIEW)).toBe(true);
+  it("holds every part of the form when none is named", () => {
+    expect(keys(filled(), undefined)).toEqual([]);
+    expect(keys(filled({ student_id: "", duration_weeks: null }), undefined)).toEqual(["duration", "student"]);
   });
 });
 

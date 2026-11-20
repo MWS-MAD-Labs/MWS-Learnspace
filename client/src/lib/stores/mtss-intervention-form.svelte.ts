@@ -4,18 +4,17 @@ import { LoadStatus } from "#lib/constants/academic.ts";
 import { MtssQuery, RosterQuery } from "#lib/constants/api.ts";
 import { InterventionStepText, InterventionText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { MtssInterventionStep, MtssSafetyOutcome, type MtssSafetyFact, type MtssSignal, type MtssTier } from "#lib/constants/mtss.ts";
+import { MtssSafetyOutcome, type MtssSafetyFact, type MtssSignal, type MtssTier } from "#lib/constants/mtss.ts";
 import type { RosterStudent } from "#lib/validation/roster.ts";
 import { StudentStatus } from "#lib/constants/roster.ts";
 import {
   TIER_RULES,
-  canGoToStep,
   emptyInterventionForm,
   hasErrors,
   interventionBody,
   outcomeOf,
-  stepErrors,
-  stepsFor,
+  sectionErrors,
+  sectionsFor,
   type InterventionForm,
 } from "#lib/utils/mtss-intervention.ts";
 import type { MtssGoalTemplate, MtssInterventionOptions, MtssStrategy } from "#lib/validation/mtss.ts";
@@ -24,11 +23,10 @@ import { toast } from "./toast.svelte.ts";
 const STUDENT_PICK_SIZE = "25";
 const GOAL_PICK_SIZE = "100";
 
-// State of the form that starts an intervention, taken in steps: the student, the focus area, the tier, the goal, the strategies,
-// the schedule, the safety screen for Tier 2 and 3, and a review. What a step offers follows what the earlier steps chose.
+// State of the form that starts an intervention, one page: the student, the focus area, the tier, the goal, the strategies, the
+// schedule, and the safety screen for Tier 2 and 3. What the goal and the strategies offer follows the focus area and the tier.
 export class MtssInterventionFormState {
   form = $state<InterventionForm>(emptyInterventionForm());
-  step = $state<MtssInterventionStep>(MtssInterventionStep.STUDENT);
   query = $state("");
   students = $state<RosterStudent[]>([]);
   studentStatus = $state<LoadStatus>(LoadStatus.LOADING);
@@ -39,8 +37,6 @@ export class MtssInterventionFormState {
   goalStatus = $state<LoadStatus>(LoadStatus.LOADING);
   strategies = $state<MtssStrategy[]>([]);
   strategyStatus = $state<LoadStatus>(LoadStatus.LOADING);
-  // A field shows its problem only after something was changed on the step the person is at.
-  touched = $state(false);
   // Said when a change of the focus area or the tier threw away a goal or strategies that no longer fit.
   notice = $state<string | null>(null);
   saving = $state(false);
@@ -56,18 +52,23 @@ export class MtssInterventionFormState {
 
   readonly tier = $derived(this.form.tier);
   readonly rule = $derived(this.tier === null ? null : TIER_RULES[this.tier]);
-  readonly steps = $derived(stepsFor(this.tier));
+  readonly sections = $derived(sectionsFor(this.tier));
   readonly goal = $derived(this.goals.find((item) => item.id === this.form.goal_template_id) ?? null);
-  readonly errors = $derived(stepErrors(this.form, MtssInterventionStep.REVIEW, this.goal));
-  readonly stepErrors = $derived(stepErrors(this.form, this.step, this.goal));
-  readonly visibleErrors = $derived(this.touched ? this.stepErrors : {});
+  readonly errors = $derived(sectionErrors(this.form, undefined, this.goal));
+  // What is missing is not pointed at before it could be filled in. A number that does not fit, or a custom schedule that does
+  // not, is shown as soon as it is typed.
+  readonly visibleErrors = $derived({
+    ...(this.form.baseline_value.trim() !== "" && this.errors.baseline ? { baseline: this.errors.baseline } : {}),
+    ...(this.form.target_value.trim() !== "" && this.errors.target ? { target: this.errors.target } : {}),
+    ...(this.form.custom_schedule && this.errors.duration ? { duration: this.errors.duration } : {}),
+    ...(this.errors.start ? { start: this.errors.start } : {}),
+    ...(this.errors.pathway ? { pathway: this.errors.pathway } : {}),
+  });
   readonly outcome = $derived(outcomeOf(this.form.safety));
   readonly stopped = $derived(this.rule?.needsSafetyScreen === true && this.outcome === MtssSafetyOutcome.STOP_AND_ESCALATE);
-  readonly stepNumber = $derived(this.steps.findIndex((entry) => entry.value === this.step) + 1);
-  readonly isFirst = $derived(this.stepNumber === 1);
-  readonly isLast = $derived(this.step === MtssInterventionStep.REVIEW);
-  readonly canNext = $derived(!this.isLast && !hasErrors(this.stepErrors) && !(this.step === MtssInterventionStep.SAFETY && this.stopped));
-  readonly canSubmit = $derived(this.isLast && !hasErrors(this.errors) && !this.stopped && !this.saving);
+  readonly canSubmit = $derived(!hasErrors(this.errors) && !this.stopped && !this.saving);
+  // The goals and the strategies are read for a focus area and a tier, so they wait for both.
+  readonly ready = $derived(this.form.focus_area_id !== "" && this.form.tier !== null);
   // The areas the person may start, each with whether this student already has one running there.
   readonly areaChoices = $derived(
     (this.options?.areas ?? []).map((area) => ({
@@ -113,7 +114,6 @@ export class MtssInterventionFormState {
   }
 
   #changed() {
-    this.touched = true;
     this.refusal = null;
   }
 
@@ -126,7 +126,6 @@ export class MtssInterventionFormState {
   changeStudent() {
     this.chosen = null;
     this.form = { ...this.form, student_id: "" };
-    this.touched = false;
     this.refusal = null;
   }
 
@@ -155,6 +154,7 @@ export class MtssInterventionFormState {
     this.form = { ...this.form, focus_area_id: id };
     this.#drop();
     this.#changed();
+    this.#loadChoices();
   }
 
   setTier(tier: MtssTier) {
@@ -168,6 +168,7 @@ export class MtssInterventionFormState {
     };
     this.#drop();
     this.#changed();
+    this.#loadChoices();
   }
 
   chooseGoal(goal: MtssGoalTemplate) {
@@ -261,29 +262,11 @@ export class MtssInterventionFormState {
     if (result.status === LoadStatus.OK) this.strategies = result.data;
   }
 
-  #enter(step: MtssInterventionStep) {
-    this.step = step;
-    this.touched = false;
-    if (step === MtssInterventionStep.GOAL) void this.loadGoals();
-    if (step === MtssInterventionStep.STRATEGY) void this.loadStrategies();
-  }
-
-  next() {
-    if (!this.canNext) {
-      this.touched = true;
-      return;
-    }
-    this.#enter(this.steps[this.stepNumber]!.value);
-  }
-
-  back() {
-    if (this.isFirst) return;
-    this.#enter(this.steps[this.stepNumber - 2]!.value);
-  }
-
-  goTo(step: MtssInterventionStep) {
-    if (step === this.step || !canGoToStep(this.form, this.goal, this.step, step)) return;
-    this.#enter(step);
+  // The goals and the strategies of the focus area and the tier, once both are chosen.
+  #loadChoices() {
+    if (!this.ready) return;
+    void this.loadGoals();
+    void this.loadStrategies();
   }
 
   // Starts the intervention. Returns true when it started, so the page can leave the form.

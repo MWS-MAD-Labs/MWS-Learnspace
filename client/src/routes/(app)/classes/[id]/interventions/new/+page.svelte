@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import InterventionWizard from "#lib/components/mtss/InterventionWizard.svelte";
+  import InterventionForm from "#lib/components/mtss/InterventionForm.svelte";
   import { Permission } from "#lib/constants/permissions.ts";
   import { classInterventionsRoute, classRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -30,5 +30,5 @@
 </script>
 
 {#if allowed}
-  <InterventionWizard {intake} today={schoolToday()} oncancel={() => goto(classInterventionsRoute(classId))} onsubmit={start} />
+  <InterventionForm {intake} today={schoolToday()} oncancel={() => goto(classInterventionsRoute(classId))} onsubmit={start} />
 {/if}

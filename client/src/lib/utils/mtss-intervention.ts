@@ -12,7 +12,7 @@ import {
   MtssDirection,
   MtssFrequency,
   MtssInterventionStatus,
-  MtssInterventionStep,
+  InterventionSection,
   MtssProgressMode,
   MtssSafetyFact,
   MtssSafetyOutcome,
@@ -162,19 +162,18 @@ export function progressLabel(item: Pick<MtssIntervention, "progress" | "goal">)
 export const isOverdue = (due: string | null, today: string) => due !== null && due < today;
 export const dueLabel = (due: string | null) => (due === null ? "" : shortDateLabel(due));
 
-// The steps of the form for a tier. A tier is chosen before the safety step, so before it Tier 1 shows no safety step.
-const ALL_STEPS: readonly { value: MtssInterventionStep; label: InterventionStepText }[] = [
-  { value: MtssInterventionStep.STUDENT, label: InterventionStepText.STUDENT },
-  { value: MtssInterventionStep.FOCUS_AREA, label: InterventionStepText.FOCUS_AREA },
-  { value: MtssInterventionStep.TIER, label: InterventionStepText.TIER },
-  { value: MtssInterventionStep.GOAL, label: InterventionStepText.GOAL },
-  { value: MtssInterventionStep.STRATEGY, label: InterventionStepText.STRATEGY },
-  { value: MtssInterventionStep.SCHEDULE, label: InterventionStepText.SCHEDULE },
-  { value: MtssInterventionStep.SAFETY, label: InterventionStepText.SAFETY },
-  { value: MtssInterventionStep.REVIEW, label: InterventionStepText.REVIEW },
+// The parts of the form for a tier. The safety screen is only for the tiers that ask for it.
+const ALL_SECTIONS: readonly { value: InterventionSection; label: InterventionStepText }[] = [
+  { value: InterventionSection.STUDENT, label: InterventionStepText.STUDENT },
+  { value: InterventionSection.FOCUS_AREA, label: InterventionStepText.FOCUS_AREA },
+  { value: InterventionSection.TIER, label: InterventionStepText.TIER },
+  { value: InterventionSection.GOAL, label: InterventionStepText.GOAL },
+  { value: InterventionSection.STRATEGY, label: InterventionStepText.STRATEGY },
+  { value: InterventionSection.SCHEDULE, label: InterventionStepText.SCHEDULE },
+  { value: InterventionSection.SAFETY, label: InterventionStepText.SAFETY },
 ];
 
-export const stepsFor = (tier: MtssTier | null) => ALL_STEPS.filter((step) => step.value !== MtssInterventionStep.SAFETY || (tier !== null && TIER_RULES[tier].needsSafetyScreen));
+export const sectionsFor = (tier: MtssTier | null) => ALL_SECTIONS.filter((step) => step.value !== InterventionSection.SAFETY || (tier !== null && TIER_RULES[tier].needsSafetyScreen));
 
 // What is typed or chosen so far. Numbers are kept as typed.
 export type InterventionForm = {
@@ -228,26 +227,26 @@ export function parseNumber(text: string): number | null {
 
 const isNumber = (text: string) => parseNumber(text) !== null;
 
-// What is wrong at a step, from the rules of the tier and what the goal measures. Review holds every step.
-export function stepErrors(form: InterventionForm, step: MtssInterventionStep, goal: MtssGoalTemplate | null, today: string = todayIn(SCHOOL_TIME_ZONE)): InterventionFormErrors {
+// What is wrong in a part of the form, from the rules of the tier and what the goal measures. Without a part, all of them.
+export function sectionErrors(form: InterventionForm, section: InterventionSection | undefined, goal: MtssGoalTemplate | null, today: string = todayIn(SCHOOL_TIME_ZONE)): InterventionFormErrors {
   const errors: InterventionFormErrors = {};
   const rule = form.tier === null ? null : TIER_RULES[form.tier];
-  const all = step === MtssInterventionStep.REVIEW;
-  if ((all || step === MtssInterventionStep.STUDENT) && form.student_id === "") errors.student = InterventionStepText.ERROR_STUDENT;
-  if ((all || step === MtssInterventionStep.FOCUS_AREA) && form.focus_area_id === "") errors.focus_area = InterventionStepText.ERROR_AREA;
-  if ((all || step === MtssInterventionStep.TIER) && form.tier === null) errors.tier = InterventionStepText.ERROR_TIER;
-  if ((all || step === MtssInterventionStep.GOAL) && rule) Object.assign(errors, goalErrors(form, rule, goal));
-  if ((all || step === MtssInterventionStep.STRATEGY) && rule && (form.strategy_ids.length < rule.minStrategies || form.strategy_ids.length > LIMITS.MTSS_STRATEGIES_MAX)) {
+  const all = section === undefined;
+  if ((all || section === InterventionSection.STUDENT) && form.student_id === "") errors.student = InterventionStepText.ERROR_STUDENT;
+  if ((all || section === InterventionSection.FOCUS_AREA) && form.focus_area_id === "") errors.focus_area = InterventionStepText.ERROR_AREA;
+  if ((all || section === InterventionSection.TIER) && form.tier === null) errors.tier = InterventionStepText.ERROR_TIER;
+  if ((all || section === InterventionSection.GOAL) && rule) Object.assign(errors, goalErrors(form, rule, goal));
+  if ((all || section === InterventionSection.STRATEGY) && rule && (form.strategy_ids.length < rule.minStrategies || form.strategy_ids.length > LIMITS.MTSS_STRATEGIES_MAX)) {
     errors.strategies = InterventionStepText.ERROR_STRATEGIES;
   }
-  if ((all || step === MtssInterventionStep.SCHEDULE) && rule) {
+  if ((all || section === InterventionSection.SCHEDULE) && rule) {
     if (form.custom_schedule) {
       if (form.duration_weeks === null || !Number.isInteger(form.duration_weeks) || form.duration_weeks < 1 || form.duration_weeks > LIMITS.MTSS_CUSTOM_WEEKS_MAX) errors.duration = InterventionStepText.ERROR_CUSTOM_WEEKS;
       if (form.started_on !== "" && !startDateFits(form.started_on, today)) errors.start = InterventionStepText.ERROR_START_DATE;
     } else if (form.duration_weeks === null || !rule.durations.includes(form.duration_weeks)) errors.duration = InterventionStepText.ERROR_DURATION;
     if (form.frequency === null || !rule.frequencies.includes(form.frequency)) errors.frequency = InterventionStepText.ERROR_FREQUENCY;
   }
-  if ((all || step === MtssInterventionStep.SAFETY) && rule?.needsSafetyScreen && form.pathway_reference.trim() !== "" && outcomeOf(form.safety) !== MtssSafetyOutcome.PARALLEL_FORMAL_PATHWAY) {
+  if ((all || section === InterventionSection.SAFETY) && rule?.needsSafetyScreen && form.pathway_reference.trim() !== "" && outcomeOf(form.safety) !== MtssSafetyOutcome.PARALLEL_FORMAL_PATHWAY) {
     errors.pathway = InterventionStepText.ERROR_PATHWAY;
   }
   return errors;
@@ -295,16 +294,6 @@ export function startDateFits(date: string, today: string): boolean {
     // A day that does not exist, such as month 13, does not parse.
     return false;
   }
-}
-
-// A step can be gone to when it is behind the one the person is at, or ahead when every step before it is right.
-export function canGoToStep(form: InterventionForm, goal: MtssGoalTemplate | null, from: MtssInterventionStep, to: MtssInterventionStep): boolean {
-  const steps = stepsFor(form.tier).map((step) => step.value);
-  const target = steps.indexOf(to);
-  if (target < 0) return false;
-  if (target <= steps.indexOf(from)) return true;
-  if (form.tier !== null && TIER_RULES[form.tier].needsSafetyScreen && target > steps.indexOf(MtssInterventionStep.SAFETY) && outcomeOf(form.safety) === MtssSafetyOutcome.STOP_AND_ESCALATE) return false;
-  return steps.slice(0, target).every((step) => !hasErrors(stepErrors(form, step, goal)));
 }
 
 // The request, from a form that has no errors.

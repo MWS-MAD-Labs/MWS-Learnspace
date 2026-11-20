@@ -7,10 +7,11 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { classInterventionsRoute, classRoute } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
+import { shortDateLabel } from "#lib/utils/school-date.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { AREA_ID, GOAL_ID, LEVEL_GOAL_ID, OTHER_AREA_ID, SECOND_STRATEGY_ID, STRATEGY_ID, area, goal, intervention, levelGoal, strategy } from "./intervention-fixtures.ts";
-import { shortDateLabel } from "#lib/utils/school-date.ts";
+
 import { STUDENT_ID, paging, rosterStudent } from "./roster-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -51,28 +52,31 @@ const open = (routes: Parameters<typeof mockApi>[0] = {}, url = "http://localhos
   return fetch;
 };
 
-const next = () => userEvent.click(screen.getByRole("button", { name: InterventionStepText.NEXT }));
-const nextButton = () => screen.getByRole("button", { name: InterventionStepText.NEXT });
-const heading = () => screen.getByRole("heading", { level: 2 });
+const startButton = () => screen.getByRole("button", { name: InterventionText.START });
 const radio = (name: string | RegExp) => screen.findByRole("radio", { name });
+const sectionNames = () => screen.getAllByRole("heading", { level: 2 }).map((item) => item.textContent);
 
-const toStudent = async () => userEvent.click(await screen.findByRole("button", { name: /Ana Putri/ }));
-const toArea = async (areaName = "Indonesian") => {
-  await toStudent();
-  await next();
-  await userEvent.click(await radio(new RegExp(`^${areaName}`)));
-  await next();
-};
-const toTier = async (tier: string, areaName = "Indonesian") => {
-  await toArea(areaName);
-  await userEvent.click(await radio(new RegExp(`^${tier}`)));
-  await next();
-};
+const chooseStudent = async () => userEvent.click(await screen.findByRole("button", { name: /Ana Putri/ }));
+const chooseArea = async (name = "Indonesian") => userEvent.click(await radio(new RegExp(`^${name}`)));
+const chooseTier = async (tier: string) => userEvent.click(await radio(new RegExp(`^${tier}`)));
 const fillNumberGoal = async (baseline = "40", target = "60") => {
   await userEvent.click(await radio(/Reading Fluency/));
   await userEvent.type(screen.getByLabelText(/^Baseline \(/), baseline);
   await userEvent.type(screen.getByLabelText(/^Target \(/), target);
   await userEvent.click(await radio("Target reached three times in a row"));
+};
+const chooseSchedule = async (weeks = "6 weeks", frequency = "Once a week") => {
+  await userEvent.click(await radio(weeks));
+  await userEvent.click(screen.getByRole("radio", { name: frequency }));
+};
+// A whole Tier 2 form that is right, apart from nothing.
+const fillTier2 = async () => {
+  await chooseStudent();
+  await chooseArea();
+  await chooseTier("Tier 2");
+  await fillNumberGoal();
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
+  await chooseSchedule();
 };
 
 beforeEach(() => {
@@ -88,359 +92,274 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the student and the focus area", () => {
-  it("starts on the student, with Next off until one is chosen, and shows the steps of Tier 2 once a tier is known", async () => {
+describe("the form as it opens", () => {
+  it("is one page of parts in order, with Start off, Cancel only, and the parts that wait saying what they wait for", async () => {
     open();
-    const button = await screen.findByRole("button", { name: InterventionStepText.NEXT });
+    await screen.findByRole("button", { name: /Ana Putri/ });
 
-    expect(button).toBeDisabled();
-    expect(heading()).toHaveTextContent("Step 1 of 7: Student");
-    expect(screen.queryByRole("button", { name: InterventionStepText.BACK })).not.toBeInTheDocument();
-    await toStudent();
-    expect(screen.getByRole("group", { name: InterventionStepText.CHOSEN })).toHaveTextContent("Ana Putri");
-    expect(button).toBeEnabled();
+    expect(sectionNames()).toEqual(["Student", "Focus Area", "Tier", "Goal", "Strategy", "Schedule"]);
+    expect(screen.getAllByText(InterventionStepText.NEED_AREA_TIER)).toHaveLength(2);
+    expect(screen.getByText(InterventionStepText.NEED_TIER)).toBeInTheDocument();
+    expect(startButton()).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 
   it("opens with the student chosen when it comes from the student", async () => {
     open({}, `http://localhost/classes/x/interventions/new?student=${STUDENT_ID}`);
 
     expect(await screen.findByRole("group", { name: InterventionStepText.CHOSEN })).toHaveTextContent("Ana Putri");
-    expect(nextButton()).toBeEnabled();
   });
 
   it("changes the student after one was picked", async () => {
     open();
-    await toStudent();
+    await chooseStudent();
+    expect(screen.getByRole("group", { name: InterventionStepText.CHOSEN })).toHaveTextContent("Ana Putri");
 
     await userEvent.click(screen.getByRole("button", { name: InterventionStepText.CHANGE_STUDENT }));
 
     expect(await screen.findByRole("button", { name: /Ana Putri/ })).toBeInTheDocument();
-    expect(nextButton()).toBeDisabled();
   });
 
-  it("offers only the focus areas the server names, and an area already running for the student cannot be chosen", async () => {
-    open({ [mtssInterventionOptionsPath(CLASS)]: [options([AREA_ID])] });
-    await toStudent();
-    await next();
+  it("goes back to the tab without asking for anything when cancelled", async () => {
+    const fetch = open();
+    await screen.findByRole("button", { name: /Ana Putri/ });
 
-    const running = await radio(/^Indonesian/);
-    expect(running).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(goto).toHaveBeenCalledWith(classInterventionsRoute(CLASS));
+    expect(posts(fetch)).toHaveLength(0);
+  });
+
+  it("sends someone who may not read MTSS back to the students", () => {
+    const fetch = mockApi({});
+    session.user = validMe({ permissions: [Permission.USE] });
+    render(NewInterventionPage);
+
+    expect(goto).toHaveBeenCalledWith(classRoute(CLASS), { replaceState: true });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the focus area and the tier", () => {
+  it("offers only the focus areas the server names, and one already running for the student cannot be chosen", async () => {
+    open({ [mtssInterventionOptionsPath(CLASS)]: [options([AREA_ID])] });
+    await chooseStudent();
+
+    expect(await radio(/^Indonesian/)).toBeDisabled();
     expect(within(screen.getByRole("group", { name: InterventionStepText.AREA_LEGEND })).getAllByRole("radio")).toHaveLength(2);
     expect(await radio(/^Behavior/)).toBeEnabled();
-    expect(nextButton()).toBeDisabled();
   });
 
   it("says so when no focus area may be started in the class", async () => {
     open({ [mtssInterventionOptionsPath(CLASS)]: [ok({ areas: [], students: [] })] });
-    await toStudent();
-    await next();
 
     expect(await screen.findByText(InterventionStepText.AREA_NONE)).toBeInTheDocument();
-    expect(nextButton()).toBeDisabled();
-  });
-});
-
-describe("the buttons of the wizard", () => {
-  it("has Cancel on the first step only, where Back would be, and Back and Next on the others", async () => {
-    open();
-    await toStudent();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: InterventionStepText.BACK })).not.toBeInTheDocument();
-
-    await next();
-    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: InterventionStepText.BACK })).toBeInTheDocument();
-    expect(nextButton()).toBeDisabled();
   });
 
-  it("turns Next into Start Intervention on the last step", async () => {
+  it("shows what the chosen tier asks, and the safety screen for Tier 2 and 3 only", async () => {
     open();
-    await toTier("Tier 1");
-    await userEvent.click(await radio(/Reading Fluency/));
-    await userEvent.click(await radio("Target reached once"));
-    await next();
-    await next();
-    await userEvent.click(await screen.findByRole("radio", { name: "4 weeks" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Every 2 weeks" }));
-    await next();
-
-    expect(screen.queryByRole("button", { name: InterventionStepText.NEXT })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: InterventionText.START })).toBeInTheDocument();
-  });
-});
-
-describe("the tier and its rules", () => {
-  it("shows what each tier asks, and asks for a tier before going on", async () => {
-    open();
-    await toArea();
-
-    expect(heading()).toHaveTextContent("Step 3 of 7: Tier");
-    expect(nextButton()).toBeDisabled();
+    await chooseStudent();
     expect(screen.queryByLabelText(InterventionStepText.COMPARE_LABEL)).not.toBeInTheDocument();
 
-    await userEvent.click(await radio(/^Tier 2/));
+    await chooseTier("Tier 2");
     const rules = within(screen.getByLabelText(InterventionStepText.COMPARE_LABEL));
     expect(rules.getByText("6 / 8 weeks")).toBeInTheDocument();
-    expect(rules.getByText("Once a week / Twice a week")).toBeInTheDocument();
     expect(rules.getByText(InterventionStepText.RULE_SAFETY_YES)).toBeInTheDocument();
+    expect(sectionNames()).toContain("Safety");
 
-    await userEvent.click(await radio(/^Tier 1/));
+    await chooseTier("Tier 1");
     expect(within(screen.getByLabelText(InterventionStepText.COMPARE_LABEL)).getByText("2 / 4 / 6 weeks")).toBeInTheDocument();
-    expect(within(screen.getByLabelText(InterventionStepText.COMPARE_LABEL)).getByText(InterventionStepText.RULE_SAFETY_NO)).toBeInTheDocument();
-  });
-
-  it("has no safety step for Tier 1, and a safety step for Tier 2", async () => {
-    open();
-    await toTier("Tier 1");
-    expect(heading()).toHaveTextContent("Step 4 of 7: Goal");
-  });
-
-  it("shows the safety step in the count of steps for Tier 2", async () => {
-    open();
-    await toTier("Tier 2");
-
-    expect(heading()).toHaveTextContent("Step 4 of 8: Goal");
+    expect(sectionNames()).not.toContain("Safety");
   });
 });
 
 describe("the goal", () => {
-  it("lists the goals of the area and tier with how each is measured, and asks for numbers and a criterion", async () => {
+  it("is read when the focus area and the tier are both chosen, and lists the goals with how each is measured", async () => {
     const fetch = open();
-    await toTier("Tier 2");
+    await chooseStudent();
+    await chooseArea();
+    expect(urls(fetch)).not.toContain(goalsPath("TIER_2"));
+    await chooseTier("Tier 2");
 
     expect(await radio(/Reading Fluency \(Measured by a number: words per minute, higher is better\)/)).toBeInTheDocument();
     expect(await radio(/Self-Regulation \(Measured by observation\)/)).toBeInTheDocument();
     expect(urls(fetch)).toContain(goalsPath("TIER_2"));
-    expect(nextButton()).toBeDisabled();
-    await fillNumberGoal();
-    expect(nextButton()).toBeEnabled();
+    expect(urls(fetch)).toContain(strategiesPath("TIER_2"));
   });
 
-  it("refuses a target that is not better than the baseline, with the reason", async () => {
+  it("refuses a target that is not better than the baseline, with the reason, as soon as it is typed", async () => {
     open();
-    await toTier("Tier 2");
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 2");
     await fillNumberGoal("40", "30");
 
-    expect(nextButton()).toBeDisabled();
     expect(await screen.findByText(InterventionStepText.ERROR_TARGET_HIGHER)).toBeInTheDocument();
+    expect(startButton()).toBeDisabled();
+  });
+
+  it("does not point at a baseline that is still empty", async () => {
+    open();
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 2");
+    await userEvent.click(await radio(/Reading Fluency/));
+
+    expect(screen.queryByText(InterventionStepText.ERROR_NUMBER)).not.toBeInTheDocument();
   });
 
   it("asks a baseline level instead of numbers for an observation goal", async () => {
     open();
-    await toTier("Tier 2");
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 2");
 
     await userEvent.click(await radio(/Self-Regulation/));
 
     expect(screen.queryByLabelText(/^Baseline \(/)).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: InterventionStepText.BASELINE_LEVEL })).toBeInTheDocument();
-    expect(nextButton()).toBeDisabled();
-    await userEvent.click(screen.getByRole("radio", { name: "Emerging" }));
-    expect(nextButton()).toBeEnabled();
-  });
-
-  it("lets Tier 1 go on without a baseline and a target", async () => {
-    open();
-    await toTier("Tier 1");
-
-    await userEvent.click(await radio(/Reading Fluency/));
-    await userEvent.click(await radio("Target reached once"));
-
-    expect(nextButton()).toBeEnabled();
   });
 
   it("throws away the goal and the strategies when the focus area or the tier changes, and says so", async () => {
     open();
-    await toTier("Tier 2");
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 2");
     await fillNumberGoal();
-    await next();
     await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
-    await userEvent.click(screen.getByRole("button", { name: InterventionStepText.BACK }));
-    await userEvent.click(screen.getByRole("button", { name: InterventionStepText.BACK }));
 
-    await userEvent.click(await radio(/^Tier 1/));
+    await chooseTier("Tier 1");
 
     expect(await screen.findByText(InterventionStepText.CLEARED)).toBeInTheDocument();
-    await next();
-    expect(screen.getByRole("radio", { name: /Reading Fluency/ })).not.toBeChecked();
+    expect(await radio(/Reading Fluency/)).not.toBeChecked();
+    expect(await screen.findByRole("checkbox", { name: "Read Aloud" })).not.toBeChecked();
   });
 });
 
 describe("the strategies", () => {
-  async function toStrategies() {
-    await toTier("Tier 2");
-    await fillNumberGoal();
-    await next();
-  }
-
-  it("lists the strategies that fit and asks at least one for Tier 2, at most three", async () => {
-    const fetch = open();
-    await toStrategies();
+  it("asks at least one for Tier 2 and lets none be chosen for Tier 1", async () => {
+    open();
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 1");
+    await userEvent.click(await radio(/Reading Fluency/));
+    await userEvent.click(await radio("Target reached once"));
+    await chooseSchedule("4 weeks", "Every 2 weeks");
 
     expect(await screen.findByRole("checkbox", { name: "Read Aloud" })).toBeInTheDocument();
-    expect(urls(fetch)).toContain(strategiesPath("TIER_2"));
-    expect(nextButton()).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Pair Reading" }));
-    expect(nextButton()).toBeEnabled();
+    expect(startButton()).toBeEnabled();
   });
 
   it("does not let more than three be chosen", async () => {
     const many = [1, 2, 3, 4].map((n) => strategy({ id: `c1000000-0000-4000-8000-00000000000${n}`, name: `Strategy ${n}` }));
     open({ [strategiesPath("TIER_2")]: [list(many)] });
-    await toStrategies();
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 2");
 
     for (const n of [1, 2, 3]) await userEvent.click(await screen.findByRole("checkbox", { name: `Strategy ${n}` }));
 
     expect(screen.getByRole("checkbox", { name: "Strategy 4" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "Strategy 1" })).toBeEnabled();
   });
-
-  it("does not ask a strategy of Tier 1", async () => {
-    open();
-    await toTier("Tier 1");
-    await userEvent.click(await radio(/Reading Fluency/));
-    await userEvent.click(await radio("Target reached once"));
-    await next();
-
-    expect(await screen.findByRole("checkbox", { name: "Read Aloud" })).toBeInTheDocument();
-    expect(nextButton()).toBeEnabled();
-  });
 });
 
 describe("the schedule", () => {
-  async function toSchedule() {
-    await toTier("Tier 2");
-    await fillNumberGoal();
-    await next();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
-    await next();
-  }
-
-  it("offers the durations and frequencies of the tier and a custom one, and draws the check-ins", async () => {
+  it("offers the durations and frequencies of the tier and a custom one, and lists the check-ins", async () => {
     open();
-    await toSchedule();
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 2");
 
     const durations = within(screen.getByRole("group", { name: InterventionStepText.DURATION })).getAllByRole("radio").map((item) => item.closest("label")?.textContent?.trim());
     const frequencies = within(screen.getByRole("group", { name: InterventionStepText.FREQUENCY })).getAllByRole("radio").map((item) => item.closest("label")?.textContent?.trim());
     expect(durations).toEqual(["6 weeks", "8 weeks", "Custom"]);
     expect(frequencies).toEqual(["Once a week", "Twice a week"]);
-    expect(nextButton()).toBeDisabled();
     expect(screen.queryByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "6 weeks" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
+    await chooseSchedule();
     const line = within(screen.getByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE }));
     expect(line.getAllByRole("listitem")).toHaveLength(7);
     expect(line.getByText(shortDateLabel("2026-12-28"))).toBeInTheDocument();
-    expect(nextButton()).toBeEnabled();
   });
 
-  it("takes a custom number of weeks and a start day that has already passed", async () => {
+  it("takes a custom number of weeks and a start day that has already passed, and sends them", async () => {
     const fetch = open({ [MTSS_INTERVENTIONS_PATH]: [{ status: 201, body: { data: intervention() } }] });
-    await toSchedule();
-    await userEvent.click(screen.getByRole("radio", { name: "Custom" }));
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 2");
+    await fillNumberGoal();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
+    await userEvent.click(await radio("Custom"));
     await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
-    expect(nextButton()).toBeDisabled();
+    expect(startButton()).toBeDisabled();
 
     await userEvent.type(screen.getByLabelText(InterventionStepText.CUSTOM_WEEKS), "1");
-    expect(nextButton()).toBeEnabled();
     fireEvent.input(screen.getByLabelText(InterventionStepText.START_DATE), { target: { value: "2026-11-09" } });
     const line = within(screen.getByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE }));
     expect(line.getByText(shortDateLabel("2026-11-09"))).toBeInTheDocument();
     expect(line.getByText(shortDateLabel("2026-11-16"))).toBeInTheDocument();
 
-    await next();
-    await next();
-    await userEvent.click(screen.getByRole("button", { name: InterventionText.START }));
+    await userEvent.click(startButton());
     await vi.waitFor(() => expect(posts(fetch)).toHaveLength(1));
     expect(JSON.parse(String(posts(fetch)[0]![1]!.body))).toMatchObject({ custom_schedule: true, duration_weeks: 1, started_on: "2026-11-09" });
   });
 
   it("refuses a custom number of weeks past twelve and a start day too far back or ahead", async () => {
     open();
-    await toSchedule();
-    await userEvent.click(screen.getByRole("radio", { name: "Custom" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
+    await fillTier2();
+    await userEvent.click(await radio("Custom"));
     const weeks = screen.getByLabelText(InterventionStepText.CUSTOM_WEEKS);
 
     await userEvent.type(weeks, "13");
-    expect(nextButton()).toBeDisabled();
+    expect(startButton()).toBeDisabled();
     await userEvent.clear(weeks);
     await userEvent.type(weeks, "12");
-    expect(nextButton()).toBeEnabled();
+    expect(startButton()).toBeEnabled();
     fireEvent.input(screen.getByLabelText(InterventionStepText.START_DATE), { target: { value: "2026-10-01" } });
-    expect(nextButton()).toBeDisabled();
+    expect(startButton()).toBeDisabled();
+    expect(screen.getByText(InterventionStepText.ERROR_START_DATE)).toBeInTheDocument();
     fireEvent.input(screen.getByLabelText(InterventionStepText.START_DATE), { target: { value: "2026-11-17" } });
-    expect(nextButton()).toBeDisabled();
+    expect(startButton()).toBeDisabled();
   });
 });
 
 describe("the safety screen", () => {
-  async function toSafety() {
-    await toTier("Tier 2");
-    await fillNumberGoal();
-    await next();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
-    await next();
-    await userEvent.click(await screen.findByRole("radio", { name: "6 weeks" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
-    await next();
-  }
+  const yes = (fact: string) => userEvent.click(within(screen.getByRole("group", { name: fact })).getByRole("radio", { name: InterventionStepText.ANSWER_YES }));
 
-  it("says what the answers mean as soon as one is ticked, and stops the intervention that needs a formal pathway first", async () => {
+  it("says what the answers mean as soon as one is given, and stops the intervention that needs a formal pathway first", async () => {
     open();
-    await toSafety();
-    expect(heading()).toHaveTextContent("Step 7 of 8: Safety");
+    await fillTier2();
     expect(screen.getByRole("status")).toHaveTextContent(InterventionStepText.OUTCOME_CLEAR);
-    expect(nextButton()).toBeEnabled();
+    expect(startButton()).toBeEnabled();
 
-    await userEvent.click(within(screen.getByRole("group", { name: InterventionStepText.FACT_DEVELOPMENTAL })).getByRole("radio", { name: InterventionStepText.ANSWER_YES }));
+    await yes(InterventionStepText.FACT_DEVELOPMENTAL);
     expect(screen.getByRole("status")).toHaveTextContent(InterventionStepText.OUTCOME_PARALLEL);
     expect(screen.getByLabelText(new RegExp(InterventionStepText.PATHWAY_LABEL))).toBeInTheDocument();
-    expect(nextButton()).toBeEnabled();
+    expect(startButton()).toBeEnabled();
 
-    await userEvent.click(within(screen.getByRole("group", { name: InterventionStepText.FACT_DANGER })).getByRole("radio", { name: InterventionStepText.ANSWER_YES }));
+    await yes(InterventionStepText.FACT_DANGER);
     expect(screen.getByRole("status")).toHaveTextContent(InterventionStepText.OUTCOME_STOP);
-    expect(nextButton()).toBeDisabled();
+    expect(startButton()).toBeDisabled();
   });
 });
 
 describe("starting the intervention", () => {
-  async function toReview() {
-    await toTier("Tier 2");
-    await fillNumberGoal();
-    await next();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
-    await next();
-    await userEvent.click(await screen.findByRole("radio", { name: "6 weeks" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Once a week" }));
-    await next();
-    await next();
-  }
-
-  it("shows what was chosen in the review, and takes the person back to a step to change it", async () => {
-    open();
-    await toReview();
-
-    expect(heading()).toHaveTextContent("Step 8 of 8: Review");
-    expect(screen.getByText("Ana Putri")).toBeInTheDocument();
-    expect(screen.getByText("Reading Fluency")).toBeInTheDocument();
-    expect(screen.getByText("Read Aloud")).toBeInTheDocument();
-    expect(screen.getByText("Baseline: 40 words per minute")).toBeInTheDocument();
-    expect(screen.getByText("Target: 60 words per minute")).toBeInTheDocument();
-    expect(screen.getByText("6 weeks")).toBeInTheDocument();
-    expect(screen.getByText("Once a week")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: InterventionText.START })).toBeEnabled();
-
-    await userEvent.click(screen.getByRole("button", { name: `${InterventionStepText.EDIT}: ${InterventionStepText.SCHEDULE}` }));
-
-    expect(heading()).toHaveTextContent("Step 6 of 8: Schedule");
-    expect(screen.getByRole("radio", { name: "6 weeks" })).toBeChecked();
-  });
-
-  it("sends the choices and goes back to the tab when the intervention starts", async () => {
+  it("is on only when every part is right, and sends the choices and goes back to the tab", async () => {
     const fetch = open({ [MTSS_INTERVENTIONS_PATH]: [{ status: 201, body: { data: intervention() } }] });
-    await toReview();
+    await chooseStudent();
+    expect(startButton()).toBeDisabled();
+    await chooseArea();
+    await chooseTier("Tier 2");
+    await fillNumberGoal();
+    expect(startButton()).toBeDisabled();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Read Aloud" }));
+    expect(startButton()).toBeDisabled();
+    await chooseSchedule();
+    expect(startButton()).toBeEnabled();
 
-    await userEvent.click(screen.getByRole("button", { name: InterventionText.START }));
+    await userEvent.click(startButton());
 
     await vi.waitFor(() => expect(posts(fetch)).toHaveLength(1));
     expect(JSON.parse(String(posts(fetch)[0]![1]!.body))).toEqual({
@@ -463,11 +382,11 @@ describe("starting the intervention", () => {
     expect(toast.items.map((item) => item.message)).toContain(InterventionText.STARTED);
   });
 
-  it("shows the reason of the server in the review and stays there when the area is already running", async () => {
+  it("shows the reason of the server and stays on the form when the area is already running", async () => {
     const fetch = open({ [MTSS_INTERVENTIONS_PATH]: [{ status: 409, body: { errors: "This student already has an intervention for this focus area" } }] });
-    await toReview();
+    await fillTier2();
 
-    await userEvent.click(screen.getByRole("button", { name: InterventionText.START }));
+    await userEvent.click(startButton());
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This student already has an intervention for this focus area");
     expect(goto).not.toHaveBeenCalledWith(classInterventionsRoute(CLASS));
@@ -476,39 +395,17 @@ describe("starting the intervention", () => {
 
   it("sends an observation goal with its level and a Tier 1 intervention without a safety screen", async () => {
     const fetch = open({ [MTSS_INTERVENTIONS_PATH]: [{ status: 201, body: { data: intervention() } }] });
-    await toTier("Tier 1");
+    await chooseStudent();
+    await chooseArea();
+    await chooseTier("Tier 1");
     await userEvent.click(await radio(/Self-Regulation/));
     await userEvent.click(await radio("Consistent twice in a row"));
-    await next();
-    await next();
-    await userEvent.click(await screen.findByRole("radio", { name: "4 weeks" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Every 2 weeks" }));
-    await next();
-    expect(heading()).toHaveTextContent("Step 7 of 7: Review");
+    await chooseSchedule("4 weeks", "Every 2 weeks");
 
-    await userEvent.click(screen.getByRole("button", { name: InterventionText.START }));
+    await userEvent.click(startButton());
 
     await vi.waitFor(() => expect(posts(fetch)).toHaveLength(1));
     expect(JSON.parse(String(posts(fetch)[0]![1]!.body))).toMatchObject({ tier: "TIER_1", goal_template_id: LEVEL_GOAL_ID, baseline_value: null, target_value: null, baseline_signal: null, strategy_ids: [], safety: null });
-  });
-
-  it("goes back to the students without asking for anything when cancelled", async () => {
-    const fetch = open();
-    await screen.findByRole("button", { name: /Ana Putri/ });
-
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-    expect(goto).toHaveBeenCalledWith(classInterventionsRoute(CLASS));
-    expect(posts(fetch)).toHaveLength(0);
-  });
-
-  it("sends someone who may not read MTSS back to the students", () => {
-    const fetch = mockApi({});
-    session.user = validMe({ permissions: [Permission.USE] });
-    render(NewInterventionPage);
-
-    expect(goto).toHaveBeenCalledWith(classRoute(CLASS), { replaceState: true });
-    expect(fetch).not.toHaveBeenCalled();
   });
 });
 
@@ -538,9 +435,7 @@ describe("the form state when the tier or the area changes", () => {
     form.setFocusArea(OTHER_AREA_ID);
     expect(form.form.strategy_ids).toEqual([]);
   });
-});
 
-describe("the form state for a custom schedule", () => {
   it("keeps a custom number of weeks when the tier changes, and drops the custom schedule when a duration of the tier is chosen", async () => {
     const { MtssInterventionFormState } = await import("#lib/stores/mtss-intervention-form.svelte.ts");
     const { MtssTier } = await import("#lib/constants/mtss.ts");
