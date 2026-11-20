@@ -1,12 +1,16 @@
 <script lang="ts">
+  import { activeTabHref } from "#lib/utils/tabs.ts";
+
   type Tab = { label: string; href: string };
 
   let { label, tabs, current }: { label: string; tabs: readonly Tab[]; current: string } = $props();
+
+  const active = $derived(activeTabHref(tabs, current));
 </script>
 
 <nav class="tabs" aria-label={label}>
   {#each tabs as tab (tab.href)}
-    <a href={tab.href} class="tab" aria-current={tab.href === current ? "page" : undefined}>{tab.label}</a>
+    <a href={tab.href} class="tab" aria-current={tab.href === active ? "page" : undefined}>{tab.label}</a>
   {/each}
 </nav>
 
