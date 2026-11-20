@@ -51,6 +51,8 @@ export const classInterventionNewRoute = (classId: string, studentId?: string) =
 // One intervention of the class: its facts, its progress and its check-ins.
 export const classInterventionRoute = (classId: string, interventionId: string) => `${classInterventionsRoute(classId)}/${encodeURIComponent(interventionId)}`;
 
+export const MTSS_CATALOG_GOALS_ROUTE = `${Route.MTSS_CATALOG}/goals`;
+
 export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 
 export enum GuardianRoute {

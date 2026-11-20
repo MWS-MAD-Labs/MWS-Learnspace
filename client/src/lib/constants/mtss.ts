@@ -132,6 +132,17 @@ export enum FocusAreaColumn {
   ACTIONS = "actions",
 }
 
+export enum GoalColumn {
+  TITLE = "title",
+  FOCUS_AREA = "focus_area",
+  TIERS = "tiers",
+  MEASURE = "measure",
+  CRITERIA = "criteria",
+  STATUS = "status",
+  CREATED_BY = "created_by",
+  ACTIONS = "actions",
+}
+
 export enum CheckInColumn {
   DATE = "date",
   RESULT = "result",

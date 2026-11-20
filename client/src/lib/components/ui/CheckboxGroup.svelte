@@ -7,10 +7,12 @@
     options: readonly Option[];
     values?: readonly T[];
     error?: string;
+    // Marks the legend with a star.
+    required?: boolean;
     onchange?: (values: T[]) => void;
   };
 
-  let { id, legend, options, values = [], error, onchange }: Props = $props();
+  let { id, legend, options, values = [], error, required = false, onchange }: Props = $props();
 
   // The picked values in the order of the options, so the list never depends on the order of the clicks.
   const toggle = (value: T, checked: boolean) =>
@@ -18,7 +20,7 @@
 </script>
 
 <fieldset class="group" aria-describedby={error ? `${id}-error` : undefined}>
-  <legend class="legend">{legend}</legend>
+  <legend class="legend" class:required>{legend}</legend>
   <div class="chips">
     {#each options as option (option.value)}
       <label class="chip" for="{id}-{option.value}">
@@ -52,6 +54,11 @@
     font-size: var(--text-sm);
     font-weight: 500;
     line-height: 1;
+
+    &.required::after {
+      color: var(--color-danger);
+      content: " *";
+    }
   }
 
   .chips {

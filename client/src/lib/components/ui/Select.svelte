@@ -15,6 +15,8 @@
     error?: string;
     // Keeps the label for screen readers only, for a select inside a table row.
     hideLabel?: boolean;
+    // Marks the label with a star.
+    required?: boolean;
     onchange?: (value: T) => void;
   };
 
@@ -27,6 +29,7 @@
     disabled = false,
     error,
     hideLabel = false,
+    required = false,
     onchange,
   }: Props = $props();
 
@@ -48,7 +51,7 @@
 <svelte:window onclick={(event) => select.onWindowClick(event, root)} />
 
 <div class="field" bind:this={root}>
-  <span class="label" class:hidden={hideLabel} id="{id}-label">{label}</span>
+  <span class="label" class:hidden={hideLabel} class:required id="{id}-label">{label}</span>
   <button
     bind:this={trigger}
     {id}
@@ -108,6 +111,11 @@
 
     &.hidden {
       @include visually-hidden;
+    }
+
+    &.required::after {
+      color: var(--color-danger);
+      content: " *";
     }
   }
 

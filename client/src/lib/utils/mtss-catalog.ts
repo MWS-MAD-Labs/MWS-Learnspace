@@ -1,7 +1,9 @@
 import { TEACHER_ROLE_LABEL, type TeacherRole } from "#lib/constants/academic.ts";
-import { CatalogText, FocusAreaText } from "#lib/constants/copy.ts";
+import { CatalogText, FocusAreaText, GoalCatalogText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { CatalogShow } from "#lib/constants/mtss.ts";
+import { Route, MTSS_CATALOG_GOALS_ROUTE } from "#lib/constants/routes.ts";
+import { Permission } from "#lib/constants/permissions.ts";
 import type { FocusAreaBody, MtssFocusAreaCatalog } from "#lib/validation/mtss.ts";
 
 export const SHOW_LABEL: Record<CatalogShow, CatalogText> = {
@@ -66,3 +68,12 @@ export function ruleText(rule: MtssFocusAreaCatalog["rules"][number]): string {
   const parts = [rule.subject ? `${FocusAreaText.SUBJECT} ${rule.subject.name}` : "", rule.job_position ? `${FocusAreaText.JOB_POSITION} ${rule.job_position}` : "", rule.role ? `${FocusAreaText.ROLE} ${TEACHER_ROLE_LABEL[rule.role]}` : ""];
   return parts.filter((part) => part !== "").join(" and ");
 }
+
+// The parts of the catalog, as tabs. Only a manager has the catalog, and it has more than one part.
+export const catalogTabs = (permissions: readonly string[]) =>
+  permissions.includes(Permission.MTSS_MANAGE)
+    ? [
+        { label: GoalCatalogText.TAB_FOCUS_AREAS, href: Route.MTSS_CATALOG as string },
+        { label: GoalCatalogText.TAB_GOALS, href: MTSS_CATALOG_GOALS_ROUTE },
+      ]
+    : [];

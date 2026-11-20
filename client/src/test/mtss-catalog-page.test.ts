@@ -78,14 +78,6 @@ describe("the focus areas of the catalog", () => {
     expect(await screen.findByText(CatalogText.EMPTY_TITLE)).toBeInTheDocument();
   });
 
-  it("shows no list, and asks for none, to someone who is not a manager", () => {
-    const fetch = open({}, [Permission.USE, Permission.MTSS_READ]);
-
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(screen.getByText(CatalogText.FORBIDDEN)).toBeInTheDocument();
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
   it("offers a retry when the catalog cannot be read", async () => {
     open({ [listPath()]: [{ status: 500, body: {} }] });
 

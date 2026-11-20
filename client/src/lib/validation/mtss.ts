@@ -158,6 +158,7 @@ export const mtssGoalTemplateSchema = z.object({
   criteria: z.array(z.enum(MtssCriterion)).min(1).max(4),
   is_active: z.boolean(),
   version: z.number().int().positive(),
+  created_by: person.nullable().optional(),
 });
 
 export const mtssGoalTemplateResponseSchema = z.object({ data: mtssGoalTemplateSchema });
@@ -179,6 +180,10 @@ export type MtssFocusArea = z.infer<typeof mtssFocusAreaSchema>;
 export type MtssIntervention = z.infer<typeof mtssInterventionSchema>;
 export type MtssInterventionList = z.infer<typeof mtssInterventionListResponseSchema>["data"];
 export type MtssInterventionOptions = z.infer<typeof mtssInterventionOptionsResponseSchema>["data"];
+// What saving a goal sends: where it belongs, the tiers it fits, its title, how it is measured and how it counts as met.
+export type GoalTemplateBody = { focus_area_id: string; tiers: MtssTier[]; title: string; mode: MtssProgressMode; unit: string | null; direction: MtssDirection | null; criteria: MtssCriterion[] };
+export type GoalTemplateUpdateBody = GoalTemplateBody & { expected_version: number };
+export type GoalTemplateActiveBody = { is_active: boolean; expected_version: number };
 export type MtssGoalTemplate = z.infer<typeof mtssGoalTemplateSchema>;
 export type MtssStrategy = z.infer<typeof mtssStrategySchema>;
 

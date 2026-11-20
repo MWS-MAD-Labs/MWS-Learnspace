@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssFocusAreaActivePath, mtssFocusAreaPath, mtssFocusAreasCatalogPath, MTSS_FOCUS_AREA_OPTIONS_PATH, mtssGoalTemplatePath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, MtssQuery } from "#lib/constants/api.ts";
+import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssFocusAreaActivePath, mtssFocusAreaPath, mtssFocusAreasCatalogPath, MTSS_FOCUS_AREA_OPTIONS_PATH, mtssGoalTemplateActivePath, mtssGoalTemplatePath, MTSS_GOAL_TEMPLATES_PATH, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, MtssQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   mtssCheckInResponseSchema,
@@ -22,6 +22,9 @@ import {
   type FocusAreaActiveBody,
   type FocusAreaBody,
   type FocusAreaUpdateBody,
+  type GoalTemplateActiveBody,
+  type GoalTemplateBody,
+  type GoalTemplateUpdateBody,
   type MtssFocusAreaCatalog,
   type MtssFocusAreaOptions,
   type MtssPerson,
@@ -121,4 +124,22 @@ export async function updateFocusArea(id: string, body: FocusAreaUpdateBody): Pr
 
 export async function setFocusAreaActive(id: string, body: FocusAreaActiveBody): Promise<ChangeResult<MtssFocusAreaCatalog>> {
   return change(await putJsonWithRefresh(mtssFocusAreaActivePath(id), body), [HttpStatus.OK], parseFocusArea);
+}
+
+export async function fetchGoalCatalog(params: Params): Promise<ApiResult<z.infer<typeof mtssGoalTemplateListResponseSchema>["data"]>> {
+  return read(mtssGoalTemplatesPath(params), mtssGoalTemplateListResponseSchema);
+}
+
+const parseGoal = (body: unknown): MtssGoalTemplate | null => mtssGoalTemplateResponseSchema.safeParse(body).data?.data ?? null;
+
+export async function createGoalTemplate(body: GoalTemplateBody): Promise<ChangeResult<MtssGoalTemplate>> {
+  return change(await postJsonWithRefresh(MTSS_GOAL_TEMPLATES_PATH, body), [HttpStatus.CREATED], parseGoal);
+}
+
+export async function updateGoalTemplate(id: string, body: GoalTemplateUpdateBody): Promise<ChangeResult<MtssGoalTemplate>> {
+  return change(await putJsonWithRefresh(mtssGoalTemplatePath(id), body), [HttpStatus.OK], parseGoal);
+}
+
+export async function setGoalTemplateActive(id: string, body: GoalTemplateActiveBody): Promise<ChangeResult<MtssGoalTemplate>> {
+  return change(await putJsonWithRefresh(mtssGoalTemplateActivePath(id), body), [HttpStatus.OK], parseGoal);
 }
