@@ -25,6 +25,21 @@ const { default: DesignPage } = await import("./harness/IepStudentHarness.svelte
 const { default: OverviewPage } = await import("./harness/IepOverviewHarness.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
+// The actions of a goal are in a menu: open it, then pick one.
+const goalMenu = () => screen.queryByRole("button", { name: new RegExp(`^${IepGoalListText.ROW_ACTIONS}`) });
+const goalAction = async (name: string) => {
+  await userEvent.click(goalMenu()!);
+  await userEvent.click(screen.getByRole("menuitem", { name }));
+};
+const hasGoalAction = async (name: string) => {
+  const trigger = goalMenu();
+  if (!trigger) return false;
+  await userEvent.click(trigger);
+  const found = screen.queryByRole("menuitem", { name }) !== null;
+  await userEvent.keyboard("{Escape}");
+  return found;
+};
+
 const READER = [Permission.USE, Permission.IEP_READ];
 const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
@@ -346,9 +361,9 @@ describe("/iep/students/[id]", () => {
     const fetch = await open(iepDesign({ can_manage: true, goals: [iepGoal({ lifecycle_version: 3 })] }), MANAGER);
     mockApi({ [DESIGN]: [ok(iepDesign({ can_manage: true, goals: [] }))], [iepGoalPath(GOAL_ID, 3)]: [ok(iepDesign({ can_manage: true, goals: [] }))] });
 
-    await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DELETE }));
+    await goalAction(IepGoalListText.DELETE);
     await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
-    await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DELETE }));
+    await goalAction(IepGoalListText.DELETE);
 
     await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepGoalListText.DELETED));
     expect(fetch).toBeDefined();
@@ -357,7 +372,7 @@ describe("/iep/students/[id]", () => {
   it("offers no Delete Goal for a goal that cannot be deleted, so there is no button that is refused", async () => {
     await open(iepDesign({ can_manage: true, goals: [iepGoal({ can_delete: false })] }), MANAGER);
 
-    expect(screen.queryByRole("button", { name: IepGoalListText.DELETE })).toBeNull();
+    expect(await hasGoalAction(IepGoalListText.DELETE)).toBe(false);
   });
 
   it("lets the SE teacher delete a goal the server says may go, and shows no button when it does not", async () => {
@@ -365,14 +380,14 @@ describe("/iep/students/[id]", () => {
     await open(iepDesign({ can_manage: false, goals: [iepGoal({ lifecycle_version: 2, can_delete: true })] }), WRITER);
     const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ goals: [] }))], [iepGoalPath(GOAL_ID, 2)]: [ok(iepDesign({ goals: [] }))] });
 
-    await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DELETE }));
+    await goalAction(IepGoalListText.DELETE);
 
     await vi.waitFor(() => expect(calls(fetch, "DELETE")).toHaveLength(1));
     expect(ask).toHaveBeenCalled();
     await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepGoalListText.DELETED));
     cleanup();
     await open(iepDesign({ can_manage: false, goals: [iepGoal({ can_delete: false })] }), WRITER);
-    expect(screen.queryByRole("button", { name: IepGoalListText.DELETE })).toBeNull();
+    expect(await hasGoalAction(IepGoalListText.DELETE)).toBe(false);
   });
 
   it("says why a goal with evidence cannot be deleted", async () => {
@@ -380,7 +395,7 @@ describe("/iep/students/[id]", () => {
     await open(iepDesign({ can_manage: true }), MANAGER);
     mockApi({ [DESIGN]: [ok(iepDesign({ can_manage: true }))], [iepGoalPath(GOAL_ID, 1)]: [{ status: 409, body: { errors: "This goal has evidence and cannot be deleted" } }] });
 
-    await userEvent.click(screen.getByRole("button", { name: IepGoalListText.DELETE }));
+    await goalAction(IepGoalListText.DELETE);
 
     await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("This goal has evidence and cannot be deleted"));
   });
@@ -395,7 +410,8 @@ describe("/iep/students/[id]", () => {
   it("shows a reader no button at all", async () => {
     await open(iepDesign({ can_write: false, can_manage: false }), READER);
 
-    for (const name of [IepText.ADD_GOAL, IepText.NEW_VERSION, IepText.MARK_READY, IepText.REOPEN]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of [IepText.ADD_GOAL, IepText.MARK_READY]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of [IepText.NEW_VERSION, IepText.REOPEN]) expect(await hasGoalAction(name)).toBe(false);
   });
 
   it("explains that an SE Teacher must be assigned before writing", async () => {
@@ -409,7 +425,7 @@ describe("/iep/students/[id]", () => {
     await open();
 
     expect(screen.getByRole("button", { name: IepText.ADD_GOAL })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: IepText.NEW_VERSION })).toBeInTheDocument();
+    expect(await hasGoalAction(IepText.NEW_VERSION)).toBe(true);
     expect(screen.queryByRole("button", { name: IepText.MARK_READY })).toBeNull();
   });
 
@@ -703,7 +719,7 @@ describe("/iep/students/[id]", () => {
       await open(iepDesign({ goals: [iepGoal({ lifecycle_version: 3 })] }));
       const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalVersionsPath(GOAL_ID)]: [ok(iepDesign({ version: 2 }))] });
 
-      await userEvent.click(screen.getByRole("button", { name: IepText.NEW_VERSION }));
+      await goalAction(IepText.NEW_VERSION);
       const dialog = screen.getByRole("dialog", { name: IepFormText.VERSION_TITLE });
       expect(within(dialog).getByLabelText(pointLabel(IepFormText.GOAL_LABEL))).toHaveValue("Greets a classmate by name");
       expect(within(dialog).getByText(IepFormText.OWNERS_LEGEND).parentElement).toHaveTextContent(TEACHER.name);
@@ -718,7 +734,7 @@ describe("/iep/students/[id]", () => {
 
     it("keeps Save Version off until the goal differs from its current version", async () => {
       await open();
-      await userEvent.click(screen.getByRole("button", { name: IepText.NEW_VERSION }));
+      await goalAction(IepText.NEW_VERSION);
       const dialog = screen.getByRole("dialog");
       expect(within(dialog).getByRole("button", { name: IepFormText.SAVE_VERSION })).toBeDisabled();
 
@@ -731,7 +747,7 @@ describe("/iep/students/[id]", () => {
       await open();
       const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ version: 5 }))], [iepGoalVersionsPath(GOAL_ID)]: [{ status: 409, body: { errors: "The IEP was changed by someone else. Reload and try again." } }] });
 
-      await userEvent.click(screen.getByRole("button", { name: IepText.NEW_VERSION }));
+      await goalAction(IepText.NEW_VERSION);
       await type(screen.getByRole("dialog"), pointLabel(IepFormText.GOAL_LABEL), "Greets a classmate by name and waves");
       await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: IepFormText.SAVE_VERSION }));
 
@@ -742,7 +758,7 @@ describe("/iep/students/[id]", () => {
     it("offers no new version for a goal that was achieved", async () => {
       await open(iepDesign({ goals: [iepGoal({ status: IepGoalStatus.ACHIEVED })] }));
 
-      expect(screen.queryByRole("button", { name: IepText.NEW_VERSION })).toBeNull();
+      expect(await hasGoalAction(IepText.NEW_VERSION)).toBe(false);
     });
   });
 
@@ -750,7 +766,7 @@ describe("/iep/students/[id]", () => {
     it("lists every version, the newest first, only when there is more than one", async () => {
       await open(iepDesign({ goals: [iepGoal({ lifecycle_version: 2, current: iepVersion({ version: 2, goal_points: ["Second"] }), history: [iepVersion({ id: "7b3f0000-0000-4000-8000-000000000002", goal_points: ["First"] })] })] }));
 
-      await userEvent.click(screen.getByRole("button", { name: IepText.HISTORY }));
+      await goalAction(IepText.HISTORY);
 
       const dialog = screen.getByRole("dialog", { name: IepFormText.HISTORY_TITLE });
       expect(within(dialog).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([`${IepText.VERSION} 2`, `${IepText.VERSION} 1`]);
@@ -760,7 +776,7 @@ describe("/iep/students/[id]", () => {
     it("has no history button for a goal with one version", async () => {
       await open();
 
-      expect(screen.queryByRole("button", { name: IepText.HISTORY })).toBeNull();
+      expect(await hasGoalAction(IepText.HISTORY)).toBe(false);
     });
   });
 
@@ -771,7 +787,7 @@ describe("/iep/students/[id]", () => {
       await open(achieved(), MANAGER);
       const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalReopenPath(GOAL_ID)]: [ok(iepDesign({ version: 3 }))] });
 
-      await userEvent.click(screen.getByRole("button", { name: IepText.REOPEN }));
+      await goalAction(IepText.REOPEN);
       const dialog = screen.getByRole("dialog", { name: IepFormText.REOPEN_TITLE });
       expect(within(dialog).getByRole("button", { name: IepFormText.REOPEN_CONFIRM })).toBeDisabled();
       expect(within(dialog).queryByRole("checkbox")).toBeNull();
@@ -787,12 +803,12 @@ describe("/iep/students/[id]", () => {
 
     it("is not offered to a teacher, or for an active goal", async () => {
       await open(iepDesign({ goals: [iepGoal({ status: IepGoalStatus.ACHIEVED })], can_manage: false }), WRITER);
-      expect(screen.queryByRole("button", { name: IepText.REOPEN })).toBeNull();
+      expect(await hasGoalAction(IepText.REOPEN)).toBe(false);
     });
 
     it("limits the reason", async () => {
       await open(achieved(), MANAGER);
-      await userEvent.click(screen.getByRole("button", { name: IepText.REOPEN }));
+      await goalAction(IepText.REOPEN);
 
       expect(within(screen.getByRole("dialog")).getByLabelText(IepFormText.REASON_LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_REASON_MAX));
     });
@@ -806,18 +822,18 @@ describe("/iep/students/[id]", () => {
     it("lets the coordinator add a note to the plan or to a goal, and nobody else", async () => {
       await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
       expect(screen.getByRole("button", { name: IepNoteText.ADD_PLAN })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: IepNoteText.ADD })).toBeInTheDocument();
+      expect(await hasGoalAction(IepNoteText.ADD)).toBe(true);
       cleanup();
       await open(iepDesign(), WRITER);
       expect(screen.queryByRole("button", { name: IepNoteText.ADD_PLAN })).toBeNull();
-      expect(screen.queryByRole("button", { name: IepNoteText.ADD })).toBeNull();
+      expect(await hasGoalAction(IepNoteText.ADD)).toBe(false);
     });
 
     it("sends the note with its goal, limits and counts it, and shows the plan that comes back", async () => {
       await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
       const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotesPath(PLAN_ID)]: [{ status: 201, body: { data: withNotes({ can_manage: true }) } }] });
 
-      await userEvent.click(screen.getByRole("button", { name: IepNoteText.ADD }));
+      await goalAction(IepNoteText.ADD);
       const dialog = screen.getByRole("dialog", { name: IepNoteText.TITLE_GOAL });
       expect(within(dialog).getByRole("button", { name: IepNoteText.SAVE })).toBeDisabled();
       expect(within(dialog).getByLabelText(IepNoteText.LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_NOTE_MAX));
@@ -899,8 +915,8 @@ describe("/iep/students/[id]", () => {
       await open(iepDesign({ can_manage: true, can_write: false, goals: [iepGoal({ can_delete: false })] }), MANAGER);
 
       expect(screen.queryByRole("button", { name: IepText.ADD_GOAL })).toBeNull();
-      expect(screen.queryByRole("button", { name: IepText.NEW_VERSION })).toBeNull();
-      expect(screen.queryByRole("button", { name: IepGoalListText.DELETE })).toBeNull();
+      expect(await hasGoalAction(IepText.NEW_VERSION)).toBe(false);
+      expect(await hasGoalAction(IepGoalListText.DELETE)).toBe(false);
       expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeInTheDocument();
     });
   });

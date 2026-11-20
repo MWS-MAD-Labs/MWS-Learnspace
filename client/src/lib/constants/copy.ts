@@ -1507,6 +1507,7 @@ export enum IepCoverageReasonText {
 }
 
 export enum IepGoalListText {
+  ROW_ACTIONS = "Goal Actions",
   FILTER_LEGEND = "Show Goals",
   ALL = "All Goals",
   ACTIVE = "Active",

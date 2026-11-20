@@ -1,18 +1,24 @@
 <script lang="ts">
-  import { History, MessageSquarePlus, Pencil, RotateCcw, Trash2 } from "@lucide/svelte";
-  import { Badge, IconButton, PointList } from "#lib/components/ui/index.ts";
+    import { ActionsMenu, Badge, PointList } from "#lib/components/ui/index.ts";
   import { IepGoalListText, IepNoteText, IepText } from "#lib/constants/copy.ts";
+  import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalCardTone } from "#lib/utils/iep.ts";
   import type { IepGoal, IepNote } from "#lib/validation/iep.ts";
   import IepNoteList from "./IepNoteList.svelte";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
 
   let { goal, state, canWrite, canManage, notes = [] }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean; notes?: readonly IepNote[] } = $props();
 
   const current = $derived(goal.current);
   const active = $derived(goal.status === IepGoalStatus.ACTIVE);
+  const items = $derived<ActionMenuItem[]>([
+    ...(canWrite && active ? [{ label: IepText.NEW_VERSION, action: () => state.openRevise(goal) }] : []),
+    ...(canManage ? [{ label: IepNoteText.ADD, action: () => state.openNote(goal.id) }] : []),
+    ...(canManage && !active ? [{ label: IepText.REOPEN, action: () => state.openReopen(goal) }] : []),
+    ...(goal.can_delete ? [{ label: IepGoalListText.DELETE, disabled: state.saving, action: () => state.deleteGoal(goal) }] : []),
+    ...(goal.history.length > 0 ? [{ label: IepText.HISTORY, action: () => state.openHistory(goal) }] : []),
+  ]);
 </script>
 
 <article class="goal {goalCardTone(goal.status)}" aria-labelledby="goal-{goal.id}">
@@ -26,23 +32,9 @@
         <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
         <span class="muted">{IepText.VERSION} {current.version}</span>
       </div>
-      <div class="icons">
-        {#if canWrite && active}
-          <IconButton label={IepText.NEW_VERSION} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openRevise(goal)} />
-        {/if}
-        {#if canManage}
-          <IconButton label={IepNoteText.ADD} icon={MessageSquarePlus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openNote(goal.id)} />
-        {/if}
-        {#if canManage && !active}
-          <IconButton label={IepText.REOPEN} icon={RotateCcw} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openReopen(goal)} />
-        {/if}
-        {#if goal.can_delete}
-          <IconButton label={IepGoalListText.DELETE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.saving} onclick={() => state.deleteGoal(goal)} />
-        {/if}
-        {#if goal.history.length > 0}
-          <IconButton label={IepText.HISTORY} icon={History} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.openHistory(goal)} />
-        {/if}
-      </div>
+      {#if items.length > 0}
+        <ActionsMenu id="iep-goal-actions-{goal.id}" label="{IepGoalListText.ROW_ACTIONS}: {current.goal_points[0]}" {items} />
+      {/if}
     </div>
   </header>
   <dl>
@@ -133,11 +125,6 @@
     gap: var(--space-2);
   }
 
-  .icons {
-    display: flex;
-    flex: none;
-    gap: var(--space-1);
-  }
 
   dl {
     @include iep-detail-list;
