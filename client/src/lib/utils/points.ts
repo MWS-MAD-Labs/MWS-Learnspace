@@ -19,10 +19,10 @@ export const cleanPoints = (points: readonly string[]): string[] => points.map((
 // A new form starts with one empty row to write in.
 export const emptyPoints = (): string[] => [""];
 
-export const withPointAdded = (points: readonly string[]): string[] => (points.length >= LIMITS.IEP_POINTS_MAX ? [...points] : [...points, ""]);
+export const withPointAdded = (points: readonly string[], max: number = LIMITS.IEP_POINTS_MAX): string[] => (points.length >= max ? [...points] : [...points, ""]);
 
-export const withPointChanged = (points: readonly string[], index: number, value: string): string[] =>
-  points.map((point, at) => (at === index ? value.slice(0, LIMITS.IEP_POINT_MAX) : point));
+export const withPointChanged = (points: readonly string[], index: number, value: string, pointMax: number = LIMITS.IEP_POINT_MAX): string[] =>
+  points.map((point, at) => (at === index ? value.slice(0, pointMax) : point));
 
 // The last row is never taken away, only emptied, so there is always somewhere to write.
 export const withPointRemoved = (points: readonly string[], index: number): string[] => {
@@ -30,8 +30,8 @@ export const withPointRemoved = (points: readonly string[], index: number): stri
   return left.length === 0 ? [""] : left;
 };
 
-export const canAddPoint = (points: readonly string[]) => points.length < LIMITS.IEP_POINTS_MAX;
+export const canAddPoint = (points: readonly string[], max: number = LIMITS.IEP_POINTS_MAX) => points.length < max;
 export const canRemovePoint = (points: readonly string[]) => points.length > 1 || (points[0] ?? "") !== "";
 
 // Enter in a row makes the next one instead of saving the form.
-export const enterAddsPoint = (key: string, points: readonly string[]) => key === "Enter" && canAddPoint(points);
+export const enterAddsPoint = (key: string, points: readonly string[], max: number = LIMITS.IEP_POINTS_MAX) => key === "Enter" && canAddPoint(points, max);

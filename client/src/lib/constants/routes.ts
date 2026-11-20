@@ -52,6 +52,7 @@ export const classInterventionNewRoute = (classId: string, studentId?: string) =
 export const classInterventionRoute = (classId: string, interventionId: string) => `${classInterventionsRoute(classId)}/${encodeURIComponent(interventionId)}`;
 
 export const MTSS_CATALOG_GOALS_ROUTE = `${Route.MTSS_CATALOG}/goals`;
+export const MTSS_CATALOG_STRATEGIES_ROUTE = `${Route.MTSS_CATALOG}/strategies`;
 
 export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 

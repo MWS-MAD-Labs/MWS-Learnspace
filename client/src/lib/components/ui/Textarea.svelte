@@ -6,15 +6,17 @@
     maxlength: number;
     rows?: number;
     disabled?: boolean;
+    // Marks the label with a star and tells screen readers it is required.
+    required?: boolean;
     error?: string;
     oninput?: (value: string) => void;
   };
 
-  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, error, oninput }: Props = $props();
+  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput }: Props = $props();
 </script>
 
 <div class="field">
-  <label for={id}>{label}</label>
+  <label for={id} class:required>{label}</label>
   <textarea
     {id}
     {rows}
@@ -22,6 +24,7 @@
     {disabled}
     bind:value
     class:invalid={error}
+    aria-required={required ? true : undefined}
     aria-invalid={error ? true : undefined}
     aria-describedby="{id}-count{error ? ` ${id}-error` : ''}"
     oninput={(event) => oninput?.(event.currentTarget.value)}
@@ -45,6 +48,11 @@
     font-size: var(--text-sm);
     font-weight: 500;
     line-height: 1;
+
+    &.required::after {
+      color: var(--color-danger);
+      content: " *";
+    }
   }
 
   textarea {

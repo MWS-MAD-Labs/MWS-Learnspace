@@ -1,8 +1,8 @@
 import { TEACHER_ROLE_LABEL, type TeacherRole } from "#lib/constants/academic.ts";
-import { CatalogText, FocusAreaText, GoalCatalogText } from "#lib/constants/copy.ts";
+import { CatalogText, FocusAreaText, GoalCatalogText, StrategyCatalogText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { CatalogShow } from "#lib/constants/mtss.ts";
-import { Route, MTSS_CATALOG_GOALS_ROUTE } from "#lib/constants/routes.ts";
+import { Route, MTSS_CATALOG_GOALS_ROUTE, MTSS_CATALOG_STRATEGIES_ROUTE } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import type { FocusAreaBody, MtssFocusAreaCatalog } from "#lib/validation/mtss.ts";
 
@@ -75,5 +75,6 @@ export const catalogTabs = (permissions: readonly string[]) =>
     ? [
         { label: GoalCatalogText.TAB_FOCUS_AREAS, href: Route.MTSS_CATALOG as string },
         { label: GoalCatalogText.TAB_GOALS, href: MTSS_CATALOG_GOALS_ROUTE },
+        { label: StrategyCatalogText.TAB_STRATEGIES, href: MTSS_CATALOG_STRATEGIES_ROUTE },
       ]
     : [];

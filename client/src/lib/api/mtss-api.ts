@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssFocusAreaActivePath, mtssFocusAreaPath, mtssFocusAreasCatalogPath, MTSS_FOCUS_AREA_OPTIONS_PATH, mtssGoalTemplateActivePath, mtssGoalTemplatePath, MTSS_GOAL_TEMPLATES_PATH, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, MtssQuery } from "#lib/constants/api.ts";
+import { MTSS_FOCUS_AREAS_PATH, MTSS_INTERVENTIONS_PATH, MtssInterventionAction, mtssCheckInPath, mtssCheckInsPath, mtssFocusAreaActivePath, mtssFocusAreaPath, mtssFocusAreasCatalogPath, MTSS_FOCUS_AREA_OPTIONS_PATH, mtssGoalTemplateActivePath, mtssGoalTemplatePath, MTSS_GOAL_TEMPLATES_PATH, MTSS_STRATEGIES_PATH, mtssStrategyActivePath, mtssStrategyPath, mtssInterventionActionPath, mtssInterventionPath, mtssPeoplePath, mtssGoalTemplatesPath, mtssInterventionOptionsPath, mtssInterventionsPath, mtssStrategiesPath, type ApiUrl, MtssQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   mtssCheckInResponseSchema,
@@ -9,6 +9,8 @@ import {
   mtssFocusAreaCatalogResponseSchema,
   mtssFocusAreaOptionsResponseSchema,
   mtssFocusAreasResponseSchema,
+  mtssStrategyCatalogListResponseSchema,
+  mtssStrategyCatalogResponseSchema,
   mtssGoalTemplateListResponseSchema,
   mtssGoalTemplateResponseSchema,
   mtssInterventionListResponseSchema,
@@ -29,7 +31,11 @@ import {
   type MtssFocusAreaOptions,
   type MtssPerson,
   type OwnerBody,
+  type MtssStrategyCatalog,
   type PauseBody,
+  type StrategyActiveBody,
+  type StrategyBody,
+  type StrategyUpdateBody,
   type UpdateInterventionBody,
   type ResumeBody,
   type MtssCheckIn,
@@ -142,4 +148,20 @@ export async function updateGoalTemplate(id: string, body: GoalTemplateUpdateBod
 
 export async function setGoalTemplateActive(id: string, body: GoalTemplateActiveBody): Promise<ChangeResult<MtssGoalTemplate>> {
   return change(await putJsonWithRefresh(mtssGoalTemplateActivePath(id), body), [HttpStatus.OK], parseGoal);
+}
+
+export const fetchStrategyCatalog = (params: Params): Promise<ApiResult<z.infer<typeof mtssStrategyCatalogListResponseSchema>["data"]>> => read(mtssStrategiesPath(params), mtssStrategyCatalogListResponseSchema);
+
+const parseStrategy = (body: unknown): MtssStrategyCatalog | null => mtssStrategyCatalogResponseSchema.safeParse(body).data?.data ?? null;
+
+export async function createStrategy(body: StrategyBody): Promise<ChangeResult<MtssStrategyCatalog>> {
+  return change(await postJsonWithRefresh(MTSS_STRATEGIES_PATH, body), [HttpStatus.CREATED], parseStrategy);
+}
+
+export async function updateStrategy(id: string, body: StrategyUpdateBody): Promise<ChangeResult<MtssStrategyCatalog>> {
+  return change(await putJsonWithRefresh(mtssStrategyPath(id), body), [HttpStatus.OK], parseStrategy);
+}
+
+export async function setStrategyActive(id: string, body: StrategyActiveBody): Promise<ChangeResult<MtssStrategyCatalog>> {
+  return change(await putJsonWithRefresh(mtssStrategyActivePath(id), body), [HttpStatus.OK], parseStrategy);
 }

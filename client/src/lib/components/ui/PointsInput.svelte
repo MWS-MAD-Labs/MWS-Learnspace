@@ -8,13 +8,14 @@
     import IconButton from "./IconButton.svelte";
   import TextInput from "./TextInput.svelte";
 
-  type Props = { id: string; label: string; points: readonly string[]; error?: string; onchange: (points: string[]) => void };
+  // The most points and the most letters in one point: those of an IEP, unless a list has its own.
+  type Props = { id: string; label: string; points: readonly string[]; error?: string; max?: number; pointMax?: number; onchange: (points: string[]) => void };
 
-  let { id, label, points, error, onchange }: Props = $props();
+  let { id, label, points, error, max = LIMITS.IEP_POINTS_MAX, pointMax = LIMITS.IEP_POINT_MAX, onchange }: Props = $props();
 
   async function add() {
-    if (!canAddPoint(points)) return;
-    onchange(withPointAdded(points));
+    if (!canAddPoint(points, max)) return;
+    onchange(withPointAdded(points, max));
     await tick();
     document.getElementById(`${id}-${points.length}`)?.focus();
   }
@@ -25,13 +26,13 @@
 <fieldset
   class="points"
   onkeydown={(event) => {
-    if (enterAddsPoint(event.key, points) && event.target instanceof HTMLInputElement) {
+    if (enterAddsPoint(event.key, points, max) && event.target instanceof HTMLInputElement) {
       event.preventDefault();
       void add();
     }
   }}
 >
-  <legend>{label} <span class="limit">{points.length}/{LIMITS.IEP_POINTS_MAX}</span></legend>
+  <legend>{label} <span class="limit">{points.length}/{max}</span></legend>
   {#each points as point, index (index)}
     <div class="row">
       <div class="input">
@@ -40,16 +41,16 @@
           label="{label} {PointsText.POINT} {index + 1}"
           hideLabel
           value={point}
-          maxlength={LIMITS.IEP_POINT_MAX}
+          maxlength={pointMax}
           showCount
           error={index === 0 ? error : undefined}
-          oninput={(value) => onchange(withPointChanged(points, index, value))}
+          oninput={(value) => onchange(withPointChanged(points, index, value, pointMax))}
         />
       </div>
       <div class="tools">
         <!-- Only the last row offers a new point; the others keep the room so the rows line up. -->
         {#if index === points.length - 1}
-          <IconButton label="{PointsText.ADD} {label}" icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canAddPoint(points)} onclick={add} />
+          <IconButton label="{PointsText.ADD} {label}" icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canAddPoint(points, max)} onclick={add} />
         {:else}
           <span class="room" aria-hidden="true"></span>
         {/if}

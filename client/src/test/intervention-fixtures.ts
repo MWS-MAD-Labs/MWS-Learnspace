@@ -1,5 +1,5 @@
 import { MtssCriterion, MtssDirection, MtssFrequency, MtssInterventionStatus, MtssProgressMode, MtssSafetyOutcome, MtssTier } from "#lib/constants/mtss.ts";
-import type { MtssCheckIn, MtssFocusArea, MtssFocusAreaCatalog, MtssGoalTemplate, MtssIntervention, MtssStrategy } from "#lib/validation/mtss.ts";
+import type { MtssCheckIn, MtssFocusArea, MtssFocusAreaCatalog, MtssGoalTemplate, MtssStrategyCatalog, MtssIntervention, MtssStrategy } from "#lib/validation/mtss.ts";
 
 export const AREA_ID = "a1000000-0000-4000-8000-000000000001";
 export const OTHER_AREA_ID = "a1000000-0000-4000-8000-000000000002";
@@ -92,6 +92,25 @@ export const catalogArea = (over: Partial<MtssFocusAreaCatalog> = {}): MtssFocus
   is_universal: false,
   is_active: true,
   rules: [{ subject: { key: "bahasa indonesia", name: "Bahasa Indonesia" }, job_position: null, role: null }],
+  version: 1,
+  created_by: { person_id: "p-manager", name: "Manager One" },
+  ...over,
+});
+
+export const catalogStrategy = (over: Partial<MtssStrategyCatalog> = {}): MtssStrategyCatalog => ({
+  id: STRATEGY_ID,
+  name: "Read Aloud",
+  overview: "The teacher reads with the student.",
+  how_it_works: "The teacher and the student read a page in turns.",
+  tiers: [MtssTier.TIER_1, MtssTier.TIER_2],
+  focus_areas: [{ id: AREA_ID, name: "Indonesian" }],
+  best_for: ["Slow readers"],
+  steps: ["Choose a short text", "Read it in turns"],
+  materials: [],
+  duration_minutes: 15,
+  group_friendly: true,
+  tags: ["reading"],
+  is_active: true,
   version: 1,
   created_by: { person_id: "p-manager", name: "Manager One" },
   ...over,

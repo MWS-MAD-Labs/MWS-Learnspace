@@ -174,6 +174,39 @@ export const mtssStrategySchema = z.object({
   is_active: z.boolean(),
 });
 
+// A strategy as the catalog shows and edits it, with how it works and where it is used. A strategy of the system has no one who made it.
+export const mtssStrategyCatalogSchema = mtssStrategySchema.extend({
+  how_it_works: z.string().max(LIMITS.MTSS_STRATEGY_TEXT_MAX),
+  overview: z.string().max(LIMITS.MTSS_STRATEGY_TEXT_MAX),
+  focus_areas: z.array(named).max(LIMITS.MTSS_STRATEGY_FOCUS_AREAS_MAX),
+  best_for: z.array(z.string().max(LIMITS.MTSS_STRATEGY_POINT_MAX)).max(LIMITS.MTSS_STRATEGY_POINTS_MAX),
+  steps: z.array(z.string().max(LIMITS.MTSS_STRATEGY_POINT_MAX)).max(LIMITS.MTSS_STRATEGY_POINTS_MAX),
+  materials: z.array(z.string().max(LIMITS.MTSS_STRATEGY_POINT_MAX)).max(LIMITS.MTSS_STRATEGY_POINTS_MAX),
+  tags: z.array(z.string().max(LIMITS.MTSS_STRATEGY_TAG_MAX)).max(LIMITS.MTSS_STRATEGY_TAGS_MAX),
+  version: z.number().int().positive(),
+  created_by: person.nullable().optional(),
+});
+export const mtssStrategyCatalogListResponseSchema = z.object({ data: z.object({ items: z.array(mtssStrategyCatalogSchema), paging }) });
+export const mtssStrategyCatalogResponseSchema = z.object({ data: mtssStrategyCatalogSchema });
+export type MtssStrategyCatalog = z.infer<typeof mtssStrategyCatalogSchema>;
+
+// What saving a strategy sends.
+export type StrategyBody = {
+  name: string;
+  overview: string;
+  how_it_works: string;
+  tiers: MtssTier[];
+  focus_area_ids: string[];
+  best_for: string[];
+  steps: string[];
+  materials: string[];
+  duration_minutes: number | null;
+  group_friendly: boolean;
+  tags: string[];
+};
+export type StrategyUpdateBody = StrategyBody & { expected_version: number };
+export type StrategyActiveBody = { is_active: boolean; expected_version: number };
+
 export const mtssStrategyListResponseSchema = z.object({ data: z.object({ items: z.array(mtssStrategySchema), paging }) });
 
 export type MtssFocusArea = z.infer<typeof mtssFocusAreaSchema>;

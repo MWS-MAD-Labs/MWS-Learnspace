@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/svelte";
 import { createRawSnippet } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CatalogText, GoalCatalogText } from "#lib/constants/copy.ts";
+import { CatalogText, GoalCatalogText, StrategyCatalogText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { MTSS_CATALOG_GOALS_ROUTE, Route } from "#lib/constants/routes.ts";
+import { MTSS_CATALOG_GOALS_ROUTE, MTSS_CATALOG_STRATEGIES_ROUTE, Route } from "#lib/constants/routes.ts";
 import { catalogTabs } from "#lib/utils/mtss-catalog.ts";
 import { validMe } from "./auth-fixtures.ts";
 
@@ -22,9 +22,9 @@ afterEach(() => {
 });
 
 describe("the parts of the catalog", () => {
-  it("are for a manager only, as the Focus Areas and the Goals", () => {
-    expect(catalogTabs(MANAGER).map((tab) => tab.label)).toEqual([GoalCatalogText.TAB_FOCUS_AREAS, GoalCatalogText.TAB_GOALS]);
-    expect(catalogTabs(MANAGER).map((tab) => tab.href)).toEqual([Route.MTSS_CATALOG, MTSS_CATALOG_GOALS_ROUTE]);
+  it("are for a manager only, as the Focus Areas, the Goals and the Strategies", () => {
+    expect(catalogTabs(MANAGER).map((tab) => tab.label)).toEqual([GoalCatalogText.TAB_FOCUS_AREAS, GoalCatalogText.TAB_GOALS, StrategyCatalogText.TAB_STRATEGIES]);
+    expect(catalogTabs(MANAGER).map((tab) => tab.href)).toEqual([Route.MTSS_CATALOG, MTSS_CATALOG_GOALS_ROUTE, MTSS_CATALOG_STRATEGIES_ROUTE]);
     expect(catalogTabs([Permission.USE, Permission.MTSS_READ, Permission.MTSS_WRITE])).toEqual([]);
   });
 

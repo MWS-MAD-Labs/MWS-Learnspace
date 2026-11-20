@@ -15,6 +15,8 @@
     manyLabel?: string;
     max?: number;
     disabled?: boolean;
+    // Marks the label with a star.
+    required?: boolean;
     error?: string;
     onchange?: (values: T[]) => void;
   };
@@ -28,6 +30,7 @@
     manyLabel = MultiSelectText.MANY,
     max = Number.POSITIVE_INFINITY,
     disabled = false,
+    required = false,
     error,
     onchange,
   }: Props = $props();
@@ -48,7 +51,7 @@
 <svelte:window onclick={(event) => select.onWindowClick(event, root)} />
 
 <div class="field" bind:this={root}>
-  <span class="label" id="{id}-label">{label}</span>
+  <span class="label" class:required id="{id}-label">{label}</span>
   <button
     bind:this={trigger}
     {id}
@@ -107,6 +110,11 @@
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
+
+    &.required::after {
+      color: var(--color-danger);
+      content: " *";
+    }
   }
 
   .trigger {

@@ -143,6 +143,17 @@ export enum GoalColumn {
   ACTIONS = "actions",
 }
 
+export enum StrategyColumn {
+  NAME = "name",
+  FOCUS_AREAS = "focus_areas",
+  TIERS = "tiers",
+  DURATION = "duration",
+  FORMAT = "format",
+  STATUS = "status",
+  CREATED_BY = "created_by",
+  ACTIONS = "actions",
+}
+
 export enum CheckInColumn {
   DATE = "date",
   RESULT = "result",

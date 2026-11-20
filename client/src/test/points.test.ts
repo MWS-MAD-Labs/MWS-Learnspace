@@ -38,6 +38,16 @@ describe("points of a goal", () => {
     expect(canAddPoint(["a"])).toBe(true);
   });
 
+  it("takes the most points and letters from the list that asks for them, not only from an IEP", () => {
+    expect(canAddPoint(["a", "b", "c"], 3)).toBe(false);
+    expect(canAddPoint(["a", "b", "c"], 4)).toBe(true);
+    expect(withPointAdded(["a", "b", "c"], 3)).toEqual(["a", "b", "c"]);
+    expect(withPointAdded(["a", "b"], 3)).toEqual(["a", "b", ""]);
+    expect(withPointChanged(["a"], 0, "x".repeat(40), 30)[0]).toHaveLength(30);
+    expect(enterAddsPoint("Enter", ["a", "b", "c"], 3)).toBe(false);
+    expect(enterAddsPoint("Enter", ["a", "b"], 3)).toBe(true);
+  });
+
   it("offers to remove a row unless it is the only one and empty", () => {
     expect(canRemovePoint([""])).toBe(false);
     expect(canRemovePoint(["a"])).toBe(true);
