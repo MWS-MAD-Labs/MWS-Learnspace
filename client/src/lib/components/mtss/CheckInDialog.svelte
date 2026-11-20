@@ -5,7 +5,7 @@
   import { MtssProgressMode, MtssSignal, MtssSkipReason, MtssWeeklyFocus } from "#lib/constants/mtss.ts";
   import { ButtonType, ButtonVariant, InputType } from "#lib/constants/ui.ts";
   import type { MtssInterventionState } from "#lib/stores/mtss-intervention-detail.svelte.ts";
-  import { SKIP_REASON_LABEL, WEEKLY_FOCUS_LABEL, checkInDateRange } from "#lib/utils/mtss-check-in.ts";
+  import { SKIP_REASON_LABEL, WEEKLY_FOCUS_LABEL, checkInDateRange, lateNote } from "#lib/utils/mtss-check-in.ts";
   import { SIGNAL_LABEL } from "#lib/utils/mtss-intervention.ts";
 
   let { state, today }: { state: MtssInterventionState; today: string } = $props();
@@ -14,6 +14,7 @@
   const intervention = $derived(state.intervention);
   const errors = $derived(state.visibleErrors);
   const range = $derived(intervention ? checkInDateRange(intervention.started_on, today) : null);
+  const late = $derived(intervention ? lateNote(intervention, today) : null);
   const quantitative = $derived(intervention?.goal.mode === MtssProgressMode.QUANTITATIVE);
   const results = [
     { value: "done", label: CheckInText.DONE },
@@ -36,6 +37,9 @@
     >
       {#if !state.editing}
         <TextInput id="check-in-date" label={CheckInText.DATE} type={InputType.DATE} min={range.min} max={range.max} value={form.date} required error={errors.date} oninput={(value) => state.setDate(value)} />
+      {#if late}
+        <p class="late">{late}</p>
+      {/if}
       {/if}
       <RadioGroup id="check-in-result" legend={CheckInText.RESULT} stacked required options={results} value={form.performed === null ? undefined : form.performed ? "done" : "skipped"} onchange={(value) => state.setPerformed(value === "done")} />
       {#if form.performed === true}
@@ -65,6 +69,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  .late {
+    margin: calc(-1 * var(--space-2)) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .refusal {

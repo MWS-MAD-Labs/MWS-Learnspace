@@ -1988,6 +1988,9 @@ export enum InterventionDetailText {
   HISTORY = "Check-Ins",
   HISTORY_NONE = "No check-in yet.",
   HISTORY_CAPTION = "Check-ins of the intervention",
+  NOT_DUE = "Next check-in is due",
+  DETAILS = "Details",
+  SUMMARY = "Summary",
 }
 
 export enum CheckInText {
@@ -2018,6 +2021,9 @@ export enum CheckInText {
   RESULT_DONE = "Done",
   RESULT_SKIPPED = "Skipped",
   ERROR_DATE = "Choose today or one of the last 7 days since the intervention started.",
+  ERROR_DATE_TAKEN = "This day already has a check-in.",
+  LATE_DUE = "This check-in was due on",
+  LATE_LIMIT = "Check-ins can be written for the last 7 days only.",
   ERROR_RESULT = "Choose what happened.",
   ERROR_VALUE = "Write a number.",
   ERROR_LEVEL = "Choose a level.",

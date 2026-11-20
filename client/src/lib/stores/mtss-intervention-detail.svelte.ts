@@ -5,7 +5,7 @@ import type { MtssSignal, MtssSkipReason, MtssWeeklyFocus } from "#lib/constants
 import { MtssInterventionActionsState } from "./mtss-intervention-actions.svelte.ts";
 import { MtssInterventionEditState } from "./mtss-intervention-edit.svelte.ts";
 import { chartData, hasProgress } from "#lib/utils/mtss-chart.ts";
-import { checkInBody, checkInErrors, emptyCheckInForm, formFromCheckIn, hasCheckInErrors, type CheckInForm } from "#lib/utils/mtss-check-in.ts";
+import { checkInBody, checkInErrors, defaultCheckInDate, emptyCheckInForm, formFromCheckIn, hasCheckInErrors, type CheckInForm } from "#lib/utils/mtss-check-in.ts";
 import type { MtssCheckIn, MtssIntervention } from "#lib/validation/mtss.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -32,7 +32,7 @@ export class MtssInterventionState {
 
   readonly chart = $derived(this.intervention ? chartData(this.intervention, this.checkIns) : null);
   readonly hasProgress = $derived(hasProgress(this.checkIns));
-  readonly errors = $derived(this.form && this.intervention ? checkInErrors(this.form, this.intervention, this.#today, this.editing !== null) : {});
+  readonly errors = $derived(this.form && this.intervention ? checkInErrors(this.form, this.intervention, this.#today, this.editing !== null, this.checkIns.map((checkIn) => checkIn.date)) : {});
   readonly canSave = $derived(this.form !== null && !hasCheckInErrors(this.errors) && !this.saving);
   // Only a mistake that was typed is pointed at: the empty parts wait until they could be filled.
   readonly visibleErrors = $derived({ ...(this.errors.date ? { date: this.errors.date } : {}), ...(this.errors.value && this.form?.value.trim() ? { value: this.errors.value } : {}) });
@@ -54,10 +54,11 @@ export class MtssInterventionState {
     this.status = LoadStatus.OK;
   }
 
+  // Opens on the day the check-in was due, which is today when it is on time.
   openAdd(today: string) {
     this.#today = today;
     this.editing = null;
-    this.form = emptyCheckInForm(today);
+    this.form = { ...emptyCheckInForm(today), date: this.intervention ? defaultCheckInDate(this.intervention, today) : today };
     this.refusal = null;
   }
 

@@ -4,7 +4,7 @@
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { MtssProgressMode } from "#lib/constants/mtss.ts";
   import { NEXT_STEP_TEXT, OUTCOME_TEXT, PAUSE_REASON_LABEL } from "#lib/utils/mtss-action.ts";
-  import { CRITERION_LABEL, FREQUENCY_LABEL, OUTCOME_LABEL, OUTCOME_TONE, SIGNAL_LABEL, STATUS_LABEL, STATUS_TONE, TIER_LABEL, TIER_TONE, isOverdue } from "#lib/utils/mtss-intervention.ts";
+  import { CRITERION_LABEL, FREQUENCY_LABEL, OUTCOME_LABEL, OUTCOME_TONE, SIGNAL_LABEL, isOverdue } from "#lib/utils/mtss-intervention.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { MtssIntervention } from "#lib/validation/mtss.ts";
 
@@ -18,18 +18,6 @@
 </script>
 
 <dl class="facts" aria-label={InterventionDetailText.FACTS}>
-  <div>
-    <dt>{InterventionDetailText.FOCUS_AREA}</dt>
-    <dd>{intervention.focus_area.name}</dd>
-  </div>
-  <div>
-    <dt>{InterventionDetailText.TIER}</dt>
-    <dd><Badge label={TIER_LABEL[intervention.tier]} tone={TIER_TONE[intervention.tier]} /></dd>
-  </div>
-  <div>
-    <dt>{InterventionDetailText.STATUS}</dt>
-    <dd><Badge label={STATUS_LABEL[intervention.status]} tone={STATUS_TONE[intervention.status]} /></dd>
-  </div>
   <div>
     <dt>{InterventionDetailText.OWNER}</dt>
     <dd>{intervention.owner.name}</dd>
@@ -126,9 +114,16 @@
 <style lang="scss">
   .facts {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-    gap: var(--space-4) var(--space-6);
+    grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+    gap: var(--space-2) var(--space-8);
     margin: 0;
+  }
+
+  .facts > div {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: baseline;
   }
 
   dt {
@@ -141,7 +136,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    margin: var(--space-1) 0 0;
+    margin: 0;
   }
 
   .line {

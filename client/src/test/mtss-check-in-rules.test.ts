@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MtssProgressMode, MtssSignal, MtssSkipReason, MtssWeeklyFocus } from "#lib/constants/mtss.ts";
+import { MtssInterventionStatus, MtssProgressMode, MtssSignal, MtssSkipReason, MtssWeeklyFocus } from "#lib/constants/mtss.ts";
 import { chartData, chartSummary, hasProgress } from "#lib/utils/mtss-chart.ts";
-import { checkInBody, checkInDateRange, checkInErrors, checkInValueLabel, emptyCheckInForm, formFromCheckIn, type CheckInForm } from "#lib/utils/mtss-check-in.ts";
+import { canAddCheckIn, defaultCheckInDate, lateNote, notDueNote, checkInBody, checkInDateRange, checkInErrors, checkInValueLabel, emptyCheckInForm, formFromCheckIn, type CheckInForm } from "#lib/utils/mtss-check-in.ts";
 import { SECOND_CHECK_IN_ID, checkIn, intervention, levelGoal } from "./intervention-fixtures.ts";
 
 const TODAY = "2026-11-16";
@@ -133,5 +133,50 @@ describe("the progress chart", () => {
     expect(hasProgress([checkIn({ performed: false, value: null })])).toBe(false);
     expect(hasProgress(checks)).toBe(true);
     expect(chartSummary(number)).toBe("Baseline 40 words per minute, latest 52 words per minute, target 60 words per minute");
+  });
+});
+
+describe("when a check-in can be added", () => {
+  const due = (day: string | null, over = {}) => intervention({ started_on: "2026-11-02", next_check_in_due: day, ...over });
+
+  it("is when the next one is due or late, and not before", () => {
+    expect(canAddCheckIn(due("2026-11-17"), TODAY)).toBe(false);
+    expect(canAddCheckIn(due(TODAY), TODAY)).toBe(true);
+    expect(canAddCheckIn(due("2026-11-10"), TODAY)).toBe(true);
+  });
+
+  it("is not when the person may not, nothing is due, or the intervention does not run", () => {
+    expect(canAddCheckIn(due(TODAY, { can_check_in: false }), TODAY)).toBe(false);
+    expect(canAddCheckIn(due(null), TODAY)).toBe(false);
+    expect(canAddCheckIn(due(TODAY, { status: MtssInterventionStatus.PAUSED }), TODAY)).toBe(false);
+  });
+
+  it("opens on the day it was due, and on the first day that may still be written when that is further back", () => {
+    expect(defaultCheckInDate(due(TODAY), TODAY)).toBe(TODAY);
+    expect(defaultCheckInDate(due("2026-11-13"), TODAY)).toBe("2026-11-13");
+    expect(defaultCheckInDate(due("2026-11-03"), TODAY)).toBe("2026-11-09");
+    expect(defaultCheckInDate(due("2026-11-01", { started_on: "2026-11-14" }), TODAY)).toBe("2026-11-14");
+    expect(defaultCheckInDate(due(null), TODAY)).toBe(TODAY);
+  });
+
+  it("says nothing of lateness on time, the day it was due when late, and the limit when it was too long ago", () => {
+    expect(lateNote(due(TODAY), TODAY)).toBeNull();
+    expect(lateNote(due("2026-11-20"), TODAY)).toBeNull();
+    expect(lateNote(due("2026-11-13"), TODAY)).toBe("This check-in was due on 13 Nov.");
+    expect(lateNote(due("2026-11-03"), TODAY)).toBe("Check-ins can be written for the last 7 days only.");
+    expect(lateNote(due(null), TODAY)).toBeNull();
+  });
+
+  it("says when the next one is due beside the button", () => {
+    expect(notDueNote(due("2026-11-20"))).toBe("Next check-in is due 20 Nov");
+    expect(notDueNote(due(null))).toBe("");
+  });
+
+  it("refuses a day that already has a check-in, but not when a check-in is changed", () => {
+    const form = { ...emptyCheckInForm(TODAY), performed: false, skip_reason: MtssSkipReason.SCHOOL_HOLIDAY, date: "2026-11-13" };
+
+    expect(Object.keys(checkInErrors(form, number, TODAY, false, ["2026-11-13"]))).toEqual(["date"]);
+    expect(Object.keys(checkInErrors(form, number, TODAY, false, ["2026-11-12"]))).toEqual([]);
+    expect(Object.keys(checkInErrors(form, number, TODAY, true, ["2026-11-13"]))).toEqual([]);
   });
 });

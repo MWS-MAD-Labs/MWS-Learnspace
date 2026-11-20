@@ -30,10 +30,13 @@ const level = (over = {}) =>
     goal: { template_id: levelGoal().id, title: "Self-Regulation", mode: MtssProgressMode.QUALITATIVE, unit: null, direction: null },
     baseline: { value: null, signal: MtssSignal.EMERGING },
     target_value: null,
+    next_check_in_due: TODAY,
     ...over,
   });
 
-const open = (routes: Parameters<typeof mockApi>[0] = {}, made = intervention(), permissions = READER) => {
+// A check-in is due today, unless a test says another day.
+const due = (over = {}) => intervention({ next_check_in_due: TODAY, ...over });
+const open = (routes: Parameters<typeof mockApi>[0] = {}, made = due(), permissions = READER) => {
   const fetch = mockApi({
     [mtssInterventionPath(INTERVENTION_ID)]: [ok(made)],
     [mtssCheckInsPath(INTERVENTION_ID)]: [ok([checkIn()])],
@@ -63,10 +66,12 @@ describe("the intervention", () => {
   it("shows what it is, one value to each fact, and the strategies one under the other", async () => {
     open({}, intervention({ strategies: [{ id: STRATEGY_ID, name: "Read Aloud" }, { id: SECOND_STRATEGY_ID, name: "Pair Reading" }] }));
 
-    const facts = within(await screen.findByLabelText(InterventionDetailText.FACTS));
-    expect(facts.getByText("Indonesian")).toBeInTheDocument();
-    expect(facts.getByText("Tier 2")).toBeInTheDocument();
-    expect(facts.getByText("Active")).toBeInTheDocument();
+    const summary = within(await screen.findByRole("group", { name: InterventionDetailText.SUMMARY }));
+    expect(summary.getByText("Indonesian")).toBeInTheDocument();
+    expect(summary.getByText("Tier 2")).toBeInTheDocument();
+    expect(summary.getByText("Active")).toBeInTheDocument();
+    const facts = within(screen.getByLabelText(InterventionDetailText.FACTS));
+    expect(facts.queryByText("Indonesian")).not.toBeInTheDocument();
     expect(facts.getByText("Rina Wulan")).toBeInTheDocument();
     expect(facts.getByText("40 words per minute")).toBeInTheDocument();
     expect(facts.getByText("60 words per minute")).toBeInTheDocument();
@@ -110,6 +115,72 @@ describe("the intervention", () => {
     expect(within(rows[1]!).getAllByRole("cell").map((cell) => cell.textContent?.trim()).slice(0, 5)).toEqual(["12 Nov", "Skipped", "-", "Student absent", "-"]);
     expect(within(rows[0]!).getByRole("button", { name: "Edit Check-In 9 Nov" })).toBeInTheDocument();
     expect(within(rows[1]!).queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("when a check-in can be added", () => {
+  const button = async () => screen.findByRole("button", { name: CheckInText.ADD });
+
+  it("waits before the next check-in is due, says when it is due, and does not open", async () => {
+    open({}, intervention({ next_check_in_due: "2026-11-20" }));
+
+    expect(await button()).toBeDisabled();
+    expect(screen.getByText("Next check-in is due 20 Nov")).toBeInTheDocument();
+    await userEvent.click(await button());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("is on the day it is due, with no note beside the button", async () => {
+    open();
+
+    expect(await button()).toBeEnabled();
+    expect(screen.queryByText(/^Next check-in is due/)).not.toBeInTheDocument();
+  });
+
+  it("is on when it is late, and opens on the day it was due with a line saying so", async () => {
+    open({}, due({ next_check_in_due: "2026-11-13" }));
+    await userEvent.click(await button());
+    const form = dialog();
+
+    expect(await form.findByLabelText(new RegExp(`^${CheckInText.DATE}`))).toHaveValue("2026-11-13");
+    expect(form.getByText("This check-in was due on 13 Nov.")).toBeInTheDocument();
+  });
+
+  it("opens on the first day that may still be written when it was due further back, and says the days are few", async () => {
+    open({}, due({ next_check_in_due: "2026-11-03", started_on: "2026-11-02" }));
+    await userEvent.click(await button());
+    const form = dialog();
+
+    expect(await form.findByLabelText(new RegExp(`^${CheckInText.DATE}`))).toHaveValue("2026-11-09");
+    expect(form.getByText(CheckInText.LATE_LIMIT)).toBeInTheDocument();
+  });
+
+  it("opens on today when the check-in is due today, with no line about being late", async () => {
+    open();
+    await userEvent.click(await button());
+    const form = dialog();
+
+    expect(await form.findByLabelText(new RegExp(`^${CheckInText.DATE}`))).toHaveValue(TODAY);
+    expect(form.queryByText(/^This check-in was due/)).not.toBeInTheDocument();
+  });
+
+  it("points at a day that already has a check-in, before it is sent", async () => {
+    const fetch = open({ [mtssCheckInsPath(INTERVENTION_ID)]: [ok([checkIn({ date: "2026-11-13" })])] }, due({ next_check_in_due: "2026-11-13" }));
+    await userEvent.click(await button());
+    const form = dialog();
+
+    expect(await form.findByText(CheckInText.ERROR_DATE_TAKEN)).toBeInTheDocument();
+    await userEvent.click(form.getByRole("radio", { name: CheckInText.SKIPPED }));
+    await userEvent.click(form.getByRole("radio", { name: "School holiday" }));
+    expect(form.getByRole("button", { name: CheckInText.SAVE })).toBeDisabled();
+    expect(posts(fetch, "POST")).toHaveLength(0);
+  });
+
+  it("is not offered when the person may not add check-ins, even when one is late", async () => {
+    open({}, due({ next_check_in_due: "2026-11-10", can_check_in: false }));
+    await screen.findByLabelText(InterventionDetailText.FACTS);
+
+    expect(screen.queryByRole("button", { name: CheckInText.ADD })).not.toBeInTheDocument();
   });
 });
 
@@ -163,7 +234,7 @@ describe("adding a check-in", () => {
     const later = intervention({ progress: { baseline: 40, latest: 50, target: 60, unit: "words per minute", direction: "HIGHER_IS_BETTER" as never } });
     const fetch = open({
       [mtssCheckInsPath(INTERVENTION_ID)]: [ok([checkIn()]), { status: 201, body: { data: checkIn({ id: SECOND_CHECK_IN_ID, date: TODAY, value: 50 }) } }, ok([checkIn(), checkIn({ id: SECOND_CHECK_IN_ID, date: TODAY, value: 50 })])],
-      [mtssInterventionPath(INTERVENTION_ID)]: [ok(intervention()), ok(later)],
+      [mtssInterventionPath(INTERVENTION_ID)]: [ok(due()), ok(later)],
     });
     const form = await openForm();
     await userEvent.click(form.getByRole("radio", { name: CheckInText.DONE }));

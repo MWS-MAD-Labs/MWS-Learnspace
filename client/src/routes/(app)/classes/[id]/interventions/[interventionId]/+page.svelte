@@ -8,7 +8,7 @@
   import CheckInTable from "#lib/components/mtss/CheckInTable.svelte";
   import InterventionChart from "#lib/components/mtss/InterventionChart.svelte";
   import InterventionFacts from "#lib/components/mtss/InterventionFacts.svelte";
-  import { ActionsMenu, Button, Card, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, Badge, Button, Card, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ArrowLeft } from "@lucide/svelte";
   import { CheckInText, ClassText, InterventionActionText, InterventionDetailText } from "#lib/constants/copy.ts";
@@ -19,6 +19,8 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { chartSummary } from "#lib/utils/mtss-chart.ts";
   import { hasActions, interventionActions } from "#lib/utils/mtss-action.ts";
+  import { canAddCheckIn, notDueNote } from "#lib/utils/mtss-check-in.ts";
+  import { STATUS_LABEL, STATUS_TONE, TIER_LABEL, TIER_TONE } from "#lib/utils/mtss-intervention.ts";
 
   const classId = $derived(page.params.id ?? "");
   const state = $derived(new MtssInterventionState(page.params.interventionId ?? ""));
@@ -42,12 +44,16 @@
   {#if state.status === LoadStatus.OK && state.intervention && state.chart}
     {@const intervention = state.intervention}
     {@const actions = interventionActions(intervention, permissions)}
+    {@const canAdd = canAddCheckIn(intervention, today)}
     <div class="page">
       <header class="head">
         <IconLink href={classInterventionsRoute(classId)} label={InterventionDetailText.BACK} icon={ArrowLeft} />
         <h2>{intervention.student.full_name}</h2>
         {#if intervention.can_check_in}
-          <Button label={CheckInText.ADD} onclick={() => state.openAdd(today)} />
+          {#if !canAdd}
+            <span class="due">{notDueNote(intervention)}</span>
+          {/if}
+          <Button label={CheckInText.ADD} disabled={!canAdd} onclick={() => state.openAdd(today)} />
         {/if}
         {#if hasActions(actions)}
           <ActionsMenu
@@ -63,20 +69,30 @@
           />
         {/if}
       </header>
+      <div class="summary" role="group" aria-label={InterventionDetailText.SUMMARY}>
+        <span>{intervention.focus_area.name}</span>
+        <Badge label={TIER_LABEL[intervention.tier]} tone={TIER_TONE[intervention.tier]} />
+        <Badge label={STATUS_LABEL[intervention.status]} tone={STATUS_TONE[intervention.status]} />
+      </div>
       <Card>
-        <InterventionFacts {intervention} {today} />
-      </Card>
-      <Card>
-        {#snippet header()}<h3>{InterventionDetailText.CHART_TITLE}</h3>{/snippet}
-        {#if state.hasProgress}
-          <InterventionChart data={state.chart} summary={chartSummary(intervention)} start={intervention.started_on} review={intervention.review_on} />
-        {:else}
-          <p class="muted">{InterventionDetailText.CHART_NONE}</p>
-        {/if}
-      </Card>
-      <Card>
-        {#snippet header()}<h3>{InterventionDetailText.HISTORY}</h3>{/snippet}
-        <CheckInTable {intervention} checkIns={state.checkIns} onedit={(checkIn) => state.openEdit(checkIn, today)} />
+        <div class="sections">
+          <section class="section" aria-labelledby="intervention-details">
+            <h3 id="intervention-details">{InterventionDetailText.DETAILS}</h3>
+            <InterventionFacts {intervention} {today} />
+          </section>
+          <section class="section" aria-labelledby="intervention-progress">
+            <h3 id="intervention-progress">{InterventionDetailText.CHART_TITLE}</h3>
+            {#if state.hasProgress}
+              <InterventionChart data={state.chart} summary={chartSummary(intervention)} start={intervention.started_on} review={intervention.review_on} />
+            {:else}
+              <p class="muted">{InterventionDetailText.CHART_NONE}</p>
+            {/if}
+          </section>
+          <section class="section" aria-labelledby="intervention-check-ins">
+            <h3 id="intervention-check-ins">{InterventionDetailText.HISTORY}</h3>
+            <CheckInTable {intervention} checkIns={state.checkIns} onedit={(checkIn) => state.openEdit(checkIn, today)} />
+          </section>
+        </div>
       </Card>
     </div>
     <CheckInDialog {state} {today} />
@@ -95,7 +111,7 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   .head {
@@ -107,6 +123,41 @@
       flex: 1;
       margin: 0;
       font-size: var(--text-lg);
+    }
+  }
+
+  .due {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding-left: calc(3rem + var(--space-3));
+  }
+
+  .sections {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5) 0;
+    border-top: 1px solid var(--color-border-subtle);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    &:last-child {
+      padding-bottom: 0;
     }
   }
 

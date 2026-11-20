@@ -1,9 +1,9 @@
-import { CheckInText, SkipReasonText, WeeklyFocusText } from "#lib/constants/copy.ts";
+import { CheckInText, InterventionDetailText, SkipReasonText, WeeklyFocusText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { MtssProgressMode, MtssSkipReason, MtssWeeklyFocus, type MtssSignal } from "#lib/constants/mtss.ts";
+import { MtssInterventionStatus, MtssProgressMode, MtssSkipReason, MtssWeeklyFocus, type MtssSignal } from "#lib/constants/mtss.ts";
 import type { CheckInBody, MtssCheckIn, MtssIntervention } from "#lib/validation/mtss.ts";
 import { parseNumber, SIGNAL_LABEL } from "./mtss-intervention.ts";
-import { addDays, isIsoDate, maxDate } from "./school-date.ts";
+import { addDays, isIsoDate, maxDate, shortDateLabel } from "./school-date.ts";
 
 export const SKIP_REASON_LABEL: Record<MtssSkipReason, SkipReasonText> = {
   [MtssSkipReason.STUDENT_ABSENT]: SkipReasonText.STUDENT_ABSENT,
@@ -44,14 +44,38 @@ export const formFromCheckIn = (checkIn: MtssCheckIn): CheckInForm => ({
 // The days a check-in may be written for: since the intervention started, and not more than a week back.
 export const checkInDateRange = (startedOn: string, today: string) => ({ min: maxDate(startedOn, addDays(today, -LIMITS.MTSS_CHECK_IN_BACKDATE_DAYS)), max: today });
 
+// A check-in can be added when the next one is due, or when it is late. Before that the button waits. The server is more open: it
+// takes a check-in on any day of the range, so this is the rule of the screen.
+export const canAddCheckIn = (intervention: MtssIntervention, today: string) =>
+  intervention.can_check_in && intervention.status === MtssInterventionStatus.ACTIVE && intervention.next_check_in_due !== null && intervention.next_check_in_due <= today;
+
+// The day a check-in opens on: the day it was due, or the first day it may still be written for when that is further back.
+export function defaultCheckInDate(intervention: MtssIntervention, today: string): string {
+  const range = checkInDateRange(intervention.started_on, today);
+  const due = intervention.next_check_in_due ?? today;
+  return due < range.min ? range.min : due > range.max ? range.max : due;
+}
+
+// What the dialog says about a late check-in: the day it was due, and that a day further back than the range cannot be written.
+export function lateNote(intervention: MtssIntervention, today: string): string | null {
+  const due = intervention.next_check_in_due;
+  if (due === null || due >= today) return null;
+  const range = checkInDateRange(intervention.started_on, today);
+  return due < range.min ? CheckInText.LATE_LIMIT : `${CheckInText.LATE_DUE} ${shortDateLabel(due)}.`;
+}
+
+// What the page says beside the button while it waits.
+export const notDueNote = (intervention: MtssIntervention) => (intervention.next_check_in_due === null ? "" : `${InterventionDetailText.NOT_DUE} ${shortDateLabel(intervention.next_check_in_due)}`);
+
 export type CheckInFormErrors = Partial<Record<"date" | "result" | "value" | "signal" | "focus" | "reason", string>>;
 
 // What is wrong with a check-in, as the server judges it: a result is needed, then a value or a level and a focus for a session
 // that happened, or a reason for one that did not.
-export function checkInErrors(form: CheckInForm, intervention: MtssIntervention, today: string, editing = false): CheckInFormErrors {
+export function checkInErrors(form: CheckInForm, intervention: MtssIntervention, today: string, editing = false, taken: readonly string[] = []): CheckInFormErrors {
   const errors: CheckInFormErrors = {};
   const range = checkInDateRange(intervention.started_on, today);
   if (!editing && (!isDate(form.date) || form.date < range.min || form.date > range.max)) errors.date = CheckInText.ERROR_DATE;
+  else if (!editing && taken.includes(form.date)) errors.date = CheckInText.ERROR_DATE_TAKEN;
   if (form.performed === null) {
     errors.result = CheckInText.ERROR_RESULT;
     return errors;
