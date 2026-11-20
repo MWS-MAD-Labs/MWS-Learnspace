@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MtssCriterion, MtssDirection, MtssFrequency, InterventionSection, MtssProgressMode, MtssSafetyFact, MtssSafetyOutcome, MtssSignal, MtssTier } from "#lib/constants/mtss.ts";
 import {
   TIER_RULES,
-  checkInDates,
+  scheduleNote,
   dueLabel,
   emptyInterventionForm,
   interventionBody,
@@ -142,11 +142,9 @@ describe("what is wrong at each step", () => {
     expect(interventionBody(filled({ custom_schedule: true, duration_weeks: 2 }), goal())!.started_on).toBeNull();
   });
 
-  it("spaces the check-ins as the server does, from the start day until the review", () => {
-    expect(checkInDates("2026-11-16", 2, MtssFrequency.WEEKLY)).toEqual(["2026-11-23"]);
-    expect(checkInDates("2026-11-16", 3, MtssFrequency.TWICE_WEEKLY)).toEqual(["2026-11-20", "2026-11-24", "2026-11-28", "2026-12-02", "2026-12-06"]);
-    expect(checkInDates("2026-11-16", 1, MtssFrequency.BIWEEKLY)).toEqual([]);
-    expect(checkInDates("2026-11-16", 1, MtssFrequency.DAILY)).toHaveLength(6);
+  it("says when the schedule starts and when it is reviewed", () => {
+    expect(scheduleNote("2026-11-16", 6, "2026-11-16")).toBe("Starts today 16 Nov. Review on 28 Dec.");
+    expect(scheduleNote("2026-11-09", 1, "2026-11-16")).toBe("Starts 9 Nov. Review on 16 Nov.");
     expect(startsOn(filled({ custom_schedule: true, started_on: "2026-11-09" }), "2026-11-16")).toBe("2026-11-09");
     expect(startsOn(filled({ started_on: "2026-11-09" }), "2026-11-16")).toBe("2026-11-16");
   });

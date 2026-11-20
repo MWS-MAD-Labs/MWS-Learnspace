@@ -56,7 +56,8 @@ const startButton = () => screen.getByRole("button", { name: InterventionText.ST
 const radio = (name: string | RegExp) => screen.findByRole("radio", { name });
 const sectionNames = () => screen.getAllByRole("heading", { level: 2 }).map((item) => item.textContent);
 
-const chooseStudent = async () => userEvent.click(await screen.findByRole("button", { name: /Ana Putri/ }));
+const studentRadio = (name = "Ana Putri") => screen.findByRole("radio", { name });
+const chooseStudent = async (name = "Ana Putri") => userEvent.click(await studentRadio(name));
 const chooseArea = async (name = "Indonesian") => userEvent.click(await radio(new RegExp(`^${name}`)));
 const chooseTier = async (tier: string) => userEvent.click(await radio(new RegExp(`^${tier}`)));
 const fillNumberGoal = async (baseline = "40", target = "60") => {
@@ -95,14 +96,15 @@ afterEach(() => {
 describe("the form as it opens", () => {
   it("is one page of parts in order, with Start off, Cancel only, and the parts that wait saying what they wait for", async () => {
     open();
-    await screen.findByRole("button", { name: /Ana Putri/ });
+    await studentRadio();
 
     expect(sectionNames()).toEqual(["Student", "Focus Area", "Tier", "Goal", "Strategy", "Schedule"]);
     expect(screen.getByText(InterventionStepText.NEED_STUDENT)).toBeInTheDocument();
     expect(screen.getByText(InterventionStepText.NEED_AREA)).toBeInTheDocument();
     expect(screen.getAllByText(InterventionStepText.NEED_AREA_TIER)).toHaveLength(2);
     expect(screen.getByText(InterventionStepText.NEED_TIER)).toBeInTheDocument();
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Indonesian/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /^Tier 2/ })).toBeDisabled();
     expect(startButton()).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
@@ -112,22 +114,23 @@ describe("the form as it opens", () => {
   it("opens with the student chosen when it comes from the student", async () => {
     open({}, `http://localhost/classes/x/interventions/new?student=${STUDENT_ID}`);
 
-    expect(await screen.findByRole("group", { name: InterventionStepText.CHOSEN })).toHaveTextContent("Ana Putri");
+    expect(await studentRadio()).toBeChecked();
   });
 
-  it("changes the student after one was picked", async () => {
-    open();
+  it("changes the student by choosing another in the table", async () => {
+    open({ [rosterPath]: [list([rosterStudent(), rosterStudent({ id: "5d000000-0000-4000-8000-000000000009", full_name: "Bima Aditya" })])] });
     await chooseStudent();
-    expect(screen.getByRole("group", { name: InterventionStepText.CHOSEN })).toHaveTextContent("Ana Putri");
+    expect(await studentRadio()).toBeChecked();
 
-    await userEvent.click(screen.getByRole("button", { name: InterventionStepText.CHANGE_STUDENT }));
+    await chooseStudent("Bima Aditya");
 
-    expect(await screen.findByRole("button", { name: /Ana Putri/ })).toBeInTheDocument();
+    expect(await studentRadio("Bima Aditya")).toBeChecked();
+    expect(await studentRadio()).not.toBeChecked();
   });
 
   it("goes back to the tab without asking for anything when cancelled", async () => {
     const fetch = open();
-    await screen.findByRole("button", { name: /Ana Putri/ });
+    await studentRadio();
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
@@ -183,29 +186,41 @@ describe("the focus area and the tier", () => {
 describe("each part waits for the one before it", () => {
   it("opens the focus area for a student and the tier for a focus area", async () => {
     open();
-    await screen.findByRole("button", { name: /Ana Putri/ });
-    expect(screen.queryByRole("group", { name: InterventionStepText.AREA_LEGEND })).not.toBeInTheDocument();
+    await studentRadio();
+    expect(screen.getByRole("group", { name: InterventionStepText.AREA_LEGEND })).toBeDisabled();
+    expect(screen.getByRole("group", { name: InterventionStepText.TIER_LEGEND })).toBeDisabled();
 
     await chooseStudent();
-    expect(screen.getByRole("group", { name: InterventionStepText.AREA_LEGEND })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: InterventionStepText.TIER_LEGEND })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: InterventionStepText.AREA_LEGEND })).toBeEnabled();
+    expect(screen.getByRole("group", { name: InterventionStepText.TIER_LEGEND })).toBeDisabled();
     expect(screen.queryByText(InterventionStepText.NEED_STUDENT)).not.toBeInTheDocument();
 
     await chooseArea();
-    expect(screen.getByRole("group", { name: InterventionStepText.TIER_LEGEND })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: InterventionStepText.TIER_LEGEND })).toBeEnabled();
     expect(screen.queryByText(InterventionStepText.NEED_AREA)).not.toBeInTheDocument();
+  });
+
+  it("keeps the student chosen in the table when a search no longer finds them", async () => {
+    const bima = rosterStudent({ id: "5d000000-0000-4000-8000-000000000009", full_name: "Bima Aditya" });
+    open({ [rosterPath]: [list([rosterStudent(), bima])], [classRosterPath(CLASS, { search: "Bima", status: "ACTIVE", size: "25" })]: [list([bima])] });
+    await chooseStudent();
+
+    await userEvent.type(screen.getByPlaceholderText(InterventionStepText.SEARCH_PLACEHOLDER), "Bima{Enter}");
+
+    expect(await screen.findByRole("radio", { name: "Bima Aditya" })).not.toBeChecked();
+    expect(await studentRadio()).toBeChecked();
   });
 
   it("drops the focus area when the student chosen later already has one running there", async () => {
     open({ [rosterPath]: [list([rosterStudent(), rosterStudent({ id: "5d000000-0000-4000-8000-000000000009", full_name: "Bima Aditya" })])], [mtssInterventionOptionsPath(CLASS)]: [ok({ areas: [area()], students: [{ student_id: "5d000000-0000-4000-8000-000000000009", active_area_ids: [AREA_ID] }] })] });
     await chooseStudent();
     await chooseArea();
-    await userEvent.click(screen.getByRole("button", { name: InterventionStepText.CHANGE_STUDENT }));
+    expect(await radio(/^Indonesian/)).toBeChecked();
 
-    await userEvent.click(await screen.findByRole("button", { name: /Bima Aditya/ }));
+    await chooseStudent("Bima Aditya");
 
     expect(await radio(/^Indonesian/)).not.toBeChecked();
-    expect(screen.getByText(InterventionStepText.NEED_AREA)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Tier 2/ })).toBeDisabled();
   });
 });
 
@@ -217,8 +232,8 @@ describe("the goal", () => {
     expect(urls(fetch)).not.toContain(goalsPath("TIER_2"));
     await chooseTier("Tier 2");
 
-    expect(await radio(/Reading Fluency \(Measured by a number: words per minute, higher is better\)/)).toBeInTheDocument();
-    expect(await radio(/Self-Regulation \(Measured by observation\)/)).toBeInTheDocument();
+    expect(await radio(/Reading Fluency\s*Measured by a number: words per minute, higher is better/)).toBeInTheDocument();
+    expect(await radio(/Self-Regulation\s*Measured by observation/)).toBeInTheDocument();
     expect(urls(fetch)).toContain(goalsPath("TIER_2"));
     expect(urls(fetch)).toContain(strategiesPath("TIER_2"));
   });
@@ -301,7 +316,7 @@ describe("the strategies", () => {
 });
 
 describe("the schedule", () => {
-  it("offers the durations and frequencies of the tier and a custom one, and lists the check-ins", async () => {
+  it("offers the durations and frequencies of the tier and a custom one, and says when it starts and is reviewed", async () => {
     open();
     await chooseStudent();
     await chooseArea();
@@ -311,11 +326,9 @@ describe("the schedule", () => {
     const frequencies = within(screen.getByRole("group", { name: InterventionStepText.FREQUENCY })).getAllByRole("radio").map((item) => item.closest("label")?.textContent?.trim());
     expect(durations).toEqual(["6 weeks", "8 weeks", "Custom"]);
     expect(frequencies).toEqual(["Once a week", "Twice a week"]);
-    expect(screen.queryByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Starts/)).not.toBeInTheDocument();
     await chooseSchedule();
-    const line = within(screen.getByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE }));
-    expect(line.getAllByRole("listitem")).toHaveLength(7);
-    expect(line.getByText(shortDateLabel("2026-12-28"))).toBeInTheDocument();
+    expect(screen.getByText(`Starts today ${shortDateLabel("2026-11-16")}. Review on ${shortDateLabel("2026-12-28")}.`)).toBeInTheDocument();
   });
 
   it("takes a custom number of weeks and a start day that has already passed, and sends them", async () => {
@@ -331,9 +344,7 @@ describe("the schedule", () => {
 
     await userEvent.type(screen.getByLabelText(InterventionStepText.CUSTOM_WEEKS), "1");
     fireEvent.input(screen.getByLabelText(InterventionStepText.START_DATE), { target: { value: "2026-11-09" } });
-    const line = within(screen.getByRole("region", { name: InterventionStepText.CHECK_IN_SCHEDULE }));
-    expect(line.getByText(shortDateLabel("2026-11-09"))).toBeInTheDocument();
-    expect(line.getByText(shortDateLabel("2026-11-16"))).toBeInTheDocument();
+    expect(screen.getByText(`Starts ${shortDateLabel("2026-11-09")}. Review on ${shortDateLabel("2026-11-16")}.`)).toBeInTheDocument();
 
     await userEvent.click(startButton());
     await vi.waitFor(() => expect(posts(fetch)).toHaveLength(1));

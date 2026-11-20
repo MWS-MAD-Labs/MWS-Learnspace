@@ -1,11 +1,10 @@
 <script lang="ts">
-  import InterventionTimeline from "./InterventionTimeline.svelte";
   import { RadioGroup, TextInput } from "#lib/components/ui/index.ts";
   import { InterventionStepText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { InputType } from "#lib/constants/ui.ts";
   import type { MtssInterventionFormState } from "#lib/stores/mtss-intervention-form.svelte.ts";
-  import { FREQUENCY_LABEL, startsOn } from "#lib/utils/mtss-intervention.ts";
+  import { FREQUENCY_LABEL, scheduleNote, startsOn } from "#lib/utils/mtss-intervention.ts";
   import { addDays } from "#lib/utils/school-date.ts";
   import type { InterventionFormErrors } from "#lib/utils/mtss-intervention.ts";
 
@@ -24,13 +23,13 @@
 <div class="fields">
   <div class="choices">
     <div>
-      <RadioGroup id="intervention-duration" legend={InterventionStepText.DURATION} options={durations} value={durationValue} onchange={(value) => (value === CUSTOM ? intake.setCustomSchedule() : intake.setDuration(Number(value)))} />
+      <RadioGroup id="intervention-duration" legend={InterventionStepText.DURATION} stacked options={durations} value={durationValue} onchange={(value) => (value === CUSTOM ? intake.setCustomSchedule() : intake.setDuration(Number(value)))} />
       {#if errors.duration && !intake.form.custom_schedule}
         <p class="error" role="alert">{errors.duration}</p>
       {/if}
     </div>
     <div>
-      <RadioGroup id="intervention-frequency" legend={InterventionStepText.FREQUENCY} options={frequencies} value={intake.form.frequency ?? undefined} onchange={(frequency) => intake.setFrequency(frequency)} />
+      <RadioGroup id="intervention-frequency" legend={InterventionStepText.FREQUENCY} stacked options={frequencies} value={intake.form.frequency ?? undefined} onchange={(frequency) => intake.setFrequency(frequency)} />
       {#if errors.frequency}
         <p class="error" role="alert">{errors.frequency}</p>
       {/if}
@@ -62,8 +61,8 @@
     </div>
   {/if}
 
-  {#if complete && intake.form.duration_weeks !== null && intake.form.frequency !== null}
-    <InterventionTimeline start={startsOn(intake.form, today)} weeks={intake.form.duration_weeks} frequency={intake.form.frequency} />
+  {#if complete && intake.form.duration_weeks !== null}
+    <p class="note">{scheduleNote(startsOn(intake.form, today), intake.form.duration_weeks, today)}</p>
   {/if}
 </div>
 
@@ -84,6 +83,12 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     gap: var(--space-4);
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .error {

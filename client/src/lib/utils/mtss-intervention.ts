@@ -325,17 +325,6 @@ export const reviewOn = (start: string, weeks: number) => addDays(start, weeks *
 // The day an intervention starts: the day typed for a custom schedule, otherwise today.
 export const startsOn = (form: InterventionForm, today: string) => (form.custom_schedule && form.started_on !== "" ? form.started_on : today);
 
-export const FREQUENCY_DAYS: Record<MtssFrequency, number> = {
-  [MtssFrequency.BIWEEKLY]: 14,
-  [MtssFrequency.WEEKLY]: 7,
-  [MtssFrequency.TWICE_WEEKLY]: 4,
-  [MtssFrequency.DAILY]: 1,
-};
-
-// The days a check-in falls due while the intervention lasts, from the day it starts, as the server spaces them.
-export function checkInDates(start: string, weeks: number, frequency: MtssFrequency): string[] {
-  const end = reviewOn(start, weeks);
-  const dates: string[] = [];
-  for (let day = addDays(start, FREQUENCY_DAYS[frequency]); day < end; day = addDays(day, FREQUENCY_DAYS[frequency])) dates.push(day);
-  return dates;
-}
+// The line under the schedule: the day it starts and the day it is reviewed.
+export const scheduleNote = (start: string, weeks: number, today: string) =>
+  `${start === today ? InterventionStepText.STARTS_TODAY : InterventionStepText.STARTS_ON} ${shortDateLabel(start)}. ${InterventionStepText.REVIEW_ON_DAY} ${shortDateLabel(reviewOn(start, weeks))}.`;

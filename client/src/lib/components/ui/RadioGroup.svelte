@@ -1,6 +1,6 @@
 <script lang="ts" generics="T extends string">
-  // A disabled option stays visible but cannot be chosen.
-  type Option = { value: T; label: string; disabled?: boolean };
+  // A disabled option stays visible but cannot be chosen. A detail is a grey line under the label.
+  type Option = { value: T; label: string; detail?: string; disabled?: boolean };
 
   type Props = {
     id: string;
@@ -8,15 +8,17 @@
     options: readonly Option[];
     value?: T;
     disabled?: boolean;
+    // Shows the legend as a heading, and the options one under the other.
+    stacked?: boolean;
     onchange?: (value: T) => void;
   };
 
-  let { id, legend, options, value, disabled = false, onchange }: Props = $props();
+  let { id, legend, options, value, disabled = false, stacked = false, onchange }: Props = $props();
 </script>
 
 <fieldset class="group" {disabled}>
-  <legend class="legend">{legend}</legend>
-  <div class="options">
+  <legend class="legend" class:shown={stacked}>{legend}</legend>
+  <div class="options" class:stacked>
     {#each options as option (option.value)}
       <label class="option" for="{id}-{option.value}">
         <input
@@ -29,7 +31,7 @@
           onchange={() => onchange?.(option.value)}
         />
         <span class="dot" aria-hidden="true"></span>
-        <span class="text">{option.label}</span>
+        <span class="text">{option.label}{#if option.detail}<span class="detail">{option.detail}</span>{/if}</span>
       </label>
     {/each}
   </div>
@@ -45,12 +47,47 @@
 
   .legend {
     @include visually-hidden;
+
+    &.shown {
+      position: static;
+      width: auto;
+      height: auto;
+      margin-bottom: var(--space-2);
+      padding: 0;
+      overflow: visible;
+      clip-path: none;
+      font-weight: 600;
+    }
   }
 
   .options {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-4);
+  }
+
+  .options.stacked {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+
+  .stacked .option {
+    align-items: flex-start;
+  }
+
+  .stacked .dot {
+    margin-top: 0.125rem;
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .detail {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   .option {

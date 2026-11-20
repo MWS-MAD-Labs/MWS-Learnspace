@@ -5,10 +5,12 @@
     checked?: boolean;
     indeterminate?: boolean;
     disabled?: boolean;
+    // The label stays for screen readers when the checkbox sits in a table column with its own heading.
+    hideLabel?: boolean;
     onchange?: (checked: boolean) => void;
   };
 
-  let { id, label, checked = false, indeterminate = false, disabled = false, onchange }: Props = $props();
+  let { id, label, checked = false, indeterminate = false, disabled = false, hideLabel = false, onchange }: Props = $props();
 </script>
 
 <label class="checkbox" for={id}>
@@ -21,7 +23,7 @@
     onchange={(event) => onchange?.(event.currentTarget.checked)}
   />
   <span class="box" class:mixed={indeterminate} aria-hidden="true"></span>
-  <span class="label">{label}</span>
+  <span class="label" class:hidden={hideLabel}>{label}</span>
 </label>
 
 <style lang="scss">
@@ -30,6 +32,10 @@
     align-items: center;
     gap: var(--space-2);
     cursor: pointer;
+  }
+
+  .label.hidden {
+    @include visually-hidden;
   }
 
   input {

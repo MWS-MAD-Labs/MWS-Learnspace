@@ -15,7 +15,7 @@
     goal.mode === MtssProgressMode.QUANTITATIVE
       ? `${InterventionStepText.GOAL_NUMBER}: ${goal.unit}, ${goal.direction === MtssDirection.LOWER_IS_BETTER ? InterventionStepText.GOAL_LOWER : InterventionStepText.GOAL_HIGHER}`
       : InterventionStepText.GOAL_LEVEL;
-  const goalOptions = $derived(intake.goals.map((goal) => ({ value: goal.id, label: `${goal.title} (${measure(goal)})` })));
+  const goalOptions = $derived(intake.goals.map((goal) => ({ value: goal.id, label: goal.title, detail: measure(goal) })));
   const signals = Object.values(MtssSignal).map((signal) => ({ value: signal, label: SIGNAL_LABEL[signal] }));
   const criteria = $derived((intake.goal?.criteria ?? []).map((criterion) => ({ value: criterion, label: CRITERION_LABEL[criterion] })));
 </script>
@@ -25,7 +25,7 @@
 {:else if goalOptions.length === 0}
   <p class="muted">{InterventionStepText.GOAL_NONE}</p>
 {:else}
-  <RadioGroup id="intervention-goal" legend={InterventionStepText.GOAL_LEGEND} options={goalOptions} value={intake.form.goal_template_id === "" ? undefined : intake.form.goal_template_id} onchange={(id) => intake.chooseGoal(intake.goals.find((goal) => goal.id === id)!)} />
+  <RadioGroup id="intervention-goal" legend={InterventionStepText.GOAL_LEGEND} stacked options={goalOptions} value={intake.form.goal_template_id === "" ? undefined : intake.form.goal_template_id} onchange={(id) => intake.chooseGoal(intake.goals.find((goal) => goal.id === id)!)} />
   {#if errors.goal}
     <p class="error" role="alert">{errors.goal}</p>
   {/if}
@@ -56,12 +56,12 @@
           />
         </div>
       {:else}
-        <RadioGroup id="intervention-level" legend={InterventionStepText.BASELINE_LEVEL} options={signals} value={intake.form.baseline_signal ?? undefined} onchange={(signal) => intake.setBaselineSignal(signal)} />
+        <RadioGroup id="intervention-level" legend={InterventionStepText.BASELINE_LEVEL} stacked options={signals} value={intake.form.baseline_signal ?? undefined} onchange={(signal) => intake.setBaselineSignal(signal)} />
         {#if errors.level}
           <p class="error" role="alert">{errors.level}</p>
         {/if}
       {/if}
-      <RadioGroup id="intervention-criterion" legend={InterventionStepText.CRITERION} options={criteria} value={intake.form.criterion ?? undefined} onchange={(criterion) => intake.setCriterion(criterion)} />
+      <RadioGroup id="intervention-criterion" legend={InterventionStepText.CRITERION} stacked options={criteria} value={intake.form.criterion ?? undefined} onchange={(criterion) => intake.setCriterion(criterion)} />
       {#if errors.criterion}
         <p class="error" role="alert">{errors.criterion}</p>
       {/if}

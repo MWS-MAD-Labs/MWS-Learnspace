@@ -1,72 +1,63 @@
 <script lang="ts">
-  import { Button, InlineLoader, SearchInput, Table } from "#lib/components/ui/index.ts";
+  import { InlineLoader, SearchInput, Table } from "#lib/components/ui/index.ts";
   import { GENDER_LABEL, LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, InterventionStepText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { InterventionPickColumn } from "#lib/constants/mtss.ts";
-  import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
+  import type { TableColumn } from "#lib/constants/ui.ts";
   import type { MtssInterventionFormState } from "#lib/stores/mtss-intervention-form.svelte.ts";
 
   let { intake, error }: { intake: MtssInterventionFormState; error?: string } = $props();
 
   const columns: readonly TableColumn[] = [
+    { key: InterventionPickColumn.ACTION, label: "", accessibleLabel: InterventionStepText.COLUMN_PICK, width: "3rem" },
     { key: InterventionPickColumn.NAME, label: InterventionStepText.COLUMN_NAME },
     { key: InterventionPickColumn.NIS, label: InterventionStepText.COLUMN_NIS },
     { key: InterventionPickColumn.GRADE, label: InterventionStepText.COLUMN_GRADE },
     { key: InterventionPickColumn.GENDER, label: InterventionStepText.COLUMN_GENDER },
-    { key: InterventionPickColumn.ACTION, label: InterventionStepText.PICK_STUDENT, accessibleLabel: InterventionStepText.PICK_STUDENT },
   ];
+  // The student chosen stays in the table, also when a search no longer finds them.
+  const rows = $derived(intake.chosen && !intake.students.some((student) => student.id === intake.chosen!.id) ? [intake.chosen, ...intake.students] : intake.students);
 </script>
 
-{#if intake.chosen}
-  <div class="chosen" role="group" aria-label={InterventionStepText.CHOSEN}>
-    <div>
-      <p class="name">{intake.chosen.full_name}</p>
-      <p class="muted">{intake.chosen.grade?.name ?? ClassText.EMPTY_VALUE}</p>
-      <p class="muted">{GENDER_LABEL[intake.chosen.gender]}</p>
-    </div>
-    <Button label={InterventionStepText.CHANGE_STUDENT} variant={ButtonVariant.OUTLINE} onclick={() => intake.changeStudent()} />
-  </div>
-{:else}
-  <div class="picker">
-    <SearchInput
-      id="intervention-student-search"
-      label={InterventionStepText.SEARCH_STUDENT}
-      placeholder={InterventionStepText.SEARCH_PLACEHOLDER}
-      value={intake.query}
-      maxlength={LIMITS.ROSTER_SEARCH_MAX}
-      clearLabel={InterventionStepText.SEARCH_CLEAR}
-      hideLabel={false}
-      oninput={(value) => (intake.query = value)}
-      onsubmit={() => intake.searchStudents()}
-      onclear={() => intake.clearSearch()}
-    />
-    {#if intake.studentStatus === LoadStatus.LOADING}
-      <InlineLoader label={InterventionStepText.SEARCH_STUDENT} />
-    {:else if intake.students.length === 0}
-      <p class="muted">{InterventionStepText.NO_STUDENT}</p>
-    {:else}
-      <Table {columns} rows={intake.students} rowKey={(student) => student.id} caption={InterventionStepText.CHOOSE_CAPTION}>
-        {#snippet cell(student, column)}
-          {#if column.key === InterventionPickColumn.NAME}
-            <span class="name">{student.full_name}</span>
-          {:else if column.key === InterventionPickColumn.NIS}
-            {student.nis ?? ClassText.EMPTY_VALUE}
-          {:else if column.key === InterventionPickColumn.GRADE}
-            {student.grade?.name ?? ClassText.EMPTY_VALUE}
-          {:else if column.key === InterventionPickColumn.GENDER}
-            {GENDER_LABEL[student.gender]}
-          {:else}
-            <Button label="{InterventionStepText.PICK_STUDENT} {student.full_name}" variant={ButtonVariant.OUTLINE} onclick={() => intake.chooseStudent(student)} />
-          {/if}
-        {/snippet}
-      </Table>
-    {/if}
-    {#if error}
-      <p class="error" role="alert">{error}</p>
-    {/if}
-  </div>
-{/if}
+<div class="picker">
+  <SearchInput
+    id="intervention-student-search"
+    label={InterventionStepText.SEARCH_STUDENT}
+    placeholder={InterventionStepText.SEARCH_PLACEHOLDER}
+    value={intake.query}
+    maxlength={LIMITS.ROSTER_SEARCH_MAX}
+    clearLabel={InterventionStepText.SEARCH_CLEAR}
+    hideLabel={false}
+    oninput={(value) => (intake.query = value)}
+    onsubmit={() => intake.searchStudents()}
+    onclear={() => intake.clearSearch()}
+  />
+  {#if intake.studentStatus === LoadStatus.LOADING}
+    <InlineLoader label={InterventionStepText.SEARCH_STUDENT} />
+  {:else if rows.length === 0}
+    <p class="muted">{InterventionStepText.NO_STUDENT}</p>
+  {:else}
+    <Table {columns} rows={rows} rowKey={(student) => student.id} caption={InterventionStepText.CHOOSE_CAPTION} stackOnMobile={false}>
+      {#snippet cell(student, column)}
+        {#if column.key === InterventionPickColumn.ACTION}
+          <input type="radio" name="intervention-student" aria-label={student.full_name} checked={intake.form.student_id === student.id} onchange={() => intake.chooseStudent(student)} />
+        {:else if column.key === InterventionPickColumn.NAME}
+          {student.full_name}
+        {:else if column.key === InterventionPickColumn.NIS}
+          {student.nis ?? ClassText.EMPTY_VALUE}
+        {:else if column.key === InterventionPickColumn.GRADE}
+          {student.grade?.name ?? ClassText.EMPTY_VALUE}
+        {:else}
+          {GENDER_LABEL[student.gender]}
+        {/if}
+      {/snippet}
+    </Table>
+  {/if}
+  {#if error}
+    <p class="error" role="alert">{error}</p>
+  {/if}
+</div>
 
 <style lang="scss">
   .picker {
@@ -75,21 +66,8 @@
     gap: var(--space-3);
   }
 
-  .chosen {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
-  }
-
-  .name {
-    margin: 0;
-    font-weight: 500;
+  input[type="radio"] {
+    accent-color: var(--color-primary);
   }
 
   .muted {

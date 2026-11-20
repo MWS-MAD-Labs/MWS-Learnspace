@@ -6,11 +6,14 @@
 
   let { intake, error }: { intake: MtssInterventionFormState; error?: string } = $props();
 
-  const options = TIERS.map((tier) => ({ value: tier, label: `${TIER_LABEL[tier]}: ${TIER_ABOUT[tier]}` }));
+  const options = TIERS.map((tier) => ({ value: tier, label: TIER_LABEL[tier], detail: TIER_ABOUT[tier] }));
   const rule = $derived(intake.form.tier === null ? null : TIER_RULES[intake.form.tier]);
 </script>
 
-<RadioGroup id="intervention-tier" legend={InterventionStepText.TIER_LEGEND} {options} value={intake.form.tier ?? undefined} onchange={(value) => intake.setTier(value)} />
+<RadioGroup id="intervention-tier" legend={InterventionStepText.TIER_LEGEND} stacked {options} disabled={!intake.canChooseTier} value={intake.form.tier ?? undefined} onchange={(value) => intake.setTier(value)} />
+{#if !intake.canChooseTier}
+  <p class="muted">{InterventionStepText.NEED_AREA}</p>
+{/if}
 {#if error}
   <p class="error" role="alert">{error}</p>
 {/if}
@@ -31,6 +34,12 @@
 {/if}
 
 <style lang="scss">
+  .muted {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
   .error {
     margin: var(--space-2) 0 0;
     color: var(--color-danger);

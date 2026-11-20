@@ -11,6 +11,7 @@
 
   const full = $derived(intake.form.strategy_ids.length >= LIMITS.MTSS_STRATEGIES_MAX);
   const columns: readonly TableColumn[] = [
+    { key: StrategyPickColumn.PICK, label: "", accessibleLabel: InterventionStepText.COLUMN_PICK, width: "3rem" },
     { key: StrategyPickColumn.NAME, label: InterventionStepText.COLUMN_STRATEGY },
     { key: StrategyPickColumn.OVERVIEW, label: InterventionStepText.COLUMN_OVERVIEW },
     { key: StrategyPickColumn.DURATION, label: InterventionStepText.COLUMN_DURATION },
@@ -23,12 +24,13 @@
 {:else if intake.strategies.length === 0}
   <p class="muted">{InterventionStepText.STRATEGY_NONE}</p>
 {:else}
-  <p class="count">{InterventionStepText.STRATEGY_LEGEND} ({intake.form.strategy_ids.length}/{LIMITS.MTSS_STRATEGIES_MAX})</p>
-  <Table {columns} rows={intake.strategies} rowKey={(strategy) => strategy.id} caption={InterventionStepText.STRATEGY_LEGEND} rowClass={(strategy) => (intake.form.strategy_ids.includes(strategy.id) ? "chosen" : undefined)}>
+  <Table {columns} rows={intake.strategies} rowKey={(strategy) => strategy.id} caption={InterventionStepText.STRATEGIES_TITLE} stackOnMobile={false}>
     {#snippet cell(strategy, column)}
-      {#if column.key === StrategyPickColumn.NAME}
+      {#if column.key === StrategyPickColumn.PICK}
         {@const checked = intake.form.strategy_ids.includes(strategy.id)}
-        <Checkbox id="intervention-strategy-{strategy.id}" label={strategy.name} {checked} disabled={full && !checked} onchange={() => intake.toggleStrategy(strategy.id)} />
+        <Checkbox id="intervention-strategy-{strategy.id}" label={strategy.name} hideLabel {checked} disabled={full && !checked} onchange={() => intake.toggleStrategy(strategy.id)} />
+      {:else if column.key === StrategyPickColumn.NAME}
+        {strategy.name}
       {:else if column.key === StrategyPickColumn.OVERVIEW}
         {strategy.overview}
       {:else if column.key === StrategyPickColumn.DURATION}
@@ -38,15 +40,15 @@
       {/if}
     {/snippet}
   </Table>
+  <p class="muted">{(intake.rule?.minStrategies ?? 0) > 0 ? InterventionStepText.STRATEGY_NOTE_MIN : InterventionStepText.STRATEGY_NOTE_ANY}</p>
 {/if}
 {#if error}
   <p class="error" role="alert">{error}</p>
 {/if}
 
 <style lang="scss">
-  .count,
   .muted {
-    margin: 0 0 var(--space-2);
+    margin: var(--space-2) 0 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }

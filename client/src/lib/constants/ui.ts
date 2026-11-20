@@ -78,6 +78,8 @@ export type TableColumn = {
   label: string;
   sortable?: boolean;
   align?: TableAlignment;
+  // A fixed width for a column that only holds a control, such as a checkbox.
+  width?: string;
   sublabel?: string;
   accessibleLabel?: string;
 };

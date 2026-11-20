@@ -31,7 +31,7 @@
     <thead>
       <tr>
         {#each columns as column (column.key)}
-          <th scope="col" aria-sort={ariaSort(column)} aria-label={column.accessibleLabel} class:align-center={column.align === TableAlignment.CENTER} class:align-right={column.align === TableAlignment.RIGHT}>
+          <th scope="col" aria-sort={ariaSort(column)} aria-label={column.accessibleLabel} style:width={column.width} class:align-center={column.align === TableAlignment.CENTER} class:align-right={column.align === TableAlignment.RIGHT}>
             {#if header}
               {@render header(column)}
             {:else if column.sortable && onsort}

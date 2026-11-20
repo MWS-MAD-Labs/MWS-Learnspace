@@ -91,6 +91,7 @@ export enum InterventionPickColumn {
 }
 
 export enum StrategyPickColumn {
+  PICK = "pick",
   NAME = "name",
   OVERVIEW = "overview",
   DURATION = "duration",

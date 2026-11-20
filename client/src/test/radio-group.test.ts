@@ -56,4 +56,20 @@ describe("RadioGroup", () => {
 
     expect(onchange).toHaveBeenCalledWith("n");
   });
+
+  it("shows the legend as a heading and the options one under the other when stacked, with a detail line under each label", () => {
+    render(RadioGroup, { ...props, stacked: true, options: [{ value: "a", label: "Always", detail: "Every time" }, { value: "n", label: "Never" }] });
+
+    expect(screen.getByText("How often")).toHaveClass("shown");
+    expect(screen.getByText("Every time")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Always/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Always/ }).closest(".options")).toHaveClass("stacked");
+  });
+
+  it("keeps the legend for screen readers only, and the options in a row, unless stacked", () => {
+    render(RadioGroup, props);
+
+    expect(screen.getByText("How often")).not.toHaveClass("shown");
+    expect(screen.getAllByRole("radio")[0]!.closest(".options")).not.toHaveClass("stacked");
+  });
 });

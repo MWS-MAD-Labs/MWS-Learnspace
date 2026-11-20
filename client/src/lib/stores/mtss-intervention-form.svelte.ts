@@ -132,12 +132,6 @@ export class MtssInterventionFormState {
     }
   }
 
-  changeStudent() {
-    this.chosen = null;
-    this.form = { ...this.form, student_id: "" };
-    this.refusal = null;
-  }
-
   // A goal and strategies belong to a focus area and a tier. When either changes, what no longer fits is thrown away, and a
   // schedule that the new tier does not allow with it.
   #drop() {
