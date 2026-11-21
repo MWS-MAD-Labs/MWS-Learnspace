@@ -16,12 +16,11 @@ import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQue
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
-import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
 import { weekLabel } from "./iep-evidence.ts";
-import { formatSchoolDateTime, monthYearLabel, shortDateLabel, shortMonthLabel } from "./school-date.ts";
+import { monthYearLabel, shortDateLabel, shortMonthLabel } from "./school-date.ts";
 
 export enum IepColumn {
   STUDENT = "student",
@@ -33,7 +32,6 @@ export enum IepColumn {
   OPEN_ITEMS = "open-items",
   AWAITING = "awaiting",
   OVERDUE = "overdue",
-  UPDATED = "updated",
   ACTIONS = "actions",
   WAITING_PLAN = "waiting-plan",
 }
@@ -46,7 +44,6 @@ export const IEP_COLUMNS: readonly TableColumn[] = [
   { key: IepColumn.STATUS, label: IepColumnLabel.STATUS },
   { key: IepColumn.GOALS, label: IepColumnLabel.GOALS },
   { key: IepColumn.OPEN_ITEMS, label: IepColumnLabel.OPEN_ITEMS },
-  { key: IepColumn.UPDATED, label: IepColumnLabel.UPDATED },
 ];
 
 // Reviewers also see how many reports of each student wait for them, and the coordinator gets the action to mark a plan ready.
@@ -152,8 +149,6 @@ export function iepCell(item: IepStudent, key: string): string {
       return item.overdue_weeks > 0 ? `${item.overdue_weeks} ${item.overdue_weeks === 1 ? IepIncompleteText.OVERDUE_ONE : IepIncompleteText.OVERDUE_WEEKS}` : ClassText.EMPTY_VALUE;
     case IepColumn.WAITING_PLAN:
       return waitingPlanLabel(item);
-    case IepColumn.UPDATED:
-      return item.updated_at ? formatSchoolDateTime(item.updated_at, SCHOOL_TIME_ZONE) : ClassText.EMPTY_VALUE;
     default:
       return "";
   }

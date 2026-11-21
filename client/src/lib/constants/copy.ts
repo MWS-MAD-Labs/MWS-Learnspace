@@ -940,7 +940,6 @@ export enum IepColumnLabel {
   STATUS = "Status",
   GOALS = "Active Goals",
   OPEN_ITEMS = "Open Items",
-  UPDATED = "Updated",
   ACTIONS = "Action",
   WAITING_PLAN = "Plan",
 }
