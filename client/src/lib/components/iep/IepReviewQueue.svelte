@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import IepReportTable from "#lib/components/iep/IepReportTable.svelte";
-  import { ErrorState, InlineLoader, Select, TabList } from "#lib/components/ui/index.ts";
+  import { ErrorState, InlineLoader, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepReportText, IepReviewQueueText } from "#lib/constants/copy.ts";
   import { ALL_REPORT_TYPES, IepReportType, IepReviewStage } from "#lib/constants/iep.ts";
@@ -23,12 +23,14 @@
 </script>
 
 <section class="review" aria-label={IepReviewQueueText.CAPTION}>
-  <TabList id="iep-review-queue" label={IepReviewQueueText.TABS_LABEL} tabs={REVIEW_QUEUE_TABS} value={queue.queue} onchange={(value) => queue.setQueue(value)} />
   <div class="bar">
-    {#if stages.length > 1}
-      <Select id="iep-review-stage" label={IepReviewQueueText.STAGE_LABEL} options={stageOptions} value={queue.stage} onchange={(value) => queue.setStage(value)} />
-    {/if}
-    <Select id="iep-review-type" label={IepReportText.TYPE_LABEL} options={typeOptions} value={queue.type} onchange={(value) => queue.setType(value)} />
+    <SegmentedControl id="iep-review-queue" legend={IepReviewQueueText.TABS_LABEL} options={REVIEW_QUEUE_TABS} value={queue.queue} onchange={(value) => queue.setQueue(value)} />
+    <div class="filters">
+      {#if stages.length > 1}
+        <Select id="iep-review-stage" label={IepReviewQueueText.STAGE_LABEL} hideLabel options={stageOptions} value={queue.stage} onchange={(value) => queue.setStage(value)} />
+      {/if}
+      <Select id="iep-review-type" label={IepReportText.TYPE_LABEL} hideLabel options={typeOptions} value={queue.type} onchange={(value) => queue.setType(value)} />
+    </div>
   </div>
   {#if queue.status === LoadStatus.OK && queue.data && queue.slice}
     <IepReportTable
@@ -59,7 +61,14 @@
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-3);
   }
 </style>

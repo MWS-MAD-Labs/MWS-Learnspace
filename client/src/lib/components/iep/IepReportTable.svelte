@@ -21,6 +21,8 @@
   };
 
   let { id, items, columns, caption, empty, slice, pageSize, onpage, onpagesize }: Props = $props();
+  // In a list of several students the name opens the report; in the reports of one student the period does.
+  const byStudent = $derived(columns.some((column) => column.key === ReportColumn.STUDENT));
 </script>
 
 {#if slice.total === 0}
@@ -29,9 +31,13 @@
   <Table {columns} rows={items} rowKey={(item) => item.id} {caption}>
     {#snippet cell(item, column)}
       {#if column.key === ReportColumn.STUDENT}
-        {item.student.full_name}
+        <a class="link" href={iepReportRoute(item.student.id, item.id)}>{item.student.full_name}</a>
       {:else if column.key === ReportColumn.PERIOD}
-        <a class="link" href={iepReportRoute(item.student.id, item.id)}><span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span></a>
+        {#if byStudent}
+          <span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span>
+        {:else}
+          <a class="link" href={iepReportRoute(item.student.id, item.id)}><span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span></a>
+        {/if}
       {:else if column.key === ReportColumn.STATUS}
         <Badge label={REPORT_STATUS_LABEL[item.status]} tone={REPORT_STATUS_TONE[item.status]} />
       {:else if column.key === ReportColumn.UPDATED}
@@ -46,9 +52,14 @@
 
 <style lang="scss">
   .link {
-    color: var(--color-text);
-    font-weight: 500;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 </style>

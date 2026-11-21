@@ -31,8 +31,8 @@ describe("the queue of reports of a reviewer", () => {
     await screen.findByRole("table", { name: IepReviewQueueText.CAPTION });
     expect(cells(rows()[0]!).slice(0, 4)).toEqual(["Budi", "Weekly", "14 Sept to 20 Sept 2026", "Coordinator Review"]);
     expect(within(rows()[0]!).getByRole("link")).toHaveAttribute("href", `/iep/students/${BUDI}/reports/${waiting.id}`);
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual([IepReviewQueueText.AWAITING, IepReviewQueueText.REVISION_REQUESTED, IepReviewQueueText.APPROVED, IepReviewQueueText.ALL]);
-    expect(screen.getByRole("tab", { name: IepReviewQueueText.AWAITING })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("radio").slice(0, 4).map((radio) => radio.closest("label")?.textContent?.trim())).toEqual([IepReviewQueueText.AWAITING, IepReviewQueueText.REVISION_REQUESTED, IepReviewQueueText.APPROVED, IepReviewQueueText.ALL]);
+    expect(screen.getByRole("radio", { name: IepReviewQueueText.AWAITING })).toBeChecked();
   });
 
   it("asks the server for the list that was chosen, each with its own empty words", async () => {
@@ -45,12 +45,12 @@ describe("the queue of reports of a reviewer", () => {
     render(IepReviewQueue, { stages: [IepReviewStage.COORDINATOR] });
     expect(await screen.findByText(IepReviewQueueText.EMPTY_AWAITING)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("tab", { name: IepReviewQueueText.REVISION_REQUESTED }));
+    await userEvent.click(screen.getByRole("radio", { name: IepReviewQueueText.REVISION_REQUESTED }));
     await vi.waitFor(() => expect(rows()).toHaveLength(1));
     expect(cells(rows()[0]!)[3]).toBe("Revision Requested");
-    await userEvent.click(screen.getByRole("tab", { name: IepReviewQueueText.APPROVED }));
+    await userEvent.click(screen.getByRole("radio", { name: IepReviewQueueText.APPROVED }));
     expect(await screen.findByText(IepReviewQueueText.EMPTY_APPROVED)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: IepReviewQueueText.ALL }));
+    await userEvent.click(screen.getByRole("radio", { name: IepReviewQueueText.ALL }));
     expect(await screen.findByText(IepReviewQueueText.EMPTY_ALL)).toBeInTheDocument();
     expect(requested(fetch).some((url) => url.includes("queue=REVISION_REQUESTED") && url.includes("stage=COORDINATOR"))).toBe(true);
   });
@@ -106,5 +106,18 @@ describe("the rules of the queue", () => {
     expect(firstReviewStage([Permission.IEP_MANAGE, Permission.IEP_APPROVE])).toBe(IepReviewStage.COORDINATOR);
     expect(firstReviewStage([Permission.IEP_APPROVE])).toBe(IepReviewStage.DIRECTOR);
     expect(firstReviewStage([Permission.IEP_READ, Permission.IEP_WRITE])).toBeNull();
+  });
+});
+
+describe("the way into a report from the queue", () => {
+  it("opens the report from the name of the student, not from the period", async () => {
+    const waiting = reportItem({ status: IepReportStatus.COORDINATOR_REVIEW, student: { id: BUDI, full_name: "Budi" } });
+    mockApi({ [path()]: [page([waiting])] });
+    render(IepReviewQueue, { stages: [IepReviewStage.COORDINATOR] });
+
+    await screen.findByRole("table", { name: IepReviewQueueText.CAPTION });
+
+    expect(screen.getByRole("link", { name: "Budi" })).toHaveAttribute("href", `/iep/students/${BUDI}/reports/${waiting.id}`);
+    expect(within(rows()[0]!).getAllByRole("link")).toHaveLength(1);
   });
 });
