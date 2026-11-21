@@ -2,7 +2,7 @@
   import { Check } from "@lucide/svelte";
   import { Badge, EmptyState, IconButton, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
   import { ClassText, IepListText, IepText } from "#lib/constants/copy.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepQueue } from "#lib/constants/iep.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
   import type { IepListState } from "#lib/stores/iep-list.svelte.ts";
@@ -14,7 +14,7 @@
 {#if list.slice && list.slice.total === 0}
   <EmptyState title={list.queue === IepQueue.READY_TO_MARK ? IepListText.EMPTY_READY : list.queue === IepQueue.REPORTS_TO_REVIEW ? IepListText.EMPTY_REVIEW : IepText.EMPTY} />
 {:else if list.slice && list.data}
-  <Table columns={iepColumns(reviewer, coordinator, list.queue)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
+  <Table columns={iepColumns(reviewer, coordinator, list.queue, list.data.items)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
     {#snippet cell(item, column)}
       {#if column.key === IepColumn.STUDENT}
         <a class="link" href={iepStudentRoute(item.student.id)}>{item.student.full_name}</a>
@@ -41,7 +41,7 @@
           {ClassText.EMPTY_VALUE}
         {/if}
       {:else if column.key === IepColumn.SE_TEACHER}
-        <span class="nowrap">{item.support_teacher ?? IepText.NOT_ASSIGNED}</span>
+        {#if item.support_teacher}<span class="nowrap">{item.support_teacher}</span>{:else}<Badge label={IepText.NOT_ASSIGNED} tone={BadgeTone.WARNING} />{/if}
       {:else if column.key === IepColumn.OPEN_ITEMS}
         {#if item.outstanding_actions.length > 0}
           <ListPopover
@@ -68,9 +68,14 @@
 
   .link {
     color: var(--color-primary);
-    font-weight: 500;
+    font-weight: 600;
     white-space: nowrap;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 </style>

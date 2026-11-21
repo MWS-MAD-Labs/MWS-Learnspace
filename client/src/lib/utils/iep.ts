@@ -48,7 +48,15 @@ export const IEP_COLUMNS: readonly TableColumn[] = [
 
 // Reviewers also see how many reports of each student wait for them, and the coordinator gets the action to mark a plan ready.
 // In the list of plans to mark, the week of the plan that waits comes right after the student.
-export const iepColumns = (reviewer: boolean, coordinator = false, queue: IepQueue = IepQueue.ALL): readonly TableColumn[] => {
+// The columns that only say something for some students (the reports waiting, the weeks late, the open items) are left out of a
+// list where none of the students has a value in them. Without rows, every column is there.
+const EMPTY_WHEN_NONE: Partial<Record<string, (item: IepStudent) => boolean>> = {
+  [IepColumn.AWAITING]: (item) => item.awaiting_review > 0,
+  [IepColumn.OVERDUE]: (item) => item.overdue_weeks > 0,
+  [IepColumn.OPEN_ITEMS]: (item) => item.outstanding_actions.length > 0,
+};
+
+export const iepColumns = (reviewer: boolean, coordinator = false, queue: IepQueue = IepQueue.ALL, rows?: readonly IepStudent[]): readonly TableColumn[] => {
   const base =
     queue === IepQueue.READY_TO_MARK
       ? IEP_COLUMNS.flatMap((column) => (column.key === IepColumn.STUDENT ? [column, { key: IepColumn.WAITING_PLAN, label: IepColumnLabel.WAITING_PLAN }] : [column]))
@@ -58,8 +66,17 @@ export const iepColumns = (reviewer: boolean, coordinator = false, queue: IepQue
         column.key === IepColumn.STATUS ? [column, { key: IepColumn.AWAITING, label: IepListText.AWAITING_REVIEW }, { key: IepColumn.OVERDUE, label: IepIncompleteText.OVERDUE }] : [column],
       )
     : base;
-  return coordinator ? [...columns, { key: IepColumn.ACTIONS, label: IepColumnLabel.ACTIONS }] : columns;
+  const shown = rows ? columns.filter((column) => !EMPTY_WHEN_NONE[column.key] || rows.some(EMPTY_WHEN_NONE[column.key]!)) : columns;
+  return coordinator ? [...shown, { key: IepColumn.ACTIONS, label: IepColumnLabel.ACTIONS }] : shown;
 };
+
+// The line under the title: how many students, and how many plans and reports wait, when the person has such lists.
+export function iepSummary(total: number, counts: IepQueueCounts | null): string[] {
+  const parts = [`${total} ${total === 1 ? IepListText.STUDENT_ONE : IepListText.STUDENT_MANY}`];
+  if (counts && counts.ready_to_mark > 0) parts.push(`${counts.ready_to_mark} ${IepListText.TO_MARK}`);
+  if (counts && counts.reports_to_review > 0) parts.push(`${counts.reports_to_review} ${IepListText.TO_REVIEW}`);
+  return parts;
+}
 
 // A draft that can be marked ready says so in its status; every other plan keeps the name of its state.
 export const iepListStatus = (item: IepStudent): { label: string; tone: BadgeTone } =>

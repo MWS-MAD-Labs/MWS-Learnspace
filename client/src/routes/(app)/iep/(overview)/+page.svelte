@@ -12,13 +12,14 @@
   import { IepListState } from "#lib/stores/iep-list.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports, reviewStages } from "#lib/utils/iep-report.ts";
-  import { PLAN_STATUS_LABEL, iepQueueTabs } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, iepQueueTabs, iepSummary } from "#lib/utils/iep.ts";
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const list = new IepListState();
   const reviewer = $derived(canReviewReports(session.user?.permissions ?? []));
   const stages = $derived(reviewStages(session.user?.permissions ?? []));
   const coordinator = $derived(session.user?.permissions.includes(Permission.IEP_MANAGE) ?? false);
+  const summary = $derived(list.data ? iepSummary(list.data.paging.total, list.counts).join(" · ") : "");
   const tabs = $derived(iepQueueTabs(session.user?.permissions ?? [], list.counts));
   type StatusFilter = IepPlanStatus | typeof ALL_PLAN_STATUSES;
   const statusOptions: { value: StatusFilter; label: string }[] = [
@@ -47,10 +48,13 @@
     {#if list.queue === IepQueue.REPORTS_TO_REVIEW && stages.length > 0}
       <IepReviewQueue {stages} />
     {:else}
-      <div class="bar">
-        <Select id="iep-status" label={IepText.STATUS_LABEL} options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />
-      </div>
       {#if list.status === LoadStatus.OK && list.data}
+        <div class="bar">
+          <p class="summary">{summary}</p>
+          <div class="filter">
+            <Select id="iep-status" label={IepListText.FILTER_STATUS} hideLabel options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />
+          </div>
+        </div>
         <IepStudentTable {list} {reviewer} {coordinator} />
       {:else if list.status === LoadStatus.UNAVAILABLE || list.status === LoadStatus.FORBIDDEN || list.status === LoadStatus.NOT_FOUND}
         <ErrorState title={IepText.FAILED_TITLE} onretry={() => list.load()} />
@@ -71,7 +75,19 @@
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--space-3);
+  }
+
+  .summary {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .filter {
+    min-width: 12rem;
   }
 </style>

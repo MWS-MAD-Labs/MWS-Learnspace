@@ -1391,6 +1391,11 @@ export enum IepOverviewText {
 }
 
 export enum IepListText {
+  STUDENT_ONE = "student",
+  STUDENT_MANY = "students",
+  TO_MARK = "plans to mark ready",
+  TO_REVIEW = "reports to review",
+  FILTER_STATUS = "Filter by status",
   AWAITING_REVIEW = "Awaiting Review",
   ALL_STUDENTS = "All Students",
   READY_TO_MARK = "Ready to Mark",

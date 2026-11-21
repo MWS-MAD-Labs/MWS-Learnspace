@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -326,5 +326,26 @@ describe("the plans of a student", () => {
       expect(weekOfSearch(new URLSearchParams("week=soon"))).toBeNull();
       expect(weekOfSearch(new URLSearchParams(""))).toBeNull();
     });
+  });
+});
+
+describe("the list of students says what matters", () => {
+  const quiet = iepStudent({ awaiting_review: 0, overdue_weeks: 0, outstanding_actions: [] });
+
+  it("leaves out a column in which no student has a value, and keeps one in which some has", () => {
+    const labels = (rows: Parameters<typeof iepColumns>[3]) => iepColumns(true, false, undefined, rows).map((column) => column.label);
+
+    expect(labels([quiet])).not.toContain("Awaiting Review");
+    expect(labels([quiet])).not.toContain("Overdue");
+    expect(labels([quiet])).not.toContain("Open Items");
+    expect(labels([quiet, iepStudent({ awaiting_review: 2 })])).toContain("Awaiting Review");
+    expect(labels([quiet, iepStudent({ overdue_weeks: 1 })])).toContain("Overdue");
+    expect(iepColumns(true).map((column) => column.label)).toContain("Overdue");
+  });
+
+  it("summarises the number of students and the lists that wait", () => {
+    expect(iepSummary(1, null)).toEqual(["1 student"]);
+    expect(iepSummary(4, { all: 4, ready_to_mark: 0, reports_to_review: 0, attention: false })).toEqual(["4 students"]);
+    expect(iepSummary(4, { all: 4, ready_to_mark: 2, reports_to_review: 3, attention: true })).toEqual(["4 students", "2 plans to mark ready", "3 reports to review"]);
   });
 });
