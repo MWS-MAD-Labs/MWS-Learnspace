@@ -53,6 +53,7 @@
   .line,
   .comment {
     margin: 0;
+    color: var(--color-primary);
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }

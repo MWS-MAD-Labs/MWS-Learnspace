@@ -87,13 +87,12 @@ describe("the layout of a student", () => {
     });
   });
 
-  it("offers Overview and Plan for a plan that is not ready, with the overview as the open tab", async () => {
-    await open(IepPlanStatus.DRAFT);
+  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED])("shows no tabs for a plan that is %s, since only the plan is left, and sends the address of the student to the plan", async (status) => {
+    await open(status);
 
-    const nav = tabs()!;
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN]);
-    expect(within(nav).getByRole("link", { name: IepTabLabel.OVERVIEW })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Tab content")).toBeInTheDocument();
+    expect(tabs()).toBeNull();
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepPlanRoute(IEP_STUDENT_ID), { replaceState: true }));
+    expect(screen.queryByText("Tab content")).toBeNull();
   });
 
   it("offers Weekly Evidence and Reports too once the plan is ready", async () => {
@@ -119,10 +118,10 @@ describe("the layout of a student", () => {
     expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 
-  it("sends the address of evidence or reports back to the overview while the plan is not ready, without showing its content", async () => {
+  it("sends the address of evidence or reports to the plan while the plan is not ready, without showing its content", async () => {
     await open(IepPlanStatus.DRAFT, iepEvidenceRoute(IEP_STUDENT_ID));
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepStudentRoute(IEP_STUDENT_ID), { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepPlanRoute(IEP_STUDENT_ID), { replaceState: true }));
     expect(screen.queryByText("Tab content")).toBeNull();
   });
 
@@ -183,7 +182,7 @@ describe("the layout of a student", () => {
     const older = iepDesign({ plan: iepPlanInfo({ id: OLDER, period_start: "2026-10-26", period_end: "2026-11-01", month: "2026-10", week_number: 4 }), plan_status: IepPlanStatus.CLOSED });
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
-    mockApi({ [DESIGN]: [ok(iepDesign()), ok(iepDesign())], [iepPlanReadPath(OLDER)]: [ok(older)], [PLANS]: Array(4).fill(ok({ items })) });
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY })), ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepPlanReadPath(OLDER)]: [ok(older)], [PLANS]: Array(4).fill(ok({ items })) });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
@@ -213,12 +212,12 @@ describe("the week in the address of a student", () => {
   const OLDER = "4e7a0000-0000-4000-8000-000000000002";
   const plan = (id: string, period_start: string, week_number: number, month: string) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month, week_number, days: 7, closing: [], plan_status: IepPlanStatus.DRAFT, goal_count: 1, report: null });
   const items = [plan(PLAN_ID, "2026-11-02", 1, "2026-11"), plan(OLDER, "2026-10-26", 4, "2026-10")];
-  const older = () => iepDesign({ plan: iepPlanInfo({ id: OLDER, period_start: "2026-10-26", period_end: "2026-11-01", month: "2026-10", week_number: 4 }) });
+  const older = () => iepDesign({ plan_status: IepPlanStatus.READY, plan: iepPlanInfo({ id: OLDER, period_start: "2026-10-26", period_end: "2026-11-01", month: "2026-10", week_number: 4 }) });
 
   it("opens the week the address names, and keeps it in the links of the tabs", async () => {
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}?week=2026-10-26`);
-    const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepPlanReadPath(OLDER)]: [ok(older())], [PLANS]: Array(3).fill(ok({ items })) });
+    const fetch = mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepPlanReadPath(OLDER)]: [ok(older())], [PLANS]: Array(3).fill(ok({ items })) });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
@@ -232,7 +231,16 @@ describe("the week in the address of a student", () => {
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
     goto.mockClear();
-    mockApi({ [DESIGN]: [ok(iepDesign()), ok(iepDesign())], [iepPlanReadPath(OLDER)]: [ok(older())], [PLANS]: Array(4).fill(ok({ items })) });
+    mockApi({
+      [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY })), ok(iepDesign({ plan_status: IepPlanStatus.READY }))],
+      [iepPlanReadPath(OLDER)]: [ok(older())],
+      [PLANS]: Array(4).fill(ok({ items })),
+      [iepEvidenceWeeksPath(OLDER)]: [ok({ items: [] })],
+      [iepEvidenceWeeksPath(PLAN_ID)]: [ok({ items: [] })],
+      [iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" })]: [ok({ items: [], paging: { page: 1, size: 20, total: 0, total_pages: 1 } })],
+      [iepProgressPath(OLDER)]: [ok(iepProgress())],
+      [iepProgressPath(PLAN_ID)]: [ok(iepProgress())],
+    });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
@@ -253,7 +261,7 @@ describe("the week in the address of a student", () => {
       { id: "6a000000-0000-4000-8000-000000000002", month: "2026-11", week_number: 1, start_date: "2026-11-02", end_date: "2026-11-08", days: 7, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false, started: true },
       { id: "6a000000-0000-4000-8000-000000000003", month: "2026-11", week_number: 2, start_date: "2026-11-09", end_date: "2026-11-15", days: 7, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false, started: true },
     ];
-    mockApi({ [DESIGN]: [ok(iepDesign())], [PLANS]: Array(3).fill(ok({ items })), [iepWeeksPath()]: [ok({ items: calendar })] });
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [PLANS]: Array(3).fill(ok({ items })), [iepWeeksPath()]: [ok({ items: calendar })] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });

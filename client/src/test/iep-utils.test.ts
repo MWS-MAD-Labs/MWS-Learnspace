@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, needsReadyPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -145,8 +145,8 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has Overview and Plan, and the weekly and report tabs once the plan is ready", () => {
-    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN]);
+  it("has only the plan until it is ready, and then the overview, the plan, the weekly evidence and the reports", () => {
+    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.PLAN]);
     expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => [tab.label, tab.href])).toEqual([
       [IepTabLabel.OVERVIEW, base],
       [IepTabLabel.PLAN, `${base}/plan`],
@@ -165,11 +165,12 @@ describe("the tabs of a student", () => {
     expect(activeTabHref(`${base}/reportsx`, tabs)).toBe(base);
   });
 
-  it("tells the pages that wait for a ready plan from the others", () => {
-    expect(needsReadyPlan(`${base}/evidence`, IEP_STUDENT_ID)).toBe(true);
-    expect(needsReadyPlan(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
-    expect(needsReadyPlan(base, IEP_STUDENT_ID)).toBe(false);
-    expect(needsReadyPlan(`${base}/plan`, IEP_STUDENT_ID)).toBe(false);
+  it("tells the pages that wait for a ready plan from the plan", () => {
+    expect(leavesForPlan(`${base}/evidence`, IEP_STUDENT_ID)).toBe(true);
+    expect(leavesForPlan(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
+    expect(leavesForPlan(base, IEP_STUDENT_ID)).toBe(true);
+    expect(leavesForPlan(`${base}/plan`, IEP_STUDENT_ID)).toBe(false);
+    expect(leavesForPlan(`${base}x`, IEP_STUDENT_ID)).toBe(false);
   });
 });
 

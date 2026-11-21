@@ -9,12 +9,12 @@
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepStudentRoute, Route } from "#lib/constants/routes.ts";
+  import { Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, needsReadyPlan, planHasWeeks, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, planHasWeeks, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -54,11 +54,11 @@
     await student.selectPlan(planId);
     await keepWeekInAddress();
   }
-  // Evidence and reports are for a ready plan; for any other the address goes back to the overview.
-  const waiting = $derived(needsReadyPlan(page.url.pathname, studentId) && !ready);
+  // The overview, evidence and reports are for a ready plan; for any other the address goes to the plan.
+  const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);
 
   $effect(() => {
-    if (student.status === LoadStatus.OK && waiting) void goto(iepStudentRoute(studentId), { replaceState: true });
+    if (student.status === LoadStatus.OK && waiting) void goto(iepPlanRoute(studentId), { replaceState: true });
   });
 </script>
 
@@ -88,7 +88,9 @@
           onthisweek={() => pick(null)}
         />
       {/if}
-      <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />
+      {#if tabs.length > 1}
+        <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />
+      {/if}
       {#if !waiting}
         {@render children()}
       {/if}

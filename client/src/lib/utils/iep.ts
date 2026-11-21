@@ -205,17 +205,16 @@ export type IepStudentTab = { label: IepTabLabel; href: string };
 
 export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)}/plan`;
 
-// Overview and Plan are always there. Weekly evidence and the report are for a plan that is ready or closed.
+// Until the plan is ready or closed there is only the plan: the overview would say nothing the plan does not. Once it is, the
+// overview comes first, with the weekly evidence and the report after the plan.
 export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
+  const plan = { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) };
+  if (!ready) return [plan];
   return [
     { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) },
-    { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) },
-    ...(ready
-      ? [
-          { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },
-          { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId) },
-        ]
-      : []),
+    plan,
+    { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },
+    { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId) },
   ];
 }
 
@@ -226,9 +225,9 @@ export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[]):
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
-// The pages that wait for a ready plan.
-export const needsReadyPlan = (pathname: string, studentId: string) =>
-  [iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+// The pages that wait for a ready plan: the overview, the weekly evidence and the reports. Until then the address goes to the plan.
+export const leavesForPlan = (pathname: string, studentId: string) =>
+  pathname === iepStudentRoute(studentId) || [iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 // ---- What to do next on the plan
 

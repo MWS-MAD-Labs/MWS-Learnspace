@@ -76,7 +76,7 @@
         <a class="open" href={iepReportRoute(studentId, slot.item.id)}>{IepRunningText.OPEN}</a>
         {#if mayWrite && report && onsend && (report.can_submit || waiting)}
           <Button label={IepRunningText.SEND} loading={saving} disabled={!report.can_submit} onclick={() => onsend(report)} />
-          {#if waiting}<span class="muted">{IepRunningText.SEND_AFTER} {shortDateLabel(report.period_end)}</span>{/if}
+          {#if waiting}<span class="muted wait">{IepRunningText.SEND_AFTER} {shortDateLabel(report.period_end)}</span>{/if}
         {/if}
       </footer>
     {/if}
@@ -187,10 +187,15 @@
     gap: var(--space-3);
   }
 
+  // A link that looks like the outline Button next to it, so the two actions match.
   .open {
-    color: var(--color-text);
-    font-weight: 500;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    @include button-base;
+    @include button-outline;
+    padding: 0 var(--space-4);
+    text-decoration: none;
+  }
+
+  .wait {
+    flex-basis: 100%;
   }
 </style>

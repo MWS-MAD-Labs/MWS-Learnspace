@@ -77,6 +77,10 @@
     font-size: var(--text-md);
   }
 
+  .line {
+    color: var(--color-primary);
+  }
+
   .muted {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
@@ -102,5 +106,6 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-2);
+    color: var(--color-primary);
   }
 </style>
