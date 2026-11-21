@@ -23,7 +23,7 @@
   {#snippet cell(strategy, column)}
     {#if column.key === StrategyPickColumn.PICK}
       {@const checked = selected.includes(strategy.id)}
-      <Checkbox id="{id}-{strategy.id}" label={strategy.name} hideLabel {checked} disabled={full && !checked} onchange={() => ontoggle(strategy.id)} />
+      <Checkbox id="{id}-{strategy.id}" label={strategy.name} hideLabel round {checked} disabled={full && !checked} onchange={() => ontoggle(strategy.id)} />
     {:else if column.key === StrategyPickColumn.NAME}
       {strategy.name}
     {:else if column.key === StrategyPickColumn.OVERVIEW}

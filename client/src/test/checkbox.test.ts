@@ -25,4 +25,12 @@ describe("Checkbox", () => {
 
     expect(screen.getByText("Read Aloud")).not.toHaveClass("hidden");
   });
+
+  it("is square unless it is asked to be round", () => {
+    const { container, rerender } = render(Checkbox, { id: "agree", label: "Read Aloud" });
+    expect(container.querySelector(".box")).not.toHaveClass("round");
+
+    rerender({ id: "agree", label: "Read Aloud", round: true });
+    expect(container.querySelector(".box")).toHaveClass("round");
+  });
 });

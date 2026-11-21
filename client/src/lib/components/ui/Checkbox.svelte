@@ -7,10 +7,12 @@
     disabled?: boolean;
     // The label stays for screen readers when the checkbox sits in a table column with its own heading.
     hideLabel?: boolean;
+    // A round box instead of a square one.
+    round?: boolean;
     onchange?: (checked: boolean) => void;
   };
 
-  let { id, label, checked = false, indeterminate = false, disabled = false, hideLabel = false, onchange }: Props = $props();
+  let { id, label, checked = false, indeterminate = false, disabled = false, hideLabel = false, round = false, onchange }: Props = $props();
 </script>
 
 <label class="checkbox" for={id}>
@@ -22,7 +24,7 @@
     aria-checked={indeterminate ? "mixed" : checked}
     onchange={(event) => onchange?.(event.currentTarget.checked)}
   />
-  <span class="box" class:mixed={indeterminate} aria-hidden="true"></span>
+  <span class="box" class:mixed={indeterminate} class:round aria-hidden="true"></span>
   <span class="label" class:hidden={hideLabel}>{label}</span>
 </label>
 
@@ -53,6 +55,10 @@
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
     background: var(--color-surface-card);
+  }
+
+  .box.round {
+    border-radius: var(--radius-full);
   }
 
   input:checked + .box,
