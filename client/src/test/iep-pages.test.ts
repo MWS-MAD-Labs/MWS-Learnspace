@@ -84,7 +84,7 @@ describe("/iep", () => {
 
     const table = await screen.findByRole("table", { name: IepText.CAPTION });
 
-    expect(cells(bodyRows()[0]!).slice(0, 7)).toEqual(["Alya Putri", "Grade 1 Alpha", `2 ${IepText.NEED_MANY}`, "Sari Se", IepPlanStatusLabel.DRAFT, "1", "Sari Se"]);
+    expect(cells(bodyRows()[0]!).slice(0, 6)).toEqual(["Alya Putri", "Grade 1 Alpha", `2 ${IepText.NEED_MANY}`, "Sari Se", IepPlanStatusLabel.DRAFT, "1"]);
     expect(within(table).getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}`);
   });
 
@@ -258,18 +258,7 @@ describe("/iep", () => {
     await screen.findByRole("table");
 
     expect(screen.getByRole("button", { name: `1 ${IepText.OPEN_ONE}` })).toBeInTheDocument();
-    expect(cells(bodyRows()[1]!).slice(6, 8)).toEqual(["-", "-"]);
-  });
-
-  it("opens the responsible teachers when there are several", async () => {
-    mockApi({ [LIST]: [ok(iepList([iepStudent({ owners: ["Budi Se", "Sari Se"] })]))] });
-    as(READER);
-    render(ListPage);
-    await screen.findByRole("table");
-
-    await userEvent.click(screen.getByRole("button", { name: `2 ${IepText.OWNERS_MANY}` }));
-
-    expect(within(screen.getByRole("dialog")).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Budi Se", "Sari Se"]);
+    expect(cells(bodyRows()[1]!).slice(6, 7)).toEqual(["-"]);
   });
 
   it("asks for a state of the plan when it is filtered", async () => {

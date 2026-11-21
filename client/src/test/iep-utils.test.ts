@@ -30,8 +30,8 @@ describe("iepBackTarget", () => {
 });
 
 describe("the IEP table", () => {
-  it("has one column for each value, and open items and owners are their own columns", () => {
-    expect(IEP_COLUMNS.map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Active Goals", "Responsible", "Open Items", "Updated"]);
+  it("has one column for each value, and open items are their own column", () => {
+    expect(IEP_COLUMNS.map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Active Goals", "Open Items", "Updated"]);
   });
 
   it("gives the plain cells one value each", () => {
@@ -127,7 +127,7 @@ describe("what to do next on the plan", () => {
 describe("the columns of the student list", () => {
   it("adds Awaiting Review and Overdue after Status for a reviewer only", () => {
     expect(iepColumns(false)).toEqual(IEP_COLUMNS);
-    expect(iepColumns(true).map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Awaiting Review", "Overdue", "Active Goals", "Responsible", "Open Items", "Updated"]);
+    expect(iepColumns(true).map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Awaiting Review", "Overdue", "Active Goals", "Open Items", "Updated"]);
   });
 
   it("shows how many weeks are late in words, or a dash for none", () => {

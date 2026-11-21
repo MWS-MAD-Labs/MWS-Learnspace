@@ -42,19 +42,6 @@
         {/if}
       {:else if column.key === IepColumn.SE_TEACHER}
         <span class="nowrap">{item.support_teacher ?? IepText.NOT_ASSIGNED}</span>
-      {:else if column.key === IepColumn.OWNERS}
-        {#if item.owners.length === 1}
-          {item.owners[0]}
-        {:else if item.owners.length > 1}
-          <ListPopover
-            id="iep-owners-{item.student.id}"
-            label="{item.owners.length} {IepText.OWNERS_MANY}"
-            dialogLabel="{IepText.OWNERS_LIST}: {item.student.full_name}"
-            groups={[{ items: item.owners.map((name) => ({ label: name })) }]}
-          />
-        {:else}
-          {ClassText.EMPTY_VALUE}
-        {/if}
       {:else if column.key === IepColumn.OPEN_ITEMS}
         {#if item.outstanding_actions.length > 0}
           <ListPopover

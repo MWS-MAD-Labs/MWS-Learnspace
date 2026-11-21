@@ -30,7 +30,6 @@ export enum IepColumn {
   SE_TEACHER = "se-teacher",
   STATUS = "status",
   GOALS = "goals",
-  OWNERS = "owners",
   OPEN_ITEMS = "open-items",
   AWAITING = "awaiting",
   OVERDUE = "overdue",
@@ -46,7 +45,6 @@ export const IEP_COLUMNS: readonly TableColumn[] = [
   { key: IepColumn.SE_TEACHER, label: IepColumnLabel.SE_TEACHER },
   { key: IepColumn.STATUS, label: IepColumnLabel.STATUS },
   { key: IepColumn.GOALS, label: IepColumnLabel.GOALS },
-  { key: IepColumn.OWNERS, label: IepColumnLabel.OWNERS },
   { key: IepColumn.OPEN_ITEMS, label: IepColumnLabel.OPEN_ITEMS },
   { key: IepColumn.UPDATED, label: IepColumnLabel.UPDATED },
 ];
@@ -141,7 +139,7 @@ export function waitingPlanLabel(item: Pick<IepStudent, "plan" | "ready_plan_cou
   return item.ready_plan_count > 1 ? `${planWeekName(item.plan)} +${item.ready_plan_count - 1}` : planWeekName(item.plan);
 }
 
-// The plain cells. The student, status, owners and open items have their own markup.
+// The plain cells. The student, status and open items have their own markup.
 export function iepCell(item: IepStudent, key: string): string {
   switch (key) {
     case IepColumn.CLASS:
