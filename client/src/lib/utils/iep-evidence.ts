@@ -6,6 +6,12 @@ import type { Evidence, EvidenceEntry, EvidenceEntryBody, EvidenceGoal } from "#
 import { addDays, shortDateLabel, shortMonthLabel, weekRange, monthYearLabel } from "./school-date.ts";
 import type { SelectOption } from "./select.ts";
 
+// How many of the goals of a week have an entry, and how many of the entries confirm an achievement.
+export function evidenceSummary(goals: readonly EvidenceGoal[], entries: readonly EvidenceEntry[]): { written: number; total: number; achieved: number } {
+  const written = goals.filter((goal) => entries.some((entry) => entry.goal_id === goal.id)).length;
+  return { written, total: goals.length, achieved: entries.filter((entry) => entry.achievement_confirmed).length };
+}
+
 export const EVIDENCE_STATE_LABEL: Record<IepEvidenceState, IepEvidenceStateLabel> = {
   [IepEvidenceState.NOT_STARTED]: IepEvidenceStateLabel.NOT_STARTED,
   [IepEvidenceState.DRAFT]: IepEvidenceStateLabel.DRAFT,

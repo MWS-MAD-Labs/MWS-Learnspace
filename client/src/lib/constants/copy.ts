@@ -1152,8 +1152,8 @@ export enum IepEvidenceStateLabel {
 
 export enum IepEvidenceText {
   EDIT_ENTRY = "Edit Evidence",
-  SHOW_DETAILS = "Show Details",
-  HIDE_DETAILS = "Hide Details",
+  GOALS_WRITTEN = "Goals Written",
+  GOALS_ACHIEVED = "Achieved This Week",
   NO_SCHOOL_OPTION = "No school",
   NOT_STARTED = "This week has not started yet",
   ATTACHMENTS = "Attachments",

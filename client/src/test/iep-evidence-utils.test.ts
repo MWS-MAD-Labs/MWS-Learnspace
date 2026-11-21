@@ -5,6 +5,7 @@ import {
   EVIDENCE_STATE_TONE,
   SCORES,
   canAchieve,
+  evidenceSummary,
   emptyEntryForm,
   entryErrors,
   entryFormsOf,
@@ -189,5 +190,19 @@ describe("state tones", () => {
       [IepEvidenceState.DRAFT]: BadgeTone.WARNING,
       [IepEvidenceState.SUBMITTED]: BadgeTone.SUCCESS,
     });
+  });
+});
+
+describe("evidenceSummary", () => {
+  const goals = [evidenceGoal(), evidenceGoal({ id: "e7a10000-0000-4000-8000-0000000000aa" })];
+
+  it("counts the goals that have an entry and the entries that confirm an achievement", () => {
+    expect(evidenceSummary(goals, [])).toEqual({ written: 0, total: 2, achieved: 0 });
+    expect(evidenceSummary(goals, [evidenceEntry({ goal_id: goals[0]!.id })])).toEqual({ written: 1, total: 2, achieved: 0 });
+    expect(evidenceSummary(goals, [evidenceEntry({ goal_id: goals[0]!.id, achievement_confirmed: true }), evidenceEntry({ goal_id: goals[1]!.id })])).toEqual({ written: 2, total: 2, achieved: 1 });
+  });
+
+  it("does not count an entry of a goal that is no longer in effect as written, but counts its achievement", () => {
+    expect(evidenceSummary(goals, [evidenceEntry({ goal_id: "e7a10000-0000-4000-8000-0000000000bb", achievement_confirmed: true })])).toEqual({ written: 0, total: 2, achieved: 1 });
   });
 });

@@ -4,7 +4,7 @@
   import IepEvidenceAttachments from "#lib/components/iep/IepEvidenceAttachments.svelte";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
   import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
-  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText, IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
   import { IepEvidenceState } from "#lib/constants/iep.ts";
@@ -15,7 +15,7 @@
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE } from "#lib/utils/iep-evidence.ts";
+  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, evidenceSummary } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints, splitPoints } from "#lib/utils/points.ts";
   import { canWriteReports } from "#lib/utils/iep-report.ts";
 
@@ -44,6 +44,7 @@
   const entryOf = (goalId: string) => evidence?.entries.find((entry) => entry.goal_id === goalId) ?? null;
   // Entries of goals that are no longer active, such as one achieved by this very week.
   const closedEntries = $derived(evidence ? evidence.entries.filter((entry) => !evidence.goals.some((goal) => goal.id === entry.goal_id)) : []);
+  const summary = $derived(evidence ? evidenceSummary(evidence.goals, evidence.entries) : null);
   const locked = $derived(evidence?.state === IepEvidenceState.SUBMITTED);
 </script>
 
@@ -57,6 +58,10 @@
             {IepEvidenceText.STATE_LABEL}
             <Badge label={EVIDENCE_STATE_LABEL[evidence.state]} tone={EVIDENCE_STATE_TONE[evidence.state]} />
           </span>
+          {#if summary && summary.total > 0}
+            <span class="state">{IepEvidenceText.GOALS_WRITTEN} <strong>{summary.written} / {summary.total}</strong></span>
+            <span class="state">{IepEvidenceText.GOALS_ACHIEVED} <strong>{summary.achieved}</strong></span>
+          {/if}
         </div>
         <div class="actions">
           {#if state.canManage}
@@ -82,6 +87,7 @@
       {:else if evidence.goals.length === 0 && closedEntries.length === 0}
         <EmptyState title={IepEvidenceText.NO_GOALS} />
       {:else}
+        <Card>
         <div class="goals">
           {#each evidence.goals as goal (goal.id)}
             <IepEvidenceGoal
@@ -99,6 +105,7 @@
             <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} {state} />
           {/each}
         </div>
+        </Card>
       {/if}
       {#if state.attachments.length > 0 || state.canAttach}
         <IepEvidenceAttachments {state} />
@@ -160,6 +167,11 @@
   .goals {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-5, var(--space-4));
+  }
+
+  strong {
+    color: var(--color-primary);
+    font-weight: 600;
   }
 </style>

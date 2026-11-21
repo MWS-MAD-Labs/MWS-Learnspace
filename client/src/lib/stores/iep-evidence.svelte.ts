@@ -36,7 +36,6 @@ export class IepEvidenceWeekState {
   noSchoolWeeks = $state<string[]>([]);
   forms = $state<EntryForms>({});
   // The goals whose card is open, and those whose form is open for writing.
-  expanded = $state<string[]>([]);
   editing = $state<string[]>([]);
   // The forms as they were loaded, to tell whether there is something unsaved.
   readonly #baseline = new Baseline(() => this.forms);
@@ -92,7 +91,6 @@ export class IepEvidenceWeekState {
       this.status = result.status;
       return;
     }
-    if (week !== this.week) this.expanded = [];
     this.week = week;
     this.#show(result.data);
     this.status = LoadStatus.OK;
@@ -116,18 +114,12 @@ export class IepEvidenceWeekState {
 
   // ---- The forms
 
-  isExpanded = (goalId: string) => this.expanded.includes(goalId);
   isEditing = (goalId: string) => this.editing.includes(goalId);
-
-  toggle(goalId: string) {
-    this.expanded = this.isExpanded(goalId) ? this.expanded.filter((id) => id !== goalId) : [...this.expanded, goalId];
-  }
 
   // Opens the form of a goal: a new entry when there is none yet, the saved one otherwise.
   edit(goalId: string) {
     this.addEntry(goalId);
     if (!this.isEditing(goalId)) this.editing = [...this.editing, goalId];
-    if (!this.isExpanded(goalId)) this.expanded = [...this.expanded, goalId];
   }
 
   addEntry(goalId: string) {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "@lucide/svelte";
+  import { Pencil, Plus, Trash2 } from "@lucide/svelte";
   import { Badge, IconButton, PointList, RadioGroup, Select, Textarea } from "#lib/components/ui/index.ts";
   import { IepEvidenceFormText, IepEvidenceText, IepText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
@@ -24,7 +24,6 @@
 
   let { goalId, title, goalRest = [], criteria = [], entry, form, note, state }: Props = $props();
 
-  const expanded = $derived(state.isExpanded(goalId));
   const editing = $derived(form !== undefined && state.isEditing(goalId));
   const errors = $derived(form && state.touched ? entryErrors(form) : {});
   const scoreOptions = SCORES.map((score) => ({ value: score, label: score }));
@@ -53,8 +52,6 @@
         {#if entry}
           <Badge label="{IepEvidenceText.SCORE} {entry.score}" tone={BadgeTone.PRIMARY} />
           {#if entry.achievement_confirmed}<span class="achieved">{IepEvidenceText.ACHIEVED}</span>{/if}
-        {:else}
-          <span class="muted">{form || !note ? IepEvidenceText.NO_ENTRY_YET : note}</span>
         {/if}
       </p>
     </div>
@@ -62,24 +59,14 @@
       {#if editing}
         <span class="remove"><IconButton label={IepEvidenceText.REMOVE_ENTRY} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.removeEntry(goalId)} /></span>
       {:else if form && entry}
-        <IconButton label={IepEvidenceText.EDIT_ENTRY} icon={Pencil} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} disabled={state.notStarted} onclick={() => state.edit(goalId)} />
+        <IconButton label={IepEvidenceText.EDIT_ENTRY} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.notStarted} onclick={() => state.edit(goalId)} />
       {:else if form}
-        <IconButton label={IepEvidenceText.ADD_ENTRY} icon={Plus} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} disabled={state.notStarted} onclick={() => state.edit(goalId)} />
+        <IconButton label={IepEvidenceText.ADD_ENTRY} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.notStarted} onclick={() => state.edit(goalId)} />
       {/if}
-      <IconButton
-        label={expanded ? IepEvidenceText.HIDE_DETAILS : IepEvidenceText.SHOW_DETAILS}
-        icon={expanded ? ChevronUp : ChevronDown}
-        variant={ButtonVariant.GHOST}
-        size={IconButtonSize.COMPACT}
-        expanded={expanded}
-        controls="evidence-body-{goalId}"
-        onclick={() => state.toggle(goalId)}
-      />
     </div>
   </header>
 
-  {#if expanded}
-    <div class="body" id="evidence-body-{goalId}">
+  <div class="body" id="evidence-body-{goalId}">
       {#if goalRest.length > 0}
         <div class="criteria"><PointList points={goalRest} /></div>
       {/if}
@@ -129,8 +116,7 @@
       {:else}
         <p class="muted">{note ?? (form ? IepEvidenceText.NO_ENTRY_YET : IepEvidenceText.NO_ENTRY)}</p>
       {/if}
-    </div>
-  {/if}
+  </div>
 </article>
 
 <style lang="scss">
@@ -138,10 +124,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-card);
+    font-size: var(--text-sm);
+
+    & + & {
+      padding-top: var(--space-5, var(--space-4));
+      border-top: 1px solid var(--color-border-subtle);
+    }
   }
 
   .head {
@@ -155,7 +143,9 @@
   h3 {
     flex: 1 1 18rem;
     margin: 0;
-    font-size: var(--text-md);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 700;
     overflow-wrap: anywhere;
   }
 
@@ -263,5 +253,10 @@
 
   dl {
     @include iep-detail-list;
+
+    dd {
+      color: var(--color-primary);
+      font-size: var(--text-sm);
+    }
   }
 </style>
