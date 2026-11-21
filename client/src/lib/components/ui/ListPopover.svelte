@@ -78,6 +78,7 @@
     font: inherit;
     font-weight: 600;
     text-align: left;
+    white-space: nowrap;
     cursor: pointer;
 
     &:hover {
