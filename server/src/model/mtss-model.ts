@@ -28,7 +28,7 @@ export type MtssStrategyResponse = {
   tags: string[];
   is_active: boolean;
   version: number;
-  created_by: MtssPersonRef;
+  created_by: MtssPersonRef | null;
   created_at: string;
   updated_at: string;
 };

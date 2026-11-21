@@ -11,7 +11,7 @@ const READER = [Permission.USE, Permission.MTSS_READ];
 const WRITER = [...READER, Permission.MTSS_WRITE];
 const MANAGER = [...READER, Permission.MTSS_MANAGE];
 
-type Strategy = { id: string; name: string; tiers: string[]; focus_areas: { id: string; name: string }[]; tags: string[]; is_active: boolean; version: number; created_by: { person_id: string; name: string } };
+type Strategy = { id: string; name: string; tiers: string[]; focus_areas: { id: string; name: string }[]; tags: string[]; is_active: boolean; version: number; created_by: { person_id: string; name: string } | null };
 type Page = { items: Strategy[]; paging: { page: number; size: number; total: number; total_pages: number } };
 
 // The focus areas that come with the system, by the name in lower case.
@@ -62,7 +62,7 @@ describe("the strategy library", () => {
     expect(created.status).toBe(201);
     expect(created.body.data).toMatchObject({ tiers: ["TIER_2"], tags: ["mentor"], is_active: true, version: 1 });
     expect(created.body.data!.focus_areas.map((item) => item.name)).toEqual(["Behavior", "SEL"]);
-    expect(created.body.data!.created_by.person_id).toBe(world.coordinator.sub);
+    expect(created.body.data!.created_by?.person_id).toBe(world.coordinator.sub);
     expect(refused.status).toBe(403);
   });
 
@@ -168,5 +168,33 @@ describe("the strategy library", () => {
 
     expect((await call("GET", "/api/mtss/strategies/6a000000-0000-4000-8000-000000000001", reader)).status).toBe(404);
     expect((await call("GET", "/api/mtss/strategies/not-an-id", reader)).status).toBe(400);
+  });
+});
+
+describe("the strategies that come with the system", () => {
+  it("are in the library with no author, each for a focus area and at least one tier, within the limits", async () => {
+    const starters = await prismaClient.mtssStrategy.findMany({ where: { created_by_id: null }, include: { focus_areas: true } });
+
+    expect(starters.length).toBeGreaterThanOrEqual(15);
+    for (const row of starters) {
+      expect(row.is_active).toBe(true);
+      expect(row.focus_areas.length).toBeGreaterThan(0);
+      expect(row.tiers.length).toBeGreaterThan(0);
+      expect(row.name.length).toBeLessThanOrEqual(100);
+      expect(row.steps.length).toBeGreaterThan(0);
+      expect(row.name_key).toBe(row.name.toLowerCase());
+    }
+  });
+
+  it("cover every focus area that is not Other, and Universal Support has some that fit every area", async () => {
+    const covered = new Set((await prismaClient.mtssStrategyFocusArea.findMany({ where: { strategy: { created_by_id: null } }, select: { focus_area_id: true } })).map((link) => link.focus_area_id));
+    for (const key of ["literacy", "mathematics", "indonesian", "english", "behavior", "sel", "attendance", "universal support"]) expect(covered.has(area[key]!)).toBe(true);
+  });
+
+  it("show up for a reader, with no author", async () => {
+    const cookie = await signIn(world.teacherOne, READER);
+    const page = (await call<Page>("GET", `/api/mtss/strategies?focus_area_id=${area.behavior}&size=100`, cookie)).body.data!;
+
+    expect(page.items.some((item) => item.name === "Check-In Check-Out" && item.created_by === null)).toBe(true);
   });
 });

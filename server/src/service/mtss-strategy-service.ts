@@ -30,7 +30,7 @@ const toResponse = (row: Row): MtssStrategyResponse => ({
   tags: row.tags,
   is_active: row.is_active,
   version: row.version,
-  created_by: { person_id: row.created_by.central_person_id, name: row.created_by.full_name ?? row.created_by.email },
+  created_by: row.created_by ? { person_id: row.created_by.central_person_id, name: row.created_by.full_name ?? row.created_by.email } : null,
   created_at: row.created_at.toISOString(),
   updated_at: row.updated_at.toISOString(),
 });

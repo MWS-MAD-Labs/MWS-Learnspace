@@ -1236,8 +1236,9 @@ model MtssStrategy {
   tags                       String[]
   is_active                  Boolean                    @default(true)
   version                    Int                        @default(1)
-  created_by_id              String                     @db.Uuid
-  created_by                 User                       @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  // Empty for the strategies that come with the system.
+  created_by_id              String?                    @db.Uuid
+  created_by                 User?                      @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
   changes                    MtssChange[]
   created_at                 DateTime                   @default(now())
   updated_at                 DateTime                   @updatedAt
