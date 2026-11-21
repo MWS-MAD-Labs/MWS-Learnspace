@@ -9,7 +9,7 @@
   import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
   import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
-  import { Button, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
+  import { Button, Card, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
   import { IepGoalListText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
   import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
@@ -78,12 +78,15 @@
       <IepNoteList notes={notesOf(design.notes, null)} {state} canWrite={design.can_write} canManage={design.can_manage} />
     </section>
   {/if}
+  <Card>
   <IepLearningContext student={design.student} hasSupportTeacher={design.supports.length > 0} />
+  </Card>
   {#if design.plan === null}
     <EmptyState title={IepPlanText.EMPTY_TITLE} message={IepPlanText.EMPTY_MESSAGE} />
   {:else if design.goals.length === 0}
     <EmptyState title={IepText.NO_PLAN} message={design.can_write ? IepText.NO_PLAN_MESSAGE : undefined} />
   {:else}
+    <Card>
     <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
     <div class="goals" aria-label={IepGoalListText.CAPTION}>
       {#each state.goalRows.rows as goal (goal.id)}
@@ -93,6 +96,7 @@
     {#if state.goalRows.total > 0}
       <Pagination id="iep-goals" slice={state.goalRows} pageSize={state.goalPageSize} onpage={(page) => state.setGoalPage(page)} onpagesize={(size) => state.setGoalPageSize(size)} />
     {/if}
+    </Card>
   {/if}
   <IepGoalDialog {state} />
   <IepNoteDialog {state} />
@@ -121,6 +125,7 @@
   .goals {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-5, var(--space-4));
+    margin-block: var(--space-4);
   }
 </style>

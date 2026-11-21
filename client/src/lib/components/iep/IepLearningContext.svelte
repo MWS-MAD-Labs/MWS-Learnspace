@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ListPopover, LongText } from "#lib/components/ui/index.ts";
+  import { ListPopover } from "#lib/components/ui/index.ts";
   import { IepText } from "#lib/constants/copy.ts";
   import type { IepDesign } from "#lib/validation/iep.ts";
   import { SPECIAL_NEED_LABEL } from "#lib/utils/iep.ts";
@@ -26,18 +26,18 @@
       <span class="muted">{IepText.NOT_RECORDED}</span>
     {/if}
   </div>
-  <div class="field block">
+  <div class="field">
     <span class="label">{IepText.SUPPORT_SUMMARY}</span>
     {#if student.learning_support_summary}
-      <LongText text={student.learning_support_summary} />
+      <span class="text">{student.learning_support_summary}</span>
     {:else}
       <span class="muted">{IepText.NOT_RECORDED}</span>
     {/if}
   </div>
-  <div class="field block">
+  <div class="field">
     <span class="label">{IepText.ACCOMMODATIONS}</span>
     {#if student.classroom_accommodations}
-      <LongText text={student.classroom_accommodations} />
+      <span class="text">{student.classroom_accommodations}</span>
     {:else}
       <span class="muted">{IepText.NOT_RECORDED}</span>
     {/if}
@@ -47,14 +47,49 @@
 <style lang="scss">
   .context {
     display: grid;
-    gap: var(--space-4);
-    padding-block: var(--space-4);
-    border-block: 1px solid var(--color-border);
+    gap: var(--space-3);
+    font-size: var(--text-sm);
   }
-  h2 { margin: 0; font-size: var(--text-base); }
-  .field { display: flex; align-items: center; gap: var(--space-3); }
-  .block { align-items: flex-start; flex-direction: column; }
-  .label { color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 600; }
-  .muted { color: var(--color-text-muted); }
-  .notice { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-base);
+  }
+
+  .field {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+    }
+  }
+
+  .label {
+    color: var(--color-text-muted);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .field > :not(.label) {
+    color: var(--color-primary);
+    line-height: 1.5;
+  }
+
+  .text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+  }
+
+  .notice {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
 </style>

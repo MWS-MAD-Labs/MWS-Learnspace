@@ -69,23 +69,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    border-inline-start: 3px solid var(--goal-accent, var(--color-border));
-    background: var(--color-surface-card);
-  }
+    font-size: var(--text-sm);
 
-  .info {
-    --goal-accent: var(--color-info);
-  }
-
-  .accent {
-    --goal-accent: var(--color-secondary);
-  }
-
-  .danger {
-    --goal-accent: var(--color-danger);
+    & + & {
+      padding-top: var(--space-5, var(--space-4));
+      border-top: 1px solid var(--color-border-subtle);
+    }
   }
 
   .head {
@@ -106,7 +95,9 @@
 
   h3 {
     margin: 0;
-    font-size: var(--text-md);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 700;
     overflow-wrap: anywhere;
   }
 
@@ -128,6 +119,11 @@
 
   dl {
     @include iep-detail-list;
+
+    dd {
+      color: var(--color-primary);
+      font-size: var(--text-sm);
+    }
   }
 
   .muted {
