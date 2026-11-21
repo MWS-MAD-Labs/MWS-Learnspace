@@ -77,7 +77,7 @@
   .count,
   .muted {
     margin: 0;
-    color: var(--color-text-muted);
+    color: var(--color-primary);
     font-size: var(--text-sm);
   }
 
@@ -109,7 +109,8 @@
 
   h3 {
     margin: 0;
-    font-size: var(--text-md);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
     font-weight: 700;
     overflow-wrap: anywhere;
   }
@@ -133,7 +134,8 @@
 
   .narrative {
     margin: 0;
-    font-size: var(--text-md);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
     line-height: 1.5;
     overflow-wrap: anywhere;
   }
@@ -161,12 +163,14 @@
 
   .text {
     margin: 0;
+    color: var(--color-primary);
     font-size: var(--text-sm);
     line-height: 1.5;
     overflow-wrap: anywhere;
   }
 
   .earlier summary {
+    color: var(--color-primary);
     cursor: pointer;
     font-size: var(--text-sm);
     font-weight: 600;
@@ -181,11 +185,9 @@
 
   .period {
     margin: 0;
+    color: var(--color-primary);
     font-size: var(--text-sm);
     font-weight: 600;
   }
 
-  .small .text {
-    font-size: var(--text-xs);
-  }
 </style>

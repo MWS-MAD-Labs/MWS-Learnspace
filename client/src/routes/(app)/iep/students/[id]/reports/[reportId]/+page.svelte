@@ -100,12 +100,13 @@
 
   .subtitle {
     margin: 0;
-    font-size: var(--text-md);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
   }
 
   .muted {
     margin: 0;
-    color: var(--color-text-muted);
+    color: var(--color-primary);
     font-size: var(--text-sm);
   }
 
