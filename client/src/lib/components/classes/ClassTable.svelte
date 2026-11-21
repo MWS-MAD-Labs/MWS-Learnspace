@@ -42,6 +42,8 @@
   } = $props();
 
   const hasFilters = $derived(onAcademicYear !== undefined);
+  // A column of the grades beyond the first says nothing when no class has any.
+  const shownColumns = $derived(columns.filter((column) => column.key !== ClassColumn.ADDITIONAL_GRADES || view.all.some((row) => row.additionalGrades.length > 0)));
   const yearOptions = $derived(academicYears.map((year) => ({ value: year.id, label: year.name })));
   const gradeOptions = $derived([{ value: ClassFilterValue.ALL, label: ClassTableText.ALL_GRADES }, ...grades.map((value) => ({ value, label: value }))]);
   const unitOptions = $derived([{ value: ClassFilterValue.ALL, label: ClassTableText.ALL_UNITS }, ...units.map((value) => ({ value, label: value }))]);
@@ -61,9 +63,9 @@
     />
     {#if hasFilters && academicYearId}
       <div class="filters">
-        <Select id="{id}-year" label={ClassTableText.ACADEMIC_YEAR} options={yearOptions} value={academicYearId} onchange={(value) => onAcademicYear?.(value)} />
-        <Select id="{id}-grade" label={ClassTableText.GRADE} options={gradeOptions} value={grade} onchange={(value) => onGrade?.(value)} />
-        <Select id="{id}-unit" label={ClassTableText.UNIT} options={unitOptions} value={unit} onchange={(value) => onUnit?.(value)} />
+        <Select id="{id}-year" label={ClassTableText.ACADEMIC_YEAR} hideLabel options={yearOptions} value={academicYearId} onchange={(value) => onAcademicYear?.(value)} />
+        <Select id="{id}-grade" label={ClassTableText.GRADE} hideLabel options={gradeOptions} value={grade} onchange={(value) => onGrade?.(value)} />
+        <Select id="{id}-unit" label={ClassTableText.UNIT} hideLabel options={unitOptions} value={unit} onchange={(value) => onUnit?.(value)} />
         {#if filtersChanged}
           <Button label={ClassTableText.RESET_FILTERS} variant={ButtonVariant.GHOST} onclick={() => onReset?.()} />
         {/if}
@@ -75,7 +77,7 @@
     <EmptyState title={view.search ? ClassTableText.NO_MATCH : ClassText.NO_CLASSES} />
   {:else}
     <Table
-      {columns}
+      columns={shownColumns}
       rows={view.slice.rows}
       rowKey={(row) => row.id}
       {caption}
@@ -152,7 +154,7 @@
   .filters {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--space-3);
   }
 

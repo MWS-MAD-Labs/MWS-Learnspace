@@ -22,12 +22,13 @@
 
   let { id, roster, today, showDuration, rowAction }: Props = $props();
 
-  const columns = $derived(rosterColumns(showDuration, rowAction !== undefined));
+  // Without anyone in MTSS the duration column holds only dashes.
+  const columns = $derived(rosterColumns(showDuration && (roster.data?.items.some((item) => item.open_since) ?? true), rowAction !== undefined));
 </script>
 
 <div class="bar">
-  <Select id="{id}-gender" label={RosterText.GENDER_FILTER} options={[...GENDER_FILTER_OPTIONS]} value={roster.genderFilter} onchange={(value) => roster.setGender(value)} />
-  <Select id="{id}-status" label={RosterText.STATUS_FILTER} options={[...STATUS_FILTER_OPTIONS]} value={roster.statusFilter} onchange={(value) => roster.setStatus(value)} />
+  <Select id="{id}-gender" label={RosterText.GENDER_FILTER} hideLabel options={[...GENDER_FILTER_OPTIONS]} value={roster.genderFilter} onchange={(value) => roster.setGender(value)} />
+  <Select id="{id}-status" label={RosterText.STATUS_FILTER} hideLabel options={[...STATUS_FILTER_OPTIONS]} value={roster.statusFilter} onchange={(value) => roster.setStatus(value)} />
   <SearchInput
     id="{id}-search"
     label={RosterText.SEARCH_STUDENTS}
@@ -93,7 +94,7 @@
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--space-3);
   }
 </style>

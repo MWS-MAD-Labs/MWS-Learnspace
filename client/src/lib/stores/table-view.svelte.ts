@@ -24,6 +24,11 @@ export class TableViewState<T> {
 
   readonly total = $derived.by(() => this.#config.rows().length);
 
+  // Every row, before the search and the paging.
+  get all(): readonly T[] {
+    return this.#config.rows();
+  }
+
   // Every row that matches the search, sorted, before paging.
   readonly filtered = $derived.by(() => {
     const matching = filterRows(this.#config.rows(), this.search, this.#config.searchTexts);
