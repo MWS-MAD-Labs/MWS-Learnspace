@@ -29,7 +29,7 @@
         {/if}
       {:else if column.key === IepColumn.NEEDS}
         {#if item.need_types.length === 1}
-          {SPECIAL_NEED_LABEL[item.need_types[0]!]}
+          <span class="nowrap">{SPECIAL_NEED_LABEL[item.need_types[0]!]}</span>
         {:else if item.need_types.length > 1}
           <ListPopover
             id="iep-needs-{item.student.id}"
@@ -41,7 +41,7 @@
           {ClassText.EMPTY_VALUE}
         {/if}
       {:else if column.key === IepColumn.SE_TEACHER}
-        {item.support_teacher ?? IepText.NOT_ASSIGNED}
+        <span class="nowrap">{item.support_teacher ?? IepText.NOT_ASSIGNED}</span>
       {:else if column.key === IepColumn.OWNERS}
         {#if item.owners.length === 1}
           {item.owners[0]}
@@ -67,7 +67,7 @@
           {ClassText.EMPTY_VALUE}
         {/if}
       {:else}
-        {iepCell(item, column.key)}
+        <span class="nowrap">{iepCell(item, column.key)}</span>
       {/if}
     {/snippet}
   </Table>
@@ -75,9 +75,14 @@
 {/if}
 
 <style lang="scss">
+  .nowrap {
+    white-space: nowrap;
+  }
+
   .link {
-    color: var(--color-text);
+    color: var(--color-primary);
     font-weight: 500;
+    white-space: nowrap;
     text-decoration: underline;
     text-underline-offset: 2px;
   }
