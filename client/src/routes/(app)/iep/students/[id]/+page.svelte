@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
   import IepReportColumns from "#lib/components/iep/IepReportColumns.svelte";
   import IepSummaryCard from "#lib/components/iep/IepSummaryCard.svelte";
   import IepScoreChart from "#lib/components/iep/IepScoreChart.svelte";
@@ -12,13 +11,11 @@
   import { currentWeekItem, weekStart } from "#lib/utils/iep-evidence.ts";
   import { overviewTiles } from "#lib/utils/iep-progress.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
-  import { iepNextStep } from "#lib/utils/iep.ts";
 
   // The IEP of the student at a glance: how it is going, this week, and the latest reports. The plan has its own tab.
   const state = useIepStudent();
   const design = $derived(state.design);
   const ready = $derived(design?.plan_status === IepPlanStatus.READY);
-  const next = $derived(design ? iepNextStep(design) : null);
   const thisWeek = $derived(currentWeekItem(state.weeks, schoolToday()));
   const tiles = $derived(state.progress ? overviewTiles(state.progress.summary, canReviewReports(session.user?.permissions ?? [])) : []);
 
@@ -29,9 +26,6 @@
 </script>
 
 {#if design}
-  {#if next}
-    <IepNextStep {next} />
-  {/if}
   {#if ready && state.progressKnown}
     {#if state.progress}
       <IepSummaryCard name={design.student.full_name} className={design.student.class?.name ?? null} {tiles} submitted={state.progress.summary.weeks_submitted} expected={state.progress.summary.weeks_expected} />

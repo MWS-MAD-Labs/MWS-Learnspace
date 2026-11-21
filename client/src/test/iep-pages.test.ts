@@ -562,7 +562,7 @@ describe("/iep/students/[id]", () => {
       expect(screen.queryByRole("img", { name: /Scores per Goal/ })).toBeNull();
     });
 
-    it("shows only what the plan needs next while it is not ready", async () => {
+    it("shows nothing of the week or the reports while the plan is not ready", async () => {
       mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT, can_manage: true }))] });
       as(MANAGER);
       render(OverviewPage);
@@ -570,7 +570,7 @@ describe("/iep/students/[id]", () => {
 
       expect(screen.queryByRole("region", { name: IepOverviewText.THIS_WEEK })).toBeNull();
       expect(screen.queryByRole("region", { name: IepOverviewText.REPORTS })).toBeNull();
-      expect(screen.getByRole("status")).toHaveTextContent(IepStepText.MARK_READY);
+      expect(screen.queryByRole("status")).toBeNull();
     });
   });
 

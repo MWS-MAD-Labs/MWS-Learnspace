@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 // docs/client/design.md: what a component may not do. Only <style> blocks are read.
 const sources = import.meta.glob("/src/**/*.svelte", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
-// Round shapes that are meant to be round: avatars, spinners, and the dot of a toast.
-const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/components/ui/Switch.svelte", "/src/lib/components/ui/Spinner.svelte", "/src/lib/components/ui/Toaster.svelte", "/src/lib/components/ui/RoleBadge.svelte"];
+// Round shapes that are meant to be round: avatars, spinners, the dot of a toast, and the round choice box of a table.
+const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/components/ui/Switch.svelte", "/src/lib/components/ui/Spinner.svelte", "/src/lib/components/ui/Toaster.svelte", "/src/lib/components/ui/RoleBadge.svelte", "/src/lib/components/ui/Checkbox.svelte"];
 
 // Where the gold of the brand may be seen: a mark of something reached, new, or the identity itself.
 const GOLD_ALLOWED = [
