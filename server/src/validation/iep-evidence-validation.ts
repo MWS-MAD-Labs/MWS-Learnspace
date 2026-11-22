@@ -1,15 +1,13 @@
 import { z } from "zod";
 import { IepErrorMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
-import { parseIsoDate } from "../utils/date";
 import { isoDate } from "./date-validation";
 
 const id = () => z.uuid(IepErrorMessage.INVALID_ID);
 const text = (max: number) => z.string().trim().min(1).max(max);
 const context = () => text(LIMITS.IEP_EVIDENCE_CONTEXT_MAX).nullable().optional().transform((value) => value ?? null);
 
-const MONDAY = 1;
-const week = () => isoDate(IepErrorMessage.INVALID_WEEK).refine((value) => parseIsoDate(value).getUTCDay() === MONDAY, { error: IepErrorMessage.INVALID_WEEK });
+const week = () => isoDate(IepErrorMessage.INVALID_DATE);
 
 const wholeNumber = (message: string, min: number, max: number) =>
   z

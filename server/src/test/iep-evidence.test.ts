@@ -103,13 +103,23 @@ describe("IEP weekly evidence", () => {
       expect(res.status).toBe(404);
     });
 
-    it("refuses a week that is not a Monday, is missing, or is not one of the weeks of the plan", async () => {
+    it("refuses a week that is missing or is not one of the weeks of the plan", async () => {
       await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, READER);
-      expect((await getWeek("ana", cookie, addDays(LAST_MONDAY, 1))).status).toBe(400);
+      expect(await getWeek("ana", cookie, addDays(LAST_MONDAY, 1))).toEqual({ status: 400, body: { errors: IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN } });
       expect((await call("GET", evidencePath("ana"), cookie)).status).toBe(400);
       expect(await getWeek("ana", cookie, addDays(PLAN_START, -7))).toEqual({ status: 400, body: { errors: IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN } });
       expect((await getWeek("ana", cookie, addDays(PLAN_START, 7))).status).toBe(400);
+    });
+
+    it("reads a week that starts on a Sunday when the plan starts on that day", async () => {
+      const sunday = addDays(LAST_MONDAY, -1);
+      await readyPlan("ana", [teacherOne], sunday);
+
+      const res = await getWeek("ana", await signIn(teacherOne, READER), sunday);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ week_starting: sunday, state: IepEvidenceState.NOT_STARTED });
     });
   });
 
@@ -122,6 +132,16 @@ describe("IEP weekly evidence", () => {
       expect(res.status).toBe(200);
       expect(res.body.data).toMatchObject({ state: IepEvidenceState.DRAFT, version: 1, submitted_at: null });
       expect(res.body.data!.entries).toMatchObject([{ goal_id: goalId, goal_version: 1, goal_lifecycle_version: 1, score: 3, activity: "Morning circle", setting: "Classroom", frequency: null, author: teacherOne.email }]);
+    });
+
+    it("saves a draft for a week that starts on a Sunday", async () => {
+      const sunday = addDays(LAST_MONDAY, -1);
+      const [goalId] = await readyPlan("ana", [teacherOne], sunday);
+
+      const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(goalId!)], { week_starting: sunday }));
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ week_starting: sunday, state: IepEvidenceState.DRAFT });
     });
 
     it("replaces the entries on the next save and raises the version", async () => {
@@ -254,12 +274,12 @@ describe("IEP weekly evidence", () => {
         expect(res.status).toBe(200);
       });
 
-      it("refuses the same goal twice, an unknown field, and a Sunday", async () => {
+      it("refuses the same goal twice, an unknown field, and a week outside the plan", async () => {
         const [goalId] = await readyPlan("ana", [teacherOne]);
         const cookie = await signIn(teacherOne, WRITER);
         expect((await saveWeek("ana", cookie, week([entry(goalId!), entry(goalId!)]))).body.errors).toContain(IepErrorMessage.DUPLICATE_GOAL_ENTRY);
         expect((await saveWeek("ana", cookie, week([entry(goalId!, { surprise: true })]))).status).toBe(400);
-        expect((await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: addDays(LAST_MONDAY, -1) }))).status).toBe(400);
+        expect(await saveWeek("ana", cookie, week([entry(goalId!)], { week_starting: addDays(LAST_MONDAY, -1) }))).toEqual({ status: 400, body: { errors: IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN } });
       });
     });
   });
@@ -396,7 +416,8 @@ describe("IEP weekly evidence", () => {
       expect((await discard("ana", cookie, 1, THIS_MONDAY)).status).toBe(404);
       expect((await discard("ana", cookie, 9)).status).toBe(409);
       expect((await discard("ana", cookie, "x")).status).toBe(400);
-      expect((await discard("ana", cookie, 1, "2026-10-06")).status).toBe(400);
+      expect(await discard("ana", cookie, 1, "2026-10-06")).toEqual({ status: 404, body: { errors: IepErrorMessage.EVIDENCE_NOT_FOUND } });
+      expect((await discard("ana", cookie, 1, "not-a-date")).status).toBe(400);
     });
 
     it("is for someone who writes the student's goals, not a reader or a teacher of another student", async () => {

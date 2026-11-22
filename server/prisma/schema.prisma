@@ -526,9 +526,9 @@ enum IepReviewDecision {
   DIRECTOR_REVISION_REQUESTED
 }
 
-// The IEP of one student for one period of one to six weeks, from a Monday to a Sunday. Plans of a student never overlap. It
-// is written, marked ready by the coordinator, filled with weekly evidence, and closed when its report is made. version rises
-// on every change, so a stale save is refused.
+// The IEP of one student for one period of one to six weeks, from the first day of its first school week to the last day of
+// its last. Plans of a student never overlap. It is written, marked ready by the coordinator, filled with weekly evidence, and
+// closed when its report is made. version rises on every change, so a stale save is refused.
 model IepPlan {
   id             String              @id @default(uuid()) @db.Uuid
   student_id     String              @db.Uuid
@@ -657,7 +657,7 @@ model Guardian {
   @@map("guardians")
 }
 
-// What happened for a student in one week (the Monday it starts). Entries are per goal and are written while it is
+// What happened for a student in one school week (the day it starts). Entries are per goal and are written while it is
 // a draft; once submitted the week is locked until a manager reopens it. version rises on every save.
 model IepWeeklyEvidence {
   id            String             @id @default(uuid()) @db.Uuid
