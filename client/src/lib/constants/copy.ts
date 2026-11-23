@@ -966,6 +966,13 @@ export enum IepNoteText {
   CAPTION = "Notes of the coordinator",
 }
 
+export enum IepWeekPanelText {
+  TITLE = "Weeks",
+  PLAN = "Plan",
+  EVIDENCE = "Evidence",
+  REPORT = "Report",
+}
+
 export enum IepPlanText {
   SWITCH = "Plan Week",
   MONTH = "Month",

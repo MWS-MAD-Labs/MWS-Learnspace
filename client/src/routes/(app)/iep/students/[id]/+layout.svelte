@@ -5,7 +5,7 @@
   import { page } from "$app/state";
   import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import IepWeekPicker from "#lib/components/iep/IepWeekPicker.svelte";
+  import IepWeekPanel from "#lib/components/iep/IepWeekPanel.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -76,24 +76,28 @@
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planWeekName(design.plan)}</span>{/if}
       </p>
-      {#if student.plans.length > 1 && design.plan}
-        <IepWeekPicker
-          months={months}
-          month={shownMonth}
-          weeks={weeksOfMonth(student.calendar, student.plans, shownMonth)}
-          selected={design.plan.period_start}
-          away={!student.isThisWeek}
-          onselect={(id) => pick(id)}
-          onmonth={(month) => student.setWeekMonth(month)}
-          onthisweek={() => pick(null)}
-        />
-      {/if}
       {#if tabs.length > 1}
         <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />
       {/if}
-      {#if !waiting}
-        {@render children()}
-      {/if}
+      <div class="body" class:with-panel={student.plans.length > 1 && design.plan}>
+        <div class="content">
+          {#if !waiting}
+            {@render children()}
+          {/if}
+        </div>
+        {#if student.plans.length > 1 && design.plan}
+          <IepWeekPanel
+            months={months}
+            month={shownMonth}
+            weeks={weeksOfMonth(student.calendar, student.plans, shownMonth)}
+            selected={design.plan.period_start}
+            away={!student.isThisWeek}
+            onselect={(id) => pick(id)}
+            onmonth={(month) => student.setWeekMonth(month)}
+            onthisweek={() => pick(null)}
+          />
+        {/if}
+      </div>
     {:else if student.status === LoadStatus.FORBIDDEN || student.status === LoadStatus.NOT_FOUND}
       <PageHeader title={IepText.TITLE} action={back} />
       <EmptyState title={IepText.FAILED_TITLE} />
@@ -110,6 +114,39 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+  }
+
+  // The page and, beside it, the weeks of the student; above it on a narrow screen.
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+
+    &.with-panel {
+      @include desktop-up {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 16rem;
+        align-items: start;
+
+        > :global(.panel) {
+          position: sticky;
+          top: var(--space-4);
+        }
+      }
+
+      @include mobile {
+        > :global(.panel) {
+          order: -1;
+        }
+      }
+    }
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
   }
 
   .state {

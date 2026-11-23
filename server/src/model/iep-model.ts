@@ -1,5 +1,5 @@
 import type { Prisma, SpecialNeedType } from "../generated/prisma/client";
-import { IepOutstanding, IepPlanStatus } from "../constants/iep";
+import { IepEvidenceState, IepOutstanding, IepPlanStatus } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
 import { closingOf, daysInWeek, weekOfDay, type CalendarSemester, type CalendarWeek, type IepClosing } from "../utils/iep-calendar";
 import { splitPoints } from "../utils/iep-points";
@@ -179,7 +179,8 @@ export const toPlanInfo = (plan: { id: string; period_start: Date; period_end: D
 };
 
 // One plan of a student in the list of their plans, newest period first.
-export type IepPlanItem = IepPlanInfo & { plan_status: IepPlanStatus; goal_count: number; report: { id: string; status: string } | null };
+// `evidence_state` is where the evidence of the week of the plan stands; the week asks for it once the plan is ready.
+export type IepPlanItem = IepPlanInfo & { plan_status: IepPlanStatus; goal_count: number; evidence_state: IepEvidenceState; report: { id: string; status: string } | null };
 export type IepPlanListResponse = { items: IepPlanItem[] };
 
 // What is still to do. Late work is named by the first thing missing, never twice.

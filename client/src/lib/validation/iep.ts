@@ -54,6 +54,7 @@ export const iepPlanInfoSchema = z.object({
 export const iepPlanItemSchema = iepPlanInfoSchema.extend({
   plan_status: z.enum(IepPlanStatus),
   goal_count: z.number().int().min(0),
+  evidence_state: z.enum(IepEvidenceState),
   report: z.object({ id: z.uuid(), status: z.string().max(LIMITS.IEP_STATUS_MAX) }).nullable(),
 });
 export const iepPlanListResponseSchema = z.object({ data: z.object({ items: z.array(iepPlanItemSchema).max(LIMITS.IEP_PLANS_MAX) }) });

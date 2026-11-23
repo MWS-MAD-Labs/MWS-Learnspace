@@ -23,6 +23,7 @@ import {
 } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
+import { evidenceStateOf } from "../model/iep-evidence-model";
 import { IepWeekService } from "./iep-week-service";
 import { joinPoints, splitPoints } from "../utils/iep-points";
 import { serializable } from "../utils/iep-transaction";
@@ -203,10 +204,10 @@ export class IepService {
     const rows = await prismaClient.iepPlan.findMany({
       where: { student_id: studentId },
       orderBy: { period_start: "desc" },
-      select: { ...planLite, _count: { select: { goals: true } }, report: { select: { id: true, status: true } } },
+      select: { ...planLite, _count: { select: { goals: true } }, report: { select: { id: true, status: true } }, evidence: { select: { status: true, week_starting: true } } },
     });
     const calendar = await IepWeekService.calendar(prismaClient);
-    return { items: rows.map((row) => ({ ...toPlanInfo(row, calendar), plan_status: planStatusOf(row), goal_count: row._count.goals, report: row.report })) };
+    return { items: rows.map((row) => ({ ...toPlanInfo(row, calendar), plan_status: planStatusOf(row), goal_count: row._count.goals, evidence_state: evidenceStateOf(row.evidence.find((item) => formatIsoDate(item.week_starting) === formatIsoDate(row.period_start)) ?? null), report: row.report })) };
   }
 
   // The design of the plan of today of a student, or the empty design of one who has none.

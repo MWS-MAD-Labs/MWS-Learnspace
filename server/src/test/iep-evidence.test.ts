@@ -336,6 +336,18 @@ describe("IEP weekly evidence", () => {
       expect((await submit({ special_note: null })).status).toBe(200);
     });
 
+    it("tells in the plans of the student where the evidence of each week stands", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      const stateOf = async () => (await call<{ items: { period_start: string; evidence_state: string }[] }>("GET", `/api/iep/students/${world.id("ana")}/plans`, cookie)).body.data!.items.find((item) => item.period_start === LAST_MONDAY)?.evidence_state;
+
+      expect(await stateOf()).toBe(IepEvidenceState.NOT_STARTED);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      expect(await stateOf()).toBe(IepEvidenceState.DRAFT);
+      await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }));
+      expect(await stateOf()).toBe(IepEvidenceState.SUBMITTED);
+    });
+
     it("needs a saved draft, and at least one goal", async () => {
       const [goalId] = await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, WRITER);

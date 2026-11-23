@@ -105,7 +105,7 @@ describe("/iep/students/[id]/evidence", () => {
     mockApi({ [iepEvidenceWeekPath(PLAN_ID, FUTURE)]: [ok(evidenceWeek({ week_starting: FUTURE }))], [WEEKS]: [ok(evidenceWeeks([planWeek(FUTURE)]))] });
     as(WRITER);
     render(Harness, { component: EvidencePageRoute });
-    await screen.findByRole("button", { name: /^Week/ });
+    await screen.findByRole("heading", { name: "A. Progress Monitoring" });
 
     expect(screen.getByText(IepEvidenceText.NOT_STARTED)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeDisabled();
@@ -117,6 +117,15 @@ describe("/iep/students/[id]/evidence", () => {
     await open();
     expect(screen.queryByText(IepEvidenceText.NOT_STARTED)).toBeNull();
     expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeEnabled();
+  });
+
+  it("has no choice of week for a plan of one week, since the weeks of the student are chosen in the panel beside the page", async () => {
+    mockApi({ [WEEK]: [ok(evidenceWeek())], [WEEKS]: [ok(evidenceWeeks([planWeek(THIS_WEEK)]))] });
+    as(WRITER);
+    render(Harness, { component: EvidencePageRoute });
+
+    expect(await screen.findByRole("heading", { name: "A. Progress Monitoring" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Week/ })).toBeNull();
   });
 
   describe("the sections of the week", () => {
@@ -599,7 +608,7 @@ describe("/iep/students/[id]/evidence", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
 
-    expect(await screen.findByRole("button", { name: /^Week/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "A. Progress Monitoring" })).toBeInTheDocument();
   });
 
   it("says the week cannot be opened for a student out of reach", async () => {

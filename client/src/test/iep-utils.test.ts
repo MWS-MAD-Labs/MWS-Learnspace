@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ClassText, IepFormText, IepListText, IepPlanText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
-import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue } from "#lib/constants/iep.ts";
+import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
@@ -279,7 +279,7 @@ describe("the plans of a student", () => {
       { month: "2026-11", week_number: 1, start_date: "2026-11-01", end_date: "2026-11-08" },
       { month: "2026-11", week_number: 2, start_date: "2026-11-09", end_date: "2026-11-15" },
     ];
-    const plan = (period_start: string, month: string, week_number: number) => ({ ...iepPlanInfo({ period_start, period_end: period_start, month, week_number }), plan_status: IepPlanStatus.DRAFT, goal_count: 0, report: null });
+    const plan = (period_start: string, month: string, week_number: number) => ({ ...iepPlanInfo({ period_start, period_end: period_start, month, week_number }), plan_status: IepPlanStatus.DRAFT, goal_count: 0, evidence_state: IepEvidenceState.NOT_STARTED, report: null });
     const plans = [plan("2026-11-09", "2026-11", 2), plan("2026-10-12", "2026-10", 2)];
 
     it("lists every month of the school year, also the ones the student has no plan in", () => {

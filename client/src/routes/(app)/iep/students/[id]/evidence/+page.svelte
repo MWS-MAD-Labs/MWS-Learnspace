@@ -55,7 +55,10 @@
     {#if state.status === LoadStatus.OK && evidence}
       <div class="bar">
         <div class="week">
-          <Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={state.options} value={state.week} onchange={(week) => state.selectWeek(week)} />
+          <!-- A plan of one week has no other week to choose: the weeks of the student are in the panel beside the page. -->
+          {#if state.options.length > 1}
+            <Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={state.options} value={state.week} onchange={(week) => state.selectWeek(week)} />
+          {/if}
           <span class="state">
             {IepEvidenceText.STATE_LABEL}
             <Badge label={EVIDENCE_STATE_LABEL[evidence.state]} tone={EVIDENCE_STATE_TONE[evidence.state]} />
