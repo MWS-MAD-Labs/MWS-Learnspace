@@ -1,0 +1,149 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { page } from "$app/state";
+  import ConsentSection from "#lib/components/iep-program/ConsentSection.svelte";
+  import GoalsSection from "#lib/components/iep-program/GoalsSection.svelte";
+  import HomeSection from "#lib/components/iep-program/HomeSection.svelte";
+  import IdentitySection from "#lib/components/iep-program/IdentitySection.svelte";
+  import MeasuresSection from "#lib/components/iep-program/MeasuresSection.svelte";
+  import PerformanceSection from "#lib/components/iep-program/PerformanceSection.svelte";
+  import ProgramReasonDialog from "#lib/components/iep-program/ProgramReasonDialog.svelte";
+  import ScheduleSection from "#lib/components/iep-program/ScheduleSection.svelte";
+  import ServicesSection from "#lib/components/iep-program/ServicesSection.svelte";
+  import TeamSection from "#lib/components/iep-program/TeamSection.svelte";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { LoadStatus } from "#lib/constants/academic.ts";
+  import { IepProgramText } from "#lib/constants/copy.ts";
+  import { IepProgramCommand, IepProgramStatus } from "#lib/constants/iep-program.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
+  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, isProgramComplete } from "#lib/utils/iep-program.ts";
+
+  // The IEP of the student for a semester: the program the weekly plans follow, written section by section.
+  const state = new IepProgramState(page.params.id!);
+  const program = $derived(state.program);
+  const COMMAND_LABEL: Record<IepProgramCommand, IepProgramText> = {
+    [IepProgramCommand.SUBMIT]: IepProgramText.SUBMIT,
+    [IepProgramCommand.APPROVE]: IepProgramText.APPROVE,
+    [IepProgramCommand.RETURN]: IepProgramText.RETURN,
+    [IepProgramCommand.REOPEN]: IepProgramText.REOPEN,
+  };
+  const semesters = $derived((state.list?.items ?? []).map((item) => ({ value: item.id, label: item.semester.name })));
+  const complete = $derived(program ? isProgramComplete(program.content) : false);
+  // A command that does nothing is off: the draft is sent only once it holds what the coordinator needs.
+  const offered = (command: IepProgramCommand) => command !== IepProgramCommand.SUBMIT || complete;
+  const hint = $derived(
+    !program
+      ? ""
+      : program.status === IepProgramStatus.DRAFT && program.can_write && !complete
+        ? IepProgramText.INCOMPLETE_HINT
+        : program.status === IepProgramStatus.IN_REVIEW
+          ? IepProgramText.WAITING_HINT
+          : program.status === IepProgramStatus.APPROVED
+            ? IepProgramText.APPROVED_HINT
+            : "",
+  );
+
+  onMount(() => {
+    state.load();
+  });
+</script>
+
+<section class="page">
+  {#if state.status === LoadStatus.LOADING}
+    <InlineLoader label={IepProgramText.LOADING} />
+  {:else if state.status !== LoadStatus.OK}
+    <ErrorState title={IepProgramText.FAILED} onretry={() => state.load()} />
+  {:else if !program}
+    <EmptyState title={IepProgramText.EMPTY_TITLE} message={state.list?.can_create ? IepProgramText.EMPTY_MESSAGE : IepProgramText.EMPTY_READER}>
+      {#snippet action()}
+        {#if state.list?.can_create}<Button label={IepProgramText.START} loading={state.saving} onclick={() => state.start()} />{/if}
+      {/snippet}
+    </EmptyState>
+  {:else}
+    <header class="bar">
+      <div class="title">
+        <h1>{IepProgramText.TITLE}</h1>
+        <p class="meta">
+          <Badge label={PROGRAM_STATUS_LABEL[program.status]} tone={PROGRAM_STATUS_TONE[program.status]} />
+          <span>{program.semester.name}, {program.semester.start_date} - {program.semester.end_date}</span>
+          {#if program.approved_by}<span>{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
+        </p>
+        {#if hint}<p class="hint">{hint}</p>{/if}
+      </div>
+      <div class="actions">
+        {#if semesters.length > 1}
+          <Select id="program-semester" label={IepProgramText.SEMESTER} options={semesters} value={program.id} onchange={(value) => state.load(value)} />
+        {/if}
+        {#each state.commands as offer (offer.command)}
+          <Button
+            label={COMMAND_LABEL[offer.command]}
+            variant={offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
+            loading={state.saving && state.asking === null}
+            disabled={!offered(offer.command) || state.editing !== null}
+            onclick={() => state.run(offer.command)}
+          />
+        {/each}
+      </div>
+    </header>
+    <IdentitySection {state} />
+    <TeamSection {state} />
+    <PerformanceSection {state} />
+    <ServicesSection {state} />
+    <GoalsSection {state} />
+    <ScheduleSection {state} />
+    <MeasuresSection {state} />
+    <HomeSection {state} />
+    <ConsentSection {state} />
+    <ProgramReasonDialog {state} />
+  {/if}
+</section>
+
+<style lang="scss">
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+
+  .meta,
+  .hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+
+  .actions :global(button) {
+    min-width: 9rem;
+  }
+</style>

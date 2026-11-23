@@ -6,7 +6,7 @@ import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath,
 import { ButtonLabel, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { iepPlanRoute } from "#lib/utils/iep.ts";
 import { addDays } from "#lib/utils/school-date.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -88,10 +88,10 @@ describe("the layout of a student", () => {
     });
   });
 
-  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED])("shows no tabs for a plan that is %s, since only the plan is left, and sends the address of the student to the plan", async (status) => {
+  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED])("shows only the IEP of the semester and the plan for a plan that is %s, and sends the address of the student to the plan", async (status) => {
     await open(status);
 
-    expect(tabs()).toBeNull();
+    expect(within(tabs()!).getAllByRole("link").map((link) => link.textContent)).toEqual([IepTabLabel.PROGRAM, IepTabLabel.PLAN]);
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepPlanRoute(IEP_STUDENT_ID), { replaceState: true }));
     expect(screen.queryByText("Tab content")).toBeNull();
   });
@@ -100,6 +100,7 @@ describe("the layout of a student", () => {
     await open(IepPlanStatus.READY);
 
     expect(within(tabs()!).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      [IepTabLabel.PROGRAM, iepProgramRoute(IEP_STUDENT_ID)],
       [IepTabLabel.OVERVIEW, iepStudentRoute(IEP_STUDENT_ID)],
       [IepTabLabel.PLAN, iepPlanRoute(IEP_STUDENT_ID)],
       [IepTabLabel.EVIDENCE, iepEvidenceRoute(IEP_STUDENT_ID)],

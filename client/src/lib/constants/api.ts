@@ -175,7 +175,24 @@ export type IepPath =
   | `/api/iep/weeks/${string}`
   | `/api/iep/weeks?${string}`
   | `/api/iep/notes/${string}`
-  | `/api/iep/reports/${string}`;
+  | `/api/iep/reports/${string}`
+  | `/api/iep/programs/${string}`
+  | `/api/iep/catalog`
+  | `/api/iep/catalog?${string}`
+  | `/api/iep/catalog/${string}`;
+
+export const iepStudentProgramsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/programs`;
+export const iepProgramPath = (programId: string): IepPath => `/api/iep/programs/${encodeURIComponent(programId)}`;
+export const iepProgramSectionPath = (programId: string, section: string): IepPath => `${iepProgramPath(programId)}/sections/${encodeURIComponent(section)}`;
+export const iepProgramCommandPath = (programId: string): IepPath => `${iepProgramPath(programId)}/commands`;
+export const iepCatalogPath = (params: { kind?: string; includeInactive?: boolean } = {}): IepPath => {
+  const query = new URLSearchParams();
+  if (params.kind) query.set("kind", params.kind);
+  if (params.includeInactive) query.set("include_inactive", "true");
+  return query.size === 0 ? "/api/iep/catalog" : `/api/iep/catalog?${query}`;
+};
+export const iepCatalogItemPath = (id: string): IepPath => `/api/iep/catalog/${encodeURIComponent(id)}`;
+export const iepCatalogActivePath = (id: string): IepPath => `${iepCatalogItemPath(id)}/active`;
 
 export enum IepQuery {
   PLAN_STATUS = "plan_status",

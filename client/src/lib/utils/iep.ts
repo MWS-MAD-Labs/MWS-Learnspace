@@ -16,7 +16,7 @@ import {
 import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints } from "./points.ts";
@@ -227,8 +227,11 @@ export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) =>
 // overview comes first, with the weekly evidence and the report after the plan.
 export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
   const plan = { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) };
-  if (!ready) return [plan];
+  // The IEP of the semester is the program the weeks follow, so it is there from the start and comes first.
+  const program = { label: IepTabLabel.PROGRAM, href: iepProgramRoute(studentId) };
+  if (!ready) return [program, plan];
   return [
+    program,
     { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) },
     plan,
     { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },

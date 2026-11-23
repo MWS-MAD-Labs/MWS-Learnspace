@@ -1,0 +1,73 @@
+import { IepCatalogKind, IepProgramStatus } from "#lib/constants/iep-program.ts";
+import type { IepCatalogItem, IepProgram, IepProgramContent } from "#lib/validation/iep-program.ts";
+import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
+
+export const PROGRAM_ID = "e1a10000-0000-4000-8000-000000000001";
+export const SEMESTER_ID = "e2b20000-0000-4000-8000-000000000001";
+const GOAL = "e3c30000-0000-4000-8000-000000000001";
+const SHORT = "e4d40000-0000-4000-8000-000000000001";
+
+export const emptyContent = (): IepProgramContent => ({
+  IDENTITY: { need_basis: null, birth_date: null, address: "", phone: "", placement: null },
+  TEAM: { start_date: null, members: [] },
+  PERFORMANCE: { assessments: "", areas: [] },
+  SERVICES: { subjects: [], non_academic: { duration: "", frequency: "", location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
+  GOALS: { goals: [], learning: [] },
+  SCHEDULE: { services: [] },
+  MEASURES: { methods: [], other: "", communication: [] },
+  HOME: { points: [] },
+  CONSENT: { decision: null, name: "", date: null },
+});
+
+// What the IEP needs to be sent: the reason, and a long term goal with a short term goal.
+export const completeContent = (): IepProgramContent => ({
+  ...emptyContent(),
+  IDENTITY: { need_basis: "IDENTIFIED" as IepProgramContent["IDENTITY"]["need_basis"], birth_date: null, address: "", phone: "", placement: null },
+  GOALS: {
+    learning: [],
+    goals: [{ id: GOAL, number: "1", area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ id: SHORT, number: "1.1", statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Reads aloud with the teacher" }] }] }],
+  },
+});
+
+export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
+  id: PROGRAM_ID,
+  student: { id: IEP_STUDENT_ID, nis: "2600009", full_name: "Alya Putri" },
+  semester: { id: SEMESTER_ID, name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-19" },
+  status: IepProgramStatus.DRAFT,
+  version: 1,
+  can_write: true,
+  can_manage: false,
+  can_record_consent: false,
+  content: emptyContent(),
+  submitted_at: null,
+  approved_at: null,
+  approved_by: null,
+  created_by: "sari@millennia21.id",
+  created_at: "2026-11-05T03:00:00.000Z",
+  updated_at: "2026-11-05T03:00:00.000Z",
+  ...over,
+});
+
+let counter = 0;
+export const catalogItem = (kind: IepCatalogKind, label: string, over: Partial<IepCatalogItem> = {}): IepCatalogItem => ({
+  id: `f5e50000-0000-4000-8000-${String(++counter).padStart(12, "0")}`,
+  kind,
+  label,
+  position: 1,
+  is_active: true,
+  version: 1,
+  ...over,
+});
+
+export const CATALOG = [
+  catalogItem(IepCatalogKind.PLACEMENT, "Kelas Reguler dengan bantuan guru pembimbing"),
+  catalogItem(IepCatalogKind.PERFORMANCE_AREA, "Area Membaca"),
+  catalogItem(IepCatalogKind.PERFORMANCE_AREA, "Area Kognitif"),
+  catalogItem(IepCatalogKind.EVALUATION_METHOD, "Portofolio"),
+];
+
+export const programList = (over: Partial<{ items: { id: string; semester: { id: string; name: string }; status: IepProgramStatus; version: number; updated_at: string }[]; can_create: boolean }> = {}) => ({
+  items: [{ id: PROGRAM_ID, semester: { id: SEMESTER_ID, name: "Semester 1" }, status: IepProgramStatus.DRAFT, version: 1, updated_at: "2026-11-05T03:00:00.000Z" }],
+  can_create: true,
+  ...over,
+});

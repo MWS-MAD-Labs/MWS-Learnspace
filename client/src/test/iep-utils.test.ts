@@ -140,9 +140,10 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has only the plan until it is ready, and then the overview, the plan, the weekly evidence and the reports", () => {
-    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.PLAN]);
+  it("has the IEP of the semester and the plan until the plan is ready, and then the overview, the plan, the weekly evidence and the reports after it", () => {
+    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.PROGRAM, IepTabLabel.PLAN]);
     expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => [tab.label, tab.href])).toEqual([
+      [IepTabLabel.PROGRAM, `${base}/program`],
       [IepTabLabel.OVERVIEW, base],
       [IepTabLabel.PLAN, `${base}/plan`],
       [IepTabLabel.EVIDENCE, `${base}/evidence`],
@@ -155,6 +156,7 @@ describe("the tabs of a student", () => {
 
     expect(activeTabHref(base, tabs)).toBe(base);
     expect(activeTabHref(`${base}/plan`, tabs)).toBe(`${base}/plan`);
+    expect(activeTabHref(`${base}/program`, tabs)).toBe(`${base}/program`);
     expect(activeTabHref(`${base}/reports/abc`, tabs)).toBe(`${base}/reports`);
     expect(activeTabHref("/iep", tabs)).toBeUndefined();
     expect(activeTabHref(`${base}/reportsx`, tabs)).toBe(base);

@@ -1,0 +1,147 @@
+import type { z } from "zod";
+import {
+  IepAdaptationLabel,
+  IepConsentLabel,
+  IepNeedBasisLabel,
+  IepProgramSectionTitle,
+  IepProgramStatusLabel,
+  IepTeamRoleLabel,
+} from "#lib/constants/copy.ts";
+import { IepAdaptation, IepConsentDecision, IepNeedBasis, IepProgramCommand, IepProgramSection, IepProgramStatus, IepTeamRole, IEP_PROGRAM_SECTIONS } from "#lib/constants/iep-program.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
+import type { AcademicYear } from "#lib/validation/academic.ts";
+import {
+  consentSchema,
+  goalsPayloadSchema,
+  homeSchema,
+  identitySchema,
+  measuresSchema,
+  performanceSchema,
+  scheduleSchema,
+  servicesSchema,
+  teamSchema,
+  type IepCatalogItem,
+  type IepProgram,
+  type IepProgramContent,
+} from "#lib/validation/iep-program.ts";
+
+export const SECTION_TITLE: Record<IepProgramSection, IepProgramSectionTitle> = {
+  [IepProgramSection.IDENTITY]: IepProgramSectionTitle.IDENTITY,
+  [IepProgramSection.TEAM]: IepProgramSectionTitle.TEAM,
+  [IepProgramSection.PERFORMANCE]: IepProgramSectionTitle.PERFORMANCE,
+  [IepProgramSection.SERVICES]: IepProgramSectionTitle.SERVICES,
+  [IepProgramSection.GOALS]: IepProgramSectionTitle.GOALS,
+  [IepProgramSection.SCHEDULE]: IepProgramSectionTitle.SCHEDULE,
+  [IepProgramSection.MEASURES]: IepProgramSectionTitle.MEASURES,
+  [IepProgramSection.HOME]: IepProgramSectionTitle.HOME,
+  [IepProgramSection.CONSENT]: IepProgramSectionTitle.CONSENT,
+};
+
+// The number of a section is counted from the order, so the document never skips one.
+export const sectionNumber = (section: IepProgramSection) => IEP_PROGRAM_SECTIONS.indexOf(section) + 1;
+
+export const NEED_BASIS_LABEL: Record<IepNeedBasis, IepNeedBasisLabel> = {
+  [IepNeedBasis.IDENTIFIED]: IepNeedBasisLabel.IDENTIFIED,
+  [IepNeedBasis.NOT_FORMAL]: IepNeedBasisLabel.NOT_FORMAL,
+};
+export const TEAM_ROLE_LABEL: Record<IepTeamRole, IepTeamRoleLabel> = {
+  [IepTeamRole.PRINCIPAL]: IepTeamRoleLabel.PRINCIPAL,
+  [IepTeamRole.CLASS_TEACHER]: IepTeamRoleLabel.CLASS_TEACHER,
+  [IepTeamRole.SE_TEACHER]: IepTeamRoleLabel.SE_TEACHER,
+  [IepTeamRole.SE_HEAD]: IepTeamRoleLabel.SE_HEAD,
+  [IepTeamRole.PARENT]: IepTeamRoleLabel.PARENT,
+};
+export const ADAPTATION_LABEL: Record<IepAdaptation, IepAdaptationLabel> = {
+  [IepAdaptation.MODIFICATION]: IepAdaptationLabel.MODIFICATION,
+  [IepAdaptation.ACCOMMODATION]: IepAdaptationLabel.ACCOMMODATION,
+  [IepAdaptation.OPTION]: IepAdaptationLabel.OPTION,
+};
+export const CONSENT_LABEL: Record<IepConsentDecision, IepConsentLabel> = {
+  [IepConsentDecision.AGREE]: IepConsentLabel.AGREE,
+  [IepConsentDecision.DISAGREE]: IepConsentLabel.DISAGREE,
+};
+export const PROGRAM_STATUS_LABEL: Record<IepProgramStatus, IepProgramStatusLabel> = {
+  [IepProgramStatus.DRAFT]: IepProgramStatusLabel.DRAFT,
+  [IepProgramStatus.IN_REVIEW]: IepProgramStatusLabel.IN_REVIEW,
+  [IepProgramStatus.APPROVED]: IepProgramStatusLabel.APPROVED,
+};
+export const PROGRAM_STATUS_TONE: Record<IepProgramStatus, BadgeTone> = {
+  [IepProgramStatus.DRAFT]: BadgeTone.NEUTRAL,
+  [IepProgramStatus.IN_REVIEW]: BadgeTone.INFO,
+  [IepProgramStatus.APPROVED]: BadgeTone.SUCCESS,
+};
+
+// The semester an IEP is started for: the one that holds today, else the next that begins, else the last that ended.
+export function currentSemesterId(years: readonly AcademicYear[], today: string): string | null {
+  const semesters = years.flatMap((year) => year.semesters).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const holding = semesters.find((semester) => semester.start_date <= today && today <= semester.end_date);
+  return (holding ?? semesters.find((semester) => semester.start_date > today) ?? semesters.at(-1))?.id ?? null;
+}
+
+// What the SE teacher must have written before the coordinator can read it: why the IEP, and a long term goal with a short term goal.
+export const isProgramComplete = (content: IepProgramContent) => content.IDENTITY.need_basis !== null && content.GOALS.goals.some((goal) => goal.short_goals.length > 0);
+
+export type ProgramCommandOffer = { command: IepProgramCommand; needsReason: boolean };
+
+// The buttons a person has for the IEP as it stands: the SE teacher sends the draft, the coordinator approves or sends back what waits and
+// reopens what was approved.
+export function programCommands(program: IepProgram): ProgramCommandOffer[] {
+  if (program.can_write && program.status === IepProgramStatus.DRAFT) return [{ command: IepProgramCommand.SUBMIT, needsReason: false }];
+  if (program.can_manage && program.status === IepProgramStatus.IN_REVIEW) {
+    return [
+      { command: IepProgramCommand.APPROVE, needsReason: false },
+      { command: IepProgramCommand.RETURN, needsReason: true },
+    ];
+  }
+  if (program.can_manage && program.status === IepProgramStatus.APPROVED) return [{ command: IepProgramCommand.REOPEN, needsReason: true }];
+  return [];
+}
+
+// Whether the person may edit a section now: the draft by the SE teacher, the consent once the IEP has left the draft.
+export const canEditSection = (program: IepProgram, section: IepProgramSection) => (section === IepProgramSection.CONSENT ? program.can_record_consent : program.can_write);
+
+// The choices of a list: the items that are on, and any label the IEP already holds that was taken off, so it stays a choice.
+export function catalogOptions(items: readonly IepCatalogItem[], held: readonly string[] = []): { value: string; label: string; retired: boolean }[] {
+  const active = items.filter((item) => item.is_active).map((item) => ({ value: item.label, label: item.label, retired: false }));
+  const known = new Set(active.map((item) => item.value.toLowerCase()));
+  const retired = held.filter((label) => !known.has(label.toLowerCase())).map((label) => ({ value: label, label, retired: true }));
+  return [...active, ...retired];
+}
+
+type SectionData<S extends IepProgramSection> = IepProgramContent[S];
+
+// The copy a person edits, so Cancel throws away what was typed and the saved section stays as it was.
+export const draftOf = <S extends IepProgramSection>(content: IepProgramContent, section: S): SectionData<S> => JSON.parse(JSON.stringify(content[section])) as SectionData<S>;
+
+// What is sent: the section without the numbers the server counts.
+export function payloadOf(section: IepProgramSection, draft: IepProgramContent[IepProgramSection]): unknown {
+  if (section !== IepProgramSection.GOALS) return draft;
+  const goals = draft as IepProgramContent[IepProgramSection.GOALS];
+  return {
+    learning: goals.learning,
+    goals: goals.goals.map((goal) => ({ id: goal.id, area: goal.area, statement: goal.statement, short_goals: goal.short_goals.map((short) => ({ id: short.id, statement: short.statement, strategies: short.strategies })) })),
+  };
+}
+
+const PAYLOAD_SCHEMA: Record<IepProgramSection, z.ZodType> = {
+  [IepProgramSection.IDENTITY]: identitySchema,
+  [IepProgramSection.TEAM]: teamSchema,
+  [IepProgramSection.PERFORMANCE]: performanceSchema,
+  [IepProgramSection.SERVICES]: servicesSchema,
+  [IepProgramSection.GOALS]: goalsPayloadSchema,
+  [IepProgramSection.SCHEDULE]: scheduleSchema,
+  [IepProgramSection.MEASURES]: measuresSchema,
+  [IepProgramSection.HOME]: homeSchema,
+  [IepProgramSection.CONSENT]: consentSchema,
+};
+
+// The same checks as the server, with the same limits.
+export const isSectionValid = (section: IepProgramSection, draft: IepProgramContent[IepProgramSection]) => PAYLOAD_SCHEMA[section].safeParse(payloadOf(section, draft)).success;
+
+export const newId = () => crypto.randomUUID();
+export const emptyStrategy = () => ({ title: "", description: "" });
+export const emptyShortGoal = () => ({ id: newId(), number: "", statement: "", strategies: [] as { title: string; description: string }[] });
+export const emptyGoal = (area: string) => ({ id: newId(), number: "", area, statement: "", short_goals: [] as ReturnType<typeof emptyShortGoal>[] });
+export const emptyArea = (area: string) => ({ area, strengths: "", needs: "", impact: "" });
+export const emptyService = () => ({ name: "", time: "", duration: "", frequency: "", location: "", focus: "" });
+export const emptyExpectation = () => ({ expectation: "", strategies: [] as string[], assessments: [] as string[] });

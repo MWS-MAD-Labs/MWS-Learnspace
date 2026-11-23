@@ -1,0 +1,181 @@
+import type { ChangeResult } from "#lib/api/change-result.ts";
+import { fetchAcademicYears } from "#lib/api/academic-api.ts";
+import { commandProgram, createProgram, fetchCatalog, fetchProgram, fetchPrograms, saveProgramSection } from "#lib/api/iep-program-api.ts";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { IepProgramText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepProgramCommand, IepProgramSection, type IepCatalogKind } from "#lib/constants/iep-program.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { catalogOptions, currentSemesterId, draftOf, isSectionValid, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
+import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramList } from "#lib/validation/iep-program.ts";
+import { Baseline } from "./baseline.svelte.ts";
+import { toast } from "./toast.svelte.ts";
+
+type Draft = IepProgramContent[IepProgramSection];
+
+// State of the IEP of a semester of one student: the IEP, the lists it chooses from, the one section being edited, and what is sent.
+export class IepProgramState {
+  status = $state<LoadStatus>(LoadStatus.LOADING);
+  list = $state<IepProgramList | null>(null);
+  program = $state<IepProgram | null>(null);
+  catalog = $state<IepCatalogItem[]>([]);
+  editing = $state<IepProgramSection | null>(null);
+  draft = $state<Draft | null>(null);
+  saving = $state(false);
+  refusal = $state<string | null>(null);
+  asking = $state<IepProgramCommand | null>(null);
+  reason = $state("");
+  reasonTouched = $state(false);
+
+  readonly #baseline = new Baseline<Draft | null>(() => this.draft);
+  readonly maxReason = LIMITS.IEP_REASON_MAX;
+  readonly commands = $derived(this.program ? programCommands(this.program) : []);
+  readonly dirty = $derived(this.editing !== null && this.#baseline.dirty);
+  // Save waits for a change and for a section the server would take.
+  readonly canSave = $derived(this.editing !== null && this.draft !== null && this.dirty && isSectionValid(this.editing, this.draft) && !this.saving);
+  readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepProgramText.REASON_REQUIRED : undefined);
+  readonly canConfirm = $derived(this.reason.trim() !== "" && !this.saving);
+  #request = 0;
+
+  constructor(readonly studentId: string) {}
+
+  async load(programId?: string) {
+    const request = ++this.#request;
+    this.status = LoadStatus.LOADING;
+    const [list, catalog] = await Promise.all([fetchPrograms(this.studentId), fetchCatalog()]);
+    if (request !== this.#request) return;
+    if (list.status !== LoadStatus.OK) {
+      this.status = list.status;
+      return;
+    }
+    this.list = list.data;
+    this.catalog = catalog.status === LoadStatus.OK ? catalog.data : [];
+    const id = programId ?? this.program?.id ?? list.data.items[0]?.id;
+    if (!id) {
+      this.program = null;
+      this.status = LoadStatus.OK;
+      return;
+    }
+    const program = await fetchProgram(id);
+    if (request !== this.#request) return;
+    if (program.status !== LoadStatus.OK) {
+      this.status = program.status;
+      return;
+    }
+    this.program = program.data;
+    this.cancel();
+    this.status = LoadStatus.OK;
+  }
+
+  // The items of a list the IEP chooses from, with what the section already holds that was taken off.
+  options(kind: IepCatalogKind, held: readonly string[] = []) {
+    return catalogOptions(
+      this.catalog.filter((item) => item.kind === kind),
+      held,
+    );
+  }
+
+  async start() {
+    this.saving = true;
+    const years = await fetchAcademicYears();
+    const semester = years.status === LoadStatus.OK ? currentSemesterId(years.data, new Date().toISOString().slice(0, 10)) : null;
+    if (semester === null) {
+      this.saving = false;
+      toast.error(IepProgramText.NO_SEMESTER);
+      return;
+    }
+    const result = await createProgram(this.studentId, semester);
+    this.saving = false;
+    if (await this.#settle(result, IepProgramText.SAVED)) await this.load(result.status === LoadStatus.OK ? result.data.id : undefined);
+  }
+
+  edit(section: IepProgramSection) {
+    if (!this.program) return;
+    this.refusal = null;
+    this.draft = draftOf(this.program.content, section);
+    this.editing = section;
+    this.#baseline.reset();
+  }
+
+  cancel() {
+    this.editing = null;
+    this.draft = null;
+    this.refusal = null;
+    this.#baseline.reset();
+  }
+
+  async save() {
+    if (!this.program || !this.editing || !this.draft || !this.canSave) return;
+    this.saving = true;
+    const result = await saveProgramSection(this.program.id, this.editing, this.program.version, payloadOf(this.editing, this.draft));
+    this.saving = false;
+    if (await this.#settle(result, IepProgramText.SAVED)) this.cancel();
+  }
+
+  // A command that needs no reason goes at once; one that does asks for it in a dialog first.
+  async run(command: IepProgramCommand) {
+    const offer = this.commands.find((item) => item.command === command);
+    if (!offer) return;
+    if (offer.needsReason) {
+      this.asking = command;
+      this.reason = "";
+      this.reasonTouched = false;
+      this.refusal = null;
+      return;
+    }
+    await this.#send(command);
+  }
+
+  setReason(value: string) {
+    this.reason = value;
+    this.reasonTouched = true;
+  }
+
+  closeAsking() {
+    this.asking = null;
+    this.reason = "";
+    this.reasonTouched = false;
+    this.refusal = null;
+  }
+
+  async confirm() {
+    this.reasonTouched = true;
+    if (!this.asking || !this.canConfirm) return;
+    if (await this.#send(this.asking, this.reason.trim())) this.closeAsking();
+  }
+
+  async #send(command: IepProgramCommand, reason?: string): Promise<boolean> {
+    if (!this.program) return false;
+    this.saving = true;
+    const result = await commandProgram(this.program.id, this.program.version, command, reason);
+    this.saving = false;
+    return this.#settle(result, IepProgramText.SAVED);
+  }
+
+  async #settle(result: ChangeResult<IepProgram>, success: string): Promise<boolean> {
+    switch (result.status) {
+      case LoadStatus.OK:
+        this.program = result.data;
+        toast.success(success);
+        return true;
+      case LoadStatus.INVALID:
+        this.refusal = result.message;
+        toast.error(result.message);
+        return false;
+      case LoadStatus.CONFLICT:
+        // Someone else changed it first: show the IEP as it is now.
+        toast.error(result.message);
+        this.cancel();
+        await this.load();
+        return false;
+      case LoadStatus.REDIRECTING:
+        return false;
+      case LoadStatus.FORBIDDEN:
+      case LoadStatus.NOT_FOUND:
+        await this.load();
+        return false;
+      default:
+        toast.error(ToastMessage.FAILED);
+        return false;
+    }
+  }
+}

@@ -3,12 +3,13 @@
   import { goto } from "$app/navigation";
   import IepReviewQueue from "#lib/components/iep/IepReviewQueue.svelte";
   import IepStudentTable from "#lib/components/iep/IepStudentTable.svelte";
-  import { ErrorState, InlineLoader, Select, TabList } from "#lib/components/ui/index.ts";
+  import { Button, ErrorState, InlineLoader, Select, TabList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepListText, IepText } from "#lib/constants/copy.ts";
+  import { IepCatalogText, IepListText, IepText } from "#lib/constants/copy.ts";
   import { ALL_PLAN_STATUSES, IepPlanStatus, IepQueue } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepListState } from "#lib/stores/iep-list.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports, reviewStages } from "#lib/utils/iep-report.ts";
@@ -51,8 +52,11 @@
       {#if list.status === LoadStatus.OK && list.data}
         <div class="bar">
           <p class="summary">{summary}</p>
-          <div class="filter">
-            <Select id="iep-status" label={IepListText.FILTER_STATUS} hideLabel options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />
+          <div class="tools">
+            {#if coordinator}<Button label={IepCatalogText.OPEN} variant={ButtonVariant.OUTLINE} onclick={() => goto(Route.IEP_CATALOG)} />{/if}
+            <div class="filter">
+              <Select id="iep-status" label={IepListText.FILTER_STATUS} hideLabel options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />
+            </div>
           </div>
         </div>
         <IepStudentTable {list} {reviewer} {coordinator} />
@@ -85,6 +89,12 @@
     color: var(--color-primary);
     font-size: var(--text-sm);
     font-weight: 600;
+  }
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
   }
 
   .filter {

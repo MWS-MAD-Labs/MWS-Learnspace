@@ -1064,6 +1064,7 @@ export enum IepText {
 
 export enum IepTabLabel {
   NAVIGATION = "Student IEP sections",
+  PROGRAM = "IEP Semester",
   OVERVIEW = "Overview",
   PLAN = "Plan",
   EVIDENCE = "Weekly Evidence",
@@ -2369,4 +2370,162 @@ export enum PlanStatusText {
   COLUMN_DATE = "Written On",
   COLUMN_STATUS = "Status",
   MORE = "more until the review on",
+}
+
+// The IEP of a semester (the program the weekly plans follow) and the lists it chooses from.
+export enum IepProgramText {
+  TAB = "IEP",
+  TITLE = "IEP of the Semester",
+  LOADING = "Loading the IEP...",
+  FAILED = "The IEP could not be loaded.",
+  EMPTY_TITLE = "No IEP for this semester yet",
+  EMPTY_MESSAGE = "The SE teacher starts the IEP of the semester here. The weekly goals follow from it.",
+  EMPTY_READER = "The SE teacher has not started the IEP of this semester.",
+  START = "Start IEP",
+  NO_SEMESTER = "No semester is known for the school year yet.",
+  SEMESTER = "Semester",
+  EDIT = "Edit",
+  SAVE = "Save",
+  CANCEL = "Cancel",
+  SAVED = "Saved",
+  NOTHING_YET = "Nothing written yet.",
+  ADD = "Add",
+  REMOVE = "Remove",
+  CHOOSE = "Choose",
+  RETIRED = "no longer in the list",
+  SUBMIT = "Send to Coordinator",
+  APPROVE = "Approve",
+  RETURN = "Send Back",
+  REOPEN = "Reopen",
+  REASON_LABEL = "Reason",
+  REASON_REQUIRED = "Say why",
+  KEEP = "Keep",
+  RETURN_TITLE = "Send the IEP back",
+  REOPEN_TITLE = "Reopen the IEP",
+  INCOMPLETE_HINT = "Choose why the student needs an IEP and write one long term goal with a short term goal before sending it.",
+  WAITING_HINT = "The IEP is with the coordinator. It is written again only after it is sent back.",
+  APPROVED_HINT = "The IEP is approved. The coordinator reopens it to change it.",
+  CONSENT_LATER = "The consent is recorded once the IEP is with the coordinator.",
+  APPROVED_BY = "Approved by",
+  SENT = "Sent",
+}
+
+export enum IepProgramSectionTitle {
+  IDENTITY = "Student Identity",
+  TEAM = "IEP Team",
+  PERFORMANCE = "Performance Areas",
+  SERVICES = "Services, Modifications and Accommodations",
+  GOALS = "Annual Goals",
+  SCHEDULE = "Service Schedule",
+  MEASURES = "Measuring Progress",
+  HOME = "Partnership and Support at Home",
+  CONSENT = "Parent Consent",
+}
+
+export enum IepProgramFieldText {
+  NEED_BASIS = "Why the student needs an IEP",
+  BIRTH_DATE = "Date of Birth",
+  ADDRESS = "Address",
+  PHONE = "Phone",
+  PLACEMENT = "Current Placement",
+  NIS = "NIS",
+  NAME = "Name",
+  START_DATE = "IEP Start Date",
+  ROLE = "Role",
+  INITIALED = "Initialed",
+  MEMBERS = "Team Members",
+  ASSESSMENTS = "Assessments and Monitoring Used",
+  AREA = "Area",
+  STRENGTHS = "Strengths",
+  NEEDS = "Needs",
+  IMPACT = "Impact on Learning",
+  SUBJECT = "Subject",
+  ADAPTATION = "Adaptation",
+  NON_ACADEMIC = "Non-academic",
+  DURATION = "Duration",
+  FREQUENCY = "Frequency",
+  LOCATION = "Location",
+  ITEMS = "Items",
+  INSTRUCTIONAL = "Instructional Accommodations",
+  ENVIRONMENT = "Environment Accommodations",
+  ASSESSMENT = "Assessment Accommodations",
+  LONG_GOAL = "Long Term Goal",
+  SHORT_GOAL = "Short Term Goal",
+  STRATEGY = "Strategy",
+  STRATEGY_TITLE = "Strategy Title",
+  STRATEGY_TEXT = "What the teacher does",
+  LEARNING = "Learning Expectations",
+  EXPECTATION = "Expectation",
+  EXPECTATION_STRATEGIES = "Learning Strategies",
+  EXPECTATION_ASSESSMENTS = "Assessment Methods",
+  SERVICE = "Service",
+  TIME = "Time",
+  FOCUS = "Focus of the Session",
+  METHODS = "Evaluation Methods",
+  OTHER = "Other Evidence",
+  COMMUNICATION = "How Parents Are Told",
+  POINTS = "Points",
+  DECISION = "Decision",
+  FULL_NAME = "Full Name",
+  DATE = "Date",
+}
+
+export enum IepNeedBasisLabel {
+  IDENTIFIED = "Identified by the Resource Center team as a student with special needs",
+  NOT_FORMAL = "Not formally identified, but needs a special program or service, including modification or accommodation",
+}
+
+export enum IepTeamRoleLabel {
+  PRINCIPAL = "Principal",
+  CLASS_TEACHER = "Class Teacher",
+  SE_TEACHER = "SE Teacher",
+  SE_HEAD = "Head of SE Teachers",
+  PARENT = "Parent",
+}
+
+export enum IepAdaptationLabel {
+  MODIFICATION = "Modification",
+  ACCOMMODATION = "Accommodation",
+  OPTION = "Option",
+}
+
+export enum IepConsentLabel {
+  AGREE = "Agrees with the IEP",
+  DISAGREE = "Does not agree with the IEP",
+}
+
+export enum IepProgramStatusLabel {
+  DRAFT = "Draft",
+  IN_REVIEW = "With Coordinator",
+  APPROVED = "Approved",
+}
+
+export enum IepCatalogKindLabel {
+  PLACEMENT = "Placements",
+  SUBJECT = "Subjects",
+  PERFORMANCE_AREA = "Performance Areas",
+  ACCOMMODATION_INSTRUCTIONAL = "Instructional Accommodations",
+  ACCOMMODATION_ENVIRONMENT = "Environment Accommodations",
+  ACCOMMODATION_ASSESSMENT = "Assessment Accommodations",
+  EVALUATION_METHOD = "Evaluation Methods",
+  PARENT_COMMUNICATION = "Ways to Tell Parents",
+  NON_ACADEMIC_SERVICE = "Non-academic Services",
+}
+
+export enum IepCatalogText {
+  TITLE = "IEP Lists",
+  LOADING = "Loading the lists...",
+  INTRO = "The lists the IEP of a semester chooses from. Changing a list does not change an IEP that was already written.",
+  ADD = "Add",
+  NEW_LABEL = "New Item",
+  RENAME = "Rename",
+  SAVE = "Save",
+  CANCEL = "Cancel",
+  TURN_OFF = "Turn Off",
+  TURN_ON = "Turn On",
+  OFF = "Off",
+  EMPTY = "Nothing in this list yet.",
+  FAILED = "The lists could not be loaded.",
+  ITEM = "Item",
+  OPEN = "IEP Lists",
 }
