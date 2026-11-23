@@ -327,6 +327,21 @@ describe("/iep/students/[id]", () => {
     expect(fetch).toBeDefined();
   });
 
+  it("has Mark Ready and Add Note once while the plan is reviewed, in the ribbon, not again beside the plan", async () => {
+    const { page } = await import("$app/state");
+    const before = page.url;
+    page.url = new URL("http://app.test/iep/students/x/plan?review=queue");
+    try {
+      await open(iepDesign({ can_manage: true, version: 3 }), MANAGER);
+
+      expect(screen.getAllByRole("button", { name: IepText.MARK_READY })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: /^Add Note/ })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: IepNoteText.ADD_PLAN })).toBeNull();
+    } finally {
+      page.url = before;
+    }
+  });
+
   it("offers no Delete Goal for a goal that cannot be deleted, so there is no button that is refused", async () => {
     await open(iepDesign({ can_manage: true, goals: [iepGoal({ can_delete: false })] }), MANAGER);
 

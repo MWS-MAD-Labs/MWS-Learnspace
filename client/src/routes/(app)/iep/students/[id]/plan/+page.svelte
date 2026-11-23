@@ -28,6 +28,7 @@
   const design = $derived(state.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
   const next = $derived(design ? iepNextStep(design) : null);
+  const reviewing = $derived(isReviewing(page.url.searchParams) && design?.can_manage === true);
   // A ready plan with nothing written for this week yet: the next thing to do is the evidence.
   const askForEvidence = $derived(status === IepPlanStatus.READY && state.progressKnown && !currentWeekItem(state.weeks, schoolToday()) && design?.can_write === true);
   const goalFilters: { value: IepGoalStatus | typeof ALL_GOAL_STATUSES; label: string }[] = [
@@ -52,7 +53,7 @@
 </script>
 
 {#if design}
-  {#if isReviewing(page.url.searchParams) && design.can_manage}
+  {#if reviewing}
     <IepReviewRibbon student={state} />
   {/if}
   {#if next}
@@ -65,12 +66,14 @@
     <IepEvidenceHint studentId={design.student.id} />
   {/if}
   <div class="actions">
-    {#if design.can_manage && status === IepPlanStatus.DRAFT}
+    {#if reviewing}
+      <!-- The ribbon has Mark Ready and Add Note while reviewing; they are not twice on the page. -->
+    {:else if design.can_manage && status === IepPlanStatus.DRAFT}
       <Button label={IepText.MARK_READY} variant={ButtonVariant.OUTLINE} loading={state.saving} disabled={design.open_note_count > 0} onclick={() => state.setReadiness(IepReadiness.READY)} />
     {:else if design.can_manage && status === IepPlanStatus.READY}
       <Button label={IepText.BACK_TO_DRAFT} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.setReadiness(IepReadiness.DRAFT)} />
     {/if}
-    {#if design.can_manage && design.version > 0}
+    {#if design.can_manage && design.version > 0 && !reviewing}
       <Button label={IepNoteText.ADD_PLAN} variant={ButtonVariant.OUTLINE} onclick={() => state.openNote(null)} />
     {/if}
     {#if design.can_write}
