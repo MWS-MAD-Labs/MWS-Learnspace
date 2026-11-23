@@ -36,6 +36,19 @@ export enum IepAdaptation {
   OPTION = "OPTION",
 }
 
+// How long a session lasts, and how often it comes: "10 to 30 minutes", "2 to 3 times per week".
+export enum IepDurationUnit {
+  MINUTES = "MINUTES",
+  HOURS = "HOURS",
+  DAYS = "DAYS",
+}
+
+export enum IepFrequencyPeriod {
+  DAY = "DAY",
+  WEEK = "WEEK",
+  MONTH = "MONTH",
+}
+
 export enum IepConsentDecision {
   AGREE = "AGREE",
   DISAGREE = "DISAGREE",
@@ -58,6 +71,8 @@ export enum IepProgramErrorMessage {
   SEMESTER_NOT_FOUND = "Semester not found",
   ALREADY_EXISTS = "This student already has an IEP for the semester",
   NOT_DRAFT = "The IEP can be written only while it is a draft",
+  TEAM_NOT_EDITABLE = "The team is read from Central and is not written here",
+  RANGE = "The second number cannot be less than the first",
   NOT_IN_REVIEW = "The IEP is not waiting for the coordinator",
   NOT_APPROVED = "The IEP is not approved",
   CONSENT_NOT_YET = "The consent is recorded once the IEP is with the coordinator or approved",

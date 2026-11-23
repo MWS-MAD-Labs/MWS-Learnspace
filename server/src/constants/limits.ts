@@ -68,6 +68,9 @@ export const LIMITS = {
   IEP_PROGRAM_LINE_MAX: 300,
   IEP_PROGRAM_LABEL_MAX: 200,
   IEP_PROGRAM_SHORT_MAX: 100,
+  // A number in a duration or a frequency, and how many periods one frequency spans.
+  IEP_PROGRAM_AMOUNT_MAX: 999,
+  IEP_PROGRAM_EVERY_MAX: 52,
   IEP_PROGRAM_NAME_MAX: 150,
   IEP_PROGRAM_AREAS_MAX: 12,
   IEP_PROGRAM_SUBJECTS_MAX: 20,

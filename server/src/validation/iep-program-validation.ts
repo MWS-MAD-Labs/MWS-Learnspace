@@ -3,6 +3,8 @@ import { IepErrorMessage } from "../constants/iep";
 import {
   IepAdaptation,
   IepConsentDecision,
+  IepDurationUnit,
+  IepFrequencyPeriod,
   IepNeedBasis,
   IepProgramCommand,
   IepProgramErrorMessage,
@@ -22,6 +24,21 @@ const day = () =>
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, IepProgramErrorMessage.INVALID_DATE)
     .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value), IepProgramErrorMessage.INVALID_DATE);
+const whole = (max: number) => z.number().int().min(1).max(max);
+// "10 to 30 minutes": the second number is optional and is not less than the first.
+const duration = () =>
+  z
+    .object({ from: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX), to: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX).nullable(), unit: z.enum(IepDurationUnit) })
+    .strict()
+    .refine((value) => value.to === null || value.to >= value.from, IepProgramErrorMessage.RANGE)
+    .nullable();
+// "2 to 3 times per week", "1 time per 2 weeks".
+const frequency = () =>
+  z
+    .object({ times_from: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX), times_to: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX).nullable(), every: whole(LIMITS.IEP_PROGRAM_EVERY_MAX), per: z.enum(IepFrequencyPeriod) })
+    .strict()
+    .refine((value) => value.times_to === null || value.times_to >= value.times_from, IepProgramErrorMessage.RANGE)
+    .nullable();
 const labels = (max: number) => z.array(label()).max(max);
 // Anyone listed once.
 const unique = (items: string[]) => new Set(items.map((item) => item.toLowerCase())).size === items.length;
@@ -32,8 +49,8 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
     .object({ need_basis: z.enum(IepNeedBasis).nullable(), placement: label().nullable() })
     .strict(),
   [IepProgramSection.TEAM]: z
-    // The team is read from the staff and the parents already synced; only the start date is written.
-    .object({ start_date: day().nullable() })
+    // The team is read from the staff and the parents already synced, and the IEP starts with the semester: nothing is written here.
+    .object({})
     .strict(),
   [IepProgramSection.PERFORMANCE]: z
     .object({
@@ -52,8 +69,8 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
         .refine((subjects) => unique(subjects.map((item) => item.subject)), IepProgramErrorMessage.DUPLICATE),
       non_academic: z
         .object({
-          duration: open(LIMITS.IEP_PROGRAM_SHORT_MAX),
-          frequency: open(LIMITS.IEP_PROGRAM_SHORT_MAX),
+          duration: duration(),
+          frequency: frequency(),
           location: open(LIMITS.IEP_PROGRAM_LINE_MAX),
           items: z.array(z.object({ item: label(), adaptation: z.enum(IepAdaptation).nullable() }).strict()).max(LIMITS.IEP_PROGRAM_ITEMS_MAX),
         })
@@ -104,8 +121,8 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
             .object({
               name: line(LIMITS.IEP_PROGRAM_LABEL_MAX),
               time: open(LIMITS.IEP_PROGRAM_SHORT_MAX),
-              duration: open(LIMITS.IEP_PROGRAM_SHORT_MAX),
-              frequency: open(LIMITS.IEP_PROGRAM_SHORT_MAX),
+              duration: duration(),
+              frequency: frequency(),
               location: open(LIMITS.IEP_PROGRAM_LINE_MAX),
               focus: open(),
             })

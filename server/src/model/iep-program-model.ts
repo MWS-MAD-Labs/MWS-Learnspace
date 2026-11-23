@@ -5,9 +5,9 @@ import { formatIsoDate } from "../utils/date";
 // What a new IEP holds: every section empty.
 export const emptySections = (): IepProgramSections => ({
   [IepProgramSection.IDENTITY]: { need_basis: null, placement: null },
-  [IepProgramSection.TEAM]: { start_date: null },
+  [IepProgramSection.TEAM]: {},
   [IepProgramSection.PERFORMANCE]: { assessments: "", areas: [] },
-  [IepProgramSection.SERVICES]: { subjects: [], non_academic: { duration: "", frequency: "", location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
+  [IepProgramSection.SERVICES]: { subjects: [], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   [IepProgramSection.GOALS]: { goals: [], learning: [] },
   [IepProgramSection.SCHEDULE]: { services: [] },
   [IepProgramSection.MEASURES]: { methods: [], other: "", communication: [] },

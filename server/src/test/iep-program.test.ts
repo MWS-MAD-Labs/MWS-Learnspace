@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { IepProgramCommand, IepProgramSection } from "../constants/iep-program";
 import { Permission } from "../permissions";
@@ -207,6 +208,8 @@ describe("what Central holds", () => {
       // They are not part of what the sections hold, and are refused if written.
       expect((await section(id, IepProgramSection.IDENTITY, teacher, 1, { need_basis: null, placement: null, birth_date: "2012-03-14", address: "x", phone: "1" })).status).toBe(400);
       expect((await section(id, IepProgramSection.TEAM, teacher, 1, { start_date: null, members: [] })).status).toBe(400);
+      // The team is read from Central: nothing is written, not even an empty section.
+      expect((await section(id, IepProgramSection.TEAM, teacher, 1, {})).status).toBe(400);
     } finally {
       await prismaClient.teachingAssignment.delete({ where: { id: assignment.id } });
       await prismaClient.guardian.deleteMany({ where: { central_id: "pg-parent-ana" } });
@@ -221,6 +224,55 @@ describe("what Central holds", () => {
 
     expect(read.body.data!.profile).toMatchObject({ birth_date: null, age: null, address: null, phone: null });
     expect(read.body.data!.profile.team.filter((row) => row.name === null).map((row) => row.role)).toEqual(expect.arrayContaining(["PRINCIPAL", "SE_HEAD", "PARENT"]));
+  });
+});
+
+describe("how long and how often", () => {
+  const services = (over: Record<string, unknown>) => ({
+    subjects: [],
+    non_academic: { duration: null, frequency: null, location: "", items: [], ...over },
+    accommodations: { instructional: [], environment: [], assessment: [] },
+  });
+
+  it("is a number or a range with a unit, in the non-academic services and in the schedule", async () => {
+    const { teacher, id } = await started();
+
+    const saved = await section(id, IepProgramSection.SERVICES, teacher, 1, services({ duration: { from: 10, to: 30, unit: "MINUTES" }, frequency: { times_from: 2, times_to: 3, every: 1, per: "WEEK" } }));
+    expect(saved.status).toBe(200);
+    expect(saved.body.data!.content[IepProgramSection.SERVICES].non_academic).toMatchObject({ duration: { from: 10, to: 30, unit: "MINUTES" }, frequency: { times_from: 2, times_to: 3, every: 1, per: "WEEK" } });
+
+    const schedule = await section(id, IepProgramSection.SCHEDULE, teacher, 2, { services: [{ name: "Weekly reflection", time: "Friday", duration: { from: 5, to: null, unit: "MINUTES" }, frequency: { times_from: 1, times_to: null, every: 2, per: "WEEK" }, location: "", focus: "" }] });
+    expect(schedule.status).toBe(200);
+  });
+
+  it("refuses a second number below the first, a unit that is not one, and words where numbers go", async () => {
+    const { teacher, id } = await started();
+    const attempt = (over: Record<string, unknown>) => section(id, IepProgramSection.SERVICES, teacher, 1, services(over));
+
+    expect((await attempt({ duration: { from: 30, to: 10, unit: "MINUTES" } })).status).toBe(400);
+    expect((await attempt({ frequency: { times_from: 3, times_to: 2, every: 1, per: "WEEK" } })).status).toBe(400);
+    expect((await attempt({ duration: { from: 10, to: null, unit: "YEARS" } })).status).toBe(400);
+    expect((await attempt({ frequency: { times_from: 2, times_to: null, every: 1, per: "FORTNIGHT" } })).status).toBe(400);
+    expect((await attempt({ duration: "10-30 menit" })).status).toBe(400);
+    expect((await attempt({ duration: { from: 0, to: null, unit: "MINUTES" } })).status).toBe(400);
+    expect((await attempt({ duration: { from: 1000, to: null, unit: "MINUTES" } })).status).toBe(400);
+  });
+
+  it("clears the words written before, and the team section, when the data is moved", async () => {
+    const { id } = await started();
+    const old = emptySections() as Record<string, unknown>;
+    old.TEAM = { start_date: "2026-07-01" };
+    old.SERVICES = { subjects: [], non_academic: { duration: "10-30 menit", frequency: "2-3 kali", location: "Ruang khusus", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } };
+    old.SCHEDULE = { services: [{ name: "Refleksi", time: "Jumat", duration: "5 menit", frequency: "1 kali", location: "", focus: "" }] };
+    await prismaClient.iepProgram.update({ where: { id }, data: { content: old as never } });
+
+    const migration = readFileSync(new URL("../../prisma/migrations/20261203090000_iep_program_structured_services/migration.sql", import.meta.url), "utf8");
+    await prismaClient.$executeRawUnsafe(migration);
+
+    const content = (await prismaClient.iepProgram.findUniqueOrThrow({ where: { id } })).content as unknown as ReturnType<typeof emptySections>;
+    expect(content.TEAM).toEqual({});
+    expect(content.SERVICES.non_academic).toEqual({ duration: null, frequency: null, location: "Ruang khusus", items: [] });
+    expect(content.SCHEDULE.services[0]).toMatchObject({ name: "Refleksi", time: "Jumat", duration: null, frequency: null });
   });
 });
 

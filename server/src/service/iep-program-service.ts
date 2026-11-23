@@ -88,6 +88,7 @@ export class IepProgramService {
     await IepAccessService.assertCanRead(row.student_id, principal);
     const writer = await IepAccessService.canWrite(row.student_id, principal);
     const guide = await IepAccessService.canGuide(row.student_id, principal);
+    if (section === IepProgramSection.TEAM) throw new ResponseError(400, IepProgramErrorMessage.TEAM_NOT_EDITABLE);
     if (section === IepProgramSection.CONSENT) {
       if (!writer && !guide) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
       if (row.status === "DRAFT") throw new ResponseError(409, IepProgramErrorMessage.CONSENT_NOT_YET);
