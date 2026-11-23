@@ -199,8 +199,10 @@
   }
 
   .goal-title :global(ul) {
-    max-width: 70ch;
-    color: var(--color-text);
+    max-width: none;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 500;
     line-height: 1.5;
   }
 

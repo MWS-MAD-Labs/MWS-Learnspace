@@ -124,11 +124,12 @@
   }
 }
 
-// The words of a goal, the same on every page: the body font in medium weight, not the heading font, so a long sentence reads as text.
-@mixin goal-sentence($size: var(--text-md)) {
-  max-width: 70ch;
+// The words of a goal, the same on every page: the body font in medium weight in the burgundy of the brand, not the heading font, so a long sentence reads as text.
+@mixin goal-sentence($size: var(--text-sm)) {
+  // As wide as the block, so a sentence runs on and is not broken short; no lone word is left on the last line.
+  text-wrap: pretty;
   margin: 0;
-  color: var(--color-text);
+  color: var(--color-primary);
   font-family: var(--font-body);
   font-size: $size;
   font-weight: 500;
