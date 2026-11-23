@@ -252,12 +252,12 @@ export class IepService {
     const goals = await tx.iepGoal.findMany({
       where: { plan_id: planId, status: IepGoalStatus.ACTIVE },
       orderBy: { created_at: "asc" },
-      select: { id: true, origin_goal_id: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true, success_criteria: true } } },
+      select: { id: true, origin_goal_id: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true } } },
     });
     return goals.flatMap((goal) => {
       const version = goal.versions[0];
       return version
-        ? [{ chainId: goal.origin_goal_id ?? goal.id, request: { goal_points: splitPoints(version.goal_text), strategy_points: splitPoints(version.strategy_support), criteria_points: splitPoints(version.success_criteria) } }]
+        ? [{ chainId: goal.origin_goal_id ?? goal.id, request: { goal_points: splitPoints(version.goal_text), strategy_points: splitPoints(version.strategy_support) } }]
         : [];
     });
   }
@@ -395,7 +395,7 @@ export class IepService {
     tx: Tx,
     goalId: string,
     version: number,
-    request: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "criteria_points">,
+    request: Pick<IepGoalRequest, "goal_points" | "strategy_points">,
     owners: Owner[],
     principal: Actor,
   ) {
@@ -405,7 +405,6 @@ export class IepService {
         version,
         goal_text: joinPoints(request.goal_points),
         strategy_support: joinPoints(request.strategy_points),
-        success_criteria: joinPoints(request.criteria_points),
         created_by_id: principal.user.id,
         owners: { create: owners.map((owner) => ({ member_person_id: owner.member_person_id, member_name: owner.member_name, member_email: owner.member_email })) },
       },

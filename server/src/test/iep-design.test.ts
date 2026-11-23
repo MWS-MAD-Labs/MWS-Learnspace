@@ -111,6 +111,15 @@ describe("goals", () => {
     expect((await api.addGoal(planId, await signIn(world.teacherOne, READER))).status).toBe(403);
   });
 
+  it("has no success criteria of its own: the condition is written into the goal, and a body that sends them is refused", async () => {
+    const { planId, design } = await api.draftPlan("ana", world.teacherOne);
+    const cookie = await signIn(world.teacherOne, WRITER);
+
+    expect(design.goals[0]!.current).not.toHaveProperty("criteria_points");
+    expect((await api.addGoal(planId, cookie, goal({ goal_points: ["Greets a classmate with 80% consistency in 2 months"], criteria_points: ["Three a day"] }))).status).toBe(400);
+    expect((await api.addGoal(planId, cookie, goal({ goal_points: ["Greets a classmate with 80% consistency in 2 months"] }))).status).toBe(201);
+  });
+
   it("revises a goal into a new version and keeps the old one in the history", async () => {
     const { design } = await api.draftPlan("ana", world.teacherOne);
     const cookie = await signIn(world.teacherOne, WRITER);

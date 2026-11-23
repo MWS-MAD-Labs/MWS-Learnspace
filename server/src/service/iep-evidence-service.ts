@@ -194,7 +194,6 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
       lifecycle_version: goal.lifecycle_version,
       goal_text: goal.versions[0]!.goal_text,
       strategy_support: goal.versions[0]!.strategy_support,
-      success_criteria: goal.versions[0]!.success_criteria,
       owners: goal.versions[0]!.owners.map(toPerson),
       can_write: canWriteGoal(goal, principal),
     })),

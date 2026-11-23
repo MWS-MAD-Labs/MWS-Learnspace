@@ -11,7 +11,8 @@ export type IepReportSnapshotGoal = {
   goal_version_id: string;
   goal_text: string;
   strategy_support: string;
-  success_criteria: string;
+  // Only a snapshot made before the criteria were written into the goal has them.
+  success_criteria?: string;
   status: "ACTIVE" | "ACHIEVED";
   latest_score: number;
   evidence_count: number;
@@ -220,7 +221,7 @@ export const coverageEntryInclude = {
 } as const satisfies Prisma.IepEvidenceEntryInclude;
 
 export type CoverageEntry = Prisma.IepEvidenceEntryGetPayload<{ include: typeof coverageEntryInclude }> & {
-  goal_version: { goal_text: string; strategy_support: string; success_criteria: string };
+  goal_version: { goal_text: string; strategy_support: string };
   goal: { status: "ACTIVE" | "ACHIEVED"; origin_goal_id: string | null };
 };
 
@@ -321,7 +322,6 @@ export function buildSnapshot(
         goal_version_id: latest.goal_version_id,
         goal_text: latest.goal_version.goal_text,
         strategy_support: latest.goal_version.strategy_support,
-        success_criteria: latest.goal_version.success_criteria,
         status: latest.goal.status,
         latest_score: latest.score,
         evidence_count: goalEntries.length,

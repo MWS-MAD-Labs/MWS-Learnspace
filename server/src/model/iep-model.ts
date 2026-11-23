@@ -12,7 +12,6 @@ export type IepGoalVersionResponse = {
   // One entry for each point, in the order they were written.
   goal_points: string[];
   strategy_points: string[];
-  criteria_points: string[];
   owners: Person[];
   created_at: string;
   created_by: string;
@@ -121,13 +120,12 @@ export const toVersionResponse = (row: VersionRow): IepGoalVersionResponse => ({
   version: row.version,
   goal_points: splitPoints(row.goal_text),
   strategy_points: splitPoints(row.strategy_support),
-  criteria_points: splitPoints(row.success_criteria),
   owners: row.owners.map(toPerson),
   created_at: row.created_at.toISOString(),
   created_by: row.created_by.email,
 });
 
-const sameWords = (a: VersionRow, b: VersionRow) => a.goal_text === b.goal_text && a.strategy_support === b.strategy_support && a.success_criteria === b.success_criteria;
+const sameWords = (a: VersionRow, b: VersionRow) => a.goal_text === b.goal_text && a.strategy_support === b.strategy_support;
 
 // The versions of a goal, newest first, with those of the goals it carries on before its own (`earlier`, oldest first). A copy starts
 // from the words of the goal before it, so a version that only repeats the one before it is left out. The numbers run on from the first

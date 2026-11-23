@@ -16,7 +16,6 @@ type Args = { today: string; studentId: string; teacher: AuthPrincipal; coordina
 const goal = (text: string) => ({
   goal_points: [text],
   strategy_points: ["Visual cues at the door", "A short routine every day"],
-  criteria_points: ["Does it without a reminder on four days out of five", "Keeps it up for two weeks"],
 });
 
 // A student with a plan for each of the last four weeks of the master data, each with its evidence and its weekly report approved by the coordinator

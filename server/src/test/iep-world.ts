@@ -35,7 +35,6 @@ export type Result<T> = { status: number; body: { data?: T; errors?: string } };
 export const goal = (overrides: Record<string, unknown> = {}) => ({
   goal_points: ["Greets a classmate by name"],
   strategy_points: ["Picture cards at the door"],
-  criteria_points: ["Three greetings a day for two weeks"],
   ...overrides,
 });
 

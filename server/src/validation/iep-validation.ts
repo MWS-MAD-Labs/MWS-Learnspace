@@ -23,7 +23,6 @@ const points = () =>
 const goalFields = {
   goal_points: points(),
   strategy_points: points(),
-  criteria_points: points(),
 };
 
 

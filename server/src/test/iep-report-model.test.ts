@@ -10,7 +10,6 @@ const goal = (id: string, text: string, over: Partial<IepReportSnapshotGoal> = {
   goal_version_id: `${id}-v`,
   goal_text: text,
   strategy_support: "Cards",
-  success_criteria: "Three a day",
   status: "ACTIVE",
   latest_score: 3,
   evidence_count: 1,

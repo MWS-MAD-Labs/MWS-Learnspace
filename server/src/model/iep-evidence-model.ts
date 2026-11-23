@@ -9,7 +9,6 @@ export type IepEvidenceGoalResponse = {
   lifecycle_version: number;
   goal_text: string;
   strategy_support: string;
-  success_criteria: string;
   owners: Person[];
   // Whether the caller may write this goal's entry.
   can_write: boolean;

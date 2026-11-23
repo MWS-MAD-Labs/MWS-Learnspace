@@ -49,7 +49,7 @@ async function readyStudent(student: string, readiness: IepReadiness = IepReadin
   const plan = await prismaClient.iepPlan.create({ data: { student_id: studentIds[student]!, readiness, period_start: parseIsoDate("2026-01-05"), weeks: 100, period_end: parseIsoDate("2027-11-28") } });
   const goal = await prismaClient.iepGoal.create({ data: { plan_id: plan.id } });
   await prismaClient.iepGoalVersion.create({
-    data: { goal_id: goal.id, version: 1, goal_text: "Greets a classmate", strategy_support: "Cards", success_criteria: "Daily", created_by_id: userId },
+    data: { goal_id: goal.id, version: 1, goal_text: "Greets a classmate", strategy_support: "Cards", created_by_id: userId },
   });
   await prismaClient.studentSupport.create({
     data: { student_id: studentIds[student]!, role: SupportRole.SPECIAL_ED, member_type: WorkforceMemberType.EMPLOYEE, member_central_id: `${TEST_RUN_ID}-t`, member_person_id: `${TEST_RUN_ID}-t`, member_email: TEACHER, member_name: "Teacher", synced_at: new Date() },

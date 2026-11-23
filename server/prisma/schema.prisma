@@ -586,7 +586,6 @@ model IepGoalVersion {
   version          Int
   goal_text        String             @db.VarChar(2000)
   strategy_support String             @db.VarChar(2000)
-  success_criteria String             @db.VarChar(2000)
   created_by_id    String             @db.Uuid
   created_by       User               @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
   owners           IepGoalOwner[]
