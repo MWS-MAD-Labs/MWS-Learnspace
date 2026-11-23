@@ -1562,6 +1562,8 @@ export enum IepCoverageReasonText {
 }
 
 export enum IepGoalListText {
+  SHOW_DETAILS = "Show Details",
+  HIDE_DETAILS = "Hide Details",
   ROW_ACTIONS = "Goal Actions",
   FILTER_LEGEND = "Show Goals",
   ALL = "All Goals",

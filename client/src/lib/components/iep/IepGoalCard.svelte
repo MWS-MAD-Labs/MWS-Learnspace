@@ -10,16 +10,18 @@
   import GoalTag from "./GoalTag.svelte";
   import IepNoteList from "./IepNoteList.svelte";
 
-  let { goal, state, canWrite, canManage, notes = [] }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean; notes?: readonly IepNote[] } = $props();
+  let { goal, state: plan, canWrite, canManage, notes = [] }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean; notes?: readonly IepNote[] } = $props();
 
+  // A card is closed to its goal and who is responsible; the rest of the words and the strategy open on a click.
+  let details = $state(false);
   const current = $derived(goal.current);
   const active = $derived(goal.status === IepGoalStatus.ACTIVE);
   const items = $derived<ActionMenuItem[]>([
-    ...(canWrite && active ? [{ label: IepText.NEW_VERSION, action: () => state.openRevise(goal) }] : []),
-    ...(canManage ? [{ label: IepNoteText.ADD, action: () => state.openNote(goal.id) }] : []),
-    ...(canManage && !active ? [{ label: IepText.REOPEN, action: () => state.openReopen(goal) }] : []),
-    ...(goal.can_delete ? [{ label: IepGoalListText.DELETE, disabled: state.saving, action: () => state.deleteGoal(goal) }] : []),
-    ...(goal.history.length > 0 ? [{ label: IepText.HISTORY, action: () => state.openHistory(goal) }] : []),
+    ...(canWrite && active ? [{ label: IepText.NEW_VERSION, action: () => plan.openRevise(goal) }] : []),
+    ...(canManage ? [{ label: IepNoteText.ADD, action: () => plan.openNote(goal.id) }] : []),
+    ...(canManage && !active ? [{ label: IepText.REOPEN, action: () => plan.openReopen(goal) }] : []),
+    ...(goal.can_delete ? [{ label: IepGoalListText.DELETE, disabled: plan.saving, action: () => plan.deleteGoal(goal) }] : []),
+    ...(goal.history.length > 0 ? [{ label: IepText.HISTORY, action: () => plan.openHistory(goal) }] : []),
   ]);
 </script>
 
@@ -35,37 +37,38 @@
     {/if}
   </header>
   <div class="words">
-    <h3 id="goal-{goal.id}">{current.goal_points[0]}</h3>
-    <PointList points={current.goal_points.slice(1)} />
+    <h3 id="goal-{goal.id}" class:cut={!details} title={details ? undefined : current.goal_points[0]}>{current.goal_points[0]}</h3>
+    {#if details}<PointList points={current.goal_points.slice(1)} />{/if}
   </div>
-  <dl>
-    <div>
-      <dt>{IepText.STRATEGY}</dt>
-      <dd>
-        <!-- One long point is cut with a way to read the rest; a few points stay a list. -->
-        {#if current.strategy_points.length === 1}
-          <ClampedText text={current.strategy_points[0]!} lines={2} />
-        {:else}
-          <PointList points={current.strategy_points} />
-        {/if}
-      </dd>
-    </div>
-    <div>
-      <dt>{IepText.OWNERS}</dt>
-      <dd>
-        {#if current.owners.length === 0}
-          <span class="muted">{IepText.NO_OWNER}</span>
-        {:else}
-          <ul class="owners">
-            {#each current.owners as owner (owner.person_id)}
-              <li>{owner.name}</li>
-            {/each}
-          </ul>
-        {/if}
-      </dd>
-    </div>
-  </dl>
-  <IepNoteList {notes} {state} {canWrite} {canManage} />
+  <div class="owners-line">
+      <span class="label">{IepText.OWNERS}</span>
+    {#if current.owners.length === 0}
+        <span class="muted">{IepText.NO_OWNER}</span>
+      {:else}
+        <ul class="owners">
+          {#each current.owners as owner (owner.person_id)}
+            <li>{owner.name}</li>
+          {/each}
+        </ul>
+      {/if}
+  </div>
+  {#if details}
+    <dl>
+      <div>
+        <dt>{IepText.STRATEGY}</dt>
+        <dd>
+          <!-- One long point is cut with a way to read the rest; a few points stay a list. -->
+          {#if current.strategy_points.length === 1}
+            <ClampedText text={current.strategy_points[0]!} lines={2} />
+          {:else}
+            <PointList points={current.strategy_points} />
+          {/if}
+        </dd>
+      </div>
+    </dl>
+  {/if}
+  <button type="button" class="toggle" aria-expanded={details} onclick={() => (details = !details)}>{details ? IepGoalListText.HIDE_DETAILS : IepGoalListText.SHOW_DETAILS}</button>
+  <IepNoteList {notes} state={plan} {canWrite} {canManage} />
 </article>
 
 <style lang="scss">
@@ -108,10 +111,45 @@
     max-width: 70ch;
     margin: 0;
     color: var(--color-text);
-    font-size: var(--text-md);
-    font-weight: 600;
-    line-height: 1.5;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.6;
     overflow-wrap: anywhere;
+  }
+
+  h3.cut {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .owners-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .label {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .toggle {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
   }
 
   .words :global(ul) {

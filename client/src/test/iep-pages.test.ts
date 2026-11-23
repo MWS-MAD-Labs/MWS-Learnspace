@@ -279,7 +279,11 @@ describe("/iep/students/[id]", () => {
 
     const goal = screen.getByRole("article");
     expect(within(goal).getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
+    // A card is closed to the goal and who is responsible; the strategy comes with Show Details.
+    expect(within(goal).queryByText("Picture cards at the door")).toBeNull();
+    await userEvent.click(within(goal).getByRole("button", { name: IepGoalListText.SHOW_DETAILS }));
     expect(within(goal).getByText("Picture cards at the door")).toBeInTheDocument();
+    expect(within(goal).getByRole("button", { name: IepGoalListText.HIDE_DETAILS })).toHaveAttribute("aria-expanded", "true");
     expect(within(goal).getByText("Strategy and Support")).toBeInTheDocument();
     expect(within(goal).queryByText("Success Criteria")).toBeNull();
     expect(within(goal).getByText(IepGoalStatus.ACTIVE.charAt(0) + IepGoalStatus.ACTIVE.slice(1).toLowerCase())).toBeInTheDocument();
@@ -310,8 +314,10 @@ describe("/iep/students/[id]", () => {
 
     const goal = screen.getByRole("article");
     expect(within(goal).getByRole("heading", { name: "Greets a classmate" })).toBeInTheDocument();
+    expect(within(goal).queryByText("Waits for a turn")).toBeNull();
+    await userEvent.click(within(goal).getByRole("button", { name: IepGoalListText.SHOW_DETAILS }));
     expect(within(goal).getByText("Waits for a turn")).toBeInTheDocument();
-    expect(within(goal).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Picture cards", "A short routine", TEACHER.name]);
+    expect(within(goal).getAllByRole("listitem").map((item) => item.textContent)).toEqual([TEACHER.name, "Picture cards", "A short routine"]);
   });
 
   it("names the goal by its number and status, with its words first and one long strategy cut to be read on", async () => {
@@ -321,6 +327,7 @@ describe("/iep/students/[id]", () => {
     const goal = screen.getByRole("article");
     expect(within(goal).getByText("Goal 3")).toBeInTheDocument();
     expect(within(goal).getByText("Active")).toBeInTheDocument();
+    await userEvent.click(within(goal).getByRole("button", { name: IepGoalListText.SHOW_DETAILS }));
     expect(within(goal).getByRole("button", { name: "Read more" })).toBeInTheDocument();
   });
 
