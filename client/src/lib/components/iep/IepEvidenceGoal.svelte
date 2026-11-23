@@ -6,9 +6,12 @@
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { FIELD_LIMIT, GoalAfterWeek, SCORES, canAchieve, entryErrors, scoreChoiceLabel, scoreName, type EntryForm } from "#lib/utils/iep-evidence.ts";
   import type { EvidenceEntry } from "#lib/validation/iep-evidence.ts";
+  import GoalTag from "./GoalTag.svelte";
 
   type Props = {
     goalId: string;
+    // Goal 1, Goal 2: which goal this is. A goal reached in an earlier week has none to show.
+    number?: number;
     title: string;
     // The points of the goal after the first, which is the title.
     goalRest?: string[];
@@ -21,7 +24,7 @@
     state: IepEvidenceWeekState;
   };
 
-  let { goalId, title, goalRest = [], entry, form, note, state }: Props = $props();
+  let { goalId, number, title, goalRest = [], entry, form, note, state }: Props = $props();
 
   const editing = $derived(form !== undefined && state.isEditing(goalId));
   const errors = $derived(form && state.touched ? entryErrors(form) : {});
@@ -40,7 +43,7 @@
 <article class="goal" aria-labelledby="evidence-goal-{goalId}">
   <header class="head">
     <div class="title">
-      <h3 id="evidence-goal-{goalId}">{title}</h3>
+      {#if number !== undefined}<GoalTag {number} />{/if}
       <p class="summary">
         {#if entry}
           <Badge label="{IepEvidenceText.SCORE} {entry.score} ({scoreName(entry.score)})" tone={BadgeTone.PRIMARY} />
@@ -59,10 +62,12 @@
     </div>
   </header>
 
+  <div class="words">
+    <h3 id="evidence-goal-{goalId}">{title}</h3>
+    {#if goalRest.length > 0}<PointList points={goalRest} />{/if}
+  </div>
+
   <div class="body" id="evidence-body-{goalId}">
-      {#if goalRest.length > 0}
-        <div class="criteria"><PointList points={goalRest} /></div>
-      {/if}
       {#if editing && form}
         <div class="fields">
           <div class="score">
@@ -120,22 +125,34 @@
     gap: var(--space-3);
   }
 
+  // The goal is the point of the card: its words are large and dark on a soft block, and what is written about it comes under it.
+  .words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    border-inline-start: 4px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-primary-soft);
+  }
+
   h3 {
-    flex: 1 1 18rem;
+    max-width: 70ch;
     margin: 0;
-    color: var(--color-primary);
-    font-size: var(--text-sm);
-    font-weight: 700;
+    color: var(--color-text);
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: 1.5;
     overflow-wrap: anywhere;
   }
 
-  .criteria {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+  .words :global(ul) {
+    max-width: 70ch;
+    color: var(--color-text);
+    line-height: 1.5;
   }
 
-  .criteria,
   .read p {
     margin: 0;
     font-size: var(--text-sm);
@@ -157,13 +174,10 @@
   .title {
     display: flex;
     flex: 1 1 18rem;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
     min-width: 0;
-  }
-
-  .title h3 {
-    flex: none;
   }
 
   .summary {

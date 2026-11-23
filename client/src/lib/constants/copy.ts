@@ -1005,6 +1005,11 @@ export enum PointsText {
   REMOVE = "Remove Point",
 }
 
+// The short name of a goal: "Goal 1".
+export enum GoalTagText {
+  NAME = "Goal",
+}
+
 export enum IepText {
   TITLE = "IEP",
   LOADING = "Loading IEP...",
@@ -1457,8 +1462,9 @@ export enum IepListText {
 }
 
 export enum IepProgressText {
-  CHART_TITLE = "Scores per Goal",
-  NO_POINTS = "No week has been submitted yet.",
+  GOALS_TITLE = "Goals",
+  NO_GOALS = "No goal in this plan yet.",
+  NOT_WRITTEN = "Not written yet",
   SCORE = "Score",
   ACHIEVED = "Achieved",
   ACTIVE_GOALS = "Active Goals",

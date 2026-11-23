@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import IepReportColumns from "#lib/components/iep/IepReportColumns.svelte";
   import IepSummaryCard from "#lib/components/iep/IepSummaryCard.svelte";
-  import IepScoreChart from "#lib/components/iep/IepScoreChart.svelte";
+  import IepGoalScores from "#lib/components/iep/IepGoalScores.svelte";
   import IepWeekCard from "#lib/components/iep/IepWeekCard.svelte";
   import { InlineLoader } from "#lib/components/ui/index.ts";
   import { IepEvidenceState } from "#lib/constants/iep.ts";
@@ -35,7 +35,7 @@
   {:else if ready && state.progressKnown}
     {#if state.progress}
       <IepSummaryCard name={design.student.full_name} className={design.student.class?.name ?? null} {tiles} submitted={state.progress.summary.weeks_submitted} expected={state.progress.summary.weeks_expected} />
-      <IepScoreChart goals={state.progress.goals} />
+      <IepGoalScores goals={state.progress.goals} />
     {/if}
     <div class="cards">
       <IepWeekCard studentId={design.student.id} week={weekStart(schoolToday())} state={thisWeek?.state ?? IepEvidenceState.NOT_STARTED} canWrite={design.can_write} />

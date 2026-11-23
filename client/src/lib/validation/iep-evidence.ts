@@ -10,6 +10,7 @@ const weekText = z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX);
 
 export const evidenceGoalSchema = z.object({
   id: z.uuid(),
+  number: z.number().int().positive(),
   lifecycle_version: z.number().int().positive(),
   goal_text: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
   strategy_support: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),

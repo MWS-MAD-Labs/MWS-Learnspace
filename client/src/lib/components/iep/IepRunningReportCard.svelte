@@ -7,6 +7,7 @@
   import { runningGoals, sendsAfterEnd, type RunningSlot } from "#lib/utils/iep-running.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import ClampedText from "./ClampedText.svelte";
+  import GoalTag from "./GoalTag.svelte";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
   type Props = {
@@ -57,9 +58,10 @@
         {#each goals as goal (goal.id)}
           <li class="goal">
             <div class="goal-head">
-              <h4>{goal.title}</h4>
+              <GoalTag number={goal.number} />
               <Badge label={goal.achieved ? IepGoalStatusLabel.ACHIEVED : IepGoalStatusLabel.ACTIVE} tone={goal.achieved ? BadgeTone.ACCENT : BadgeTone.INFO} />
             </div>
+            <h4>{goal.title}</h4>
             <p class="muted">{IepRunningText.BASED_ON} {goal.weeks} {goal.weeks === 1 ? IepRunningText.WEEK_NOTES_ONE : IepRunningText.WEEK_NOTES_MANY}</p>
             {#if goal.progress}
               <div class="story">
@@ -110,9 +112,11 @@
   }
 
   h4 {
-    color: var(--color-primary);
-    font-size: var(--text-sm);
-    font-weight: 700;
+    max-width: 70ch;
+    color: var(--color-text);
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: 1.5;
     overflow-wrap: anywhere;
   }
 
@@ -156,11 +160,9 @@
   .goal-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
+    align-items: center;
+    gap: var(--space-2);
   }
-
 
   .story {
     display: flex;

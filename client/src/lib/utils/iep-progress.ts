@@ -1,28 +1,13 @@
 import { IepProgressText } from "#lib/constants/copy.ts";
 import type { IepProgress } from "#lib/validation/iep.ts";
-import { shortDateLabel } from "./school-date.ts";
 
 type Goal = IepProgress["goals"][number];
 
-// One colour for each goal, in turn, from the colours of the app.
-export const GOAL_COLORS = ["var(--color-primary)", "var(--color-info)", "var(--color-success)", "var(--color-warning)", "var(--color-danger-strong)"] as const;
+export type GoalScoreRow = { id: string; number: number; text: string; achieved: boolean; score: number | null };
 
-export const goalColor = (index: number) => GOAL_COLORS[index % GOAL_COLORS.length]!;
-
-// The weeks that hold a score, oldest first: the horizontal axis.
-export const progressWeeks = (goals: readonly Goal[]): string[] => [...new Set(goals.flatMap((goal) => goal.points.map((point) => point.week_starting)))].sort();
-
-export const hasScores = (goals: readonly Goal[]) => goals.some((goal) => goal.points.length > 0);
-
-// What a screen reader hears instead of the picture: the latest score of each goal and how many weeks it has.
-export function progressSummary(goals: readonly Goal[]): string {
-  if (!hasScores(goals)) return `${IepProgressText.CHART_TITLE}. ${IepProgressText.NO_POINTS}`;
-  const weeks = progressWeeks(goals);
-  const parts = goals
-    .filter((goal) => goal.points.length > 0)
-    .map((goal) => `${goal.goal_text}: ${IepProgressText.SCORE} ${goal.points.at(-1)!.score}, ${goal.points.length}`);
-  return `${IepProgressText.CHART_TITLE}, ${shortDateLabel(weeks[0]!)} to ${shortDateLabel(weeks.at(-1)!)}. ${parts.join(". ")}.`;
-}
+// A row for each goal: its number and first line, and its latest score, or none when the week was not written.
+export const goalScoreRows = (goals: readonly Goal[]): GoalScoreRow[] =>
+  goals.map((goal) => ({ id: goal.goal_id, number: goal.number, text: goal.goal_text, achieved: goal.status === "ACHIEVED", score: goal.points.at(-1)?.score ?? null }));
 
 // "3 of 12", or a dash when the semester is not known.
 export const weeksTile = (submitted: number | null, expected: number | null) =>

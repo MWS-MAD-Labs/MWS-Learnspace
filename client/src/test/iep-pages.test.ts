@@ -314,6 +314,16 @@ describe("/iep/students/[id]", () => {
     expect(within(goal).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Picture cards", "A short routine", TEACHER.name]);
   });
 
+  it("names the goal by its number and status, with its words first and one long strategy cut to be read on", async () => {
+    const long = "Visual supports and explicit instruction with step by step guidance and close support on complex material. ".repeat(3);
+    await open(iepDesign({ goals: [iepGoal({ number: 3, current: iepVersion({ strategy_points: [long.trim()] }) })] }));
+
+    const goal = screen.getByRole("article");
+    expect(within(goal).getByText("Goal 3")).toBeInTheDocument();
+    expect(within(goal).getByText("Active")).toBeInTheDocument();
+    expect(within(goal).getByRole("button", { name: "Read more" })).toBeInTheDocument();
+  });
+
   it("deletes a goal only after asking, with its lifecycle version, and reads the plan again", async () => {
     const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const fetch = await open(iepDesign({ can_manage: true, goals: [iepGoal({ lifecycle_version: 3 })] }), MANAGER);
@@ -457,24 +467,27 @@ describe("/iep/students/[id]", () => {
       expect(screen.getAllByRole("article").map((column) => within(column).getByRole("heading").textContent)).toEqual(["Weekly", "Monthly", "Semester"]);
     });
 
-    it("shows the counts and the score of each goal week by week", async () => {
+    it("shows the counts, and each goal by its number with its latest score as a bar, a figure and one word", async () => {
       await openReady(weeks(), reports());
 
       expect(screen.getByText(IepProgressText.ACTIVE_GOALS).nextElementSibling).toHaveTextContent("1");
       expect(screen.getByText(IepProgressText.ACHIEVED_GOALS).nextElementSibling).toHaveTextContent("1");
       expect(screen.getByText(IepProgressText.WEEKS_SUBMITTED).nextElementSibling).toHaveTextContent("2 of 4");
-      const chart = screen.getByRole("img", { name: /Scores per Goal/ });
-      expect(chart.getAttribute("aria-label")).toContain("Greets a classmate by name: Score 4, 2");
-      expect(chart.querySelectorAll("circle")).toHaveLength(3);
-      expect(chart.querySelectorAll("polyline")).toHaveLength(1);
-      expect(screen.getByText(IepProgressText.ACHIEVED)).toBeInTheDocument();
+      const goals = screen.getByRole("region", { name: IepProgressText.GOALS_TITLE });
+      const rows = within(goals).getAllByRole("listitem");
+      expect(within(rows[0]!).getByText("Goal 1")).toBeInTheDocument();
+      expect(within(rows[0]!).getByText("4/5")).toBeInTheDocument();
+      expect(within(rows[0]!).getByText("Consistent")).toBeInTheDocument();
+      expect(within(rows[1]!).getByText("Goal 2")).toBeInTheDocument();
+      expect(within(rows[1]!).getByText(IepProgressText.ACHIEVED)).toBeInTheDocument();
+      // A plan is one week, so there is no chart over time.
+      expect(screen.queryByRole("img", { name: /Scores per Goal/ })).toBeNull();
     });
 
-    it("says no week was submitted instead of an empty chart", async () => {
-      await openReady(weeks(), reports(), ready(), WRITER, ok(iepProgress({ goals: [{ goal_id: GOAL_ID, goal_text: "Greets a classmate by name", status: "ACTIVE", points: [] }] })));
+    it("says a goal was not written yet instead of a score", async () => {
+      await openReady(weeks(), reports(), ready(), WRITER, ok(iepProgress({ goals: [{ goal_id: GOAL_ID, number: 1, goal_text: "Greets a classmate by name", status: "ACTIVE", points: [] }] })));
 
-      expect(screen.getByText(IepProgressText.NO_POINTS)).toBeInTheDocument();
-      expect(screen.queryByRole("img", { name: /Scores per Goal/ })).toBeNull();
+      expect(within(screen.getByRole("region", { name: IepProgressText.GOALS_TITLE })).getByText(IepProgressText.NOT_WRITTEN)).toBeInTheDocument();
     });
 
     it("shows the number of reports waiting only to a reviewer", async () => {

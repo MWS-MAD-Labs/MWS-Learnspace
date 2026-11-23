@@ -23,7 +23,7 @@ export function runningSlots(reports: readonly IepReportItem[], plan: { id: stri
 }
 
 // What a goal of a report says, in plain words: its name, how it is going now, and how many weeks that rests on.
-export type RunningGoal = { id: string; title: string; achieved: boolean; progress: string; weeks: number; scores: GoalScore[] };
+export type RunningGoal = { id: string; number: number; title: string; achieved: boolean; progress: string; weeks: number; scores: GoalScore[] };
 
 export function runningGoals(report: IepReport): RunningGoal[] {
   const latest = new Map<string, { week: string; outcome: string }>();
@@ -31,8 +31,9 @@ export function runningGoals(report: IepReport): RunningGoal[] {
     const seen = latest.get(entry.goal_id);
     if (!seen || entry.week_starting >= seen.week) latest.set(entry.goal_id, { week: entry.week_starting, outcome: entry.response_outcome });
   }
-  return report.current.snapshot.goals.map((goal) => ({
+  return report.current.snapshot.goals.map((goal, index) => ({
     id: goal.goal_id,
+    number: goal.goal_number ?? index + 1,
     title: firstPoint(goal.goal_text),
     achieved: goal.status === "ACHIEVED",
     progress: latest.get(goal.goal_id)?.outcome ?? "",

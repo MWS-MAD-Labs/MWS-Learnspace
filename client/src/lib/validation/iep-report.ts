@@ -19,6 +19,8 @@ export const reportSnapshotSchema = z.object({
     .array(
       z.object({
         goal_id: z.uuid(),
+        // Goal 1, Goal 2. A report made before the numbers has none.
+        goal_number: z.number().int().positive().optional(),
         goal_version_id: z.uuid(),
         goal_text: goalText,
         strategy_support: goalText,

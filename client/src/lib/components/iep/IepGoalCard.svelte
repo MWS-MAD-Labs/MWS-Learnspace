@@ -6,6 +6,8 @@
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalCardTone } from "#lib/utils/iep.ts";
   import type { IepGoal, IepNote } from "#lib/validation/iep.ts";
+  import ClampedText from "./ClampedText.svelte";
+  import GoalTag from "./GoalTag.svelte";
   import IepNoteList from "./IepNoteList.svelte";
 
   let { goal, state, canWrite, canManage, notes = [] }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean; notes?: readonly IepNote[] } = $props();
@@ -23,24 +25,30 @@
 
 <article class="goal {goalCardTone(goal.status)}" aria-labelledby="goal-{goal.id}">
   <header class="head">
-    <div class="title">
-      <h3 id="goal-{goal.id}">{current.goal_points[0]}</h3>
-      <PointList points={current.goal_points.slice(1)} />
+    <div class="meta">
+      <GoalTag number={goal.number} />
+      <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
+      <span class="muted">{IepText.VERSION} {current.version}</span>
     </div>
-    <div class="aside">
-      <div class="meta">
-        <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
-        <span class="muted">{IepText.VERSION} {current.version}</span>
-      </div>
-      {#if items.length > 0}
-        <ActionsMenu id="iep-goal-actions-{goal.id}" label="{IepGoalListText.ROW_ACTIONS}: {current.goal_points[0]}" {items} />
-      {/if}
-    </div>
+    {#if items.length > 0}
+      <ActionsMenu id="iep-goal-actions-{goal.id}" label="{IepGoalListText.ROW_ACTIONS}: {current.goal_points[0]}" {items} />
+    {/if}
   </header>
+  <div class="words">
+    <h3 id="goal-{goal.id}">{current.goal_points[0]}</h3>
+    <PointList points={current.goal_points.slice(1)} />
+  </div>
   <dl>
     <div>
       <dt>{IepText.STRATEGY}</dt>
-      <dd><PointList points={current.strategy_points} /></dd>
+      <dd>
+        <!-- One long point is cut with a way to read the rest; a few points stay a list. -->
+        {#if current.strategy_points.length === 1}
+          <ClampedText text={current.strategy_points[0]!} lines={2} />
+        {:else}
+          <PointList points={current.strategy_points} />
+        {/if}
+      </dd>
     </div>
     <div>
       <dt>{IepText.OWNERS}</dt>
@@ -71,49 +79,52 @@
 
   .head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
   }
 
-  .title {
-    display: flex;
-    flex: 1 1 18rem;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  h3 {
-    margin: 0;
-    color: var(--color-primary);
-    font-size: var(--text-sm);
-    font-weight: 700;
-    overflow-wrap: anywhere;
-  }
-
   .meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     min-height: 1.75rem;
   }
 
-  .aside {
+  // The goal is what the card is about: its words come first and largest, the rest is detail under it.
+  .words {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
+    flex-direction: column;
     gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    border-inline-start: 4px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-primary-soft);
   }
 
+  h3 {
+    max-width: 70ch;
+    margin: 0;
+    color: var(--color-text);
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .words :global(ul) {
+    max-width: 70ch;
+    color: var(--color-text);
+    line-height: 1.5;
+  }
 
   dl {
-    @include iep-detail-list;
+    @include iep-detail-list(7rem);
 
     dd {
-      color: var(--color-primary);
+      color: var(--color-text);
       font-size: var(--text-sm);
     }
   }

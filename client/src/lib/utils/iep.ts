@@ -1,4 +1,5 @@
 import {
+  GoalTagText,
   IepColumnLabel,
   IepFormText,
   IepGoalStatusLabel,
@@ -109,6 +110,9 @@ export const GOAL_STATUS_TONE: Record<IepGoalStatus, BadgeTone> = {
   [IepGoalStatus.ACTIVE]: BadgeTone.INFO,
   [IepGoalStatus.ACHIEVED]: BadgeTone.ACCENT,
 };
+
+// "Goal 1": the short name of a goal.
+export const goalTagLabel = (number: number) => `${GoalTagText.NAME} ${number}`;
 
 export const goalCardTone = (status: IepGoalStatus) => GOAL_STATUS_TONE[status];
 

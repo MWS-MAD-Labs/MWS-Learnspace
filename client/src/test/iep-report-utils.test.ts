@@ -146,9 +146,16 @@ describe("who does what", () => {
 describe("the notes of the weeks of a report", () => {
   it("lists the notes of the weeks, the newest first", () => {
     const first = reportSnapshot().week_notes![0]!;
-    const snapshot = reportSnapshot({ week_notes: [{ ...first, week_starting: "2026-09-07", strengths: "Early" }, { ...first, week_starting: "2026-09-21", strengths: "Late" }] });
+    const snapshot = reportSnapshot({ period_start: "2026-09-01", period_end: "2026-09-30", week_notes: [{ ...first, week_starting: "2026-09-07", strengths: "Early" }, { ...first, week_starting: "2026-09-21", strengths: "Late" }] });
 
     expect(reportWeekNotes(snapshot).map((week) => week.strengths)).toEqual(["Late", "Early"]);
+  });
+
+  it("leaves out a week that starts outside the days of the report", () => {
+    const first = reportSnapshot().week_notes![0]!;
+    const snapshot = reportSnapshot({ period_start: "2026-11-01", period_end: "2026-11-30", week_notes: [{ ...first, week_starting: "2026-10-26", strengths: "October" }, { ...first, week_starting: "2026-11-02", strengths: "November" }] });
+
+    expect(reportWeekNotes(snapshot).map((week) => week.strengths)).toEqual(["November"]);
   });
 
   it("reads the notes of a report made before they were written once for the week from its entries, one for each week, as points", () => {

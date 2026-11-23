@@ -187,7 +187,7 @@ describe("/iep/reports/[id]", () => {
     // The score is the bar, a small 4/5 and one word in a badge, not a sentence with a comma.
     expect(within(goal).getByText("4/5")).toBeInTheDocument();
     expect(within(goal).getByText("Consistent")).toBeInTheDocument();
-    expect(within(goal).getByText("Goal")).toBeInTheDocument();
+    expect(within(goal).getByText("Goal 1")).toBeInTheDocument();
     expect(within(goal).getByText("Active")).toBeInTheDocument();
     expect(within(goal).getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     // What was seen of the whole week stands apart from the goals.

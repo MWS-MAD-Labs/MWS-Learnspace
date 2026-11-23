@@ -46,7 +46,14 @@ describe("what a card reads of a report", () => {
 
     const goals = runningGoals(report({ current: { ...report().current, snapshot } }));
 
-    expect(goals).toEqual([{ id: first.goal_id, title: "Greets a classmate by name", achieved: true, progress: "Greeted three classmates", weeks: 2, scores: [{ week: "2026-09-14", score: 4 }, { week: "2026-09-21", score: 4 }] }]);
+    expect(goals).toEqual([{ id: first.goal_id, number: 1, title: "Greets a classmate by name", achieved: true, progress: "Greeted three classmates", weeks: 2, scores: [{ week: "2026-09-14", score: 4 }, { week: "2026-09-21", score: 4 }] }]);
+  });
+
+  it("numbers a goal as the report does, and in the order it holds them for a report made before the numbers", () => {
+    const first = reportSnapshot().goals[0]!;
+    const snapshot = reportSnapshot({ goals: [{ ...first, goal_number: 4 }, { ...first, goal_id: "9a000000-0000-4000-8000-000000000009" }] });
+
+    expect(runningGoals(report({ current: { ...report().current, snapshot } })).map((goal) => goal.number)).toEqual([4, 2]);
   });
 
   it("waits for the end of the days only for a report nobody has sent, whose days are not over", () => {

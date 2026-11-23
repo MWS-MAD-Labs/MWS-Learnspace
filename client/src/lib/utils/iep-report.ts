@@ -116,14 +116,15 @@ export const weekNotes = (count: number) => `${count} ${count === 1 ? IepReportT
 export const goalCount = (count: number) => `${count} ${count === 1 ? IepReportText.GOAL_ONE : IepReportText.GOAL_MANY}`;
 
 export type ReportEntry = IepReportSnapshot["entries"][number];
-export type ReportGoalSection = { goal: IepReportSnapshot["goals"][number]; latest: ReportEntry; earlier: ReportEntry[] };
+export type ReportGoalSection = { goal: IepReportSnapshot["goals"][number]; number: number; latest: ReportEntry; earlier: ReportEntry[] };
 
 // A section for each goal that has evidence: the latest week stands for how it is going, the weeks before are kept apart.
 export function reportGoalSections(snapshot: IepReportSnapshot): ReportGoalSection[] {
-  return snapshot.goals.flatMap((goal) => {
+  // A report made before the numbers numbers its goals in the order it holds them.
+  return snapshot.goals.flatMap((goal, index) => {
     const entries = snapshot.entries.filter((entry) => entry.goal_id === goal.goal_id).sort((a, b) => b.week_starting.localeCompare(a.week_starting));
     const [latest, ...earlier] = entries;
-    return latest ? [{ goal, latest, earlier }] : [];
+    return latest ? [{ goal, number: goal.goal_number ?? index + 1, latest, earlier }] : [];
   });
 }
 
@@ -149,7 +150,9 @@ export type ReportWeekNotes = { week_starting: string; strengths: string; challe
 // The notes of each week of a report, the newest first. A report made before the notes were written once for the week has them in its
 // entries, and the first entry of a week stands for it.
 export function reportWeekNotes(snapshot: IepReportSnapshot): ReportWeekNotes[] {
-  if (snapshot.week_notes && snapshot.week_notes.length > 0) return [...snapshot.week_notes].sort((a, b) => b.week_starting.localeCompare(a.week_starting));
+  // Only the weeks of the days of the report: a week of another month is not shown in it.
+  const inPeriod = (week: string) => week >= snapshot.period_start && week <= snapshot.period_end;
+  if (snapshot.week_notes && snapshot.week_notes.length > 0) return snapshot.week_notes.filter((note) => inPeriod(note.week_starting)).sort((a, b) => b.week_starting.localeCompare(a.week_starting));
   const byWeek = new Map<string, ReportWeekNotes>();
   for (const entry of [...snapshot.entries].sort((a, b) => a.week_starting.localeCompare(b.week_starting))) {
     if (byWeek.has(entry.week_starting)) continue;

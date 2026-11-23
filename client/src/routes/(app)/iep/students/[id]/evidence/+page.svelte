@@ -117,6 +117,7 @@
           {#each evidence.goals as goal (goal.id)}
             <IepEvidenceGoal
               goalId={goal.id}
+              number={goal.number}
               title={firstPoint(goal.goal_text)}
               goalRest={restPoints(goal.goal_text)}
               entry={entryOf(goal.id)}

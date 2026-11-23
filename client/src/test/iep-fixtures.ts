@@ -19,6 +19,7 @@ export const iepVersion = (overrides: Partial<IepVersion> = {}): IepVersion => (
 
 export const iepGoal = (overrides: Partial<IepGoal> = {}): IepGoal => ({
   id: GOAL_ID,
+  number: 1,
   status: IepGoalStatus.ACTIVE,
   lifecycle_version: 1,
   achieved_at: null,
@@ -82,8 +83,8 @@ export const GOAL_ID_TWO = "6c2d0000-0000-4000-8000-000000000002";
 
 export const iepProgress = (overrides: Partial<IepProgress> = {}): IepProgress => ({
   goals: [
-    { goal_id: GOAL_ID, goal_text: "Greets a classmate by name", status: "ACTIVE", points: [{ week_starting: "2026-10-19", score: 3 }, { week_starting: "2026-10-26", score: 4 }] },
-    { goal_id: GOAL_ID_TWO, goal_text: "Asks for a break with a card", status: "ACHIEVED", points: [{ week_starting: "2026-10-26", score: 5 }] },
+    { goal_id: GOAL_ID, number: 1, goal_text: "Greets a classmate by name", status: "ACTIVE", points: [{ week_starting: "2026-10-19", score: 3 }, { week_starting: "2026-10-26", score: 4 }] },
+    { goal_id: GOAL_ID_TWO, number: 2, goal_text: "Asks for a break with a card", status: "ACHIEVED", points: [{ week_starting: "2026-10-26", score: 5 }] },
   ],
   summary: { active_goals: 1, achieved_goals: 1, weeks_submitted: 2, weeks_expected: 4, reports_awaiting_review: 0 },
   ...overrides,

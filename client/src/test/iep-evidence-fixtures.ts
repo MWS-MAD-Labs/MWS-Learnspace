@@ -10,6 +10,7 @@ export const LAST_WEEK = "2026-10-26";
 
 export const evidenceGoal = (over: Partial<EvidenceGoal> = {}): EvidenceGoal => ({
   id: GOAL_ID,
+  number: 1,
   lifecycle_version: 1,
   goal_text: "Greets a classmate by name",
   strategy_support: "Picture cards at the door",

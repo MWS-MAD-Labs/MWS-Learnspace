@@ -93,6 +93,8 @@ describe("/iep/students/[id]/evidence", () => {
 
     expect(screen.getByRole("button", { name: new RegExp(`${IepEvidenceText.WEEK_LABEL}.*Week 1, Nov`) })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
+    // Which goal it is: the number comes with it, so the card is not known by its sentence alone.
+    expect(screen.getByText("Goal 1")).toBeInTheDocument();
     expect(screen.getByText(IepEvidenceText.NO_ENTRY_YET)).toBeInTheDocument();
     expect(screen.queryByText(/Success Criteria/)).toBeNull();
     expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeInTheDocument();

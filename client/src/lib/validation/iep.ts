@@ -20,6 +20,7 @@ export const iepVersionSchema = z.object({
 
 export const iepGoalSchema = z.object({
   id: z.uuid(),
+  number: z.number().int().positive(),
   status: z.enum(IepGoalStatus),
   lifecycle_version: z.number().int().positive(),
   achieved_at: z.string().nullable(),
@@ -170,6 +171,7 @@ export const iepProgressSchema = z.object({
   goals: z.array(
     z.object({
       goal_id: z.uuid(),
+      number: z.number().int().positive(),
       goal_text: z.string().max(LIMITS.IEP_TEXT_MAX),
       status: z.enum(["ACTIVE", "ACHIEVED"]),
       points: z.array(z.object({ week_starting: weekDate, score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX) })).max(LIMITS.IEP_PROGRESS_WEEKS),

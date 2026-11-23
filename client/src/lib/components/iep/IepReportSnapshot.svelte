@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { Badge, PointList, ScoreMeter } from "#lib/components/ui/index.ts";
+  import { Badge, PointList } from "#lib/components/ui/index.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
-  import { LIMITS } from "#lib/constants/limits.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
-  import { EvidenceSection, scoreName, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
+  import { EvidenceSection, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
-  import { goalCount, goalScores, reportGoalSections, scoreTone, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { goalCount, goalScores, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepScoringGuide from "./IepScoringGuide.svelte";
+  import GoalScore from "./GoalScore.svelte";
+  import GoalTag from "./GoalTag.svelte";
   import ScoreStrip from "./ScoreStrip.svelte";
 
   let { snapshot }: { snapshot: IepReportSnapshot } = $props();
@@ -16,8 +17,6 @@
   const sections = $derived(reportGoalSections(snapshot));
   const weeks = $derived(reportWeeksWritten(snapshot));
   const notes = $derived(reportWeekNotes(snapshot));
-  const scoreText = (score: number) => `${score} ${IepReportText.SCORE_OF} ${LIMITS.IEP_SCORE_MAX}`;
-  const scoreLabel = (score: number) => `${IepReportText.SCORE} ${scoreText(score)}`;
   // The parts of the notes of a week, in the order and under the letters of the weekly evidence.
   const parts = (week: ReportWeekNotes) =>
     [
@@ -33,8 +32,7 @@
 {/if}
 
 {#snippet score(value: number)}
-  <ScoreMeter {value} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(value)} text="{value}/{LIMITS.IEP_SCORE_MAX}" />
-  <Badge label={scoreName(value)} tone={scoreTone(value)} dot={false} />
+  <GoalScore {value} />
 {/snippet}
 
 {#snippet weekNotesBlock(week: ReportWeekNotes)}
@@ -63,7 +61,7 @@
     <article class="goal" aria-labelledby="report-goal-{section.goal.goal_id}">
       <header class="goal-head">
         <div class="goal-title">
-          <p class="kicker">{IepReportText.GOAL_LABEL}</p>
+          <GoalTag number={section.number} />
           <h3 id="report-goal-{section.goal.goal_id}">{firstPoint(section.goal.goal_text)}</h3>
           <PointList points={restPoints(section.goal.goal_text)} />
         </div>
@@ -183,12 +181,6 @@
     background: var(--color-primary-soft);
   }
 
-  .kicker {
-    margin: 0;
-    color: var(--color-primary);
-    font-size: var(--text-xs);
-    font-weight: 700;
-  }
 
   .strip-label {
     color: var(--color-text-muted);
