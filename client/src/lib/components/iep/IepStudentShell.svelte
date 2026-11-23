@@ -14,7 +14,7 @@
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, planHasWeeks, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -49,16 +49,18 @@
   const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
   const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs) ?? "", week));
 
-  const keepWeekInAddress = () => goto(withWeek(page.url.pathname, week), { replaceState: true });
+  // The address is set once, from the week that is now looked at: a week whose plan is not ready goes to the plan, the others stay on
+  // the page they are on. Two moves of the address, one to the plan and one back to the page left, left the page empty.
   async function pick(planId: string | null) {
     await student.selectPlan(planId);
-    await keepWeekInAddress();
+    if (!student.design) return;
+    await goto(withWeek(weekTarget(page.url.pathname, studentId, student.design.plan_status), week), { replaceState: true });
   }
   // The overview, evidence and reports are for a ready plan; for any other the address goes to the plan.
   const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);
 
   $effect(() => {
-    if (student.status === LoadStatus.OK && waiting) void goto(iepPlanRoute(studentId), { replaceState: true });
+    if (student.status === LoadStatus.OK && !student.switching && waiting) void goto(withWeek(iepPlanRoute(studentId), week), { replaceState: true });
   });
 </script>
 

@@ -239,6 +239,10 @@ export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[]):
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
+// Where a page goes when the week looked at changes: the page it is on, or the plan when the week has a plan that is not ready and the
+// page is one of those that wait for a ready plan. Worked out from the week that is now looked at, so the address is set once.
+export const weekTarget = (pathname: string, studentId: string, planStatus: IepPlanStatus): string => (!planHasWeeks(planStatus) && leavesForPlan(pathname, studentId) ? iepPlanRoute(studentId) : pathname);
+
 // The pages that wait for a ready plan: the overview, the weekly evidence and the reports. Until then the address goes to the plan.
 export const leavesForPlan = (pathname: string, studentId: string) =>
   pathname === iepStudentRoute(studentId) || [iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
@@ -250,7 +254,8 @@ export type IepNextStep = { message: IepStepText };
 // While the plan is a draft: the next thing it needs before it can be marked ready. A ready plan needs no hint, because
 // the cards for this week and the reports say what comes next.
 export function iepNextStep(design: IepDesign): IepNextStep | null {
-  if (design.plan_status === IepPlanStatus.READY) return null;
+  // A plan that is ready or closed has nothing left to do before the weeks.
+  if (design.plan_status === IepPlanStatus.READY || design.plan_status === IepPlanStatus.CLOSED) return null;
   if (design.goals.length === 0) return { message: IepStepText.ADD_GOAL };
   if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE)) return { message: IepStepText.ALL_ACHIEVED };
   if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE && goal.current.owners.length > 0)) return { message: IepStepText.ASSIGN_OWNER };

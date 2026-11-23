@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -344,5 +344,29 @@ describe("the list of students says what matters", () => {
     expect(iepSummary(1, null)).toEqual(["1 student"]);
     expect(iepSummary(4, { all: 4, ready_to_mark: 0, reports_to_review: 0, attention: false })).toEqual(["4 students"]);
     expect(iepSummary(4, { all: 4, ready_to_mark: 2, reports_to_review: 3, attention: true })).toEqual(["4 students", "2 plans to mark ready", "3 reports to review"]);
+  });
+});
+
+describe("where a page goes when the week changes", () => {
+  const base = `/iep/students/${IEP_STUDENT_ID}`;
+
+  it("goes to the plan from a page that waits for a ready plan when the week has a plan that is not ready, and stays when it is", () => {
+    for (const path of [base, `${base}/evidence`, `${base}/reports`, `${base}/reports/abc`]) {
+      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.DRAFT)).toBe(`${base}/plan`);
+      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.NOT_STARTED)).toBe(`${base}/plan`);
+      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.READY)).toBe(path);
+      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.CLOSED)).toBe(path);
+    }
+  });
+
+  it("stays on the plan whatever the status", () => {
+    expect(weekTarget(`${base}/plan`, IEP_STUDENT_ID, IepPlanStatus.DRAFT)).toBe(`${base}/plan`);
+    expect(weekTarget(`${base}/plan`, IEP_STUDENT_ID, IepPlanStatus.READY)).toBe(`${base}/plan`);
+  });
+
+  it("has no next step to give for a plan that is ready or closed", () => {
+    expect(iepNextStep(iepDesign({ plan_status: IepPlanStatus.CLOSED }))).toBeNull();
+    expect(iepNextStep(iepDesign({ plan_status: IepPlanStatus.READY }))).toBeNull();
+    expect(iepNextStep(iepDesign({ plan_status: IepPlanStatus.DRAFT, goals: [] }))?.message).toBe(IepStepText.ADD_GOAL);
   });
 });

@@ -456,11 +456,11 @@ describe("the rail of weeks beside a student", () => {
   const plan = (id: string, period_start: string, week_number: number) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month: "2026-11", week_number, days: 7, closing: [], plan_status: IepPlanStatus.DRAFT, goal_count: 1, evidence_state: "NOT_STARTED", report: null });
   const items = [plan(PLAN_ID, "2026-11-09", 2), plan(OLDER, "2026-11-02", 1)];
 
-  const open = async () => {
+  const open = async (path = iepStudentRoute(IEP_STUDENT_ID), olderStatus = IepPlanStatus.DRAFT) => {
     pageState.params = { id: IEP_STUDENT_ID };
-    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
-    const older = iepDesign({ plan_status: IepPlanStatus.DRAFT, plan: iepPlanInfo({ id: OLDER, period_start: "2026-11-02", period_end: "2026-11-08", month: "2026-11", week_number: 1 }) });
-    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepPlanReadPath(OLDER)]: [ok(older)], [PLANS]: Array(3).fill(ok({ items })) });
+    pageState.url = new URL(`http://app.test${path}`);
+    const older = iepDesign({ plan_status: olderStatus, plan: iepPlanInfo({ id: OLDER, period_start: "2026-11-02", period_end: "2026-11-08", month: "2026-11", week_number: 1 }) });
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepPlanReadPath(OLDER)]: [ok(older)], [PLANS]: Array(3).fill(ok({ items })), [iepEvidenceWeeksPath(OLDER)]: [ok({ items: [], no_school_weeks: [] })], [iepProgressPath(OLDER)]: [ok(iepProgress())], [iepEvidenceWeeksPath(PLAN_ID)]: [ok({ items: [], no_school_weeks: [] })], [iepProgressPath(PLAN_ID)]: [ok(iepProgress())], [iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" })]: [ok({ items: [], paging: { page: 1, size: 20, total: 0, total_pages: 1 } })] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
@@ -485,6 +485,27 @@ describe("the rail of weeks beside a student", () => {
     expect(rail.queryByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeNull();
     await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
+  });
+
+  it("moves once, to the plan with the week, when a week whose plan is not ready is chosen on a page that waits for a ready plan", async () => {
+    const rail = await open(iepEvidenceRoute(IEP_STUDENT_ID));
+    goto.mockClear();
+
+    await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalled());
+    // Every move goes to the plan, none back to the page that was left.
+    expect([...new Set(goto.mock.calls.map(([address]) => address))]).toEqual([iepPlanRoute(IEP_STUDENT_ID)]);
+  });
+
+  it("stays on the page when the week chosen has a plan that is ready", async () => {
+    const rail = await open(iepEvidenceRoute(IEP_STUDENT_ID), IepPlanStatus.READY);
+    goto.mockClear();
+
+    await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalled());
+    expect(goto.mock.calls.map(([address]) => address)).toEqual([iepEvidenceRoute(IEP_STUDENT_ID)]);
   });
 
   it("keeps the rail as it was left, on the device", async () => {
