@@ -502,6 +502,13 @@ describe("/iep/students/[id]", () => {
       expect(screen.queryByText(IepProgressText.AWAITING_REVIEW)).toBeNull();
     });
 
+    it("keeps the cards and the numbers of a week that was submitted and closed, whose plan is no longer ready", async () => {
+      await openReady(weeks(weekOf("2026-11-02", "SUBMITTED")), reports(), ready({ plan_status: IepPlanStatus.CLOSED }));
+
+      expect(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: IepOverviewText.REPORTS })).toBeInTheDocument();
+    });
+
     it("offers to write the week when none was started, and only to view it once it is submitted", async () => {
       await openReady(weeks(), reports());
       expect(within(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).getByText("Not Started")).toBeInTheDocument();

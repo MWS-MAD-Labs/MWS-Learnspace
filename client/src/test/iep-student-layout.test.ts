@@ -340,3 +340,86 @@ describe("the progress of a student", () => {
   });
 });
 
+
+describe("looking at another week of the student", () => {
+  const OTHER = "6e3f0000-0000-4000-8000-000000000001";
+  const LATER = "6e3f0000-0000-4000-8000-000000000002";
+  const planDesign = (id: string, status = IepPlanStatus.READY) => iepDesign({ plan_status: status, plan: iepPlanInfo({ id, period_start: "2026-10-26", period_end: "2026-11-01", month: "2026-10", week_number: 4 }) });
+  const weeksOf = (id: string) => iepEvidenceWeeksPath(id);
+  const REPORTS = iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" });
+  const emptyWeeks = ok({ items: [], no_school_weeks: [] });
+  const noReports = ok({ items: [], paging: { page: 1, size: 20, total: 0, total_pages: 1 } });
+
+  // A fetch whose answer for some paths is held until `release` is called, to tell which answer came last.
+  function held(delayed: string[]) {
+    const queues = new Map<string, () => void>();
+    const routes: Record<string, unknown> = {
+      [DESIGN]: ok(planDesign(PLAN_ID)),
+      [iepPlanReadPath(OTHER)]: ok(planDesign(OTHER)),
+      [iepPlanReadPath(LATER)]: ok(planDesign(LATER)),
+      [PLANS]: ok({ items: [] }),
+      [weeksOf(PLAN_ID)]: emptyWeeks,
+      [REPORTS]: noReports,
+    };
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        const key = Object.keys(routes).find((path) => url.endsWith(path));
+        const reply = key ? (routes[key] as ReturnType<typeof ok>) : emptyWeeks;
+        const answer = () => new Response(JSON.stringify(reply.body ?? {}), { status: reply.status });
+        if (key && delayed.includes(key)) return new Promise<Response>((resolve) => queues.set(key, () => resolve(answer())));
+        return Promise.resolve(answer());
+      }),
+    );
+    return { calls, release: (path: string) => queues.get(path)?.() };
+  }
+
+  const loaded = async () => {
+    const state = new IepDesignState(IEP_STUDENT_ID, () => "2026-11-05");
+    await state.load();
+    return state;
+  };
+
+  it("keeps the week that was asked for last when the answers come in the wrong order", async () => {
+    const api = held([iepPlanReadPath(OTHER)]);
+    const state = await loaded();
+
+    const slow = state.selectPlan(OTHER);
+    await state.selectPlan(LATER);
+    api.release(iepPlanReadPath(OTHER));
+    await slow;
+
+    expect(state.design?.plan?.id).toBe(LATER);
+    expect(state.planId).toBe(LATER);
+    expect(state.switching).toBe(false);
+  });
+
+  it("reads only the plan, the weeks of evidence and the progress of the week, not the plans, the calendar or the reports again", async () => {
+    const api = held([]);
+    const state = await loaded();
+    const before = api.calls.length;
+
+    await state.selectPlan(OTHER);
+
+    const after = api.calls.slice(before);
+    expect(after).toHaveLength(3);
+    expect(after.some((url) => url.endsWith(PLANS) || url.endsWith(REPORTS))).toBe(false);
+  });
+
+  it("says it is switching while the week is read, with the old week kept until the new one comes", async () => {
+    const api = held([iepPlanReadPath(OTHER)]);
+    const state = await loaded();
+
+    const reading = state.selectPlan(OTHER);
+
+    expect(state.switching).toBe(true);
+    expect(state.design?.plan?.id).toBe(PLAN_ID);
+    api.release(iepPlanReadPath(OTHER));
+    await reading;
+    expect(state.switching).toBe(false);
+    expect(state.design?.plan?.id).toBe(OTHER);
+  });
+});

@@ -66,6 +66,12 @@ export class IepDesignState {
   history = $state<IepGoal | null>(null);
   // The plan can change on another tab, such as a goal achieved by submitting a week; the Plan tab then reads it again.
   #stale = false;
+  // True while another week is being read, so the page says so instead of showing nothing or the week it left.
+  switching = $state(false);
+  // The newest read of a plan: an answer that is not for it came too late and is let go of.
+  #request = 0;
+  // The latest reports belong to the student, not to a week, so they are read once and kept while the weeks change.
+  #reportsRead = false;
 
   readonly goalRows = $derived(pageOf(visibleGoals(this.design?.goals ?? [], this.goalFilter), this.goalPage, Number(this.goalPageSize)));
   readonly errors = $derived(this.form ? goalFormErrors(this.form) : {});
@@ -89,30 +95,40 @@ export class IepDesignState {
 
   // `quiet` keeps what is on the page while another week is read, so the strip of weeks does not blink away.
   async load(quiet = false) {
+    const request = ++this.#request;
     if (!quiet || this.status !== LoadStatus.OK) this.status = LoadStatus.LOADING;
-    if (this.initialWeek !== null) await this.#pickInitialWeek();
+    // The plans of the student are read once: for the week the address names, and for the strip of weeks.
+    const named = this.initialWeek !== null ? await this.#pickInitialWeek() : null;
+    if (request !== this.#request) return;
+    // Asked together with the design; a design that cannot be read does not wait for it.
+    const plansRead = named ?? fetchIepPlans(this.studentId);
     const result = await this.#fetchDesign();
+    if (request !== this.#request) return;
     if (result.status !== LoadStatus.OK) {
       this.status = result.status;
       return;
     }
     this.design = result.data;
     this.planId = result.data.plan?.id ?? null;
-    await this.#loadPlans();
+    const plans = await plansRead;
+    if (request !== this.#request) return;
+    this.plans = plans.status === LoadStatus.OK ? plans.data : [];
     this.status = LoadStatus.OK;
+    this.switching = false;
     // Not waited for: the names of the weeks come when they come, and the page is usable without them.
     if (this.calendar.length === 0) void this.#loadCalendar();
     this.#stale = false;
-    await this.#loadWeeks();
+    this.#reportsRead = false;
+    await this.#loadWeeks(request);
   }
 
-  // The plan whose week the address names; an address that names no week of the student looks at today.
+  // The plan whose week the address names; an address that names no week of the student looks at today. Hands the plans back.
   async #pickInitialWeek() {
     const week = this.initialWeek;
     this.initialWeek = null;
     const plans = await fetchIepPlans(this.studentId);
-    if (plans.status !== LoadStatus.OK) return;
-    this.planId = plans.data.find((plan) => plan.period_start === week)?.id ?? null;
+    if (plans.status === LoadStatus.OK) this.planId = plans.data.find((plan) => plan.period_start === week)?.id ?? null;
+    return plans;
   }
 
   async #loadCalendar() {
@@ -124,11 +140,6 @@ export class IepDesignState {
 
   #fetchDesign() {
     return this.planId ? fetchIepPlan(this.planId) : fetchIepDesign(this.studentId);
-  }
-
-  async #loadPlans() {
-    const plans = await fetchIepPlans(this.studentId);
-    this.plans = plans.status === LoadStatus.OK ? plans.data : [];
   }
 
   // The month of the weeks shown; null until one is picked, which shows the month of the week looked at.
@@ -145,14 +156,29 @@ export class IepDesignState {
   }
 
   // Looks at another plan of the student, or at the plan of today when no id is given.
+  // Reads only what belongs to the week: its plan, its weeks of evidence and its progress, side by side. The plans of the student, the
+  // calendar and the latest reports stay as they are.
   async selectPlan(planId: string | null) {
+    const request = ++this.#request;
     this.planId = planId;
     this.weekMonth = null;
-    await this.load(true);
+    this.switching = true;
+    const result = await this.#fetchDesign();
+    if (request !== this.#request) return;
+    if (result.status !== LoadStatus.OK) {
+      this.switching = false;
+      this.status = result.status;
+      return;
+    }
+    this.design = result.data;
+    this.planId = result.data.plan?.id ?? null;
+    this.#stale = false;
+    await this.#loadWeeks(request);
+    if (request === this.#request) this.switching = false;
   }
 
   // Only a ready or closed plan has evidence to count.
-  async #loadWeeks() {
+  async #loadWeeks(request: number = this.#request) {
     if (!this.planId || (this.design?.plan_status !== IepPlanStatus.READY && this.design?.plan_status !== IepPlanStatus.CLOSED)) {
       this.submittedWeeks = null;
       this.reportCount = null;
@@ -162,13 +188,20 @@ export class IepDesignState {
       this.progress = null;
       return;
     }
-    const weeks = await fetchEvidenceWeeks(this.planId);
+    const planId = this.planId;
+    const [weeks, reports, progress] = await Promise.all([
+      fetchEvidenceWeeks(planId),
+      this.#reportsRead ? null : fetchStudentReports(this.studentId, { [IepReportQuery.SIZE]: String(RECENT_REPORTS) }),
+      fetchIepProgress(planId),
+    ]);
+    if (request !== this.#request) return;
     this.weeks = weeks.status === LoadStatus.OK ? weeks.data.items : [];
     this.submittedWeeks = weeks.status === LoadStatus.OK ? weeks.data.items.filter((item) => item.state === IepEvidenceState.SUBMITTED).length : null;
-    const reports = await fetchStudentReports(this.studentId, { [IepReportQuery.SIZE]: String(RECENT_REPORTS) });
-    this.recentReports = reports.status === LoadStatus.OK ? reports.data.items : [];
-    this.reportCount = reports.status === LoadStatus.OK ? reports.data.paging.total : null;
-    const progress = await fetchIepProgress(this.planId);
+    if (reports) {
+      this.recentReports = reports.status === LoadStatus.OK ? reports.data.items : [];
+      this.reportCount = reports.status === LoadStatus.OK ? reports.data.paging.total : null;
+      this.#reportsRead = reports.status === LoadStatus.OK;
+    }
     this.progress = progress.status === LoadStatus.OK ? progress.data : null;
     this.progressKnown = true;
   }
@@ -181,9 +214,12 @@ export class IepDesignState {
   async refreshIfStale() {
     if (!this.#stale || this.status !== LoadStatus.OK) return;
     this.#stale = false;
+    const request = ++this.#request;
     const result = await this.#fetchDesign();
+    if (request !== this.#request) return;
     if (result.status === LoadStatus.OK) this.design = result.data;
-    await this.#loadWeeks();
+    this.#reportsRead = false;
+    await this.#loadWeeks(request);
   }
 
   // What came back from a change: the new plan, a message to show where the person is, or a plan to reload.
