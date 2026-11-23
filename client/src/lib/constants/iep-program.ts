@@ -38,6 +38,18 @@ export enum IepAdaptation {
   OPTION = "OPTION",
 }
 
+export enum IepDurationUnit {
+  MINUTES = "MINUTES",
+  HOURS = "HOURS",
+  DAYS = "DAYS",
+}
+
+export enum IepFrequencyPeriod {
+  DAY = "DAY",
+  WEEK = "WEEK",
+  MONTH = "MONTH",
+}
+
 export enum IepConsentDecision {
   AGREE = "AGREE",
   DISAGREE = "DISAGREE",

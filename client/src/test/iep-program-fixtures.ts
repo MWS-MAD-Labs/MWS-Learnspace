@@ -9,9 +9,9 @@ const SHORT = "e4d40000-0000-4000-8000-000000000001";
 
 export const emptyContent = (): IepProgramContent => ({
   IDENTITY: { need_basis: null, placement: null },
-  TEAM: { start_date: null },
+  TEAM: {},
   PERFORMANCE: { assessments: "", areas: [] },
-  SERVICES: { subjects: [], non_academic: { duration: "", frequency: "", location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
+  SERVICES: { subjects: [], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   GOALS: { goals: [], learning: [] },
   SCHEDULE: { services: [] },
   MEASURES: { methods: [], other: "", communication: [] },
@@ -80,6 +80,14 @@ export const CATALOG = [
   catalogItem(IepCatalogKind.PERFORMANCE_AREA, "Area Membaca"),
   catalogItem(IepCatalogKind.PERFORMANCE_AREA, "Area Kognitif"),
   catalogItem(IepCatalogKind.EVALUATION_METHOD, "Portofolio"),
+  catalogItem(IepCatalogKind.SUBJECT, "Matematika"),
+  catalogItem(IepCatalogKind.SUBJECT, "Science"),
+  catalogItem(IepCatalogKind.NON_ACADEMIC_SERVICE, "Resting"),
+  catalogItem(IepCatalogKind.NON_ACADEMIC_SERVICE, "Motorik"),
+  catalogItem(IepCatalogKind.ACCOMMODATION_INSTRUCTIONAL, "Planner harian"),
+  catalogItem(IepCatalogKind.ACCOMMODATION_INSTRUCTIONAL, "Chunking"),
+  catalogItem(IepCatalogKind.ACCOMMODATION_ENVIRONMENT, "Ruangan terpisah"),
+  catalogItem(IepCatalogKind.ACCOMMODATION_ASSESSMENT, "Waktu lebih panjang"),
 ];
 
 export const programList = (over: Partial<{ items: { id: string; semester: { id: string; name: string }; status: IepProgramStatus; version: number; updated_at: string }[]; can_create: boolean }> = {}) => ({

@@ -1,16 +1,25 @@
 import { z } from "zod";
-import { IepAdaptation, IepCatalogKind, IepConsentDecision, IepNeedBasis, IepProgramStatus, IepTeamRole } from "#lib/constants/iep-program.ts";
+import { IepAdaptation, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramStatus, IepTeamRole } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep-program.md.
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const label = z.string().min(1).max(LIMITS.IEP_PROGRAM_LABEL_MAX);
 const text = z.string().max(LIMITS.IEP_PROGRAM_TEXT_MAX);
+const whole = (max: number) => z.number().int().min(1).max(max);
+// "10 to 30 minutes" and "2 to 3 times per week": the second number is optional and not less than the first.
+export const amountSchema = z
+  .object({ from: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX), to: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX).nullable(), unit: z.enum(IepDurationUnit) })
+  .refine((value) => value.to === null || value.to >= value.from);
+export const rateSchema = z
+  .object({ times_from: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX), times_to: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX).nullable(), every: whole(LIMITS.IEP_PROGRAM_EVERY_MAX), per: z.enum(IepFrequencyPeriod) })
+  .refine((value) => value.times_to === null || value.times_to >= value.times_from);
 const labels = z.array(label).max(LIMITS.IEP_PROGRAM_ITEMS_MAX);
 
 // The identity and the team are read from Central (see the profile); only these are written.
 export const identitySchema = z.object({ need_basis: z.enum(IepNeedBasis).nullable(), placement: label.nullable() });
-export const teamSchema = z.object({ start_date: date.nullable() });
+// The team is read from Central and the IEP starts with the semester: nothing is written here.
+export const teamSchema = z.object({});
 
 export const profileSchema = z.object({
   birth_date: date.nullable(),
@@ -26,8 +35,8 @@ export const performanceSchema = z.object({
 export const servicesSchema = z.object({
   subjects: z.array(z.object({ subject: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_SUBJECTS_MAX),
   non_academic: z.object({
-    duration: z.string().max(LIMITS.IEP_PROGRAM_SHORT_MAX),
-    frequency: z.string().max(LIMITS.IEP_PROGRAM_SHORT_MAX),
+    duration: amountSchema.nullable(),
+    frequency: rateSchema.nullable(),
     location: z.string().max(LIMITS.IEP_PROGRAM_LINE_MAX),
     items: z.array(z.object({ item: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_ITEMS_MAX),
   }),
@@ -64,8 +73,8 @@ export const scheduleSchema = z.object({
       z.object({
         name: z.string().min(1).max(LIMITS.IEP_PROGRAM_LABEL_MAX),
         time: z.string().max(LIMITS.IEP_PROGRAM_SHORT_MAX),
-        duration: z.string().max(LIMITS.IEP_PROGRAM_SHORT_MAX),
-        frequency: z.string().max(LIMITS.IEP_PROGRAM_SHORT_MAX),
+        duration: amountSchema.nullable(),
+        frequency: rateSchema.nullable(),
         location: z.string().max(LIMITS.IEP_PROGRAM_LINE_MAX),
         focus: text,
       }),
@@ -121,6 +130,8 @@ export const catalogItemResponseSchema = z.object({ data: catalogItemSchema });
 export type IepProgram = z.infer<typeof programSchema>;
 export type IepProgramList = z.infer<typeof programListResponseSchema>["data"];
 export type IepCatalogItem = z.infer<typeof catalogItemSchema>;
+export type IepAmount = z.infer<typeof amountSchema>;
+export type IepRate = z.infer<typeof rateSchema>;
 export type IepProgramContent = IepProgram["content"];
 export type IepProgramProfile = IepProgram["profile"];
 

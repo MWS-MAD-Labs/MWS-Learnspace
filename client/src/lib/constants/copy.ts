@@ -2408,7 +2408,6 @@ export enum IepProgramText {
   CONSENT_LATER = "The consent is recorded once the IEP is with the coordinator.",
   APPROVED_BY = "Approved by",
   SENT = "Sent",
-  FROM_CENTRAL = "From Central",
   NOT_ASSIGNED = "Not assigned in Central",
   INDEX = "Sections",
   EDITING = "Editing",
@@ -2453,7 +2452,6 @@ export enum IepProgramFieldText {
   NIS = "NIS",
   NAME = "Name",
   PARENTS = "Parents",
-  START_DATE = "IEP Start Date",
   ROLE = "Role",
   ASSESSMENTS = "Assessments and Monitoring Used",
   AREA = "Area",
@@ -2467,6 +2465,15 @@ export enum IepProgramFieldText {
   FREQUENCY = "Frequency",
   LOCATION = "Location",
   ITEMS = "Items",
+  FROM = "From",
+  UP_TO = "Up to",
+  UNIT = "Unit",
+  TIMES = "Times",
+  EVERY = "Every",
+  PERIOD = "Period",
+  IEP_STARTS = "IEP Starts",
+  CLEAR = "Clear",
+  SELECTED = "of",
   INSTRUCTIONAL = "Instructional Accommodations",
   ENVIRONMENT = "Environment Accommodations",
   ASSESSMENT = "Assessment Accommodations",
@@ -2489,6 +2496,36 @@ export enum IepProgramFieldText {
   DECISION = "Decision",
   FULL_NAME = "Full Name",
   DATE = "Date",
+}
+
+// The units of a duration and the periods of a frequency, as a choice and as a word in a sentence.
+export enum IepDurationUnitLabel {
+  MINUTES = "Minutes",
+  HOURS = "Hours",
+  DAYS = "Days",
+}
+
+export enum IepFrequencyPeriodLabel {
+  DAY = "Day",
+  WEEK = "Week",
+  MONTH = "Month",
+}
+
+export enum IepAmountWord {
+  MINUTE = "minute",
+  MINUTES = "minutes",
+  HOUR = "hour",
+  HOURS = "hours",
+  DAY = "day",
+  DAYS = "days",
+  WEEK = "week",
+  WEEKS = "weeks",
+  MONTH = "month",
+  MONTHS = "months",
+  TIME = "time",
+  TIMES = "times",
+  TO = "to",
+  PER = "per",
 }
 
 export enum IepNeedBasisLabel {

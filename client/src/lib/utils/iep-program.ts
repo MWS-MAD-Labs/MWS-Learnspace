@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import {
   IepAdaptationLabel,
+  IepAmountWord,
   IepConsentLabel,
   IepNeedBasisLabel,
   IepProgramSectionShort,
@@ -9,7 +10,7 @@ import {
   IepProgramStatusLabel,
   IepTeamRoleLabel,
 } from "#lib/constants/copy.ts";
-import { IepAdaptation, IepConsentDecision, IepNeedBasis, IepProgramCommand, IepProgramSection, IepProgramStatus, IepTeamRole, IEP_PROGRAM_SECTIONS } from "#lib/constants/iep-program.ts";
+import { IepAdaptation, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramCommand, IepProgramSection, IepProgramStatus, IepTeamRole, IEP_PROGRAM_SECTIONS } from "#lib/constants/iep-program.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import {
@@ -22,8 +23,10 @@ import {
   scheduleSchema,
   servicesSchema,
   teamSchema,
+  type IepAmount,
   type IepCatalogItem,
   type IepProgram,
+  type IepRate,
   type IepProgramContent,
 } from "#lib/validation/iep-program.ts";
 
@@ -55,12 +58,14 @@ export const SECTION_SHORT: Record<IepProgramSection, IepProgramSectionShort> = 
 };
 
 // Whether a section holds something, for the index: a section left empty has a plain mark.
-export function sectionFilled(section: IepProgramSection, content: IepProgramContent): boolean {
+export function sectionFilled(section: IepProgramSection, program: IepProgram): boolean {
+  const content = program.content;
   switch (section) {
     case IepProgramSection.IDENTITY:
       return content.IDENTITY.need_basis !== null;
+    // Read from Central: filled when every role has someone.
     case IepProgramSection.TEAM:
-      return content.TEAM.start_date !== null;
+      return program.profile.team.every((member) => member.name !== null);
     case IepProgramSection.PERFORMANCE:
       return content.PERFORMANCE.areas.length > 0 || content.PERFORMANCE.assessments !== "";
     case IepProgramSection.SERVICES:
@@ -139,7 +144,8 @@ export function programCommands(program: IepProgram): ProgramCommandOffer[] {
 }
 
 // Whether the person may edit a section now: the draft by the SE teacher, the consent once the IEP has left the draft.
-export const canEditSection = (program: IepProgram, section: IepProgramSection) => (section === IepProgramSection.CONSENT ? program.can_record_consent : program.can_write);
+export const canEditSection = (program: IepProgram, section: IepProgramSection) =>
+  section === IepProgramSection.TEAM ? false : section === IepProgramSection.CONSENT ? program.can_record_consent : program.can_write;
 
 // The choices of a list: the items that are on, and any label the IEP already holds that was taken off, so it stays a choice.
 export function catalogOptions(items: readonly IepCatalogItem[], held: readonly string[] = []): { value: string; label: string; retired: boolean }[] {
@@ -184,5 +190,36 @@ export const emptyStrategy = () => ({ title: "", description: "" });
 export const emptyShortGoal = () => ({ id: newId(), number: "", statement: "", strategies: [] as { title: string; description: string }[] });
 export const emptyGoal = (area: string) => ({ id: newId(), number: "", area, statement: "", short_goals: [] as ReturnType<typeof emptyShortGoal>[] });
 export const emptyArea = (area: string) => ({ area, strengths: "", needs: "", impact: "" });
-export const emptyService = () => ({ name: "", time: "", duration: "", frequency: "", location: "", focus: "" });
+export const emptyService = () => ({ name: "", time: "", duration: null as IepAmount | null, frequency: null as IepRate | null, location: "", focus: "" });
 export const emptyExpectation = () => ({ expectation: "", strategies: [] as string[], assessments: [] as string[] });
+
+const UNIT_WORDS: Record<IepDurationUnit, [IepAmountWord, IepAmountWord]> = {
+  [IepDurationUnit.MINUTES]: [IepAmountWord.MINUTE, IepAmountWord.MINUTES],
+  [IepDurationUnit.HOURS]: [IepAmountWord.HOUR, IepAmountWord.HOURS],
+  [IepDurationUnit.DAYS]: [IepAmountWord.DAY, IepAmountWord.DAYS],
+};
+const PERIOD_WORDS: Record<IepFrequencyPeriod, [IepAmountWord, IepAmountWord]> = {
+  [IepFrequencyPeriod.DAY]: [IepAmountWord.DAY, IepAmountWord.DAYS],
+  [IepFrequencyPeriod.WEEK]: [IepAmountWord.WEEK, IepAmountWord.WEEKS],
+  [IepFrequencyPeriod.MONTH]: [IepAmountWord.MONTH, IepAmountWord.MONTHS],
+};
+
+// "10 to 30 minutes", "1 hour"; empty while nothing is chosen.
+export function amountLabel(amount: IepAmount | null): string {
+  if (!amount) return "";
+  const last = amount.to ?? amount.from;
+  const range = amount.to === null ? `${amount.from}` : `${amount.from} ${IepAmountWord.TO} ${amount.to}`;
+  return `${range} ${UNIT_WORDS[amount.unit][last === 1 ? 0 : 1]}`;
+}
+
+// "2 to 3 times per week", "1 time per 2 weeks"; empty while nothing is chosen.
+export function rateLabel(rate: IepRate | null): string {
+  if (!rate) return "";
+  const last = rate.times_to ?? rate.times_from;
+  const times = rate.times_to === null ? `${rate.times_from}` : `${rate.times_from} ${IepAmountWord.TO} ${rate.times_to}`;
+  const period = rate.every === 1 ? PERIOD_WORDS[rate.per][0] : `${rate.every} ${PERIOD_WORDS[rate.per][1]}`;
+  return `${times} ${last === 1 ? IepAmountWord.TIME : IepAmountWord.TIMES} ${IepAmountWord.PER} ${period}`;
+}
+
+// A whole number from what was typed, or null when it is empty or not one.
+export const parseWhole = (text: string): number | null => (/^\d{1,4}$/.test(text.trim()) && Number(text) > 0 ? Number(text) : null);

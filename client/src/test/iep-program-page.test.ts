@@ -31,6 +31,8 @@ const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.ca
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string) => JSON.parse(String((calls(fetch, method)[0]![1] as RequestInit).body));
 const section = (key: IepProgramSection) => screen.getByRole("region", { name: new RegExp(key === IepProgramSection.IDENTITY ? "Student Identity" : key === IepProgramSection.CONSENT ? "Parent Consent" : "Annual Goals") });
 
+const services = () => screen.getByRole("region", { name: /Services, Modifications and Accommodations/ });
+
 afterEach(() => {
   session.user = null;
   toast.clear();
@@ -223,6 +225,109 @@ describe("/iep/students/[id]/program", () => {
 
     await userEvent.click(within(goals).getAllByRole("button", { name: IepProgramText.REMOVE }).at(-1)!);
     expect(within(goals).getAllByLabelText(IepProgramFieldText.LONG_GOAL, { selector: "textarea" })).toHaveLength(1);
+  });
+
+  it("reads the team as a table nobody writes, with the semester's first day as the start of the IEP, and no note about where it comes from", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+
+    const team = screen.getByRole("region", { name: /IEP Team/ });
+    expect(within(team).queryByRole("button", { name: IepProgramText.EDIT })).toBeNull();
+    expect(within(team).getByText("2026-07-01")).toBeInTheDocument();
+    expect(screen.queryByText(/From Central/)).toBeNull();
+  });
+
+  it("lists every subject and non-academic item as a row with one mark to make, and sends only the rows marked", async () => {
+    const saved = iepProgram({ version: 2 });
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.SERVICES)]: [ok(saved)] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(within(services()).getByRole("button", { name: IepProgramText.EDIT }));
+
+    const subjects = within(within(services()).getByRole("table", { name: IepProgramFieldText.SUBJECT }));
+    expect(subjects.getAllByRole("row").slice(1).map((row) => within(row).getByRole("rowheader").textContent)).toEqual(["Matematika", "Science"]);
+    const items = within(within(services()).getByRole("table", { name: IepProgramFieldText.NON_ACADEMIC }));
+    expect(items.getAllByRole("row").slice(1).map((row) => within(row).getByRole("rowheader").textContent)).toEqual(["Resting", "Motorik"]);
+    expect(subjects.getAllByRole("radio")).toHaveLength(6);
+
+    await userEvent.click(subjects.getByRole("radio", { name: "Matematika: Accommodation" }));
+    await userEvent.click(items.getByRole("radio", { name: "Resting: Option" }));
+    // A mark taken back is a row left out.
+    await userEvent.click(items.getByRole("radio", { name: "Motorik: Modification" }));
+    await userEvent.click(screen.getByRole("button", { name: `${IepProgramFieldText.CLEAR}: Motorik` }));
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    const data = sent(fetch, "PUT").data;
+    expect(data.subjects).toEqual([{ subject: "Matematika", adaptation: "ACCOMMODATION" }]);
+    expect(data.non_academic.items).toEqual([{ item: "Resting", adaptation: "OPTION" }]);
+  });
+
+  it("reads only the rows that were marked, with the mark in its column", async () => {
+    const content = iepProgram().content;
+    content.SERVICES.subjects = [{ subject: "Matematika", adaptation: "ACCOMMODATION" as never }];
+    content.SERVICES.non_academic.items = [{ item: "Resting", adaptation: "OPTION" as never }];
+    content.SERVICES.non_academic.duration = { from: 10, to: 30, unit: "MINUTES" as never };
+    content.SERVICES.non_academic.frequency = { times_from: 2, times_to: 3, every: 1, per: "WEEK" as never };
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+
+    const subjects = within(within(services()).getByRole("table", { name: IepProgramFieldText.SUBJECT }));
+    expect(subjects.getAllByRole("row").slice(1)).toHaveLength(1);
+    expect(subjects.getByRole("rowheader", { name: "Matematika" })).toBeInTheDocument();
+    expect(subjects.queryByRole("rowheader", { name: "Science" })).toBeNull();
+    expect(subjects.getByLabelText("Accommodation")).toBeInTheDocument();
+    expect(within(services()).getByText("10 to 30 minutes")).toBeInTheDocument();
+    expect(within(services()).getByText("2 to 3 times per week")).toBeInTheDocument();
+  });
+
+  it("takes a duration and a frequency as numbers with a unit and sends them as numbers", async () => {
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.SERVICES)]: [ok(iepProgram({ version: 2 }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(within(services()).getByRole("button", { name: IepProgramText.EDIT }));
+    const box = within(services());
+
+    await userEvent.type(box.getByLabelText(IepProgramFieldText.FROM, { selector: "#program-duration-from" }), "10");
+    await userEvent.type(box.getByLabelText(IepProgramFieldText.UP_TO, { selector: "#program-duration-to" }), "30");
+    await userEvent.type(box.getByLabelText(IepProgramFieldText.TIMES, { selector: "#program-frequency-from" }), "2");
+    await userEvent.type(box.getByLabelText(IepProgramFieldText.UP_TO, { selector: "#program-frequency-to" }), "3");
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT").data.non_academic).toMatchObject({ duration: { from: 10, to: 30, unit: "MINUTES" }, frequency: { times_from: 2, times_to: 3, every: 1, per: "WEEK" } });
+  });
+
+  it("keeps Save off while the second number is below the first", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(within(services()).getByRole("button", { name: IepProgramText.EDIT }));
+    const box = within(services());
+
+    await userEvent.type(box.getByLabelText(IepProgramFieldText.FROM, { selector: "#program-duration-from" }), "30");
+    await userEvent.type(box.getByLabelText(IepProgramFieldText.UP_TO, { selector: "#program-duration-to" }), "10");
+
+    expect(screen.getByRole("button", { name: IepProgramText.SAVE })).toBeDisabled();
+  });
+
+  it("shows the three kinds of accommodation in three columns, and as three framed lists with a count while edited", async () => {
+    const content = iepProgram().content;
+    content.SERVICES.accommodations.instructional = ["Chunking"];
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    const columns = within(services()).getAllByRole("region").map((region) => region.getAttribute("aria-label"));
+    expect(columns).toEqual([IepProgramFieldText.INSTRUCTIONAL, IepProgramFieldText.ENVIRONMENT, IepProgramFieldText.ASSESSMENT]);
+    expect(within(within(services()).getByRole("region", { name: IepProgramFieldText.INSTRUCTIONAL })).getByText("Chunking")).toBeInTheDocument();
+
+    await userEvent.click(within(services()).getByRole("button", { name: IepProgramText.EDIT }));
+
+    const panel = within(within(services()).getByRole("group", { name: new RegExp(IepProgramFieldText.INSTRUCTIONAL) }));
+    expect(panel.getAllByRole("checkbox")).toHaveLength(2);
+    expect(within(services()).getByText("1 of 2")).toBeInTheDocument();
   });
 
   it("starts the IEP for the semester that holds today", async () => {

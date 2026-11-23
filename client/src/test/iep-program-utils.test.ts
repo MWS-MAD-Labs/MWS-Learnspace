@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, canEditSection, catalogOptions, currentSemesterId, emptyGoal, isProgramComplete, isSectionValid, payloadOf, programCommands, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, catalogOptions, currentSemesterId, emptyGoal, isProgramComplete, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
-import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram } from "./iep-program-fixtures.ts";
+import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram, profile } from "./iep-program-fixtures.ts";
 
 const semester = (id: string, start: string, end: string) => ({ id, name: id, position: 1, start_date: start, end_date: end, half_end_date: null });
 const year = (...semesters: ReturnType<typeof semester>[]): AcademicYear => ({ id: "a1b10000-0000-4000-8000-000000000001", name: "2026/2027", start_date: "2026-07-01", end_date: null, is_active: true, semesters });
@@ -57,6 +57,9 @@ describe("what a person can do with the IEP", () => {
     const draft = iepProgram();
     expect(canEditSection(draft, IepProgramSection.GOALS)).toBe(true);
     expect(canEditSection(draft, IepProgramSection.CONSENT)).toBe(false);
+    // The team is read from Central: no one writes it.
+    expect(canEditSection(draft, IepProgramSection.TEAM)).toBe(false);
+    expect(canEditSection(iepProgram({ can_manage: true, can_record_consent: true }), IepProgramSection.TEAM)).toBe(false);
     const sent = iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_record_consent: true });
     expect(canEditSection(sent, IepProgramSection.GOALS)).toBe(false);
     expect(canEditSection(sent, IepProgramSection.CONSENT)).toBe(true);
@@ -64,19 +67,51 @@ describe("what a person can do with the IEP", () => {
 });
 
 describe("the sections that hold something", () => {
-  it("are told from the empty ones for the index", () => {
-    const sections = Object.values(IepProgramSection);
-    expect(sections.filter((section) => sectionFilled(section, emptyContent()))).toEqual([]);
-    expect(sections.filter((section) => sectionFilled(section, completeContent()))).toEqual([IepProgramSection.IDENTITY, IepProgramSection.GOALS]);
+  const filled = (program: ReturnType<typeof iepProgram>) => Object.values(IepProgramSection).filter((section) => sectionFilled(section, program));
+  const named = profile({ team: profile().team.map((member) => ({ ...member, name: member.name ?? "Hana Nuzula" })) });
+
+  it("are told from the empty ones for the index, and the team is filled once every role has someone in Central", () => {
+    expect(filled(iepProgram())).toEqual([]);
+    expect(filled(iepProgram({ content: completeContent() }))).toEqual([IepProgramSection.IDENTITY, IepProgramSection.GOALS]);
+    expect(filled(iepProgram({ profile: named }))).toEqual([IepProgramSection.TEAM]);
     const content = emptyContent();
     content.SERVICES.accommodations.environment = ["Quiet room"];
     content.MEASURES.other = "Journal";
     content.CONSENT.decision = "AGREE" as never;
-    expect(sections.filter((section) => sectionFilled(section, content))).toEqual([IepProgramSection.SERVICES, IepProgramSection.MEASURES, IepProgramSection.CONSENT]);
+    expect(filled(iepProgram({ content }))).toEqual([IepProgramSection.SERVICES, IepProgramSection.MEASURES, IepProgramSection.CONSENT]);
   });
 
   it("writes an age as years and months", () => {
     expect(ageLabel({ years: 14, months: 8 })).toBe("14 years 8 months");
+  });
+});
+
+describe("how long and how often, in words", () => {
+  it("writes a duration as a number or a range with its unit, singular for one", () => {
+    expect(amountLabel({ from: 10, to: 30, unit: "MINUTES" as never })).toBe("10 to 30 minutes");
+    expect(amountLabel({ from: 1, to: null, unit: "HOURS" as never })).toBe("1 hour");
+    expect(amountLabel({ from: 2, to: null, unit: "DAYS" as never })).toBe("2 days");
+    expect(amountLabel(null)).toBe("");
+  });
+
+  it("writes a frequency as times per period, and per a number of periods", () => {
+    expect(rateLabel({ times_from: 2, times_to: 3, every: 1, per: "WEEK" as never })).toBe("2 to 3 times per week");
+    expect(rateLabel({ times_from: 1, times_to: null, every: 2, per: "WEEK" as never })).toBe("1 time per 2 weeks");
+    expect(rateLabel({ times_from: 5, times_to: null, every: 1, per: "DAY" as never })).toBe("5 times per day");
+    expect(rateLabel(null)).toBe("");
+  });
+
+  it("reads a whole number from what was typed, and nothing else", () => {
+    expect([parseWhole("12"), parseWhole(" 3 "), parseWhole(""), parseWhole("0"), parseWhole("1.5"), parseWhole("abc")]).toEqual([12, 3, null, null, null, null]);
+  });
+
+  it("checks a duration and a frequency the way the server does, the second number not below the first", () => {
+    const services = (duration: unknown, frequency: unknown) => ({ subjects: [], non_academic: { duration, frequency, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } });
+
+    expect(isSectionValid(IepProgramSection.SERVICES, services({ from: 10, to: 30, unit: "MINUTES" }, { times_from: 2, times_to: 3, every: 1, per: "WEEK" }) as never)).toBe(true);
+    expect(isSectionValid(IepProgramSection.SERVICES, services({ from: 30, to: 10, unit: "MINUTES" }, null) as never)).toBe(false);
+    expect(isSectionValid(IepProgramSection.SERVICES, services(null, { times_from: 3, times_to: 2, every: 1, per: "WEEK" }) as never)).toBe(false);
+    expect(isSectionValid(IepProgramSection.SERVICES, services(null, null) as never)).toBe(true);
   });
 });
 

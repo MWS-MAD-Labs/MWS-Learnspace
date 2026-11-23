@@ -30,7 +30,6 @@
     <div><dt>{IepProgramFieldText.NEED_BASIS}</dt><dd>{saved.need_basis ? NEED_BASIS_LABEL[saved.need_basis] : IepProgramText.NOTHING_YET}</dd></div>
     <div><dt>{IepProgramFieldText.PLACEMENT}</dt><dd>{saved.placement ?? IepProgramText.NOTHING_YET}</dd></div>
   </dl>
-  <p class="muted">{IepProgramText.FROM_CENTRAL}: {IepProgramFieldText.NAME}, {IepProgramFieldText.NIS}, {IepProgramFieldText.BIRTH_DATE}, {IepProgramFieldText.ADDRESS}, {IepProgramFieldText.PHONE}.</p>
 {/snippet}
 
 {#snippet edit()}

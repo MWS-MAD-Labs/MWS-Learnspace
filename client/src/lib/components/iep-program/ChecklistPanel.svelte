@@ -1,0 +1,104 @@
+<script lang="ts">
+  import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
+
+  // One list of the school to choose from: a framed panel with its name, how many are chosen, and a row for each item.
+  type Option = { value: string; label: string; retired: boolean };
+  type Props = { id: string; legend: string; options: Option[]; values: readonly string[]; onchange: (values: string[]) => void };
+
+  let { id, legend, options, values, onchange }: Props = $props();
+
+  const chosen = $derived(options.filter((option) => values.includes(option.value)).length);
+  // The order of the list, so the choices never depend on the order of the clicks.
+  const toggle = (value: string, checked: boolean) => onchange(options.map((option) => option.value).filter((item) => (item === value ? checked : values.includes(item))));
+</script>
+
+<fieldset class="panel">
+  <legend class="head"><span>{legend}</span><span class="count">{chosen} {IepProgramFieldText.SELECTED} {options.length}</span></legend>
+  <ul>
+    {#each options as option, index (option.value)}
+      <li>
+        <label class="choice" for="{id}-{index}">
+          <input id="{id}-{index}" type="checkbox" checked={values.includes(option.value)} onchange={(event) => toggle(option.value, event.currentTarget.checked)} />
+          <span class="text">{option.retired ? `${option.label} (${IepProgramText.RETIRED})` : option.label}</span>
+        </label>
+      </li>
+    {/each}
+  </ul>
+</fieldset>
+
+<style lang="scss">
+  .panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    overflow: hidden;
+  }
+
+  .head {
+    display: flex;
+    float: left;
+    width: 100%;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border-subtle);
+    background: var(--color-surface-sunken);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .count {
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+
+  ul {
+    clear: both;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    border-top: 1px solid var(--color-border-subtle);
+    font-size: var(--text-sm);
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+
+  .choice {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    line-height: 1.5;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-sunken);
+    }
+
+    input {
+      flex: none;
+      width: 1.05rem;
+      height: 1.05rem;
+      margin-top: 0.15rem;
+      accent-color: var(--color-primary);
+      cursor: pointer;
+    }
+  }
+
+  .text {
+    overflow-wrap: anywhere;
+  }
+</style>

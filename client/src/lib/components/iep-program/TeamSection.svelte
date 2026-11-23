@@ -1,24 +1,20 @@
 <script lang="ts">
-  import { TextInput } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramSection } from "#lib/constants/iep-program.ts";
-  import { InputType } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { TEAM_ROLE_LABEL } from "#lib/utils/iep-program.ts";
-  import type { IepProgramContent } from "#lib/validation/iep-program.ts";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
 
   let { state }: { state: IepProgramState } = $props();
 
-  const saved = $derived(state.program!.content.TEAM);
+  const semester = $derived(state.program!.semester);
   const team = $derived(state.program!.profile.team);
-  const draft = $derived(state.draft as IepProgramContent["TEAM"]);
   const RELATION = { FATHER: "Father", MOTHER: "Mother", GUARDIAN: "Guardian" } as const;
 </script>
 
 {#snippet view()}
   <dl class="read">
-    <div><dt>{IepProgramFieldText.START_DATE}</dt><dd>{saved.start_date ?? IepProgramText.NOTHING_YET}</dd></div>
+    <div><dt>{IepProgramFieldText.IEP_STARTS}</dt><dd>{semester.start_date}</dd></div>
   </dl>
   <table class="team">
     <thead>
@@ -33,12 +29,9 @@
       {/each}
     </tbody>
   </table>
-  <p class="muted">{IepProgramText.FROM_CENTRAL}.</p>
 {/snippet}
 
-{#snippet edit()}
-  <TextInput id="program-start" type={InputType.DATE} label={IepProgramFieldText.START_DATE} value={draft.start_date ?? ""} oninput={(value) => (draft.start_date = value === "" ? null : value)} />
-{/snippet}
+{#snippet edit()}{/snippet}
 
 <ProgramSectionCard {state} section={IepProgramSection.TEAM} {view} {edit} />
 

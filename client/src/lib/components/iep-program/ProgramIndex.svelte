@@ -17,8 +17,8 @@
         <a href="#program-{section}" class:editing={state.editing === section}>
           <span class="number">{sectionNumber(section)}</span>
           <span class="name">{SECTION_SHORT[section]}</span>
-          <span class="mark" class:filled={sectionFilled(section, state.program!.content)}>
-            {#if sectionFilled(section, state.program!.content)}<Check size={14} aria-label={IepProgramText.SAVED} />{/if}
+          <span class="mark" class:filled={sectionFilled(section, state.program!)}>
+            {#if sectionFilled(section, state.program!)}<Check size={14} aria-label={IepProgramText.SAVED} />{/if}
           </span>
         </a>
       </li>
