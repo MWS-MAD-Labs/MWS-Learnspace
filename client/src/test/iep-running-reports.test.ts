@@ -154,7 +154,7 @@ describe("the Plan tab in a week that closes a period", () => {
 
     const card = await screen.findByRole("article", { name: IepClosingText.MONTH });
     expect(within(card).getByText("Greets a classmate by name")).toBeInTheDocument();
-    expect(screen.getByText(IepClosingText.INTRO)).toBeInTheDocument();
+    expect(screen.queryByText(/This week closes the period/)).toBeNull();
   });
 
   it("says the summary is not there yet while no weekly report was approved", async () => {
@@ -172,6 +172,5 @@ describe("the Plan tab in a week that closes a period", () => {
     render(Harness, { component: PlanPage, design: design(), today: "2026-11-12" });
 
     await screen.findByRole("heading", { name: "Greets a classmate by name" });
-    expect(screen.queryByText(IepClosingText.INTRO)).toBeNull();
   });
 });

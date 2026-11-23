@@ -263,7 +263,7 @@ describe("notes of the coordinator", () => {
 describe("the plans of a student", () => {
   it("names a plan by its week", () => {
     const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-08", weeks: 1, copied_from_id: null, month: "2026-11", week_number: 1, days: 7, closing: [] };
-    expect(planPeriodLabel(plan)).toBe("Week 1, November 2026 (2 Nov to 8 Nov)");
+    expect(planPeriodLabel(plan)).toBe("Week 1, November 2026 | 2 – 8");
   });
 
   it("says a week of the strip shortly, from the number the server gave it", () => {

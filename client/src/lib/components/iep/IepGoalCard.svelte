@@ -1,12 +1,13 @@
 <script lang="ts">
-    import { ActionsMenu, Badge, PointList } from "#lib/components/ui/index.ts";
+    import { ActionsMenu, PointList } from "#lib/components/ui/index.ts";
   import { IepGoalListText, IepNoteText, IepText } from "#lib/constants/copy.ts";
   import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
-  import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalCardTone } from "#lib/utils/iep.ts";
+  import { GOAL_STATUS_LABEL, goalCardTone } from "#lib/utils/iep.ts";
   import type { IepGoal, IepNote } from "#lib/validation/iep.ts";
   import ClampedText from "./ClampedText.svelte";
+  import GoalStatus from "./GoalStatus.svelte";
   import GoalTag from "./GoalTag.svelte";
   import IepNoteList from "./IepNoteList.svelte";
 
@@ -29,7 +30,7 @@
   <header class="head">
     <div class="meta">
       <GoalTag number={goal.number} />
-      <Badge label={GOAL_STATUS_LABEL[goal.status]} tone={GOAL_STATUS_TONE[goal.status]} />
+      <GoalStatus label={GOAL_STATUS_LABEL[goal.status]} achieved={!active} />
       <span class="muted">{IepText.VERSION} {current.version}</span>
     </div>
     {#if items.length > 0}
@@ -108,13 +109,7 @@
   }
 
   h3 {
-    max-width: 70ch;
-    margin: 0;
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    font-weight: 500;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
+    @include goal-sentence;
   }
 
   h3.cut {

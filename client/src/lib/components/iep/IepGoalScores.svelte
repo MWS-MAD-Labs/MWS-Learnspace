@@ -78,6 +78,7 @@
   }
 
   .text {
+    @include goal-sentence(var(--text-sm));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -7,6 +7,7 @@
   import { runningGoals, sendsAfterEnd, type RunningSlot } from "#lib/utils/iep-running.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import ClampedText from "./ClampedText.svelte";
+  import GoalStatus from "./GoalStatus.svelte";
   import GoalTag from "./GoalTag.svelte";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
@@ -59,7 +60,7 @@
           <li class="goal">
             <div class="goal-head">
               <GoalTag number={goal.number} />
-              <Badge label={goal.achieved ? IepGoalStatusLabel.ACHIEVED : IepGoalStatusLabel.ACTIVE} tone={goal.achieved ? BadgeTone.ACCENT : BadgeTone.INFO} />
+              <GoalStatus label={goal.achieved ? IepGoalStatusLabel.ACHIEVED : IepGoalStatusLabel.ACTIVE} achieved={goal.achieved} />
             </div>
             <h4>{goal.title}</h4>
             <p class="muted">{IepRunningText.BASED_ON} {goal.weeks} {goal.weeks === 1 ? IepRunningText.WEEK_NOTES_ONE : IepRunningText.WEEK_NOTES_MANY}</p>
@@ -112,12 +113,7 @@
   }
 
   h4 {
-    max-width: 70ch;
-    color: var(--color-text);
-    font-size: var(--text-md);
-    font-weight: 600;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
+    @include goal-sentence;
   }
 
   .titles {

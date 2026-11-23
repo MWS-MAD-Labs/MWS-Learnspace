@@ -1734,7 +1734,7 @@ export enum IepClosingText {
   MONTH = "Month Summary",
   MID_SEMESTER = "Mid Semester Summary",
   SEMESTER = "Semester Summary",
-  INTRO = "This week closes the period. The goals of every week of it are gathered here, the achieved ones too.",
+  LABEL = "Period Summaries",
   NONE = "The summary appears once a weekly report of the period is approved.",
 }
 

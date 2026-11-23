@@ -138,13 +138,7 @@
   }
 
   h3 {
-    max-width: 70ch;
-    margin: 0;
-    color: var(--color-text);
-    font-size: var(--text-md);
-    font-weight: 600;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
+    @include goal-sentence;
   }
 
   .words :global(ul) {

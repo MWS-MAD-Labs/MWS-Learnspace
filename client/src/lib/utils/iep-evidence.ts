@@ -59,8 +59,13 @@ export const weekEnd = (week: string) => weekAt(week)?.end_date ?? addDays(week,
 export const weekStart = (day: string) => weekAt(day)?.start_date ?? mondayOf(day);
 export const weekName = (week: string) => `Week ${weekOfMonth(week)}, ${monthYearLabel(monthStartOf(week))}`;
 
-// "Week 2, November 2026 (9 Nov to 15 Nov)".
-export const weekLabel = (week: string) => `${weekName(week)} (${shortDateLabel(weekAt(week)?.start_date ?? week)} to ${shortDateLabel(weekEnd(week))})`;
+// "Week 2, November 2026 | 9 – 15", or "Week 4, November 2026 | 30 Nov – 6 Dec" when the days run into another month.
+export const weekLabel = (week: string) => {
+  const start = weekAt(week)?.start_date ?? week;
+  const end = weekEnd(week);
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return `${weekName(week)} | ${sameMonth ? `${Number(start.slice(8, 10))}` : shortDateLabel(start)} – ${sameMonth ? Number(end.slice(8, 10)) : shortDateLabel(end)}`;
+};
 
 // "Week 2, Nov", for a column or a list where the long name does not fit. The long name goes in a tooltip.
 export const weekShortLabel = (week: string) => `Week ${weekOfMonth(week)}, ${shortMonthLabel(monthStartOf(week))}`;

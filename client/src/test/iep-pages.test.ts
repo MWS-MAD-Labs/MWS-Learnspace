@@ -455,7 +455,7 @@ describe("/iep/students/[id]", () => {
       await openReady(weeks(weekOf("2026-11-02", "DRAFT")), reports(reportItem({ period_start: "2026-10-26", period_end: "2026-11-01", status: IepReportStatus.APPROVED })));
 
       const week = screen.getByRole("region", { name: IepOverviewText.THIS_WEEK });
-      expect(within(week).getByText("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
+      expect(within(week).getByText("Week 1, November 2026 | 2 – 8")).toBeInTheDocument();
       expect(within(week).getByText("Draft")).toBeInTheDocument();
       expect(within(week).getByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
       expect(within(week).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toBeInTheDocument();

@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { Badge, PointList } from "#lib/components/ui/index.ts";
+  import { PointList } from "#lib/components/ui/index.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
-  import { BadgeTone } from "#lib/constants/ui.ts";
   import { EvidenceSection, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import { goalCount, goalScores, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
@@ -9,6 +8,7 @@
   import ClampedText from "./ClampedText.svelte";
   import IepScoringGuide from "./IepScoringGuide.svelte";
   import GoalScore from "./GoalScore.svelte";
+  import GoalStatus from "./GoalStatus.svelte";
   import GoalTag from "./GoalTag.svelte";
   import ScoreStrip from "./ScoreStrip.svelte";
 
@@ -65,7 +65,7 @@
           <h3 id="report-goal-{section.goal.goal_id}">{firstPoint(section.goal.goal_text)}</h3>
           <PointList points={restPoints(section.goal.goal_text)} />
         </div>
-        <Badge label={section.goal.status === "ACHIEVED" ? IepReportText.ACHIEVED : IepReportText.ACTIVE} tone={section.goal.status === "ACHIEVED" ? BadgeTone.SUCCESS : BadgeTone.INFO} />
+        <GoalStatus label={section.goal.status === "ACHIEVED" ? IepReportText.ACHIEVED : IepReportText.ACTIVE} achieved={section.goal.status === "ACHIEVED"} />
       </header>
       <dl class="rows">
         <div>
@@ -194,14 +194,8 @@
     min-width: 0;
   }
 
-  h3 {
-    max-width: 70ch;
-    margin: 0;
-    color: var(--color-text);
-    font-size: var(--text-md);
-    font-weight: 600;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
+  .goal-title h3 {
+    @include goal-sentence;
   }
 
   .goal-title :global(ul) {

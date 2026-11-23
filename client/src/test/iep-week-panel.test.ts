@@ -36,7 +36,7 @@ describe("a week of the panel", () => {
   });
 
   it("puts the whole name of the week and every line in the title, for a reader who does not see the lines", () => {
-    expect(weekPanelRow(week(item({ plan_status: IepPlanStatus.READY }))).title).toBe("Week 3, November 2026 (16 Nov to 22 Nov). Plan Ready. Evidence Not Started");
+    expect(weekPanelRow(week(item({ plan_status: IepPlanStatus.READY }))).title).toBe("Week 3, November 2026 | 16 – 22. Plan Ready. Evidence Not Started");
   });
 
   it("makes a row for each week, in the order it was given", () => {

@@ -16,8 +16,7 @@
   );
 </script>
 
-<section class="closing" aria-label={IepClosingText.INTRO}>
-  <p class="intro">{IepClosingText.INTRO}</p>
+<section class="closing" aria-label={IepClosingText.LABEL}>
   {#if running.status === LoadStatus.OK}
     {#each closing as kind, index (kind)}
       {@const slot = slots[index]!}
@@ -37,9 +36,4 @@
     gap: var(--space-4);
   }
 
-  .intro {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
 </style>

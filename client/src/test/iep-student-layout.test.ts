@@ -188,10 +188,10 @@ describe("the layout of a student", () => {
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
 
-    expect(screen.getByTitle("Week 1, November 2026 (2 Nov to 8 Nov)")).toHaveTextContent("Week 1, Nov");
+    expect(screen.getByTitle("Week 1, November 2026 | 2 – 8")).toHaveTextContent("Week 1, Nov");
     const picker = within(screen.getByRole("complementary", { name: IepPlanText.SWITCH }));
     expect(picker.getAllByRole("button", { name: /^Week \d, .*Plan (Draft|Closed)/ })).toHaveLength(2);
-    expect(picker.getByRole("button", { name: "Week 1, November 2026 (2 Nov to 8 Nov). Plan Draft" })).toHaveAttribute("aria-current", "true");
+    expect(picker.getByRole("button", { name: "Week 1, November 2026 | 2 – 8. Plan Draft" })).toHaveAttribute("aria-current", "true");
     expect(picker.getByText("W1, 2-8 Nov")).toBeInTheDocument();
     expect(picker.getByText("W2, 9-15 Nov")).toBeInTheDocument();
     expect(picker.getByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeDisabled();
@@ -202,10 +202,10 @@ describe("the layout of a student", () => {
     expect(picker.getByRole("button", { name: IepPlanText.PREVIOUS_MONTH })).toBeDisabled();
     expect(picker.getByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeEnabled();
 
-    await userEvent.click(picker.getByRole("button", { name: "Week 4, October 2026 (26 Oct to 1 Nov). Plan Closed. Evidence Not Started" }));
-    expect(await screen.findByTitle("Week 4, October 2026 (26 Oct to 1 Nov)")).toBeInTheDocument();
+    await userEvent.click(picker.getByRole("button", { name: "Week 4, October 2026 | 26 Oct – 1 Nov. Plan Closed. Evidence Not Started" }));
+    expect(await screen.findByTitle("Week 4, October 2026 | 26 Oct – 1 Nov")).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: IepPlanText.THIS_WEEK }));
-    expect(await screen.findByTitle("Week 1, November 2026 (2 Nov to 8 Nov)")).toBeInTheDocument();
+    expect(await screen.findByTitle("Week 1, November 2026 | 2 – 8")).toBeInTheDocument();
   });
 });
 
@@ -223,7 +223,7 @@ describe("the week in the address of a student", () => {
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
 
-    expect(await screen.findByTitle("Week 4, October 2026 (26 Oct to 1 Nov)")).toHaveTextContent("Week 4, Oct");
+    expect(await screen.findByTitle("Week 4, October 2026 | 26 Oct – 1 Nov")).toHaveTextContent("Week 4, Oct");
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith(DESIGN))).toBe(false);
     expect(screen.getByRole("link", { name: IepTabLabel.PLAN })).toHaveAttribute("href", `${iepPlanRoute(IEP_STUDENT_ID)}?week=2026-10-26`);
   });
@@ -273,9 +273,9 @@ describe("the week in the address of a student", () => {
     expect(second).toBeDisabled();
     expect(second).toHaveAccessibleName(/No plan$/);
     await userEvent.click(picker.getByRole("button", { name: IepPlanText.PREVIOUS_MONTH }));
-    expect(await picker.findByRole("button", { name: /^Week 4, September 2026 \(28 Sept to 30 Sept\)\. No plan$/ })).toBeDisabled();
+    expect(await picker.findByRole("button", { name: /^Week 4, September 2026 \| 28 – 30\. No plan$/ })).toBeDisabled();
     await userEvent.click(picker.getByRole("button", { name: IepPlanText.NEXT_MONTH }));
-    expect(picker.getByRole("button", { name: /^Week 1, November 2026 \(2 Nov to 8 Nov\)/ })).toBeEnabled();
+    expect(picker.getByRole("button", { name: /^Week 1, November 2026 \| 2 – 8/ })).toBeEnabled();
   });
 });
 
