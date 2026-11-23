@@ -23,7 +23,6 @@
     >
       <PointsInput id="iep-goal-points" label={IepFormText.GOAL_LABEL} points={form.goal_points} error={errors.goal_points} onchange={(points) => state.setPoints("goal_points", points)} />
       <PointsInput id="iep-strategy-points" label={IepFormText.STRATEGY_LABEL} points={form.strategy_points} error={errors.strategy_points} onchange={(points) => state.setPoints("strategy_points", points)} />
-      <PointsInput id="iep-criteria-points" label={IepFormText.CRITERIA_LABEL} points={form.criteria_points} error={errors.criteria_points} onchange={(points) => state.setPoints("criteria_points", points)} />
       <p class="owner">
         <span class="owner-label">{IepFormText.OWNERS_LEGEND}</span>
         {#if supports.length > 0}

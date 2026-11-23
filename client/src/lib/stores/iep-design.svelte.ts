@@ -304,7 +304,7 @@ export class IepDesignState {
     this.revising = null;
   }
 
-  setPoints(field: "goal_points" | "strategy_points" | "criteria_points", points: string[]) {
+  setPoints(field: "goal_points" | "strategy_points", points: string[]) {
     if (!this.form) return;
     this.form = { ...this.form, [field]: points };
     this.#touch(field);

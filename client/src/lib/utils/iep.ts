@@ -176,18 +176,16 @@ export function iepCell(item: IepStudent, key: string): string {
 export type GoalForm = {
   goal_points: string[];
   strategy_points: string[];
-  criteria_points: string[];
 };
 
-export type GoalFormErrors = { goal_points?: string; strategy_points?: string; criteria_points?: string };
+export type GoalFormErrors = { goal_points?: string; strategy_points?: string };
 
-export const emptyGoalForm = (): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints(), criteria_points: emptyPoints() });
+export const emptyGoalForm = (): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints() });
 
 // The form of a goal as it stands now, to write the next version from.
 export const goalFormOf = (goal: IepGoal): GoalForm => ({
   goal_points: [...goal.current.goal_points],
   strategy_points: [...goal.current.strategy_points],
-  criteria_points: [...goal.current.criteria_points],
 });
 
 // At least one point with something in it, and none past the limit of a point.
@@ -197,7 +195,6 @@ export function goalFormErrors(form: GoalForm): GoalFormErrors {
   const errors: GoalFormErrors = {};
   if (noPoints(form.goal_points)) errors.goal_points = IepFormText.GOAL_REQUIRED;
   if (noPoints(form.strategy_points)) errors.strategy_points = IepFormText.STRATEGY_REQUIRED;
-  if (noPoints(form.criteria_points)) errors.criteria_points = IepFormText.CRITERIA_REQUIRED;
   return errors;
 }
 
@@ -206,7 +203,6 @@ export const hasGoalFormErrors = (errors: GoalFormErrors) => Object.keys(errors)
 export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   goal_points: cleanPoints(form.goal_points),
   strategy_points: cleanPoints(form.strategy_points),
-  criteria_points: cleanPoints(form.criteria_points),
 });
 
 // ---- Tabs of one student

@@ -13,7 +13,6 @@ export const evidenceGoalSchema = z.object({
   lifecycle_version: z.number().int().positive(),
   goal_text: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
   strategy_support: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
-  success_criteria: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
   owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),
   can_write: z.boolean(),
 });

@@ -18,7 +18,7 @@
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, EvidenceSection, evidenceSummary, sectionTitle } from "#lib/utils/iep-evidence.ts";
-  import { firstPoint, restPoints, splitPoints } from "#lib/utils/points.ts";
+  import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import { canWriteReports } from "#lib/utils/iep-report.ts";
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
@@ -98,7 +98,6 @@
               goalId={goal.id}
               title={firstPoint(goal.goal_text)}
               goalRest={restPoints(goal.goal_text)}
-              criteria={splitPoints(goal.success_criteria)}
               entry={entryOf(goal.id)}
               form={state.forms[goal.id]}
               note={!goal.can_write && mayWrite ? IepEvidenceText.NOT_YOURS : undefined}

@@ -311,7 +311,7 @@ describe("/iep/students/[id]", () => {
     expect(within(goal).getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
     expect(within(goal).getByText("Picture cards at the door")).toBeInTheDocument();
     expect(within(goal).getByText("Strategy and Support")).toBeInTheDocument();
-    expect(within(goal).getByText("Success Criteria")).toBeInTheDocument();
+    expect(within(goal).queryByText("Success Criteria")).toBeNull();
     expect(within(goal).getByText(IepGoalStatus.ACTIVE.charAt(0) + IepGoalStatus.ACTIVE.slice(1).toLowerCase())).toBeInTheDocument();
     expect(within(goal).getByText(`${IepText.VERSION} 1`)).toBeInTheDocument();
     expect(within(goal).getByText(TEACHER.name)).toBeInTheDocument();
@@ -335,14 +335,13 @@ describe("/iep/students/[id]", () => {
     expect(screen.getByRole("heading", { name: "Goal 12" })).toBeInTheDocument();
   });
 
-  it("shows the first point of a goal as its title, the others and the strategy and criteria as bullets", async () => {
-    await open(iepDesign({ goals: [iepGoal({ current: iepVersion({ goal_points: ["Greets a classmate", "Waits for a turn"], strategy_points: ["Picture cards", "A short routine"], criteria_points: ["Four days of five"] }) })] }));
+  it("shows the first point of a goal as its title, the others and the strategy as bullets", async () => {
+    await open(iepDesign({ goals: [iepGoal({ current: iepVersion({ goal_points: ["Greets a classmate", "Waits for a turn"], strategy_points: ["Picture cards", "A short routine"] }) })] }));
 
     const goal = screen.getByRole("article");
     expect(within(goal).getByRole("heading", { name: "Greets a classmate" })).toBeInTheDocument();
     expect(within(goal).getByText("Waits for a turn")).toBeInTheDocument();
     expect(within(goal).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Picture cards", "A short routine", TEACHER.name]);
-    expect(within(goal).getByText("Four days of five")).toBeInTheDocument();
   });
 
   it("deletes a goal only after asking, with its lifecycle version, and reads the plan again", async () => {
@@ -598,21 +597,20 @@ describe("/iep/students/[id]", () => {
       void fetch;
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), " Greets a classmate by name ");
       await type(dialog, pointLabel(IepFormText.STRATEGY_LABEL), "Picture cards");
-      await type(dialog, pointLabel(IepFormText.CRITERIA_LABEL), "Three a day");
       await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE }));
 
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.GOAL_ADDED));
-      expect(sent(sentTo, "POST")).toEqual({ goal_points: ["Greets a classmate by name"], strategy_points: ["Picture cards"], criteria_points: ["Three a day"] });
+      expect(sent(sentTo, "POST")).toEqual({ goal_points: ["Greets a classmate by name"], strategy_points: ["Picture cards"] });
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it("limits and counts each point of the three fields", async () => {
+    it("limits and counts each point of the two fields", async () => {
       const { dialog } = await openForm();
 
-      for (const label of [IepFormText.GOAL_LABEL, IepFormText.STRATEGY_LABEL, IepFormText.CRITERIA_LABEL]) {
+      for (const label of [IepFormText.GOAL_LABEL, IepFormText.STRATEGY_LABEL]) {
         expect(within(dialog).getByLabelText(pointLabel(label))).toHaveAttribute("maxlength", String(LIMITS.IEP_POINT_MAX));
       }
-      expect(within(dialog).getAllByText(`0/${LIMITS.IEP_POINT_MAX}`)).toHaveLength(3);
+      expect(within(dialog).getAllByText(`0/${LIMITS.IEP_POINT_MAX}`)).toHaveLength(2);
     });
 
     it("adds points one at a time, up to the most, and takes one away, and sends them in order", async () => {
@@ -626,11 +624,10 @@ describe("/iep/students/[id]", () => {
       await userEvent.click(goal());
       await userEvent.click(within(dialog).getByRole("button", { name: `${PointsText.REMOVE} ${IepFormText.GOAL_LABEL} 3` }));
       await type(dialog, pointLabel(IepFormText.STRATEGY_LABEL), "Picture cards");
-      await type(dialog, pointLabel(IepFormText.CRITERIA_LABEL), "Three a day");
       await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE }));
 
       await vi.waitFor(() => expect(calls(sentTo, "POST")).toHaveLength(1));
-      expect(sent(sentTo, "POST")).toMatchObject({ goal_points: ["Greets a classmate", "Waits for a turn"], strategy_points: ["Picture cards"], criteria_points: ["Three a day"] });
+      expect(sent(sentTo, "POST")).toMatchObject({ goal_points: ["Greets a classmate", "Waits for a turn"], strategy_points: ["Picture cards"] });
     });
 
     it("stops adding at the most points, and leaves an empty row when the last point is taken away", async () => {
@@ -685,7 +682,6 @@ describe("/iep/students/[id]", () => {
 
       expect(await within(dialog).findByText(IepFormText.GOAL_REQUIRED)).toBeInTheDocument();
       expect(within(dialog).queryByText(IepFormText.STRATEGY_REQUIRED)).toBeNull();
-      expect(within(dialog).queryByText(IepFormText.CRITERIA_REQUIRED)).toBeNull();
     });
 
     it("puts the message on the line of the character count of the point", async () => {
@@ -703,7 +699,6 @@ describe("/iep/students/[id]", () => {
       mockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(PLAN_ID)]: [{ status: 400, body: { errors: "A goal like this already exists for these dates. Change it with New Version." } }] });
       await type(dialog, pointLabel(IepFormText.GOAL_LABEL), "G");
       await type(dialog, pointLabel(IepFormText.STRATEGY_LABEL), "S");
-      await type(dialog, pointLabel(IepFormText.CRITERIA_LABEL), "C");
       await userEvent.click(within(dialog).getByRole("button", { name: IepFormText.SAVE }));
 
       expect(await within(dialog).findByText("A goal like this already exists for these dates. Change it with New Version.")).toBeInTheDocument();

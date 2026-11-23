@@ -13,7 +13,6 @@ export const iepVersionSchema = z.object({
   version: z.number().int().positive(),
   goal_points: points,
   strategy_points: points,
-  criteria_points: points,
   owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),
   created_at: z.string(),
   created_by: z.string().max(LIMITS.EMAIL_MAX),
@@ -161,7 +160,6 @@ export type IepNote = z.infer<typeof iepNoteSchema>;
 export type IepGoalBody = {
   goal_points: string[];
   strategy_points: string[];
-  criteria_points: string[];
 };
 
 // Shapes from docs/server/api-iep.md, "Progres siswa".

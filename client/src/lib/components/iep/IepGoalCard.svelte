@@ -43,10 +43,6 @@
       <dd><PointList points={current.strategy_points} /></dd>
     </div>
     <div>
-      <dt>{IepText.CRITERIA}</dt>
-      <dd><PointList points={current.criteria_points} /></dd>
-    </div>
-    <div>
       <dt>{IepText.OWNERS}</dt>
       <dd>
         {#if current.owners.length === 0}

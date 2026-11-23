@@ -11,7 +11,6 @@ export const iepVersion = (overrides: Partial<IepVersion> = {}): IepVersion => (
   version: 1,
   goal_points: ["Greets a classmate by name"],
   strategy_points: ["Picture cards at the door"],
-  criteria_points: ["Three greetings a day for two weeks"],
   owners: [TEACHER],
   created_at: "2026-08-03T01:00:00.000Z",
   created_by: "sari@millennia21.id",

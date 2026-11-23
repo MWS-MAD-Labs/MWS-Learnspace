@@ -94,7 +94,7 @@ describe("/iep/students/[id]/evidence", () => {
     expect(screen.getByRole("button", { name: new RegExp(`${IepEvidenceText.WEEK_LABEL}.*Week 1, Nov`) })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
     expect(screen.getByText(IepEvidenceText.NO_ENTRY_YET)).toBeInTheDocument();
-    expect(screen.getByText(/Three greetings a day/)).toBeInTheDocument();
+    expect(screen.queryByText(/Success Criteria/)).toBeNull();
     expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeInTheDocument();
     expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
     expect(screen.getByText("Not Started")).toBeInTheDocument();
@@ -146,7 +146,7 @@ describe("/iep/students/[id]/evidence", () => {
 
       expect(screen.getAllByRole("heading", { level: 3 }).filter((heading) => heading.id.startsWith("evidence-goal-"))).toHaveLength(2);
       expect(screen.getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
-      expect(screen.getAllByText(/Three greetings a day/)).toHaveLength(2);
+      expect(screen.queryByText(/Success Criteria/)).toBeNull();
       expect(screen.queryByRole("button", { name: /Show Details|Hide Details/ })).toBeNull();
     });
 

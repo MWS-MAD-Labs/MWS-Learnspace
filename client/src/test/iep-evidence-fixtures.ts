@@ -13,7 +13,6 @@ export const evidenceGoal = (over: Partial<EvidenceGoal> = {}): EvidenceGoal => 
   lifecycle_version: 1,
   goal_text: "Greets a classmate by name",
   strategy_support: "Picture cards at the door",
-  success_criteria: "Three greetings a day for two weeks",
   owners: [TEACHER],
   can_write: true,
   ...over,

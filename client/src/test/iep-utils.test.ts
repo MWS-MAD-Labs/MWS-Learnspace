@@ -9,7 +9,7 @@ import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTa
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
-const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm(), goal_points: ["Goal"], strategy_points: ["Strategy"], criteria_points: ["Criteria"], ...overrides });
+const complete = (overrides: Partial<GoalForm> = {}): GoalForm => ({ ...emptyGoalForm(), goal_points: ["Goal"], strategy_points: ["Strategy"], ...overrides });
 
 describe("iepBackTarget", () => {
   const STUDENT = "464ab1ec-b1f3-404d-a55d-d928fa82b31d";
@@ -52,10 +52,10 @@ describe("the IEP table", () => {
 });
 
 describe("the goal form", () => {
-  it("starts empty and asks for the three texts", () => {
+  it("starts empty and asks for the two texts", () => {
     const errors = goalFormErrors(emptyGoalForm());
 
-    expect(errors).toEqual({ goal_points: IepFormText.GOAL_REQUIRED, strategy_points: IepFormText.STRATEGY_REQUIRED, criteria_points: IepFormText.CRITERIA_REQUIRED });
+    expect(errors).toEqual({ goal_points: IepFormText.GOAL_REQUIRED, strategy_points: IepFormText.STRATEGY_REQUIRED });
   });
 
   it("accepts a complete form", () => {
@@ -67,7 +67,6 @@ describe("the goal form", () => {
     ["no goal point", { goal_points: [] }, "goal_points"],
     ["a goal point over the limit", { goal_points: ["g".repeat(LIMITS.IEP_POINT_MAX + 1)] }, "goal_points"],
     ["a strategy point over the limit", { strategy_points: ["s".repeat(LIMITS.IEP_POINT_MAX + 1)] }, "strategy_points"],
-    ["criteria with no point", { criteria_points: ["", " "] }, "criteria_points"],
   ])("refuses %s", (_label, change, field) => {
     expect(goalFormErrors(complete(change))).toHaveProperty(field);
   });
@@ -78,7 +77,6 @@ describe("the goal form", () => {
     expect(body).toEqual({
       goal_points: ["Goal", "Second point"],
       strategy_points: ["Strategy"],
-      criteria_points: ["Criteria"],
     });
   });
 
@@ -88,7 +86,6 @@ describe("the goal form", () => {
     expect(goalFormOf(goal)).toEqual({
       goal_points: ["Now", "And this"],
       strategy_points: ["Picture cards at the door"],
-      criteria_points: ["Three greetings a day for two weeks"],
     });
   });
 });

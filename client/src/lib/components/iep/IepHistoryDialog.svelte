@@ -20,7 +20,6 @@
         <div class="goal-text"><PointList points={version.goal_points} /></div>
         <dl>
           <div><dt>{IepText.STRATEGY}</dt><dd><PointList points={version.strategy_points} /></dd></div>
-          <div><dt>{IepText.CRITERIA}</dt><dd><PointList points={version.criteria_points} /></dd></div>
         </dl>
       </li>
     {/each}

@@ -22,7 +22,8 @@ export const reportSnapshotSchema = z.object({
         goal_version_id: z.uuid(),
         goal_text: goalText,
         strategy_support: goalText,
-        success_criteria: goalText,
+        // Only a report made before the condition was written into the goal has criteria.
+        success_criteria: goalText.optional(),
         status: z.enum(["ACTIVE", "ACHIEVED"]),
         latest_score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX),
         evidence_count: z.number().int().min(1),
