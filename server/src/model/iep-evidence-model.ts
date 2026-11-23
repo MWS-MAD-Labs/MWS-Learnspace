@@ -6,6 +6,7 @@ type Person = { person_id: string; name: string; email: string };
 
 export type IepEvidenceGoalResponse = {
   id: string;
+  number: number;
   lifecycle_version: number;
   goal_text: string;
   strategy_support: string;

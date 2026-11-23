@@ -10,6 +10,7 @@ import { splitPoints } from "../utils/iep-points";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { reviewStatusesOf } from "./iep-report-review-service";
+import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 
 // Weeks a student owes or has written; the others are not asked for.
 const COUNTED = [IepCoverageStatus.SUBMITTED, IepCoverageStatus.DRAFT, IepCoverageStatus.MISSING];
@@ -24,7 +25,7 @@ export class IepProgressService {
       prismaClient.iepGoal.findMany({
         where: { plan_id: planId },
         orderBy: { created_at: "asc" },
-        select: { id: true, status: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true } } },
+        select: { id: true, origin_goal_id: true, status: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true } } },
       }),
       prismaClient.iepEvidenceEntry.findMany({
         where: { goal: { plan_id: planId }, evidence: { status: IepEvidenceStatus.SUBMITTED } },
@@ -33,6 +34,7 @@ export class IepProgressService {
       prismaClient.iepReport.count({ where: { student_id: plan.student_id, status: { in: reviewStatusesOf(principal) } } }),
     ]);
 
+    const numbers = await goalNumbersOf(prismaClient, plan.student_id);
     const byGoal = new Map<string, { week_starting: string; score: number }[]>();
     for (const entry of entries) {
       const points = byGoal.get(entry.goal_id) ?? [];
@@ -47,6 +49,7 @@ export class IepProgressService {
     return {
       goals: goals.map((goal) => ({
         goal_id: goal.id,
+        number: goalNumberOf(numbers, goal),
         goal_text: splitPoints(goal.versions[0]?.goal_text ?? "")[0] ?? "",
         status: goal.status,
         points: (byGoal.get(goal.id) ?? []).sort((a, b) => a.week_starting.localeCompare(b.week_starting)),

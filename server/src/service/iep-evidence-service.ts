@@ -34,6 +34,7 @@ import { IepAccessService } from "./iep-access-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
+import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 
 type Tx = Prisma.TransactionClient;
 
@@ -171,10 +172,10 @@ export const log = (tx: Tx, planId: string, evidenceId: string, goalId: string |
 export async function respond(planId: string, week: string, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
   const [plan, evidence] = await Promise.all([loadPlan(prismaClient, planId), findEvidence(prismaClient, planId, week)]);
   const holidayNames = await IepCoverageService.holidayNamesOf(unitsOf(plan).find((unit) => unit.start === week)!);
-  return toResponse(plan, week, evidence, principal, holidayNames);
+  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id));
 }
 
-function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[]): IepEvidenceResponse {
+function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>): IepEvidenceResponse {
   const goals = plan.goals;
   const state = evidenceStateOf(evidence);
   const writable = goals.some((goal) => canWriteGoal(goal, principal));
@@ -191,6 +192,7 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
     submitted_at: evidence?.submitted_at?.toISOString() ?? null,
     goals: goals.map((goal) => ({
       id: goal.id,
+      number: goalNumberOf(numbers, goal),
       lifecycle_version: goal.lifecycle_version,
       goal_text: goal.versions[0]!.goal_text,
       strategy_support: goal.versions[0]!.strategy_support,

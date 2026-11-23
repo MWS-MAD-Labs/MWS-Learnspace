@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { prismaClient } from "../lib/prisma";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
+import { goalNumberOf } from "../service/iep-goal-number";
 import { IepService } from "../service/iep-service";
 import { serializable } from "../utils/iep-transaction";
 import { weekEndOf } from "../utils/iep-plan-period";
@@ -69,6 +70,31 @@ describe("a goal carried into the next weeks", () => {
     const fresh = added.body.data!.goals.find((item) => item.current.goal_points[0] === "A new goal")!;
     expect(goals.find((item) => item.id === fresh.id)!.origin_goal_id).toBeNull();
     expect(goals.filter((item) => item.origin_goal_id === first.design.goals[0]!.id)).toHaveLength(1);
+  });
+});
+
+describe("the number of a goal", () => {
+  it("is the same in every week it is carried to, and a goal added later is the next number", async () => {
+    const cookie = await signIn(world.teacherOne, WRITER);
+    const first = await api.readyPlan("ana", world.teacherOne, { period_start: monday(-2) });
+    expect(first.design.goals.map((item) => item.number)).toEqual([1]);
+    await prepare(monday(-1));
+    const next = await carry(monday(-1));
+    const added = await api.addGoal(next, cookie, goal({ goal_points: ["A new goal"] }));
+    expect(added.status).toBe(201);
+
+    const numbers = (await api.plan(next, cookie)).body.data!.goals.map((item) => [item.current.goal_points[0], item.number]);
+
+    expect(numbers).toContainEqual(["A new goal", 2]);
+    expect(numbers.filter(([, number]) => number === 1)).toHaveLength(1);
+  });
+
+  it("is that of the first goal of its chain, for a copy as for the first", () => {
+    const numbers = new Map([["root-a", 1], ["root-b", 2]]);
+
+    expect(goalNumberOf(numbers, { id: "root-b", origin_goal_id: null })).toBe(2);
+    expect(goalNumberOf(numbers, { id: "copy", origin_goal_id: "root-b" })).toBe(2);
+    expect(goalNumberOf(numbers, { id: "alone", origin_goal_id: "gone" })).toBe(1);
   });
 });
 

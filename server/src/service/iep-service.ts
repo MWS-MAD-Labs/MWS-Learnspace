@@ -4,6 +4,7 @@ import { ResponseError } from "../error/response-error";
 import { IepAction, IepGoalStatus, IepReadiness, Prisma } from "../generated/prisma/client";
 import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
+import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
   outstandingOf,
@@ -469,6 +470,7 @@ export class IepService {
       ? new Set((await db.iepEvidenceEntry.groupBy({ by: ["goal_id"], where: { goal_id: { in: plan.goals.map((goal) => goal.id) } } })).map((row) => row.goal_id))
       : new Set<string>();
     const earlier = await IepService.earlierVersions(db, plan);
-    return plan.goals.map((goal) => toGoalResponse(goal, mayDelete && !withEvidence.has(goal.id), earlier.get(goal.id) ?? []));
+    const numbers = await goalNumbersOf(db, plan.student_id);
+    return plan.goals.map((goal) => toGoalResponse(goal, goalNumberOf(numbers, goal), mayDelete && !withEvidence.has(goal.id), earlier.get(goal.id) ?? []));
   }
 }

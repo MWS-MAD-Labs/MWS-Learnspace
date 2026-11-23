@@ -8,6 +8,8 @@ export type IepReportSnapshotGoal = {
   goal_id: string;
   // The first goal of the chain this goal carries on, so a summary follows one goal through the weeks. Older snapshots do not have it.
   chain_id?: string;
+  // Goal 1, Goal 2. Older snapshots do not have it.
+  goal_number?: number;
   goal_version_id: string;
   goal_text: string;
   strategy_support: string;
@@ -280,16 +282,18 @@ export function buildSummarySnapshot(
       return { ...goal, latest_score: own.at(-1)?.score ?? goal.latest_score };
     }),
     entries,
-    week_notes: ordered.flatMap((source) => source.snapshot.week_notes ?? []).sort((a, b) => a.week_starting.localeCompare(b.week_starting)),
+    // Only the weeks of the days the summary sums up: a week of another month is not in it.
+    week_notes: ordered.flatMap((source) => source.snapshot.week_notes ?? []).filter((note) => note.week_starting >= period.start && note.week_starting <= period.end).sort((a, b) => a.week_starting.localeCompare(b.week_starting)),
   };
 }
 
 // The notes of each week of the entries, once for the week.
-function weekNotesOf(entries: readonly CoverageEntry[]): IepReportWeekNotes[] {
+function weekNotesOf(entries: readonly CoverageEntry[], period: { start: string; end: string }): IepReportWeekNotes[] {
   const byWeek = new Map<string, IepReportWeekNotes>();
   for (const entry of entries) {
     const week = formatIsoDate(entry.evidence.week_starting);
-    if (byWeek.has(week)) continue;
+    // A week that starts outside the days of the report belongs to another report.
+    if (week < period.start || week > period.end || byWeek.has(week)) continue;
     const { strengths, challenges, special_note, home_school_points } = entry.evidence;
     byWeek.set(week, { week_starting: week, strengths, challenges, special_note, home_school_points });
   }
@@ -303,6 +307,7 @@ export function buildSnapshot(
   entries: readonly CoverageEntry[],
   now: Date,
   weeks: { expected: number; written: number } | null = null,
+  numbers: ReadonlyMap<string, number> = new Map(),
 ): IepReportSnapshot {
   const ordered = [...entries].sort((a, b) => a.evidence.week_starting.getTime() - b.evidence.week_starting.getTime());
   const byGoal = new Map<string, CoverageEntry[]>();
@@ -319,6 +324,7 @@ export function buildSnapshot(
       return {
         goal_id: latest.goal_id,
         chain_id: latest.goal.origin_goal_id ?? latest.goal_id,
+        ...(numbers.has(latest.goal.origin_goal_id ?? latest.goal_id) ? { goal_number: numbers.get(latest.goal.origin_goal_id ?? latest.goal_id)! } : {}),
         goal_version_id: latest.goal_version_id,
         goal_text: latest.goal_version.goal_text,
         strategy_support: latest.goal_version.strategy_support,
@@ -336,7 +342,7 @@ export function buildSnapshot(
       strategy_support: entry.strategy_support,
       response_outcome: entry.response_outcome,
     })),
-    week_notes: weekNotesOf(ordered),
+    week_notes: weekNotesOf(ordered, period),
   };
 }
 

@@ -19,6 +19,8 @@ export type IepGoalVersionResponse = {
 
 export type IepGoalResponse = {
   id: string;
+  // Goal 1, Goal 2: the same for a goal in every week it is carried to.
+  number: number;
   status: "ACTIVE" | "ACHIEVED";
   lifecycle_version: number;
   achieved_at: string | null;
@@ -136,10 +138,11 @@ export function chainedVersions(own: readonly VersionRow[], earlier: readonly Ve
   return distinct.map((row, index) => ({ ...toVersionResponse(row), version: index + 1 })).reverse();
 }
 
-export const toGoalResponse = (goal: PlanRow["goals"][number], canDelete = false, earlier: readonly VersionRow[] = []): IepGoalResponse => {
+export const toGoalResponse = (goal: PlanRow["goals"][number], number: number, canDelete = false, earlier: readonly VersionRow[] = []): IepGoalResponse => {
   const versions = earlier.length > 0 ? chainedVersions(goal.versions, earlier) : goal.versions.map(toVersionResponse);
   return {
     id: goal.id,
+    number,
     status: goal.status,
     lifecycle_version: goal.lifecycle_version,
     achieved_at: goal.achieved_at?.toISOString() ?? null,
@@ -197,6 +200,7 @@ export function outstandingOf(plan: PlanRow | null, hasSupportTeacher = true): I
 
 export type IepProgressGoal = {
   goal_id: string;
+  number: number;
   goal_text: string;
   status: "ACTIVE" | "ACHIEVED";
   // The score of each submitted week, oldest first.

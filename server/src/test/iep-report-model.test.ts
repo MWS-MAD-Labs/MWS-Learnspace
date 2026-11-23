@@ -66,6 +66,14 @@ describe("a summary follows a goal by its chain, not by its words", () => {
   });
 });
 
+describe("the number of a goal in a summary", () => {
+  it("is that of the goal the weeks were carried on from, the newest week's", () => {
+    const summary = sum([week("2026-11-02", [goal("g1", "Greets", { chain_id: CHAIN, goal_number: 2 })]), week("2026-11-09", [goal("g2", "Greets", { chain_id: CHAIN, goal_number: 2 })])]);
+
+    expect(summary.goals[0]!.goal_number).toBe(2);
+  });
+});
+
 describe("the notes of the week in a report", () => {
   const notes = (start: string, over: Partial<NonNullable<IepReportSnapshot["week_notes"]>[number]> = {}) => ({ week_starting: start, strengths: `Strengths ${start}`, challenges: `Challenges ${start}`, special_note: `Special ${start}`, home_school_points: [`Home ${start}`], ...over });
   const withNotes = (start: string) => {
@@ -77,6 +85,12 @@ describe("the notes of the week in a report", () => {
     const summary = sum([withNotes("2026-11-09"), withNotes("2026-11-02")]);
 
     expect(summary.week_notes?.map((item) => item.week_starting)).toEqual(["2026-11-02", "2026-11-09"]);
+  });
+
+  it("leaves out a week that starts in another month than the days the summary sums up", () => {
+    const summary = sum([withNotes("2026-10-26"), withNotes("2026-11-02"), withNotes("2026-12-01")]);
+
+    expect(summary.week_notes?.map((item) => item.week_starting)).toEqual(["2026-11-02"]);
   });
 
   it("gives the guardian the notes of the latest week as points, and never the special note", () => {

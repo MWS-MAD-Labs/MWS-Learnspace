@@ -6,6 +6,7 @@ import { summaryWindowsOf, type SummaryWindow } from "../utils/iep-calendar";
 import { serializable } from "../utils/iep-transaction";
 import { IepCoverageService } from "./iep-coverage-service";
 import { approvedPlanVersionIds, IN_REVIEW, loadCoverage, reportCoreSelect, staleIds, type ReportCore } from "./iep-report-query";
+import { goalNumbersOf } from "./iep-goal-number";
 import { IepWeekService } from "./iep-week-service";
 
 type Version = { snapshot: Prisma.InputJsonValue; coverage_hash: string; generated_by_id: string; generated_at: Date };
@@ -47,7 +48,7 @@ export class IepReportAutomationService {
       if (entries.length === 0) return false;
       if (existing && !(await staleIds(tx, [existing])).has(existing.id)) return false;
       const period = { start: formatIsoDate(plan.period_start), end: formatIsoDate(plan.period_end) };
-      const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, IepReportType.WEEKLY, period, entries, now, counts);
+      const snapshot = buildSnapshot({ id: student.id, full_name: student.full_name }, IepReportType.WEEKLY, period, entries, now, counts, await goalNumbersOf(tx, plan.student_id));
       const version = { snapshot: snapshot as unknown as Prisma.InputJsonValue, coverage_hash: coverageHash(entries), generated_by_id: generatedById, generated_at: now };
       await store(tx, existing, { student_id: plan.student_id, plan_id: plan.id, report_type: IepReportType.WEEKLY, period_start: plan.period_start, period_end: plan.period_end }, version);
       return true;
