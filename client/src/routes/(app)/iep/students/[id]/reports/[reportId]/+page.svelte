@@ -110,6 +110,11 @@
     font-size: var(--text-sm);
   }
 
+  // Both ways to decide are as wide as each other, so the outline and the filled one look the same size.
+  .actions :global(button) {
+    min-width: 9rem;
+  }
+
   .actions {
     display: flex;
     flex-wrap: wrap;

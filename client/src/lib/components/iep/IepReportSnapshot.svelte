@@ -5,7 +5,7 @@
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { EvidenceSection, scoreName, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
-  import { goalCount, goalScores, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { goalCount, goalScores, reportGoalSections, scoreTone, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepScoringGuide from "./IepScoringGuide.svelte";
@@ -33,7 +33,8 @@
 {/if}
 
 {#snippet score(value: number)}
-  <ScoreMeter {value} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(value)} text="{scoreText(value)}, {scoreName(value)}" />
+  <ScoreMeter {value} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(value)} text="{value}/{LIMITS.IEP_SCORE_MAX}" />
+  <Badge label={scoreName(value)} tone={scoreTone(value)} dot={false} />
 {/snippet}
 
 {#snippet weekNotesBlock(week: ReportWeekNotes)}
@@ -62,17 +63,21 @@
     <article class="goal" aria-labelledby="report-goal-{section.goal.goal_id}">
       <header class="goal-head">
         <div class="goal-title">
+          <p class="kicker">{IepReportText.GOAL_LABEL}</p>
           <h3 id="report-goal-{section.goal.goal_id}">{firstPoint(section.goal.goal_text)}</h3>
           <PointList points={restPoints(section.goal.goal_text)} />
         </div>
-        {#if section.goal.status === "ACHIEVED"}<Badge label={IepReportText.ACHIEVED} tone={BadgeTone.SUCCESS} />{/if}
+        <Badge label={section.goal.status === "ACHIEVED" ? IepReportText.ACHIEVED : IepReportText.ACTIVE} tone={section.goal.status === "ACHIEVED" ? BadgeTone.SUCCESS : BadgeTone.INFO} />
       </header>
       <dl class="rows">
         <div>
           <dt>{IepReportText.SCORE_LABEL}</dt>
           <dd class="score">
             {@render score(section.latest.score)}
-            {#if section.earlier.length > 0}<ScoreStrip scores={goalScores(snapshot, section.goal.goal_id)} />{/if}
+            {#if section.earlier.length > 0}
+              <span class="strip-label">{IepReportText.SCORES_BY_WEEK}</span>
+              <ScoreStrip scores={goalScores(snapshot, section.goal.goal_id)} />
+            {/if}
           </dd>
         </div>
         <div>
@@ -165,12 +170,28 @@
     border-top: 1px solid var(--color-border-subtle);
   }
 
+  // The goal comes first and largest: it is what the whole report is about.
   .goal-head {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
+    padding: var(--space-4);
+    border-inline-start: 4px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-primary-soft);
+  }
+
+  .kicker {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+
+  .strip-label {
+    color: var(--color-text-muted);
   }
 
   .goal-title {
@@ -182,11 +203,19 @@
   }
 
   h3 {
+    max-width: 70ch;
     margin: 0;
-    color: var(--color-primary);
-    font-size: var(--text-sm);
-    font-weight: 700;
+    color: var(--color-text);
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: 1.5;
     overflow-wrap: anywhere;
+  }
+
+  .goal-title :global(ul) {
+    max-width: 70ch;
+    color: var(--color-text);
+    line-height: 1.5;
   }
 
   h4 {

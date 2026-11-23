@@ -7,7 +7,6 @@
   import { runningGoals, sendsAfterEnd, type RunningSlot } from "#lib/utils/iep-running.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import ClampedText from "./ClampedText.svelte";
-  import ScoreStrip from "./ScoreStrip.svelte";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
   type Props = {
@@ -61,10 +60,7 @@
               <h4>{goal.title}</h4>
               <Badge label={goal.achieved ? IepGoalStatusLabel.ACHIEVED : IepGoalStatusLabel.ACTIVE} tone={goal.achieved ? BadgeTone.ACCENT : BadgeTone.INFO} />
             </div>
-            <p class="muted line">
-              <ScoreStrip scores={goal.scores} />
-              <span>{IepRunningText.BASED_ON} {goal.weeks} {goal.weeks === 1 ? IepRunningText.WEEK_NOTES_ONE : IepRunningText.WEEK_NOTES_MANY}</span>
-            </p>
+            <p class="muted">{IepRunningText.BASED_ON} {goal.weeks} {goal.weeks === 1 ? IepRunningText.WEEK_NOTES_ONE : IepRunningText.WEEK_NOTES_MANY}</p>
             {#if goal.progress}
               <div class="story">
                 <p class="label">{IepRunningText.PROGRESS}</p>
@@ -165,12 +161,6 @@
     gap: var(--space-3);
   }
 
-  .line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-  }
 
   .story {
     display: flex;

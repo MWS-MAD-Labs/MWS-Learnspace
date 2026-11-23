@@ -127,6 +127,9 @@ export function reportGoalSections(snapshot: IepReportSnapshot): ReportGoalSecti
   });
 }
 
+// The tone of the name of a score: grey where it has not come yet, blue on its way, green once it is held.
+export const scoreTone = (score: number): BadgeTone => (score <= 1 ? BadgeTone.NEUTRAL : score <= 3 ? BadgeTone.INFO : BadgeTone.SUCCESS);
+
 // The score of a goal in each week it was written, the oldest week first: what a strip of scores draws.
 export type GoalScore = { week: string; score: number };
 

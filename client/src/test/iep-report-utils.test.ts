@@ -22,6 +22,7 @@ import {
   reportSubtitle,
   reportTitle,
   reportWeekNotes,
+  scoreTone,
   reportWeeksWritten,
   scoreSegments,
   trailLine,
@@ -165,5 +166,11 @@ describe("the notes of the weeks of a report", () => {
 
   it("has no notes for a report with none written", () => {
     expect(reportWeekNotes(reportSnapshot({ week_notes: undefined }))).toEqual([]);
+  });
+});
+
+describe("the tone of the name of a score", () => {
+  it("is grey at the lowest score, blue on the way and green once it is held", () => {
+    expect([1, 2, 3, 4, 5].map(scoreTone)).toEqual([BadgeTone.NEUTRAL, BadgeTone.INFO, BadgeTone.INFO, BadgeTone.SUCCESS, BadgeTone.SUCCESS]);
   });
 });

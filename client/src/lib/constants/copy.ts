@@ -1138,6 +1138,8 @@ export enum IepReportText {
   SPECIAL_NOTE = "Special Note",
   SCORING_GUIDE = "Scoring Guide",
   SCORES_BY_WEEK = "Scores by week",
+  GOAL_LABEL = "Goal",
+  ACTIVE = "Active",
   READ_MORE = "Read more",
   SHOW_LESS = "Show less",
   WEEK_NOTES_TITLE = "Notes of the Week",

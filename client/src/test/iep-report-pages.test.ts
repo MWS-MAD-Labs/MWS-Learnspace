@@ -184,7 +184,11 @@ describe("/iep/reports/[id]", () => {
     expect(within(goal).getByRole("img", { name: "Score 4 of 5" })).toBeInTheDocument();
     for (const label of ["Score", "Support Provided/Strategy Used", "Response/Outcome"]) expect(within(goal).getByText(label)).toBeInTheDocument();
     expect(within(goal).getByText("Picture cards")).toBeInTheDocument();
-    expect(within(goal).getByText("4 of 5, Consistent")).toBeInTheDocument();
+    // The score is the bar, a small 4/5 and one word in a badge, not a sentence with a comma.
+    expect(within(goal).getByText("4/5")).toBeInTheDocument();
+    expect(within(goal).getByText("Consistent")).toBeInTheDocument();
+    expect(within(goal).getByText("Goal")).toBeInTheDocument();
+    expect(within(goal).getByText("Active")).toBeInTheDocument();
     expect(within(goal).getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     // What was seen of the whole week stands apart from the goals.
     const notes = screen.getByRole("article", { name: IepReportText.WEEK_NOTES_TITLE });
