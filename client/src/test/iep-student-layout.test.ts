@@ -21,6 +21,7 @@ vi.mock("$app/state", () => ({ page: pageState }));
 const { default: Layout } = await import("../routes/(app)/iep/students/[id]/+layout.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 const { IepDesignState } = await import("#lib/stores/iep-design.svelte.ts");
+const { weekRail } = await import("#lib/stores/week-rail.svelte.ts");
 
 const DESIGN = iepStudentPath(IEP_STUDENT_ID);
 const PLANS = iepStudentPlansPath(IEP_STUDENT_ID);
@@ -447,5 +448,55 @@ describe("looking at another week of the student", () => {
     await reading;
     expect(state.switching).toBe(false);
     expect(state.design?.plan?.id).toBe(OTHER);
+  });
+});
+
+describe("the rail of weeks beside a student", () => {
+  const OLDER = "4e7a0000-0000-4000-8000-000000000002";
+  const plan = (id: string, period_start: string, week_number: number) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month: "2026-11", week_number, days: 7, closing: [], plan_status: IepPlanStatus.DRAFT, goal_count: 1, evidence_state: "NOT_STARTED", report: null });
+  const items = [plan(PLAN_ID, "2026-11-09", 2), plan(OLDER, "2026-11-02", 1)];
+
+  const open = async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepStudentRoute(IEP_STUDENT_ID)}`);
+    const older = iepDesign({ plan_status: IepPlanStatus.DRAFT, plan: iepPlanInfo({ id: OLDER, period_start: "2026-11-02", period_end: "2026-11-08", month: "2026-11", week_number: 1 }) });
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY }))], [iepPlanReadPath(OLDER)]: [ok(older)], [PLANS]: Array(3).fill(ok({ items })) });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    render(Layout, { children });
+    await screen.findByRole("heading", { name: "Alya Putri" });
+    return within(screen.getByRole("complementary", { name: IepPlanText.SWITCH }));
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    weekRail.open = true;
+  });
+
+  it("opens with the weeks and closes to a thin rail of squares that still moves between the weeks", async () => {
+    const rail = await open();
+    expect(rail.getByText("W1, 2-8 Nov")).toBeInTheDocument();
+
+    await userEvent.click(rail.getByRole("button", { name: "Close Weeks" }));
+
+    expect(rail.queryByText("W1, 2-8 Nov")).toBeNull();
+    expect(rail.getByRole("button", { name: "Open Weeks" })).toBeInTheDocument();
+    expect(rail.getByText("W1")).toBeInTheDocument();
+    expect(rail.getByText("W2")).toBeInTheDocument();
+    expect(rail.queryByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeNull();
+    await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalled());
+  });
+
+  it("keeps the rail as it was left, on the device", async () => {
+    const rail = await open();
+    await userEvent.click(rail.getByRole("button", { name: "Close Weeks" }));
+
+    expect(localStorage.getItem("learnspace.iep.week-rail")).toBe("closed");
+    await userEvent.click(rail.getByRole("button", { name: "Open Weeks" }));
+    expect(localStorage.getItem("learnspace.iep.week-rail")).toBe("open");
+  });
+
+  it("opens when the device keeps nothing", () => {
+    expect(weekRail.open).toBe(true);
   });
 });

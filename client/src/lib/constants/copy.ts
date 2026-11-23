@@ -971,6 +971,9 @@ export enum IepWeekPanelText {
   PLAN = "Plan",
   EVIDENCE = "Evidence",
   REPORT = "Report",
+  DONE = "Done",
+  CLOSE = "Close Weeks",
+  OPEN = "Open Weeks",
 }
 
 export enum IepPlanText {

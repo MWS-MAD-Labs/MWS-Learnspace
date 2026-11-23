@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import { ChevronLeft, ChevronRight, PanelRightClose, PanelRightOpen } from "@lucide/svelte";
   import { Button, IconButton } from "#lib/components/ui/index.ts";
   import { IepPlanText, IepWeekPanelText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { weekPanelRows } from "#lib/utils/iep-week-panel.ts";
+  import { weekRail } from "#lib/stores/week-rail.svelte.ts";
+  import { StageLevel, weekPanelRows } from "#lib/utils/iep-week-panel.ts";
   import type { PickerWeek, PlanMonth } from "#lib/utils/iep.ts";
 
   type Props = {
@@ -24,52 +25,85 @@
   const index = $derived(months.findIndex((item) => item.value === month));
   const monthLabel = $derived(months[index]?.label ?? "");
   const rows = $derived(weekPanelRows(weeks));
+  const open = $derived(weekRail.open);
 </script>
 
-<aside class="panel" aria-label={IepPlanText.SWITCH}>
+<aside class="rail" class:open aria-label={IepPlanText.SWITCH}>
   <header class="head">
-    <h2>{IepWeekPanelText.TITLE}</h2>
-    {#if away}<Button label={IepPlanText.THIS_WEEK} variant={ButtonVariant.GHOST} onclick={onthisweek} />{/if}
+    {#if open}<h2>{IepWeekPanelText.TITLE}</h2>{/if}
+    <IconButton
+      label={open ? IepWeekPanelText.CLOSE : IepWeekPanelText.OPEN}
+      icon={open ? PanelRightClose : PanelRightOpen}
+      variant={ButtonVariant.GHOST}
+      expanded={open}
+      onclick={() => weekRail.toggle()}
+    />
   </header>
-  <div class="months">
-    <IconButton label={IepPlanText.PREVIOUS_MONTH} icon={ChevronLeft} variant={ButtonVariant.GHOST} disabled={index <= 0} onclick={() => onmonth(months[index - 1]!.value)} />
-    <p class="month" aria-live="polite">{monthLabel}</p>
-    <IconButton label={IepPlanText.NEXT_MONTH} icon={ChevronRight} variant={ButtonVariant.GHOST} disabled={index < 0 || index >= months.length - 1} onclick={() => onmonth(months[index + 1]!.value)} />
-  </div>
+  {#if open}
+    <div class="months">
+      <IconButton label={IepPlanText.PREVIOUS_MONTH} icon={ChevronLeft} variant={ButtonVariant.GHOST} disabled={index <= 0} onclick={() => onmonth(months[index - 1]!.value)} />
+      <p class="month" aria-live="polite">{monthLabel}</p>
+      <IconButton label={IepPlanText.NEXT_MONTH} icon={ChevronRight} variant={ButtonVariant.GHOST} disabled={index < 0 || index >= months.length - 1} onclick={() => onmonth(months[index + 1]!.value)} />
+    </div>
+    {#if away}<Button label={IepPlanText.THIS_WEEK} variant={ButtonVariant.GHOST} onclick={onthisweek} />{/if}
+  {/if}
   <ul class="weeks">
     {#each rows as row (row.start)}
       <li>
         <button
           type="button"
-          class="week"
+          class="week {row.progress}"
           class:selected={row.start === selected}
-          class:empty={row.planId === null}
           aria-current={row.start === selected ? "true" : undefined}
           title={row.title}
           aria-label={row.title}
           disabled={row.planId === null}
           onclick={() => row.planId && onselect(row.planId)}
         >
-          <span class="name">{row.label}</span>
-          {#each row.lines as line (line)}
-            <span class="line">{line}</span>
-          {/each}
+          {#if open}
+            <span class="top">
+              <span class="name">{row.label}</span>
+              <span class="word">{row.word}</span>
+            </span>
+            <span class="bar" aria-hidden="true">
+              {#each row.stages as level, stage (stage)}
+                <span class="stage" class:half={level === StageLevel.HALF} class:full={level === StageLevel.FULL}></span>
+              {/each}
+            </span>
+          {:else}
+            <span class="number">{row.number}</span>
+          {/if}
         </button>
       </li>
     {/each}
   </ul>
+  {#if open && months.length > 0}<p class="note" aria-hidden="true">{IepWeekPanelText.PLAN} / {IepWeekPanelText.EVIDENCE} / {IepWeekPanelText.REPORT}</p>{/if}
 </aside>
 
 <style lang="scss">
-  .panel {
+  .rail {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-4);
+    width: 3.5rem;
+    padding: var(--space-2);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-lg);
     background: var(--color-surface-card);
     font-size: var(--text-sm);
+
+    &.open {
+      width: 15rem;
+      padding: var(--space-4);
+    }
+
+    @include mobile {
+      width: 100%;
+
+      &.open {
+        width: 100%;
+      }
+    }
   }
 
   .head,
@@ -78,6 +112,10 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+  }
+
+  .rail:not(.open) .head {
+    justify-content: center;
   }
 
   h2 {
@@ -94,29 +132,44 @@
   .weeks {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
+
+    @include mobile {
+      .rail:not(.open) & {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+    }
   }
 
   .week {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-2);
     width: 100%;
     padding: var(--space-2) var(--space-3);
-    border: 1px solid transparent;
-    border-inline-start: 3px solid var(--color-border-subtle);
+    border: 2px solid transparent;
     border-radius: var(--radius-md);
-    background: none;
+    background: var(--color-surface-sunken);
     color: var(--color-text);
     font: inherit;
     text-align: left;
     cursor: pointer;
 
+    &.going {
+      background: var(--color-primary-soft);
+    }
+
+    &.done {
+      background: var(--color-primary);
+      color: var(--color-text-inverse);
+    }
+
     &:hover:not(:disabled) {
-      background: var(--color-accent);
+      border-color: var(--color-border-strong);
     }
 
     &:focus-visible {
@@ -126,24 +179,72 @@
     &:disabled {
       color: var(--color-text-muted);
       cursor: not-allowed;
+      background: none;
+      border-style: dashed;
+      border-color: var(--color-border-subtle);
     }
 
+    // The week looked at has a dark ring, which is seen on each of the three backgrounds.
     &.selected {
-      border-inline-start-color: var(--color-primary);
-      background: var(--color-primary-soft);
+      border-color: var(--color-surface-card);
+      box-shadow: 0 0 0 2px var(--color-text);
     }
+  }
+
+  .rail:not(.open) .week {
+    align-items: center;
+    padding: var(--space-2) 0;
+  }
+
+  .top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
   .name {
-    color: var(--color-primary);
     font-weight: 600;
   }
 
-  .empty .name {
-    color: var(--color-text-muted);
+  .word {
+    font-size: var(--text-xs);
+    opacity: 0.85;
   }
 
-  .line {
+  .number {
+    font-weight: 700;
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+
+  .stage {
+    height: 0.4rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, currentColor 22%, transparent);
+
+    &.half {
+      background: linear-gradient(90deg, currentColor 50%, color-mix(in srgb, currentColor 22%, transparent) 50%);
+    }
+
+    &.full {
+      background: currentColor;
+    }
+  }
+
+  .week.going .stage.full,
+  .week.going .stage.half {
+    color: var(--color-primary);
+  }
+
+  .note {
+    margin: 0;
     color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    text-align: center;
   }
 </style>

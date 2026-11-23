@@ -125,7 +125,7 @@
     &.with-panel {
       @include desktop-up {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 16rem;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: start;
 
         > :global(.panel) {
