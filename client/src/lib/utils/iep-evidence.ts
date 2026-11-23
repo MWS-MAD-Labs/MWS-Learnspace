@@ -1,8 +1,9 @@
-import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText, IepPeriodText } from "#lib/constants/copy.ts";
+import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText, IepPeriodText, IepScoreMeaning, IepScoreName } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
-import type { Evidence, EvidenceEntry, EvidenceEntryBody, EvidenceGoal } from "#lib/validation/iep-evidence.ts";
+import type { Evidence, EvidenceEntry, EvidenceEntryBody, EvidenceGoal, EvidenceWeekNotesBody } from "#lib/validation/iep-evidence.ts";
+import { cleanPoints } from "./points.ts";
 import { addDays, shortDateLabel, shortMonthLabel, weekRange, monthYearLabel } from "./school-date.ts";
 import type { SelectOption } from "./select.ts";
 
@@ -98,12 +99,6 @@ export type EntryForm = {
   achieved: boolean;
   strategy_support: string;
   response_outcome: string;
-  strengths: string;
-  support_needs: string;
-  home_school_connection: string;
-  activity: string;
-  setting: string;
-  frequency: string;
 };
 
 export type EntryField = Exclude<keyof EntryForm, "included" | "achieved">;
@@ -113,12 +108,6 @@ export const FIELD_LIMIT: Record<EntryField, number> = {
   score: 1,
   strategy_support: LIMITS.IEP_EVIDENCE_TEXT_MAX,
   response_outcome: LIMITS.IEP_EVIDENCE_OUTCOME_MAX,
-  strengths: LIMITS.IEP_EVIDENCE_TEXT_MAX,
-  support_needs: LIMITS.IEP_EVIDENCE_TEXT_MAX,
-  home_school_connection: LIMITS.IEP_EVIDENCE_TEXT_MAX,
-  activity: LIMITS.IEP_EVIDENCE_CONTEXT_MAX,
-  setting: LIMITS.IEP_EVIDENCE_CONTEXT_MAX,
-  frequency: LIMITS.IEP_EVIDENCE_CONTEXT_MAX,
 };
 
 export const emptyEntryForm = (goal: EvidenceGoal): EntryForm => ({
@@ -128,12 +117,6 @@ export const emptyEntryForm = (goal: EvidenceGoal): EntryForm => ({
   // The goal's own strategy is the place to start from.
   strategy_support: goal.strategy_support,
   response_outcome: "",
-  strengths: "",
-  support_needs: "",
-  home_school_connection: "",
-  activity: "",
-  setting: "",
-  frequency: "",
 });
 
 export const entryFormOf = (entry: EvidenceEntry): EntryForm => ({
@@ -142,12 +125,6 @@ export const entryFormOf = (entry: EvidenceEntry): EntryForm => ({
   achieved: entry.achievement_confirmed,
   strategy_support: entry.strategy_support,
   response_outcome: entry.response_outcome,
-  strengths: entry.strengths,
-  support_needs: entry.support_needs,
-  home_school_connection: entry.home_school_connection,
-  activity: entry.activity ?? "",
-  setting: entry.setting ?? "",
-  frequency: entry.frequency ?? "",
 });
 
 export type EntryForms = Record<string, EntryForm>;
@@ -175,17 +152,12 @@ export function entryErrors(form: EntryForm): EntryErrors {
   if (!SCORES.includes(form.score)) errors.score = IepEvidenceFormText.SCORE_REQUIRED;
   if (blankOrTooLong(form.strategy_support, FIELD_LIMIT.strategy_support)) errors.strategy_support = IepEvidenceFormText.STRATEGY_REQUIRED;
   if (blankOrTooLong(form.response_outcome, FIELD_LIMIT.response_outcome)) errors.response_outcome = IepEvidenceFormText.RESPONSE_REQUIRED;
-  if (blankOrTooLong(form.strengths, FIELD_LIMIT.strengths)) errors.strengths = IepEvidenceFormText.STRENGTHS_REQUIRED;
-  if (blankOrTooLong(form.support_needs, FIELD_LIMIT.support_needs)) errors.support_needs = IepEvidenceFormText.SUPPORT_NEEDS_REQUIRED;
-  if (blankOrTooLong(form.home_school_connection, FIELD_LIMIT.home_school_connection)) errors.home_school_connection = IepEvidenceFormText.HOME_SCHOOL_REQUIRED;
   return errors;
 }
 
 export const includedGoalIds = (forms: EntryForms) => Object.keys(forms).filter((goalId) => forms[goalId]!.included);
 
 export const formsHaveErrors = (forms: EntryForms) => includedGoalIds(forms).some((goalId) => Object.keys(entryErrors(forms[goalId]!)).length > 0);
-
-const optional = (value: string) => (value.trim() === "" ? null : value.trim());
 
 export function toEntryBodies(forms: EntryForms, goals: readonly EvidenceGoal[]): EvidenceEntryBody[] {
   return goals
@@ -199,12 +171,81 @@ export function toEntryBodies(forms: EntryForms, goals: readonly EvidenceGoal[])
         achievement_confirmed: form.achieved && canAchieve(form.score),
         strategy_support: form.strategy_support.trim(),
         response_outcome: form.response_outcome.trim(),
-        strengths: form.strengths.trim(),
-        support_needs: form.support_needs.trim(),
-        home_school_connection: form.home_school_connection.trim(),
-        activity: optional(form.activity),
-        setting: optional(form.setting),
-        frequency: optional(form.frequency),
       };
     });
 }
+
+// ---- The notes of the whole week: the strengths, the challenges with a special note, and the points for the home
+
+export type WeekNotesForm = { strengths: string; challenges: string; special_note: string; home_school_points: string[] };
+export type WeekNotesField = "strengths" | "challenges" | "special_note";
+export type WeekNotesErrors = Partial<Record<WeekNotesField | "home_school_points", string>>;
+
+export const WEEK_NOTES_LIMIT: Record<WeekNotesField, number> = {
+  strengths: LIMITS.IEP_EVIDENCE_TEXT_MAX,
+  challenges: LIMITS.IEP_EVIDENCE_TEXT_MAX,
+  special_note: LIMITS.IEP_EVIDENCE_TEXT_MAX,
+};
+
+export const emptyWeekNotes = (): WeekNotesForm => ({ strengths: "", challenges: "", special_note: "", home_school_points: [""] });
+
+// A week that has no points yet shows one empty row to write in.
+export const weekNotesOf = (evidence: Evidence): WeekNotesForm => ({
+  strengths: evidence.strengths,
+  challenges: evidence.challenges,
+  special_note: evidence.special_note ?? "",
+  home_school_points: evidence.home_school_points.length > 0 ? [...evidence.home_school_points] : [""],
+});
+
+// What a week asks for before it is submitted. A draft only keeps within the limits; the limits are held by the fields themselves.
+export function weekNotesErrors(notes: WeekNotesForm): WeekNotesErrors {
+  const errors: WeekNotesErrors = {};
+  if (notes.strengths.trim() === "") errors.strengths = IepEvidenceFormText.STRENGTHS_REQUIRED;
+  if (notes.challenges.trim() === "") errors.challenges = IepEvidenceFormText.CHALLENGES_REQUIRED;
+  if (cleanPoints(notes.home_school_points).length === 0) errors.home_school_points = IepEvidenceFormText.HOME_SCHOOL_REQUIRED;
+  return errors;
+}
+
+export const weekNotesComplete = (notes: WeekNotesForm) => Object.keys(weekNotesErrors(notes)).length === 0;
+
+export const toWeekNotesBody = (notes: WeekNotesForm): EvidenceWeekNotesBody => ({
+  strengths: notes.strengths.trim(),
+  challenges: notes.challenges.trim(),
+  special_note: notes.special_note.trim() === "" ? null : notes.special_note.trim(),
+  home_school_points: cleanPoints(notes.home_school_points),
+});
+
+// ---- The sections of a week, lettered in the order they are shown, so a letter is never skipped
+
+export enum EvidenceSection {
+  PROGRESS = "progress",
+  STRENGTHS = "strengths",
+  CHALLENGES = "challenges",
+  HOME_SCHOOL = "home_school",
+  DOCUMENTATION = "documentation",
+}
+
+const SECTION_TITLE: Record<EvidenceSection, IepEvidenceFormText> = {
+  [EvidenceSection.PROGRESS]: IepEvidenceFormText.PROGRESS_TITLE,
+  [EvidenceSection.STRENGTHS]: IepEvidenceFormText.STRENGTHS_TITLE,
+  [EvidenceSection.CHALLENGES]: IepEvidenceFormText.CHALLENGES_TITLE,
+  [EvidenceSection.HOME_SCHOOL]: IepEvidenceFormText.HOME_SCHOOL_TITLE,
+  [EvidenceSection.DOCUMENTATION]: IepEvidenceFormText.DOCUMENTATION_TITLE,
+};
+
+const SECTION_ORDER = Object.values(EvidenceSection);
+
+// "A. Progress Monitoring" ... "E. Documentation".
+export const sectionTitle = (section: EvidenceSection) => `${String.fromCharCode(65 + SECTION_ORDER.indexOf(section))}. ${SECTION_TITLE[section]}`;
+
+// ---- The scores: 1 to 5, each with a name and what it means
+
+const SCORE_NAMES = [IepScoreName.ONE, IepScoreName.TWO, IepScoreName.THREE, IepScoreName.FOUR, IepScoreName.FIVE] as const;
+const SCORE_MEANINGS = [IepScoreMeaning.ONE, IepScoreMeaning.TWO, IepScoreMeaning.THREE, IepScoreMeaning.FOUR, IepScoreMeaning.FIVE] as const;
+
+export const scoreName = (score: number | string) => SCORE_NAMES[Number(score) - 1] ?? "";
+
+// "1 (Not Yet Observed)", for the choice of a score.
+export const scoreChoiceLabel = (score: string) => `${score} (${scoreName(score)})`;
+
+export const SCORING_GUIDE = SCORE_NAMES.map((name, index) => ({ score: index + 1, name, meaning: SCORE_MEANINGS[index]! }));

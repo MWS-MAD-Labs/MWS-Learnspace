@@ -3,6 +3,8 @@
   import { goto } from "$app/navigation";
   import IepEvidenceAttachments from "#lib/components/iep/IepEvidenceAttachments.svelte";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
+  import IepEvidenceNotes from "#lib/components/iep/IepEvidenceNotes.svelte";
+  import IepScoringGuide from "#lib/components/iep/IepScoringGuide.svelte";
   import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
   import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -15,7 +17,7 @@
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, evidenceSummary } from "#lib/utils/iep-evidence.ts";
+  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, EvidenceSection, evidenceSummary, sectionTitle } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints, splitPoints } from "#lib/utils/points.ts";
   import { canWriteReports } from "#lib/utils/iep-report.ts";
 
@@ -88,6 +90,8 @@
         <EmptyState title={IepEvidenceText.NO_GOALS} />
       {:else}
         <Card>
+        <section class="progress" aria-labelledby="evidence-progress-title">
+        <h2 id="evidence-progress-title">{sectionTitle(EvidenceSection.PROGRESS)}</h2>
         <div class="goals">
           {#each evidence.goals as goal (goal.id)}
             <IepEvidenceGoal
@@ -105,6 +109,9 @@
             <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} {state} />
           {/each}
         </div>
+        <IepScoringGuide />
+        </section>
+        <IepEvidenceNotes {state} />
         </Card>
       {/if}
       {#if state.attachments.length > 0 || state.canAttach}
@@ -162,6 +169,17 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-base);
   }
 
   .goals {

@@ -6,7 +6,13 @@ import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import {
   FIELD_LIMIT,
+  WEEK_NOTES_LIMIT,
   canAchieve,
+  emptyWeekNotes,
+  toWeekNotesBody,
+  weekNotesComplete,
+  weekNotesErrors,
+  weekNotesOf,
   emptyEntryForm,
   entryFormsOf,
   formsHaveErrors,
@@ -18,6 +24,9 @@ import {
   startingWeek,
   type EntryField,
   type EntryForms,
+  type WeekNotesErrors,
+  type WeekNotesField,
+  type WeekNotesForm,
 } from "#lib/utils/iep-evidence.ts";
 import { attachmentIssue, isImageFile, isImageType } from "#lib/utils/iep-attachments.ts";
 import type { Evidence, EvidenceAttachment } from "#lib/validation/iep-evidence.ts";
@@ -35,10 +44,12 @@ export class IepEvidenceWeekState {
   planWeeks = $state<string[]>([]);
   noSchoolWeeks = $state<string[]>([]);
   forms = $state<EntryForms>({});
+  // What was seen of the whole week, written once for it.
+  notes = $state<WeekNotesForm>(emptyWeekNotes());
   // The goals whose card is open, and those whose form is open for writing.
   editing = $state<string[]>([]);
   // The forms as they were loaded, to tell whether there is something unsaved.
-  readonly #baseline = new Baseline(() => this.forms);
+  readonly #baseline = new Baseline(() => ({ forms: this.forms, notes: this.notes }));
   touched = $state(false);
   saving = $state(false);
   refusal = $state<string | null>(null);
@@ -56,7 +67,8 @@ export class IepEvidenceWeekState {
   readonly writableCount = $derived(includedGoalIds(this.forms).length);
   readonly hasErrors = $derived(formsHaveErrors(this.forms));
   readonly canSave = $derived(this.open && !this.hasErrors && !this.saving && this.dirty && !this.notStarted);
-  readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && !this.saving && !this.notStarted);
+  readonly notesErrors = $derived<WeekNotesErrors>(weekNotesErrors(this.notes));
+  readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && weekNotesComplete(this.notes) && !this.saving && !this.notStarted);
   readonly canManage = $derived(this.evidence?.can_manage === true && this.evidence.state === IepEvidenceState.SUBMITTED);
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepEvidenceFormText.REASON_REQUIRED : undefined);
   readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
@@ -99,6 +111,7 @@ export class IepEvidenceWeekState {
   #show(evidence: Evidence) {
     this.evidence = evidence;
     this.forms = entryFormsOf(evidence);
+    this.notes = weekNotesOf(evidence);
     this.editing = [];
     this.#baseline.reset();
     this.touched = false;
@@ -149,6 +162,18 @@ export class IepEvidenceWeekState {
     this.refusal = null;
   }
 
+  setNote(field: WeekNotesField, value: string) {
+    this.notes = { ...this.notes, [field]: value.slice(0, WEEK_NOTES_LIMIT[field]) };
+    this.touched = true;
+    this.refusal = null;
+  }
+
+  setHomePoints(points: string[]) {
+    this.notes = { ...this.notes, home_school_points: points };
+    this.touched = true;
+    this.refusal = null;
+  }
+
   setAchieved(goalId: string, achieved: boolean) {
     const form = this.forms[goalId];
     if (form && canAchieve(form.score)) this.forms = { ...this.forms, [goalId]: { ...form, achieved } };
@@ -184,7 +209,7 @@ export class IepEvidenceWeekState {
   }
 
   #body(expectedVersion: number) {
-    return { week_starting: this.week, expected_version: expectedVersion, entries: toEntryBodies(this.forms, this.evidence?.goals ?? []) };
+    return { week_starting: this.week, expected_version: expectedVersion, entries: toEntryBodies(this.forms, this.evidence?.goals ?? []), ...toWeekNotesBody(this.notes) };
   }
 
   async save() {

@@ -40,8 +40,9 @@ const item = (id: string, student = { id: ANA, full_name: "Ana" }, acknowledged_
   published_at: "2026-09-21T03:00:00.000Z",
   acknowledged_at,
 });
-const goal = { goal_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", goal_text: "Greets classmates", status: "ACTIVE", weeks_of_evidence: 3, progress: "Greeted two classmates", strengths: "Warm", support_needs: "Picture cards", home_school_connection: "Practice at home" };
-const detail = (over: Record<string, unknown> = {}) => ({ ...item(PUB_1), is_current: true, report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], weeks_expected: null, weeks_written: null }, ...over });
+const goal = { goal_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", goal_text: "Greets classmates", status: "ACTIVE", weeks_of_evidence: 3, progress: "Greeted two classmates" };
+const notes = { strengths: "Warm", challenges: "Picture cards", home_school_points: ["Practice at home"] };
+const detail = (over: Record<string, unknown> = {}) => ({ ...item(PUB_1), is_current: true, report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], ...notes, weeks_expected: null, weeks_written: null }, ...over });
 
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
@@ -370,7 +371,7 @@ describe("guardian report page", () => {
   });
 
   it("shows the first point of a goal as its title and the other points as bullets", async () => {
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, goal_text: "Greets classmates\nWaits for a turn" }], weeks_expected: null, weeks_written: null } }))] });
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, goal_text: "Greets classmates\nWaits for a turn" }], ...notes, weeks_expected: null, weeks_written: null } }))] });
     render(ReportPage);
 
     expect(await screen.findByRole("heading", { name: "Greets classmates" })).toBeTruthy();
@@ -389,13 +390,25 @@ describe("guardian report page", () => {
   });
 
   it("shows the narrative first and the three points beside it, and leaves out a point the school left empty", async () => {
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, support_needs: "  " }], weeks_expected: null, weeks_written: null } }))] });
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], ...notes, challenges: "  ", weeks_expected: null, weeks_written: null } }))] });
     render(ReportPage);
 
     expect(await screen.findByText(GuardianText.PROGRESS)).toBeTruthy();
     expect(screen.getByText(GuardianText.STRENGTHS)).toBeTruthy();
     expect(screen.getByText(GuardianText.HOME_SCHOOL)).toBeTruthy();
     expect(screen.queryByText(GuardianText.SUPPORT_NEEDS)).toBeNull();
+  });
+
+  it("shows the strengths, what helps and the points for the home once for the whole report, not under each goal", async () => {
+    const second = { ...goal, goal_id: "ffffffff-ffff-4fff-8fff-ffffffffffff", goal_text: "Shares a toy" };
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal, second], ...notes, home_school_points: ["Practice at home", "Read together"], weeks_expected: null, weeks_written: null } }))] });
+    render(ReportPage);
+
+    await screen.findByText("Shares a toy");
+    expect(screen.getAllByText(GuardianText.STRENGTHS)).toHaveLength(1);
+    expect(screen.getAllByText(GuardianText.HOME_SCHOOL)).toHaveLength(1);
+    expect(screen.getByText("Practice at home")).toBeTruthy();
+    expect(screen.getByText("Read together")).toBeTruthy();
   });
 
   it("opens with the name of the child, the kind of report and its period as chips, and when it was shared", async () => {
@@ -409,12 +422,12 @@ describe("guardian report page", () => {
   });
 
   it("says how many weeks of notes it is based on when it was made before all were written, and nothing otherwise", async () => {
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], weeks_expected: 4, weeks_written: 3 } }))] });
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], ...notes, weeks_expected: 4, weeks_written: 3 } }))] });
     render(ReportPage);
     expect(await screen.findByText("Based on 3 of 4 weeks of notes")).toBeTruthy();
     cleanup();
 
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], weeks_expected: 4, weeks_written: 4 } }))] });
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], ...notes, weeks_expected: 4, weeks_written: 4 } }))] });
     render(ReportPage);
     await screen.findByText("Greets classmates");
     expect(screen.queryByText(/of 4 weeks of notes/)).toBeNull();

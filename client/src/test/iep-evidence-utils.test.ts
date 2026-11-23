@@ -3,7 +3,10 @@ import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import {
   EVIDENCE_STATE_TONE,
+  EvidenceSection,
   SCORES,
+  SCORING_GUIDE,
+  WEEK_NOTES_LIMIT,
   canAchieve,
   evidenceSummary,
   emptyEntryForm,
@@ -12,6 +15,14 @@ import {
   formsHaveErrors,
   includedGoalIds,
   mondayOf,
+  emptyWeekNotes,
+  scoreChoiceLabel,
+  scoreName,
+  sectionTitle,
+  toWeekNotesBody,
+  weekNotesComplete,
+  weekNotesErrors,
+  weekNotesOf,
   toEntryBodies,
   weekLabel,
   weekName,
@@ -115,10 +126,6 @@ describe("the form of a goal", () => {
     expect(forms[GOAL_ID]).toMatchObject({ included: true, score: "5", achieved: true });
   });
 
-  it("keeps the optional texts empty rather than null", () => {
-    expect(entryFormsOf(evidenceWeek({ entries: [evidenceEntry()] }))[GOAL_ID]).toMatchObject({ activity: "", setting: "", frequency: "" });
-  });
-
   it("allows an achievement only from a score of 4", () => {
     expect(SCORES).toEqual(["1", "2", "3", "4", "5"]);
     expect([canAchieve(""), canAchieve("3"), canAchieve("4"), canAchieve("5")]).toEqual([false, false, true, true]);
@@ -131,13 +138,13 @@ describe("validation", () => {
   });
 
   it("asks for a score and each text, blank ones included", () => {
-    const errors = entryErrors({ ...filled(), score: "", strategy_support: "  ", response_outcome: "", strengths: " ", support_needs: "", home_school_connection: "" });
-    expect(Object.keys(errors).sort()).toEqual(["home_school_connection", "response_outcome", "score", "strategy_support", "strengths", "support_needs"]);
+    const errors = entryErrors({ ...filled(), score: "", strategy_support: "  ", response_outcome: "" });
+    expect(Object.keys(errors).sort()).toEqual(["response_outcome", "score", "strategy_support"]);
   });
 
   it("refuses a text beyond its limit and a score outside 1 to 5", () => {
     expect(entryErrors({ ...filled(), response_outcome: "x".repeat(4001) }).response_outcome).toBeDefined();
-    expect(entryErrors({ ...filled(), strengths: "x".repeat(2001) }).strengths).toBeDefined();
+    expect(entryErrors({ ...filled(), strategy_support: "x".repeat(2001) }).strategy_support).toBeDefined();
     expect(entryErrors({ ...filled(), score: "6" }).score).toBeDefined();
     expect(entryErrors({ ...filled(), score: "0" }).score).toBeDefined();
   });
@@ -150,9 +157,9 @@ describe("validation", () => {
 });
 
 describe("the body of a week", () => {
-  it("sends the included goals with the version they were read at, trimmed, with empty optional texts as null", () => {
+  it("sends the included goals with the version they were read at, trimmed", () => {
     const goal = evidenceGoal({ lifecycle_version: 3 });
-    const forms = { [GOAL_ID]: { ...filled(), response_outcome: "  Went well  ", activity: " Circle time ", setting: "  " } };
+    const forms = { [GOAL_ID]: { ...filled(), response_outcome: "  Went well  " } };
 
     expect(toEntryBodies(forms, [goal])).toEqual([
       {
@@ -162,12 +169,6 @@ describe("the body of a week", () => {
         achievement_confirmed: false,
         strategy_support: "Picture cards at the door",
         response_outcome: "Went well",
-        strengths: "Eager",
-        support_needs: "A prompt",
-        home_school_connection: "Practise at home",
-        activity: "Circle time",
-        setting: null,
-        frequency: null,
       },
     ]);
   });
@@ -204,5 +205,46 @@ describe("evidenceSummary", () => {
 
   it("does not count an entry of a goal that is no longer in effect as written, but counts its achievement", () => {
     expect(evidenceSummary(goals, [evidenceEntry({ goal_id: "e7a10000-0000-4000-8000-0000000000bb", achievement_confirmed: true })])).toEqual({ written: 0, total: 2, achieved: 1 });
+  });
+});
+
+describe("the notes of the whole week", () => {
+  const written = { strengths: "Warm", challenges: "A reminder", special_note: "", home_school_points: ["Practise at home"] };
+
+  it("asks for the strengths, the challenges and one point for the home, and not for the special note", () => {
+    expect(weekNotesErrors(emptyWeekNotes())).toMatchObject({ strengths: expect.any(String), challenges: expect.any(String), home_school_points: expect.any(String) });
+    expect(Object.keys(weekNotesErrors(written))).toEqual([]);
+    expect(weekNotesComplete({ ...written, strengths: "  " })).toBe(false);
+    expect(weekNotesComplete({ ...written, home_school_points: ["", "  "] })).toBe(false);
+    expect(weekNotesComplete(written)).toBe(true);
+  });
+
+  it("sends the notes trimmed, with the empty points dropped and an empty special note as null", () => {
+    expect(toWeekNotesBody({ strengths: " Warm ", challenges: " A reminder ", special_note: "  ", home_school_points: [" One ", "", "Two"] })).toEqual({ strengths: "Warm", challenges: "A reminder", special_note: null, home_school_points: ["One", "Two"] });
+    expect(toWeekNotesBody({ ...written, special_note: " Math was heavy " }).special_note).toBe("Math was heavy");
+  });
+
+  it("opens a week with no points on one empty row, and a week with points on those points", () => {
+    expect(weekNotesOf(evidenceWeek()).home_school_points).toEqual([""]);
+    expect(weekNotesOf(evidenceWeek({ strengths: "Warm", special_note: "Note", home_school_points: ["A", "B"] }))).toEqual({ strengths: "Warm", challenges: "", special_note: "Note", home_school_points: ["A", "B"] });
+  });
+
+  it("keeps each text to the limit of the server", () => {
+    expect(WEEK_NOTES_LIMIT).toEqual({ strengths: 2000, challenges: 2000, special_note: 2000 });
+  });
+});
+
+describe("the sections of a week", () => {
+  it("are lettered in the order they are shown, from A to E, with no letter skipped", () => {
+    expect(Object.values(EvidenceSection).map(sectionTitle)).toEqual(["A. Progress Monitoring", "B. Strengths Observed This Week", "C. Challenges / Areas Needing Support", "D. Home-School Connection", "E. Documentation"]);
+  });
+});
+
+describe("the scores", () => {
+  it("have a name from 1 to 5 and a guide that says what each means", () => {
+    expect(SCORES.map(scoreName)).toEqual(["Not Yet Observed", "Emerging", "Developing", "Consistent", "Independent"]);
+    expect(scoreChoiceLabel("3")).toBe("3 (Developing)");
+    expect(SCORING_GUIDE.map((level) => `${level.score} = ${level.name}`)).toEqual(["1 = Not Yet Observed", "2 = Emerging", "3 = Developing", "4 = Consistent", "5 = Independent"]);
+    expect(SCORING_GUIDE.every((level) => level.meaning.length > 40)).toBe(true);
   });
 });

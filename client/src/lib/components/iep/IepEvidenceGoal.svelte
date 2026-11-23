@@ -4,7 +4,7 @@
   import { IepEvidenceFormText, IepEvidenceText, IepText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import { FIELD_LIMIT, GoalAfterWeek, SCORES, canAchieve, entryErrors, type EntryForm } from "#lib/utils/iep-evidence.ts";
+  import { FIELD_LIMIT, GoalAfterWeek, SCORES, canAchieve, entryErrors, scoreChoiceLabel, scoreName, type EntryForm } from "#lib/utils/iep-evidence.ts";
   import type { EvidenceEntry } from "#lib/validation/iep-evidence.ts";
 
   type Props = {
@@ -26,19 +26,13 @@
 
   const editing = $derived(form !== undefined && state.isEditing(goalId));
   const errors = $derived(form && state.touched ? entryErrors(form) : {});
-  const scoreOptions = SCORES.map((score) => ({ value: score, label: score }));
+  const scoreOptions = SCORES.map((score) => ({ value: score, label: scoreChoiceLabel(score) }));
 
   const shown = $derived(
     entry
       ? [
           { label: IepEvidenceFormText.STRATEGY_LABEL, value: entry.strategy_support },
           { label: IepEvidenceFormText.RESPONSE_LABEL, value: entry.response_outcome },
-          { label: IepEvidenceFormText.STRENGTHS_LABEL, value: entry.strengths },
-          { label: IepEvidenceFormText.SUPPORT_NEEDS_LABEL, value: entry.support_needs },
-          { label: IepEvidenceFormText.HOME_SCHOOL_LABEL, value: entry.home_school_connection },
-          ...(entry.activity ? [{ label: IepEvidenceText.ACTIVITY, value: entry.activity }] : []),
-          ...(entry.setting ? [{ label: IepEvidenceText.SETTING, value: entry.setting }] : []),
-          ...(entry.frequency ? [{ label: IepEvidenceText.FREQUENCY, value: entry.frequency }] : []),
         ]
       : [],
   );
@@ -50,7 +44,7 @@
       <h3 id="evidence-goal-{goalId}">{title}</h3>
       <p class="summary">
         {#if entry}
-          <Badge label="{IepEvidenceText.SCORE} {entry.score}" tone={BadgeTone.PRIMARY} />
+          <Badge label="{IepEvidenceText.SCORE} {entry.score} ({scoreName(entry.score)})" tone={BadgeTone.PRIMARY} />
           {#if entry.achievement_confirmed}<span class="achieved">{IepEvidenceText.ACHIEVED}</span>{/if}
         {/if}
       </p>
@@ -94,12 +88,6 @@
           </div>
           <Textarea id="evidence-strategy-{goalId}" rows={5} label={IepEvidenceFormText.STRATEGY_LABEL} maxlength={FIELD_LIMIT.strategy_support} value={form.strategy_support} error={errors.strategy_support} oninput={(value) => state.setField(goalId, "strategy_support", value)} />
           <Textarea id="evidence-response-{goalId}" rows={5} label={IepEvidenceFormText.RESPONSE_LABEL} maxlength={FIELD_LIMIT.response_outcome} value={form.response_outcome} error={errors.response_outcome} oninput={(value) => state.setField(goalId, "response_outcome", value)} />
-          <Textarea id="evidence-strengths-{goalId}" rows={5} label={IepEvidenceFormText.STRENGTHS_LABEL} maxlength={FIELD_LIMIT.strengths} value={form.strengths} error={errors.strengths} oninput={(value) => state.setField(goalId, "strengths", value)} />
-          <Textarea id="evidence-needs-{goalId}" rows={5} label={IepEvidenceFormText.SUPPORT_NEEDS_LABEL} maxlength={FIELD_LIMIT.support_needs} value={form.support_needs} error={errors.support_needs} oninput={(value) => state.setField(goalId, "support_needs", value)} />
-          <Textarea id="evidence-home-{goalId}" rows={5} label={IepEvidenceFormText.HOME_SCHOOL_LABEL} maxlength={FIELD_LIMIT.home_school_connection} value={form.home_school_connection} error={errors.home_school_connection} oninput={(value) => state.setField(goalId, "home_school_connection", value)} />
-          <Textarea id="evidence-activity-{goalId}" label={IepEvidenceFormText.ACTIVITY_LABEL} rows={4} maxlength={FIELD_LIMIT.activity} value={form.activity} oninput={(value) => state.setField(goalId, "activity", value)} />
-          <Textarea id="evidence-setting-{goalId}" label={IepEvidenceFormText.SETTING_LABEL} rows={3} maxlength={FIELD_LIMIT.setting} value={form.setting} oninput={(value) => state.setField(goalId, "setting", value)} />
-          <Textarea id="evidence-frequency-{goalId}" label={IepEvidenceFormText.FREQUENCY_LABEL} rows={3} maxlength={FIELD_LIMIT.frequency} value={form.frequency} oninput={(value) => state.setField(goalId, "frequency", value)} />
         </div>
       {:else if entry}
         <div class="read">

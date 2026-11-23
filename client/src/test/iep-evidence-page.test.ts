@@ -56,16 +56,21 @@ const chooseGoal = () => userEvent.click(screen.getByRole("button", { name: IepE
 
 async function fillForm() {
   await userEvent.click(screen.getByRole("button", { name: /Score/ }));
-  await userEvent.click(screen.getByRole("option", { name: "3" }));
+  await userEvent.click(screen.getByRole("option", { name: "3 (Developing)" }));
   await type(IepEvidenceFormText.RESPONSE_LABEL, "Greeted two classmates");
+}
+
+// What is written for the whole week, once.
+async function fillWeekNotes() {
   await type(IepEvidenceFormText.STRENGTHS_LABEL, "Warm and eager");
-  await type(IepEvidenceFormText.SUPPORT_NEEDS_LABEL, "A reminder at the door");
-  await type(IepEvidenceFormText.HOME_SCHOOL_LABEL, "Practise names at dinner");
+  await type(IepEvidenceFormText.CHALLENGES_LABEL, "A reminder at the door");
+  await type(new RegExp(`${IepEvidenceFormText.HOME_SCHOOL_LABEL} .* 1`), "Practise names at dinner");
 }
 
 async function fillGoal() {
   await chooseGoal();
   await fillForm();
+  await fillWeekNotes();
 }
 
 beforeEach(() => {
@@ -114,11 +119,32 @@ describe("/iep/students/[id]/evidence", () => {
     expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeEnabled();
   });
 
+  describe("the sections of the week", () => {
+    it("are A to E in order: progress, strengths, challenges, the home, and the documentation", async () => {
+      await open();
+
+      expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim()).filter((text) => /^[A-E]\. /.test(text ?? ""))).toEqual([
+        "A. Progress Monitoring",
+        "B. Strengths Observed This Week",
+        "C. Challenges / Areas Needing Support",
+        "D. Home-School Connection",
+        "E. Documentation",
+      ]);
+    });
+
+    it("explains what each score means, in the words of the school", async () => {
+      await open();
+
+      expect(screen.getByRole("heading", { name: IepEvidenceFormText.SCORING_GUIDE_TITLE })).toBeInTheDocument();
+      for (const level of ["1 = Not Yet Observed", "2 = Emerging", "3 = Developing", "4 = Consistent", "5 = Independent"]) expect(screen.getByText(level)).toBeInTheDocument();
+    });
+  });
+
   describe("the card of a goal", () => {
     it("shows everything of every goal at once, with no arrow to open", async () => {
       await open(evidenceWeek({ goals: [evidenceGoal(), evidenceGoal({ id: SECOND_GOAL_ID, goal_text: "Shares a toy" })], entries: [evidenceEntry()] }));
 
-      expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2);
+      expect(screen.getAllByRole("heading", { level: 3 }).filter((heading) => heading.id.startsWith("evidence-goal-"))).toHaveLength(2);
       expect(screen.getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
       expect(screen.getAllByText(/Three greetings a day/)).toHaveLength(2);
       expect(screen.queryByRole("button", { name: /Show Details|Hide Details/ })).toBeNull();
@@ -151,7 +177,7 @@ describe("/iep/students/[id]/evidence", () => {
       await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SAVE }));
 
       await vi.waitFor(() => expect(screen.getByRole("button", { name: IepEvidenceText.EDIT_ENTRY })).toBeInTheDocument());
-      expect(screen.getByText(`${IepEvidenceText.SCORE} 3`)).toBeInTheDocument();
+      expect(screen.getByText(`${IepEvidenceText.SCORE} 3 (Developing)`)).toBeInTheDocument();
       expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
     });
   });
@@ -164,8 +190,7 @@ describe("/iep/students/[id]/evidence", () => {
 
       expect(screen.getByLabelText(IepEvidenceFormText.STRATEGY_LABEL)).toHaveValue("Picture cards at the door");
       expect(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_EVIDENCE_OUTCOME_MAX));
-      expect(screen.getByLabelText(IepEvidenceFormText.STRENGTHS_LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_EVIDENCE_TEXT_MAX));
-      expect(screen.getByLabelText(IepEvidenceFormText.ACTIVITY_LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_EVIDENCE_CONTEXT_MAX));
+      expect(screen.getByLabelText(new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`))).toHaveAttribute("maxlength", String(LIMITS.IEP_EVIDENCE_TEXT_MAX));
       expect(screen.getByText(`0/${LIMITS.IEP_EVIDENCE_OUTCOME_MAX}`)).toBeInTheDocument();
     });
 
@@ -207,7 +232,36 @@ describe("/iep/students/[id]/evidence", () => {
 
       await fillForm();
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeEnabled();
+      expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeDisabled();
+
+      await fillWeekNotes();
       expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeEnabled();
+    });
+
+    it("asks for the strengths, the challenges and a point for the home before the week can be submitted, and not before it is saved as a draft", async () => {
+      await open();
+      await chooseGoal();
+      await fillForm();
+
+      await type(IepEvidenceFormText.STRENGTHS_LABEL, "Warm and eager");
+      expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeDisabled();
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeEnabled();
+      await type(IepEvidenceFormText.CHALLENGES_LABEL, "A reminder at the door");
+      expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeDisabled();
+      await type(new RegExp(`${IepEvidenceFormText.HOME_SCHOOL_LABEL} .* 1`), "Practise names at dinner");
+      expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeEnabled();
+    });
+
+    it("lets the special note stay empty, and sends it when it is written", async () => {
+      const saved = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] });
+      const fetch = await open(evidenceWeek(), WRITER, { [WRITE]: [ok(saved)] });
+      await fillGoal();
+      await type(IepEvidenceFormText.SPECIAL_NOTE_LABEL, "Math was heavy this week");
+
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SAVE }));
+
+      await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+      expect(sent(fetch, "PUT")).toMatchObject({ strengths: "Warm and eager", challenges: "A reminder at the door", special_note: "Math was heavy this week", home_school_points: ["Practise names at dinner"] });
     });
 
     it("says what is missing once something was typed", async () => {
@@ -231,13 +285,13 @@ describe("/iep/students/[id]/evidence", () => {
       expect(screen.getByText(IepEvidenceFormText.STATUS_HINT)).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: /Score/ }));
-      await userEvent.click(screen.getByRole("option", { name: "5" }));
+      await userEvent.click(screen.getByRole("option", { name: "5 (Independent)" }));
       expect(achieved).toBeEnabled();
       await userEvent.click(achieved);
       expect(achieved).toBeChecked();
 
       await userEvent.click(screen.getByRole("button", { name: /Score/ }));
-      await userEvent.click(screen.getByRole("option", { name: "2" }));
+      await userEvent.click(screen.getByRole("option", { name: "2 (Emerging)" }));
       expect(achieved).toBeDisabled();
       expect(keep).toBeChecked();
     });
@@ -261,14 +315,12 @@ describe("/iep/students/[id]/evidence", () => {
             achievement_confirmed: false,
             strategy_support: "Picture cards at the door",
             response_outcome: "Greeted two classmates",
-            strengths: "Warm and eager",
-            support_needs: "A reminder at the door",
-            home_school_connection: "Practise names at dinner",
-            activity: null,
-            setting: null,
-            frequency: null,
           },
         ],
+        strengths: "Warm and eager",
+        challenges: "A reminder at the door",
+        special_note: null,
+        home_school_points: ["Practise names at dinner"],
       });
       expect(await screen.findByText("Draft")).toBeInTheDocument();
       expect(toast.items.map((item) => item.message)).toContain(IepEvidenceText.SAVED);
@@ -285,8 +337,20 @@ describe("/iep/students/[id]/evidence", () => {
   });
 
   describe("saving", () => {
+    const DRAFT_NOTES = { strengths: "Warm and eager", challenges: "A reminder at the door", home_school_points: ["Practise names at dinner"] };
+
+    it("turns Save Draft on when a note of the week changes, and off again when it is as it was", async () => {
+      await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry({ response_outcome: "Greeted two classmates" })], ...DRAFT_NOTES }));
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+
+      await type(new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`), "Warm and eager and kind");
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeEnabled();
+      await type(new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`), "Warm and eager");
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+    });
+
     it("keeps Save Draft off for a draft that was not changed, and on again once it is", async () => {
-      await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry({ response_outcome: "Greeted two classmates" })] }));
+      await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry({ response_outcome: "Greeted two classmates" })], ...DRAFT_NOTES }));
 
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
       expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeEnabled();
@@ -356,7 +420,7 @@ describe("/iep/students/[id]/evidence", () => {
       await open();
       await fillGoal();
       await userEvent.click(screen.getByRole("button", { name: /Score/ }));
-      await userEvent.click(screen.getByRole("option", { name: "4" }));
+      await userEvent.click(screen.getByRole("option", { name: "4 (Consistent)" }));
       await userEvent.click(screen.getByRole("radio", { name: IepEvidenceFormText.MARK_ACHIEVED }));
 
       await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SUBMIT }));
@@ -417,6 +481,16 @@ describe("/iep/students/[id]/evidence", () => {
   describe("a submitted week", () => {
     const submitted = (over = {}) =>
       evidenceWeek({ state: IepEvidenceState.SUBMITTED, version: 2, can_write: false, submitted_at: "2026-11-05T03:00:00.000Z", entries: [evidenceEntry({ score: 4, achievement_confirmed: true })], ...over });
+
+    it("shows the notes of the week read only, with the special note, and nothing to type in", async () => {
+      await open(submitted({ strengths: "Warm and eager", challenges: "A reminder at the door", special_note: "Math was heavy this week", home_school_points: ["Practise names at dinner", "Read together"] }));
+
+      expect(screen.getByText("Warm and eager")).toBeInTheDocument();
+      expect(screen.getByText("A reminder at the door")).toBeInTheDocument();
+      expect(screen.getByText("Math was heavy this week")).toBeInTheDocument();
+      expect(screen.getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(expect.arrayContaining(["Practise names at dinner", "Read together"]));
+      expect(screen.queryByLabelText(new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`))).toBeNull();
+    });
 
     it("shows what was written, read only, with the score and the achievement", async () => {
       await open(submitted());

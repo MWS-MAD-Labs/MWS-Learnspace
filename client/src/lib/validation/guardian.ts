@@ -35,15 +35,19 @@ export const guardianGoalSchema = z.object({
   status: z.enum(GuardianGoalStatus),
   weeks_of_evidence: z.number().int().min(0),
   progress: text,
-  strengths: text,
-  support_needs: text,
-  home_school_connection: text,
 });
 
 export const guardianReportSchema = z.object({
   ...item,
   is_current: z.boolean(),
-  report: z.object({ student: z.object({ id: z.uuid(), full_name: studentName }), goals: z.array(guardianGoalSchema), weeks_expected: z.number().int().min(0).nullable(), weeks_written: z.number().int().min(0).nullable() }),
+  report: z.object({
+    student: z.object({ id: z.uuid(), full_name: studentName }),
+    goals: z.array(guardianGoalSchema),
+    // The notes of the latest week, for the whole report.
+    strengths: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
+    challenges: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
+    home_school_points: z.array(z.string().max(LIMITS.IEP_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+    weeks_expected: z.number().int().min(0).nullable(), weeks_written: z.number().int().min(0).nullable() }),
 });
 export const guardianReportResponseSchema = z.object({ data: guardianReportSchema });
 

@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { iepAttachmentPath, iepAttachmentsPath, iepEvidenceDiscardPath, iepEvidenceReopenPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { evidenceResponseSchema, evidenceWeeksResponseSchema, type Evidence, type EvidenceEntryBody, type EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
+import { evidenceResponseSchema, evidenceWeeksResponseSchema, type Evidence, type EvidenceEntryBody, type EvidenceWeekNotesBody, type EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getBlobWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -21,7 +21,7 @@ export const fetchEvidence = (planId: string, week: string): Promise<ApiResult<E
 export const fetchEvidenceWeeks = (planId: string): Promise<ApiResult<EvidenceWeeks>> =>
   read(iepEvidenceWeeksPath(planId), evidenceWeeksResponseSchema);
 
-type WeekBody = { week_starting: string; expected_version: number; entries: EvidenceEntryBody[] };
+type WeekBody = EvidenceWeekNotesBody & { week_starting: string; expected_version: number; entries: EvidenceEntryBody[] };
 
 export async function saveEvidence(planId: string, body: WeekBody): Promise<ChangeResult<Evidence>> {
   return change(await putJsonWithRefresh(iepEvidencePath(planId), body), [HttpStatus.OK], parseEvidence);

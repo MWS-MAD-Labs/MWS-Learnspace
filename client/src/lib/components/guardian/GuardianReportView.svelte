@@ -13,15 +13,14 @@
 
   let { state, report }: { state: GuardianReportState; report: GuardianReport } = $props();
 
-  // What helps, what the family can do, and what is going well, side by side. A point the school left empty is not shown.
-  // Strengths, what helps, and what to do at home, side by side, each with a colour of its own. A point left empty is not shown.
   const note = $derived(incompleteNote(report.report));
-  const points = (goal: GuardianReport["report"]["goals"][number]) =>
+  // Strengths, what helps, and what to do at home, side by side, each with a colour of its own. A point left empty is not shown.
+  const points = $derived(
     [
-      { id: "strengths", title: GuardianText.STRENGTHS, text: goal.strengths },
-      { id: "helps", title: GuardianText.SUPPORT_NEEDS, text: goal.support_needs },
-      { id: "home", title: GuardianText.HOME_SCHOOL, text: goal.home_school_connection },
-    ].filter((point) => point.text.trim() !== "");
+      { id: "strengths", title: GuardianText.STRENGTHS, text: report.report.strengths },
+      { id: "helps", title: GuardianText.SUPPORT_NEEDS, text: report.report.challenges },
+    ].filter((point) => point.text.trim() !== ""),
+  );
 </script>
 
 <div class="view">
@@ -58,17 +57,28 @@
           <p class="label">{GuardianText.PROGRESS}</p>
           <p class="narrative">{goal.progress}</p>
         </div>
-        <ul class="points">
-          {#each points(goal) as point (point.id)}
-            <li class={point.id}>
-              <p class="label">{point.title}</p>
-              <p class="text">{point.text}</p>
-            </li>
-          {/each}
-        </ul>
       </article>
     </Card>
   {/each}
+
+  {#if points.length > 0 || report.report.home_school_points.length > 0}
+    <Card>
+      <ul class="points">
+        {#each points as point (point.id)}
+          <li class={point.id}>
+            <p class="label">{point.title}</p>
+            <p class="text">{point.text}</p>
+          </li>
+        {/each}
+        {#if report.report.home_school_points.length > 0}
+          <li class="home">
+            <p class="label">{GuardianText.HOME_SCHOOL}</p>
+            <PointList points={report.report.home_school_points} />
+          </li>
+        {/if}
+      </ul>
+    </Card>
+  {/if}
 
   {#if report.acknowledged_at}
     <p class="read" role="status">{GuardianText.READ_ON} {formatSchoolDateTime(report.acknowledged_at, SCHOOL_TIME_ZONE)}.</p>

@@ -5,7 +5,7 @@
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
-  import { goalCount, reportGoalSections, reportWeeksWritten, weekNotes, type ReportEntry } from "#lib/utils/iep-report.ts";
+  import { goalCount, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 
   let { snapshot }: { snapshot: IepReportSnapshot } = $props();
@@ -14,12 +14,12 @@
   const weeks = $derived(reportWeeksWritten(snapshot));
   const scoreText = (score: number) => `${score} ${IepReportText.SCORE_OF} ${LIMITS.IEP_SCORE_MAX}`;
   const scoreLabel = (score: number) => `${IepReportText.SCORE} ${scoreText(score)}`;
-  // What the family can build on, what still needs help, and what to do at home. A point nobody wrote is left out.
-  const points = (entry: ReportEntry) =>
+  const notes = $derived(reportWeekNotes(snapshot));
+  // What went well, what needs support, and what to do at home. A point nobody wrote is left out.
+  const points = (week: ReportWeekNotes) =>
     [
-      { label: IepReportText.WENT_WELL, text: entry.strengths },
-      { label: IepReportText.NEEDS_SUPPORT, text: entry.support_needs },
-      { label: IepReportText.AT_HOME, text: entry.home_school_connection },
+      { label: IepReportText.WENT_WELL, text: week.strengths },
+      { label: IepReportText.NEEDS_SUPPORT, text: week.challenges },
     ].filter((point) => point.text.trim() !== "");
 </script>
 
@@ -42,14 +42,6 @@
       <p class="label">{IepReportText.HOW_IT_WENT}</p>
       <p class="narrative">{section.latest.response_outcome}</p>
     </div>
-    <ul class="points">
-      {#each points(section.latest) as point (point.label)}
-        <li>
-          <p class="label">{point.label}</p>
-          <p class="text">{point.text}</p>
-        </li>
-      {/each}
-    </ul>
     {#if section.earlier.length > 0}
       <details class="earlier">
         <summary>{IepReportText.EARLIER_WEEKS}</summary>
@@ -58,20 +50,44 @@
             <p class="period" title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}</p>
             <ScoreMeter value={entry.score} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(entry.score)} text={scoreText(entry.score)} compact />
             <p class="narrative">{entry.response_outcome}</p>
-            <ul class="points small">
-              {#each points(entry) as point (point.label)}
-                <li>
-                  <p class="label">{point.label}</p>
-                  <p class="text">{point.text}</p>
-                </li>
-              {/each}
-            </ul>
           </div>
         {/each}
       </details>
     {/if}
   </article>
 {/each}
+
+{#if notes.length > 0}
+  <article class="card" aria-labelledby="report-week-notes">
+    <header class="goal-head"><h3 id="report-week-notes">{IepReportText.WEEK_NOTES_TITLE}</h3></header>
+    {#each notes as week, index (week.week_starting)}
+      <div class="week">
+        <p class="period" title={weekLabel(week.week_starting)}>{weekShortLabel(week.week_starting)}</p>
+        <ul class="points">
+          {#each points(week) as point (point.label)}
+            <li>
+              <p class="label">{point.label}</p>
+              <p class="text">{point.text}</p>
+            </li>
+          {/each}
+          {#if week.home_school_points.length > 0}
+            <li>
+              <p class="label">{IepReportText.AT_HOME}</p>
+              <PointList points={week.home_school_points} />
+            </li>
+          {/if}
+          {#if week.special_note}
+            <li>
+              <p class="label">{IepReportText.SPECIAL_NOTE}</p>
+              <p class="text">{week.special_note}</p>
+            </li>
+          {/if}
+        </ul>
+        {#if index === 0 && notes.length > 1}<p class="label">{IepReportText.EARLIER_WEEKS}</p>{/if}
+      </div>
+    {/each}
+  </article>
+{/if}
 
 <style lang="scss">
   .count,

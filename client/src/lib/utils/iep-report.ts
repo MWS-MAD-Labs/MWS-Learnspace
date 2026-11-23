@@ -16,6 +16,7 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewQueue, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
+import { splitPoints } from "./points.ts";
 import { formatSchoolDateTime, shortDateLabel, todayIn } from "./school-date.ts";
 
 export const REPORT_TYPE_LABEL: Record<IepReportType, IepReportTypeLabel> = {
@@ -124,6 +125,26 @@ export function reportGoalSections(snapshot: IepReportSnapshot): ReportGoalSecti
     const [latest, ...earlier] = entries;
     return latest ? [{ goal, latest, earlier }] : [];
   });
+}
+
+export type ReportWeekNotes = { week_starting: string; strengths: string; challenges: string; special_note: string | null; home_school_points: string[] };
+
+// The notes of each week of a report, the newest first. A report made before the notes were written once for the week has them in its
+// entries, and the first entry of a week stands for it.
+export function reportWeekNotes(snapshot: IepReportSnapshot): ReportWeekNotes[] {
+  if (snapshot.week_notes && snapshot.week_notes.length > 0) return [...snapshot.week_notes].sort((a, b) => b.week_starting.localeCompare(a.week_starting));
+  const byWeek = new Map<string, ReportWeekNotes>();
+  for (const entry of [...snapshot.entries].sort((a, b) => a.week_starting.localeCompare(b.week_starting))) {
+    if (byWeek.has(entry.week_starting)) continue;
+    byWeek.set(entry.week_starting, {
+      week_starting: entry.week_starting,
+      strengths: entry.strengths ?? "",
+      challenges: entry.support_needs ?? "",
+      special_note: null,
+      home_school_points: splitPoints(entry.home_school_connection ?? ""),
+    });
+  }
+  return [...byWeek.values()].filter((notes) => notes.strengths !== "" || notes.challenges !== "" || notes.home_school_points.length > 0).sort((a, b) => b.week_starting.localeCompare(a.week_starting));
 }
 
 // The segments of a score meter: filled up to the value, which is held inside the scale.

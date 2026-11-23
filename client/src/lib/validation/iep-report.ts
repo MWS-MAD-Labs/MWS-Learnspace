@@ -38,14 +38,26 @@ export const reportSnapshotSchema = z.object({
       achievement_confirmed: z.boolean(),
       strategy_support: evidenceText,
       response_outcome: z.string().min(1).max(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
-      strengths: evidenceText,
-      support_needs: evidenceText,
-      home_school_connection: evidenceText,
-      activity: context,
-      setting: context,
-      frequency: context,
+      // A snapshot made before the notes were written once for the week has them here.
+      strengths: evidenceText.optional(),
+      support_needs: evidenceText.optional(),
+      home_school_connection: evidenceText.optional(),
+      activity: context.optional(),
+      setting: context.optional(),
+      frequency: context.optional(),
     }),
   ),
+  week_notes: z
+    .array(
+      z.object({
+        week_starting: date,
+        strengths: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
+        challenges: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
+        special_note: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable(),
+        home_school_points: z.array(z.string().max(LIMITS.IEP_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+      }),
+    )
+    .optional(),
 });
 
 export const reportSchema = z.object({

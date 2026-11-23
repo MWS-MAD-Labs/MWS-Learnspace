@@ -183,8 +183,12 @@ describe("/iep/reports/[id]", () => {
     const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
     expect(within(goal).getByRole("img", { name: "Score 4 of 5" })).toBeInTheDocument();
     expect(within(goal).getByText("How it went")).toBeInTheDocument();
-    for (const label of ["What went well", "Needs support", "At home"]) expect(within(goal).getByText(label)).toBeInTheDocument();
     expect(within(goal).getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
+    // What was seen of the whole week stands apart from the goals.
+    const notes = screen.getByRole("article", { name: IepReportText.WEEK_NOTES_TITLE });
+    for (const label of ["What went well", "Needs support", "At home", "Special Note"]) expect(within(notes).getByText(label)).toBeInTheDocument();
+    expect(within(notes).getByText("Practise names at dinner")).toBeInTheDocument();
+    expect(within(notes).getByText("Math was heavy this week")).toBeInTheDocument();
     expect(within(goal).queryByText("Earlier Weeks")).toBeNull();
     expect(screen.queryByText(/Latest Score|Weeks of Evidence/)).toBeNull();
     expect(screen.getByText(IepReportText.NO_REVIEWS)).toBeInTheDocument();
@@ -236,7 +240,7 @@ describe("/iep/reports/[id]", () => {
   });
 
   it("leaves out a point nobody wrote, and puts the update number in the trail from the second version", async () => {
-    const snapshot = reportSnapshot({ entries: [{ ...reportSnapshot().entries[0]!, support_needs: "  " }] });
+    const snapshot = reportSnapshot({ week_notes: [{ ...reportSnapshot().week_notes![0]!, challenges: "  " }] });
     await open(report({ current: { ...report().current, snapshot }, reviews: [reviewed(IepReviewDecision.SUBMITTED, { report_version: 2 })] }));
 
     expect(screen.queryByText("Needs support")).toBeNull();

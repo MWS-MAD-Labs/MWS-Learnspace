@@ -21,6 +21,7 @@ import {
   reportGoalSections,
   reportSubtitle,
   reportTitle,
+  reportWeekNotes,
   reportWeeksWritten,
   scoreSegments,
   trailLine,
@@ -138,5 +139,31 @@ describe("who does what", () => {
     expect(canWriteReports([Permission.IEP_READ])).toBe(false);
     expect(canWriteReports([Permission.IEP_WRITE])).toBe(true);
     expect(canWriteReports([Permission.IEP_MANAGE])).toBe(false);
+  });
+});
+
+describe("the notes of the weeks of a report", () => {
+  it("lists the notes of the weeks, the newest first", () => {
+    const first = reportSnapshot().week_notes![0]!;
+    const snapshot = reportSnapshot({ week_notes: [{ ...first, week_starting: "2026-09-07", strengths: "Early" }, { ...first, week_starting: "2026-09-21", strengths: "Late" }] });
+
+    expect(reportWeekNotes(snapshot).map((week) => week.strengths)).toEqual(["Late", "Early"]);
+  });
+
+  it("reads the notes of a report made before they were written once for the week from its entries, one for each week, as points", () => {
+    const entry = reportSnapshot().entries[0]!;
+    const old = reportSnapshot({
+      week_notes: undefined,
+      entries: [
+        { ...entry, week_starting: "2026-09-07", strengths: "Warm", support_needs: "A reminder", home_school_connection: "Practise\n\nRead together" },
+        { ...entry, entry_id: "e7a10000-0000-4000-8000-000000000002", week_starting: "2026-09-07", strengths: "Other goal", support_needs: "Other", home_school_connection: "Other" },
+      ],
+    });
+
+    expect(reportWeekNotes(old)).toEqual([{ week_starting: "2026-09-07", strengths: "Warm", challenges: "A reminder", special_note: null, home_school_points: ["Practise", "Read together"] }]);
+  });
+
+  it("has no notes for a report with none written", () => {
+    expect(reportWeekNotes(reportSnapshot({ week_notes: undefined }))).toEqual([]);
   });
 });

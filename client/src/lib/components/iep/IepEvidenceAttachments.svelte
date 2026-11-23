@@ -7,6 +7,7 @@
   import { IepEvidenceText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
+  import { EvidenceSection, sectionTitle } from "#lib/utils/iep-evidence.ts";
   import { ATTACHMENT_ACCEPT, ATTACHMENT_TYPE_LABEL, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
   import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
 
@@ -34,7 +35,7 @@
   <section class="files" aria-labelledby="iep-attachments-title">
     <header class="head">
       <div class="title">
-        <h2 id="iep-attachments-title">{IepEvidenceText.ATTACHMENTS}</h2>
+        <h2 id="iep-attachments-title">{sectionTitle(EvidenceSection.DOCUMENTATION)}</h2>
         <Badge label={slotsLabel(week.attachments.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />
       </div>
     </header>

@@ -34,14 +34,9 @@ export const reportSnapshot = (over: Partial<IepReportSnapshot> = {}): IepReport
       achievement_confirmed: false,
       strategy_support: "Picture cards",
       response_outcome: "Greeted two classmates with a prompt",
-      strengths: "Warm and eager",
-      support_needs: "A reminder at the door",
-      home_school_connection: "Practise names at dinner",
-      activity: null,
-      setting: null,
-      frequency: null,
     },
   ],
+  week_notes: [{ week_starting: WEEK, strengths: "Warm and eager", challenges: "A reminder at the door", special_note: "Math was heavy this week", home_school_points: ["Practise names at dinner"] }],
   ...over,
 });
 

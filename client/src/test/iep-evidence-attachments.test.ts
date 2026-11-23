@@ -1,3 +1,4 @@
+import { EvidenceSection, sectionTitle } from "#lib/utils/iep-evidence.ts";
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,7 +42,7 @@ async function open(evidence = week(), permissions = WRITER, extra: Parameters<t
   });
   session.user = validMe({ permissions });
   render(Harness, { component: EvidencePageRoute });
-  await screen.findByRole("heading", { name: IepEvidenceText.ATTACHMENTS });
+  await screen.findByRole("heading", { name: sectionTitle(EvidenceSection.DOCUMENTATION) });
   return fetch;
 }
 

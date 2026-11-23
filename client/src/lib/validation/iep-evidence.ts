@@ -6,7 +6,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 const person = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX), email: z.string().max(LIMITS.EMAIL_MAX) });
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const text = z.string().min(1).max(LIMITS.IEP_EVIDENCE_TEXT_MAX);
-const context = z.string().min(1).max(LIMITS.IEP_EVIDENCE_CONTEXT_MAX).nullable();
+const weekText = z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX);
 
 export const evidenceGoalSchema = z.object({
   id: z.uuid(),
@@ -28,12 +28,6 @@ export const evidenceEntrySchema = z.object({
   achievement_confirmed: z.boolean(),
   strategy_support: text,
   response_outcome: z.string().min(1).max(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
-  strengths: text,
-  support_needs: text,
-  home_school_connection: text,
-  activity: context,
-  setting: context,
-  frequency: context,
   author: z.string().max(LIMITS.EMAIL_MAX),
   updated_at: z.string(),
 });
@@ -56,6 +50,10 @@ export const evidenceSchema = z.object({
   submitted_at: z.string().nullable(),
   goals: z.array(evidenceGoalSchema).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
   entries: z.array(evidenceEntrySchema).max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
+  strengths: weekText,
+  challenges: weekText,
+  special_note: weekText.nullable(),
+  home_school_points: z.array(z.string().min(1).max(LIMITS.IEP_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
   attachments: z.array(attachmentSchema).max(LIMITS.IEP_ATTACHMENTS_MAX),
   no_school: z.boolean(),
   holiday_names: z.array(z.string().max(LIMITS.HOLIDAY_NAME_MAX)).max(LIMITS.IEP_COVERAGE_HOLIDAYS_MAX),
@@ -85,10 +83,7 @@ export type EvidenceEntryBody = {
   achievement_confirmed: boolean;
   strategy_support: string;
   response_outcome: string;
-  strengths: string;
-  support_needs: string;
-  home_school_connection: string;
-  activity: string | null;
-  setting: string | null;
-  frequency: string | null;
 };
+
+// What the server takes for the whole week besides its goals.
+export type EvidenceWeekNotesBody = { strengths: string; challenges: string; special_note: string | null; home_school_points: string[] };
