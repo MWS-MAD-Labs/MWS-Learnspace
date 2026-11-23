@@ -124,14 +124,14 @@
   }
 }
 
-// The words of a goal, the same on every page: the body font in regular weight, not the heading font, so a long sentence reads as text.
+// The words of a goal, the same on every page: the body font in medium weight, not the heading font, so a long sentence reads as text.
 @mixin goal-sentence($size: var(--text-md)) {
   max-width: 70ch;
   margin: 0;
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: $size;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.6;
   letter-spacing: normal;
   overflow-wrap: anywhere;
