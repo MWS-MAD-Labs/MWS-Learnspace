@@ -89,7 +89,7 @@ export enum IepErrorMessage {
   EVIDENCE_WEEK_OUTSIDE_PLAN = "This week is not one of the weeks of the plan",
   NOT_READY_YET = "An IEP is ready only with an active goal that has a responsible teacher",
   INVALID_DATE = "Write the date as YYYY-MM-DD",
-  INVALID_WEEK = "Week starting must be a Monday, written as YYYY-MM-DD",
+  INVALID_WEEK = "Week starting must be a date, written as YYYY-MM-DD",
   WEEK_IN_FUTURE = "Evidence cannot be written for a week that has not started",
   INVALID_SCORE = "Score must be a whole number from 1 to 5",
   ACHIEVEMENT_SCORE = "Only a score of 4 or 5 can confirm that a goal is achieved",

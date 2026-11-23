@@ -103,10 +103,12 @@ describe("IEP weekly evidence", () => {
       expect(res.status).toBe(404);
     });
 
-    it("refuses a week that is not a Monday, is missing, or is not one of the weeks of the plan", async () => {
+    it("takes the week of the plan whatever day it starts on, and refuses one that is missing, not a date, or not a week of the plan", async () => {
       await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, READER);
-      expect((await getWeek("ana", cookie, addDays(LAST_MONDAY, 1))).status).toBe(400);
+      expect((await getWeek("ana", cookie, LAST_MONDAY)).status).toBe(200);
+      expect(await getWeek("ana", cookie, addDays(LAST_MONDAY, 1))).toEqual({ status: 400, body: { errors: IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN } });
+      expect(await getWeek("ana", cookie, "next-monday")).toEqual({ status: 400, body: { errors: IepErrorMessage.INVALID_WEEK } });
       expect((await call("GET", evidencePath("ana"), cookie)).status).toBe(400);
       expect(await getWeek("ana", cookie, addDays(PLAN_START, -7))).toEqual({ status: 400, body: { errors: IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN } });
       expect((await getWeek("ana", cookie, addDays(PLAN_START, 7))).status).toBe(400);
@@ -396,7 +398,7 @@ describe("IEP weekly evidence", () => {
       expect((await discard("ana", cookie, 1, THIS_MONDAY)).status).toBe(404);
       expect((await discard("ana", cookie, 9)).status).toBe(409);
       expect((await discard("ana", cookie, "x")).status).toBe(400);
-      expect((await discard("ana", cookie, 1, "2026-10-06")).status).toBe(400);
+      expect((await discard("ana", cookie, 1, "not-a-date")).status).toBe(400);
     });
 
     it("is for someone who writes the student's goals, not a reader or a teacher of another student", async () => {
