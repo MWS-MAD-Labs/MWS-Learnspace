@@ -1,11 +1,11 @@
 import type { IepProgramSections } from "../validation/iep-program-validation";
-import { IepProgramSection } from "../constants/iep-program";
+import { IepProgramSection, type IepTeamRole } from "../constants/iep-program";
 import { formatIsoDate } from "../utils/date";
 
 // What a new IEP holds: every section empty.
 export const emptySections = (): IepProgramSections => ({
-  [IepProgramSection.IDENTITY]: { need_basis: null, birth_date: null, address: "", phone: "", placement: null },
-  [IepProgramSection.TEAM]: { start_date: null, members: [] },
+  [IepProgramSection.IDENTITY]: { need_basis: null, placement: null },
+  [IepProgramSection.TEAM]: { start_date: null },
   [IepProgramSection.PERFORMANCE]: { assessments: "", areas: [] },
   [IepProgramSection.SERVICES]: { subjects: [], non_academic: { duration: "", frequency: "", location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   [IepProgramSection.GOALS]: { goals: [], learning: [] },
@@ -41,6 +41,16 @@ export function numberGoals(goals: Goals): IepProgramGoalsResponse {
   };
 }
 
+// What the IEP shows of the student that Central holds: read, never written here.
+export type IepProgramProfile = {
+  birth_date: string | null;
+  age: { years: number; months: number } | null;
+  address: string | null;
+  phone: string | null;
+  // The people that sign the IEP. A role with no one in Central has one row with no name.
+  team: { role: IepTeamRole; name: string | null; relationship: "FATHER" | "MOTHER" | "GUARDIAN" | null }[];
+};
+
 export type IepProgramResponse = {
   id: string;
   student: { id: string; nis: string | null; full_name: string };
@@ -52,6 +62,7 @@ export type IepProgramResponse = {
   // The coordinator sends it back, approves it, reopens it and records the consent.
   can_manage: boolean;
   can_record_consent: boolean;
+  profile: IepProgramProfile;
   content: IepProgramContent;
   submitted_at: string | null;
   approved_at: string | null;

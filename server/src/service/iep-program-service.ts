@@ -4,11 +4,14 @@ import { IepErrorMessage } from "../constants/iep";
 import { IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import type { IepProgramAction, IepProgramStatus, Prisma } from "../generated/prisma/client";
+import { TeacherRole, type IepProgramAction, type IepProgramStatus, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import { emptySections, numberGoals, semesterInfo, type IepProgramListResponse, type IepProgramResponse } from "../model/iep-program-model";
+import { emptySections, numberGoals, semesterInfo, type IepProgramListResponse, type IepProgramProfile, type IepProgramResponse } from "../model/iep-program-model";
 import { choicesOf, unknownChoices, type Choice } from "../utils/iep-program-choices";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { formatIsoDate, todayIn } from "../utils/date";
+import { ageOn, teamOf } from "../utils/iep-program-profile";
 import { serializable } from "../utils/iep-transaction";
 import type { IepProgramCommandRequest, IepProgramSections } from "../validation/iep-program-validation";
 import { IepAccessService } from "./iep-access-service";
@@ -23,7 +26,7 @@ const programSelect = {
   approved_at: true,
   created_at: true,
   updated_at: true,
-  student: { select: { id: true, nis: true, full_name: true } },
+  student: { select: { id: true, nis: true, full_name: true, class_id: true, birth_date: true, address: true, phone: true, iep_principal_name: true, iep_se_head_name: true } },
   semester: { select: { id: true, name: true, start_date: true, end_date: true } },
   created_by: { select: { email: true } },
   approved_by: { select: { email: true } },
@@ -164,13 +167,40 @@ export class IepProgramService {
     if (unknown.length > 0) throw new ResponseError(400, IepProgramErrorMessage.NOT_IN_LIST);
   }
 
+  // What Central holds that the IEP shows: read from the student and the staff and parents already synced, one query at a time.
+  private static async profileOf(row: Row): Promise<IepProgramProfile> {
+    const student = row.student;
+    const [classTeachers, seTeachers, parents] = [
+      student.class_id
+        ? await prismaClient.teachingAssignment.findMany({ where: { class_id: student.class_id, role: TeacherRole.HOMEROOM }, orderBy: { member_name: "asc" }, select: { member_name: true } })
+        : [],
+      await prismaClient.studentSupport.findMany({ where: { student_id: student.id }, orderBy: { member_name: "asc" }, select: { member_name: true } }),
+      await prismaClient.guardian.findMany({ where: { student_id: student.id, is_active: true }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }], select: { full_name: true, relationship: true } }),
+    ];
+    const birth = student.birth_date ? formatIsoDate(student.birth_date) : null;
+    return {
+      birth_date: birth,
+      age: birth ? ageOn(birth, todayIn(SCHOOL_TIME_ZONE)) : null,
+      address: student.address,
+      phone: student.phone,
+      team: teamOf({
+        principal: student.iep_principal_name,
+        classTeachers: classTeachers.map((teacher) => ({ name: teacher.member_name })),
+        seTeachers: seTeachers.map((teacher) => ({ name: teacher.member_name })),
+        seHead: student.iep_se_head_name,
+        parents: parents.map((parent) => ({ name: parent.full_name, relationship: parent.relationship })),
+      }),
+    };
+  }
+
   private static async toResponse(row: Row, principal: AuthPrincipal): Promise<IepProgramResponse> {
     const writer = await IepAccessService.canWrite(row.student_id, principal);
     const guide = await IepAccessService.canGuide(row.student_id, principal);
     const content = sectionsOf(row);
     return {
       id: row.id,
-      student: row.student,
+      student: { id: row.student.id, nis: row.student.nis, full_name: row.student.full_name },
+      profile: await IepProgramService.profileOf(row),
       semester: semesterInfo(row.semester),
       status: row.status,
       version: row.version,

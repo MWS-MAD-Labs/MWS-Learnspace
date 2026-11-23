@@ -20,12 +20,19 @@ export type StudentRow = {
   special_need_types?: SpecialNeedType[];
   learning_support_summary?: string | null;
   classroom_accommodations?: string | null;
+  // Present only when Central sent them, so an older Central leaves the stored ones.
+  birth_date?: Date | null;
+  address?: string | null;
+  phone?: string | null;
+  iep_principal_name?: string | null;
+  iep_se_head_name?: string | null;
 };
 
 export type SpecialEducationContext = {
   needTypes: SpecialNeedType[];
   learningSupportSummary: string | null;
   classroomAccommodations: string | null;
+  profile?: { birthDate: Date; address: string | null; phone: string | null; principalName: string | null; seHeadName: string | null };
 };
 
 export type SpecialEducationMap = Map<string, SpecialEducationContext>;
@@ -49,6 +56,15 @@ export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds:
             special_need_types: context?.needTypes ?? [],
             learning_support_summary: context?.learningSupportSummary ?? null,
             classroom_accommodations: context?.classroomAccommodations ?? null,
+            ...(context?.profile
+              ? {
+                  birth_date: context.profile.birthDate,
+                  address: context.profile.address,
+                  phone: context.profile.phone,
+                  iep_principal_name: context.profile.principalName,
+                  iep_se_head_name: context.profile.seHeadName,
+                }
+              : {}),
           };
         })()
       : {}),
@@ -69,7 +85,13 @@ const sameStudent = (local: Student, row: StudentRow) =>
     local.special_needs === row.special_needs &&
     JSON.stringify(local.special_need_types) === JSON.stringify(row.special_need_types) &&
     local.learning_support_summary === row.learning_support_summary &&
-    local.classroom_accommodations === row.classroom_accommodations
+    local.classroom_accommodations === row.classroom_accommodations &&
+    (row.birth_date === undefined ||
+      (local.birth_date?.getTime() === row.birth_date?.getTime() &&
+        local.address === row.address &&
+        local.phone === row.phone &&
+        local.iep_principal_name === row.iep_principal_name &&
+        local.iep_se_head_name === row.iep_se_head_name))
   ));
 
 // Counts what a student sync would change, without touching the database.

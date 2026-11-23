@@ -226,6 +226,28 @@ describe("StudentSyncService special needs", () => {
     ]);
   });
 
+  it("keeps the birth date, address, phone and the principal and SE coordinator that Central sends for the IEP, and leaves them when Central does not send them", async () => {
+    const profile = { birth_date: "2012-03-14T00:00:00.000Z", address: " Jl. Merpati No. 12 ", phone: "0811111", team: { principal: { person_id: centralId("principal"), full_name: "Mahrukh Bashir" }, se_head: null } };
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["OTHER"], ...profile })]);
+    await syncWith([centralStudent("ana")]);
+
+    const stored = async () => {
+      const student = (await findTestStudents())[0]!;
+      return [student.birth_date?.toISOString().slice(0, 10), student.address, student.phone, student.iep_principal_name, student.iep_se_head_name];
+    };
+    expect(await stored()).toEqual(["2012-03-14", "Jl. Merpati No. 12", "0811111", "Mahrukh Bashir", null]);
+
+    // An older Central sends none of them: what was stored stays.
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["OTHER"] })]);
+    await syncWith([centralStudent("ana")]);
+    expect(await stored()).toEqual(["2012-03-14", "Jl. Merpati No. 12", "0811111", "Mahrukh Bashir", null]);
+
+    // A Central that sends them empty clears them.
+    FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["OTHER"], birth_date: "2012-03-14T00:00:00.000Z", address: null, phone: null, team: { principal: null, se_head: null } })]);
+    await syncWith([centralStudent("ana")]);
+    expect(await stored()).toEqual(["2012-03-14", null, null, null, null]);
+  });
+
   it("clears the flag when Central drops the student from the roster, and counts it as an update", async () => {
     FakeCentral.specialEducation([centralSpecialEducation("ana", { need_types: ["OTHER"] })]);
     await syncWith([centralStudent("ana")]);

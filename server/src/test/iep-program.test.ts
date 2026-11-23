@@ -4,6 +4,7 @@ import { Permission } from "../permissions";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramListResponse, IepProgramResponse, IepCatalogItemResponse } from "../model/iep-program-model";
 import { emptySections } from "../model/iep-program-model";
+import { ageOn, teamOf } from "../utils/iep-program-profile";
 import { MANAGER, SECONDARY, WIDE, WRITER, iepWorld } from "./iep-world";
 
 const world = iepWorld("pg");
@@ -84,14 +85,14 @@ describe("writing a section", () => {
 
     expect((await section(id, IepProgramSection.HOME, teacher, 1, { points: [] })).status).toBe(409);
     expect((await section(id, IepProgramSection.HOME, teacher, 2, { points: [], extra: true })).status).toBe(400);
-    expect((await section(id, IepProgramSection.IDENTITY, teacher, 2, { need_basis: "SOMETHING", birth_date: null, address: "", phone: "", placement: null })).status).toBe(400);
+    expect((await section(id, IepProgramSection.IDENTITY, teacher, 2, { need_basis: "SOMETHING", placement: null })).status).toBe(400);
     expect((await section(id, IepProgramSection.HOME, await signIn(world.teacherTwo, WRITER), 2, { points: [] })).status).toBe(403);
     expect((await section(id, IepProgramSection.HOME, await signIn(world.coordinator, MANAGER), 2, { points: [] })).status).toBe(403);
   });
 
   it("takes a choice only from the list of the school, or one that was already in the document", async () => {
     const { teacher, id } = await started();
-    const placement = (label: string) => ({ need_basis: null, birth_date: null, address: "", phone: "", placement: label });
+    const placement = (label: string) => ({ need_basis: null, placement: label });
 
     expect((await section(id, IepProgramSection.IDENTITY, teacher, 1, placement("Kelas Reguler dengan bantuan guru pembimbing"))).status).toBe(200);
     expect((await section(id, IepProgramSection.IDENTITY, teacher, 2, placement("Kelas di bulan"))).status).toBe(400);
@@ -118,7 +119,7 @@ describe("writing a section", () => {
 
 describe("the way an IEP goes", () => {
   const fill = async (id: string, teacher: string) => {
-    await section(id, IepProgramSection.IDENTITY, teacher, 1, { need_basis: "IDENTIFIED", birth_date: "2011-11-20", address: "", phone: "", placement: null });
+    await section(id, IepProgramSection.IDENTITY, teacher, 1, { need_basis: "IDENTIFIED", placement: null });
     return section(id, IepProgramSection.GOALS, teacher, 2, goals());
   };
 
@@ -183,6 +184,46 @@ describe("the way an IEP goes", () => {
   });
 });
 
+describe("what Central holds", () => {
+  it("is read into the IEP, not written: the birth date and age, the address and phone, and the team of the student", async () => {
+    const { teacher, id } = await started();
+    const ana = world.id("ana");
+    await prismaClient.student.update({ where: { id: ana }, data: { birth_date: new Date("2012-03-14T00:00:00Z"), address: "Jl. Merpati No. 12", phone: "0811111", iep_principal_name: "Mahrukh Bashir", iep_se_head_name: "Hana Nuzula" } });
+    await prismaClient.guardian.create({ data: { central_id: "pg-parent-ana", student_id: ana, full_name: "Raden Soerjo", email: "raden.pg@parents.test", relationship: "FATHER", is_primary: true, synced_at: new Date() } });
+    const student = await prismaClient.student.findUniqueOrThrow({ where: { id: ana }, select: { class_id: true } });
+    const assignment = await prismaClient.teachingAssignment.create({ data: { class_id: student.class_id!, role: "HOMEROOM", member_type: "EMPLOYEE", member_central_id: "pg-homeroom", member_person_id: "pg-homeroom-person", member_email: "homeroom.pg@test.dev", member_name: "Najmi Silmi", synced_at: new Date() } });
+    try {
+      const read = await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, teacher);
+
+      expect(read.body.data!.profile).toMatchObject({ birth_date: "2012-03-14", address: "Jl. Merpati No. 12", phone: "0811111" });
+      expect(read.body.data!.profile.age!.years).toBeGreaterThanOrEqual(14);
+      expect(read.body.data!.profile.team.map((row) => [row.role, row.name, row.relationship])).toEqual([
+        ["PRINCIPAL", "Mahrukh Bashir", null],
+        ["CLASS_TEACHER", "Najmi Silmi", null],
+        ["SE_TEACHER", expect.any(String), null],
+        ["SE_HEAD", "Hana Nuzula", null],
+        ["PARENT", "Raden Soerjo", "FATHER"],
+      ]);
+      // They are not part of what the sections hold, and are refused if written.
+      expect((await section(id, IepProgramSection.IDENTITY, teacher, 1, { need_basis: null, placement: null, birth_date: "2012-03-14", address: "x", phone: "1" })).status).toBe(400);
+      expect((await section(id, IepProgramSection.TEAM, teacher, 1, { start_date: null, members: [] })).status).toBe(400);
+    } finally {
+      await prismaClient.teachingAssignment.delete({ where: { id: assignment.id } });
+      await prismaClient.guardian.deleteMany({ where: { central_id: "pg-parent-ana" } });
+      await prismaClient.student.update({ where: { id: ana }, data: { birth_date: null, address: null, phone: null, iep_principal_name: null, iep_se_head_name: null } });
+    }
+  });
+
+  it("leaves a role with no one in Central as one row with no name", async () => {
+    const { teacher, id } = await started();
+
+    const read = await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, teacher);
+
+    expect(read.body.data!.profile).toMatchObject({ birth_date: null, age: null, address: null, phone: null });
+    expect(read.body.data!.profile.team.filter((row) => row.name === null).map((row) => row.role)).toEqual(expect.arrayContaining(["PRINCIPAL", "SE_HEAD", "PARENT"]));
+  });
+});
+
 describe("the lists of the school", () => {
   it("come with what the school's IEP chooses from, and the coordinator adds, renames and takes out", async () => {
     const coordinator = await signIn(world.coordinator, MANAGER);
@@ -213,5 +254,19 @@ describe("the lists of the school", () => {
 describe("a new IEP", () => {
   it("has every section empty so the form has something to show", () => {
     expect(Object.keys(emptySections())).toEqual(Object.values(IepProgramSection));
+  });
+});
+
+describe("the age and the team of the profile", () => {
+  it("counts whole years and months, and none before the birth", () => {
+    expect(ageOn("2011-11-20", "2026-06-19")).toEqual({ years: 14, months: 6 });
+    expect(ageOn("2011-11-20", "2026-06-20")).toEqual({ years: 14, months: 7 });
+    expect(ageOn("2026-06-20", "2026-06-19")).toBeNull();
+  });
+
+  it("lists the roles in the order of the document, each with a row", () => {
+    const team = teamOf({ principal: null, classTeachers: [{ name: "A" }, { name: "B" }], seTeachers: [], seHead: "H", parents: [] });
+
+    expect(team.map((row) => [row.role, row.name])).toEqual([["PRINCIPAL", null], ["CLASS_TEACHER", "A"], ["CLASS_TEACHER", "B"], ["SE_TEACHER", null], ["SE_HEAD", "H"], ["PARENT", null]]);
   });
 });

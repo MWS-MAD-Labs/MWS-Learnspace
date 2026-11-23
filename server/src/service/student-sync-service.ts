@@ -58,6 +58,18 @@ async function fetchSpecialEducation(): Promise<SpecialEducationMap | undefined>
       needTypes: item.need_types,
       learningSupportSummary: item.learning_support_summary,
       classroomAccommodations: item.accommodations,
+      ...(item.birth_date !== undefined
+        ? {
+            profile: {
+              // Central sends the day at midnight UTC.
+              birthDate: new Date(item.birth_date.slice(0, 10)),
+              address: item.address ?? null,
+              phone: item.phone ?? null,
+              principalName: item.team?.principal?.full_name ?? null,
+              seHeadName: item.team?.se_head?.full_name ?? null,
+            },
+          }
+        : {}),
     }]));
   } catch (error) {
     logger.warn("Special Education roster not read, flags kept as they were", { error: error instanceof Error ? error.message : String(error) });

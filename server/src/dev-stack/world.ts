@@ -61,6 +61,10 @@ export type CentralSpecialEducationRow = {
   need_types: ("LEARNING" | "SENSORY")[];
   learning_support_summary: string;
   accommodations: string;
+  birth_date: string;
+  address: string;
+  phone: string;
+  team: { principal: { person_id: string; full_name: string }; se_head: { person_id: string; full_name: string } };
   updated_at: string;
 };
 
@@ -264,8 +268,10 @@ export class DevWorld {
     const supported = new Set(this.data.supports.map((support) => support.student_id));
     return this.data.students
       .filter((student) => (supported.has(student.id) || student.id === UNSUPPORTED_SPECIAL_NEEDS_ID) && student.current_class_id !== null)
-      .map((student) => {
+      .map((student, index) => {
         const klass = this.data.classes.find((item) => item.class_id === student.current_class_id)!;
+        const principal = actorById("kepala-sekolah")!;
+        const head = actorById("koordinator-se")!;
         return {
           id: student.id,
           person_id: student.person_id,
@@ -280,6 +286,10 @@ export class DevWorld {
           need_types: ["LEARNING", "SENSORY"],
           learning_support_summary: `Works best with visual cues and short steps (${student.nick_name}).`,
           accommodations: "Use short instructions and reduce background noise.",
+          birth_date: new Date(Date.UTC(2012 + (index % 3), index % 12, 10 + index)).toISOString(),
+          address: `Jl. Merpati No. ${12 + index}, Ciputat, Tangerang Selatan`,
+          phone: `0812${String(1000000 + index * 137).padStart(7, "0")}`,
+          team: { principal: { person_id: principal.personId, full_name: principal.name }, se_head: { person_id: head.personId, full_name: head.name } },
           updated_at: new Date(`${this.#today()}T00:00:00.000Z`).toISOString(),
         };
       });

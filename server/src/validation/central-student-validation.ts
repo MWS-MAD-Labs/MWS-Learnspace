@@ -56,6 +56,17 @@ export const centralSpecialEducationSchema = z.object({
     .min(1)
     .max(LIMITS.CLASSROOM_ACCOMMODATIONS_MAX)
     .nullable(),
+  // What the IEP shows of the student. A Central that does not send them yet leaves what was stored.
+  birth_date: z.iso.datetime().optional(),
+  address: z.string().trim().max(LIMITS.STUDENT_ADDRESS_MAX).transform((value) => (value === "" ? null : value)).nullable().optional(),
+  phone: z.string().trim().max(LIMITS.STUDENT_PHONE_MAX).transform((value) => (value === "" ? null : value)).nullable().optional(),
+  team: z
+    .object({
+      principal: z.object({ person_id: centralId(), full_name: z.string().trim().min(1).max(LIMITS.STUDENT_NAME_MAX) }).strict().nullable(),
+      se_head: z.object({ person_id: centralId(), full_name: z.string().trim().min(1).max(LIMITS.STUDENT_NAME_MAX) }).strict().nullable(),
+    })
+    .strict()
+    .optional(),
   updated_at: z.iso.datetime(),
 }).strict();
 

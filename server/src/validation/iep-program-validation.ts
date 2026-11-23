@@ -7,7 +7,6 @@ import {
   IepProgramCommand,
   IepProgramErrorMessage,
   IepProgramSection,
-  IepTeamRole,
 } from "../constants/iep-program";
 import { LIMITS } from "../constants/limits";
 import { IepCatalogKind } from "../generated/prisma/client";
@@ -29,19 +28,12 @@ const unique = (items: string[]) => new Set(items.map((item) => item.toLowerCase
 
 export const IEP_PROGRAM_SECTION_SCHEMAS = {
   [IepProgramSection.IDENTITY]: z
-    .object({
-      need_basis: z.enum(IepNeedBasis).nullable(),
-      birth_date: day().nullable(),
-      address: open(LIMITS.IEP_PROGRAM_ADDRESS_MAX),
-      phone: open(LIMITS.IEP_PROGRAM_SHORT_MAX),
-      placement: label().nullable(),
-    })
+    // The rest of the identity (birth date, address, phone) comes from Central and is not written here.
+    .object({ need_basis: z.enum(IepNeedBasis).nullable(), placement: label().nullable() })
     .strict(),
   [IepProgramSection.TEAM]: z
-    .object({
-      start_date: day().nullable(),
-      members: z.array(z.object({ role: z.enum(IepTeamRole), name: text(LIMITS.IEP_PROGRAM_NAME_MAX), initialed: z.boolean() }).strict()).max(LIMITS.IEP_PROGRAM_TEAM_MAX),
-    })
+    // The team is read from the staff and the parents already synced; only the start date is written.
+    .object({ start_date: day().nullable() })
     .strict(),
   [IepProgramSection.PERFORMANCE]: z
     .object({

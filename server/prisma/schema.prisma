@@ -337,6 +337,12 @@ model Student {
   special_need_types       SpecialNeedType[]
   learning_support_summary String?                 @db.VarChar(500)
   classroom_accommodations String?                 @db.VarChar(1000)
+  // What the IEP of a semester shows. The address and phone are the primary parent's; the names are the unit's principal and SE coordinator.
+  birth_date               DateTime?               @db.Date
+  address                  String?                 @db.VarChar(1000)
+  phone                    String?                 @db.VarChar(50)
+  iep_principal_name       String?                 @db.VarChar(150)
+  iep_se_head_name         String?                 @db.VarChar(150)
   supports                 StudentSupport[]
   attendance               AttendanceRecord[]
   class_periods            StudentClassPeriod[]
