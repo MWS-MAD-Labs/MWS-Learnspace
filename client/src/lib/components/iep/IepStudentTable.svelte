@@ -23,7 +23,7 @@
         <Badge label={status.label} tone={status.tone} />
       {:else if column.key === IepColumn.ACTIONS}
         {#if item.ready_to_mark}
-          <IconButton label="{IepText.MARK_READY}: {item.student.full_name}" icon={Check} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={list.marking !== null} onclick={() => list.markReady(item)} />
+          <IconButton label="{IepText.MARK_READY}: {item.student.full_name}" icon={Check} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={list.marking !== null} onclick={() => list.reviewReady(item)} />
         {:else}
           {ClassText.EMPTY_VALUE}
         {/if}

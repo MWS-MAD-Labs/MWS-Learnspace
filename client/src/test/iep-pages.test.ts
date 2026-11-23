@@ -159,45 +159,81 @@ describe("/iep", () => {
     expect(screen.getAllByRole("button", { name: new RegExp(`^${IepText.MARK_READY}`) })).toHaveLength(1);
   });
 
-  it("marks the plan ready from the list, after asking, with the version of the list, and reads the list and the counts again", async () => {
-    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    const fetch = mockApi({
-      [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan_version: 3 })])), ok(iepList([iepStudent({ plan_status: IepPlanStatus.READY, plan_version: 4 })]))],
-      [iepQueueCountsPath()]: [ok(COUNTS), ok({ ...COUNTS, ready_to_mark: 1 })],
-      [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 4 }))],
+  describe("marking a plan ready from the list", () => {
+    const plan = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ version: 3, ...over });
+    const openReview = async (design: ReturnType<typeof iepDesign> | null, extra: Record<string, ReturnType<typeof ok>[] | { status: number; body: unknown }[]> = {}) => {
+      const fetch = mockApi({
+        [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan_version: 2 })])), ok(iepList([iepStudent({ plan_status: IepPlanStatus.READY, plan_version: 4 })]))],
+        [iepQueueCountsPath()]: [ok(COUNTS), ok({ ...COUNTS, ready_to_mark: 1 })],
+        ...(design ? { [iepPlanReadPath(PLAN_ID)]: [ok(design)] } : { [iepPlanReadPath(PLAN_ID)]: [{ status: 500, body: {} }] }),
+        ...extra,
+      });
+      as(MANAGER);
+      render(ListPage);
+      await screen.findByRole("table");
+      await userEvent.click(screen.getByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` }));
+      return { fetch, dialog: await screen.findByRole("dialog", { name: IepListText.MARK_READY_TITLE }) };
+    };
+    const mark = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: IepText.MARK_READY });
+
+    it("shows the coordinator the goals of the plan and its strategy before it is marked, and sends nothing when they cancel", async () => {
+      const { fetch, dialog } = await openReview(plan());
+
+      expect(await within(dialog).findByText("Greets a classmate by name")).toBeInTheDocument();
+      expect(within(dialog).getByText("Picture cards at the door")).toBeInTheDocument();
+      expect(within(dialog).getByText("Alya Putri")).toBeInTheDocument();
+      expect(mark(dialog)).toBeEnabled();
+
+      await userEvent.click(within(dialog).getByRole("button", { name: IepListText.REVIEW_CANCEL }));
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(calls(fetch, "PUT")).toHaveLength(0);
     });
-    as(MANAGER);
-    render(ListPage);
-    await screen.findByRole("table");
-    const mark = () => screen.getByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` });
 
-    await userEvent.click(mark());
-    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
-    expect(calls(fetch, "PUT")).toHaveLength(0);
-    await userEvent.click(mark());
+    it("marks the plan ready with the version it was read at, and reads the list and the counts again", async () => {
+      const { fetch, dialog } = await openReview(plan({ version: 3 }), { [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 4 }))] });
+      await within(dialog).findByText("Greets a classmate by name");
 
-    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(sent(fetch, "PUT")).toEqual({ expected_version: 3, readiness: "READY" });
-    await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.READY_MARKED));
-    await vi.waitFor(() => expect(screen.getByRole("tab", { name: new RegExp(IepListText.READY_TO_MARK) }).textContent).toContain("1"));
-    expect(screen.queryByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` })).toBeNull();
-  });
+      await userEvent.click(mark(dialog));
 
-  it("shows the reason when the server refuses to mark the plan, and reads the list again", async () => {
-    vi.spyOn(confirm, "ask").mockResolvedValue(true);
-    mockApi({
-      [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true })])), ok(iepList([iepStudent()]))],
-      [iepQueueCountsPath()]: [ok(COUNTS), ok({ ...COUNTS, ready_to_mark: 0 })],
-      [iepReadinessPath(PLAN_ID)]: [{ status: 409, body: { errors: "The plan has notes that are not resolved yet. The SE Teacher resolves them first" } }],
+      await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+      expect(sent(fetch, "PUT")).toEqual({ expected_version: 3, readiness: "READY" });
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.READY_MARKED));
+      await vi.waitFor(() => expect(screen.getByRole("tab", { name: new RegExp(IepListText.READY_TO_MARK) }).textContent).toContain("1"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` })).toBeNull();
     });
-    as(MANAGER);
-    render(ListPage);
-    await screen.findByRole("table");
 
-    await userEvent.click(screen.getByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` }));
+    it("keeps Mark Ready off while a note is open, and says why", async () => {
+      const { dialog } = await openReview(plan({ open_note_count: 1 }));
 
-    await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("The plan has notes that are not resolved yet. The SE Teacher resolves them first"));
-    await vi.waitFor(() => expect(screen.queryByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` })).toBeNull());
+      expect(await within(dialog).findByText(IepListText.REVIEW_OPEN_NOTES)).toBeInTheDocument();
+      expect(mark(dialog)).toBeDisabled();
+    });
+
+    it("keeps Mark Ready off for a plan with no active goal, and says so", async () => {
+      const { dialog } = await openReview(plan({ goals: [] }));
+
+      expect(await within(dialog).findByText(IepListText.REVIEW_NO_GOAL)).toBeInTheDocument();
+      expect(mark(dialog)).toBeDisabled();
+    });
+
+    it("says the plan could not be read, and offers no way to mark it", async () => {
+      const { dialog } = await openReview(null);
+
+      expect(await within(dialog).findByText(IepListText.REVIEW_FAILED)).toBeInTheDocument();
+      expect(mark(dialog)).toBeDisabled();
+    });
+
+    it("shows the reason when the server refuses to mark the plan, and reads the list again", async () => {
+      const { dialog } = await openReview(plan(), { [iepReadinessPath(PLAN_ID)]: [{ status: 409, body: { errors: "The plan has notes that are not resolved yet. The SE Teacher resolves them first" } }] });
+      await within(dialog).findByText("Greets a classmate by name");
+
+      await userEvent.click(mark(dialog));
+
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("The plan has notes that are not resolved yet. The SE Teacher resolves them first"));
+      await vi.waitFor(() => expect(screen.queryByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` })).toBeNull());
+    });
   });
 
   it("shows no review column, tabs or action to someone who reviews nothing", async () => {
