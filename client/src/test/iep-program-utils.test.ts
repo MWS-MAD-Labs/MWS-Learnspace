@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, canEditSection, catalogOptions, currentSemesterId, emptyGoal, isProgramComplete, isSectionValid, payloadOf, programCommands, sectionNumber } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, canEditSection, catalogOptions, currentSemesterId, emptyGoal, isProgramComplete, isSectionValid, payloadOf, programCommands, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram } from "./iep-program-fixtures.ts";
 
@@ -60,6 +60,23 @@ describe("what a person can do with the IEP", () => {
     const sent = iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_record_consent: true });
     expect(canEditSection(sent, IepProgramSection.GOALS)).toBe(false);
     expect(canEditSection(sent, IepProgramSection.CONSENT)).toBe(true);
+  });
+});
+
+describe("the sections that hold something", () => {
+  it("are told from the empty ones for the index", () => {
+    const sections = Object.values(IepProgramSection);
+    expect(sections.filter((section) => sectionFilled(section, emptyContent()))).toEqual([]);
+    expect(sections.filter((section) => sectionFilled(section, completeContent()))).toEqual([IepProgramSection.IDENTITY, IepProgramSection.GOALS]);
+    const content = emptyContent();
+    content.SERVICES.accommodations.environment = ["Quiet room"];
+    content.MEASURES.other = "Journal";
+    content.CONSENT.decision = "AGREE" as never;
+    expect(sections.filter((section) => sectionFilled(section, content))).toEqual([IepProgramSection.SERVICES, IepProgramSection.MEASURES, IepProgramSection.CONSENT]);
+  });
+
+  it("writes an age as years and months", () => {
+    expect(ageLabel({ years: 14, months: 8 })).toBe("14 years 8 months");
   });
 });
 

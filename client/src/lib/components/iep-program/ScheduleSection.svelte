@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Button, TextInput, Textarea } from "#lib/components/ui/index.ts";
+  import { Trash2 } from "@lucide/svelte";
+  import { IconButton, TextInput, Textarea } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { emptyService } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
+  import AddRow from "./AddRow.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
 
   let { state }: { state: IepProgramState } = $props();
@@ -44,12 +46,12 @@
           </div>
           <TextInput id="program-schedule-location-{index}" label={IepProgramFieldText.LOCATION} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={service.location} />
           <Textarea id="program-schedule-focus-{index}" label={IepProgramFieldText.FOCUS} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={service.focus} />
-          <span class="remove"><Button label={IepProgramText.REMOVE} variant={ButtonVariant.GHOST} onclick={() => draft.services.splice(index, 1)} /></span>
+          <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.services.splice(index, 1)} /></span>
         </li>
       {/each}
     </ul>
     {#if draft.services.length < LIMITS.IEP_PROGRAM_SERVICES_MAX}
-      <Button label={IepProgramText.ADD} variant={ButtonVariant.OUTLINE} onclick={() => draft.services.push(emptyService())} />
+      <AddRow label={IepProgramText.ADD} onclick={() => draft.services.push(emptyService())} />
     {/if}
   </div>
 {/snippet}

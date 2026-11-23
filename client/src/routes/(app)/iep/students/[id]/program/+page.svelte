@@ -7,6 +7,8 @@
   import IdentitySection from "#lib/components/iep-program/IdentitySection.svelte";
   import MeasuresSection from "#lib/components/iep-program/MeasuresSection.svelte";
   import PerformanceSection from "#lib/components/iep-program/PerformanceSection.svelte";
+  import ProgramIndex from "#lib/components/iep-program/ProgramIndex.svelte";
+  import ProgramSaveBar from "#lib/components/iep-program/ProgramSaveBar.svelte";
   import ProgramReasonDialog from "#lib/components/iep-program/ProgramReasonDialog.svelte";
   import ScheduleSection from "#lib/components/iep-program/ScheduleSection.svelte";
   import ServicesSection from "#lib/components/iep-program/ServicesSection.svelte";
@@ -86,15 +88,21 @@
         {/each}
       </div>
     </header>
-    <IdentitySection {state} />
-    <TeamSection {state} />
-    <PerformanceSection {state} />
-    <ServicesSection {state} />
-    <GoalsSection {state} />
-    <ScheduleSection {state} />
-    <MeasuresSection {state} />
-    <HomeSection {state} />
-    <ConsentSection {state} />
+    <div class="layout">
+      <div class="sections">
+        <IdentitySection {state} />
+        <TeamSection {state} />
+        <PerformanceSection {state} />
+        <ServicesSection {state} />
+        <GoalsSection {state} />
+        <ScheduleSection {state} />
+        <MeasuresSection {state} />
+        <HomeSection {state} />
+        <ConsentSection {state} />
+        <ProgramSaveBar {state} />
+      </div>
+      <ProgramIndex {state} />
+    </div>
     <ProgramReasonDialog {state} />
   {/if}
 </section>
@@ -134,6 +142,37 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  // The sections, and beside them the index; above them on a narrow screen.
+  .layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+
+    @include desktop-up {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 12rem;
+      align-items: start;
+
+      > :global(.index) {
+        position: sticky;
+        top: var(--space-4);
+      }
+    }
+
+    @include mobile {
+      > :global(.index) {
+        order: -1;
+      }
+    }
+  }
+
+  .sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
   }
 
   .actions {

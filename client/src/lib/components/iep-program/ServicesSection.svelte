@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { Button, RadioGroup, Select, TextInput } from "#lib/components/ui/index.ts";
+  import { Trash2 } from "@lucide/svelte";
+  import { IconButton, RadioGroup, Select, TextInput } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepAdaptation, IepCatalogKind, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { ADAPTATION_LABEL } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
   import ChoiceList from "./ChoiceList.svelte";
+  import AddRow from "./AddRow.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
 
   let { state }: { state: IepProgramState } = $props();
@@ -37,11 +39,15 @@
       {/each}
     </ul>
     <p class="sub">{IepProgramFieldText.NON_ACADEMIC}</p>
-    <dl class="read">
-      <div><dt>{IepProgramFieldText.DURATION}</dt><dd>{saved.non_academic.duration}</dd></div>
-      <div><dt>{IepProgramFieldText.FREQUENCY}</dt><dd>{saved.non_academic.frequency}</dd></div>
-      <div><dt>{IepProgramFieldText.LOCATION}</dt><dd>{saved.non_academic.location}</dd></div>
-    </dl>
+    {#if saved.non_academic.duration || saved.non_academic.frequency || saved.non_academic.location}
+      <dl class="read">
+        <div><dt>{IepProgramFieldText.DURATION}</dt><dd>{saved.non_academic.duration}</dd></div>
+        <div><dt>{IepProgramFieldText.FREQUENCY}</dt><dd>{saved.non_academic.frequency}</dd></div>
+        <div><dt>{IepProgramFieldText.LOCATION}</dt><dd>{saved.non_academic.location}</dd></div>
+      </dl>
+    {:else if saved.non_academic.items.length === 0}
+      <p class="muted">{IepProgramText.NOTHING_YET}</p>
+    {/if}
     <ul class="rows">
       {#each saved.non_academic.items as item (item.item)}
         <li>{item.item}{item.adaptation ? `: ${ADAPTATION_LABEL[item.adaptation]}` : ""}</li>
@@ -65,12 +71,12 @@
         <li class="row">
           <Select id="program-subject-{index}" label={IepProgramFieldText.SUBJECT} options={subjects} value={item.subject} onchange={(value) => (item.subject = value)} />
           <RadioGroup id="program-subject-adaptation-{index}" legend={IepProgramFieldText.ADAPTATION} options={adaptations} value={item.adaptation ?? undefined} onchange={(value) => (item.adaptation = value)} />
-          <span class="remove"><Button label={IepProgramText.REMOVE} variant={ButtonVariant.GHOST} onclick={() => draft.subjects.splice(index, 1)} /></span>
+          <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.subjects.splice(index, 1)} /></span>
         </li>
       {/each}
     </ul>
     {#if freeSubject !== undefined && draft.subjects.length < LIMITS.IEP_PROGRAM_SUBJECTS_MAX}
-      <Button label={IepProgramText.ADD} variant={ButtonVariant.OUTLINE} onclick={() => draft.subjects.push({ subject: freeSubject, adaptation: null })} />
+      <AddRow label={IepProgramText.ADD} onclick={() => draft.subjects.push({ subject: freeSubject, adaptation: null })} />
     {/if}
     <p class="sub">{IepProgramFieldText.NON_ACADEMIC}</p>
     <div class="pair">
@@ -83,12 +89,12 @@
         <li class="row">
           <Select id="program-service-{index}" label={IepProgramFieldText.ITEMS} options={services} value={item.item} onchange={(value) => (item.item = value)} />
           <RadioGroup id="program-service-adaptation-{index}" legend={IepProgramFieldText.ADAPTATION} options={adaptations} value={item.adaptation ?? undefined} onchange={(value) => (item.adaptation = value)} />
-          <span class="remove"><Button label={IepProgramText.REMOVE} variant={ButtonVariant.GHOST} onclick={() => draft.non_academic.items.splice(index, 1)} /></span>
+          <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.non_academic.items.splice(index, 1)} /></span>
         </li>
       {/each}
     </ul>
     {#if freeService !== undefined && draft.non_academic.items.length < LIMITS.IEP_PROGRAM_ITEMS_MAX}
-      <Button label={IepProgramText.ADD} variant={ButtonVariant.OUTLINE} onclick={() => draft.non_academic.items.push({ item: freeService, adaptation: null })} />
+      <AddRow label={IepProgramText.ADD} onclick={() => draft.non_academic.items.push({ item: freeService, adaptation: null })} />
     {/if}
     {#each lists as list (list.key)}
       <ChoiceList id="program-accommodation-{list.key}" legend={list.legend} options={state.options(list.kind, draft.accommodations[list.key])} values={draft.accommodations[list.key]} onchange={(values) => (draft.accommodations[list.key] = values)} />

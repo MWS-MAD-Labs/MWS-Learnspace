@@ -1,5 +1,5 @@
 import { IepCatalogKind, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import type { IepCatalogItem, IepProgram, IepProgramContent } from "#lib/validation/iep-program.ts";
+import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramProfile } from "#lib/validation/iep-program.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 
 export const PROGRAM_ID = "e1a10000-0000-4000-8000-000000000001";
@@ -8,8 +8,8 @@ const GOAL = "e3c30000-0000-4000-8000-000000000001";
 const SHORT = "e4d40000-0000-4000-8000-000000000001";
 
 export const emptyContent = (): IepProgramContent => ({
-  IDENTITY: { need_basis: null, birth_date: null, address: "", phone: "", placement: null },
-  TEAM: { start_date: null, members: [] },
+  IDENTITY: { need_basis: null, placement: null },
+  TEAM: { start_date: null },
   PERFORMANCE: { assessments: "", areas: [] },
   SERVICES: { subjects: [], non_academic: { duration: "", frequency: "", location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   GOALS: { goals: [], learning: [] },
@@ -22,11 +22,26 @@ export const emptyContent = (): IepProgramContent => ({
 // What the IEP needs to be sent: the reason, and a long term goal with a short term goal.
 export const completeContent = (): IepProgramContent => ({
   ...emptyContent(),
-  IDENTITY: { need_basis: "IDENTIFIED" as IepProgramContent["IDENTITY"]["need_basis"], birth_date: null, address: "", phone: "", placement: null },
+  IDENTITY: { need_basis: "IDENTIFIED" as IepProgramContent["IDENTITY"]["need_basis"], placement: null },
   GOALS: {
     learning: [],
     goals: [{ id: GOAL, number: "1", area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ id: SHORT, number: "1.1", statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Reads aloud with the teacher" }] }] }],
   },
+});
+
+export const profile = (over: Partial<IepProgramProfile> = {}): IepProgramProfile => ({
+  birth_date: "2012-03-14",
+  age: { years: 14, months: 8 },
+  address: "Jl. Merpati No. 12, Ciputat",
+  phone: "08121234567",
+  team: [
+    { role: "PRINCIPAL" as never, name: "Mahrukh Bashir", relationship: null },
+    { role: "CLASS_TEACHER" as never, name: "Najmi Silmi", relationship: null },
+    { role: "SE_TEACHER" as never, name: "Guru SE", relationship: null },
+    { role: "SE_HEAD" as never, name: null, relationship: null },
+    { role: "PARENT" as never, name: "Raden Soerjo", relationship: "FATHER" },
+  ],
+  ...over,
 });
 
 export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
@@ -38,6 +53,7 @@ export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
   can_write: true,
   can_manage: false,
   can_record_consent: false,
+  profile: profile(),
   content: emptyContent(),
   submitted_at: null,
   approved_at: null,

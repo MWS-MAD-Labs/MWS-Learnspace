@@ -3,7 +3,9 @@ import {
   IepAdaptationLabel,
   IepConsentLabel,
   IepNeedBasisLabel,
+  IepProgramSectionShort,
   IepProgramSectionTitle,
+  IepProgramText,
   IepProgramStatusLabel,
   IepTeamRoleLabel,
 } from "#lib/constants/copy.ts";
@@ -39,6 +41,45 @@ export const SECTION_TITLE: Record<IepProgramSection, IepProgramSectionTitle> = 
 
 // The number of a section is counted from the order, so the document never skips one.
 export const sectionNumber = (section: IepProgramSection) => IEP_PROGRAM_SECTIONS.indexOf(section) + 1;
+
+export const SECTION_SHORT: Record<IepProgramSection, IepProgramSectionShort> = {
+  [IepProgramSection.IDENTITY]: IepProgramSectionShort.IDENTITY,
+  [IepProgramSection.TEAM]: IepProgramSectionShort.TEAM,
+  [IepProgramSection.PERFORMANCE]: IepProgramSectionShort.PERFORMANCE,
+  [IepProgramSection.SERVICES]: IepProgramSectionShort.SERVICES,
+  [IepProgramSection.GOALS]: IepProgramSectionShort.GOALS,
+  [IepProgramSection.SCHEDULE]: IepProgramSectionShort.SCHEDULE,
+  [IepProgramSection.MEASURES]: IepProgramSectionShort.MEASURES,
+  [IepProgramSection.HOME]: IepProgramSectionShort.HOME,
+  [IepProgramSection.CONSENT]: IepProgramSectionShort.CONSENT,
+};
+
+// Whether a section holds something, for the index: a section left empty has a plain mark.
+export function sectionFilled(section: IepProgramSection, content: IepProgramContent): boolean {
+  switch (section) {
+    case IepProgramSection.IDENTITY:
+      return content.IDENTITY.need_basis !== null;
+    case IepProgramSection.TEAM:
+      return content.TEAM.start_date !== null;
+    case IepProgramSection.PERFORMANCE:
+      return content.PERFORMANCE.areas.length > 0 || content.PERFORMANCE.assessments !== "";
+    case IepProgramSection.SERVICES:
+      return content.SERVICES.subjects.length > 0 || content.SERVICES.non_academic.items.length > 0 || Object.values(content.SERVICES.accommodations).some((list) => list.length > 0);
+    case IepProgramSection.GOALS:
+      return content.GOALS.goals.length > 0;
+    case IepProgramSection.SCHEDULE:
+      return content.SCHEDULE.services.length > 0;
+    case IepProgramSection.MEASURES:
+      return content.MEASURES.methods.length > 0 || content.MEASURES.communication.length > 0 || content.MEASURES.other !== "";
+    case IepProgramSection.HOME:
+      return content.HOME.points.length > 0;
+    case IepProgramSection.CONSENT:
+      return content.CONSENT.decision !== null;
+  }
+}
+
+// "14 years 8 months".
+export const ageLabel = (age: { years: number; months: number }) => `${age.years} ${IepProgramText.YEARS} ${age.months} ${IepProgramText.MONTHS}`;
 
 export const NEED_BASIS_LABEL: Record<IepNeedBasis, IepNeedBasisLabel> = {
   [IepNeedBasis.IDENTIFIED]: IepNeedBasisLabel.IDENTIFIED,

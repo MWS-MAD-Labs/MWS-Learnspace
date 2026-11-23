@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -465,7 +465,7 @@ describe("the rail of weeks beside a student", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
-    return within(screen.getByRole("complementary", { name: IepPlanText.SWITCH }));
+    return within(screen.queryByRole("complementary", { name: IepPlanText.SWITCH }) ?? document.body);
   };
 
   beforeEach(() => {
@@ -507,6 +507,15 @@ describe("the rail of weeks beside a student", () => {
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
     expect(goto.mock.calls.map(([address]) => address)).toEqual([iepEvidenceRoute(IEP_STUDENT_ID)]);
+  });
+
+  it("has no weeks beside the IEP of the semester, which is not a week, and has them beside the rest", async () => {
+    await open(iepProgramRoute(IEP_STUDENT_ID));
+    expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
+    cleanup();
+
+    await open(iepEvidenceRoute(IEP_STUDENT_ID));
+    expect(screen.getByRole("complementary", { name: IepPlanText.SWITCH })).toBeInTheDocument();
   });
 
   it("keeps the rail as it was left, on the device", async () => {

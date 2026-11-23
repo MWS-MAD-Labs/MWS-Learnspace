@@ -8,16 +8,16 @@ const label = z.string().min(1).max(LIMITS.IEP_PROGRAM_LABEL_MAX);
 const text = z.string().max(LIMITS.IEP_PROGRAM_TEXT_MAX);
 const labels = z.array(label).max(LIMITS.IEP_PROGRAM_ITEMS_MAX);
 
-export const identitySchema = z.object({
-  need_basis: z.enum(IepNeedBasis).nullable(),
+// The identity and the team are read from Central (see the profile); only these are written.
+export const identitySchema = z.object({ need_basis: z.enum(IepNeedBasis).nullable(), placement: label.nullable() });
+export const teamSchema = z.object({ start_date: date.nullable() });
+
+export const profileSchema = z.object({
   birth_date: date.nullable(),
-  address: z.string().max(LIMITS.IEP_PROGRAM_ADDRESS_MAX),
-  phone: z.string().max(LIMITS.IEP_PROGRAM_SHORT_MAX),
-  placement: label.nullable(),
-});
-export const teamSchema = z.object({
-  start_date: date.nullable(),
-  members: z.array(z.object({ role: z.enum(IepTeamRole), name: z.string().min(1).max(LIMITS.IEP_PROGRAM_NAME_MAX), initialed: z.boolean() })).max(LIMITS.IEP_PROGRAM_TEAM_MAX),
+  age: z.object({ years: z.number().int().min(0), months: z.number().int().min(0).max(11) }).nullable(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  team: z.array(z.object({ role: z.enum(IepTeamRole), name: z.string().nullable(), relationship: z.enum(["FATHER", "MOTHER", "GUARDIAN"]).nullable() })),
 });
 export const performanceSchema = z.object({
   assessments: text,
@@ -85,6 +85,7 @@ export const programSchema = z.object({
   can_write: z.boolean(),
   can_manage: z.boolean(),
   can_record_consent: z.boolean(),
+  profile: profileSchema,
   content: z.object({
     IDENTITY: identitySchema,
     TEAM: teamSchema,
@@ -121,6 +122,7 @@ export type IepProgram = z.infer<typeof programSchema>;
 export type IepProgramList = z.infer<typeof programListResponseSchema>["data"];
 export type IepCatalogItem = z.infer<typeof catalogItemSchema>;
 export type IepProgramContent = IepProgram["content"];
+export type IepProgramProfile = IepProgram["profile"];
 
 // What is sent for the goals: the same without the numbers the server counts, and with an id for a goal or a short term goal written now.
 export const goalsPayloadSchema = z.object({

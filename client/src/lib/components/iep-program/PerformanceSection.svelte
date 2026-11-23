@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Button, Select, Textarea } from "#lib/components/ui/index.ts";
+  import { Trash2 } from "@lucide/svelte";
+  import { IconButton, Select, Textarea } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepCatalogKind, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { emptyArea } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
+  import AddRow from "./AddRow.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
 
   let { state }: { state: IepProgramState } = $props();
@@ -46,12 +48,12 @@
           <Textarea id="program-strengths-{index}" label={IepProgramFieldText.STRENGTHS} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.strengths} />
           <Textarea id="program-needs-{index}" label={IepProgramFieldText.NEEDS} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.needs} />
           <Textarea id="program-impact-{index}" label={IepProgramFieldText.IMPACT} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.impact} />
-          <span class="remove"><Button label={IepProgramText.REMOVE} variant={ButtonVariant.GHOST} onclick={() => draft.areas.splice(index, 1)} /></span>
+          <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.areas.splice(index, 1)} /></span>
         </li>
       {/each}
     </ul>
     {#if free !== undefined && draft.areas.length < LIMITS.IEP_PROGRAM_AREAS_MAX}
-      <Button label={IepProgramText.ADD} variant={ButtonVariant.OUTLINE} onclick={() => draft.areas.push(emptyArea(free))} />
+      <AddRow label={IepProgramText.ADD} onclick={() => draft.areas.push(emptyArea(free))} />
     {/if}
   </div>
 {/snippet}

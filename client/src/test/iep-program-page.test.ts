@@ -29,7 +29,7 @@ const as = (permissions: string[]) => {
 };
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string) => JSON.parse(String((calls(fetch, method)[0]![1] as RequestInit).body));
-const section = (key: IepProgramSection) => screen.getByRole("region", { name: new RegExp(`^\\d ${key === IepProgramSection.IDENTITY ? "Student Identity" : key === IepProgramSection.CONSENT ? "Parent Consent" : "Annual Goals"}`) });
+const section = (key: IepProgramSection) => screen.getByRole("region", { name: new RegExp(key === IepProgramSection.IDENTITY ? "Student Identity" : key === IepProgramSection.CONSENT ? "Parent Consent" : "Annual Goals") });
 
 afterEach(() => {
   session.user = null;
@@ -65,21 +65,22 @@ describe("/iep/students/[id]/program", () => {
   });
 
   it("edits a section with Save off until something changed, and sends it with the version", async () => {
-    const saved = iepProgram({ version: 2, content: { ...iepProgram().content, IDENTITY: { need_basis: "IDENTIFIED" as never, birth_date: null, address: "", phone: "", placement: null } } });
+    const saved = iepProgram({ version: 2, content: { ...iepProgram().content, IDENTITY: { need_basis: "IDENTIFIED" as never, placement: null } } });
     const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.IDENTITY)]: [ok(saved)] });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
 
     await userEvent.click(within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepProgramText.EDIT }));
-    const save = within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepProgramText.SAVE });
+    // Save is in the bar at the foot of the page, not in the section.
+    const save = screen.getByRole("button", { name: IepProgramText.SAVE });
     expect(save).toBeDisabled();
     await userEvent.click(within(section(IepProgramSection.IDENTITY)).getAllByRole("radio")[0]!);
     expect(save).toBeEnabled();
     await userEvent.click(save);
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(sent(fetch, "PUT")).toMatchObject({ expected_version: 1, data: { need_basis: "IDENTIFIED", phone: "" } });
-    await vi.waitFor(() => expect(within(section(IepProgramSection.IDENTITY)).queryByRole("button", { name: IepProgramText.SAVE })).toBeNull());
+    expect(sent(fetch, "PUT")).toMatchObject({ expected_version: 1, data: { need_basis: "IDENTIFIED", placement: null } });
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: IepProgramText.SAVE })).toBeNull());
   });
 
   it("throws away what was typed on Cancel", async () => {
@@ -88,10 +89,11 @@ describe("/iep/students/[id]/program", () => {
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
 
     await userEvent.click(within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepProgramText.EDIT }));
-    await userEvent.type(within(section(IepProgramSection.IDENTITY)).getByLabelText(IepProgramFieldText.PHONE), "0812");
-    await userEvent.click(within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepProgramText.CANCEL }));
+    await userEvent.click(within(section(IepProgramSection.IDENTITY)).getAllByRole("radio")[1]!);
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.CANCEL }));
 
-    expect(within(section(IepProgramSection.IDENTITY)).queryByLabelText(IepProgramFieldText.PHONE)).toBeNull();
+    expect(within(section(IepProgramSection.IDENTITY)).queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: IepProgramText.SAVE })).toBeNull();
     expect(within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepProgramText.EDIT })).toBeInTheDocument();
   });
 
@@ -156,6 +158,71 @@ describe("/iep/students/[id]/program", () => {
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     expect(screen.getAllByRole("button", { name: IepProgramText.EDIT })).toHaveLength(1);
     expect(within(section(IepProgramSection.CONSENT)).getByRole("button", { name: IepProgramText.EDIT })).toBeInTheDocument();
+  });
+
+  it("shows the identity and the team from Central as they are, read only, and says where Central has no one", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+
+    const identity = section(IepProgramSection.IDENTITY);
+    expect(within(identity).getByText("2012-03-14")).toBeInTheDocument();
+    expect(within(identity).getByText(/14 years 8 months/)).toBeInTheDocument();
+    expect(within(identity).getByText("Jl. Merpati No. 12, Ciputat")).toBeInTheDocument();
+    expect(within(identity).getByText("08121234567")).toBeInTheDocument();
+    const team = screen.getByRole("table");
+    expect(within(team).getByText("Mahrukh Bashir")).toBeInTheDocument();
+    expect(within(team).getByText(/Raden Soerjo/)).toBeInTheDocument();
+    expect(within(team).getByText(IepProgramText.NOT_ASSIGNED)).toBeInTheDocument();
+
+    // Editing the identity offers only what is written here: why the IEP and the placement.
+    await userEvent.click(within(identity).getByRole("button", { name: IepProgramText.EDIT }));
+    expect(within(identity).queryByLabelText(IepProgramFieldText.ADDRESS)).toBeNull();
+    expect(within(identity).queryByLabelText(IepProgramFieldText.PHONE)).toBeNull();
+    expect(within(identity).queryByLabelText(IepProgramFieldText.BIRTH_DATE)).toBeNull();
+  });
+
+  it("lists the nine sections in an index that jumps to each, and marks the ones that hold something", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content: completeContent() }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+
+    const links = within(screen.getByRole("navigation", { name: IepProgramText.INDEX })).getAllByRole("link");
+    expect(links).toHaveLength(9);
+    expect(links[0]).toHaveAttribute("href", "#program-IDENTITY");
+    expect(links[4]).toHaveAttribute("href", "#program-GOALS");
+    // The reason for the IEP and a goal are written; nothing else is.
+    expect(links.map((link) => link.querySelector("svg") !== null)).toEqual([true, false, false, false, true, false, false, false, false]);
+  });
+
+  it("shows the bar with Save and Cancel only while a section is edited", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    expect(screen.queryByRole("region", { name: IepProgramText.EDITING })).toBeNull();
+
+    await userEvent.click(within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepProgramText.EDIT }));
+
+    const bar = screen.getByRole("region", { name: IepProgramText.EDITING });
+    expect(within(bar).getByRole("button", { name: IepProgramText.SAVE })).toBeInTheDocument();
+    expect(within(bar).getByText(/Student Identity/)).toBeInTheDocument();
+    // Another section cannot be edited at the same time.
+    expect(screen.queryAllByRole("button", { name: IepProgramText.EDIT })).toHaveLength(0);
+  });
+
+  it("adds a goal with the dashed row at the end of the list and takes one out with its icon", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content: completeContent() }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(within(section(IepProgramSection.GOALS)).getByRole("button", { name: IepProgramText.EDIT }));
+    const goals = section(IepProgramSection.GOALS);
+    expect(within(goals).getAllByLabelText(IepProgramFieldText.LONG_GOAL, { selector: "textarea" })).toHaveLength(1);
+
+    await userEvent.click(within(goals).getByRole("button", { name: `${IepProgramText.ADD} ${IepProgramFieldText.LONG_GOAL}` }));
+    expect(within(goals).getAllByLabelText(IepProgramFieldText.LONG_GOAL, { selector: "textarea" })).toHaveLength(2);
+
+    await userEvent.click(within(goals).getAllByRole("button", { name: IepProgramText.REMOVE }).at(-1)!);
+    expect(within(goals).getAllByLabelText(IepProgramFieldText.LONG_GOAL, { selector: "textarea" })).toHaveLength(1);
   });
 
   it("starts the IEP for the semester that holds today", async () => {

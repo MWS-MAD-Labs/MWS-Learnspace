@@ -9,7 +9,7 @@
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { Route } from "#lib/constants/routes.ts";
+  import { iepProgramRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
@@ -49,6 +49,9 @@
   const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
   const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs) ?? "", week));
 
+  // The IEP of the semester is not a week, so its tab has no weeks beside it.
+  const showPanel = $derived(student.plans.length > 1 && design !== null && design.plan !== null && page.url.pathname !== iepProgramRoute(studentId));
+
   // The address is set once, from the week that is now looked at: a week whose plan is not ready goes to the plan, the others stay on
   // the page they are on. Two moves of the address, one to the plan and one back to the page left, left the page empty.
   async function pick(planId: string | null) {
@@ -81,18 +84,18 @@
       {#if tabs.length > 1}
         <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />
       {/if}
-      <div class="body" class:with-panel={student.plans.length > 1 && design.plan}>
+      <div class="body" class:with-panel={showPanel}>
         <div class="content">
           {#if !waiting}
             {@render children()}
           {/if}
         </div>
-        {#if student.plans.length > 1 && design.plan}
+        {#if showPanel}
           <IepWeekPanel
             months={months}
             month={shownMonth}
             weeks={weeksOfMonth(student.calendar, student.plans, shownMonth)}
-            selected={design.plan.period_start}
+            selected={design.plan?.period_start ?? ""}
             away={!student.isThisWeek}
             onselect={(id) => pick(id)}
             onmonth={(month) => student.setWeekMonth(month)}

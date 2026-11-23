@@ -2408,6 +2408,28 @@ export enum IepProgramText {
   CONSENT_LATER = "The consent is recorded once the IEP is with the coordinator.",
   APPROVED_BY = "Approved by",
   SENT = "Sent",
+  FROM_CENTRAL = "From Central",
+  NOT_ASSIGNED = "Not assigned in Central",
+  INDEX = "Sections",
+  EDITING = "Editing",
+  YEARS = "years",
+  MONTHS = "months",
+  ADD_ROW = "Add",
+  STRATEGY_ONE = "strategy",
+  STRATEGY_MANY = "strategies",
+}
+
+// The sections as the index names them, shorter than their titles.
+export enum IepProgramSectionShort {
+  IDENTITY = "Identity",
+  TEAM = "Team",
+  PERFORMANCE = "Performance",
+  SERVICES = "Services",
+  GOALS = "Goals",
+  SCHEDULE = "Schedule",
+  MEASURES = "Measures",
+  HOME = "Home",
+  CONSENT = "Consent",
 }
 
 export enum IepProgramSectionTitle {
@@ -2430,10 +2452,9 @@ export enum IepProgramFieldText {
   PLACEMENT = "Current Placement",
   NIS = "NIS",
   NAME = "Name",
+  PARENTS = "Parents",
   START_DATE = "IEP Start Date",
   ROLE = "Role",
-  INITIALED = "Initialed",
-  MEMBERS = "Team Members",
   ASSESSMENTS = "Assessments and Monitoring Used",
   AREA = "Area",
   STRENGTHS = "Strengths",
