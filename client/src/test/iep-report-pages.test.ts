@@ -182,16 +182,26 @@ describe("/iep/reports/[id]", () => {
     expect(screen.getByText("1 goal, 1 week of notes")).toBeInTheDocument();
     const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
     expect(within(goal).getByRole("img", { name: "Score 4 of 5" })).toBeInTheDocument();
-    expect(within(goal).getByText("How it went")).toBeInTheDocument();
+    for (const label of ["Score", "Support Provided/Strategy Used", "Response/Outcome"]) expect(within(goal).getByText(label)).toBeInTheDocument();
+    expect(within(goal).getByText("Picture cards")).toBeInTheDocument();
+    expect(within(goal).getByText("4 of 5, Consistent")).toBeInTheDocument();
     expect(within(goal).getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     // What was seen of the whole week stands apart from the goals.
     const notes = screen.getByRole("article", { name: IepReportText.WEEK_NOTES_TITLE });
-    for (const label of ["What went well", "Needs support", "At home", "Special Note"]) expect(within(notes).getByText(label)).toBeInTheDocument();
+    for (const label of ["B. Strengths Observed This Week", "C. Challenges / Areas Needing Support", "D. Home-School Connection", "Special Note"]) expect(within(notes).getByText(label)).toBeInTheDocument();
     expect(within(notes).getByText("Practise names at dinner")).toBeInTheDocument();
     expect(within(notes).getByText("Math was heavy this week")).toBeInTheDocument();
     expect(within(goal).queryByText("Earlier Weeks")).toBeNull();
     expect(screen.queryByText(/Latest Score|Weeks of Evidence/)).toBeNull();
     expect(screen.getByText(IepReportText.NO_REVIEWS)).toBeInTheDocument();
+  });
+
+  it("has the scoring guide at the end of the report, folded, with what each score means", async () => {
+    await open();
+
+    const guide = screen.getByText(IepReportText.SCORING_GUIDE).closest("details")!;
+    expect(guide).not.toHaveAttribute("open");
+    for (const level of ["1 = Not Yet Observed", "2 = Emerging", "3 = Developing", "4 = Consistent", "5 = Independent"]) expect(within(guide).getByText(level)).toBeInTheDocument();
   });
 
   it("keeps the earlier weeks of a longer report apart, under the latest one", async () => {
@@ -243,8 +253,8 @@ describe("/iep/reports/[id]", () => {
     const snapshot = reportSnapshot({ week_notes: [{ ...reportSnapshot().week_notes![0]!, challenges: "  " }] });
     await open(report({ current: { ...report().current, snapshot }, reviews: [reviewed(IepReviewDecision.SUBMITTED, { report_version: 2 })] }));
 
-    expect(screen.queryByText("Needs support")).toBeNull();
-    expect(screen.getByText("What went well")).toBeInTheDocument();
+    expect(screen.queryByText("C. Challenges / Areas Needing Support")).toBeNull();
+    expect(screen.getByText("B. Strengths Observed This Week")).toBeInTheDocument();
     expect(screen.getByText("Sent for review, ratih, 22 Sept, update 2")).toBeInTheDocument();
   });
 

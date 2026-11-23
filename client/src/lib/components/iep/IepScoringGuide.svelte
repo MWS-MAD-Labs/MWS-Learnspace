@@ -1,10 +1,12 @@
 <script lang="ts">
+  // The title is left out where something else, such as the summary of a fold, already says it.
+  let { titled = true }: { titled?: boolean } = $props();
   import { IepEvidenceFormText } from "#lib/constants/copy.ts";
   import { SCORING_GUIDE } from "#lib/utils/iep-evidence.ts";
 </script>
 
-<section class="guide" aria-labelledby="scoring-guide-title">
-  <h3 id="scoring-guide-title">{IepEvidenceFormText.SCORING_GUIDE_TITLE}</h3>
+<section class="guide" aria-labelledby={titled ? "scoring-guide-title" : undefined}>
+  {#if titled}<h3 id="scoring-guide-title">{IepEvidenceFormText.SCORING_GUIDE_TITLE}</h3>{/if}
   <dl>
     {#each SCORING_GUIDE as level (level.score)}
       <div>

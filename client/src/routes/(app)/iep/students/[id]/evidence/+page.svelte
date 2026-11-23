@@ -4,7 +4,6 @@
   import IepEvidenceAttachments from "#lib/components/iep/IepEvidenceAttachments.svelte";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
   import IepEvidenceNotes from "#lib/components/iep/IepEvidenceNotes.svelte";
-  import IepScoringGuide from "#lib/components/iep/IepScoringGuide.svelte";
   import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
   import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -111,7 +110,6 @@
             <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} {state} />
           {/each}
         </div>
-        <IepScoringGuide />
         </section>
         <IepEvidenceNotes {state} />
         </Card>

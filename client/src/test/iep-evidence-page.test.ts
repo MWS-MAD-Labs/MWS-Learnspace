@@ -141,11 +141,11 @@ describe("/iep/students/[id]/evidence", () => {
       ]);
     });
 
-    it("explains what each score means, in the words of the school", async () => {
+    it("does not repeat what each score means: the guide is in the report", async () => {
       await open();
 
-      expect(screen.getByRole("heading", { name: IepEvidenceFormText.SCORING_GUIDE_TITLE })).toBeInTheDocument();
-      for (const level of ["1 = Not Yet Observed", "2 = Emerging", "3 = Developing", "4 = Consistent", "5 = Independent"]) expect(screen.getByText(level)).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: IepEvidenceFormText.SCORING_GUIDE_TITLE })).toBeNull();
+      expect(screen.queryByText("1 = Not Yet Observed")).toBeNull();
     });
   });
 

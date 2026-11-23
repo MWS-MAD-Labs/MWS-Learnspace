@@ -35,9 +35,14 @@
 
 <style lang="scss">
   .link {
-    color: var(--color-text);
-    font-weight: 500;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 </style>

@@ -66,7 +66,8 @@
     font-size: var(--text-base);
   }
 
-  .part :global(ul) {
+  .part :global(ul),
+  .part :global(li) {
     color: var(--color-primary);
   }
 

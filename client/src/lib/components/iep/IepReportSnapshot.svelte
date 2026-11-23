@@ -3,24 +3,25 @@
   import { IepReportText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
-  import { weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
+  import { EvidenceSection, scoreName, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import { goalCount, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
+  import IepScoringGuide from "./IepScoringGuide.svelte";
 
   let { snapshot }: { snapshot: IepReportSnapshot } = $props();
 
   const sections = $derived(reportGoalSections(snapshot));
   const weeks = $derived(reportWeeksWritten(snapshot));
+  const notes = $derived(reportWeekNotes(snapshot));
   const scoreText = (score: number) => `${score} ${IepReportText.SCORE_OF} ${LIMITS.IEP_SCORE_MAX}`;
   const scoreLabel = (score: number) => `${IepReportText.SCORE} ${scoreText(score)}`;
-  const notes = $derived(reportWeekNotes(snapshot));
-  // What went well, what needs support, and what to do at home. A point nobody wrote is left out.
-  const points = (week: ReportWeekNotes) =>
+  // The parts of the notes of a week, in the order and under the letters of the weekly evidence.
+  const parts = (week: ReportWeekNotes) =>
     [
-      { label: IepReportText.WENT_WELL, text: week.strengths },
-      { label: IepReportText.NEEDS_SUPPORT, text: week.challenges },
-    ].filter((point) => point.text.trim() !== "");
+      { id: "strengths", title: sectionTitle(EvidenceSection.STRENGTHS), text: week.strengths },
+      { id: "challenges", title: sectionTitle(EvidenceSection.CHALLENGES), text: week.challenges },
+    ].filter((part) => part.text.trim() !== "");
 </script>
 
 <p class="count">{goalCount(sections.length)}, {weekNotes(weeks)}</p>
@@ -28,66 +29,100 @@
 {#if sections.length === 0}
   <p class="muted">{IepReportText.NO_ENTRIES}</p>
 {/if}
-{#each sections as section (section.goal.goal_id)}
-  <article class="card" aria-labelledby="report-goal-{section.goal.goal_id}">
-    <header class="goal-head">
-      <div class="goal-title">
-        <h3 id="report-goal-{section.goal.goal_id}">{firstPoint(section.goal.goal_text)}</h3>
-        <PointList points={restPoints(section.goal.goal_text)} />
-      </div>
-      {#if section.goal.status === "ACHIEVED"}<Badge label={IepReportText.ACHIEVED} tone={BadgeTone.SUCCESS} />{/if}
-    </header>
-    <ScoreMeter value={section.latest.score} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(section.latest.score)} text={scoreText(section.latest.score)} />
-    <div class="story">
-      <p class="label">{IepReportText.HOW_IT_WENT}</p>
-      <p class="narrative">{section.latest.response_outcome}</p>
-    </div>
-    {#if section.earlier.length > 0}
-      <details class="earlier">
-        <summary>{IepReportText.EARLIER_WEEKS}</summary>
-        {#each section.earlier as entry (entry.entry_id)}
-          <div class="week">
-            <p class="period" title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}</p>
-            <ScoreMeter value={entry.score} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(entry.score)} text={scoreText(entry.score)} compact />
-            <p class="narrative">{entry.response_outcome}</p>
-          </div>
-        {/each}
-      </details>
-    {/if}
-  </article>
-{/each}
 
-{#if notes.length > 0}
-  <article class="card" aria-labelledby="report-week-notes">
-    <header class="goal-head"><h3 id="report-week-notes">{IepReportText.WEEK_NOTES_TITLE}</h3></header>
-    {#each notes as week, index (week.week_starting)}
-      <div class="week">
-        <p class="period" title={weekLabel(week.week_starting)}>{weekShortLabel(week.week_starting)}</p>
-        <ul class="points">
-          {#each points(week) as point (point.label)}
-            <li>
-              <p class="label">{point.label}</p>
-              <p class="text">{point.text}</p>
-            </li>
+{#snippet score(value: number)}
+  <ScoreMeter {value} max={LIMITS.IEP_SCORE_MAX} label={scoreLabel(value)} text="{scoreText(value)}, {scoreName(value)}" />
+{/snippet}
+
+{#snippet weekNotesBlock(week: ReportWeekNotes)}
+  {#each parts(week) as part (part.id)}
+    <section class="part">
+      <h4>{part.title}</h4>
+      <p class="text">{part.text}</p>
+    </section>
+  {/each}
+  {#if week.home_school_points.length > 0}
+    <section class="part">
+      <h4>{sectionTitle(EvidenceSection.HOME_SCHOOL)}</h4>
+      <PointList points={week.home_school_points} />
+    </section>
+  {/if}
+  {#if week.special_note}
+    <section class="part">
+      <h4>{IepReportText.SPECIAL_NOTE}</h4>
+      <p class="text">{week.special_note}</p>
+    </section>
+  {/if}
+{/snippet}
+
+<div class="report">
+  {#each sections as section (section.goal.goal_id)}
+    <article class="goal" aria-labelledby="report-goal-{section.goal.goal_id}">
+      <header class="goal-head">
+        <div class="goal-title">
+          <h3 id="report-goal-{section.goal.goal_id}">{firstPoint(section.goal.goal_text)}</h3>
+          <PointList points={restPoints(section.goal.goal_text)} />
+        </div>
+        {#if section.goal.status === "ACHIEVED"}<Badge label={IepReportText.ACHIEVED} tone={BadgeTone.SUCCESS} />{/if}
+      </header>
+      <dl class="rows">
+        <div>
+          <dt>{IepReportText.SCORE_LABEL}</dt>
+          <dd>{@render score(section.latest.score)}</dd>
+        </div>
+        <div>
+          <dt>{IepReportText.STRATEGY_USED}</dt>
+          <dd class="long">{section.latest.strategy_support}</dd>
+        </div>
+        <div>
+          <dt>{IepReportText.HOW_IT_WENT}</dt>
+          <dd class="long">{section.latest.response_outcome}</dd>
+        </div>
+      </dl>
+      {#if section.earlier.length > 0}
+        <details class="earlier">
+          <summary>{IepReportText.EARLIER_WEEKS}</summary>
+          {#each section.earlier as entry (entry.entry_id)}
+            <dl class="rows week">
+              <div>
+                <dt title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}</dt>
+                <dd>{@render score(entry.score)}</dd>
+              </div>
+              <div>
+                <dt>{IepReportText.HOW_IT_WENT}</dt>
+                <dd class="long">{entry.response_outcome}</dd>
+              </div>
+            </dl>
           {/each}
-          {#if week.home_school_points.length > 0}
-            <li>
-              <p class="label">{IepReportText.AT_HOME}</p>
-              <PointList points={week.home_school_points} />
-            </li>
-          {/if}
-          {#if week.special_note}
-            <li>
-              <p class="label">{IepReportText.SPECIAL_NOTE}</p>
-              <p class="text">{week.special_note}</p>
-            </li>
-          {/if}
-        </ul>
-        {#if index === 0 && notes.length > 1}<p class="label">{IepReportText.EARLIER_WEEKS}</p>{/if}
-      </div>
-    {/each}
-  </article>
-{/if}
+        </details>
+      {/if}
+    </article>
+  {/each}
+
+  {#if notes.length > 0}
+    <article class="notes" aria-labelledby="report-week-notes">
+      <h3 id="report-week-notes">{IepReportText.WEEK_NOTES_TITLE}</h3>
+      <p class="period" title={weekLabel(notes[0]!.week_starting)}>{weekShortLabel(notes[0]!.week_starting)}</p>
+      {@render weekNotesBlock(notes[0]!)}
+      {#if notes.length > 1}
+        <details class="earlier">
+          <summary>{IepReportText.EARLIER_WEEKS}</summary>
+          {#each notes.slice(1) as week (week.week_starting)}
+            <div class="week-notes">
+              <p class="period" title={weekLabel(week.week_starting)}>{weekShortLabel(week.week_starting)}</p>
+              {@render weekNotesBlock(week)}
+            </div>
+          {/each}
+        </details>
+      {/if}
+    </article>
+  {/if}
+
+  <details class="guide">
+    <summary>{IepReportText.SCORING_GUIDE}</summary>
+    <IepScoringGuide titled={false} />
+  </details>
+</div>
 
 <style lang="scss">
   .count,
@@ -97,14 +132,32 @@
     font-size: var(--text-sm);
   }
 
-  .card {
+  // One page with its parts apart by a line, all in the one size, with a line of text no longer than one can read at a glance.
+  .report {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-5, var(--space-4));
     padding: var(--space-5, var(--space-4));
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-card);
+    font-size: var(--text-sm);
+  }
+
+  .goal,
+  .notes,
+  .guide {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .goal + .goal,
+  .goal + .notes,
+  .notes + .guide,
+  .goal + .guide {
+    padding-top: var(--space-5, var(--space-4));
+    border-top: 1px solid var(--color-border-subtle);
   }
 
   .goal-head {
@@ -131,79 +184,72 @@
     overflow-wrap: anywhere;
   }
 
-  .story {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    max-width: 48rem;
-  }
-
-  .label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
+  h4 {
     margin: 0;
-    color: var(--color-text-muted);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 700;
   }
 
-  .narrative {
-    margin: 0;
+  .rows {
+    @include iep-detail-list(12rem);
+  }
+
+  .rows dd {
     color: var(--color-primary);
-    font-size: var(--text-sm);
-    line-height: 1.5;
+    line-height: 1.6;
+  }
+
+  .long {
+    max-width: 70ch;
+    white-space: pre-line;
     overflow-wrap: anywhere;
   }
 
-  .points {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .points li {
+  .part {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-border-subtle);
+    max-width: 70ch;
   }
 
   .text {
     margin: 0;
     color: var(--color-primary);
-    font-size: var(--text-sm);
-    line-height: 1.5;
+    line-height: 1.6;
+    white-space: pre-line;
     overflow-wrap: anywhere;
   }
 
-  .earlier summary {
+  .part :global(ul),
+  .part :global(li) {
     color: var(--color-primary);
-    cursor: pointer;
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-
-  .week {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding-top: var(--space-3);
+    line-height: 1.6;
   }
 
   .period {
     margin: 0;
     color: var(--color-primary);
-    font-size: var(--text-sm);
     font-weight: 600;
   }
 
+  .earlier summary,
+  .guide summary {
+    color: var(--color-primary);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .earlier {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .week,
+  .week-notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+  }
 </style>

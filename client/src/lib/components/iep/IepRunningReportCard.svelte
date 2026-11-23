@@ -102,17 +102,15 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
-    padding: var(--space-4);
-    border-radius: var(--radius-lg);
-    background: var(--color-primary-soft);
   }
 
   h3 {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
   }
 
   h4 {
-    font-size: var(--text-md);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
     font-weight: 700;
     overflow-wrap: anywhere;
   }
@@ -124,9 +122,6 @@
   }
 
   .chip {
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-card);
     color: var(--color-primary);
     font-size: var(--text-sm);
     font-weight: 600;
@@ -150,6 +145,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+
+    & + & {
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--color-border-subtle);
+    }
   }
 
   .goal-head {
@@ -163,19 +163,20 @@
   .story {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-4);
-    border-left: 3px solid var(--color-primary);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
+    gap: var(--space-1);
   }
 
   .label {
+    color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-weight: 600;
   }
 
   .narrative {
+    max-width: 70ch;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    line-height: 1.6;
     overflow-wrap: anywhere;
     white-space: pre-line;
   }
