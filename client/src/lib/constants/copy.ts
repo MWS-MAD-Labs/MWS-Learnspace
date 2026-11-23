@@ -966,6 +966,18 @@ export enum IepNoteText {
   CAPTION = "Notes of the coordinator",
 }
 
+export enum IepReviewText {
+  LABEL = "Review of plans",
+  BACK = "Back to the List",
+  REVIEWING = "Reviewing",
+  OF = "of",
+  WAITING = "waiting",
+  NOT_WAITING = "This plan is not waiting to be marked ready.",
+  ADD_NOTE = "Add Note",
+  NEXT = "Next",
+  REVIEW_PLAN = "Review Plan",
+}
+
 export enum IepWeekPanelText {
   TITLE = "Weeks",
   PLAN = "Plan",
@@ -1438,11 +1450,6 @@ export enum IepListText {
   ACTIONS = "Action",
   MARK_READY_TITLE = "Review the Plan",
   MARK_READY_MESSAGE = "Weekly evidence and reports can start for this student. You can put the plan back to draft later.",
-  REVIEW_GOALS = "Goals of the plan",
-  REVIEW_NO_GOAL = "The plan has no active goal to mark ready.",
-  REVIEW_OPEN_NOTES = "The plan has notes that are not resolved yet. The SE Teacher resolves them first.",
-  REVIEW_FAILED = "The plan could not be read.",
-  REVIEW_CANCEL = "Cancel",
   EMPTY_READY = "No plan is waiting to be marked ready.",
   EMPTY_REVIEW = "No report is waiting for your review.",
 }

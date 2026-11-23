@@ -2,7 +2,6 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import IepReviewQueue from "#lib/components/iep/IepReviewQueue.svelte";
-  import IepReadyReviewDialog from "#lib/components/iep/IepReadyReviewDialog.svelte";
   import IepStudentTable from "#lib/components/iep/IepStudentTable.svelte";
   import { ErrorState, InlineLoader, Select, TabList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -57,7 +56,6 @@
           </div>
         </div>
         <IepStudentTable {list} {reviewer} {coordinator} />
-        <IepReadyReviewDialog {list} />
       {:else if list.status === LoadStatus.UNAVAILABLE || list.status === LoadStatus.FORBIDDEN || list.status === LoadStatus.NOT_FOUND}
         <ErrorState title={IepText.FAILED_TITLE} onretry={() => list.load()} />
       {:else}

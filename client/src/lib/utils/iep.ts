@@ -211,6 +211,14 @@ export type IepStudentTab = { label: IepTabLabel; href: string };
 
 export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)}/plan`;
 
+// Reviewing the plans that wait to be marked ready, one after the other: the plan tab of the student, on the week that waits, with the
+// ribbon of the review.
+export const IEP_REVIEW_PARAM = "review";
+export const IEP_REVIEW_QUEUE = "queue";
+export const isReviewing = (search: Pick<URLSearchParams, "get">) => search.get(IEP_REVIEW_PARAM) === IEP_REVIEW_QUEUE;
+export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) =>
+  `${iepPlanRoute(item.student.id)}?${item.plan ? `${IEP_WEEK_PARAM}=${item.plan.period_start}&` : ""}${IEP_REVIEW_PARAM}=${IEP_REVIEW_QUEUE}`;
+
 // Until the plan is ready or closed there is only the plan: the overview would say nothing the plan does not. Once it is, the
 // overview comes first, with the weekly evidence and the report after the plan.
 export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {

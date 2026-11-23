@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { Check } from "@lucide/svelte";
-  import { Badge, EmptyState, IconButton, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
-  import { ClassText, IepListText, IepText } from "#lib/constants/copy.ts";
-  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { Badge, EmptyState, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
+  import { ClassText, IepListText, IepReviewText, IepText } from "#lib/constants/copy.ts";
+  import { BadgeTone } from "#lib/constants/ui.ts";
   import { IepQueue } from "#lib/constants/iep.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
   import type { IepListState } from "#lib/stores/iep-list.svelte.ts";
-  import { IepColumn, iepColumns, iepListStatus, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
+  import { IepColumn, iepColumns, iepListStatus, reviewHref, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
 
   let { list, reviewer = false, coordinator = false }: { list: IepListState; reviewer?: boolean; coordinator?: boolean } = $props();
 </script>
@@ -23,7 +22,7 @@
         <Badge label={status.label} tone={status.tone} />
       {:else if column.key === IepColumn.ACTIONS}
         {#if item.ready_to_mark}
-          <IconButton label="{IepText.MARK_READY}: {item.student.full_name}" icon={Check} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={list.marking !== null} onclick={() => list.reviewReady(item)} />
+          <a class="review" href={reviewHref(item)} aria-label="{IepReviewText.REVIEW_PLAN}: {item.student.full_name}">{IepReviewText.REVIEW_PLAN}</a>
         {:else}
           {ClassText.EMPTY_VALUE}
         {/if}
@@ -62,6 +61,19 @@
 {/if}
 
 <style lang="scss">
+  .review {
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  }
+
   .nowrap {
     white-space: nowrap;
   }

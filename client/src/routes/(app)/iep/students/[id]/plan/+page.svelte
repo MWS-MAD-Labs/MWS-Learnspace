@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { page } from "$app/state";
   import IepGoalCard from "#lib/components/iep/IepGoalCard.svelte";
   import IepGoalDialog from "#lib/components/iep/IepGoalDialog.svelte";
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
   import IepClosingSummary from "#lib/components/iep/IepClosingSummary.svelte";
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
+  import IepReviewRibbon from "#lib/components/iep/IepReviewRibbon.svelte";
   import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
   import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
@@ -19,7 +21,7 @@
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepRunningReportsState } from "#lib/stores/iep-running-reports.svelte.ts";
   import { CLOSING_TYPE } from "#lib/utils/iep-running.ts";
-  import { iepNextStep, notesOf } from "#lib/utils/iep.ts";
+  import { iepNextStep, isReviewing, notesOf } from "#lib/utils/iep.ts";
 
   // The student comes from the layout; this tab is the plan, with its goals.
   const state = useIepStudent();
@@ -50,6 +52,9 @@
 </script>
 
 {#if design}
+  {#if isReviewing(page.url.searchParams) && design.can_manage}
+    <IepReviewRibbon student={state} />
+  {/if}
   {#if next}
     <IepNextStep {next} />
   {/if}

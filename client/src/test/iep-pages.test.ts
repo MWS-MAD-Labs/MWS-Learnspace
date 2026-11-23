@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepReportQueuePath, iepGoalReopenPath, iepGoalsPath, iepGoalVersionsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
 import { AttentionKey } from "#lib/constants/attention.ts";
-import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepReviewQueueText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, PointsText, IepProgressText, IepStepText, PaginationText, IepReviewQueueText, IepReviewText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -13,7 +13,7 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi as baseMockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { REPORT_ID, reportItem } from "./iep-report-fixtures.ts";
-import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID, TEACHER, iepDesign, iepGoal, iepList, iepProgress, iepStudent, iepVersion } from "./iep-fixtures.ts";
+import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID, TEACHER, iepDesign, iepGoal, iepList, iepPlanInfo, iepProgress, iepStudent, iepVersion } from "./iep-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -156,84 +156,18 @@ describe("/iep", () => {
 
     expect(cells(bodyRows()[0]!)[4]).toBe(IepListText.READY_TO_MARK);
     expect(cells(bodyRows()[1]!)[4]).toBe(IepPlanStatusLabel.DRAFT);
-    expect(screen.getAllByRole("button", { name: new RegExp(`^${IepText.MARK_READY}`) })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: new RegExp(`^${IepReviewText.REVIEW_PLAN}`) })).toHaveLength(1);
   });
 
-  describe("marking a plan ready from the list", () => {
-    const plan = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ version: 3, ...over });
-    const openReview = async (design: ReturnType<typeof iepDesign> | null, extra: Record<string, ReturnType<typeof ok>[] | { status: number; body: unknown }[]> = {}) => {
-      const fetch = mockApi({
-        [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan_version: 2 })])), ok(iepList([iepStudent({ plan_status: IepPlanStatus.READY, plan_version: 4 })]))],
-        [iepQueueCountsPath()]: [ok(COUNTS), ok({ ...COUNTS, ready_to_mark: 1 })],
-        ...(design ? { [iepPlanReadPath(PLAN_ID)]: [ok(design)] } : { [iepPlanReadPath(PLAN_ID)]: [{ status: 500, body: {} }] }),
-        ...extra,
-      });
-      as(MANAGER);
-      render(ListPage);
-      await screen.findByRole("table");
-      await userEvent.click(screen.getByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` }));
-      return { fetch, dialog: await screen.findByRole("dialog", { name: IepListText.MARK_READY_TITLE }) };
-    };
-    const mark = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: IepText.MARK_READY });
+  it("offers the coordinator Review Plan, a link that opens the plan of the week that waits with the review ribbon, only for a plan waiting to be marked", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan: iepPlanInfo({ period_start: "2026-11-23", period_end: "2026-11-30" }) }), iepStudent({ student: { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" } })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
+    as(MANAGER);
+    render(ListPage);
+    await screen.findByRole("table");
 
-    it("shows the coordinator the goals of the plan and its strategy before it is marked, and sends nothing when they cancel", async () => {
-      const { fetch, dialog } = await openReview(plan());
-
-      expect(await within(dialog).findByText("Greets a classmate by name")).toBeInTheDocument();
-      expect(within(dialog).getByText("Picture cards at the door")).toBeInTheDocument();
-      expect(within(dialog).getByText("Alya Putri")).toBeInTheDocument();
-      expect(mark(dialog)).toBeEnabled();
-
-      await userEvent.click(within(dialog).getByRole("button", { name: IepListText.REVIEW_CANCEL }));
-
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(calls(fetch, "PUT")).toHaveLength(0);
-    });
-
-    it("marks the plan ready with the version it was read at, and reads the list and the counts again", async () => {
-      const { fetch, dialog } = await openReview(plan({ version: 3 }), { [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 4 }))] });
-      await within(dialog).findByText("Greets a classmate by name");
-
-      await userEvent.click(mark(dialog));
-
-      await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-      expect(sent(fetch, "PUT")).toEqual({ expected_version: 3, readiness: "READY" });
-      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.READY_MARKED));
-      await vi.waitFor(() => expect(screen.getByRole("tab", { name: new RegExp(IepListText.READY_TO_MARK) }).textContent).toContain("1"));
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(screen.queryByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` })).toBeNull();
-    });
-
-    it("keeps Mark Ready off while a note is open, and says why", async () => {
-      const { dialog } = await openReview(plan({ open_note_count: 1 }));
-
-      expect(await within(dialog).findByText(IepListText.REVIEW_OPEN_NOTES)).toBeInTheDocument();
-      expect(mark(dialog)).toBeDisabled();
-    });
-
-    it("keeps Mark Ready off for a plan with no active goal, and says so", async () => {
-      const { dialog } = await openReview(plan({ goals: [] }));
-
-      expect(await within(dialog).findByText(IepListText.REVIEW_NO_GOAL)).toBeInTheDocument();
-      expect(mark(dialog)).toBeDisabled();
-    });
-
-    it("says the plan could not be read, and offers no way to mark it", async () => {
-      const { dialog } = await openReview(null);
-
-      expect(await within(dialog).findByText(IepListText.REVIEW_FAILED)).toBeInTheDocument();
-      expect(mark(dialog)).toBeDisabled();
-    });
-
-    it("shows the reason when the server refuses to mark the plan, and reads the list again", async () => {
-      const { dialog } = await openReview(plan(), { [iepReadinessPath(PLAN_ID)]: [{ status: 409, body: { errors: "The plan has notes that are not resolved yet. The SE Teacher resolves them first" } }] });
-      await within(dialog).findByText("Greets a classmate by name");
-
-      await userEvent.click(mark(dialog));
-
-      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("The plan has notes that are not resolved yet. The SE Teacher resolves them first"));
-      await vi.waitFor(() => expect(screen.queryByRole("button", { name: `${IepText.MARK_READY}: Alya Putri` })).toBeNull());
-    });
+    expect(screen.getByRole("link", { name: `${IepReviewText.REVIEW_PLAN}: Alya Putri` })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/plan?week=2026-11-23&review=queue`);
+    expect(screen.queryByRole("link", { name: `${IepReviewText.REVIEW_PLAN}: Budi` })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${IepText.MARK_READY}`) })).toBeNull();
   });
 
   it("shows no review column, tabs or action to someone who reviews nothing", async () => {

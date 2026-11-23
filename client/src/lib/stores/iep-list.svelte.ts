@@ -1,14 +1,12 @@
 import { AttentionKey } from "#lib/constants/attention.ts";
 import { attention } from "./attention.svelte.ts";
-import { fetchIepPlan, fetchIepQueueCounts, fetchIepStudents, setIepReadiness } from "#lib/api/iep-api.ts";
+import { fetchIepQueueCounts, fetchIepStudents } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepQuery } from "#lib/constants/api.ts";
-import { IepText, ToastMessage } from "#lib/constants/copy.ts";
-import { ALL_PLAN_STATUSES, IepGoalStatus, IepQueue, IepReadiness, type IepPlanStatus } from "#lib/constants/iep.ts";
+import { ALL_PLAN_STATUSES, IepQueue, type IepPlanStatus } from "#lib/constants/iep.ts";
 import { DEFAULT_PAGE_SIZE, type PageSize } from "#lib/constants/ui.ts";
 import { auditSlice } from "#lib/utils/audit.ts";
-import type { IepDesign, IepList, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
-import { toast } from "./toast.svelte.ts";
+import type { IepList, IepQueueCounts } from "#lib/validation/iep.ts";
 
 // State of /iep: the students a person may reach, filtered by the state of the plan and paged by the server.
 export class IepListState {
@@ -21,10 +19,6 @@ export class IepListState {
   counts = $state<IepQueueCounts | null>(null);
   // A coordinator or a director has the tabs and so the counts.
   showCounts = false;
-  // The student whose plan is being marked ready.
-  marking = $state<string | null>(null);
-  // The plan being looked at before it is marked ready: the student, and the plan once it was read; `failed` when it could not be.
-  reviewing = $state<{ item: IepStudent; design: IepDesign | null; failed: boolean } | null>(null);
   page = $state(1);
   pageSize = $state<PageSize>(DEFAULT_PAGE_SIZE);
   #request = 0;
@@ -67,39 +61,6 @@ export class IepListState {
     if (result.status !== LoadStatus.OK) return;
     this.counts = result.data;
     attention.set(AttentionKey.IEP, result.data.attention);
-  }
-
-  // The coordinator reads what the plan holds before marking it: its goals and its open notes, as they are now.
-  async reviewReady(item: IepStudent) {
-    if (this.marking !== null || !item.plan) return;
-    this.reviewing = { item, design: null, failed: false };
-    const result = await fetchIepPlan(item.plan.id);
-    if (this.reviewing?.item.student.id !== item.student.id) return;
-    this.reviewing = result.status === LoadStatus.OK ? { item, design: result.data, failed: false } : { item, design: null, failed: true };
-  }
-
-  closeReview() {
-    if (this.marking === null) this.reviewing = null;
-  }
-
-  // A plan is marked ready with an active goal and no note left open; the server holds the same rules.
-  get canMarkReady(): boolean {
-    const design = this.reviewing?.design;
-    return design !== null && design !== undefined && this.marking === null && design.open_note_count === 0 && design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE);
-  }
-
-  // Marks the plan that was read ready, with the version it was read at.
-  async markReady() {
-    const review = this.reviewing;
-    if (!review?.design || !this.canMarkReady || !review.item.plan) return;
-    this.marking = review.item.student.id;
-    const result = await setIepReadiness(review.item.plan.id, { expected_version: review.design.version, readiness: IepReadiness.READY });
-    this.marking = null;
-    this.reviewing = null;
-    if (result.status === LoadStatus.OK) toast.success(IepText.READY_MARKED);
-    else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
-    else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
-    await Promise.all([this.load(), this.loadCounts()]);
   }
 
   goTo(page: number) {

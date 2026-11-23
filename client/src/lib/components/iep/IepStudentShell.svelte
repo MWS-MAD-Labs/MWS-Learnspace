@@ -1,0 +1,160 @@
+<script lang="ts">
+  import { ArrowLeft } from "@lucide/svelte";
+  import { onMount, type Snippet } from "svelte";
+  import { afterNavigate, goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { LoadStatus } from "#lib/constants/academic.ts";
+  import IepWeekPanel from "#lib/components/iep/IepWeekPanel.svelte";
+  import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
+  import { IepPlanStatus } from "#lib/constants/iep.ts";
+  import { Permission } from "#lib/constants/permissions.ts";
+  import { Route } from "#lib/constants/routes.ts";
+  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
+  import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
+  import { session } from "#lib/stores/session.svelte.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, planHasWeeks, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+
+  let { children }: { children: Snippet } = $props();
+
+  const studentId = page.params.id ?? "";
+  const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
+  // The page before this one, so Back takes one step back inside the student. The layout stays through every tab.
+  let previous = $state<{ pathname: string; search: string } | null>(null);
+  afterNavigate(({ from }) => {
+    previous = from ? { pathname: from.url.pathname, search: from.url.search } : null;
+  });
+  const backHref = $derived(iepBackTarget(previous, page.url.pathname, studentId));
+  const student = new IepDesignState(studentId, schoolToday, weekOfSearch(page.url.searchParams));
+  provideIepStudent(student);
+
+  // Someone with no part in the IEP has no business here: this address goes home.
+  $effect(() => {
+    if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
+  });
+
+  onMount(() => {
+    if (allowed) student.load();
+  });
+
+  const design = $derived(student.design);
+  const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
+  const ready = $derived(planHasWeeks(status));
+  const months = $derived(planMonths(student.calendar, student.plans));
+  const shownMonth = $derived(student.weekMonth ?? design?.plan?.month ?? "");
+  // The week looked at stays in the address, so a reload and a shared link come back to it. This week needs no mark.
+  const week = $derived(student.isThisWeek ? null : (design?.plan?.period_start ?? null));
+  const plainTabs = $derived(iepStudentTabs(studentId, ready));
+  const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
+  const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs) ?? "", week));
+
+  const keepWeekInAddress = () => goto(withWeek(page.url.pathname, week), { replaceState: true });
+  async function pick(planId: string | null) {
+    await student.selectPlan(planId);
+    await keepWeekInAddress();
+  }
+  // The overview, evidence and reports are for a ready plan; for any other the address goes to the plan.
+  const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);
+
+  $effect(() => {
+    if (student.status === LoadStatus.OK && waiting) void goto(iepPlanRoute(studentId), { replaceState: true });
+  });
+</script>
+
+{#snippet back()}
+  <IconLink href={backHref} label={IepText.BACK} icon={ArrowLeft} />
+{/snippet}
+
+{#if allowed}
+  <section class="page">
+    {#if student.status === LoadStatus.OK && design}
+      <PageHeader title={design.student.full_name} action={back} />
+      <p class="state">
+        {#if design.student.class}<span>{design.student.class.name}</span>{/if}
+        {IepText.PLAN_LABEL}
+        <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
+        {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planWeekName(design.plan)}</span>{/if}
+      </p>
+      {#if tabs.length > 1}
+        <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />
+      {/if}
+      <div class="body" class:with-panel={student.plans.length > 1 && design.plan}>
+        <div class="content">
+          {#if !waiting}
+            {@render children()}
+          {/if}
+        </div>
+        {#if student.plans.length > 1 && design.plan}
+          <IepWeekPanel
+            months={months}
+            month={shownMonth}
+            weeks={weeksOfMonth(student.calendar, student.plans, shownMonth)}
+            selected={design.plan.period_start}
+            away={!student.isThisWeek}
+            onselect={(id) => pick(id)}
+            onmonth={(month) => student.setWeekMonth(month)}
+            onthisweek={() => pick(null)}
+          />
+        {/if}
+      </div>
+    {:else if student.status === LoadStatus.FORBIDDEN || student.status === LoadStatus.NOT_FOUND}
+      <PageHeader title={IepText.TITLE} action={back} />
+      <EmptyState title={IepText.FAILED_TITLE} />
+    {:else if student.status === LoadStatus.UNAVAILABLE}
+      <ErrorState title={IepText.FAILED_TITLE} onretry={() => student.load()} />
+    {:else}
+      <InlineLoader label={IepText.LOADING} />
+    {/if}
+  </section>
+{/if}
+
+<style lang="scss">
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  // The page and, beside it, the weeks of the student; above it on a narrow screen.
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+
+    &.with-panel {
+      @include desktop-up {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+
+        > :global(.panel) {
+          position: sticky;
+          top: var(--space-4);
+        }
+      }
+
+      @include mobile {
+        > :global(.panel) {
+          order: -1;
+        }
+      }
+    }
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+</style>
