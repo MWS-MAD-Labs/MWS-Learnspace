@@ -10,7 +10,9 @@
   const student = new IepDesignState("", () => "");
   student.planId = PLAN_ID;
   provideIepStudent(student);
-  onstudent?.(student);
+  $effect.pre(() => {
+    onstudent?.(student);
+  });
 </script>
 
 <Page />

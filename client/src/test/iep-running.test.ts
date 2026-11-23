@@ -46,7 +46,7 @@ describe("what a card reads of a report", () => {
 
     const goals = runningGoals(report({ current: { ...report().current, snapshot } }));
 
-    expect(goals).toEqual([{ id: first.goal_id, title: "Greets a classmate by name", achieved: true, progress: "Greeted three classmates", weeks: 2 }]);
+    expect(goals).toEqual([{ id: first.goal_id, title: "Greets a classmate by name", achieved: true, progress: "Greeted three classmates", weeks: 2, scores: [{ week: "2026-09-14", score: 4 }, { week: "2026-09-21", score: 4 }] }]);
   });
 
   it("waits for the end of the days only for a report nobody has sent, whose days are not over", () => {
@@ -65,5 +65,12 @@ describe("what a card reads of a report", () => {
       ["October 2026", october.id],
       ["November 2026", monthly.id],
     ]);
+  });
+
+  it("leaves out the months still to come that have no report, and keeps one that has", () => {
+    const calendar = [{ month: "2026-09" }, { month: "2026-10" }, { month: "2026-11" }, { month: "2026-12" }];
+
+    expect(monthRows(calendar, [], "2026-10-15").map((row) => row.label)).toEqual(["September 2026", "October 2026"]);
+    expect(monthRows(calendar, [{ ...monthly, period_start: "2026-12-01" }], "2026-10-15").map((row) => row.label)).toEqual(["September 2026", "October 2026", "December 2026"]);
   });
 });

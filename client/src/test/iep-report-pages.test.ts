@@ -204,6 +204,23 @@ describe("/iep/reports/[id]", () => {
     for (const level of ["1 = Not Yet Observed", "2 = Emerging", "3 = Developing", "4 = Consistent", "5 = Independent"]) expect(within(guide).getByText(level)).toBeInTheDocument();
   });
 
+  it("draws the scores of a goal over its weeks only when there is more than one week, and cuts a long answer with a way to read it all", async () => {
+    await open();
+    expect(screen.queryByRole("img", { name: /Scores by week/ })).toBeNull();
+    cleanup();
+
+    const long = "Ananda menunjukkan kemampuan secara konsisten dalam sebagian besar situasi. ".repeat(4);
+    const entry = (week: string, score: number, outcome: string) => ({ ...reportSnapshot().entries[0]!, entry_id: `e7a10000-0000-4000-8000-0000000000${week.slice(8)}`, week_starting: week, score, response_outcome: outcome });
+    const snapshot = reportSnapshot({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", entries: [entry("2026-09-07", 2, "Early"), entry("2026-09-21", 5, long)] });
+    await open(report({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", current: { ...report().current, snapshot } }));
+
+    const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
+    expect(within(goal).getByRole("img", { name: /Scores by week: .*2 Emerging.*5 Independent/ })).toBeInTheDocument();
+    const more = within(goal).getByRole("button", { name: "Read more" });
+    await userEvent.click(more);
+    expect(within(goal).getByRole("button", { name: "Show less" })).toBeInTheDocument();
+  });
+
   it("keeps the earlier weeks of a longer report apart, under the latest one", async () => {
     const entry = (week: string, score: number, outcome: string) => ({ ...reportSnapshot().entries[0]!, entry_id: `e7a10000-0000-4000-8000-0000000000${week.slice(8)}`, week_starting: week, score, response_outcome: outcome });
     const snapshot = reportSnapshot({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", entries: [entry("2026-09-07", 2, "Needed help to find the card"), entry("2026-09-21", 5, "Asked for a break every time")] });

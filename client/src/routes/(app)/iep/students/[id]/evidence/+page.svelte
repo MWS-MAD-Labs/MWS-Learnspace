@@ -207,6 +207,11 @@
     gap: var(--space-5, var(--space-4));
   }
 
+  .goals > :global(.goal + .goal) {
+    padding-top: var(--space-5, var(--space-4));
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
   strong {
     color: var(--color-primary);
     font-weight: 600;

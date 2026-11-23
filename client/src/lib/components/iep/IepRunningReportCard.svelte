@@ -6,6 +6,8 @@
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, reportPeriodLabel, reportPeriodShort } from "#lib/utils/iep-report.ts";
   import { runningGoals, sendsAfterEnd, type RunningSlot } from "#lib/utils/iep-running.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
+  import ClampedText from "./ClampedText.svelte";
+  import ScoreStrip from "./ScoreStrip.svelte";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
   type Props = {
@@ -59,11 +61,14 @@
               <h4>{goal.title}</h4>
               <Badge label={goal.achieved ? IepGoalStatusLabel.ACHIEVED : IepGoalStatusLabel.ACTIVE} tone={goal.achieved ? BadgeTone.ACCENT : BadgeTone.INFO} />
             </div>
-            <p class="muted">{IepRunningText.BASED_ON} {goal.weeks} {goal.weeks === 1 ? IepRunningText.WEEK_NOTES_ONE : IepRunningText.WEEK_NOTES_MANY}</p>
+            <p class="muted line">
+              <ScoreStrip scores={goal.scores} />
+              <span>{IepRunningText.BASED_ON} {goal.weeks} {goal.weeks === 1 ? IepRunningText.WEEK_NOTES_ONE : IepRunningText.WEEK_NOTES_MANY}</span>
+            </p>
             {#if goal.progress}
               <div class="story">
                 <p class="label">{IepRunningText.PROGRESS}</p>
-                <p class="narrative">{goal.progress}</p>
+                <p class="narrative"><ClampedText text={goal.progress} lines={1} expandable={false} /></p>
               </div>
             {/if}
           </li>
@@ -157,6 +162,13 @@
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-3);
   }
 

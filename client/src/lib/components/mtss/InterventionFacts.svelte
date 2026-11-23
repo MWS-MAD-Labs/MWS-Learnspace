@@ -140,7 +140,4 @@
     font-size: var(--text-sm);
   }
 
-  .line {
-    flex-basis: 100%;
-  }
 </style>

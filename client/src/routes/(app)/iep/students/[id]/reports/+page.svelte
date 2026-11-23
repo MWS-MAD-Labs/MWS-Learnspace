@@ -5,6 +5,7 @@
   import IepReportTable from "#lib/components/iep/IepReportTable.svelte";
   import IepRunningReportCard from "#lib/components/iep/IepRunningReportCard.svelte";
   import IepSchoolYearReports from "#lib/components/iep/IepSchoolYearReports.svelte";
+  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepReportQuery } from "#lib/constants/api.ts";
@@ -79,7 +80,7 @@
       {#if running.status === LoadStatus.OK && student.calendar.length > 0}
         <section class="year" aria-labelledby="iep-school-year">
           <h2 id="iep-school-year">{IepRunningText.SCHOOL_YEAR}</h2>
-          <IepSchoolYearReports {studentId} rows={monthRows(student.calendar, running.items)} />
+          <IepSchoolYearReports {studentId} rows={monthRows(student.calendar, running.items, schoolToday())} />
         </section>
       {/if}
     {/if}

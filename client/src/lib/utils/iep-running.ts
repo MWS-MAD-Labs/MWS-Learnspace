@@ -1,6 +1,7 @@
 import { IepClosingText, IepRunningText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import type { IepReport, IepReportItem } from "#lib/validation/iep-report.ts";
+import { goalScores, type GoalScore } from "./iep-report.ts";
 import { firstPoint } from "./points.ts";
 import { monthYearLabel } from "./school-date.ts";
 
@@ -22,7 +23,7 @@ export function runningSlots(reports: readonly IepReportItem[], plan: { id: stri
 }
 
 // What a goal of a report says, in plain words: its name, how it is going now, and how many weeks that rests on.
-export type RunningGoal = { id: string; title: string; achieved: boolean; progress: string; weeks: number };
+export type RunningGoal = { id: string; title: string; achieved: boolean; progress: string; weeks: number; scores: GoalScore[] };
 
 export function runningGoals(report: IepReport): RunningGoal[] {
   const latest = new Map<string, { week: string; outcome: string }>();
@@ -36,6 +37,7 @@ export function runningGoals(report: IepReport): RunningGoal[] {
     achieved: goal.status === "ACHIEVED",
     progress: latest.get(goal.goal_id)?.outcome ?? "",
     weeks: goal.evidence_count,
+    scores: goalScores(report.current.snapshot, goal.goal_id),
   }));
 }
 
@@ -59,10 +61,12 @@ export const CLOSING_TYPE: Record<"MONTH" | "MID_SEMESTER" | "SEMESTER", IepRepo
 // The month of a monthly report, for the table of the school year.
 export type MonthRow = { month: string; label: string; item: IepReportItem | null };
 
-export function monthRows(calendar: readonly { month: string }[], reports: readonly IepReportItem[]): MonthRow[] {
-  return [...new Set(calendar.map((week) => week.month))].sort().map((month) => ({
+// With `today`, the months still to come that have no report are left out: a row of "no report yet" for each is only noise.
+export function monthRows(calendar: readonly { month: string }[], reports: readonly IepReportItem[], today: string | null = null): MonthRow[] {
+  const rows = [...new Set(calendar.map((week) => week.month))].sort().map((month) => ({
     month,
     label: monthYearLabel(`${month}-01`),
     item: reports.find((item) => item.report_type === IepReportType.MONTHLY && item.period_start.startsWith(month)) ?? null,
   }));
+  return today === null ? rows : rows.filter((row) => row.item !== null || row.month <= today.slice(0, 7));
 }

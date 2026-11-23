@@ -5,9 +5,11 @@
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { EvidenceSection, scoreName, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
-  import { goalCount, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { goalCount, goalScores, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
+  import ClampedText from "./ClampedText.svelte";
   import IepScoringGuide from "./IepScoringGuide.svelte";
+  import ScoreStrip from "./ScoreStrip.svelte";
 
   let { snapshot }: { snapshot: IepReportSnapshot } = $props();
 
@@ -35,24 +37,24 @@
 {/snippet}
 
 {#snippet weekNotesBlock(week: ReportWeekNotes)}
-  {#each parts(week) as part (part.id)}
-    <section class="part">
-      <h4>{part.title}</h4>
-      <p class="text">{part.text}</p>
-    </section>
-  {/each}
-  {#if week.home_school_points.length > 0}
-    <section class="part">
-      <h4>{sectionTitle(EvidenceSection.HOME_SCHOOL)}</h4>
-      <PointList points={week.home_school_points} />
-    </section>
-  {/if}
-  {#if week.special_note}
-    <section class="part">
-      <h4>{IepReportText.SPECIAL_NOTE}</h4>
-      <p class="text">{week.special_note}</p>
-    </section>
-  {/if}
+  <div class="columns">
+    {#each parts(week) as part (part.id)}
+      <section class="part">
+        <h4>{part.title}</h4>
+        <ClampedText text={part.text} />
+        {#if part.id === "challenges" && week.special_note}
+          <h4 class="special">{IepReportText.SPECIAL_NOTE}</h4>
+          <ClampedText text={week.special_note} />
+        {/if}
+      </section>
+    {/each}
+    {#if week.home_school_points.length > 0}
+      <section class="part">
+        <h4>{sectionTitle(EvidenceSection.HOME_SCHOOL)}</h4>
+        <PointList points={week.home_school_points} />
+      </section>
+    {/if}
+  </div>
 {/snippet}
 
 <div class="report">
@@ -68,15 +70,18 @@
       <dl class="rows">
         <div>
           <dt>{IepReportText.SCORE_LABEL}</dt>
-          <dd>{@render score(section.latest.score)}</dd>
+          <dd class="score">
+            {@render score(section.latest.score)}
+            {#if section.earlier.length > 0}<ScoreStrip scores={goalScores(snapshot, section.goal.goal_id)} />{/if}
+          </dd>
         </div>
         <div>
           <dt>{IepReportText.STRATEGY_USED}</dt>
-          <dd class="long">{section.latest.strategy_support}</dd>
+          <dd><ClampedText text={section.latest.strategy_support} /></dd>
         </div>
         <div>
           <dt>{IepReportText.HOW_IT_WENT}</dt>
-          <dd class="long">{section.latest.response_outcome}</dd>
+          <dd><ClampedText text={section.latest.response_outcome} /></dd>
         </div>
       </dl>
       {#if section.earlier.length > 0}
@@ -90,7 +95,7 @@
               </div>
               <div>
                 <dt>{IepReportText.HOW_IT_WENT}</dt>
-                <dd class="long">{entry.response_outcome}</dd>
+                <dd><ClampedText text={entry.response_outcome} /></dd>
               </div>
             </dl>
           {/each}
@@ -199,26 +204,35 @@
     line-height: 1.6;
   }
 
-  .long {
-    max-width: 70ch;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
+  .score {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  // The three parts of the notes of a week side by side, so none of them runs down the page.
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5, var(--space-4));
+
+    @include below-desktop {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .special {
+    margin-top: var(--space-2);
   }
 
   .part {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    max-width: 70ch;
+    min-width: 0;
   }
 
-  .text {
-    margin: 0;
-    color: var(--color-primary);
-    line-height: 1.6;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-  }
 
   .part :global(ul),
   .part :global(li) {

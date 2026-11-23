@@ -110,10 +110,6 @@
     gap: var(--space-3);
     font-size: var(--text-sm);
 
-    & + & {
-      padding-top: var(--space-5, var(--space-4));
-      border-top: 1px solid var(--color-border-subtle);
-    }
   }
 
   .head {

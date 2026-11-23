@@ -128,4 +128,9 @@
     gap: var(--space-5, var(--space-4));
     margin-block: var(--space-4);
   }
+
+  .goals > :global(.goal + .goal) {
+    padding-top: var(--space-5, var(--space-4));
+    border-top: 1px solid var(--color-border-subtle);
+  }
 </style>

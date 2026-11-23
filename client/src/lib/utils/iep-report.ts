@@ -127,6 +127,20 @@ export function reportGoalSections(snapshot: IepReportSnapshot): ReportGoalSecti
   });
 }
 
+// The score of a goal in each week it was written, the oldest week first: what a strip of scores draws.
+export type GoalScore = { week: string; score: number };
+
+export function goalScores(snapshot: IepReportSnapshot, goalId: string): GoalScore[] {
+  return snapshot.entries
+    .filter((entry) => entry.goal_id === goalId)
+    .map((entry) => ({ week: entry.week_starting, score: entry.score }))
+    .sort((a, b) => a.week.localeCompare(b.week));
+}
+
+// A text longer than this is cut to a few lines with a way to read the rest; a shorter one is shown whole.
+export const CLAMP_CHARS = 180;
+export const isClamped = (text: string, chars: number = CLAMP_CHARS) => text.trim().length > chars;
+
 export type ReportWeekNotes = { week_starting: string; strengths: string; challenges: string; special_note: string | null; home_school_points: string[] };
 
 // The notes of each week of a report, the newest first. A report made before the notes were written once for the week has them in its
