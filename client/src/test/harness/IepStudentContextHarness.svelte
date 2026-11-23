@@ -5,11 +5,12 @@
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
 
   // A tab of a student without its layout: gives it the state the layout would.
-  let { component: Page }: { component: Component } = $props();
+  let { component: Page, onstudent }: { component: Component; onstudent?: (student: IepDesignState) => void } = $props();
 
   const student = new IepDesignState("", () => "");
   student.planId = PLAN_ID;
   provideIepStudent(student);
+  onstudent?.(student);
 </script>
 
 <Page />

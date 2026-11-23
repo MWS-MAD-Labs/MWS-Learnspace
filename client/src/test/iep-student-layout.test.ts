@@ -352,7 +352,7 @@ describe("looking at another week of the student", () => {
 
   // A fetch whose answer for some paths is held until `release` is called, to tell which answer came last.
   function held(delayed: string[]) {
-    const queues = new Map<string, () => void>();
+    const queues = new Map<string, (() => void)[]>();
     const routes: Record<string, unknown> = {
       [DESIGN]: ok(planDesign(PLAN_ID)),
       [iepPlanReadPath(OTHER)]: ok(planDesign(OTHER)),
@@ -370,11 +370,11 @@ describe("looking at another week of the student", () => {
         const key = Object.keys(routes).find((path) => url.endsWith(path));
         const reply = key ? (routes[key] as ReturnType<typeof ok>) : emptyWeeks;
         const answer = () => new Response(JSON.stringify(reply.body ?? {}), { status: reply.status });
-        if (key && delayed.includes(key)) return new Promise<Response>((resolve) => queues.set(key, () => resolve(answer())));
+        if (key && delayed.includes(key)) return new Promise<Response>((resolve) => queues.set(key, [...(queues.get(key) ?? []), () => resolve(answer())]));
         return Promise.resolve(answer());
       }),
     );
-    return { calls, release: (path: string) => queues.get(path)?.() };
+    return { calls, release: (path: string) => queues.get(path)?.forEach((resolve) => resolve()) };
   }
 
   const loaded = async () => {
@@ -407,6 +407,32 @@ describe("looking at another week of the student", () => {
     const after = api.calls.slice(before);
     expect(after).toHaveLength(3);
     expect(after.some((url) => url.endsWith(PLANS) || url.endsWith(REPORTS))).toBe(false);
+  });
+
+  it("is not left switching when another tab asks for the plan to be read again in the middle of it", async () => {
+    const api = held([iepPlanReadPath(OTHER)]);
+    const state = await loaded();
+
+    const reading = state.selectPlan(OTHER);
+    state.markStale();
+    const refreshing = state.refreshIfStale();
+    api.release(iepPlanReadPath(OTHER));
+    await Promise.all([reading, refreshing]);
+
+    expect(state.switching).toBe(false);
+    expect(state.design?.plan?.id).toBe(OTHER);
+  });
+
+  it("does not move to another week while the page with text not saved says no", async () => {
+    const api = held([]);
+    const state = await loaded();
+    state.leaveGuard = async () => false;
+    const before = api.calls.length;
+
+    await state.selectPlan(OTHER);
+
+    expect(state.design?.plan?.id).toBe(PLAN_ID);
+    expect(api.calls.length).toBe(before);
   });
 
   it("says it is switching while the week is read, with the old week kept until the new one comes", async () => {

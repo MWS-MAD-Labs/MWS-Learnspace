@@ -118,10 +118,15 @@ export class IepEvidenceWeekState {
     this.refusal = null;
   }
 
+  // True when nothing is lost by leaving: there is no unsaved text, or the person agreed to let it go.
+  async confirmLeave(): Promise<boolean> {
+    return !this.dirty || (await confirm.ask({ title: IepEvidenceText.DISCARD_TITLE, message: IepEvidenceText.DISCARD_MESSAGE, confirmLabel: IepEvidenceText.DISCARD_CONFIRM }));
+  }
+
   // Leaving a week with unsaved text asks first.
   async selectWeek(week: string) {
     if (week === this.week) return;
-    if (this.dirty && !(await confirm.ask({ title: IepEvidenceText.DISCARD_TITLE, message: IepEvidenceText.DISCARD_MESSAGE, confirmLabel: IepEvidenceText.DISCARD_CONFIRM }))) return;
+    if (!(await this.confirmLeave())) return;
     await this.load(week);
   }
 

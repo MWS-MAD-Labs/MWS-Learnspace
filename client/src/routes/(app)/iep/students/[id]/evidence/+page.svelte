@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import IepEvidenceAttachments from "#lib/components/iep/IepEvidenceAttachments.svelte";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
@@ -28,20 +28,39 @@
 
   // Submitting a week can achieve a goal, so the plan tab reads the plan again when it is opened.
   const student = useIepStudent();
-  const state = new IepEvidenceWeekState(student.planId ?? "", schoolToday, () => {
-    student.markStale();
-    void student.refreshIfStale();
+  const makeState = () =>
+    new IepEvidenceWeekState(student.planId ?? "", schoolToday, () => {
+      student.markStale();
+      void student.refreshIfStale();
+    });
+  // The week of the evidence follows the week looked at: another week is another plan, so it is another state, read from the start.
+  let ws = $state.raw(makeState());
+
+  $effect(() => {
+    const planId = student.planId;
+    untrack(() => {
+      if (!planId || planId === ws.planId) return;
+      ws.releasePreviews();
+      ws = makeState();
+      if (allowed) void ws.load();
+    });
+  });
+
+  // Leaving the week with text that was not saved asks first, whatever moves away from it.
+  student.leaveGuard = () => ws.confirmLeave();
+  onDestroy(() => {
+    student.leaveGuard = null;
   });
   const mayWrite = $derived(canWriteReports(session.user?.permissions ?? []));
 
   onMount(() => {
     student.markStale();
     if (allowed) {
-      state.load();
+      ws.load();
       }
   });
 
-  const evidence = $derived(state.evidence);
+  const evidence = $derived(ws.evidence);
   const entryOf = (goalId: string) => evidence?.entries.find((entry) => entry.goal_id === goalId) ?? null;
   // Entries of goals that are no longer active, such as one achieved by this very week.
   const closedEntries = $derived(evidence ? evidence.entries.filter((entry) => !evidence.goals.some((goal) => goal.id === entry.goal_id)) : []);
@@ -51,12 +70,12 @@
 
 {#if allowed}
   <section class="page">
-    {#if state.status === LoadStatus.OK && evidence}
+    {#if ws.status === LoadStatus.OK && evidence}
       <div class="bar">
         <div class="week">
           <!-- A plan of one week has no other week to choose: the weeks of the student are in the panel beside the page. -->
-          {#if state.options.length > 1}
-            <Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={state.options} value={state.week} onchange={(week) => state.selectWeek(week)} />
+          {#if ws.options.length > 1}
+            <Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={ws.options} value={ws.week} onchange={(week) => ws.selectWeek(week)} />
           {/if}
           <span class="state">
             {IepEvidenceText.STATE_LABEL}
@@ -68,19 +87,19 @@
           {/if}
         </div>
         <div class="actions">
-          {#if state.canManage}
-            <Button label={IepEvidenceText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => state.openReopen()} />
+          {#if ws.canManage}
+            <Button label={IepEvidenceText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => ws.openReopen()} />
           {/if}
-          {#if state.canDiscard}
-            <Button label={IepGoalListText.DISCARD} variant={ButtonVariant.OUTLINE} onclick={() => state.discard()} />
+          {#if ws.canDiscard}
+            <Button label={IepGoalListText.DISCARD} variant={ButtonVariant.OUTLINE} onclick={() => ws.discard()} />
           {/if}
-          {#if state.open}
-            <Button label={IepEvidenceText.SAVE} variant={ButtonVariant.OUTLINE} disabled={!state.canSave} loading={state.saving} onclick={() => state.save()} />
-            <Button label={IepEvidenceText.SUBMIT} disabled={!state.canSubmit} loading={state.saving} onclick={() => state.submit()} />
+          {#if ws.open}
+            <Button label={IepEvidenceText.SAVE} variant={ButtonVariant.OUTLINE} disabled={!ws.canSave} loading={ws.saving} onclick={() => ws.save()} />
+            <Button label={IepEvidenceText.SUBMIT} disabled={!ws.canSubmit} loading={ws.saving} onclick={() => ws.submit()} />
           {/if}
         </div>
       </div>
-      {#if state.notStarted}
+      {#if ws.notStarted}
         <p class="note">{IepEvidenceText.NOT_STARTED}</p>
       {/if}
       {#if locked}
@@ -101,27 +120,27 @@
               title={firstPoint(goal.goal_text)}
               goalRest={restPoints(goal.goal_text)}
               entry={entryOf(goal.id)}
-              form={state.forms[goal.id]}
+              form={ws.forms[goal.id]}
               note={!goal.can_write && mayWrite ? IepEvidenceText.NOT_YOURS : undefined}
-              {state}
+              state={ws}
             />
           {/each}
           {#each closedEntries as entry (entry.id)}
-            <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} {state} />
+            <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} state={ws} />
           {/each}
         </div>
         </section>
-        <IepEvidenceNotes {state} />
+        <IepEvidenceNotes state={ws} />
         </Card>
       {/if}
-      {#if state.attachments.length > 0 || state.canAttach}
-        <IepEvidenceAttachments {state} />
+      {#if ws.attachments.length > 0 || ws.canAttach}
+        <IepEvidenceAttachments state={ws} />
       {/if}
-      <IepEvidenceReopenDialog {state} />
-    {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
+      <IepEvidenceReopenDialog state={ws} />
+    {:else if ws.status === LoadStatus.FORBIDDEN || ws.status === LoadStatus.NOT_FOUND}
       <EmptyState title={IepEvidenceText.FAILED_TITLE} />
-    {:else if state.status === LoadStatus.UNAVAILABLE}
-      <ErrorState title={IepEvidenceText.FAILED_TITLE} onretry={() => state.load()} />
+    {:else if ws.status === LoadStatus.UNAVAILABLE}
+      <ErrorState title={IepEvidenceText.FAILED_TITLE} onretry={() => ws.load()} />
     {:else}
       <InlineLoader label={IepEvidenceText.LOADING} />
     {/if}

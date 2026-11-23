@@ -72,6 +72,10 @@ export class IepDesignState {
   #request = 0;
   // The latest reports belong to the student, not to a week, so they are read once and kept while the weeks change.
   #reportsRead = false;
+  // The newest read of the plan that came from another tab being opened: it never lets go of the read of a week.
+  #refresh = 0;
+  // A page with something not saved sets this, and the week is not left until it says so.
+  leaveGuard: (() => Promise<boolean>) | null = null;
 
   readonly goalRows = $derived(pageOf(visibleGoals(this.design?.goals ?? [], this.goalFilter), this.goalPage, Number(this.goalPageSize)));
   readonly errors = $derived(this.form ? goalFormErrors(this.form) : {});
@@ -159,6 +163,7 @@ export class IepDesignState {
   // Reads only what belongs to the week: its plan, its weeks of evidence and its progress, side by side. The plans of the student, the
   // calendar and the latest reports stay as they are.
   async selectPlan(planId: string | null) {
+    if (this.leaveGuard && !(await this.leaveGuard())) return;
     const request = ++this.#request;
     this.planId = planId;
     this.weekMonth = null;
@@ -214,9 +219,11 @@ export class IepDesignState {
   async refreshIfStale() {
     if (!this.#stale || this.status !== LoadStatus.OK) return;
     this.#stale = false;
-    const request = ++this.#request;
+    const request = this.#request;
+    const refresh = ++this.#refresh;
     const result = await this.#fetchDesign();
-    if (request !== this.#request) return;
+    // Another week was asked for, or another refresh was: this answer is not for what is looked at.
+    if (request !== this.#request || refresh !== this.#refresh) return;
     if (result.status === LoadStatus.OK) this.design = result.data;
     this.#reportsRead = false;
     await this.#loadWeeks(request);

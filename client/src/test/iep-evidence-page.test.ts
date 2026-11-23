@@ -128,6 +128,45 @@ describe("/iep/students/[id]/evidence", () => {
     expect(screen.queryByRole("button", { name: /^Week/ })).toBeNull();
   });
 
+  describe("another week of the student", () => {
+    const OTHER_PLAN = "5f3a0000-0000-4000-8000-0000000000bb";
+
+    it("reads the evidence of the new week when the week looked at changes, and shows nothing of the old one", async () => {
+      let student: { planId: string | null } | undefined;
+      const other = evidenceWeek({ goals: [evidenceGoal({ goal_text: "Shares a toy" })] });
+      mockApi({
+        [WEEK]: [ok(evidenceWeek())],
+        [WEEKS]: [ok(evidenceWeeks(PLAN_WEEKS))],
+        [iepEvidenceWeekPath(OTHER_PLAN, THIS_WEEK)]: [ok(other)],
+        [iepEvidenceWeeksPath(OTHER_PLAN)]: [ok(evidenceWeeks(PLAN_WEEKS))],
+      });
+      as(WRITER);
+      render(Harness, { component: EvidencePageRoute, onstudent: (value: { planId: string | null }) => (student = value) });
+      expect(await screen.findByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
+
+      student!.planId = OTHER_PLAN;
+
+      expect(await screen.findByRole("heading", { name: "Shares a toy" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Greets a classmate by name" })).toBeNull();
+    });
+
+    it("asks before the week is left with text that was not saved, and lets it go when the answer is no", async () => {
+      let student: { leaveGuard: (() => Promise<boolean>) | null } | undefined;
+      mockApi({ [WEEK]: [ok(evidenceWeek())], [WEEKS]: [ok(evidenceWeeks(PLAN_WEEKS))] });
+      as(WRITER);
+      render(Harness, { component: EvidencePageRoute, onstudent: (value: { leaveGuard: (() => Promise<boolean>) | null }) => (student = value) });
+      await screen.findByRole("heading", { name: "Greets a classmate by name" });
+      expect(await student!.leaveGuard!()).toBe(true);
+      await chooseGoal();
+      await fillForm();
+      const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      expect(await student!.leaveGuard!()).toBe(false);
+      expect(await student!.leaveGuard!()).toBe(true);
+      expect(ask).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("the sections of the week", () => {
     it("are A to E in order: progress, strengths, challenges, the home, and the documentation", async () => {
       await open();
