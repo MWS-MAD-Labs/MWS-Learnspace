@@ -1,0 +1,70 @@
+// The sections of the IEP of a semester, in the order of the school's document. The numbers shown are counted from this order, so the
+// document never skips one.
+export enum IepProgramSection {
+  IDENTITY = "IDENTITY",
+  TEAM = "TEAM",
+  PERFORMANCE = "PERFORMANCE",
+  SERVICES = "SERVICES",
+  GOALS = "GOALS",
+  SCHEDULE = "SCHEDULE",
+  MEASURES = "MEASURES",
+  HOME = "HOME",
+  CONSENT = "CONSENT",
+}
+
+export const IEP_PROGRAM_SECTIONS = Object.values(IepProgramSection);
+
+// Why the student needs an IEP.
+export enum IepNeedBasis {
+  IDENTIFIED = "IDENTIFIED",
+  NOT_FORMAL = "NOT_FORMAL",
+}
+
+// The members of the team that sign the IEP.
+export enum IepTeamRole {
+  PRINCIPAL = "PRINCIPAL",
+  CLASS_TEACHER = "CLASS_TEACHER",
+  SE_TEACHER = "SE_TEACHER",
+  SE_HEAD = "SE_HEAD",
+  PARENT = "PARENT",
+}
+
+// How a subject or a service is adapted: a modification, an accommodation, or a choice.
+export enum IepAdaptation {
+  MODIFICATION = "MODIFICATION",
+  ACCOMMODATION = "ACCOMMODATION",
+  OPTION = "OPTION",
+}
+
+export enum IepConsentDecision {
+  AGREE = "AGREE",
+  DISAGREE = "DISAGREE",
+}
+
+export enum IepProgramCommand {
+  SUBMIT = "SUBMIT",
+  APPROVE = "APPROVE",
+  RETURN = "RETURN",
+  REOPEN = "REOPEN",
+}
+
+export enum IepProgramErrorMessage {
+  INVALID_SECTION = "Section must be one of the sections of the IEP",
+  INVALID_KIND = "Kind must be a kind of IEP list",
+  INVALID_COMMAND = "Command must be SUBMIT, APPROVE, RETURN or REOPEN",
+  INVALID_DATE = "Dates are written as YYYY-MM-DD",
+  INVALID_ACTIVE = "Active must be true or false",
+  NOT_FOUND = "IEP not found",
+  SEMESTER_NOT_FOUND = "Semester not found",
+  ALREADY_EXISTS = "This student already has an IEP for the semester",
+  NOT_DRAFT = "The IEP can be written only while it is a draft",
+  NOT_IN_REVIEW = "The IEP is not waiting for the coordinator",
+  NOT_APPROVED = "The IEP is not approved",
+  CONSENT_NOT_YET = "The consent is recorded once the IEP is with the coordinator or approved",
+  REASON_REQUIRED = "Say why the IEP goes back",
+  INCOMPLETE = "Write the reason for the IEP and at least one long term goal with a short term goal before sending it",
+  NOT_IN_LIST = "Choose from the list of the school",
+  DUPLICATE = "Each choice can be made once",
+  CATALOG_NOT_FOUND = "List item not found",
+  CATALOG_EXISTS = "This item is already in the list",
+}

@@ -1,0 +1,85 @@
+import type { IepProgramSections } from "../validation/iep-program-validation";
+import { IepProgramSection } from "../constants/iep-program";
+import { formatIsoDate } from "../utils/date";
+
+// What a new IEP holds: every section empty.
+export const emptySections = (): IepProgramSections => ({
+  [IepProgramSection.IDENTITY]: { need_basis: null, birth_date: null, address: "", phone: "", placement: null },
+  [IepProgramSection.TEAM]: { start_date: null, members: [] },
+  [IepProgramSection.PERFORMANCE]: { assessments: "", areas: [] },
+  [IepProgramSection.SERVICES]: { subjects: [], non_academic: { duration: "", frequency: "", location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
+  [IepProgramSection.GOALS]: { goals: [], learning: [] },
+  [IepProgramSection.SCHEDULE]: { services: [] },
+  [IepProgramSection.MEASURES]: { methods: [], other: "", communication: [] },
+  [IepProgramSection.HOME]: { points: [] },
+  [IepProgramSection.CONSENT]: { decision: null, name: "", date: null },
+});
+
+type Goals = IepProgramSections[IepProgramSection.GOALS];
+
+// The goals as they are read: the ids every goal and short term goal keeps, and the numbers counted from the order (1, 1.1, 1.2, 2, 2.1).
+export type IepProgramGoalsResponse = {
+  goals: (Omit<Goals["goals"][number], "id" | "short_goals"> & {
+    id: string;
+    number: string;
+    short_goals: (Omit<Goals["goals"][number]["short_goals"][number], "id"> & { id: string; number: string })[];
+  })[];
+  learning: Goals["learning"];
+};
+
+export type IepProgramContent = Omit<IepProgramSections, IepProgramSection.GOALS> & { [IepProgramSection.GOALS]: IepProgramGoalsResponse };
+
+export function numberGoals(goals: Goals): IepProgramGoalsResponse {
+  return {
+    learning: goals.learning,
+    goals: goals.goals.map((goal, index) => ({
+      ...goal,
+      id: goal.id as string,
+      number: String(index + 1),
+      short_goals: goal.short_goals.map((short, shortIndex) => ({ ...short, id: short.id as string, number: `${index + 1}.${shortIndex + 1}` })),
+    })),
+  };
+}
+
+export type IepProgramResponse = {
+  id: string;
+  student: { id: string; nis: string | null; full_name: string };
+  semester: { id: string; name: string; start_date: string; end_date: string };
+  status: "DRAFT" | "IN_REVIEW" | "APPROVED";
+  version: number;
+  // The SE teacher of the student writes the draft.
+  can_write: boolean;
+  // The coordinator sends it back, approves it, reopens it and records the consent.
+  can_manage: boolean;
+  can_record_consent: boolean;
+  content: IepProgramContent;
+  submitted_at: string | null;
+  approved_at: string | null;
+  approved_by: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type IepProgramItemResponse = {
+  id: string;
+  semester: { id: string; name: string };
+  status: "DRAFT" | "IN_REVIEW" | "APPROVED";
+  version: number;
+  updated_at: string;
+};
+
+export type IepProgramListResponse = {
+  items: IepProgramItemResponse[];
+  // Whether the caller may start the IEP of a semester for this student.
+  can_create: boolean;
+};
+
+export type IepCatalogItemResponse = { id: string; kind: string; label: string; position: number; is_active: boolean; version: number };
+
+export const semesterInfo = (semester: { id: string; name: string; start_date: Date; end_date: Date }) => ({
+  id: semester.id,
+  name: semester.name,
+  start_date: formatIsoDate(semester.start_date),
+  end_date: formatIsoDate(semester.end_date),
+});

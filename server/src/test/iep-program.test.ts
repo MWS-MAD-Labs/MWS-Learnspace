@@ -1,0 +1,217 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { IepProgramCommand, IepProgramSection } from "../constants/iep-program";
+import { Permission } from "../permissions";
+import { prismaClient } from "../lib/prisma";
+import type { IepProgramListResponse, IepProgramResponse, IepCatalogItemResponse } from "../model/iep-program-model";
+import { emptySections } from "../model/iep-program-model";
+import { MANAGER, SECONDARY, WIDE, WRITER, iepWorld } from "./iep-world";
+
+const world = iepWorld("pg");
+const { call, signIn } = world;
+
+beforeAll(() => world.setup());
+afterAll(async () => {
+  await prismaClient.iepCatalogItem.deleteMany({ where: { label: { startsWith: "Test " } } });
+  await world.teardown();
+});
+beforeEach(() => world.reset());
+
+const semesterId = async () => (await prismaClient.semester.findFirstOrThrow({ orderBy: { position: "asc" } })).id;
+const programsPath = (student: string) => `/api/iep/students/${world.id(student)}/programs`;
+const section = (id: string, key: IepProgramSection, cookie: string, version: number, data: unknown) => call<IepProgramResponse>("PUT", `/api/iep/programs/${id}/sections/${key}`, cookie, { expected_version: version, data });
+const command = (id: string, cookie: string, version: number, name: IepProgramCommand, reason?: string) => call<IepProgramResponse>("POST", `/api/iep/programs/${id}/commands`, cookie, { expected_version: version, command: name, ...(reason ? { reason } : {}) });
+
+const goals = (over: Record<string, unknown> = {}) => ({
+  goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Reads aloud with the teacher" }] }, { statement: "Reads two pages alone", strategies: [] }] }, { area: "Area Kognitif", statement: "Follows steps", short_goals: [{ statement: "Follows two steps", strategies: [] }] }],
+  learning: [],
+  ...over,
+});
+
+async function started() {
+  const teacher = await signIn(world.teacherOne, WRITER);
+  const created = await call<IepProgramResponse>("POST", programsPath("ana"), teacher, { semester_id: await semesterId() });
+  return { teacher, id: created.body.data!.id, program: created.body.data! };
+}
+
+describe("starting the IEP of a semester", () => {
+  it("is for the SE teacher of the student, once for a semester, and starts with every section empty and in draft", async () => {
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const body = { semester_id: await semesterId() };
+
+    const created = await call<IepProgramResponse>("POST", programsPath("ana"), teacher, body);
+
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ status: "DRAFT", version: 1, can_write: true, can_manage: false, can_record_consent: false });
+    expect(created.body.data!.content).toMatchObject({ [IepProgramSection.GOALS]: { goals: [], learning: [] }, [IepProgramSection.CONSENT]: { decision: null } });
+    expect((await call("POST", programsPath("ana"), teacher, body)).status).toBe(409);
+    expect((await call("POST", programsPath("dee"), teacher, body)).status).toBe(403);
+    expect((await call("POST", programsPath("ana"), await signIn(world.coordinator, MANAGER), body)).status).toBe(403);
+    expect((await call("POST", programsPath("ana"), teacher, { semester_id: "5d2c0000-0000-4000-8000-000000000001" })).status).toBe(404);
+  });
+
+  it("lists the IEPs of a student for whoever may read them, with whether the caller may start one", async () => {
+    await started();
+
+    const reader = await call<IepProgramListResponse>("GET", programsPath("ana"), await signIn(world.coordinator, MANAGER));
+    const teacher = await call<IepProgramListResponse>("GET", programsPath("ana"), await signIn(world.teacherOne, WRITER));
+
+    expect(reader.body.data!.items).toHaveLength(1);
+    expect(reader.body.data).toMatchObject({ can_create: false });
+    expect(teacher.body.data).toMatchObject({ can_create: true });
+  });
+});
+
+describe("writing a section", () => {
+  it("saves it with the version, raises the version, and gives every goal and short term goal an id and a number", async () => {
+    const { teacher, id } = await started();
+
+    const saved = await section(id, IepProgramSection.GOALS, teacher, 1, goals());
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.data!.version).toBe(2);
+    const read = saved.body.data!.content[IepProgramSection.GOALS].goals;
+    expect(read.map((goal) => goal.number)).toEqual(["1", "2"]);
+    expect(read[0]!.short_goals.map((short) => short.number)).toEqual(["1.1", "1.2"]);
+    expect(read[0]!.id).toMatch(/^[0-9a-f-]{36}$/);
+    // Writing it again keeps the ids that came back.
+    const again = await section(id, IepProgramSection.GOALS, teacher, 2, { goals: read.map((goal) => ({ id: goal.id, area: goal.area, statement: goal.statement, short_goals: goal.short_goals.map((short) => ({ id: short.id, statement: short.statement, strategies: short.strategies })) })), learning: [] });
+    expect(again.body.data!.content[IepProgramSection.GOALS].goals[0]!.short_goals[0]!.id).toBe(read[0]!.short_goals[0]!.id);
+  });
+
+  it("refuses an old version, a section that does not fit, and someone who does not write this student", async () => {
+    const { teacher, id } = await started();
+    await section(id, IepProgramSection.HOME, teacher, 1, { points: ["Practise at home"] });
+
+    expect((await section(id, IepProgramSection.HOME, teacher, 1, { points: [] })).status).toBe(409);
+    expect((await section(id, IepProgramSection.HOME, teacher, 2, { points: [], extra: true })).status).toBe(400);
+    expect((await section(id, IepProgramSection.IDENTITY, teacher, 2, { need_basis: "SOMETHING", birth_date: null, address: "", phone: "", placement: null })).status).toBe(400);
+    expect((await section(id, IepProgramSection.HOME, await signIn(world.teacherTwo, WRITER), 2, { points: [] })).status).toBe(403);
+    expect((await section(id, IepProgramSection.HOME, await signIn(world.coordinator, MANAGER), 2, { points: [] })).status).toBe(403);
+  });
+
+  it("takes a choice only from the list of the school, or one that was already in the document", async () => {
+    const { teacher, id } = await started();
+    const placement = (label: string) => ({ need_basis: null, birth_date: null, address: "", phone: "", placement: label });
+
+    expect((await section(id, IepProgramSection.IDENTITY, teacher, 1, placement("Kelas Reguler dengan bantuan guru pembimbing"))).status).toBe(200);
+    expect((await section(id, IepProgramSection.IDENTITY, teacher, 2, placement("Kelas di bulan"))).status).toBe(400);
+    const item = await prismaClient.iepCatalogItem.findFirstOrThrow({ where: { label: "Kelas Reguler dengan bantuan guru pembimbing" } });
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    await call("PUT", `/api/iep/catalog/${item.id}/active`, coordinator, { is_active: false, expected_version: item.version });
+    try {
+      // Taken out of the list, it stays in the IEP that already chose it.
+      expect((await section(id, IepProgramSection.IDENTITY, teacher, 2, placement("Kelas Reguler dengan bantuan guru pembimbing"))).status).toBe(200);
+    } finally {
+      const now = await prismaClient.iepCatalogItem.findUniqueOrThrow({ where: { id: item.id } });
+      await call("PUT", `/api/iep/catalog/${item.id}/active`, coordinator, { is_active: true, expected_version: now.version });
+    }
+  });
+
+  it("does not take the same area or subject twice", async () => {
+    const { teacher, id } = await started();
+
+    const twice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", areas: [{ area: "Area Membaca", strengths: "", needs: "", impact: "" }, { area: "area membaca", strengths: "", needs: "", impact: "" }] });
+
+    expect(twice.status).toBe(400);
+  });
+});
+
+describe("the way an IEP goes", () => {
+  const fill = async (id: string, teacher: string) => {
+    await section(id, IepProgramSection.IDENTITY, teacher, 1, { need_basis: "IDENTIFIED", birth_date: "2011-11-20", address: "", phone: "", placement: null });
+    return section(id, IepProgramSection.GOALS, teacher, 2, goals());
+  };
+
+  it("is sent by the SE teacher only when it holds a reason and a goal with a short term goal, then approved by the coordinator", async () => {
+    const { teacher, id } = await started();
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    expect((await command(id, teacher, 1, IepProgramCommand.SUBMIT)).status).toBe(400);
+    const filled = await fill(id, teacher);
+
+    const sent = await command(id, teacher, filled.body.data!.version, IepProgramCommand.SUBMIT);
+    expect(sent.body.data).toMatchObject({ status: "IN_REVIEW", can_write: false });
+    expect((await section(id, IepProgramSection.HOME, teacher, sent.body.data!.version, { points: [] })).status).toBe(409);
+    expect((await command(id, teacher, sent.body.data!.version, IepProgramCommand.APPROVE)).status).toBe(403);
+
+    const approved = await command(id, coordinator, sent.body.data!.version, IepProgramCommand.APPROVE);
+    expect(approved.body.data).toMatchObject({ status: "APPROVED", can_manage: true });
+    expect(approved.body.data!.approved_by).toBe(world.coordinator.email);
+    expect(approved.body.data!.approved_at).not.toBeNull();
+  });
+
+  it("goes back with a reason, and an approved one is reopened with a reason", async () => {
+    const { teacher, id } = await started();
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    const filled = await fill(id, teacher);
+    const sent = await command(id, teacher, filled.body.data!.version, IepProgramCommand.SUBMIT);
+
+    expect((await command(id, coordinator, sent.body.data!.version, IepProgramCommand.RETURN)).status).toBe(400);
+    const back = await command(id, coordinator, sent.body.data!.version, IepProgramCommand.RETURN, "The goals need strategies");
+    expect(back.body.data).toMatchObject({ status: "DRAFT" });
+    const again = await command(id, teacher, back.body.data!.version, IepProgramCommand.SUBMIT);
+    const approved = await command(id, coordinator, again.body.data!.version, IepProgramCommand.APPROVE);
+    expect((await command(id, coordinator, approved.body.data!.version, IepProgramCommand.REOPEN)).status).toBe(400);
+    const reopened = await command(id, coordinator, approved.body.data!.version, IepProgramCommand.REOPEN, "A goal changed");
+    expect(reopened.body.data).toMatchObject({ status: "DRAFT", approved_at: null, approved_by: null });
+    const changes = await prismaClient.iepProgramChange.findMany({ where: { program_id: id }, orderBy: { created_at: "asc" }, select: { action: true } });
+    expect(changes.map((change) => change.action)).toContain("REOPENED");
+  });
+
+  it("records the consent once the IEP has left the draft, by the SE teacher or the coordinator, and not before", async () => {
+    const { teacher, id } = await started();
+    const consent = { decision: "AGREE", name: "Raden Soerjo Subiandono", date: "2026-11-23" };
+    const early = await section(id, IepProgramSection.CONSENT, teacher, 1, consent);
+    expect(early.status).toBe(409);
+    const filled = await fill(id, teacher);
+    const sent = await command(id, teacher, filled.body.data!.version, IepProgramCommand.SUBMIT);
+
+    const recorded = await section(id, IepProgramSection.CONSENT, await signIn(world.coordinator, MANAGER), sent.body.data!.version, consent);
+
+    expect(recorded.status).toBe(200);
+    expect(recorded.body.data!.content[IepProgramSection.CONSENT]).toMatchObject({ decision: "AGREE", name: "Raden Soerjo Subiandono" });
+    expect(recorded.body.data!.can_record_consent).toBe(true);
+    expect((await section(id, IepProgramSection.CONSENT, await signIn(world.coordinatorWide, WIDE, null), recorded.body.data!.version, { ...consent, date: "2026-11-24" })).status).toBe(200);
+  });
+
+  it("is read only by someone who may read the student, and by no other unit", async () => {
+    const { id } = await started();
+
+    expect((await call("GET", `/api/iep/programs/${id}`, await signIn(world.coordinator, MANAGER))).status).toBe(200);
+    expect((await call("GET", `/api/iep/programs/${id}`, await signIn(world.teacherTwo, WRITER))).status).toBe(403);
+    expect((await call("GET", `/api/iep/programs/${id}`, await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).status).toBe(403);
+    expect((await call("GET", `/api/iep/programs/5d2c0000-0000-4000-8000-000000000001`, await signIn(world.coordinator, MANAGER))).status).toBe(404);
+  });
+});
+
+describe("the lists of the school", () => {
+  it("come with what the school's IEP chooses from, and the coordinator adds, renames and takes out", async () => {
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    const list = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=EVALUATION_METHOD", await signIn(world.teacherOne, WRITER));
+    expect(list.body.data!.items.map((item) => item.label)).toContain("Portofolio");
+
+    const created = await call<IepCatalogItemResponse>("POST", "/api/iep/catalog", coordinator, { kind: "SUBJECT", label: "Test Seni" });
+    expect(created.status).toBe(201);
+    expect((await call("POST", "/api/iep/catalog", coordinator, { kind: "SUBJECT", label: "test seni" })).status).toBe(409);
+    const renamed = await call<IepCatalogItemResponse>("PUT", `/api/iep/catalog/${created.body.data!.id}`, coordinator, { label: "Test Seni Rupa", expected_version: 1 });
+    expect(renamed.body.data).toMatchObject({ label: "Test Seni Rupa", version: 2 });
+    expect((await call("PUT", `/api/iep/catalog/${created.body.data!.id}`, coordinator, { label: "Test Lagi", expected_version: 1 })).status).toBe(409);
+    const off = await call<IepCatalogItemResponse>("PUT", `/api/iep/catalog/${created.body.data!.id}/active`, coordinator, { is_active: false, expected_version: 2 });
+    expect(off.body.data!.is_active).toBe(false);
+    const active = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=SUBJECT", coordinator);
+    expect(active.body.data!.items.map((item) => item.label)).not.toContain("Test Seni Rupa");
+    const all = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=SUBJECT&include_inactive=true", coordinator);
+    expect(all.body.data!.items.map((item) => item.label)).toContain("Test Seni Rupa");
+  });
+
+  it("are changed by the coordinator only", async () => {
+    expect((await call("POST", "/api/iep/catalog", await signIn(world.teacherOne, WRITER), { kind: "SUBJECT", label: "Test Musik" })).status).toBe(403);
+    expect((await call("POST", "/api/iep/catalog", await signIn(world.noIep, [Permission.USE, Permission.IEP_READ]), { kind: "SUBJECT", label: "Test Musik" })).status).toBe(403);
+    expect((await call("POST", "/api/iep/catalog", await signIn(world.coordinator, MANAGER), { kind: "NOPE", label: "Test Musik" })).status).toBe(400);
+  });
+});
+
+describe("a new IEP", () => {
+  it("has every section empty so the form has something to show", () => {
+    expect(Object.keys(emptySections())).toEqual(Object.values(IepProgramSection));
+  });
+});

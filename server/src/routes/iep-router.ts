@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { LIMITS } from "../constants/limits";
 import { IepController } from "../controller/iep-controller";
+import { IepProgramController } from "../controller/iep-program-controller";
 import { authMiddleware } from "../middleware/auth-middleware";
 import {
   requireAnyPermission,
@@ -41,6 +42,12 @@ const canReview = [
 const canManageWeeks = [
   authMiddleware,
   requirePermission(Permission.USE, Permission.IEP_CALENDAR),
+] as const;
+// A section of an IEP of a semester is written by the SE teacher; the consent is recorded by the SE teacher or the coordinator. The service says which.
+const canEditProgram = [
+  authMiddleware,
+  requirePermission(Permission.USE),
+  requireAnyPermission(Permission.IEP_WRITE, Permission.IEP_MANAGE),
 ] as const;
 const canManage = [
   authMiddleware,
@@ -193,3 +200,14 @@ iepRouter.post(
 iepRouter.get("/reports/:id/publications", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportPublications(c),
 );
+
+// The IEP of a semester and the lists it chooses from.
+iepRouter.get("/students/:id/programs", readLimiterMiddleware, ...canRead, (c) => IepProgramController.list(c));
+iepRouter.post("/students/:id/programs", writeLimiterMiddleware, ...canWrite, (c) => IepProgramController.create(c));
+iepRouter.get("/programs/:id", readLimiterMiddleware, ...canRead, (c) => IepProgramController.get(c));
+iepRouter.put("/programs/:id/sections/:section", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.saveSection(c));
+iepRouter.post("/programs/:id/commands", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.command(c));
+iepRouter.get("/catalog", readLimiterMiddleware, ...canRead, (c) => IepProgramController.catalog(c));
+iepRouter.post("/catalog", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.createCatalogItem(c));
+iepRouter.put("/catalog/:id", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.updateCatalogItem(c));
+iepRouter.put("/catalog/:id/active", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.setCatalogItemActive(c));

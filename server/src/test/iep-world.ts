@@ -140,6 +140,7 @@ export function iepWorld(label: string) {
     },
     async reset() {
       const studentIds = { in: Object.values(ids) };
+      await prismaClient.iepProgram.deleteMany({ where: { student_id: studentIds } });
       await prismaClient.iepReportPublication.deleteMany({ where: { report: { student_id: studentIds } } });
       await prismaClient.iepReport.deleteMany({ where: { student_id: studentIds } });
       await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: studentIds } });
