@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { prismaClient } from "../lib/prisma";
 import type { IepWorkResponse } from "../service/iep-work-service";
 import { addDays } from "../utils/date";
-import { iepWorld, MANAGER, monday, READER, THIS_MONDAY, WRITER } from "./iep-world";
+import { iepWorld, MANAGER, monday, READER, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
 import { TEST_RUN_ID } from "./test-utils";
 
 const world = iepWorld("wk2");
@@ -25,10 +25,7 @@ const entry = (goalId: string) => ({
   score: 3,
   achievement_confirmed: false,
   strategy_support: "Cards",
-  response_outcome: "Greeted a classmate",
-  strengths: "Warm",
-  support_needs: "A reminder",
-  home_school_connection: "Practise",
+  response_outcome: "Greeted a classmate"
 });
 
 describe("the weekly work of an SE teacher", () => {
@@ -45,7 +42,7 @@ describe("the weekly work of an SE teacher", () => {
   it("says a draft of evidence is a draft, and drops the student once the week is submitted", async () => {
     const ready = await api.readyPlan("ana", world.teacherOne, { period_start: THIS_MONDAY });
     const cookie = await signIn(world.teacherOne, WRITER);
-    const body = { week_starting: THIS_MONDAY, expected_version: 0, entries: [entry(ready.design.goals[0]!.id)] };
+    const body = { week_starting: THIS_MONDAY, expected_version: 0, entries: [entry(ready.design.goals[0]!.id)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${ready.planId}/evidence`, cookie, body);
 
     expect((await work()).body.data!.items[0]).toMatchObject({ state: "DRAFT" });

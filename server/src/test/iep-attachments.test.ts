@@ -11,7 +11,7 @@ import type { IepEvidenceResponse } from "../model/iep-evidence-model";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
 import { cleanFileName } from "../service/iep-attachment-service";
 import { sniffAttachmentType } from "../utils/file-type";
-import { DIRECTOR, iepWorld, MANAGER, READER, SECONDARY, THIS_MONDAY, WRITER } from "./iep-world";
+import { DIRECTOR, iepWorld, MANAGER, READER, SECONDARY, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
 
 const world = iepWorld("at");
 const { api, signIn, call } = world;
@@ -38,7 +38,7 @@ const download = async (id: string, cookie: string) => web.request(`/api/iep/att
 const pathOf = async (id: string) => (await prismaClient.iepAttachment.findUniqueOrThrow({ where: { id }, select: { storage_key: true } })).storage_key;
 
 const ready = () => api.readyPlan("ana", world.teacherOne, { period_start: THIS_MONDAY });
-const entry = (goalId: string) => ({ goal_id: goalId, expected_goal_lifecycle_version: 1, score: 3, achievement_confirmed: false, strategy_support: "Cards", response_outcome: "Greeted", strengths: "Warm", support_needs: "A reminder", home_school_connection: "Practise" });
+const entry = (goalId: string) => ({ goal_id: goalId, expected_goal_lifecycle_version: 1, score: 3, achievement_confirmed: false, strategy_support: "Cards", response_outcome: "Greeted" });
 
 describe("what a file is", () => {
   it("is told by its first bytes, whatever its name says", () => {
@@ -81,7 +81,7 @@ describe("adding a file to the evidence of a week", () => {
   it("goes with the draft of the week: the version of the evidence is not moved by it", async () => {
     const { planId, design } = await ready();
     const cookie = await signIn(world.teacherOne, WRITER);
-    const body = { week_starting: THIS_MONDAY, expected_version: 0, entries: [entry(design.goals[0]!.id)] };
+    const body = { week_starting: THIS_MONDAY, expected_version: 0, entries: [entry(design.goals[0]!.id)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body);
 
     const res = await upload(planId, cookie, { bytes: PDF, name: "sheet.pdf" });
@@ -134,7 +134,7 @@ describe("adding a file to the evidence of a week", () => {
     expect((await upload(planId, await signIn(world.teacherOne, READER), { bytes: PNG, name: "x.png" })).status).toBe(403);
 
     const cookie = await signIn(world.teacherOne, WRITER);
-    const body = { week_starting: THIS_MONDAY, expected_version: 0, entries: [entry(design.goals[0]!.id)] };
+    const body = { week_starting: THIS_MONDAY, expected_version: 0, entries: [entry(design.goals[0]!.id)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 });
     const locked = await upload(planId, cookie, { bytes: PNG, name: "late.png" });
@@ -190,7 +190,7 @@ describe("reading a file", () => {
     const { planId, design } = await ready();
     const cookie = await signIn(world.teacherOne, WRITER);
     await upload(planId, cookie, { bytes: PNG, name: "work.png" });
-    const body = { week_starting: THIS_MONDAY, expected_version: 1, entries: [entry(design.goals[0]!.id)] };
+    const body = { week_starting: THIS_MONDAY, expected_version: 1, entries: [entry(design.goals[0]!.id)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body);
     await signIn(world.teacherOne, WRITER);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 2 });
@@ -225,7 +225,7 @@ describe("taking a file away", () => {
     expect((await call("DELETE", `/api/iep/attachments/${id}`, await signIn(world.coordinator, MANAGER))).status).toBe(403);
 
     const writer = await signIn(world.teacherOne, WRITER);
-    const body = { week_starting: THIS_MONDAY, expected_version: 1, entries: [entry(design.goals[0]!.id)] };
+    const body = { week_starting: THIS_MONDAY, expected_version: 1, entries: [entry(design.goals[0]!.id)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, writer, body);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, writer, { ...body, expected_version: 2 });
     const res = await call("DELETE", `/api/iep/attachments/${id}`, writer);

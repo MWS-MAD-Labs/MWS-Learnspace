@@ -96,6 +96,7 @@ export enum IepErrorMessage {
   DUPLICATE_GOAL_ENTRY = "A goal can appear only once in a week",
   EVIDENCE_NEEDS_READY_PLAN = "Evidence can be written once the IEP is ready",
   EVIDENCE_NEEDS_ENTRY = "Add at least one goal before submitting",
+  EVIDENCE_NEEDS_WEEK_NOTES = "Write the strengths, the challenges and at least one point for the home before submitting",
   EVIDENCE_NOT_FOUND = "No draft was saved for this week",
   EVIDENCE_LOCKED = "This week was submitted. A manager can reopen it",
   ATTACHMENT_NOT_FOUND = "Attachment not found",

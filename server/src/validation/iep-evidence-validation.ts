@@ -5,7 +5,20 @@ import { isoDate } from "./date-validation";
 
 const id = () => z.uuid(IepErrorMessage.INVALID_ID);
 const text = (max: number) => z.string().trim().min(1).max(max);
-const context = () => text(LIMITS.IEP_EVIDENCE_CONTEXT_MAX).nullable().optional().transform((value) => value ?? null);
+// What was seen of the whole week: free text that may stay empty in a draft, a note only the staff read, and points for the home.
+const weekText = () => z.string().trim().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).default("");
+const specialNote = () => z.string().trim().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable().optional().transform((value) => (value ? value : null));
+const homePoints = () =>
+  z
+    .array(text(LIMITS.IEP_POINT_MAX).refine((point) => !/[\r\n]/.test(point), IepErrorMessage.POINT_ONE_LINE))
+    .max(LIMITS.IEP_POINTS_MAX)
+    .default([]);
+const weekNotes = {
+  strengths: weekText(),
+  challenges: weekText(),
+  special_note: specialNote(),
+  home_school_points: homePoints(),
+};
 
 // A week is one of the weeks of the plan (four a month, the first of a month starts on its first day), so it can start on any day.
 const week = () => isoDate(IepErrorMessage.INVALID_WEEK);
@@ -25,12 +38,6 @@ const entry = z
     achievement_confirmed: z.boolean().default(false),
     strategy_support: text(LIMITS.IEP_EVIDENCE_TEXT_MAX),
     response_outcome: text(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
-    strengths: text(LIMITS.IEP_EVIDENCE_TEXT_MAX),
-    support_needs: text(LIMITS.IEP_EVIDENCE_TEXT_MAX),
-    home_school_connection: text(LIMITS.IEP_EVIDENCE_TEXT_MAX),
-    activity: context(),
-    setting: context(),
-    frequency: context(),
   })
   .strict()
   .refine((value) => !value.achievement_confirmed || value.score >= LIMITS.IEP_ACHIEVED_SCORE_MIN, {
@@ -48,11 +55,12 @@ export class IepEvidenceValidation {
 
   static readonly DISCARD_QUERY = z.object({ week_starting: week(), expected_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
 
-  static readonly SAVE = z.object({ week_starting: week(), expected_version: z.number().int().min(0), entries }).strict();
+  static readonly SAVE = z.object({ week_starting: week(), expected_version: z.number().int().min(0), entries, ...weekNotes }).strict();
 
   static readonly SUBMIT = z
-    .object({ week_starting: week(), expected_version: z.number().int().positive(), entries: entries.min(1, IepErrorMessage.EVIDENCE_NEEDS_ENTRY) })
-    .strict();
+    .object({ week_starting: week(), expected_version: z.number().int().positive(), entries: entries.min(1, IepErrorMessage.EVIDENCE_NEEDS_ENTRY), ...weekNotes })
+    .strict()
+    .refine((value) => value.strengths !== "" && value.challenges !== "" && value.home_school_points.length > 0, { error: IepErrorMessage.EVIDENCE_NEEDS_WEEK_NOTES, path: ["strengths"] });
 
   static readonly REOPEN = z
     .object({

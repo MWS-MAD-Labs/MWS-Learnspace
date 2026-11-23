@@ -40,21 +40,16 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
     achievement_confirmed: achieved,
     strategy_support: target.current.strategy_points.join("\n"),
     response_outcome: outcome,
-    strengths: "Warm and eager to join in",
-    support_needs: "A short reminder at the door",
-    home_school_connection: "Practise the same routine at home",
-    activity: "Morning circle",
-    setting: "Classroom",
-    frequency: "Daily",
   });
+  const weekNotes = { strengths: "Warm and eager to join in", challenges: "A short reminder at the door", special_note: null, home_school_points: ["Practise the same routine at home"] };
   const readyPlan = async (planId: string) => {
     const design = await IepService.getPlan(planId, teacher);
     return IepService.setReadiness(planId, { expected_version: design.version, readiness: IepReadiness.READY }, coordinator);
   };
   const planOf = async (start: string) => (await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: studentId, period_start: parseIsoDate(start) }, select: { id: true } })).id;
   const submitWeek = async (planId: string, week: string, entries: IepEvidenceEntryRequest[]) => {
-    await IepEvidenceService.save(planId, { week_starting: week, expected_version: 0, entries }, teacher);
-    await IepEvidenceService.submit(planId, { week_starting: week, expected_version: 1, entries }, teacher);
+    await IepEvidenceService.save(planId, { week_starting: week, expected_version: 0, entries, ...weekNotes }, teacher);
+    await IepEvidenceService.submit(planId, { week_starting: week, expected_version: 1, entries, ...weekNotes }, teacher);
   };
   // The weekly report was built when the week was submitted; it is sent and approved by the coordinator, which ends its review.
   const approve = async (planId: string) => {
@@ -84,7 +79,7 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   // The plan of this week was made by the last submitted week, with the goal still active, and has a draft of evidence.
   const running = await readyPlan(await planOf(thisMonday));
   const [continued] = running.goals;
-  if (continued && running.plan) await IepEvidenceService.save(running.plan.id, { week_starting: thisMonday, expected_version: 0, entries: [entry(continued, 4, "Greeted classmates on three days so far")] }, teacher);
+  if (continued && running.plan) await IepEvidenceService.save(running.plan.id, { week_starting: thisMonday, expected_version: 0, entries: [entry(continued, 4, "Greeted classmates on three days so far")], ...weekNotes }, teacher);
 
   return { evidenceWeeks: 5, reports: 4 };
 }

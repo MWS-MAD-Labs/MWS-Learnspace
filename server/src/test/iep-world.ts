@@ -26,6 +26,7 @@ export const WIDE = [...MANAGER, Permission.SCOPE_ORGANIZATION];
 export const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
 
 // The Mondays the tests build plans on, relative to today so that they never overlap by accident.
+export const WEEK_NOTES = { strengths: "Warm and eager", challenges: "A reminder at the door", special_note: null, home_school_points: ["Practise at home"] };
 export const THIS_MONDAY = mondayOf(todayIn(SCHOOL_TIME_ZONE));
 export const monday = (weeksFromNow: number) => addDays(THIS_MONDAY, 7 * weeksFromNow);
 

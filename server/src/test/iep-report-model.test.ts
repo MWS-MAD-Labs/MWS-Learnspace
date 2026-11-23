@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { IepReportType } from "../generated/prisma/client";
-import { buildSummarySnapshot, type IepReportSnapshot, type IepReportSnapshotGoal } from "../model/iep-report-model";
+import { buildSummarySnapshot, toParentSafeReport, type IepReportSnapshot, type IepReportSnapshotGoal } from "../model/iep-report-model";
 
 const STUDENT = { id: "5d2c0000-0000-4000-8000-000000000001", full_name: "Ana" };
 const CHAIN = "aaaa0000-0000-4000-8000-000000000001";
@@ -33,12 +33,6 @@ const week = (start: string, goals: IepReportSnapshotGoal[]): { snapshot: IepRep
       achievement_confirmed: false,
       strategy_support: "x",
       response_outcome: "y",
-      strengths: "z",
-      support_needs: "a",
-      home_school_connection: "b",
-      activity: null,
-      setting: null,
-      frequency: null,
     })),
   },
   plan: { period_start: start, period_end: start, weeks: 1 },
@@ -70,5 +64,37 @@ describe("a summary follows a goal by its chain, not by its words", () => {
     const summary = sum([week("2026-11-02", [goal("g1", "Old words")]), week("2026-11-09", [goal("g2", "Old words")]), week("2026-11-16", [goal("g3", "Other words")])]);
 
     expect(summary.goals.map((item) => [item.goal_text, item.evidence_count])).toEqual([["Old words", 2], ["Other words", 1]]);
+  });
+});
+
+describe("the notes of the week in a report", () => {
+  const notes = (start: string, over: Partial<NonNullable<IepReportSnapshot["week_notes"]>[number]> = {}) => ({ week_starting: start, strengths: `Strengths ${start}`, challenges: `Challenges ${start}`, special_note: `Special ${start}`, home_school_points: [`Home ${start}`], ...over });
+  const withNotes = (start: string) => {
+    const source = week(start, [goal("g1", "Greets")]);
+    return { ...source, snapshot: { ...source.snapshot, week_notes: [notes(start)] } };
+  };
+
+  it("sums up the notes of every week in the order of the weeks", () => {
+    const summary = sum([withNotes("2026-11-09"), withNotes("2026-11-02")]);
+
+    expect(summary.week_notes?.map((item) => item.week_starting)).toEqual(["2026-11-02", "2026-11-09"]);
+  });
+
+  it("gives the guardian the notes of the latest week as points, and never the special note", () => {
+    const summary = sum([withNotes("2026-11-02"), withNotes("2026-11-09")]);
+
+    const safe = toParentSafeReport(summary, new Date("2026-12-01T00:00:00Z"));
+
+    expect(safe).toMatchObject({ strengths: "Strengths 2026-11-09", challenges: "Challenges 2026-11-09", home_school_points: ["Home 2026-11-09"] });
+    expect(JSON.stringify(safe)).not.toContain("Special");
+  });
+
+  it("reads the notes of a snapshot made before they were written once for the week from its latest entry", () => {
+    const source = week("2026-11-02", [goal("g1", "Greets")]);
+    const old = { ...source.snapshot, entries: source.snapshot.entries.map((entry) => ({ ...entry, strengths: "Warm", support_needs: "A reminder", home_school_connection: "Practise\n\nRead together" })) };
+
+    const safe = toParentSafeReport(old, new Date("2026-12-01T00:00:00Z"));
+
+    expect(safe).toMatchObject({ strengths: "Warm", challenges: "A reminder", home_school_points: ["Practise", "Read together"] });
   });
 });

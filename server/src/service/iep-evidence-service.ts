@@ -152,16 +152,18 @@ async function writeEntries(tx: Tx, evidenceId: string, entries: IepEvidenceEntr
       achievement_confirmed: entry.achievement_confirmed,
       strategy_support: entry.strategy_support,
       response_outcome: entry.response_outcome,
-      strengths: entry.strengths,
-      support_needs: entry.support_needs,
-      home_school_connection: entry.home_school_connection,
-      activity: entry.activity,
-      setting: entry.setting,
-      frequency: entry.frequency,
       author_id: principal.user.id,
     })),
   });
 }
+
+// The notes of the whole week, the same for every goal. A save of the week writes them as they are in the request.
+const weekNotesOf = (request: { strengths: string; challenges: string; special_note: string | null; home_school_points: string[] }) => ({
+  strengths: request.strengths,
+  challenges: request.challenges,
+  special_note: request.special_note,
+  home_school_points: request.home_school_points,
+});
 
 export const log = (tx: Tx, planId: string, evidenceId: string, goalId: string | null, action: IepAction, principal: AuthPrincipal, reason: string | null = null) =>
   tx.iepChange.create({ data: { plan_id: planId, evidence_id: evidenceId, goal_id: goalId, action, reason, changed_by_id: principal.user.id } });
@@ -197,6 +199,10 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
       can_write: canWriteGoal(goal, principal),
     })),
     entries: (evidence?.entries ?? []).map(toEntryResponse),
+    strengths: evidence?.strengths ?? "",
+    challenges: evidence?.challenges ?? "",
+    special_note: evidence?.special_note ?? null,
+    home_school_points: evidence?.home_school_points ?? [],
     attachments: (evidence?.attachments ?? []).map((row) => toAttachmentResponse(row, canAttach)),
     no_school: holidayNames.length > 0,
     holiday_names: holidayNames,
@@ -249,8 +255,8 @@ export class IepEvidenceService {
       if ((existing?.version ?? 0) !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       const evidence = existing
-        ? await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { version: { increment: 1 } } })
-        : await tx.iepWeeklyEvidence.create({ data: { student_id: plan.student_id, plan_id: planId, week_starting: parseIsoDate(request.week_starting), author_id: principal.user.id } });
+        ? await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), version: { increment: 1 } } })
+        : await tx.iepWeeklyEvidence.create({ data: { student_id: plan.student_id, plan_id: planId, week_starting: parseIsoDate(request.week_starting), author_id: principal.user.id, ...weekNotesOf(request) } });
       await writeEntries(tx, evidence.id, request.entries, goals, principal);
     });
     return respond(planId, request.week_starting, principal);
@@ -274,7 +280,7 @@ export class IepEvidenceService {
       if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       await writeEntries(tx, existing.id, request.entries, goals, principal);
-      await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { status: IepEvidenceStatus.SUBMITTED, submitted_at: now, version: { increment: 1 } } });
+      await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), status: IepEvidenceStatus.SUBMITTED, submitted_at: now, version: { increment: 1 } } });
       await log(tx, plan.id, existing.id, null, IepAction.EVIDENCE_SUBMITTED, principal);
       // Every confirmed achievement of the week counts, also the ones another teacher saved in the draft.
       const achieved = await tx.iepEvidenceEntry.findMany({ where: { evidence_id: existing.id, achievement_confirmed: true }, select: { goal_id: true, goal_lifecycle_version: true } });

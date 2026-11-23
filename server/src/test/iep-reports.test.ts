@@ -14,7 +14,7 @@ import { addDays, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
-import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WRITER } from "./iep-world";
+import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WEEK_NOTES, WRITER } from "./iep-world";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { TEST_RUN_ID, type TestPerson } from "./test-utils";
 
@@ -33,10 +33,7 @@ const entry = (goalId: string, score = 3) => ({
   score,
   achievement_confirmed: false,
   strategy_support: "Picture cards",
-  response_outcome: "Greeted two classmates",
-  strengths: "Warm",
-  support_needs: "A reminder",
-  home_school_connection: "Practise at home",
+  response_outcome: "Greeted two classmates"
 });
 
 // A ready plan of the week starting on `start`, with its evidence submitted when `written` is true.
@@ -62,7 +59,7 @@ async function weekPlan(student: string, who: TestPerson, start: string, written
 
 async function submitEvidence(planId: string, who: TestPerson, goalId: string, start: string, score = 3) {
   const cookie = await signIn(who, WRITER);
-  const body = { week_starting: start, expected_version: 0, entries: [entry(goalId, score)] };
+  const body = { week_starting: start, expected_version: 0, entries: [entry(goalId, score)], ...WEEK_NOTES };
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 })).status).toBe(200);
 }
@@ -126,7 +123,7 @@ const reopenWeek = async (planId: string, start: string) => {
 const rewrite = async (planId: string, goalId: string, start: string, score: number) => {
   const cookie = await signIn(teacher, WRITER);
   const current = await call<{ version: number }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${start}`, cookie);
-  const body = { week_starting: start, expected_version: current.body.data!.version, entries: [entry(goalId, score)] };
+  const body = { week_starting: start, expected_version: current.body.data!.version, entries: [entry(goalId, score)], ...WEEK_NOTES };
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: body.expected_version + 1 })).status).toBe(200);
 };
@@ -210,7 +207,7 @@ describe("the weekly report of a plan", () => {
   it("makes no report for a draft of evidence", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2, false);
     const cookie = await signIn(teacher, WRITER);
-    await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, { week_starting: W2, expected_version: 0, entries: [entry(goalId)] });
+    await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, { week_starting: W2, expected_version: 0, entries: [entry(goalId)], ...WEEK_NOTES });
 
     expect((await generate(planId, cookie)).status).toBe(404);
   });
@@ -257,7 +254,7 @@ describe("the week a plan asks for, in the calendar", () => {
   it("counts a draft as owed, and builds the report once the week is submitted", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2, false);
     const cookie = await signIn(teacher, WRITER);
-    const body = { week_starting: W2, expected_version: 0, entries: [entry(goalId)] };
+    const body = { week_starting: W2, expected_version: 0, entries: [entry(goalId)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body);
 
     expect(await statusOf(planId)).toEqual([IepCoverageStatus.DRAFT]);
@@ -452,7 +449,7 @@ describe("the monthly, mid semester and semester reports", () => {
   it("keeps a goal achieved in week one in the month, and shows it with the weeks it was written", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W1, false);
     const cookie = await signIn(teacher, WRITER);
-    const body = { week_starting: W1, expected_version: 0, entries: [{ ...entry(goalId, 5), achievement_confirmed: true }] };
+    const body = { week_starting: W1, expected_version: 0, entries: [{ ...entry(goalId, 5), achievement_confirmed: true }], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 });
     const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;

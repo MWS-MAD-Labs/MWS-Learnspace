@@ -25,12 +25,6 @@ export type IepEvidenceEntryResponse = {
   achievement_confirmed: boolean;
   strategy_support: string;
   response_outcome: string;
-  strengths: string;
-  support_needs: string;
-  home_school_connection: string;
-  activity: string | null;
-  setting: string | null;
-  frequency: string | null;
   author: string;
   updated_at: string;
 };
@@ -58,6 +52,11 @@ export type IepEvidenceResponse = {
   // The active goals a week can be written against.
   goals: IepEvidenceGoalResponse[];
   entries: IepEvidenceEntryResponse[];
+  // Written once for the whole week.
+  strengths: string;
+  challenges: string;
+  special_note: string | null;
+  home_school_points: string[];
   attachments: IepAttachmentResponse[];
   // True when every day of the week is a school holiday: nothing can be written.
   no_school: boolean;
@@ -113,12 +112,6 @@ export const toEntryResponse = (entry: EvidenceRow["entries"][number]): IepEvide
   achievement_confirmed: entry.achievement_confirmed,
   strategy_support: entry.strategy_support,
   response_outcome: entry.response_outcome,
-  strengths: entry.strengths,
-  support_needs: entry.support_needs,
-  home_school_connection: entry.home_school_connection,
-  activity: entry.activity,
-  setting: entry.setting,
-  frequency: entry.frequency,
   author: entry.author.email,
   updated_at: entry.updated_at.toISOString(),
 });

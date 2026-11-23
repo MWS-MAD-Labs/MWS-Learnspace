@@ -8,7 +8,7 @@ import type { IepEvidenceResponse, IepEvidenceWeeksResponse } from "../model/iep
 import { addDays, parseIsoDate } from "../utils/date";
 import { weekEndOf } from "../utils/iep-plan-period";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
-import { goal as goalBody, iepWorld, MANAGER, monday, READER, THIS_MONDAY, WRITER } from "./iep-world";
+import { goal as goalBody, iepWorld, MANAGER, monday, READER, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
 import { TEST_RUN_ID, type TestPerson } from "./test-utils";
 
 const world = iepWorld("ev");
@@ -36,13 +36,10 @@ const entry = (goalId: string, over: Record<string, unknown> = {}) => ({
   achievement_confirmed: false,
   strategy_support: "Picture cards",
   response_outcome: "Greeted two classmates with a prompt",
-  strengths: "Warm and eager",
-  support_needs: "A reminder at the door",
-  home_school_connection: "Practise names at dinner",
   ...over,
 });
 
-const week = (entries: unknown[], over: Record<string, unknown> = {}) => ({ week_starting: LAST_MONDAY, expected_version: 0, entries, ...over });
+const week = (entries: unknown[], over: Record<string, unknown> = {}) => ({ week_starting: LAST_MONDAY, expected_version: 0, entries, ...WEEK_NOTES, ...over });
 
 // A ready plan with one goal for each owner, null for a goal nobody is responsible for. Returns the goal ids in order.
 let goalNumber = 0;
@@ -119,11 +116,22 @@ describe("IEP weekly evidence", () => {
     it("saves entries and returns them with the goal they were written against", async () => {
       const [goalId] = await readyPlan("ana", [teacherOne]);
 
-      const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(goalId!, { activity: "Morning circle", setting: "Classroom" })]));
+      const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(goalId!)], { special_note: "Math was heavy this week" }));
 
       expect(res.status).toBe(200);
       expect(res.body.data).toMatchObject({ state: IepEvidenceState.DRAFT, version: 1, submitted_at: null });
-      expect(res.body.data!.entries).toMatchObject([{ goal_id: goalId, goal_version: 1, goal_lifecycle_version: 1, score: 3, activity: "Morning circle", setting: "Classroom", frequency: null, author: teacherOne.email }]);
+      expect(res.body.data!.entries).toMatchObject([{ goal_id: goalId, goal_version: 1, goal_lifecycle_version: 1, score: 3, author: teacherOne.email }]);
+      expect(res.body.data).toMatchObject({ strengths: WEEK_NOTES.strengths, challenges: WEEK_NOTES.challenges, special_note: "Math was heavy this week", home_school_points: WEEK_NOTES.home_school_points });
+    });
+
+    it("keeps the notes of the week once for the week, empty in a draft that has none, and the special note only when written", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+
+      const empty = await saveWeek("ana", cookie, { week_starting: LAST_MONDAY, expected_version: 0, entries: [entry(goalId!)] });
+
+      expect(empty.status).toBe(200);
+      expect(empty.body.data).toMatchObject({ strengths: "", challenges: "", special_note: null, home_school_points: [] });
     });
 
     it("replaces the entries on the next save and raises the version", async () => {
@@ -242,17 +250,34 @@ describe("IEP weekly evidence", () => {
       it("needs each text, and keeps it within its limit", async () => {
         expect(await rejects({ strategy_support: "  " })).toBeDefined();
         expect(await rejects({ response_outcome: "x".repeat(LIMITS.IEP_EVIDENCE_OUTCOME_MAX + 1) })).toBeDefined();
-        expect(await rejects({ strengths: "x".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX + 1) })).toBeDefined();
-        expect(await rejects({ activity: "x".repeat(LIMITS.IEP_EVIDENCE_CONTEXT_MAX + 1) })).toBeDefined();
+      });
+
+      it("keeps the notes of the week within their limits, with the points of the home to one line each and no more than eight", async () => {
+        const [goalId] = await readyPlan("ana", [teacherOne]);
+        const cookie = await signIn(teacherOne, WRITER);
+        const refused = async (over: Record<string, unknown>) => (await saveWeek("ana", cookie, week([entry(goalId!)], over))).status;
+
+        expect(await refused({ strengths: "x".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX + 1) })).toBe(400);
+        expect(await refused({ challenges: "x".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX + 1) })).toBe(400);
+        expect(await refused({ special_note: "x".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX + 1) })).toBe(400);
+        expect(await refused({ home_school_points: Array.from({ length: LIMITS.IEP_POINTS_MAX + 1 }, (_, index) => `Point ${index}`) })).toBe(400);
+        expect(await refused({ home_school_points: ["x".repeat(LIMITS.IEP_POINT_MAX + 1)] })).toBe(400);
+        expect(await refused({ home_school_points: ["two\nlines"] })).toBe(400);
+      });
+
+      it("no longer takes the notes of each goal", async () => {
+        const [goalId] = await readyPlan("ana", [teacherOne]);
+        const cookie = await signIn(teacherOne, WRITER);
+
+        expect((await saveWeek("ana", cookie, week([entry(goalId!, { strengths: "per goal" })]))).status).toBe(400);
+        expect((await saveWeek("ana", cookie, week([entry(goalId!, { activity: "Morning circle" })]))).status).toBe(400);
       });
 
       it("accepts the texts at exactly their limit", async () => {
         const [goalId] = await readyPlan("ana", [teacherOne]);
         const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(goalId!, {
           response_outcome: "x".repeat(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
-          strengths: "y".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX),
-          activity: "z".repeat(LIMITS.IEP_EVIDENCE_CONTEXT_MAX),
-        })]));
+        })], { strengths: "y".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), challenges: "z".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), special_note: "n".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), home_school_points: Array.from({ length: LIMITS.IEP_POINTS_MAX }, () => "p".repeat(LIMITS.IEP_POINT_MAX)) }));
         expect(res.status).toBe(200);
       });
 
@@ -295,6 +320,20 @@ describe("IEP weekly evidence", () => {
       expect(save.status).toBe(409);
       expect(save.body.errors).toBe(IepErrorMessage.EVIDENCE_LOCKED);
       expect(again.status).toBe(409);
+    });
+
+    it("needs the strengths, the challenges and a point for the home, and takes the special note or leaves it out", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      const submit = (over: Record<string, unknown>) => submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1, ...over }));
+
+      for (const over of [{ strengths: "  " }, { challenges: "" }, { home_school_points: [] }]) {
+        const res = await submit(over);
+        expect(res.status).toBe(400);
+        expect(res.body.errors).toContain(IepErrorMessage.EVIDENCE_NEEDS_WEEK_NOTES);
+      }
+      expect((await submit({ special_note: null })).status).toBe(200);
     });
 
     it("needs a saved draft, and at least one goal", async () => {

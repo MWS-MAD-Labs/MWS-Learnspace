@@ -25,12 +25,22 @@ export type IepReportSnapshotEntry = {
   achievement_confirmed: boolean;
   strategy_support: string;
   response_outcome: string;
+  // A snapshot made before the notes were written once for the week has these for each goal, and no week notes.
+  strengths?: string;
+  support_needs?: string;
+  home_school_connection?: string;
+  activity?: string | null;
+  setting?: string | null;
+  frequency?: string | null;
+};
+
+// What was seen of one whole week: the same for every goal of it.
+export type IepReportWeekNotes = {
+  week_starting: string;
   strengths: string;
-  support_needs: string;
-  home_school_connection: string;
-  activity: string | null;
-  setting: string | null;
-  frequency: string | null;
+  challenges: string;
+  special_note: string | null;
+  home_school_points: string[];
 };
 
 export type IepReportSnapshot = {
@@ -51,6 +61,7 @@ export type IepReportSnapshot = {
   weeks_missing?: string[];
   goals: IepReportSnapshotGoal[];
   entries: IepReportSnapshotEntry[];
+  week_notes?: IepReportWeekNotes[];
 };
 
 // What a guardian sees of a report: the goals and how they went in words. Scores, the strategy and support, the
@@ -61,9 +72,6 @@ export type ParentSafeGoal = {
   status: "ACTIVE" | "ACHIEVED";
   weeks_of_evidence: number;
   progress: string;
-  strengths: string;
-  support_needs: string;
-  home_school_connection: string;
 };
 
 export type ParentSafeReport = {
@@ -73,9 +81,26 @@ export type ParentSafeReport = {
   period_end: string;
   published_at: string;
   goals: ParentSafeGoal[];
+  // The notes of the latest week, for the whole report. The special note stays with the staff.
+  strengths: string;
+  challenges: string;
+  home_school_points: string[];
   weeks_expected: number | null;
   weeks_written: number | null;
 };
+
+// The notes of the latest week stand for the report. A snapshot of before the notes were written once for the week has them in the
+// entries, and the latest entry stands for them.
+function parentNotes(snapshot: IepReportSnapshot, latest: Map<string, IepReportSnapshotEntry>): { strengths: string; challenges: string; home_school_points: string[] } {
+  const week = [...(snapshot.week_notes ?? [])].sort((a, b) => a.week_starting.localeCompare(b.week_starting)).at(-1);
+  if (week) return { strengths: week.strengths, challenges: week.challenges, home_school_points: week.home_school_points };
+  const entry = [...latest.values()].sort((a, b) => a.week_starting.localeCompare(b.week_starting)).at(-1);
+  return {
+    strengths: entry?.strengths ?? "",
+    challenges: entry?.support_needs ?? "",
+    home_school_points: (entry?.home_school_connection ?? "").split("\n").map((line) => line.trim()).filter((line) => line !== ""),
+  };
+}
 
 // The words of the latest week of each goal stand for how it is going.
 export function toParentSafeReport(snapshot: IepReportSnapshot, publishedAt: Date): ParentSafeReport {
@@ -90,6 +115,7 @@ export function toParentSafeReport(snapshot: IepReportSnapshot, publishedAt: Dat
     period_start: snapshot.period_start,
     period_end: snapshot.period_end,
     published_at: publishedAt.toISOString(),
+    ...parentNotes(snapshot, latest),
     weeks_expected: snapshot.weeks_expected ?? null,
     weeks_written: snapshot.weeks_written ?? null,
     goals: snapshot.goals.flatMap((goal) => {
@@ -102,9 +128,6 @@ export function toParentSafeReport(snapshot: IepReportSnapshot, publishedAt: Dat
               status: goal.status,
               weeks_of_evidence: goal.evidence_count,
               progress: entry.response_outcome,
-              strengths: entry.strengths,
-              support_needs: entry.support_needs,
-              home_school_connection: entry.home_school_connection,
             },
           ]
         : [];
@@ -192,7 +215,9 @@ export type ReportRow = Prisma.IepReportGetPayload<{ include: typeof reportInclu
 // The submitted evidence a period is built from, and the hash that tells whether it is still the same.
 // The entries come with their week only; the words of the goal and its status are read next, one query each, because a
 // transaction has one connection and relations read side by side would run on it at the same time.
-export const coverageEntryInclude = { evidence: { select: { week_starting: true } } } as const satisfies Prisma.IepEvidenceEntryInclude;
+export const coverageEntryInclude = {
+  evidence: { select: { week_starting: true, strengths: true, challenges: true, special_note: true, home_school_points: true } },
+} as const satisfies Prisma.IepEvidenceEntryInclude;
 
 export type CoverageEntry = Prisma.IepEvidenceEntryGetPayload<{ include: typeof coverageEntryInclude }> & {
   goal_version: { goal_text: string; strategy_support: string; success_criteria: string };
@@ -254,7 +279,20 @@ export function buildSummarySnapshot(
       return { ...goal, latest_score: own.at(-1)?.score ?? goal.latest_score };
     }),
     entries,
+    week_notes: ordered.flatMap((source) => source.snapshot.week_notes ?? []).sort((a, b) => a.week_starting.localeCompare(b.week_starting)),
   };
+}
+
+// The notes of each week of the entries, once for the week.
+function weekNotesOf(entries: readonly CoverageEntry[]): IepReportWeekNotes[] {
+  const byWeek = new Map<string, IepReportWeekNotes>();
+  for (const entry of entries) {
+    const week = formatIsoDate(entry.evidence.week_starting);
+    if (byWeek.has(week)) continue;
+    const { strengths, challenges, special_note, home_school_points } = entry.evidence;
+    byWeek.set(week, { week_starting: week, strengths, challenges, special_note, home_school_points });
+  }
+  return [...byWeek.values()];
 }
 
 export function buildSnapshot(
@@ -297,13 +335,8 @@ export function buildSnapshot(
       achievement_confirmed: entry.achievement_confirmed,
       strategy_support: entry.strategy_support,
       response_outcome: entry.response_outcome,
-      strengths: entry.strengths,
-      support_needs: entry.support_needs,
-      home_school_connection: entry.home_school_connection,
-      activity: entry.activity,
-      setting: entry.setting,
-      frequency: entry.frequency,
     })),
+    week_notes: weekNotesOf(ordered),
   };
 }
 
