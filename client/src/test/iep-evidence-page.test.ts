@@ -752,31 +752,43 @@ describe("the weeks without school", () => {
 
       await screen.findByText("Version 3");
       const list = within(document.getElementById("weekly-versions")!);
-      const rows = list.getAllByRole("listitem");
-      expect(rows.map((row) => row.textContent?.replace(/\s+/g, " ").trim().slice(0, 40))).toEqual(["Version 3 Saved Latest sari, 24 Nov 2026", "Version 2 Saved sari, 24 Nov 2026, 10:00", "Version 1 Saved sari, 24 Nov 2026, 10:00"]);
+      const rows = list.getAllByRole("row").slice(1);
+      expect(rows.map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.trim()))).toEqual([["Saved", "sari", "24 Nov 2026, 10:00"], ["Saved", "sari", "24 Nov 2026, 10:00"], ["Saved", "sari", "24 Nov 2026, 10:00"]]);
+      expect(rows.map((row) => within(row).getByRole("rowheader").textContent?.replace(/\s+/g, " ").trim())).toEqual(["Version 3 Latest", "Version 2", "Version 1"]);
     });
 
-    it("sets two versions side by side with what changed marked, and everything with the box turned off", async () => {
+    it("shows what a version changed from the one after it, with only the changes at first and everything on request", async () => {
       await openVersions();
       await screen.findByText("Version 3");
 
-      await userEvent.click(screen.getByRole("checkbox", { name: "Version 1" }));
-      await userEvent.click(screen.getByRole("checkbox", { name: "Version 3" }));
+      await userEvent.click(screen.getByRole("button", { name: "Compare Version 1" }));
 
       const compare = within(screen.getByRole("region", { name: IepEvidenceVersionText.COMPARE }));
+      expect(compare.getByRole("heading", { name: "Version 1 to Version 2" })).toBeInTheDocument();
       expect(compare.getByText("Needs a reminder")).toBeInTheDocument();
-      expect(compare.getByText("Greeted three classmates")).toBeInTheDocument();
       expect(compare.queryByText("Practise names at dinner")).toBeNull();
-      await userEvent.click(compare.getByRole("checkbox", { name: IepEvidenceVersionText.ONLY_CHANGES }));
+      await userEvent.click(compare.getByRole("button", { name: IepEvidenceVersionText.SHOW_ALL }));
       expect(compare.getByText("Practise names at dinner", { selector: "td:first-of-type" })).toBeInTheDocument();
+      await userEvent.click(compare.getByRole("button", { name: IepEvidenceVersionText.CLOSE }));
+      expect(screen.queryByRole("region", { name: IepEvidenceVersionText.COMPARE })).toBeNull();
     });
 
-    it("says two versions are the same when nothing differs", async () => {
+    it("sets the latest version against the one before it, since nothing comes after it", async () => {
+      await openVersions();
+      await screen.findByText("Version 3");
+
+      await userEvent.click(screen.getByRole("button", { name: "Compare Version 3" }));
+
+      const compare = within(screen.getByRole("region", { name: IepEvidenceVersionText.COMPARE }));
+      expect(compare.getByRole("heading", { name: "Version 2 to Version 3" })).toBeInTheDocument();
+      expect(compare.getByText("Greeted three classmates")).toBeInTheDocument();
+    });
+
+    it("says nothing changed when two versions are the same", async () => {
       await openVersions(draft(), WRITER, { [VERSIONS]: [ok({ items: [version(2, "SAVED", snapshot()), version(1, "SAVED", snapshot())] })] });
       await screen.findByText("Version 2");
 
-      await userEvent.click(screen.getByRole("checkbox", { name: "Version 1" }));
-      await userEvent.click(screen.getByRole("checkbox", { name: "Version 2" }));
+      await userEvent.click(screen.getByRole("button", { name: "Compare Version 1" }));
 
       expect(screen.getByText(IepEvidenceVersionText.NO_CHANGES)).toBeInTheDocument();
     });
@@ -785,11 +797,10 @@ describe("the weeks without school", () => {
       vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       const fetch = await openVersions(draft(), WRITER, { [iepEvidenceRestorePath(PLAN_ID, 2)]: [ok(draft())] });
       await screen.findByText("Version 3");
-      const row = screen.getByText("Version 2").closest("li")!;
 
-      await userEvent.click(within(row).getByRole("button", { name: IepEvidenceVersionText.RESTORE }));
+      await userEvent.click(screen.getByRole("button", { name: "Restore Version 2" }));
       expect(calls(fetch, "POST")).toHaveLength(0);
-      await userEvent.click(within(row).getByRole("button", { name: IepEvidenceVersionText.RESTORE }));
+      await userEvent.click(screen.getByRole("button", { name: "Restore Version 2" }));
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
       expect(sent(fetch, "POST")).toEqual({ week_starting: THIS_WEEK, expected_version: 3 });
@@ -798,18 +809,18 @@ describe("the weeks without school", () => {
     it("has no Restore for the latest version, for a reader, or for a week that was submitted", async () => {
       await openVersions();
       await screen.findByText("Version 3");
-      expect(within(screen.getByText("Version 3").closest("li")!).queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
-      expect(screen.getAllByRole("button", { name: IepEvidenceVersionText.RESTORE })).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: "Restore Version 3" })).toBeNull();
+      expect(screen.getAllByRole("button", { name: /^Restore Version/ })).toHaveLength(2);
       cleanup();
 
       await openVersions({ ...draft(), can_write: false }, READER);
       await screen.findByText("Version 3");
-      expect(screen.queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Restore Version/ })).toBeNull();
       cleanup();
 
       await openVersions(evidenceWeek({ state: IepEvidenceState.SUBMITTED, version: 3, can_write: false, strengths: "x" }));
       await screen.findByText("Version 3");
-      expect(screen.queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Restore Version/ })).toBeNull();
     });
   });
 });

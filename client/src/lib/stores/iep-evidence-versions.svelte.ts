@@ -6,13 +6,14 @@ import type { EvidenceVersion } from "#lib/validation/iep-evidence.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
-// The versions of the evidence of one week: the list, the two picked to be set side by side, and writing an older one again.
+// The versions of the evidence of one week: the list, the change a version made, and writing an older one again.
 export class IepEvidenceVersionsState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   items = $state<EvidenceVersion[]>([]);
-  // The numbers of the versions picked to compare, at most two.
-  picked = $state<number[]>([]);
-  onlyChanges = $state(true);
+  // The version whose change is shown, by number; null while none is.
+  compared = $state<number | null>(null);
+  // Every field of the two versions, not only those that changed.
+  showAll = $state(false);
   restoring = $state(false);
   #request = 0;
 
@@ -30,7 +31,7 @@ export class IepEvidenceVersionsState {
       return;
     }
     this.items = result.data;
-    this.picked = this.picked.filter((number) => result.data.some((item) => item.version_number === number));
+    if (this.compared !== null && !result.data.some((item) => item.version_number === this.compared)) this.compared = null;
     this.status = LoadStatus.OK;
   }
 
@@ -39,23 +40,25 @@ export class IepEvidenceVersionsState {
     return this.items[0]?.version_number ?? 0;
   }
 
-  // A third pick takes the place of the older of the two picked; picking again takes a pick back.
-  toggle(number: number) {
-    if (this.picked.includes(number)) this.picked = this.picked.filter((item) => item !== number);
-    else this.picked = [...this.picked, number].slice(-2);
+  // Shows what changed from a version to the one made after it; the latest has no later one, so it is set against the one before it.
+  compare(number: number) {
+    this.compared = this.compared === number ? null : number;
   }
 
   clear() {
-    this.picked = [];
+    this.compared = null;
   }
 
-  // The two picked, the older first, with what differs between them.
+  // The version compared and the one after it, with what differs between them.
   get comparison() {
-    if (this.picked.length !== 2) return null;
-    const [older, newer] = [...this.picked].sort((a, b) => a - b).map((number) => this.items.find((item) => item.version_number === number)!);
+    if (this.compared === null) return null;
+    const index = this.items.findIndex((item) => item.version_number === this.compared);
+    if (index < 0) return null;
+    // Newest first: the one after it is the item before it in the list, and for the newest the one before it is the next item.
+    const [newer, older] = index === 0 ? [this.items[0], this.items[1]] : [this.items[index - 1], this.items[index]];
     if (!older || !newer) return null;
     const all = diffVersions(older.snapshot, newer.snapshot);
-    return { older, newer, differences: this.onlyChanges ? changedOnly(all) : all, same: changedOnly(all).length === 0 };
+    return { older, newer, differences: this.showAll ? all : changedOnly(all), same: changedOnly(all).length === 0 };
   }
 
   // Asks first, then writes the version again as the newest. Returns true when it was written, for the page to read the week again.
@@ -67,7 +70,7 @@ export class IepEvidenceVersionsState {
     this.restoring = false;
     if (result.status === LoadStatus.OK) {
       toast.success(IepEvidenceVersionText.RESTORED);
-      this.picked = [];
+      this.compared = null;
       await this.load();
       return true;
     }

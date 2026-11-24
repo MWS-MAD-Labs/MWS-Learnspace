@@ -3,7 +3,7 @@
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceVersionText } from "#lib/constants/copy.ts";
-  import { BadgeTone, ButtonVariant } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepEvidenceVersionsState } from "#lib/stores/iep-evidence-versions.svelte.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { VersionChange, versionLabel } from "#lib/utils/iep-evidence-versions.ts";
@@ -48,34 +48,56 @@
 {:else if versions.status === LoadStatus.OK}
   <div class="versions">
     <p class="hint">{IepEvidenceVersionText.COMPARE_HINT}</p>
-    <ul class="list">
-      {#each versions.items as item (item.version_number)}
-        <li class="row" class:picked={versions.picked.includes(item.version_number)}>
-          <label class="pick">
-            <input type="checkbox" checked={versions.picked.includes(item.version_number)} onchange={() => versions.toggle(item.version_number)} />
-            <span class="name">{versionLabel(item)}</span>
-          </label>
-          <Badge label={ACTION[item.action]} tone={item.action === "SUBMITTED" ? BadgeTone.SUCCESS : BadgeTone.NEUTRAL} />
-          {#if item.version_number === versions.latest}<span class="latest">{IepEvidenceVersionText.LATEST}</span>{/if}
-          <span class="who">{item.author.split("@")[0]}, {formatSchoolDateTime(item.created_at, SCHOOL_TIME_ZONE)}</span>
-          {#if week.open && evidence?.can_write && item.version_number !== versions.latest}
-            <Button label={IepEvidenceVersionText.RESTORE} variant={ButtonVariant.OUTLINE} loading={versions.restoring} onclick={() => restore(item.version_number)} />
-          {/if}
-        </li>
-      {/each}
-    </ul>
+    <table class="history">
+      <thead>
+        <tr>
+          <th scope="col">{IepEvidenceVersionText.COLUMN_VERSION}</th>
+          <th scope="col">{IepEvidenceVersionText.COLUMN_WHAT}</th>
+          <th scope="col">{IepEvidenceVersionText.COLUMN_BY}</th>
+          <th scope="col">{IepEvidenceVersionText.COLUMN_WHEN}</th>
+          <th scope="col"><span class="visually-hidden">{IepEvidenceVersionText.COMPARE}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each versions.items as item (item.version_number)}
+          <tr class:active={versions.compared === item.version_number}>
+            <th scope="row">
+              <span class="name">{versionLabel(item)}</span>
+              {#if item.version_number === versions.latest}<span class="latest">{IepEvidenceVersionText.LATEST}</span>{/if}
+            </th>
+            <td>{ACTION[item.action]}</td>
+            <td>{item.author.split("@")[0]}</td>
+            <td>{formatSchoolDateTime(item.created_at, SCHOOL_TIME_ZONE)}</td>
+            <td class="tools">
+              {#if versions.items.length > 1}
+                <Button
+                  label={IepEvidenceVersionText.COMPARE}
+                  variant={ButtonVariant.OUTLINE}
+                  size={ButtonSize.COMPACT}
+                  ariaLabel="{IepEvidenceVersionText.COMPARE} {versionLabel(item)}"
+                  onclick={() => versions.compare(item.version_number)}
+                />
+              {/if}
+              {#if week.open && evidence?.can_write && item.version_number !== versions.latest}
+                <Button label={IepEvidenceVersionText.RESTORE} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} loading={versions.restoring} ariaLabel="{IepEvidenceVersionText.RESTORE} {versionLabel(item)}" onclick={() => restore(item.version_number)} />
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
 
     {#if comparison}
       <div class="compare" role="region" aria-label={IepEvidenceVersionText.COMPARE}>
         <header class="head">
-          <h3>{versionLabel(comparison.older)} / {versionLabel(comparison.newer)}</h3>
-          <label class="only"><input type="checkbox" bind:checked={versions.onlyChanges} /> {IepEvidenceVersionText.ONLY_CHANGES}</label>
-          <Button label={IepEvidenceVersionText.CLEAR} variant={ButtonVariant.GHOST} onclick={() => versions.clear()} />
+          <h3>{versionLabel(comparison.older)} {IepEvidenceVersionText.TO} {versionLabel(comparison.newer)}</h3>
+          <Button label={versions.showAll ? IepEvidenceVersionText.SHOW_CHANGES : IepEvidenceVersionText.SHOW_ALL} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} onclick={() => (versions.showAll = !versions.showAll)} />
+          <Button label={IepEvidenceVersionText.CLOSE} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} onclick={() => versions.clear()} />
         </header>
-        {#if comparison.same && versions.onlyChanges}
+        {#if comparison.same && !versions.showAll}
           <p class="hint">{IepEvidenceVersionText.NO_CHANGES}</p>
         {:else}
-          <table>
+          <table class="changes">
             <thead>
               <tr><th scope="col"></th><th scope="col">{IepEvidenceVersionText.BEFORE}</th><th scope="col">{IepEvidenceVersionText.AFTER}</th></tr>
             </thead>
@@ -117,37 +139,49 @@
     color: var(--color-text-muted);
   }
 
-  .list {
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  table {
+    width: 100%;
+    border-collapse: collapse;
   }
 
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) 0;
+  th,
+  td {
+    padding: var(--space-2) var(--space-3);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .history thead th {
+    color: var(--color-text-muted);
+    font-weight: 500;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .history tbody tr {
     border-bottom: 1px solid var(--color-border-subtle);
 
-    &.picked {
+    &.active {
       background: var(--color-primary-soft);
     }
   }
 
-  .pick {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 7rem;
-    cursor: pointer;
+  .history th[scope="row"] {
+    white-space: nowrap;
+  }
 
-    input {
-      accent-color: var(--color-primary);
-    }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .name {
@@ -158,11 +192,6 @@
     color: var(--color-primary);
     font-size: var(--text-xs);
     font-weight: 600;
-  }
-
-  .who {
-    flex: 1 1 auto;
-    color: var(--color-text-muted);
   }
 
   .compare {
@@ -186,37 +215,19 @@
     }
   }
 
-  .only {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-
-    input {
-      accent-color: var(--color-primary);
-    }
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  th,
-  td {
-    padding: var(--space-2) var(--space-3);
+  .changes th,
+  .changes td {
     border-top: 1px solid var(--color-border-subtle);
-    text-align: left;
-    vertical-align: top;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
-  th[scope="row"] {
+  .changes th[scope="row"] {
     width: 30%;
     font-weight: 500;
   }
 
-  thead th {
+  .changes thead th {
     color: var(--color-text-muted);
     font-weight: 500;
   }

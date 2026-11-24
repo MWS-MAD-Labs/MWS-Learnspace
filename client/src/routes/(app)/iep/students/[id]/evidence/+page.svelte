@@ -127,7 +127,8 @@
           {#if ws.notStarted}<p class="hint">{IepEvidenceText.NOT_STARTED}</p>{/if}
           {#if locked}<p class="hint">{evidence.can_manage ? IepEvidenceText.LOCKED_MANAGER_NOTE : IepEvidenceText.LOCKED_NOTE}</p>{/if}
         </div>
-        {#if ws.options.length > 1}
+        <!-- Inside a student the weeks are chosen in the card beside the page; the picker is for a page that stands alone. -->
+        {#if ws.options.length > 1 && !student.plan}
           <div class="week"><Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={ws.options} value={ws.week} onchange={(week) => pickWeek(week)} /></div>
         {/if}
         <div class="actions">
@@ -248,8 +249,10 @@
 
   .title {
     display: flex;
+    flex: 1 1 20rem;
     flex-direction: column;
     gap: var(--space-2);
+    min-width: 0;
   }
 
   h1 {
