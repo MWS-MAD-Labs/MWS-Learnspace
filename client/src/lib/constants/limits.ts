@@ -82,6 +82,8 @@ export const LIMITS = {
   IEP_POINT_MAX: 240,
   // A point of a goal or its strategy; all the points of one together stay within IEP_TEXT_MAX (same as the server).
   IEP_GOAL_POINT_MAX: 1000,
+  // Goals written at once from the short term goals of the IEP of a semester (same as the server).
+  IEP_GOALS_BATCH_MAX: 6,
   // Plans of one student that are listed.
   IEP_PLANS_MAX: 200,
   // The weeks of a month are four, a manager may add more; the last one runs to the end of the month.

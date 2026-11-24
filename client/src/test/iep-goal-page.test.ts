@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepGoalPath, iepGoalVersionsPath, iepGoalsPath, iepPlanReadPath, iepProgramPath, iepStudentPath, iepStudentPlansPath, iepStudentProgramsPath } from "#lib/constants/api.ts";
@@ -71,6 +71,9 @@ const open = async (design?: ReturnType<typeof iepDesign>, query = "", permissio
   render(GoalPage);
   return fetch;
 };
+const tick = (pattern: RegExp) => screen.findByRole("checkbox", { name: pattern });
+const SHORT_ONE = /Follows two to three steps/;
+const SHORT_TWO_NAME = /Keeps focus in a bigger group/;
 const goalBox = (n = 1) => screen.findByLabelText(`${IepFormText.GOAL_LABEL} ${IepGoalPageText.POINT} ${n}`);
 const strategyBox = (n = 1) => screen.findByLabelText(`${IepFormText.STRATEGY_LABEL} ${IepGoalPageText.POINT} ${n}`);
 const write = (box: HTMLElement, value: string) => fireEvent.input(box, { target: { value } });
@@ -150,19 +153,29 @@ describe("the page where a goal is written", () => {
     expect(screen.queryByLabelText(`${IepFormText.GOAL_LABEL} ${IepGoalPageText.POINT} ${LIMITS.IEP_POINTS_MAX}`)).toBeNull();
   });
 
-  it("lists the short term goals of the IEP of the semester that holds the week, and filling from one writes the goal, the strategy and the link", async () => {
+  const cardOf = (n: number) => within(screen.getByRole("region", { name: new RegExp(`^${IepGoalPageText.GOAL} ${n}`) }));
+  const batchApi = () => baseMockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(PLAN_ID)]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }], [`${iepGoalsPath(PLAN_ID)}/batch`]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }], [PLANS]: [ok({ items: [] })] });
+
+  it("lists the short term goals of the IEP of the semester that holds the week with their numbers and how many strategies each has", async () => {
     await open();
 
     await screen.findByText("Follows two to three steps in a small group");
     expect(screen.getByText("1.1")).toBeInTheDocument();
-    expect(screen.getByText(/2 strategies/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Follows two to three steps/ }));
+    expect(screen.getByText("Strategies: 2")).toBeInTheDocument();
+    expect(screen.getByText("Strategies: 0")).toBeInTheDocument();
+  });
+
+  it("makes the card from a short term goal ticked: its words are the goal, each strategy a point, and the card says where it is from", async () => {
+    await open();
+    await userEvent.click(await tick(SHORT_ONE));
 
     expect(await goalBox()).toHaveValue("Follows two to three steps in a small group");
     expect(await strategyBox(1)).toHaveValue("Self-Monitoring: The teacher trains a checklist.");
     expect(await strategyBox(2)).toHaveValue("Visual Supports: Short written steps.");
-    expect(screen.getByText(IepGoalPageText.FOLLOWING)).toBeInTheDocument();
-    const sentTo = baseMockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalsPath(PLAN_ID)]: [{ status: 201, body: { data: iepDesign({ version: 2 }) } }], [PLANS]: [ok({ items: [] })] });
+    expect(screen.getByText(/from 1\.1/)).toBeInTheDocument();
+    // The empty card was the one that was used: there is still one card.
+    expect(screen.getAllByRole("region", { name: new RegExp(`^${IepGoalPageText.GOAL} \\d`) })).toHaveLength(1);
+    const sentTo = batchApi();
     await userEvent.click(screen.getByRole("button", { name: IepGoalPageText.SAVE }));
 
     await vi.waitFor(() => expect(calls(sentTo, "POST")).toHaveLength(1));
@@ -173,30 +186,96 @@ describe("the page where a goal is written", () => {
     });
   });
 
-  it("filters the short term goals by what is typed, and Write My Own empties the form and lets go of the link", async () => {
+  it("makes a card of its own for each short term goal ticked, and sends them all at once in the order of the cards", async () => {
+    await open();
+    await screen.findByText("Follows two to three steps in a small group");
+    await userEvent.click(await tick(SHORT_ONE));
+    await userEvent.click(await tick(SHORT_TWO_NAME));
+
+    expect(cardOf(1).getByText(/from 1\.1/)).toBeInTheDocument();
+    expect(cardOf(2).getByText(/from 1\.2/)).toBeInTheDocument();
+    // The second short term goal has no strategy yet: its card asks for one before Save is on.
+    expect(screen.getByRole("button", { name: `${IepGoalPageText.SAVE_WORD} 2 ${IepGoalPageText.GOALS_WORD}` })).toBeDisabled();
+    await write(cardOf(2).getByLabelText(`${IepFormText.STRATEGY_LABEL} ${IepGoalPageText.POINT} 1`), "A visual timer");
+    const save = screen.getByRole("button", { name: `${IepGoalPageText.SAVE_WORD} 2 ${IepGoalPageText.GOALS_WORD}` });
+    const sentTo = batchApi();
+    await userEvent.click(save);
+
+    await vi.waitFor(() => expect(calls(sentTo, "POST")).toHaveLength(1));
+    expect(sent(sentTo, "POST").goals.map((goal: { short_goal_id: string }) => goal.short_goal_id)).toEqual([SHORT, SHORT_TWO]);
+    await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepText.GOALS_ADDED));
+  });
+
+  it("takes the card back when the short term goal is ticked again, and gives the empty card back as it was", async () => {
+    await open();
+    await screen.findByText("Follows two to three steps in a small group");
+
+    await userEvent.click(await tick(SHORT_ONE));
+    await userEvent.click(await tick(SHORT_TWO_NAME));
+    await userEvent.click(await tick(SHORT_TWO_NAME));
+    expect(screen.getAllByRole("region", { name: new RegExp(`^${IepGoalPageText.GOAL} \\d`) })).toHaveLength(1);
+    await userEvent.click(await tick(SHORT_ONE));
+
+    expect(await goalBox()).toHaveValue("");
+    expect(screen.queryByText(/from 1\.1/)).toBeNull();
+    expect(await tick(SHORT_ONE)).not.toBeChecked();
+  });
+
+  it("keeps a card that was written on its own, and adds one for the short term goal ticked", async () => {
+    await open();
+    await screen.findByText("Follows two to three steps in a small group");
+    await write(await goalBox(), "My own goal");
+
+    await userEvent.click(await tick(SHORT_ONE));
+
+    expect(cardOf(1).getByLabelText(`${IepFormText.GOAL_LABEL} ${IepGoalPageText.POINT} 1`)).toHaveValue("My own goal");
+    expect(cardOf(2).getByLabelText(`${IepFormText.GOAL_LABEL} ${IepGoalPageText.POINT} 1`)).toHaveValue("Follows two to three steps in a small group");
+  });
+
+  it("adds an empty card with the dashed row, takes a card away with its icon, and sends one card to the goal of the plan, not the batch", async () => {
+    await open();
+    await goalBox();
+    await userEvent.click(screen.getByRole("button", { name: IepGoalPageText.ADD_ANOTHER }));
+    expect(screen.getAllByRole("region", { name: new RegExp(`^${IepGoalPageText.GOAL} \\d`) })).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole("button", { name: `${IepGoalPageText.REMOVE_GOAL} 2` }));
+    expect(screen.getAllByRole("region", { name: new RegExp(`^${IepGoalPageText.GOAL} \\d`) })).toHaveLength(1);
+    await write(await goalBox(), "G");
+    await write(await strategyBox(), "S");
+    const sentTo = batchApi();
+    await userEvent.click(screen.getByRole("button", { name: IepGoalPageText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(sentTo, "POST")).toHaveLength(1));
+    expect(String((sentTo.mock.calls as [unknown, RequestInit?][]).find(([, init]) => init?.method === "POST")![0])).toMatch(/\/goals$/);
+  });
+
+  it("stops at the most cards, and Save stays off while any card is not complete", async () => {
+    await open();
+    await goalBox();
+    for (let i = 1; i < LIMITS.IEP_GOALS_BATCH_MAX; i += 1) await userEvent.click(screen.getByRole("button", { name: IepGoalPageText.ADD_ANOTHER }));
+
+    expect(screen.queryByRole("button", { name: IepGoalPageText.ADD_ANOTHER })).toBeNull();
+    expect(screen.getByRole("button", { name: `${IepGoalPageText.SAVE_WORD} ${LIMITS.IEP_GOALS_BATCH_MAX} ${IepGoalPageText.GOALS_WORD}` })).toBeDisabled();
+  });
+
+  it("filters the short term goals by what is typed", async () => {
     await open();
     await screen.findByText("Follows two to three steps in a small group");
 
     await userEvent.type(screen.getByRole("searchbox"), "bigger");
+
     expect(screen.queryByText("Follows two to three steps in a small group")).toBeNull();
     expect(screen.getByText("Keeps focus in a bigger group")).toBeInTheDocument();
-    await userEvent.clear(screen.getByRole("searchbox"));
-    await userEvent.click(screen.getByRole("button", { name: /Follows two to three steps/ }));
-    expect(await goalBox()).toHaveValue("Follows two to three steps in a small group");
-
-    await userEvent.click(screen.getByRole("button", { name: IepGoalPageText.WRITE_OWN }));
-
-    expect(await goalBox()).toHaveValue("");
-    expect(screen.queryByText(IepGoalPageText.FOLLOWING)).toBeNull();
   });
 
-  it("marks a short term goal that another goal of the plan already follows", async () => {
+  it("says a short term goal that another goal of the plan already follows is in the plan, and it can still be ticked", async () => {
     const taken = iepGoal({ id: OTHER_GOAL, current: iepVersion({ goal_points: ["Already following"], short_goal: { id: SHORT_TWO, number: "1.2" } }) });
     await open(iepDesign({ goals: [taken], supports: [TEACHER] }));
 
     await screen.findByText("Keeps focus in a bigger group");
 
-    expect(screen.getByText(IepGoalPageText.USED)).toBeInTheDocument();
+    expect(screen.getByText(IepGoalPageText.IN_PLAN)).toBeInTheDocument();
+    expect(await tick(SHORT_TWO_NAME)).toBeEnabled();
   });
 
   it("says there is no IEP of the semester for the week when there is none, and the goal is written on its own", async () => {
@@ -256,12 +335,29 @@ describe("a new version on the same page", () => {
     await screen.findByText("Keeps focus in a bigger group");
     const sentTo = baseMockApi({ [DESIGN]: [ok(iepDesign())], [iepGoalVersionsPath(GOAL_ID)]: [ok(iepDesign({ version: 2 }))], [PLANS]: [ok({ items: [] })] });
 
-    expect(await screen.findByText(IepGoalPageText.FOLLOWING)).toBeInTheDocument();
+    expect(await tick(SHORT_ONE)).toBeChecked();
     await write(await goalBox(), "Greets two classmates");
     await userEvent.click(screen.getByRole("button", { name: IepGoalPageText.SAVE_VERSION }));
 
     await vi.waitFor(() => expect(calls(sentTo, "POST")).toHaveLength(1));
     expect(sent(sentTo, "POST").short_goal_id).toBe(SHORT);
+  });
+
+  it("fills the one card from a short term goal ticked and gives the goal back as it was when it is ticked again", async () => {
+    await open(withGoal(), `?goal=${GOAL_ID}`);
+    await goalBox();
+    await screen.findByText("Keeps focus in a bigger group");
+
+    await userEvent.click(await tick(SHORT_ONE));
+    expect(await goalBox()).toHaveValue("Follows two to three steps in a small group");
+    expect(screen.getAllByRole("region", { name: new RegExp(`^${IepGoalPageText.GOAL} \\d`) })).toHaveLength(1);
+    await userEvent.click(await tick(SHORT_ONE));
+
+    expect(await goalBox()).toHaveValue("Greets a classmate by name");
+    expect(screen.getByRole("button", { name: IepGoalPageText.SAVE_VERSION })).toBeDisabled();
+    // A new version is the one card: it has no icon to take it away and no row to add another.
+    expect(screen.queryByRole("button", { name: IepGoalPageText.ADD_ANOTHER })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${IepGoalPageText.REMOVE_GOAL}`) })).toBeNull();
   });
 
   it("goes back to the plan for a goal that is not in it, and for someone who may not write", async () => {

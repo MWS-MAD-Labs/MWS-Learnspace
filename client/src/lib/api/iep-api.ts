@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalPath, iepGoalReopenPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalPath, iepGoalReopenPath, iepGoalsBatchPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepReadiness } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { iepDesignResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepQueueCountsResponseSchema, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
@@ -54,6 +54,11 @@ export async function fetchIepPlans(studentId: string): Promise<ApiResult<IepPla
 
 export async function addIepGoal(planId: string, body: IepGoalBody): Promise<ChangeResult<IepDesign>> {
   return change(await postJsonWithRefresh(iepGoalsPath(planId), body), [HttpStatus.CREATED], parseDesign);
+}
+
+// Goals written together are all made or none.
+export async function addIepGoals(planId: string, goals: IepGoalBody[]): Promise<ChangeResult<IepDesign>> {
+  return change(await postJsonWithRefresh(iepGoalsBatchPath(planId), { goals }), [HttpStatus.CREATED], parseDesign);
 }
 
 export async function reviseIepGoal(goalId: string, body: IepGoalBody & { expected_lifecycle_version: number }): Promise<ChangeResult<IepDesign>> {

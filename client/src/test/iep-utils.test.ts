@@ -108,6 +108,10 @@ describe("the goal form", () => {
     expect(toGoalBody(form).short_goal_id).toBe("e4d40000-0000-4000-8000-000000000001");
   });
 
+  it("leaves a box to write a strategy in when the short term goal has none yet", () => {
+    expect(goalFormOfShortGoal({ id: "e4d40000-0000-4000-8000-000000000002", statement: "Keeps focus", strategies: [] }).strategy_points).toEqual([""]);
+  });
+
   it("names the page where a goal is written, with the week and the goal in the address", () => {
     expect(goalFormAddress(IEP_STUDENT_ID, null, null)).toBe(`/iep/students/${IEP_STUDENT_ID}/plan/goal`);
     expect(goalFormAddress(IEP_STUDENT_ID, "2026-11-09", null)).toBe(`/iep/students/${IEP_STUDENT_ID}/plan/goal?week=2026-11-09`);

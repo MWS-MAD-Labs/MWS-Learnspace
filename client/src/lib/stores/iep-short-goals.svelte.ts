@@ -17,6 +17,8 @@ export class ShortGoalPickerState {
       .map((goal) => ({ ...goal, short_goals: goal.short_goals.filter((short) => match(short.statement, goal.statement, goal.area, short.number)) }))
       .filter((goal) => goal.short_goals.length > 0);
   });
+  // The number of a short term goal ("1.1") by its id, for a card to say where it comes from.
+  readonly numbers = $derived(new Map((this.program?.content.GOALS.goals ?? []).flatMap((goal) => goal.short_goals.map((short) => [short.id, short.number] as const))));
   readonly hasShortGoals = $derived((this.program?.content.GOALS.goals ?? []).some((goal) => goal.short_goals.length > 0));
 
   constructor(

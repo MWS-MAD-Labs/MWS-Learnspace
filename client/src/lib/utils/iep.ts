@@ -211,10 +211,13 @@ export function goalFormErrors(form: GoalForm): GoalFormErrors {
   return errors;
 }
 
+const withARow = (points: string[]) => (points.length > 0 ? points : emptyPoints());
+
 // A goal that starts from a short term goal of the IEP of the semester: its words are the goal, its strategies the strategy, one point each.
 export const goalFormOfShortGoal = (short: { id: string; statement: string; strategies: readonly { title: string; description: string }[] }): GoalForm => ({
-  goal_points: splitPoints(short.statement).slice(0, LIMITS.IEP_POINTS_MAX),
-  strategy_points: short.strategies.map((strategy) => `${strategy.title}: ${strategy.description}`).slice(0, LIMITS.IEP_POINTS_MAX),
+  goal_points: withARow(splitPoints(short.statement).slice(0, LIMITS.IEP_POINTS_MAX)),
+  // A short term goal may have no strategy yet: the card still has the box to write one in.
+  strategy_points: withARow(short.strategies.map((strategy) => `${strategy.title}: ${strategy.description}`).slice(0, LIMITS.IEP_POINTS_MAX)),
   short_goal_id: short.id,
 });
 

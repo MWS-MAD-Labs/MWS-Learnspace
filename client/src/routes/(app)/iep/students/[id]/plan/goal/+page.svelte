@@ -2,30 +2,33 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import LongPointsInput from "#lib/components/iep/LongPointsInput.svelte";
+  import AddRow from "#lib/components/iep-program/AddRow.svelte";
+  import GoalDraftCard from "#lib/components/iep/GoalDraftCard.svelte";
   import ShortGoalPicker from "#lib/components/iep/ShortGoalPicker.svelte";
   import { ActionBar, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepFormText, IepGoalPageText, IepText } from "#lib/constants/copy.ts";
+  import { IepGoalDraftsState } from "#lib/stores/iep-goal-drafts.svelte.ts";
   import { ShortGoalPickerState } from "#lib/stores/iep-short-goals.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IEP_GOAL_PARAM, iepPlanRoute, withWeek } from "#lib/utils/iep.ts";
 
-  // The page where a goal is written or a new version of one: a long text is written in boxes that grow, and the words can start from a
-  // short term goal of the IEP of the semester.
+  // The page where goals are written, or a new version of one: each goal a card with boxes that grow, and the cards can be made from the
+  // short term goals of the IEP of the semester, as many as are ticked.
   const student = useIepStudent();
   const goalId = $derived(page.url.searchParams.get(IEP_GOAL_PARAM));
   const picker = new ShortGoalPickerState(student.studentId, () => student.design?.plan?.period_start ?? student.today());
+  const writing = new IepGoalDraftsState(student);
   const design = $derived(student.design);
-  const errors = $derived(student.visibleErrors);
   const supports = $derived(design?.supports ?? []);
-  const revising = $derived(student.revising !== null);
   const planAddress = $derived(withWeek(iepPlanRoute(student.studentId), student.addressWeek));
-  // The short term goals that goals of this plan follow, other than the one being revised.
-  const used = $derived(new Set((design?.goals ?? []).filter((goal) => goal.id !== student.revising?.id).flatMap((goal) => (goal.current.short_goal ? [goal.current.short_goal.id] : []))));
+  // The short term goals that goals of this plan already follow, other than the one being revised.
+  const used = $derived(new Set((design?.goals ?? []).filter((goal) => goal.id !== writing.revising?.id).flatMap((goal) => (goal.current.short_goal ? [goal.current.short_goal.id] : []))));
+  const count = $derived(writing.drafts.length);
+  const saveLabel = $derived(writing.revising ? IepGoalPageText.SAVE_VERSION : count === 1 ? IepGoalPageText.SAVE : `${IepGoalPageText.SAVE_WORD} ${count} ${IepGoalPageText.GOALS_WORD}`);
   let started = false;
 
-  // The form is made once the plan is read: from the goal the address names, or empty. Someone who may not write goes back to the plan.
+  // The cards are made once the plan is read: from the goal the address names, or one empty card. Someone who may not write goes back.
   $effect(() => {
     if (started || student.status !== LoadStatus.OK || !design || student.switching) return;
     started = true;
@@ -34,43 +37,52 @@
       void goto(planAddress, { replaceState: true });
       return;
     }
-    if (goal) student.openRevise(goal);
-    else student.openAdd();
+    writing.start(goal ?? null);
     void picker.load();
   });
 
   async function save() {
-    if (await student.saveGoal()) await goto(planAddress);
+    if (await writing.save()) await goto(planAddress);
   }
 
   function leave() {
-    student.closeForm();
+    writing.stop();
     void goto(planAddress);
   }
 
-  onMount(() => () => {
-    // Leaving the page by a tab leaves nothing half written behind.
-    student.closeForm();
-  });
+  // Leaving by a tab leaves nothing half written behind.
+  onMount(() => () => writing.stop());
 </script>
 
 <section class="page">
-  {#if student.form}
+  {#if writing.drafts.length > 0}
     <header class="bar">
-      <h1>{revising ? IepGoalPageText.VERSION : IepGoalPageText.ADD}</h1>
+      <h1>{writing.revising ? IepGoalPageText.VERSION : IepGoalPageText.ADD}</h1>
       <a class="back" href={planAddress}>{IepGoalPageText.BACK}</a>
     </header>
-    <ShortGoalPicker {picker} {used} selected={student.form.short_goal_id} onpick={(short) => student.useShortGoal(short)} onwrite={() => student.writeOwn()} />
+    <ShortGoalPicker {picker} {used} ticked={writing.followed} ontoggle={(short) => writing.toggleShortGoal(short)} />
     <form
       id="iep-goal-fields"
-      class="fields"
+      class="cards"
       onsubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
-      <LongPointsInput id="iep-goal-points" label={IepFormText.GOAL_LABEL} points={student.form.goal_points} error={errors.goal_points} onchange={(points) => student.setPoints("goal_points", points)} />
-      <LongPointsInput id="iep-strategy-points" label={IepFormText.STRATEGY_LABEL} points={student.form.strategy_points} error={errors.strategy_points} onchange={(points) => student.setPoints("strategy_points", points)} />
+      {#each writing.drafts as draft, index (draft.key)}
+        <GoalDraftCard
+          {draft}
+          number={index + 1}
+          from={draft.form.short_goal_id ? (picker.numbers.get(draft.form.short_goal_id) ?? null) : null}
+          errors={writing.visibleErrors(index)}
+          removable={writing.revising === null}
+          onpoints={(field, points) => writing.setPoints(draft.key, field, points)}
+          onremove={() => writing.remove(draft.key)}
+        />
+      {/each}
+      {#if writing.canAddMore}
+        <AddRow label={IepGoalPageText.ADD_ANOTHER} onclick={() => writing.addBlank()} />
+      {/if}
       <p class="owner">
         <span class="owner-label">{IepFormText.OWNERS_LEGEND}</span>
         {#if supports.length > 0}
@@ -79,10 +91,10 @@
           <span class="hint">{IepFormText.NO_SUPPORTS}</span>
         {/if}
       </p>
-      {#if student.refusal}<p class="refusal" role="alert">{student.refusal}</p>{/if}
+      {#if writing.refusal}<p class="refusal" role="alert">{writing.refusal}</p>{/if}
     </form>
-    <ActionBar label={IepGoalPageText.EDITING} cancelLabel={IepGoalPageText.CANCEL} saveLabel={revising ? IepGoalPageText.SAVE_VERSION : IepGoalPageText.SAVE} form="iep-goal-fields" saving={student.saving} disabled={!student.canSave} oncancel={leave}>
-      {IepGoalPageText.EDITING} <strong>{revising ? IepGoalPageText.VERSION : IepGoalPageText.ADD}</strong>
+    <ActionBar label={IepGoalPageText.EDITING} cancelLabel={IepGoalPageText.CANCEL} {saveLabel} form="iep-goal-fields" saving={writing.saving} disabled={!writing.canSave} oncancel={leave}>
+      {IepGoalPageText.EDITING} <strong>{writing.revising ? IepGoalPageText.VERSION : IepGoalPageText.ADD}</strong>
     </ActionBar>
   {:else}
     <InlineLoader label={IepText.LOADING} />
@@ -115,10 +127,10 @@
     font-weight: 600;
   }
 
-  .fields {
+  .cards {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5, var(--space-4));
+    gap: var(--space-4);
   }
 
   .owner {

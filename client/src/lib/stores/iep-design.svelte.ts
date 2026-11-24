@@ -1,6 +1,6 @@
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepGoal, addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, reviseIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepFormText, IepGoalListText, IepNoteText, IepText, ToastMessage } from "#lib/constants/copy.ts";
@@ -8,7 +8,7 @@ import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
-import { emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
+import { goalFormAddress, visibleGoals, type GoalFilter } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
@@ -16,7 +16,6 @@ import type { IepReportItem } from "#lib/validation/iep-report.ts";
 import type { IepCalendarWeek, IepDesign, IepGoal, IepNote, IepPlanItem, IepProgress } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
-import { Baseline } from "./baseline.svelte.ts";
 
 // How many of the latest reports the overview lists.
 const RECENT_REPORTS = 20;
@@ -43,12 +42,6 @@ export class IepDesignState {
   progress = $state<IepProgress | null>(null);
   // True once the weeks and the reports were asked for, so the cards never show a guess.
   progressKnown = $state(false);
-  form = $state<GoalForm | null>(null);
-  // The goal a new version is written for; null while adding a goal.
-  revising = $state<IepGoal | null>(null);
-  // True once Save was pressed, so every error shows; before that only the fields that were written in.
-  touched = $state(false);
-  touchedFields = $state<string[]>([]);
   // The goals shown: by status, a page at a time.
   goalFilter = $state<GoalFilter>(ALL_GOAL_STATUSES);
   goalPage = $state(1);
@@ -78,11 +71,6 @@ export class IepDesignState {
   leaveGuard: (() => Promise<boolean>) | null = null;
 
   readonly goalRows = $derived(pageOf(visibleGoals(this.design?.goals ?? [], this.goalFilter), this.goalPage, Number(this.goalPageSize)));
-  readonly errors = $derived(this.form ? goalFormErrors(this.form) : {});
-  readonly visibleErrors = $derived(this.touched ? this.errors : Object.fromEntries(Object.entries(this.errors).filter(([field]) => this.touchedFields.includes(field))));
-  // A new version of a goal that changes nothing is not a new version.
-  readonly #baseline = new Baseline(() => this.form);
-  readonly canSave = $derived(this.form !== null && !hasGoalFormErrors(this.errors) && !this.saving && (this.revising === null || this.#baseline.dirty));
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepFormText.REASON_REQUIRED : undefined);
   readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
   readonly maxReason = LIMITS.IEP_REASON_MAX;
@@ -289,10 +277,6 @@ export class IepDesignState {
 
   // ---- Goal form
 
-  openAdd() {
-    this.#openForm(emptyGoalForm(), null);
-  }
-
   // Where the page for writing a goal is, with the week looked at in its address; a goal named there is revised.
   goalAddress(goalId: string | null): string {
     return goalFormAddress(this.studentId, this.addressWeek, goalId);
@@ -303,61 +287,9 @@ export class IepDesignState {
     return this.isThisWeek ? null : (this.design?.plan?.period_start ?? null);
   }
 
-  // The words of a short term goal of the IEP of the semester fill the form: the goal, its strategy, and the link to it.
-  useShortGoal(short: Parameters<typeof goalFormOfShortGoal>[0]) {
-    if (!this.form) return;
-    this.form = goalFormOfShortGoal(short);
-    this.touchedFields = ["goal_points", "strategy_points"];
-    this.refusal = null;
-  }
-
-  // The form is written on its own, with no short term goal behind it.
-  writeOwn() {
-    if (!this.form) return;
-    this.form = emptyGoalForm();
-    this.touchedFields = [];
-    this.refusal = null;
-  }
-
-  openRevise(goal: IepGoal) {
-    this.#openForm(goalFormOf(goal), goal);
-  }
-
-  #openForm(form: GoalForm, goal: IepGoal | null) {
-    this.form = form;
-    this.#baseline.reset();
-    this.revising = goal;
-    this.touched = false;
-    this.touchedFields = [];
-    this.refusal = null;
-  }
-
-  closeForm() {
-    this.form = null;
-    this.revising = null;
-  }
-
-  setPoints(field: "goal_points" | "strategy_points", points: string[]) {
-    if (!this.form) return;
-    this.form = { ...this.form, [field]: points };
-    this.#touch(field);
-    this.refusal = null;
-  }
-
-  #touch(field: string) {
-    if (!this.touchedFields.includes(field)) this.touchedFields = [...this.touchedFields, field];
-  }
-
-  async saveGoal(): Promise<boolean> {
-    const form = this.form;
-    this.touched = true;
-    if (!form || !this.canSave) return false;
-    this.saving = true;
-    const body = toGoalBody(form);
-    const goal = this.revising;
-    const result = goal ? await reviseIepGoal(goal.id, { ...body, expected_lifecycle_version: goal.lifecycle_version }) : await addIepGoal(this.planId ?? "", body);
-    this.saving = false;
-    return this.#settle(result, () => this.closeForm(), goal ? IepText.GOAL_REVISED : IepText.GOAL_ADDED);
+  // The plan as it came back from a change made on a page of its own, such as the goals written together.
+  adopt(design: IepDesign) {
+    this.design = design;
   }
 
   // ---- Notes of the coordinator

@@ -33,7 +33,7 @@
       <GoalTag number={goal.number} />
       <GoalStatus label={GOAL_STATUS_LABEL[goal.status]} achieved={!active} />
       <span class="muted">{IepText.VERSION} {current.version}</span>
-      {#if current.short_goal?.number}<span class="from" title={IepGoalPageText.FOLLOWING}>{IepGoalPageText.IEP_TAG} {current.short_goal.number}</span>{/if}
+      {#if current.short_goal?.number}<span class="from">{IepGoalPageText.IEP_TAG} {current.short_goal.number}</span>{/if}
     </div>
     {#if items.length > 0}
       <ActionsMenu id="iep-goal-actions-{goal.id}" label="{IepGoalListText.ROW_ACTIONS}: {current.goal_points[0]}" {items} />
