@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepAdaptation, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramStatus, IepTeamRole } from "#lib/constants/iep-program.ts";
+import { IepAdaptation, IepByTimetable, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramStatus, IepTeamRole, IepWeekday } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep-program.md.
@@ -72,9 +72,12 @@ export const scheduleSchema = z.object({
     .array(
       z.object({
         name: z.string().min(1).max(LIMITS.IEP_PROGRAM_LABEL_MAX),
-        time: z.string().max(LIMITS.IEP_PROGRAM_SHORT_MAX),
-        duration: amountSchema.nullable(),
-        frequency: rateSchema.nullable(),
+        days: z.array(z.enum(IepWeekday)).max(7),
+        modification: z.boolean(),
+        accommodation: z.boolean(),
+        // Whatever the timetable of the school says, instead of a number.
+        duration: z.union([z.enum(IepByTimetable), amountSchema]).nullable(),
+        frequency: z.union([z.enum(IepByTimetable), rateSchema]).nullable(),
         location: z.string().max(LIMITS.IEP_PROGRAM_LINE_MAX),
         focus: text,
       }),
@@ -82,7 +85,8 @@ export const scheduleSchema = z.object({
     .max(LIMITS.IEP_PROGRAM_SERVICES_MAX),
 });
 export const measuresSchema = z.object({ methods: labels, other: text, communication: labels });
-export const homeSchema = z.object({ points: z.array(z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX)).max(LIMITS.IEP_PROGRAM_POINTS_MAX) });
+// Each item is a heading and what is asked of the family.
+export const homeSchema = z.object({ items: z.array(z.object({ title: z.string().max(LIMITS.IEP_PROGRAM_LINE_MAX), text: z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_POINTS_MAX) });
 export const consentSchema = z.object({ decision: z.enum(IepConsentDecision).nullable(), name: z.string().max(LIMITS.IEP_PROGRAM_NAME_MAX), date: date.nullable() });
 
 export const programSchema = z.object({

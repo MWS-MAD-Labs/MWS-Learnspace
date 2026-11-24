@@ -62,61 +62,126 @@
 
 {#snippet edit()}
   <div class="stack">
-    <ul class="rows">
-      {#each draft.goals as goal, index (goal.id)}
-        <li class="row">
-          <p class="sub">{IepProgramFieldText.LONG_GOAL} {index + 1}</p>
+    {#each draft.goals as goal, index (goal.id)}
+      <section class="long" aria-label="{IepProgramFieldText.LONG_GOAL} {index + 1}">
+        <header class="level">
+          <h3>{IepProgramFieldText.LONG_GOAL} {index + 1}</h3>
+          <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.LONG_GOAL} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.goals.splice(index, 1)} />
+        </header>
+        <div class="block">
           <Select id="program-goal-area-{index}" label={IepProgramFieldText.AREA} options={areas} value={goal.area} onchange={(value) => (goal.area = value)} />
           <Textarea id="program-goal-{index}" label={IepProgramFieldText.LONG_GOAL} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={goal.statement} />
-          <ul class="rows">
-            {#each goal.short_goals as short, shortIndex (short.id)}
-              <li class="row">
-                <p class="sub">{IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}</p>
-                <Textarea id="program-short-{index}-{shortIndex}" label={IepProgramFieldText.SHORT_GOAL} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={short.statement} />
-                {#each short.strategies as strategy, strategyIndex (strategyIndex)}
-                  <div class="pair">
-                    <TextInput id="program-strategy-title-{index}-{shortIndex}-{strategyIndex}" label={IepProgramFieldText.STRATEGY_TITLE} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={strategy.title} />
-                    <Textarea id="program-strategy-text-{index}-{shortIndex}-{strategyIndex}" label={IepProgramFieldText.STRATEGY_TEXT} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={strategy.description} />
-                  </div>
-                  <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => short.strategies.splice(strategyIndex, 1)} /></span>
-                {/each}
-                {#if short.strategies.length < LIMITS.IEP_PROGRAM_STRATEGIES_MAX}
-                  <AddRow label={`${IepProgramText.ADD} ${IepProgramFieldText.STRATEGY}`} onclick={() => short.strategies.push(emptyStrategy())} />
-                {/if}
-                <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goal.short_goals.splice(shortIndex, 1)} /></span>
-              </li>
+        </div>
+        {#each goal.short_goals as short, shortIndex (short.id)}
+          <section class="short-goal" aria-label="{IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}">
+            <header class="level">
+              <h4>{IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}</h4>
+              <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goal.short_goals.splice(shortIndex, 1)} />
+            </header>
+            <Textarea id="program-short-{index}-{shortIndex}" label={IepProgramFieldText.SHORT_GOAL} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={short.statement} />
+            {#each short.strategies as strategy, strategyIndex (strategyIndex)}
+              <div class="strategy" role="group" aria-label="{IepProgramFieldText.STRATEGY} {strategyIndex + 1}">
+                <header class="level">
+                  <h5>{IepProgramFieldText.STRATEGY} {strategyIndex + 1}</h5>
+                  <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.STRATEGY} {index + 1}.{shortIndex + 1}.{strategyIndex + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => short.strategies.splice(strategyIndex, 1)} />
+                </header>
+                <div class="pair">
+                  <TextInput id="program-strategy-title-{index}-{shortIndex}-{strategyIndex}" label={IepProgramFieldText.STRATEGY_TITLE} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={strategy.title} />
+                  <Textarea id="program-strategy-text-{index}-{shortIndex}-{strategyIndex}" label={IepProgramFieldText.STRATEGY_TEXT} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={strategy.description} />
+                </div>
+              </div>
             {/each}
-          </ul>
-          {#if goal.short_goals.length < LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX}
-            <AddRow label={`${IepProgramText.ADD} ${IepProgramFieldText.SHORT_GOAL}`} onclick={() => goal.short_goals.push(emptyShortGoal())} />
-          {/if}
-          <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.goals.splice(index, 1)} /></span>
-        </li>
-      {/each}
-    </ul>
+            {#if short.strategies.length < LIMITS.IEP_PROGRAM_STRATEGIES_MAX}
+              <AddRow label={`${IepProgramText.ADD} ${IepProgramFieldText.STRATEGY}`} onclick={() => short.strategies.push(emptyStrategy())} />
+            {/if}
+          </section>
+        {/each}
+        {#if goal.short_goals.length < LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX}
+          <AddRow label={`${IepProgramText.ADD} ${IepProgramFieldText.SHORT_GOAL}`} onclick={() => goal.short_goals.push(emptyShortGoal())} />
+        {/if}
+      </section>
+    {/each}
     {#if draft.goals.length < LIMITS.IEP_PROGRAM_GOALS_MAX && areas.length > 0}
       <AddRow label={`${IepProgramText.ADD} ${IepProgramFieldText.LONG_GOAL}`} onclick={() => draft.goals.push(emptyGoal(areas[0]!.value))} />
     {/if}
-    <p class="sub">{IepProgramFieldText.LEARNING}</p>
-    <ul class="rows">
+    <section class="long" aria-label={IepProgramFieldText.LEARNING}>
+      <header class="level"><h3>{IepProgramFieldText.LEARNING}</h3></header>
       {#each draft.learning as item, index (index)}
-        <li class="row">
+        <div class="strategy" role="group" aria-label="{IepProgramFieldText.EXPECTATION} {index + 1}">
+          <header class="level">
+            <h5>{IepProgramFieldText.EXPECTATION} {index + 1}</h5>
+            <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.EXPECTATION} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.learning.splice(index, 1)} />
+          </header>
           <Textarea id="program-expectation-{index}" label={IepProgramFieldText.EXPECTATION} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.expectation} />
           <PointsInput id="program-expectation-strategies-{index}" label={IepProgramFieldText.EXPECTATION_STRATEGIES} points={item.strategies} max={LIMITS.IEP_PROGRAM_ITEMS_MAX} pointMax={LIMITS.IEP_PROGRAM_LINE_MAX} onchange={(points) => (item.strategies = points)} />
           <PointsInput id="program-expectation-assessments-{index}" label={IepProgramFieldText.EXPECTATION_ASSESSMENTS} points={item.assessments} max={LIMITS.IEP_PROGRAM_ITEMS_MAX} pointMax={LIMITS.IEP_PROGRAM_LINE_MAX} onchange={(points) => (item.assessments = points)} />
-          <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.learning.splice(index, 1)} /></span>
-        </li>
+        </div>
       {/each}
-    </ul>
-    {#if draft.learning.length < LIMITS.IEP_PROGRAM_LEARNING_MAX}
-      <AddRow label={IepProgramText.ADD} onclick={() => draft.learning.push(emptyExpectation())} />
-    {/if}
+      {#if draft.learning.length < LIMITS.IEP_PROGRAM_LEARNING_MAX}
+        <AddRow label={IepProgramText.ADD} onclick={() => draft.learning.push(emptyExpectation())} />
+      {/if}
+    </section>
   </div>
 {/snippet}
 
 <ProgramSectionCard {state} section={IepProgramSection.GOALS} {view} {edit} />
 
 <style lang="scss">
+  // The edit form: one level under the other, set apart by lines and a rail on the left, with the same room on the left at every level and
+  // the icon that takes a level away at the right of its heading, the same at every level.
+  .long {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .level {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  h3,
+  h4,
+  h5 {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  h3 {
+    font-size: var(--text-md);
+  }
+
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-inline-start: 4px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-primary-soft);
+  }
+
+  .short-goal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-inline-start: var(--space-2);
+    padding: var(--space-3) 0 0 var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+    border-inline-start: 2px solid var(--color-border-subtle);
+  }
+
+  .strategy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
   .goal {
     display: flex;
     flex-direction: column;

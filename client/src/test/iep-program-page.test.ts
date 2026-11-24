@@ -29,7 +29,18 @@ const as = (permissions: string[]) => {
 };
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string) => JSON.parse(String((calls(fetch, method)[0]![1] as RequestInit).body));
-const section = (key: IepProgramSection) => screen.getByRole("region", { name: new RegExp(key === IepProgramSection.IDENTITY ? "Student Identity" : key === IepProgramSection.CONSENT ? "Parent Consent" : "Annual Goals") });
+const TITLE: Record<IepProgramSection, string> = {
+  [IepProgramSection.IDENTITY]: "Student Identity",
+  [IepProgramSection.TEAM]: "IEP Team",
+  [IepProgramSection.PERFORMANCE]: "Performance Areas",
+  [IepProgramSection.SERVICES]: "Services, Modifications and Accommodations",
+  [IepProgramSection.GOALS]: "Annual Goals",
+  [IepProgramSection.SCHEDULE]: "Service Schedule",
+  [IepProgramSection.MEASURES]: "Measuring Progress",
+  [IepProgramSection.HOME]: "Partnership and Support at Home",
+  [IepProgramSection.CONSENT]: "Parent Consent",
+};
+const section = (key: IepProgramSection) => screen.getByRole("region", { name: new RegExp(TITLE[key]) });
 
 const services = () => screen.getByRole("region", { name: /Services, Modifications and Accommodations/ });
 
@@ -223,8 +234,97 @@ describe("/iep/students/[id]/program", () => {
     await userEvent.click(within(goals).getByRole("button", { name: `${IepProgramText.ADD} ${IepProgramFieldText.LONG_GOAL}` }));
     expect(within(goals).getAllByLabelText(IepProgramFieldText.LONG_GOAL, { selector: "textarea" })).toHaveLength(2);
 
-    await userEvent.click(within(goals).getAllByRole("button", { name: IepProgramText.REMOVE }).at(-1)!);
+    await userEvent.click(within(goals).getByRole("button", { name: `${IepProgramText.REMOVE} ${IepProgramFieldText.LONG_GOAL} 2` }));
     expect(within(goals).getAllByLabelText(IepProgramFieldText.LONG_GOAL, { selector: "textarea" })).toHaveLength(1);
+  });
+
+  it("takes every level of the goals away with the same icon at the right of its heading, and has no box in a box", async () => {
+    const content = completeContent();
+    content.GOALS.goals[0]!.short_goals[0]!.strategies = [{ title: "Read aloud", description: "Reads aloud with the teacher" }];
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(within(section(IepProgramSection.GOALS)).getByRole("button", { name: IepProgramText.EDIT }));
+    const goals = within(section(IepProgramSection.GOALS));
+
+    // One icon for the long term goal, one for the short term goal and one for its strategy; each beside the heading of its level.
+    for (const [heading, icon] of [
+      ["Long Term Goal 1", `${IepProgramText.REMOVE} Long Term Goal 1`],
+      ["Short Term Goal 1.1", `${IepProgramText.REMOVE} Short Term Goal 1.1`],
+      ["Strategy 1", `${IepProgramText.REMOVE} Strategy 1.1.1`],
+    ] as const) {
+      const header = goals.getByRole("heading", { name: heading }).parentElement!;
+      expect(within(header).getByRole("button", { name: icon })).toBeInTheDocument();
+    }
+    await userEvent.click(goals.getByRole("button", { name: `${IepProgramText.REMOVE} Strategy 1.1.1` }));
+    expect(goals.queryByLabelText(IepProgramFieldText.STRATEGY_TITLE)).toBeNull();
+  });
+
+  it("writes a scheduled service by its days, whether it follows the services, and a duration and frequency that may be the timetable's, and sends them", async () => {
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.SCHEDULE)]: [ok(iepProgram({ version: 2 }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(within(section(IepProgramSection.SCHEDULE)).getByRole("button", { name: IepProgramText.EDIT }));
+    const schedule = within(section(IepProgramSection.SCHEDULE));
+
+    await userEvent.click(schedule.getByRole("button", { name: IepProgramText.ADD_SERVICE }));
+    await userEvent.type(schedule.getByLabelText(IepProgramFieldText.SERVICE), "One on one");
+    // Pressed from the end of the week back, the days still come in the order of the week; pressing one again takes it off.
+    for (const day of ["Friday", "Thursday", "Wednesday", "Tuesday", "Monday", "Sunday"]) await userEvent.click(schedule.getByRole("button", { name: day }));
+    await userEvent.click(schedule.getByRole("button", { name: "Sunday" }));
+    expect(schedule.getByText("Monday to Friday")).toBeInTheDocument();
+    expect(schedule.getByRole("button", { name: "Monday" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(schedule.getByRole("switch", { name: IepProgramFieldText.MODIFICATION }));
+    await userEvent.type(schedule.getByLabelText(IepProgramFieldText.FROM, { selector: "#program-schedule-duration-0-from" }), "30");
+    await userEvent.type(schedule.getByLabelText(IepProgramFieldText.UP_TO, { selector: "#program-schedule-duration-0-to" }), "40");
+    await userEvent.click(within(schedule.getByRole("group", { name: IepProgramFieldText.FREQUENCY })).getByRole("checkbox", { name: IepProgramFieldText.AS_TIMETABLE }));
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT").data.services[0]).toEqual({
+      name: "One on one",
+      days: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
+      modification: true,
+      accommodation: false,
+      duration: { from: 30, to: 40, unit: "MINUTES" },
+      frequency: "TIMETABLE",
+      location: "",
+      focus: "",
+    });
+  });
+
+  it("reads a scheduled service in the order of the document, leaving out what was not set", async () => {
+    const content = iepProgram().content;
+    content.SCHEDULE.services = [{ name: "Weekly reflection", days: ["FRIDAY" as never], modification: true, accommodation: false, duration: { from: 5, to: 10, unit: "MINUTES" as never }, frequency: "TIMETABLE" as never, location: "Special room", focus: "" }];
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+
+    const service = within(screen.getByRole("article", { name: "Weekly reflection" }));
+    expect(service.getAllByRole("term").map((term) => term.textContent)).toEqual([IepProgramFieldText.DAYS, IepProgramFieldText.MODIFICATION, IepProgramFieldText.DURATION, IepProgramFieldText.FREQUENCY, IepProgramFieldText.LOCATION]);
+    expect(service.getByText("Every Friday")).toBeInTheDocument();
+    expect(service.getByText("5 to 10 minutes")).toBeInTheDocument();
+    expect(service.getByText(IepProgramFieldText.AS_TIMETABLE)).toBeInTheDocument();
+  });
+
+  it("writes the support at home as items with a heading and a text, reads them as bullets with the heading in bold, and takes one away with its icon", async () => {
+    const content = iepProgram().content;
+    content.HOME.items = [{ title: "Focus when doing a task", text: "Set one simple target at the start." }, { title: "", text: "Rest when tired." }];
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.HOME)]: [ok(iepProgram({ version: 2 }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    const home = () => screen.getByRole("region", { name: /Partnership and Support at Home/ });
+    const bullets = within(home()).getAllByRole("listitem");
+    expect(within(bullets[0]!).getByText("Focus when doing a task").tagName).toBe("STRONG");
+    expect(bullets[1]).toHaveTextContent("Rest when tired.");
+
+    await userEvent.click(within(home()).getByRole("button", { name: IepProgramText.EDIT }));
+    expect(within(home()).getByText("2/20")).toBeInTheDocument();
+    await userEvent.click(within(home()).getByRole("button", { name: `${IepProgramText.REMOVE_ITEM} 2` }));
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT").data).toEqual({ items: [{ title: "Focus when doing a task", text: "Set one simple target at the start." }] });
   });
 
   it("reads the team as a table nobody writes, with the semester's first day as the start of the IEP, and no note about where it comes from", async () => {

@@ -50,6 +50,21 @@ export enum IepFrequencyPeriod {
   MONTH = "MONTH",
 }
 
+// The days a service is given on, and a duration or a frequency that is whatever the timetable of the school says.
+export enum IepWeekday {
+  MONDAY = "MONDAY",
+  TUESDAY = "TUESDAY",
+  WEDNESDAY = "WEDNESDAY",
+  THURSDAY = "THURSDAY",
+  FRIDAY = "FRIDAY",
+  SATURDAY = "SATURDAY",
+  SUNDAY = "SUNDAY",
+}
+
+export enum IepByTimetable {
+  TIMETABLE = "TIMETABLE",
+}
+
 export enum IepConsentDecision {
   AGREE = "AGREE",
   DISAGREE = "DISAGREE",

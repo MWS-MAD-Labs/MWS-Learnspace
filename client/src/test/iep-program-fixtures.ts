@@ -15,7 +15,7 @@ export const emptyContent = (): IepProgramContent => ({
   GOALS: { goals: [], learning: [] },
   SCHEDULE: { services: [] },
   MEASURES: { methods: [], other: "", communication: [] },
-  HOME: { points: [] },
+  HOME: { items: [] },
   CONSENT: { decision: null, name: "", date: null },
 });
 

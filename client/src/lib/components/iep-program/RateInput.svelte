@@ -1,39 +1,49 @@
 <script lang="ts">
   import { Select, TextInput } from "#lib/components/ui/index.ts";
   import { IepAmountWord, IepFrequencyPeriodLabel, IepProgramFieldText } from "#lib/constants/copy.ts";
-  import { IepFrequencyPeriod } from "#lib/constants/iep-program.ts";
+  import { IepByTimetable, IepFrequencyPeriod } from "#lib/constants/iep-program.ts";
   import { InputType } from "#lib/constants/ui.ts";
+  import TimetableChoice from "./TimetableChoice.svelte";
   import { parseWhole } from "#lib/utils/iep-program.ts";
   import type { IepRate } from "#lib/validation/iep-program.ts";
 
-  // How often: how many times, or between how many, every how many days, weeks or months. "2 to 3 times per week".
-  type Props = { id: string; label: string; value: IepRate | null; onchange: (value: IepRate | null) => void };
+  // How often: how many times, or between how many, every how many days, weeks or months. "2 to 3 times per week". Where the timetable of the
+  // school says it, that is a choice.
+  type Props = { id: string; label: string; value: IepRate | IepByTimetable | null; timetable?: boolean; onchange: (value: IepRate | IepByTimetable | null) => void };
 
-  let { id, label, value, onchange }: Props = $props();
+  let { id, label, value, timetable = false, onchange }: Props = $props();
 
   const periods = Object.values(IepFrequencyPeriod).map((period) => ({ value: period, label: IepFrequencyPeriodLabel[period] }));
-  const per = $derived(value?.per ?? IepFrequencyPeriod.WEEK);
+  const asTimetable = $derived(value === IepByTimetable.TIMETABLE);
+  const rate = $derived(value !== null && value !== IepByTimetable.TIMETABLE ? value : null);
+  const per = $derived(rate?.per ?? IepFrequencyPeriod.WEEK);
 
   const setFrom = (text: string) => {
     const times = parseWhole(text);
-    onchange(times === null ? null : { times_from: times, times_to: value?.times_to ?? null, every: value?.every ?? 1, per });
+    onchange(times === null ? null : { times_from: times, times_to: rate?.times_to ?? null, every: rate?.every ?? 1, per });
   };
 </script>
 
 <fieldset class="rate">
   <legend>{label}</legend>
   <div class="line">
-    <div class="number"><TextInput id="{id}-from" type={InputType.NUMBER} label={IepProgramFieldText.TIMES} hideLabel min={1} value={value ? String(value.times_from) : ""} oninput={setFrom} /></div>
+    <div class="number"><TextInput id="{id}-from" type={InputType.NUMBER} label={IepProgramFieldText.TIMES} hideLabel min={1} disabled={asTimetable} value={rate ? String(rate.times_from) : ""} oninput={setFrom} /></div>
     <span class="word">{IepAmountWord.TO}</span>
-    <div class="number"><TextInput id="{id}-to" type={InputType.NUMBER} label={IepProgramFieldText.UP_TO} hideLabel min={1} disabled={value === null} value={value?.times_to != null ? String(value.times_to) : ""} oninput={(text) => value && onchange({ ...value, times_to: parseWhole(text) })} /></div>
+    <div class="number"><TextInput id="{id}-to" type={InputType.NUMBER} label={IepProgramFieldText.UP_TO} hideLabel min={1} disabled={rate === null} value={rate?.times_to != null ? String(rate.times_to) : ""} oninput={(text) => rate && onchange({ ...rate, times_to: parseWhole(text) })} /></div>
     <span class="word">{IepAmountWord.TIMES} {IepAmountWord.PER}</span>
-    <div class="number"><TextInput id="{id}-every" type={InputType.NUMBER} label={IepProgramFieldText.EVERY} hideLabel min={1} disabled={value === null} value={value ? String(value.every) : ""} oninput={(text) => value && onchange({ ...value, every: parseWhole(text) ?? 1 })} /></div>
-    <div class="unit"><Select id="{id}-per" label={IepProgramFieldText.PERIOD} hideLabel options={periods} value={per} disabled={value === null} onchange={(next) => value && onchange({ ...value, per: next })} /></div>
+    <div class="number"><TextInput id="{id}-every" type={InputType.NUMBER} label={IepProgramFieldText.EVERY} hideLabel min={1} disabled={rate === null} value={rate ? String(rate.every) : ""} oninput={(text) => rate && onchange({ ...rate, every: parseWhole(text) ?? 1 })} /></div>
+    <div class="unit"><Select id="{id}-per" label={IepProgramFieldText.PERIOD} hideLabel options={periods} value={per} disabled={rate === null} onchange={(next) => rate && onchange({ ...rate, per: next })} /></div>
   </div>
+  {#if timetable}
+    <TimetableChoice id="{id}-timetable" checked={asTimetable} onchange={(checked) => onchange(checked ? IepByTimetable.TIMETABLE : null)} />
+  {/if}
 </fieldset>
 
 <style lang="scss">
   .rate {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
     min-width: 0;
     margin: 0;
     padding: 0;
@@ -45,7 +55,7 @@
     margin-bottom: var(--space-1);
     color: var(--color-text);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .line {
@@ -67,4 +77,5 @@
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
+
 </style>

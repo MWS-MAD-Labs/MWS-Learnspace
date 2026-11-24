@@ -2450,6 +2450,10 @@ export enum IepProgramText {
   YEARS = "years",
   MONTHS = "months",
   ADD_ROW = "Add",
+  ADD_SERVICE = "Add Service",
+  ADD_ITEM = "Add Item",
+  REMOVE_SERVICE = "Remove Service",
+  REMOVE_ITEM = "Remove Item",
   STRATEGY_ONE = "strategy",
   STRATEGY_MANY = "strategies",
 }
@@ -2524,6 +2528,13 @@ export enum IepProgramFieldText {
   EXPECTATION_ASSESSMENTS = "Assessment Methods",
   SERVICE = "Service",
   TIME = "Time",
+  DAYS = "Days",
+  MODIFICATION = "Modification",
+  ACCOMMODATION = "Accommodation",
+  AS_STATED = "As stated in Services",
+  AS_TIMETABLE = "As in the school timetable",
+  ITEM_TITLE = "Heading",
+  ITEM_TEXT = "What is asked of the family",
   FOCUS = "Focus of the Session",
   METHODS = "Evaluation Methods",
   OTHER = "Other Evidence",
@@ -2545,6 +2556,31 @@ export enum IepFrequencyPeriodLabel {
   DAY = "Day",
   WEEK = "Week",
   MONTH = "Month",
+}
+
+export enum IepWeekdayLabel {
+  MONDAY = "Monday",
+  TUESDAY = "Tuesday",
+  WEDNESDAY = "Wednesday",
+  THURSDAY = "Thursday",
+  FRIDAY = "Friday",
+  SATURDAY = "Saturday",
+  SUNDAY = "Sunday",
+}
+
+export enum IepWeekdayShort {
+  MONDAY = "Mon",
+  TUESDAY = "Tue",
+  WEDNESDAY = "Wed",
+  THURSDAY = "Thu",
+  FRIDAY = "Fri",
+  SATURDAY = "Sat",
+  SUNDAY = "Sun",
+}
+
+export enum IepDaysWord {
+  TO = "to",
+  EVERY = "Every",
 }
 
 export enum IepAmountWord {

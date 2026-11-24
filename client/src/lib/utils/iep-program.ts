@@ -5,12 +5,15 @@ import {
   IepConsentLabel,
   IepNeedBasisLabel,
   IepProgramSectionShort,
+  IepDaysWord,
+  IepProgramFieldText,
   IepProgramSectionTitle,
   IepProgramText,
+  IepWeekdayLabel,
   IepProgramStatusLabel,
   IepTeamRoleLabel,
 } from "#lib/constants/copy.ts";
-import { IepAdaptation, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramCommand, IepProgramSection, IepProgramStatus, IepTeamRole, IEP_PROGRAM_SECTIONS } from "#lib/constants/iep-program.ts";
+import { IepAdaptation, IepByTimetable, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramCommand, IepProgramSection, IepProgramStatus, IepTeamRole, IepWeekday, IEP_PROGRAM_SECTIONS } from "#lib/constants/iep-program.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import {
@@ -77,7 +80,7 @@ export function sectionFilled(section: IepProgramSection, program: IepProgram): 
     case IepProgramSection.MEASURES:
       return content.MEASURES.methods.length > 0 || content.MEASURES.communication.length > 0 || content.MEASURES.other !== "";
     case IepProgramSection.HOME:
-      return content.HOME.points.length > 0;
+      return content.HOME.items.length > 0;
     case IepProgramSection.CONSENT:
       return content.CONSENT.decision !== null;
   }
@@ -190,7 +193,17 @@ export const emptyStrategy = () => ({ title: "", description: "" });
 export const emptyShortGoal = () => ({ id: newId(), number: "", statement: "", strategies: [] as { title: string; description: string }[] });
 export const emptyGoal = (area: string) => ({ id: newId(), number: "", area, statement: "", short_goals: [] as ReturnType<typeof emptyShortGoal>[] });
 export const emptyArea = (area: string) => ({ area, strengths: "", needs: "", impact: "" });
-export const emptyService = () => ({ name: "", time: "", duration: null as IepAmount | null, frequency: null as IepRate | null, location: "", focus: "" });
+export const emptyService = () => ({
+  name: "",
+  days: [] as IepWeekday[],
+  modification: false,
+  accommodation: false,
+  duration: null as IepAmount | IepByTimetable | null,
+  frequency: null as IepRate | IepByTimetable | null,
+  location: "",
+  focus: "",
+});
+export const emptyHomeItem = () => ({ title: "", text: "" });
 export const emptyExpectation = () => ({ expectation: "", strategies: [] as string[], assessments: [] as string[] });
 
 const UNIT_WORDS: Record<IepDurationUnit, [IepAmountWord, IepAmountWord]> = {
@@ -205,16 +218,18 @@ const PERIOD_WORDS: Record<IepFrequencyPeriod, [IepAmountWord, IepAmountWord]> =
 };
 
 // "10 to 30 minutes", "1 hour"; empty while nothing is chosen.
-export function amountLabel(amount: IepAmount | null): string {
+export function amountLabel(amount: IepAmount | IepByTimetable | null): string {
   if (!amount) return "";
+  if (amount === IepByTimetable.TIMETABLE) return IepProgramFieldText.AS_TIMETABLE;
   const last = amount.to ?? amount.from;
   const range = amount.to === null ? `${amount.from}` : `${amount.from} ${IepAmountWord.TO} ${amount.to}`;
   return `${range} ${UNIT_WORDS[amount.unit][last === 1 ? 0 : 1]}`;
 }
 
 // "2 to 3 times per week", "1 time per 2 weeks"; empty while nothing is chosen.
-export function rateLabel(rate: IepRate | null): string {
+export function rateLabel(rate: IepRate | IepByTimetable | null): string {
   if (!rate) return "";
+  if (rate === IepByTimetable.TIMETABLE) return IepProgramFieldText.AS_TIMETABLE;
   const last = rate.times_to ?? rate.times_from;
   const times = rate.times_to === null ? `${rate.times_from}` : `${rate.times_from} ${IepAmountWord.TO} ${rate.times_to}`;
   const period = rate.every === 1 ? PERIOD_WORDS[rate.per][0] : `${rate.every} ${PERIOD_WORDS[rate.per][1]}`;
@@ -223,3 +238,16 @@ export function rateLabel(rate: IepRate | null): string {
 
 // A whole number from what was typed, or null when it is empty or not one.
 export const parseWhole = (text: string): number | null => (/^\d{1,4}$/.test(text.trim()) && Number(text) > 0 ? Number(text) : null);
+
+export const WEEKDAYS = Object.values(IepWeekday);
+
+// The days of a service in words: "Every Friday", "Monday to Friday" for three or more in a row, else the days one after the other.
+export function daysLabel(days: readonly IepWeekday[]): string {
+  const chosen = WEEKDAYS.filter((day) => days.includes(day));
+  if (chosen.length === 0) return "";
+  if (chosen.length === 1) return `${IepDaysWord.EVERY} ${IepWeekdayLabel[chosen[0]!]}`;
+  const first = WEEKDAYS.indexOf(chosen[0]!);
+  const inARow = chosen.every((day, index) => WEEKDAYS.indexOf(day) === first + index);
+  if (inARow && chosen.length >= 3) return `${IepWeekdayLabel[chosen[0]!]} ${IepDaysWord.TO} ${IepWeekdayLabel[chosen.at(-1)!]}`;
+  return chosen.map((day) => IepWeekdayLabel[day]).join(", ");
+}

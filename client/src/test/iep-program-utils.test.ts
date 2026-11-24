@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, catalogOptions, currentSemesterId, emptyGoal, isProgramComplete, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, isProgramComplete, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram, profile } from "./iep-program-fixtures.ts";
 
@@ -115,6 +115,29 @@ describe("how long and how often, in words", () => {
   });
 });
 
+describe("the days of a service in words", () => {
+  const days = (...names: string[]) => names as never;
+
+  it("says every day for one, to for three or more in a row, and the days one after the other for the rest", () => {
+    expect(daysLabel(days())).toBe("");
+    expect(daysLabel(days("FRIDAY"))).toBe("Every Friday");
+    expect(daysLabel(days("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"))).toBe("Monday to Friday");
+    expect(daysLabel(days("TUESDAY", "WEDNESDAY", "THURSDAY"))).toBe("Tuesday to Thursday");
+    expect(daysLabel(days("MONDAY", "TUESDAY"))).toBe("Monday, Tuesday");
+    expect(daysLabel(days("MONDAY", "WEDNESDAY"))).toBe("Monday, Wednesday");
+    expect(daysLabel(days("MONDAY", "TUESDAY", "THURSDAY"))).toBe("Monday, Tuesday, Thursday");
+  });
+
+  it("goes by the order of the week, not the order the days were pressed", () => {
+    expect(daysLabel(days("FRIDAY", "MONDAY", "WEDNESDAY", "THURSDAY", "TUESDAY"))).toBe("Monday to Friday");
+  });
+
+  it("writes a duration and a frequency that are the timetable's in words", () => {
+    expect(amountLabel("TIMETABLE" as never)).toBe("As in the school timetable");
+    expect(rateLabel("TIMETABLE" as never)).toBe("As in the school timetable");
+  });
+});
+
 describe("a list the IEP chooses from", () => {
   it("offers the items that are on, and keeps a label the IEP holds that was taken off, marked", () => {
     const items = [...CATALOG, catalogItem(IepCatalogKind.PERFORMANCE_AREA, "Area Lama", { is_active: false })].filter((item) => item.kind === IepCatalogKind.PERFORMANCE_AREA);
@@ -135,7 +158,7 @@ describe("what is sent for a section", () => {
     const blank = completeContent();
     blank.GOALS.goals.push(emptyGoal("Area Membaca"));
     expect(isSectionValid(IepProgramSection.GOALS, blank.GOALS)).toBe(false);
-    expect(isSectionValid(IepProgramSection.HOME, { points: ["Practise"] })).toBe(true);
-    expect(isSectionValid(IepProgramSection.HOME, { points: ["x".repeat(4001)] })).toBe(false);
+    expect(isSectionValid(IepProgramSection.HOME, { items: [{ title: "Focus", text: "Practise" }] })).toBe(true);
+    expect(isSectionValid(IepProgramSection.HOME, { items: [{ title: "", text: "x".repeat(4001) }] })).toBe(false);
   });
 });

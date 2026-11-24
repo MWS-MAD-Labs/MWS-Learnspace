@@ -1,6 +1,6 @@
 <script lang="ts">
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
-  import { IepAdaptation, IepCatalogKind, IepProgramSection } from "#lib/constants/iep-program.ts";
+  import { IepAdaptation, IepByTimetable, IepCatalogKind, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { TextInput } from "#lib/components/ui/index.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
@@ -75,8 +75,8 @@
     <AdaptationTable id="program-subjects" legend={IepProgramFieldText.SUBJECT} column={IepProgramFieldText.SUBJECT} rows={subjectRows} onchange={markSubject} />
     <p class="sub">{IepProgramFieldText.NON_ACADEMIC}</p>
     <AdaptationTable id="program-services" legend={IepProgramFieldText.NON_ACADEMIC} column={IepProgramFieldText.ITEMS} rows={serviceRows} onchange={markService} />
-    <AmountInput id="program-duration" label={IepProgramFieldText.DURATION} value={draft.non_academic.duration} onchange={(value) => (draft.non_academic.duration = value)} />
-    <RateInput id="program-frequency" label={IepProgramFieldText.FREQUENCY} value={draft.non_academic.frequency} onchange={(value) => (draft.non_academic.frequency = value)} />
+    <AmountInput id="program-duration" label={IepProgramFieldText.DURATION} value={draft.non_academic.duration} onchange={(value) => (draft.non_academic.duration = value === IepByTimetable.TIMETABLE ? null : value)} />
+    <RateInput id="program-frequency" label={IepProgramFieldText.FREQUENCY} value={draft.non_academic.frequency} onchange={(value) => (draft.non_academic.frequency = value === IepByTimetable.TIMETABLE ? null : value)} />
     <TextInput id="program-location" label={IepProgramFieldText.LOCATION} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={draft.non_academic.location} />
     <div class="panels">
       {#each lists as list (list.key)}
