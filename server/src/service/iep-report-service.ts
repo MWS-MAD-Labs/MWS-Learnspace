@@ -1,12 +1,12 @@
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepAction, IepReportStatus, IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { formatIsoDate } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
-import type { IepReportListQuery, IepReportSubmitRequest } from "../validation/iep-report-validation";
+import type { IepReportListQuery, IepReportNarrativeRequest, IepReportSubmitRequest } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { loadReadableReport, loadReport, reportCore, staleIds, toItem, toResponse } from "./iep-report-query";
@@ -45,6 +45,24 @@ export class IepReportService {
       }
     });
     return { deleted: true };
+  }
+
+  // The SE teacher writes what they make of a month or a semester over the weekly reports it sums up. It is kept in the latest version,
+  // while the report has not gone to review, and carried over when the summary is built again.
+  static async setNarrative(reportId: string, request: IepReportNarrativeRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
+    const found = await loadReadableReport(reportId, principal);
+    await IepAccessService.assertCanWrite(found.student_id, principal);
+    await serializable(async (tx) => {
+      const report = await reportCore(tx, reportId);
+      if (report.plan_id !== null || report.report_type === IepReportType.WEEKLY) throw new ResponseError(409, IepErrorMessage.REPORT_NARRATIVE_NOT_ALLOWED);
+      if (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED) throw new ResponseError(409, IepErrorMessage.REPORT_NARRATIVE_NOT_ALLOWED);
+      if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      const latest = await tx.iepReportVersion.findUniqueOrThrow({ where: { id: report.versions[0]!.id }, select: { snapshot: true } });
+      const snapshot = { ...(latest.snapshot as object), narrative: request.narrative };
+      await tx.iepReportVersion.update({ where: { id: report.versions[0]!.id }, data: { snapshot: snapshot as Prisma.InputJsonValue } });
+      await tx.iepReport.update({ where: { id: reportId }, data: { version: { increment: 1 } } });
+    });
+    return toResponse(await loadReport(prismaClient, reportId), principal);
   }
 
   // Sends the report to the coordinator. A report whose evidence changed is built again first.

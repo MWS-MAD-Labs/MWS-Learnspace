@@ -69,6 +69,8 @@ export const LIMITS = {
   STUDENT_PHONE_MAX: 50,
   CLASSROOM_ACCOMMODATIONS_MAX: 1000,
   IEP_REASON_MAX: 500,
+  // What the SE teacher writes in words about a month or a semester, over the weekly reports it sums up.
+  IEP_NARRATIVE_MAX: 4000,
   // The IEP of a semester: long texts, one line, a label chosen from a list, a name, and how many of each a document holds.
   IEP_PROGRAM_TEXT_MAX: 4000,
   IEP_PROGRAM_LINE_MAX: 300,

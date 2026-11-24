@@ -38,6 +38,13 @@ export class IepReportValidation {
 
   static readonly PUBLISH = z.object(reviewed).strict();
 
+  static readonly NARRATIVE = z
+    .object({
+      expected_version: z.number().int().positive(),
+      narrative: z.string({ error: IepErrorMessage.REPORT_NARRATIVE_REQUIRED }).trim().max(LIMITS.IEP_NARRATIVE_MAX),
+    })
+    .strict();
+
   static readonly DECISION = decision;
 
   static readonly QUEUE_QUERY = z
@@ -52,6 +59,7 @@ export class IepReportValidation {
 
 export type IepReportListQuery = z.infer<typeof IepReportValidation.LIST_QUERY>;
 export type IepReportPublishRequest = z.infer<typeof IepReportValidation.PUBLISH>;
+export type IepReportNarrativeRequest = z.infer<typeof IepReportValidation.NARRATIVE>;
 export type IepReportSubmitRequest = z.infer<typeof IepReportValidation.SUBMIT>;
 export type IepReportDecisionRequest = z.infer<typeof IepReportValidation.DECISION>;
 export type IepReportQueueQuery = z.infer<typeof IepReportValidation.QUEUE_QUERY>;

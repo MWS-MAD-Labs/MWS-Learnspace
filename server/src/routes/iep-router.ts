@@ -191,6 +191,9 @@ iepRouter.delete("/reports/:id", writeLimiterMiddleware, ...canWrite, (c) =>
 iepRouter.get("/reports/:id", readLimiterMiddleware, ...canRead, (c) =>
   IepController.report(c),
 );
+iepRouter.put("/reports/:id/narrative", writeLimiterMiddleware, ...canWrite, (c) =>
+  IepController.setReportNarrative(c),
+);
 iepRouter.post(
   "/reports/:id/submit",
   writeLimiterMiddleware,

@@ -222,6 +222,12 @@ export class IepController {
     return c.json({ data: await IepReportService.get(params.id, c.get("principal")) });
   }
 
+  static async setReportNarrative(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepReportValidation.NARRATIVE, await body(c));
+    return c.json({ data: await IepReportService.setNarrative(params.id, request, c.get("principal")) });
+  }
+
   static async submitReport(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepReportValidation.SUBMIT, await body(c));

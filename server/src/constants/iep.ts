@@ -128,6 +128,8 @@ export enum IepErrorMessage {
   REPORT_NOT_APPROVED = "Only an approved report can be published",
   REPORT_ALREADY_PUBLISHED = "This version of the report is already published",
   REPORT_NO_GUARDIAN = "This student has no guardian with an email in Central",
+  REPORT_NARRATIVE_NOT_ALLOWED = "Only a monthly, mid semester or semester report that was not sent for review can have a narrative",
+  REPORT_NARRATIVE_REQUIRED = "The narrative is required",
   REPORT_NOT_SUBMITTABLE = "Only a generated report, or one that needs a revision, can be sent for review",
   REPORT_NOT_IN_REVIEW = "This report is not waiting for this review",
   REPORT_VERSION_MISMATCH = "The report was generated again. Reload and try again.",

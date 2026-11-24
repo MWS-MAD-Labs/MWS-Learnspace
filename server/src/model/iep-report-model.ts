@@ -70,6 +70,8 @@ export type IepReportSnapshot = {
   goals: IepReportSnapshotGoal[];
   entries: IepReportSnapshotEntry[];
   week_notes?: IepReportWeekNotes[];
+  // A summary only: what the SE teacher wrote about the period, kept when the summary is built again.
+  narrative?: string;
 };
 
 // What a guardian sees of a report: the goals and how they went in words. Scores, the strategy and support, the

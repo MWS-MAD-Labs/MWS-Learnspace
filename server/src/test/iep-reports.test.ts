@@ -480,6 +480,36 @@ describe("the monthly, mid semester and semester reports", () => {
     expect(snapshot.goals[0]).toMatchObject({ evidence_count: 3 });
   });
 
+  it("lets the SE teacher write a narrative over the month, keeps it when the month is built again, and refuses it once the report is in review", async () => {
+    await IepPlanAutomationService.prepare(world.id("ana"), [W2, W3].map((start) => ({ start, end: addDays(start, 6) })));
+    await approvedWeeks([W1, W2]);
+    const cookie = await signIn(teacher, WRITER);
+    const month = (await summarize(cookie, "ana")).body.data!;
+    const put = (id: string, body: Record<string, unknown>, who = cookie) => call<IepReportResponse>("PUT", `/api/iep/reports/${id}/narrative`, who, body);
+
+    const written = await put(month.id, { expected_version: month.version, narrative: "  A steady month: greeting is now a habit.  " });
+
+    expect(written.status).toBe(200);
+    expect(written.body.data!.current.snapshot.narrative).toBe("A steady month: greeting is now a habit.");
+    expect(written.body.data!.version).toBe(month.version + 1);
+    // A stale version, a text over the limit, a field that is not allowed, and the weekly report itself are refused.
+    expect((await put(month.id, { expected_version: month.version, narrative: "x" })).status).toBe(409);
+    expect((await put(month.id, { expected_version: written.body.data!.version, narrative: "x".repeat(LIMITS.IEP_NARRATIVE_MAX + 1) })).status).toBe(400);
+    expect((await put(month.id, { expected_version: written.body.data!.version, narrative: "x", extra: 1 })).status).toBe(400);
+    const weekly = await prismaClient.iepReport.findFirstOrThrow({ where: { student_id: world.id("ana"), report_type: IepReportType.WEEKLY }, select: { id: true, version: true } });
+    expect((await put(weekly.id, { expected_version: weekly.version, narrative: "x" })).status).toBe(409);
+
+    // The month is built again when another weekly report is approved: the narrative stays.
+    await approvedWeeks([W3]);
+    const again = (await summarize(cookie, "ana")).body.data!;
+    expect(again.current.snapshot.entries.map((item) => item.week_starting)).toEqual([W1, W2, W3]);
+    expect(again.current.snapshot.narrative).toBe("A steady month: greeting is now a habit.");
+
+    // Nobody writes it once the report is with the coordinator.
+    await prismaClient.iepReport.update({ where: { id: month.id }, data: { status: IepReportStatus.COORDINATOR_REVIEW } });
+    expect((await put(month.id, { expected_version: again.version, narrative: "Late" })).status).toBe(409);
+  });
+
   it("names a week that had a plan and no approved report, and never makes one up", async () => {
     // The plans are all there before the weeks are written, as the system prepares them.
     await weekPlan("ana", teacher, W2, false);
