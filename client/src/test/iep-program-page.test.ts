@@ -112,12 +112,14 @@ describe("/iep/students/[id]/program", () => {
     expect(within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepProgramText.EDIT })).toBeInTheDocument();
   });
 
-  it("keeps Send to Coordinator off until every section but the consent is filled, and names the ones still empty", async () => {
+  it("keeps Send to Coordinator off until every section but the consent is filled, and marks the sections still empty with a border", async () => {
     mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     expect(screen.getByRole("button", { name: IepProgramText.SUBMIT })).toBeDisabled();
-    expect(screen.getByText(`${IepProgramText.INCOMPLETE_HINT} Student Identity, Performance Areas, Services, Modifications and Accommodations, Annual Goals, Service Schedule, Measuring Progress, Partnership and Support at Home`)).toBeInTheDocument();
+    expect(screen.getByText(IepProgramText.INCOMPLETE_HINT)).toBeInTheDocument();
+    const marked = (key: IepProgramSection) => document.getElementById(`program-${key}`)!.classList.contains("needed");
+    expect([IepProgramSection.IDENTITY, IepProgramSection.TEAM, IepProgramSection.SCHEDULE, IepProgramSection.CONSENT].map(marked)).toEqual([true, false, true, false]);
     cleanup();
 
     const oneLeft = completeContent();
@@ -126,7 +128,7 @@ describe("/iep/students/[id]/program", () => {
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     expect(screen.getByRole("button", { name: IepProgramText.SUBMIT })).toBeDisabled();
-    expect(screen.getByText(`${IepProgramText.INCOMPLETE_HINT} Service Schedule`)).toBeInTheDocument();
+    expect([IepProgramSection.IDENTITY, IepProgramSection.SCHEDULE].map((key) => document.getElementById(`program-${key}`)!.classList.contains("needed"))).toEqual([false, true]);
     cleanup();
 
     const fetch = mockApi({

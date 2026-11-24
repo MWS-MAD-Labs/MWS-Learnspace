@@ -2438,7 +2438,7 @@ export enum IepProgramText {
   KEEP = "Keep",
   RETURN_TITLE = "Send the IEP back",
   REOPEN_TITLE = "Reopen the IEP",
-  INCOMPLETE_HINT = "Fill in every section before sending. Still empty:",
+  INCOMPLETE_HINT = "Fill in the sections with a border before sending.",
   DATE_TO = "to",
   WAITING_HINT = "The IEP is with the coordinator. It is written again only after it is sent back.",
   APPROVED_HINT = "The IEP is approved. The coordinator reopens it to change it.",

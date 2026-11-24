@@ -6,7 +6,7 @@
   import type { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { SECTION_TITLE, canEditSection, sectionNumber } from "#lib/utils/iep-program.ts";
+  import { SECTION_TITLE, canEditSection, needsFilling, sectionNumber } from "#lib/utils/iep-program.ts";
 
   // One numbered section of the IEP: read as it was saved, or edited in place with Save and Cancel in the bar at the foot of the page.
   let { state: program, section, view, edit }: { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet } = $props();
@@ -15,7 +15,7 @@
   const mayEdit = $derived(program.program !== null && canEditSection(program.program, section) && program.editing === null);
 </script>
 
-<div class="card" class:editing id="program-{section}">
+<div class="card" class:editing class:needed={program.program !== null && needsFilling(program.program, section)} id="program-{section}">
   <Card>
     <section class="section" aria-labelledby="program-title-{section}">
       <header class="head">
@@ -47,6 +47,11 @@
   // The cards stop below the top edge when the index jumps to them.
   .card {
     scroll-margin-top: var(--space-4);
+
+    // A section still to be filled before sending: a thin border in the warning colour, taken off once it holds something.
+    &.needed :global(.card) {
+      border-color: var(--color-warning);
+    }
 
     &.editing :global(.card) {
       border-color: var(--color-primary);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, missingSections, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, missingSections, needsFilling, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
 import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram, profile, startedContent } from "./iep-program-fixtures.ts";
@@ -39,6 +39,14 @@ describe("what an IEP needs to be sent", () => {
     const second = completeContent();
     second.GOALS.goals.push({ ...second.GOALS.goals[0]!, id: "e3c30000-0000-4000-8000-000000000009", short_goals: [] });
     expect(missingSections(program(second))).toEqual([IepProgramSection.GOALS]);
+  });
+
+  it("marks an empty section on the card only for someone who may write the draft", () => {
+    expect(needsFilling(iepProgram({ content: emptyContent() }), IepProgramSection.HOME)).toBe(true);
+    expect(needsFilling(iepProgram({ content: emptyContent() }), IepProgramSection.CONSENT)).toBe(false);
+    expect(needsFilling(iepProgram({ content: completeContent() }), IepProgramSection.HOME)).toBe(false);
+    expect(needsFilling(iepProgram({ content: emptyContent(), can_write: false }), IepProgramSection.HOME)).toBe(false);
+    expect(needsFilling(iepProgram({ content: emptyContent(), status: IepProgramStatus.IN_REVIEW }), IepProgramSection.HOME)).toBe(false);
   });
 
   it("names each section that is empty, one at a time, and leaves the consent and the team out", () => {

@@ -19,7 +19,7 @@
   import { IepProgramCommand, IepProgramStatus } from "#lib/constants/iep-program.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, missingSections } from "#lib/utils/iep-program.ts";
+  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, missingSections } from "#lib/utils/iep-program.ts";
 
   // The IEP of the student for a semester: the program the weekly plans follow, written section by section.
   const state = new IepProgramState(page.params.id!);
@@ -39,7 +39,7 @@
     !program
       ? ""
       : program.status === IepProgramStatus.DRAFT && program.can_write && !complete
-        ? `${IepProgramText.INCOMPLETE_HINT} ${missing.map((section) => SECTION_TITLE[section]).join(", ")}`
+        ? IepProgramText.INCOMPLETE_HINT
         : program.status === IepProgramStatus.IN_REVIEW
           ? IepProgramText.WAITING_HINT
           : program.status === IepProgramStatus.APPROVED

@@ -138,6 +138,9 @@ export function missingSections(program: IepProgram): IepProgramSection[] {
   });
 }
 
+// A section the writer still has to fill before the IEP can be sent: marked on its card while the IEP is a draft they may write.
+export const needsFilling = (program: IepProgram, section: IepProgramSection) => program.can_write && program.status === IepProgramStatus.DRAFT && missingSections(program).includes(section);
+
 export type ProgramCommandOffer = { command: IepProgramCommand; needsReason: boolean };
 
 // The buttons a person has for the IEP as it stands: the SE teacher sends the draft, the coordinator approves or sends back what waits and
