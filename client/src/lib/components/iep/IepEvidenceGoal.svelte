@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Pencil, Plus, Trash2 } from "@lucide/svelte";
-  import { Badge, IconButton, PointList, RadioGroup, Select, Textarea } from "#lib/components/ui/index.ts";
+  import { Badge, IconButton, PointList, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
   import { IepEvidenceFormText, IepEvidenceText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
@@ -71,13 +71,13 @@
       {#if editing && form}
         <div class="fields">
           <div class="score">
-            <Select id="evidence-score-{goalId}" label={IepEvidenceFormText.SCORE_LABEL} options={scoreOptions} value={form.score === "" ? undefined : form.score} error={errors.score} onchange={(value) => state.setField(goalId, "score", value)} />
+            <SegmentedControl id="evidence-score-{goalId}" legend={IepEvidenceFormText.SCORE_LABEL} hideLegend={false} required options={scoreOptions} value={form.score === "" ? undefined : form.score} error={errors.score} onchange={(value) => state.setField(goalId, "score", value)} />
           </div>
           <div class="status">
-            <span class="status-label" aria-hidden="true">{IepEvidenceFormText.STATUS_LABEL}</span>
-            <RadioGroup
+            <SegmentedControl
               id="evidence-status-{goalId}"
               legend={IepEvidenceFormText.STATUS_LABEL}
+              hideLegend={false}
               options={[
                 { value: GoalAfterWeek.ACTIVE, label: IepEvidenceFormText.KEEP_ACTIVE },
                 { value: GoalAfterWeek.ACHIEVED, label: IepEvidenceFormText.MARK_ACHIEVED, disabled: !canAchieve(form.score) },
@@ -210,11 +210,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-  }
-
-  .status-label {
-    font-size: var(--text-sm);
-    font-weight: 500;
   }
 
   .hint {

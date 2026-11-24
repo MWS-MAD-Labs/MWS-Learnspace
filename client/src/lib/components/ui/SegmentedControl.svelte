@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string">
-  type Option = { value: T; label: string };
+  // A disabled segment stays visible but cannot be chosen.
+  type Option = { value: T; label: string; disabled?: boolean };
 
   type Props = {
     id: string;
@@ -8,13 +9,16 @@
     value?: T;
     onchange?: (value: T) => void;
     hideLegend?: boolean;
+    // What is wrong with the choice, under it.
+    error?: string;
+    required?: boolean;
   };
 
-  let { id, legend, options, value, onchange, hideLegend = true }: Props = $props();
+  let { id, legend, options, value, onchange, hideLegend = true, error, required = false }: Props = $props();
 </script>
 
-<fieldset class="control">
-  <legend class="legend" class:hidden={hideLegend}>{legend}</legend>
+<fieldset class="control" aria-describedby={error ? `${id}-error` : undefined}>
+  <legend class="legend" class:hidden={hideLegend} class:required>{legend}</legend>
   <div class="segments">
     {#each options as option (option.value)}
       <label class="segment" for="{id}-{option.value}">
@@ -24,12 +28,14 @@
           name={id}
           value={option.value}
           checked={value === option.value}
+          disabled={option.disabled}
           onchange={() => onchange?.(option.value)}
         />
         <span class="text">{option.label}</span>
       </label>
     {/each}
   </div>
+  {#if error}<p class="error" id="{id}-error" role="alert">{error}</p>{/if}
 </fieldset>
 
 <style lang="scss">
@@ -85,6 +91,26 @@
     font-weight: 500;
     white-space: nowrap;
     @include transition(background-color, color);
+  }
+
+  input:disabled + .text {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  input:disabled {
+    cursor: not-allowed;
+  }
+
+  .required::after {
+    content: " *";
+    color: var(--color-danger);
+  }
+
+  .error {
+    margin: var(--space-1) 0 0;
+    color: var(--color-danger);
+    font-size: var(--text-xs);
   }
 
   input:checked + .text {

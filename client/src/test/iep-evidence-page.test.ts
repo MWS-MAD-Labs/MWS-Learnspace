@@ -55,8 +55,7 @@ async function open(week = evidenceWeek(), permissions: string[] = WRITER, extra
 const chooseGoal = () => userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY }));
 
 async function fillForm() {
-  await userEvent.click(screen.getByRole("button", { name: /Score/ }));
-  await userEvent.click(screen.getByRole("option", { name: "3 (Developing)" }));
+  await userEvent.click(screen.getByRole("radio", { name: "3 (Developing)" }));
   await type(IepEvidenceFormText.RESPONSE_LABEL, "Greeted two classmates");
 }
 
@@ -345,14 +344,12 @@ describe("/iep/students/[id]/evidence", () => {
       expect(achieved).toBeDisabled();
       expect(screen.getByText(IepEvidenceFormText.STATUS_HINT)).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("button", { name: /Score/ }));
-      await userEvent.click(screen.getByRole("option", { name: "5 (Independent)" }));
+      await userEvent.click(screen.getByRole("radio", { name: "5 (Independent)" }));
       expect(achieved).toBeEnabled();
       await userEvent.click(achieved);
       expect(achieved).toBeChecked();
 
-      await userEvent.click(screen.getByRole("button", { name: /Score/ }));
-      await userEvent.click(screen.getByRole("option", { name: "2 (Emerging)" }));
+      await userEvent.click(screen.getByRole("radio", { name: "2 (Emerging)" }));
       expect(achieved).toBeDisabled();
       expect(keep).toBeChecked();
     });
@@ -480,8 +477,7 @@ describe("/iep/students/[id]/evidence", () => {
       const ask = vi.spyOn(confirm, "ask").mockResolvedValue(false);
       await open();
       await fillGoal();
-      await userEvent.click(screen.getByRole("button", { name: /Score/ }));
-      await userEvent.click(screen.getByRole("option", { name: "4 (Consistent)" }));
+      await userEvent.click(screen.getByRole("radio", { name: "4 (Consistent)" }));
       await userEvent.click(screen.getByRole("radio", { name: IepEvidenceFormText.MARK_ACHIEVED }));
 
       await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SUBMIT }));
