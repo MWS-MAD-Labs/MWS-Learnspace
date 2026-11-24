@@ -53,7 +53,7 @@ export const evidenceSchema = z.object({
   strengths: weekText,
   challenges: weekText,
   special_note: weekText.nullable(),
-  home_school_points: z.array(z.string().min(1).max(LIMITS.IEP_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+  home_school_points: z.array(z.string().min(1).max(LIMITS.IEP_HOME_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
   attachments: z.array(attachmentSchema).max(LIMITS.IEP_ATTACHMENTS_MAX),
   no_school: z.boolean(),
   holiday_names: z.array(z.string().max(LIMITS.HOLIDAY_NAME_MAX)).max(LIMITS.IEP_COVERAGE_HOLIDAYS_MAX),

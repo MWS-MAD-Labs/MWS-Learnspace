@@ -60,7 +60,7 @@ export const reportSnapshotSchema = z.object({
         strengths: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
         challenges: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
         special_note: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable(),
-        home_school_points: z.array(z.string().max(LIMITS.IEP_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+        home_school_points: z.array(z.string().max(LIMITS.IEP_HOME_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
       }),
     )
     .optional(),

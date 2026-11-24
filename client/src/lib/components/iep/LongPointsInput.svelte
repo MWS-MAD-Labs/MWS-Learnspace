@@ -11,9 +11,10 @@
 
   // The points of a goal or its strategy, each a sentence or a short paragraph: a box that grows with what is written, its own count,
   // and under all of them how much of the column they use together.
-  type Props = { id: string; label: string; points: readonly string[]; error?: string; onchange: (points: string[]) => void };
+  // Each can have its own most letters in a point, and a goal also shows how much of its column the points use together.
+  type Props = { id: string; label: string; points: readonly string[]; error?: string; pointMax?: number; showTotal?: boolean; onchange: (points: string[]) => void };
 
-  let { id, label, points, error, onchange }: Props = $props();
+  let { id, label, points, error, pointMax = LIMITS.IEP_GOAL_POINT_MAX, showTotal = true, onchange }: Props = $props();
 
   const grow = (element: HTMLTextAreaElement) => {
     element.style.height = "auto";
@@ -43,15 +44,15 @@
           rows="2"
           aria-label="{label} {IepGoalPageText.POINT} {index + 1}"
           aria-invalid={error ? "true" : undefined}
-          maxlength={LIMITS.IEP_GOAL_POINT_MAX}
+          maxlength={pointMax}
           value={point}
           use:fit={point}
           oninput={(event) => {
             grow(event.currentTarget);
-            onchange(withPointChanged(points, index, event.currentTarget.value, LIMITS.IEP_GOAL_POINT_MAX));
+            onchange(withPointChanged(points, index, event.currentTarget.value, pointMax));
           }}
         ></textarea>
-        <span class="count">{point.length}/{LIMITS.IEP_GOAL_POINT_MAX}</span>
+        <span class="count">{point.length}/{pointMax}</span>
       </div>
       {#if points.length > 1}
         <IconButton label="{IepGoalPageText.REMOVE_POINT} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => onchange(withPointRemoved(points, index))} />
@@ -61,7 +62,9 @@
   {#if canAddPoint(points)}
     <AddRow label={IepGoalPageText.ADD_POINT} onclick={add} />
   {/if}
-  <p class="total" class:over={pointsLength(points) > LIMITS.IEP_TEXT_MAX}>{pointsLength(points)}/{LIMITS.IEP_TEXT_MAX}</p>
+  {#if showTotal}
+    <p class="total" class:over={pointsLength(points) > LIMITS.IEP_TEXT_MAX}>{pointsLength(points)}/{LIMITS.IEP_TEXT_MAX}</p>
+  {/if}
   {#if error}<p class="error" id="{id}-error" role="alert">{error}</p>{/if}
 </fieldset>
 
@@ -106,19 +109,21 @@
     width: 100%;
     min-height: 4.5rem;
     padding: var(--space-3);
-    border: 1px solid var(--color-border-strong);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
+    box-shadow: var(--shadow-xs);
     color: var(--color-text);
     font: inherit;
     font-size: var(--text-sm);
     line-height: 1.6;
     resize: none;
     overflow: hidden;
+    @include transition(border-color, box-shadow);
 
+    // The same border and focus as every other field.
     &:focus-visible {
-      outline: 2px solid var(--color-primary);
-      outline-offset: 1px;
+      @include field-focus;
     }
 
     &[aria-invalid="true"] {

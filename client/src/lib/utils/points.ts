@@ -22,7 +22,8 @@ export const emptyPoints = (): string[] => [""];
 export const withPointAdded = (points: readonly string[], max: number = LIMITS.IEP_POINTS_MAX): string[] => (points.length >= max ? [...points] : [...points, ""]);
 
 export const withPointChanged = (points: readonly string[], index: number, value: string, pointMax: number = LIMITS.IEP_POINT_MAX): string[] =>
-  points.map((point, at) => (at === index ? value.slice(0, pointMax) : point));
+  // A point is one paragraph: a line break typed in becomes a space, so what is sent is always one line.
+  points.map((point, at) => (at === index ? value.replace(/\s*[\r\n]+\s*/g, " ").slice(0, pointMax) : point));
 
 // The last row is never taken away, only emptied, so there is always somewhere to write.
 export const withPointRemoved = (points: readonly string[], index: number): string[] => {

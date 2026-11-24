@@ -30,6 +30,11 @@ describe("points of a goal", () => {
     expect(withPointRemoved(["a", "b", "c"], 1)).toEqual(["a", "c"]);
   });
 
+  it("turns a line break typed into a point into a space, so a point is always one line", () => {
+    expect(withPointChanged([""], 0, "First sentence.\nSecond sentence.", 1000)).toEqual(["First sentence. Second sentence."]);
+    expect(withPointChanged([""], 0, "A\r\n\r\nB", 1000)).toEqual(["A B"]);
+  });
+
   it("keeps a row to write in, and stops at the most points", () => {
     expect(withPointRemoved(["a"], 0)).toEqual([""]);
     const full = Array.from({ length: LIMITS.IEP_POINTS_MAX }, (_, i) => `p${i}`);

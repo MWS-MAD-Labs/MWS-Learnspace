@@ -10,7 +10,7 @@ const weekText = () => z.string().trim().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).defau
 const specialNote = () => z.string().trim().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable().optional().transform((value) => (value ? value : null));
 const homePoints = () =>
   z
-    .array(text(LIMITS.IEP_POINT_MAX).refine((point) => !/[\r\n]/.test(point), IepErrorMessage.POINT_ONE_LINE))
+    .array(text(LIMITS.IEP_HOME_POINT_MAX).refine((point) => !/[\r\n]/.test(point), IepErrorMessage.POINT_ONE_LINE))
     .max(LIMITS.IEP_POINTS_MAX)
     .default([]);
 const weekNotes = {

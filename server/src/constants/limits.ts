@@ -58,6 +58,8 @@ export const LIMITS = {
   // A goal, its strategy and its criteria are written in points, kept one to a line in a column of IEP_TEXT_MAX.
   IEP_POINTS_MAX: 8,
   IEP_POINT_MAX: 240,
+  // A point for the home in the week notes: a short paragraph, not a line.
+  IEP_HOME_POINT_MAX: 1000,
   // A point of a goal or of its strategy is a sentence or a short paragraph; all the points of one together stay within IEP_TEXT_MAX.
   IEP_GOAL_POINT_MAX: 1000,
   // Goals written at once from the short term goals of the IEP of a semester.

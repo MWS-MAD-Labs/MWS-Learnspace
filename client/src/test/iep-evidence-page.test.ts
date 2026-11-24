@@ -302,6 +302,17 @@ describe("/iep/students/[id]/evidence", () => {
       expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeEnabled();
     });
 
+    it("writes the points for the home in boxes that hold a short paragraph each, up to a thousand letters", async () => {
+      await open();
+      await chooseGoal();
+      const box = screen.getByRole("textbox", { name: new RegExp(`${IepEvidenceFormText.HOME_SCHOOL_LABEL} .* 1`) });
+
+      expect(box.tagName).toBe("TEXTAREA");
+      expect(box).toHaveAttribute("maxlength", String(LIMITS.IEP_HOME_POINT_MAX));
+      await userEvent.type(box, "Practise names at dinner");
+      expect(screen.getByText(`24/${LIMITS.IEP_HOME_POINT_MAX}`)).toBeInTheDocument();
+    });
+
     it("lets the special note stay empty, and sends it when it is written", async () => {
       const saved = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] });
       const fetch = await open(evidenceWeek(), WRITER, { [WRITE]: [ok(saved)] });

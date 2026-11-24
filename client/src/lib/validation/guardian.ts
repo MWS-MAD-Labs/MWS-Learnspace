@@ -46,7 +46,7 @@ export const guardianReportSchema = z.object({
     // The notes of the latest week, for the whole report.
     strengths: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
     challenges: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
-    home_school_points: z.array(z.string().max(LIMITS.IEP_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+    home_school_points: z.array(z.string().max(LIMITS.IEP_HOME_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
     weeks_expected: z.number().int().min(0).nullable(), weeks_written: z.number().int().min(0).nullable() }),
 });
 export const guardianReportResponseSchema = z.object({ data: guardianReportSchema });

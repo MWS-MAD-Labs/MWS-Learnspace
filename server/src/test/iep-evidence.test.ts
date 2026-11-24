@@ -261,7 +261,7 @@ describe("IEP weekly evidence", () => {
         expect(await refused({ challenges: "x".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX + 1) })).toBe(400);
         expect(await refused({ special_note: "x".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX + 1) })).toBe(400);
         expect(await refused({ home_school_points: Array.from({ length: LIMITS.IEP_POINTS_MAX + 1 }, (_, index) => `Point ${index}`) })).toBe(400);
-        expect(await refused({ home_school_points: ["x".repeat(LIMITS.IEP_POINT_MAX + 1)] })).toBe(400);
+        expect(await refused({ home_school_points: ["x".repeat(LIMITS.IEP_HOME_POINT_MAX + 1)] })).toBe(400);
         expect(await refused({ home_school_points: ["two\nlines"] })).toBe(400);
       });
 
@@ -277,7 +277,7 @@ describe("IEP weekly evidence", () => {
         const [goalId] = await readyPlan("ana", [teacherOne]);
         const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(goalId!, {
           response_outcome: "x".repeat(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
-        })], { strengths: "y".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), challenges: "z".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), special_note: "n".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), home_school_points: Array.from({ length: LIMITS.IEP_POINTS_MAX }, () => "p".repeat(LIMITS.IEP_POINT_MAX)) }));
+        })], { strengths: "y".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), challenges: "z".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), special_note: "n".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX), home_school_points: Array.from({ length: LIMITS.IEP_POINTS_MAX }, () => "p".repeat(LIMITS.IEP_HOME_POINT_MAX)) }));
         expect(res.status).toBe(200);
       });
 
