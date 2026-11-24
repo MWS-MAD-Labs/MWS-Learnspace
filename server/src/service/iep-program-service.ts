@@ -127,7 +127,10 @@ export class IepProgramService {
     const step = plan[request.command];
     if (row.status !== step.from) throw new ResponseError(409, step.wrong);
     if ((request.command === IepProgramCommand.RETURN || request.command === IepProgramCommand.REOPEN) && reason === "") throw new ResponseError(400, IepProgramErrorMessage.REASON_REQUIRED);
-    if (send && !IepProgramService.complete(sectionsOf(row))) throw new ResponseError(400, IepProgramErrorMessage.INCOMPLETE);
+    if (send) {
+      const missing = IepProgramService.missing(sectionsOf(row));
+      if (missing.length > 0) throw new ResponseError(400, `${IepProgramErrorMessage.INCOMPLETE} ${missing.join(", ")}`);
+    }
     await serializable(async (tx) => {
       const current = await tx.iepProgram.findUnique({ where: { id }, select: { version: true, status: true } });
       if (!current) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
@@ -148,9 +151,20 @@ export class IepProgramService {
     return IepProgramService.get(id, principal);
   }
 
-  // The reason for the IEP and one long term goal with a short term goal: what a coordinator needs to read it.
-  static complete(content: IepProgramSections): boolean {
-    return content[IepProgramSection.IDENTITY].need_basis !== null && content[IepProgramSection.GOALS].goals.some((goal) => goal.short_goals.length > 0);
+  // The sections still empty that a coordinator needs filled to read the IEP: every one but the team (read from Central) and the consent
+  // (recorded once the IEP is sent). Every long term goal has a short term goal.
+  static missing(content: IepProgramSections): IepProgramSection[] {
+    const { IDENTITY, PERFORMANCE, SERVICES, GOALS, SCHEDULE, MEASURES, HOME } = content;
+    const filled: [IepProgramSection, boolean][] = [
+      [IepProgramSection.IDENTITY, IDENTITY.need_basis !== null],
+      [IepProgramSection.PERFORMANCE, PERFORMANCE.areas.length > 0 || PERFORMANCE.assessments !== ""],
+      [IepProgramSection.SERVICES, SERVICES.subjects.length > 0 || SERVICES.non_academic.items.length > 0 || Object.values(SERVICES.accommodations).some((list) => list.length > 0)],
+      [IepProgramSection.GOALS, GOALS.goals.length > 0 && GOALS.goals.every((goal) => goal.short_goals.length > 0)],
+      [IepProgramSection.SCHEDULE, SCHEDULE.services.length > 0],
+      [IepProgramSection.MEASURES, MEASURES.methods.length > 0 || MEASURES.communication.length > 0 || MEASURES.other !== ""],
+      [IepProgramSection.HOME, HOME.items.length > 0],
+    ];
+    return filled.filter(([, done]) => !done).map(([section]) => section);
   }
 
   private static async find(id: string): Promise<Row> {

@@ -92,7 +92,7 @@ export enum IepProgramErrorMessage {
   NOT_APPROVED = "The IEP is not approved",
   CONSENT_NOT_YET = "The consent is recorded once the IEP is with the coordinator or approved",
   REASON_REQUIRED = "Say why the IEP goes back",
-  INCOMPLETE = "Write the reason for the IEP and at least one long term goal with a short term goal before sending it",
+  INCOMPLETE = "Fill in every section except the team and the consent before sending the IEP. Still empty:",
   NOT_IN_LIST = "Choose from the list of the school",
   DUPLICATE = "Each choice can be made once",
   CATALOG_NOT_FOUND = "List item not found",

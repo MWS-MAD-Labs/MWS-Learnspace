@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { IepProgramCommand, IepProgramSection } from "../constants/iep-program";
+import { IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
 import { Permission } from "../permissions";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramListResponse, IepProgramResponse, IepCatalogItemResponse } from "../model/iep-program-model";
@@ -121,10 +121,54 @@ describe("writing a section", () => {
 });
 
 describe("the way an IEP goes", () => {
-  const fill = async (id: string, teacher: string) => {
-    await section(id, IepProgramSection.IDENTITY, teacher, 1, { need_basis: "IDENTIFIED", placement: null });
-    return section(id, IepProgramSection.GOALS, teacher, 2, goals());
+  // The sections the coordinator needs, written into the stored content (their choices come from the list of the school, which these tests do not fill).
+  const rest = {
+    [IepProgramSection.PERFORMANCE]: { assessments: "Reading check", areas: [] },
+    [IepProgramSection.SERVICES]: { subjects: [{ subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
+    [IepProgramSection.SCHEDULE]: { services: [{ name: "One on one", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" }] },
+    [IepProgramSection.MEASURES]: { methods: [], other: "Portfolio", communication: [] },
+    [IepProgramSection.HOME]: { items: [{ title: "Focus", text: "Set one target" }] },
   };
+  const store = async (id: string, keys: IepProgramSection[]) => {
+    const row = await prismaClient.iepProgram.findUniqueOrThrow({ where: { id }, select: { content: true } });
+    const content = row.content as Record<string, unknown>;
+    for (const key of keys) content[key] = rest[key as keyof typeof rest];
+    await prismaClient.iepProgram.update({ where: { id }, data: { content: content as never } });
+  };
+  const REST = Object.keys(rest) as IepProgramSection[];
+  const fill = async (id: string, teacher: string, skip: IepProgramSection[] = []) => {
+    await section(id, IepProgramSection.IDENTITY, teacher, 1, { need_basis: "IDENTIFIED", placement: null });
+    const goalsSaved = await section(id, IepProgramSection.GOALS, teacher, 2, goals());
+    await store(id, REST.filter((key) => !skip.includes(key)));
+    return goalsSaved;
+  };
+
+  it("is not sent while a section a coordinator needs is empty, and names the sections still empty", async () => {
+    for (const empty of REST) {
+      const { teacher, id } = await started();
+      const filled = await fill(id, teacher, [empty]);
+
+      const refused = await command(id, teacher, filled.body.data!.version, IepProgramCommand.SUBMIT);
+
+      expect([empty, refused.status, refused.body.errors]).toEqual([empty, 400, `${IepProgramErrorMessage.INCOMPLETE} ${empty}`]);
+      await world.reset();
+    }
+  });
+
+  it("is not sent while a long term goal has no short term goal", async () => {
+    const { teacher, id } = await started();
+    const filled = await fill(id, teacher);
+    const withEmpty = await section(id, IepProgramSection.GOALS, teacher, filled.body.data!.version, goals({ goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [] }] }));
+
+    expect((await command(id, teacher, withEmpty.body.data!.version, IepProgramCommand.SUBMIT)).status).toBe(400);
+  });
+
+  it("is sent without the consent, which is recorded once it is sent", async () => {
+    const { teacher, id } = await started();
+    const filled = await fill(id, teacher);
+
+    expect((await command(id, teacher, filled.body.data!.version, IepProgramCommand.SUBMIT)).status).toBe(200);
+  });
 
   it("is sent by the SE teacher only when it holds a reason and a goal with a short term goal, then approved by the coordinator", async () => {
     const { teacher, id } = await started();
