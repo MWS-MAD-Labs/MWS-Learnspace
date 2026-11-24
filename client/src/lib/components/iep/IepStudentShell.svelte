@@ -6,18 +6,19 @@
   import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
+  import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import IepWeekPanel from "#lib/components/iep/IepWeekPanel.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepMonthlyRoute, Route } from "#lib/constants/routes.ts";
+  import { iepMonthlyRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, onMonthPage, onWeekPage, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planMonthName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, leavesForPlan, onMonthPage, onWeekPage, planHasWeeks, planMonths, planPeriodLabel, planMonthName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -48,7 +49,7 @@
   const shownMonth = $derived(student.weekMonth ?? design?.plan?.month ?? "");
   // The week looked at stays in the address, so a reload and a shared link come back to it. This week needs no mark.
   const week = $derived(student.addressWeek);
-  const plainTabs = $derived(iepStudentTabs(studentId, ready));
+  const plainTabs = $derived(iepStudentTabs(studentId));
   const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
   const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs, studentId) ?? "", week));
 
@@ -66,19 +67,15 @@
     await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
   }
 
-  // The address is set once, from the week that is now looked at: a week whose plan is not ready goes to the plan, the others stay on
-  // the page they are on. Two moves of the address, one to the plan and one back to the page left, left the page empty.
+  // The address is set once, from the week that is now looked at; a week whose plan is not ready stays on its page, which says so.
   async function pick(day: string | null) {
     await student.selectWeek(day);
     if (!student.design) return;
-    await goto(withWeek(weekTarget(page.url.pathname, studentId, student.design.plan_status), week), { replaceState: true });
+    await goto(withWeek(page.url.pathname, week), { replaceState: true });
   }
-  // The weeks, the months and the reports are for a ready plan; for any other the address goes to the plan.
+  // The weeks, the months and the reports are for a ready plan; for any other they say so and where the plan stands, in place of the page.
   const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);
-
-  $effect(() => {
-    if (student.status === LoadStatus.OK && !student.switching && waiting) void goto(withWeek(iepPlanRoute(studentId), week), { replaceState: true });
-  });
+  const lockedName = $derived(onMonthPage(page.url.pathname, studentId) || page.url.pathname.startsWith(iepStudentReportsRoute(studentId)) ? IepTabLabel.MONTHLY : IepTabLabel.WEEKLY);
 </script>
 
 {#snippet back()}
@@ -100,7 +97,9 @@
       {/if}
       <div class="body" class:with-panel={showPanel}>
         <div class="content">
-          {#if !waiting}
+          {#if waiting && !student.switching}
+            <IepLockedPage {design} name={lockedName} {week} />
+          {:else if !waiting}
             {@render children()}
           {/if}
         </div>

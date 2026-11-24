@@ -87,14 +87,8 @@ describe("the layout of a student", () => {
     });
   });
 
-  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED])("shows only the overview, the plan and the semester for a plan that is %s", async (status) => {
+  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED, IepPlanStatus.READY])("always offers the weeks and the months between the plan and the semester, for a plan that is %s", async (status) => {
     await open(status);
-
-    expect(within(tabs()!).getAllByRole("link").map((link) => link.textContent)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN, IepTabLabel.PROGRAM]);
-  });
-
-  it("offers the weeks and the months between the plan and the semester once the plan is ready", async () => {
-    await open(IepPlanStatus.READY);
 
     expect(within(tabs()!).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       [IepTabLabel.OVERVIEW, iepStudentRoute(IEP_STUDENT_ID)],
@@ -120,11 +114,20 @@ describe("the layout of a student", () => {
     expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 
-  it("sends the address of the weeks, the months or a report to the plan while the plan is not ready, without showing its content", async () => {
+  it("tells what the page waits for while the plan is not ready, with where the plan stands and the way to it, instead of its content", async () => {
     await open(IepPlanStatus.DRAFT, iepMonthlyRoute(IEP_STUDENT_ID));
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepPlanRoute(IEP_STUDENT_ID), { replaceState: true }));
+    expect(await screen.findByText("IEP Monthly Is Not Open Yet")).toBeInTheDocument();
+    expect(screen.getByText("How This IEP Goes")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Plan" })).toHaveAttribute("href", iepPlanRoute(IEP_STUDENT_ID));
     expect(screen.queryByText("Tab content")).toBeNull();
+    expect(goto).not.toHaveBeenCalled();
+  });
+
+  it("names the weeks, not the months, on the page of the weeks and of the evidence", async () => {
+    await open(IepPlanStatus.DRAFT, iepWeeklyRoute(IEP_STUDENT_ID));
+
+    expect(await screen.findByText("IEP Weekly Is Not Open Yet")).toBeInTheDocument();
   });
 
   it("leaves the plan tab open for a plan that is not ready", async () => {
@@ -478,15 +481,15 @@ describe("the rail of weeks beside a student", () => {
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
   });
 
-  it("moves once, to the plan with the week, when a week whose plan is not ready is chosen on a page that waits for a ready plan", async () => {
+  it("stays on the page when a week whose plan is not ready is chosen, since the page says what it waits for", async () => {
     const rail = await open(`${iepStudentReportsRoute(IEP_STUDENT_ID)}/abc`);
     goto.mockClear();
 
     await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
-    // Every move goes to the plan, none back to the page that was left.
-    expect([...new Set(goto.mock.calls.map(([address]) => address))]).toEqual([iepPlanRoute(IEP_STUDENT_ID)]);
+    expect([...new Set(goto.mock.calls.map(([address]) => address))]).toEqual([`${iepStudentReportsRoute(IEP_STUDENT_ID)}/abc`]);
+    expect(await screen.findByText("IEP Monthly Is Not Open Yet")).toBeInTheDocument();
   });
 
   it("stays on the page when the week chosen has a plan that is ready", async () => {

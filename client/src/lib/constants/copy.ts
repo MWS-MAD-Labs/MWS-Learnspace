@@ -1470,6 +1470,31 @@ export enum IepOverviewStep {
   OPEN = "Open",
 }
 
+// The way through the IEP, told on the Overview and on a page that is not open yet.
+export enum IepJourneyText {
+  TITLE = "How This IEP Goes",
+  PLAN = "Plan for",
+  THIS_MONTH = "This Month",
+  NO_PLAN = "There is no plan for this month yet.",
+  DRAFT_EMPTY = "A draft with no goal yet.",
+  DRAFT_GOALS = "A draft with",
+  GOAL_ONE = "goal",
+  GOAL_MANY = "goals",
+  READY = "Ready.",
+  MARK_TITLE = "The Coordinator Marks the Plan Ready",
+  MARKED = "The plan was marked ready.",
+  WEEKLY_TITLE = "IEP Weekly",
+  WEEKLY_DETAIL = "The SE Teacher writes the evidence of each week of the month, and the week makes its weekly report.",
+  MONTHLY_TITLE = "IEP Monthly and IEP Semester",
+  MONTHLY_DETAIL = "The month and the semester are made from the weekly reports the coordinator approved.",
+  STATE_DONE = "Done",
+  STATE_NOW = "Now",
+  STATE_LOCKED = "Locked",
+  LOCKED_SUFFIX = "Is Not Open Yet",
+  LOCKED_MESSAGE = "It opens once the plan for this month is marked ready.",
+  OPEN_PLAN = "Open Plan",
+}
+
 export enum IepStepText {
   ADD_GOAL = "Add the first goal to start the plan.",
   ALL_ACHIEVED = "Every goal is achieved. Add a goal or reopen one.",

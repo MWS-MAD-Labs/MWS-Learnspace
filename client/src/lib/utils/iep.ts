@@ -10,6 +10,7 @@ import {
   IepPlanStatusLabel,
   IepPlanText,
   IepOverviewStep,
+  IepJourneyText,
   IepStepText,
   IepTabLabel,
   ClassText,
@@ -251,13 +252,15 @@ export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)
 export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) => withWeek(iepReviewRoute(item.student.id), item.plan?.period_start ?? null);
 
 // The IEP of a student: where it stands (Overview), the plan of the week, then the documents, one for each stretch: the weeks, the months
-// and the semester. The weeks and the months wait for a plan that is ready or closed.
-export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
-  const overview = { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) };
-  const plan = { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) };
-  const program = { label: IepTabLabel.PROGRAM, href: iepProgramRoute(studentId) };
-  if (!ready) return [overview, plan, program];
-  return [overview, plan, { label: IepTabLabel.WEEKLY, href: iepWeeklyRoute(studentId) }, { label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) }, program];
+// and the semester. The weeks and the months are always there; until the plan is ready they say so and where to go.
+export function iepStudentTabs(studentId: string): IepStudentTab[] {
+  return [
+    { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) },
+    { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) },
+    { label: IepTabLabel.WEEKLY, href: iepWeeklyRoute(studentId) },
+    { label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) },
+    { label: IepTabLabel.PROGRAM, href: iepProgramRoute(studentId) },
+  ];
 }
 
 // The pages that belong to a tab without being under its address: a report to the months, the evidence to the weeks.
@@ -277,10 +280,6 @@ export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[], 
     .filter((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
-
-// Where a page goes when the week looked at changes: the page it is on, or the plan when the week has a plan that is not ready and the
-// page is one of those that wait for a ready plan. Worked out from the week that is now looked at, so the address is set once.
-export const weekTarget = (pathname: string, studentId: string, planStatus: IepPlanStatus): string => (!planHasWeeks(planStatus) && leavesForPlan(pathname, studentId) ? iepPlanRoute(studentId) : pathname);
 
 // The pages of a week, with the weeks beside them: the overview, the plan, the weeks, the evidence of the week, and its report. Not the page
 // where goals are written, the semester, or the months, which move by their own stretch.
@@ -318,6 +317,32 @@ export function readyBlock(design: IepDesign): IepStepText | null {
   if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE && goal.current.owners.length > 0)) return IepStepText.ASSIGN_OWNER;
   if (design.open_note_count > 0) return design.can_write ? IepStepText.RESOLVE_NOTES : IepStepText.WAIT_FOR_NOTES;
   return null;
+}
+
+// ---- The way through the IEP
+
+export enum JourneyState {
+  DONE = "done",
+  NOW = "now",
+  LOCKED = "locked",
+}
+
+export type JourneyStep = { title: string; detail: string; state: JourneyState };
+
+// The steps from the plan of the month to the reports, each with where it stands: told while the plan is not ready, so a page that is not
+// open yet says why and what comes first.
+export function iepJourney(design: Pick<IepDesign, "plan" | "plan_status" | "goals"> & Partial<Pick<IepDesign, "open_note_count" | "can_manage" | "can_write">>): JourneyStep[] {
+  const ready = planHasWeeks(design.plan_status);
+  const month = design.plan ? planMonthName(design.plan) : "";
+  const count = design.goals.length;
+  const planDetail = !design.plan ? IepJourneyText.NO_PLAN : ready ? IepJourneyText.READY : count === 0 ? IepJourneyText.DRAFT_EMPTY : `${IepJourneyText.DRAFT_GOALS} ${count} ${count === 1 ? IepJourneyText.GOAL_ONE : IepJourneyText.GOAL_MANY}.`;
+  const next = design.plan && !ready ? iepNextStep(design as IepDesign) : null;
+  return [
+    { title: `${IepJourneyText.PLAN} ${month || IepJourneyText.THIS_MONTH}`, detail: planDetail, state: ready ? JourneyState.DONE : JourneyState.NOW },
+    { title: IepJourneyText.MARK_TITLE, detail: ready ? IepJourneyText.MARKED : (next?.message ?? IepStepText.ADD_GOAL), state: ready ? JourneyState.DONE : design.plan && count > 0 && next && (next.message === IepStepText.MARK_READY || next.message === IepStepText.ASK_COORDINATOR) ? JourneyState.NOW : JourneyState.LOCKED },
+    { title: IepJourneyText.WEEKLY_TITLE, detail: IepJourneyText.WEEKLY_DETAIL, state: ready ? JourneyState.NOW : JourneyState.LOCKED },
+    { title: IepJourneyText.MONTHLY_TITLE, detail: IepJourneyText.MONTHLY_DETAIL, state: JourneyState.LOCKED },
+  ];
 }
 
 // ---- What the Overview says comes next

@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, iepJourney, JourneyState, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -169,9 +169,8 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has the overview, the plan and the semester until the plan is ready, and then the weeks and the months between", () => {
-    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN, IepTabLabel.PROGRAM]);
-    expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => [tab.label, tab.href])).toEqual([
+  it("has the overview, the plan, the weeks, the months and the semester, whether or not the plan is ready", () => {
+    expect(iepStudentTabs(IEP_STUDENT_ID).map((tab) => [tab.label, tab.href])).toEqual([
       [IepTabLabel.OVERVIEW, base],
       [IepTabLabel.PLAN, `${base}/plan`],
       [IepTabLabel.WEEKLY, `${base}/weekly`],
@@ -181,7 +180,7 @@ describe("the tabs of a student", () => {
   });
 
   it("lights the tab whose address holds the page, the longest one when several do", () => {
-    const tabs = iepStudentTabs(IEP_STUDENT_ID, true);
+    const tabs = iepStudentTabs(IEP_STUDENT_ID);
 
     expect(activeTabHref(base, tabs, IEP_STUDENT_ID)).toBe(base);
     expect(activeTabHref(`${base}/weekly`, tabs, IEP_STUDENT_ID)).toBe(`${base}/weekly`);
@@ -416,21 +415,26 @@ describe("the list of students says what matters", () => {
   });
 });
 
-describe("where a page goes when the week changes", () => {
-  const base = `/iep/students/${IEP_STUDENT_ID}`;
+describe("the way through the IEP", () => {
+  const journey = (over: Parameters<typeof iepDesign>[0] = {}) => iepJourney(iepDesign(over));
+  const states = (over: Parameters<typeof iepDesign>[0] = {}) => journey(over).map((step) => step.state);
 
-  it("goes to the plan from a page that waits for a ready plan when the week has a plan that is not ready, and stays when it is", () => {
-    for (const path of [`${base}/weekly`, `${base}/evidence`, `${base}/monthly`, `${base}/reports/abc`]) {
-      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.DRAFT)).toBe(`${base}/plan`);
-      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.NOT_STARTED)).toBe(`${base}/plan`);
-      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.READY)).toBe(path);
-      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.CLOSED)).toBe(path);
-    }
+  it("says there is no plan for the month, and nothing is open yet", () => {
+    const steps = journey({ plan: null, plan_status: IepPlanStatus.NOT_STARTED, goals: [] });
+    expect(steps[0]).toMatchObject({ title: "Plan for This Month", detail: "There is no plan for this month yet.", state: JourneyState.NOW });
+    expect(steps.slice(1).map((step) => step.state)).toEqual([JourneyState.LOCKED, JourneyState.LOCKED, JourneyState.LOCKED]);
   });
 
-  it("stays on the plan whatever the status", () => {
-    expect(weekTarget(`${base}/plan`, IEP_STUDENT_ID, IepPlanStatus.DRAFT)).toBe(`${base}/plan`);
-    expect(weekTarget(`${base}/plan`, IEP_STUDENT_ID, IepPlanStatus.READY)).toBe(`${base}/plan`);
+  it("names the plan by its month, says a draft has no goal yet, and asks for the first goal", () => {
+    const steps = journey({ plan_status: IepPlanStatus.DRAFT, goals: [] });
+    expect(steps[0]).toMatchObject({ title: "Plan for November 2026", detail: "A draft with no goal yet." });
+    expect(steps[1]!.detail).toBe(IepStepText.ADD_GOAL);
+    expect(states({ plan_status: IepPlanStatus.DRAFT, goals: [] })).toEqual([JourneyState.NOW, JourneyState.LOCKED, JourneyState.LOCKED, JourneyState.LOCKED]);
+  });
+
+  it("is the coordinator's turn once the draft holds what it needs, and the weeks open once the plan is ready", () => {
+    expect(states({ plan_status: IepPlanStatus.DRAFT })).toEqual([JourneyState.NOW, JourneyState.NOW, JourneyState.LOCKED, JourneyState.LOCKED]);
+    expect(states({ plan_status: IepPlanStatus.READY })).toEqual([JourneyState.DONE, JourneyState.DONE, JourneyState.NOW, JourneyState.LOCKED]);
   });
 
   it("has no next step to give for a plan that is ready or closed", () => {
