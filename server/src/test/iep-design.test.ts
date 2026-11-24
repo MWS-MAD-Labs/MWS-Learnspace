@@ -162,7 +162,7 @@ describe("readiness", () => {
     const created = (await api.createPlan("ana", cookie)).body.data!;
     const planId = created.plan!.id;
     const manager = await signIn(world.coordinator, MANAGER);
-    expect(await api.readiness(planId, manager, { expected_version: created.version, readiness: "READY" })).toEqual({ status: 409, body: { errors: IepErrorMessage.NOT_READY_YET } });
+    expect(await api.readiness(planId, manager, { expected_version: created.version, readiness: "READY" })).toEqual({ status: 400, body: { errors: IepErrorMessage.NOT_READY_YET } });
     const added = (await api.addGoal(planId, cookie)).body.data!;
     expect((await api.readiness(planId, cookie, { expected_version: added.version, readiness: "READY" })).status).toBe(403);
     expect((await api.readiness(planId, await signIn(world.coordinatorSecondary, MANAGER, SECONDARY), { expected_version: added.version, readiness: "READY" })).status).toBe(403);

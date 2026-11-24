@@ -365,8 +365,8 @@ export class IepService {
       if (plan.closed_at !== null) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);
       if (plan.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (plan.readiness === request.readiness) return;
-      if (request.readiness === IepReadiness.READY && !IepService.isReady(plan)) throw new ResponseError(409, IepErrorMessage.NOT_READY_YET);
-      if (request.readiness === IepReadiness.READY && (await tx.iepPlanNote.count({ where: { plan_id: plan.id, resolved_at: null } })) > 0) throw new ResponseError(409, IepErrorMessage.PLAN_HAS_OPEN_NOTES);
+      if (request.readiness === IepReadiness.READY && !IepService.isReady(plan)) throw new ResponseError(400, IepErrorMessage.NOT_READY_YET);
+      if (request.readiness === IepReadiness.READY && (await tx.iepPlanNote.count({ where: { plan_id: plan.id, resolved_at: null } })) > 0) throw new ResponseError(400, IepErrorMessage.PLAN_HAS_OPEN_NOTES);
       await tx.iepPlan.update({ where: { id: plan.id }, data: { readiness: request.readiness, version: { increment: 1 } } });
       await log(tx, plan.id, null, IepAction.READINESS_CHANGED, principal);
     });

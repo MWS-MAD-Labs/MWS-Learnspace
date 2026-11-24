@@ -67,7 +67,7 @@ describe("notes", () => {
     const cookie = await signIn(world.coordinator, MANAGER);
     const noted = (await addNote(planId, cookie, { text: "Say it better" })).body.data!;
 
-    expect(await api.readiness(planId, cookie, { expected_version: noted.version, readiness: "READY" })).toEqual({ status: 409, body: { errors: IepErrorMessage.PLAN_HAS_OPEN_NOTES } });
+    expect(await api.readiness(planId, cookie, { expected_version: noted.version, readiness: "READY" })).toEqual({ status: 400, body: { errors: IepErrorMessage.PLAN_HAS_OPEN_NOTES } });
     const resolved = await resolveNote(noted.notes[0]!.id, await signIn(world.teacherOne, WRITER));
 
     expect(resolved.status).toBe(200);
