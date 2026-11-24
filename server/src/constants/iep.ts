@@ -107,6 +107,7 @@ export enum IepErrorMessage {
   ATTACHMENT_TOO_BIG = "A file may be 5 MB at most",
   ATTACHMENT_TYPE = "Only JPEG, PNG, WebP and PDF files can be added",
   ATTACHMENT_TOO_MANY = "A week may have 3 files at most",
+  EVIDENCE_VERSION_NOT_FOUND = "This version of the week was not found",
   EVIDENCE_NOT_DRAFT = "Only a draft can be discarded. A submitted week is reopened instead",
   EVIDENCE_NOT_SUBMITTED = "Only a submitted week can be reopened",
   EVIDENCE_GOAL_UNKNOWN = "A goal in this week is not an active goal of this student",

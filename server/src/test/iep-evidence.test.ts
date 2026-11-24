@@ -653,4 +653,64 @@ describe("IEP weekly evidence", () => {
       expect((await planAfter(monday(2)))!.goals).toHaveLength(1);
     });
   });
+  describe("the versions of a week", () => {
+    const versionsPath = (student: string, week = LAST_MONDAY) => `${evidencePath(student)}/versions?week_starting=${week}`;
+    const versionPath = (student: string, n: number, week = LAST_MONDAY) => `${evidencePath(student)}/versions/${n}?week_starting=${week}`;
+    const restore = (student: string, cookie: string, n: number, expected: number) => call<IepEvidenceResponse>("POST", `${evidencePath(student)}/versions/${n}/restore`, cookie, { week_starting: LAST_MONDAY, expected_version: expected });
+    const listed = async (student: string, cookie: string) => (await call<{ items: { version_number: number; action: string; author: string; entry_count: number }[] }>("GET", versionsPath(student), cookie)).body.data!.items;
+
+    it("keeps a version at each save and at the submit, the newest first, with the goal as it was worded", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      expect(await listed("ana", cookie)).toEqual([]);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      await saveWeek("ana", cookie, week([entry(goalId!, { response_outcome: "Greeted three classmates" })], { expected_version: 1 }));
+      await submitWeek("ana", cookie, week([entry(goalId!, { response_outcome: "Greeted three classmates" })], { expected_version: 2 }));
+
+      const items = await listed("ana", cookie);
+
+      expect(items.map((item) => [item.version_number, item.action, item.entry_count])).toEqual([[3, "SUBMITTED", 1], [2, "SAVED", 1], [1, "SAVED", 1]]);
+      expect(items[0]!.author).toBe(teacherOne.email);
+      const one = (await call<{ snapshot: { entries: { goal_text: string; response_outcome: string }[]; strengths: string } }>("GET", versionPath("ana", 1), cookie)).body.data!;
+      expect(one.snapshot.entries[0]).toMatchObject({ goal_text: expect.stringContaining("Goal 1"), response_outcome: "Greeted two classmates with a prompt" });
+      expect(one.snapshot.strengths).toBe(WEEK_NOTES.strengths);
+    });
+
+    it("says 404 for a version that is not there, and lists nothing for a week with no evidence", async () => {
+      await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, READER);
+
+      expect((await call("GET", versionPath("ana", 7), cookie)).status).toBe(404);
+      expect((await call<{ items: unknown[] }>("GET", versionsPath("ana"), cookie)).body.data!.items).toEqual([]);
+    });
+
+    it("writes an older version again as a new one, and loses nothing of the history", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await saveWeek("ana", cookie, week([entry(goalId!)], { strengths: "First words" }));
+      await saveWeek("ana", cookie, week([entry(goalId!, { response_outcome: "Changed my mind" })], { expected_version: 1, strengths: "Second words" }));
+
+      const back = await restore("ana", cookie, 1, 2);
+
+      expect(back.status).toBe(200);
+      expect(back.body.data).toMatchObject({ version: 3, state: IepEvidenceState.DRAFT, strengths: "First words" });
+      expect(back.body.data!.entries[0]).toMatchObject({ response_outcome: "Greeted two classmates with a prompt" });
+      expect((await listed("ana", cookie)).map((item) => [item.version_number, item.action])).toEqual([[3, "RESTORED"], [2, "SAVED"], [1, "SAVED"]]);
+      const second = (await call<{ snapshot: { strengths: string } }>("GET", versionPath("ana", 2), cookie)).body.data!;
+      expect(second.snapshot.strengths).toBe("Second words");
+    });
+
+    it("refuses to restore a version of a week that was submitted, with an old version of the week, or one that is not there, and for a reader", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      await saveWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }));
+
+      expect((await restore("ana", cookie, 1, 1)).status).toBe(409);
+      expect((await restore("ana", cookie, 9, 2)).status).toBe(404);
+      await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 2 }));
+      expect(await restore("ana", cookie, 1, 3)).toEqual({ status: 409, body: { errors: IepErrorMessage.EVIDENCE_LOCKED } });
+      expect((await restore("ana", await signIn(teacherOne, READER), 1, 3)).status).toBe(403);
+    });
+  });
 });

@@ -141,6 +141,18 @@ iepRouter.put(
   ...canWrite,
   (c) => IepController.saveEvidence(c),
 );
+iepRouter.get("/plans/:id/evidence/versions", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.evidenceVersions(c),
+);
+iepRouter.get("/plans/:id/evidence/versions/:number", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.evidenceVersion(c),
+);
+iepRouter.post(
+  "/plans/:id/evidence/versions/:number/restore",
+  writeLimiterMiddleware,
+  ...canWrite,
+  (c) => IepController.restoreEvidence(c),
+);
 iepRouter.post(
   "/plans/:id/evidence/submit",
   writeLimiterMiddleware,

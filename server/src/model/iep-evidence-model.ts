@@ -41,6 +41,19 @@ export type IepAttachmentResponse = {
   can_delete: boolean;
 };
 
+// The week as one version of it kept it: the notes of the week and the entry of each goal with the words of the goal then.
+export type IepEvidenceVersionSnapshot = {
+  strengths: string;
+  challenges: string;
+  special_note: string | null;
+  home_school_points: string[];
+  entries: { goal_id: string; goal_text: string; score: number; achievement_confirmed: boolean; strategy_support: string; response_outcome: string }[];
+};
+
+export type IepEvidenceVersionItem = { version_number: number; action: "SAVED" | "SUBMITTED" | "RESTORED"; author: string; created_at: string; entry_count: number };
+
+export type IepEvidenceVersionResponse = IepEvidenceVersionItem & { snapshot: IepEvidenceVersionSnapshot };
+
 export type IepEvidenceResponse = {
   plan_id: string;
   student: { id: string; nis: string | null; full_name: string };

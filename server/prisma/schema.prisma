@@ -131,6 +131,7 @@ model User {
   iep_notes_resolved          IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications            IepReportPublication[]
   iep_evidence_entries        IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
+  iep_evidence_versions       IepEvidenceVersion[]          @relation("IepEvidenceVersionAuthor")
   mtss_strategies             MtssStrategy[]
   mtss_focus_areas            MtssFocusArea[]
   mtss_goal_templates         MtssGoalTemplate[]
@@ -692,6 +693,7 @@ model IepWeeklyEvidence {
   special_note       String?            @db.VarChar(2000)
   home_school_points String[]
   entries            IepEvidenceEntry[]
+  versions           IepEvidenceVersion[]
   attachments        IepAttachment[]
   changes            IepChange[]
   created_at         DateTime           @default(now())
@@ -700,6 +702,30 @@ model IepWeeklyEvidence {
   @@unique([plan_id, week_starting])
   @@index([student_id, week_starting])
   @@map("iep_weekly_evidence")
+}
+
+// How a version of the evidence of a week came to be.
+enum IepEvidenceVersionAction {
+  SAVED
+  SUBMITTED
+  RESTORED
+}
+
+// The evidence of a week as it was after each save, each submit and each restore: the notes of the week and the entry of each goal, kept
+// whole so two versions can be set side by side and an older one written again as a new one. A version is never changed.
+model IepEvidenceVersion {
+  id             String                   @id @default(uuid()) @db.Uuid
+  evidence_id    String                   @db.Uuid
+  evidence       IepWeeklyEvidence        @relation(fields: [evidence_id], references: [id], onDelete: Cascade)
+  version_number Int
+  action         IepEvidenceVersionAction
+  snapshot       Json
+  author_id      String                   @db.Uuid
+  author         User                     @relation("IepEvidenceVersionAuthor", fields: [author_id], references: [id], onDelete: Restrict)
+  created_at     DateTime                 @default(now())
+
+  @@unique([evidence_id, version_number])
+  @@map("iep_evidence_versions")
 }
 
 // What a file can be: found by its content, never by its name.

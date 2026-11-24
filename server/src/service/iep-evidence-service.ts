@@ -2,7 +2,7 @@ import { AuthErrorMessage } from "../constants/auth";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
 import { mediaStorage } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -14,6 +14,8 @@ import {
   toWeekItem,
   type EvidenceRow,
   type IepEvidenceResponse,
+  type IepEvidenceVersionResponse,
+  type IepEvidenceVersionSnapshot,
   type IepEvidenceWeeksResponse,
 } from "../model/iep-evidence-model";
 import { goalVersionInclude, toPerson } from "../model/iep-model";
@@ -25,6 +27,7 @@ import type {
   IepEvidenceDiscardQuery,
   IepEvidenceEntryRequest,
   IepEvidenceReopenRequest,
+  IepEvidenceRestoreRequest,
   IepEvidenceSaveRequest,
   IepEvidenceSubmitRequest,
   IepEvidenceWeekQuery,
@@ -37,6 +40,11 @@ import { IepService } from "./iep-service";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 
 type Tx = Prisma.TransactionClient;
+
+const toVersionResponse = (row: { version_number: number; action: IepEvidenceVersionAction; snapshot: Prisma.JsonValue; created_at: Date; author: { email: string } }): IepEvidenceVersionResponse => {
+  const snapshot = row.snapshot as unknown as IepEvidenceVersionSnapshot;
+  return { version_number: row.version_number, action: row.action, author: row.author.email, created_at: row.created_at.toISOString(), entry_count: snapshot.entries.length, snapshot };
+};
 
 const has = (principal: AuthPrincipal, permission: Permission) => principal.user.permissions.includes(permission);
 
@@ -166,6 +174,24 @@ const weekNotesOf = (request: { strengths: string; challenges: string; special_n
   home_school_points: request.home_school_points,
 });
 
+// Keeps the week as it is now as the next version of it. It runs inside the transaction of the change, one query at a time.
+async function recordVersion(tx: Tx, evidenceId: string, action: IepEvidenceVersionAction, principal: AuthPrincipal) {
+  const evidence = await tx.iepWeeklyEvidence.findUniqueOrThrow({ where: { id: evidenceId }, select: { strengths: true, challenges: true, special_note: true, home_school_points: true } });
+  const entries = await tx.iepEvidenceEntry.findMany({
+    where: { evidence_id: evidenceId },
+    orderBy: { created_at: "asc" },
+    select: { goal_id: true, goal_version_id: true, score: true, achievement_confirmed: true, strategy_support: true, response_outcome: true },
+  });
+  const versions = await tx.iepGoalVersion.findMany({ where: { id: { in: entries.map((entry) => entry.goal_version_id) } }, select: { id: true, goal_text: true } });
+  const words = new Map(versions.map((version) => [version.id, version.goal_text]));
+  const last = await tx.iepEvidenceVersion.findFirst({ where: { evidence_id: evidenceId }, orderBy: { version_number: "desc" }, select: { version_number: true } });
+  const snapshot: IepEvidenceVersionSnapshot = {
+    ...evidence,
+    entries: entries.map((entry) => ({ goal_id: entry.goal_id, goal_text: words.get(entry.goal_version_id) ?? "", score: entry.score, achievement_confirmed: entry.achievement_confirmed, strategy_support: entry.strategy_support, response_outcome: entry.response_outcome })),
+  };
+  await tx.iepEvidenceVersion.create({ data: { evidence_id: evidenceId, version_number: (last?.version_number ?? 0) + 1, action, snapshot: snapshot as unknown as Prisma.InputJsonValue, author_id: principal.user.id } });
+}
+
 export const log = (tx: Tx, planId: string, evidenceId: string, goalId: string | null, action: IepAction, principal: AuthPrincipal, reason: string | null = null) =>
   tx.iepChange.create({ data: { plan_id: planId, evidence_id: evidenceId, goal_id: goalId, action, reason, changed_by_id: principal.user.id } });
 
@@ -259,6 +285,7 @@ export class IepEvidenceService {
         ? await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), version: { increment: 1 } } })
         : await tx.iepWeeklyEvidence.create({ data: { student_id: plan.student_id, plan_id: planId, week_starting: parseIsoDate(request.week_starting), author_id: principal.user.id, ...weekNotesOf(request) } });
       await writeEntries(tx, evidence.id, request.entries, goals, principal);
+      await recordVersion(tx, evidence.id, IepEvidenceVersionAction.SAVED, principal);
     });
     return respond(planId, request.week_starting, principal);
   }
@@ -282,6 +309,7 @@ export class IepEvidenceService {
       if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       await writeEntries(tx, existing.id, request.entries, goals, principal);
       await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), status: IepEvidenceStatus.SUBMITTED, submitted_at: now, version: { increment: 1 } } });
+      await recordVersion(tx, existing.id, IepEvidenceVersionAction.SUBMITTED, principal);
       await log(tx, plan.id, existing.id, null, IepAction.EVIDENCE_SUBMITTED, principal);
       // Every confirmed achievement of the week counts, also the ones another teacher saved in the draft.
       const achieved = await tx.iepEvidenceEntry.findMany({ where: { evidence_id: existing.id, achievement_confirmed: true }, select: { goal_id: true, goal_lifecycle_version: true } });
@@ -299,6 +327,59 @@ export class IepEvidenceService {
       if (next) await IepService.fillFromPrevious(tx, next.id, principal);
     });
     await IepEvidenceService.reportOf(planId, principal);
+    return respond(planId, request.week_starting, principal);
+  }
+
+  // The versions of a week, the newest first.
+  static async versions(planId: string, query: IepEvidenceWeekQuery, principal: AuthPrincipal): Promise<{ items: IepEvidenceVersionResponse[] }> {
+    const plan = await IepEvidenceService.plan(planId);
+    await IepAccessService.assertCanRead(plan.student_id, principal);
+    assertPlanWeek(plan, query.week_starting);
+    const evidence = await prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(query.week_starting) } }, select: { id: true } });
+    if (!evidence) return { items: [] };
+    const rows = await prismaClient.iepEvidenceVersion.findMany({ where: { evidence_id: evidence.id }, orderBy: { version_number: "desc" }, include: { author: { select: { email: true } } } });
+    return { items: rows.map(toVersionResponse) };
+  }
+
+  static async version(planId: string, number: number, query: IepEvidenceWeekQuery, principal: AuthPrincipal): Promise<IepEvidenceVersionResponse> {
+    const plan = await IepEvidenceService.plan(planId);
+    await IepAccessService.assertCanRead(plan.student_id, principal);
+    assertPlanWeek(plan, query.week_starting);
+    const row = await prismaClient.iepEvidenceVersion.findFirst({
+      where: { version_number: number, evidence: { plan_id: planId, week_starting: parseIsoDate(query.week_starting) } },
+      include: { author: { select: { email: true } } },
+    });
+    if (!row) throw new ResponseError(404, IepErrorMessage.EVIDENCE_VERSION_NOT_FOUND);
+    return toVersionResponse(row);
+  }
+
+  // Writes an older version of a draft week again as the newest one: its notes, and the entry of each goal that is still among the active
+  // goals of the plan and that the caller writes. Nothing of the history is lost.
+  static async restore(planId: string, number: number, request: IepEvidenceRestoreRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+    const found = await IepEvidenceService.plan(planId);
+    await IepAccessService.assertCanWrite(found.student_id, principal);
+    assertPlanWeek(found, request.week_starting);
+    await serializable(async (tx) => {
+      const plan = await planForWriteIn(tx, planId);
+      assertReadyPlan(plan);
+      if (!plan.goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+      const existing = await evidenceForWrite(tx, planId, request.week_starting);
+      if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
+      if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
+      const row = await tx.iepEvidenceVersion.findUnique({ where: { evidence_id_version_number: { evidence_id: existing.id, version_number: number } } });
+      if (!row) throw new ResponseError(404, IepErrorMessage.EVIDENCE_VERSION_NOT_FOUND);
+      const snapshot = row.snapshot as unknown as IepEvidenceVersionSnapshot;
+      const byId = new Map(plan.goals.map((goal) => [goal.id, goal]));
+      const entries: IepEvidenceEntryRequest[] = snapshot.entries.flatMap((item) => {
+        const goal = byId.get(item.goal_id);
+        if (!goal || !canWriteGoal(goal, principal)) return [];
+        return [{ goal_id: item.goal_id, expected_goal_lifecycle_version: goal.lifecycle_version, score: item.score, achievement_confirmed: item.achievement_confirmed, strategy_support: item.strategy_support, response_outcome: item.response_outcome }];
+      });
+      await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(snapshot), version: { increment: 1 } } });
+      await writeEntries(tx, existing.id, entries, plan.goals, principal);
+      await recordVersion(tx, existing.id, IepEvidenceVersionAction.RESTORED, principal);
+    });
     return respond(planId, request.week_starting, principal);
   }
 

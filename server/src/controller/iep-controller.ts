@@ -172,6 +172,24 @@ export class IepController {
     return c.json({ data: await IepEvidenceService.discard(params.id, query, c.get("principal")) });
   }
 
+  static async evidenceVersions(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const query = Validation.validate(IepEvidenceValidation.WEEK_QUERY, c.req.query());
+    return c.json({ data: await IepEvidenceService.versions(params.id, query, c.get("principal")) });
+  }
+
+  static async evidenceVersion(c: Ctx) {
+    const params = Validation.validate(IepEvidenceValidation.VERSION_PARAMS, c.req.param());
+    const query = Validation.validate(IepEvidenceValidation.WEEK_QUERY, c.req.query());
+    return c.json({ data: await IepEvidenceService.version(params.id, params.number, query, c.get("principal")) });
+  }
+
+  static async restoreEvidence(c: Ctx) {
+    const params = Validation.validate(IepEvidenceValidation.VERSION_PARAMS, c.req.param());
+    const request = Validation.validate(IepEvidenceValidation.RESTORE, await body(c));
+    return c.json({ data: await IepEvidenceService.restore(params.id, params.number, request, c.get("principal")) });
+  }
+
   static async reopenEvidence(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepEvidenceValidation.REOPEN, await body(c));
