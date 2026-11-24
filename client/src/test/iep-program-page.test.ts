@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepCatalogPath, iepProgramCommandPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, ApiPath } from "#lib/constants/api.ts";
-import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
+import { IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
 import { IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -145,6 +145,18 @@ describe("/iep/students/[id]/program", () => {
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     expect(sent(fetch, "POST")).toEqual({ expected_version: 1, command: IepProgramCommand.SUBMIT });
     expect(await screen.findByText(IepProgramText.WAITING_HINT)).toBeInTheDocument();
+  });
+
+  it("offers Print to a reader and to a writer, and it opens the sheet of the semester that is on the page", async () => {
+    for (const permissions of [[Permission.USE, Permission.IEP_READ], WRITER]) {
+      as(permissions);
+      mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ can_write: false }))] });
+      render(ProgramPage);
+      await screen.findByRole("heading", { name: IepProgramText.TITLE });
+      await userEvent.click(screen.getByRole("button", { name: IepPrintText.PRINT }));
+      expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/program/print?program=${PROGRAM_ID}`);
+      cleanup();
+    }
   });
 
   it("lets the coordinator approve what waits, and asks the reason before sending it back", async () => {

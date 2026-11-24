@@ -2409,6 +2409,21 @@ export enum PlanStatusText {
 }
 
 // The IEP of a semester (the program the weekly plans follow) and the lists it chooses from.
+// The printed IEP of the semester.
+export enum IepPrintText {
+  PRINT = "Print",
+  BACK = "Back",
+  TITLE = "Individualized Education Program",
+  MARK = "\u2713",
+  SIGNATURE = "Signature",
+  DATE = "Date",
+  PARENT = "Parent or Guardian",
+  COORDINATOR = "Head of SE Teachers",
+  APPROVED_ON = "on",
+  PAGE = "Page",
+  OF = "of",
+}
+
 export enum IepProgramText {
   TAB = "IEP",
   TITLE = "IEP of the Semester",

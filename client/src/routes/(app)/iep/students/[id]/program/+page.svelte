@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { Printer } from "@lucide/svelte";
   import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import ConsentSection from "#lib/components/iep-program/ConsentSection.svelte";
   import GoalsSection from "#lib/components/iep-program/GoalsSection.svelte";
@@ -13,11 +15,12 @@
   import ScheduleSection from "#lib/components/iep-program/ScheduleSection.svelte";
   import ServicesSection from "#lib/components/iep-program/ServicesSection.svelte";
   import TeamSection from "#lib/components/iep-program/TeamSection.svelte";
-  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepProgramText } from "#lib/constants/copy.ts";
+  import { IepPrintText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramCommand, IepProgramStatus } from "#lib/constants/iep-program.ts";
-  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { iepProgramPrintRoute } from "#lib/constants/routes.ts";
+  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, missingSections } from "#lib/utils/iep-program.ts";
 
@@ -66,7 +69,10 @@
   {:else}
     <header class="bar">
       <div class="title">
-        <h1>{IepProgramText.TITLE}</h1>
+        <div class="heading">
+          <h1>{IepProgramText.TITLE}</h1>
+          <IconButton label={IepPrintText.PRINT} icon={Printer} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goto(`${iepProgramPrintRoute(page.params.id!)}?program=${program.id}`)} />
+        </div>
         <p class="meta">
           <Badge label={PROGRAM_STATUS_LABEL[program.status]} tone={PROGRAM_STATUS_TONE[program.status]} />
           <span class="item">{program.semester.name}</span>
@@ -125,6 +131,12 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-4);
+  }
+
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .title {
