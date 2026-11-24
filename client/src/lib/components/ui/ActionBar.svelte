@@ -13,18 +13,24 @@
     saving?: boolean;
     disabled?: boolean;
     oncancel: () => void;
+    // When the bar saves for several forms at once, this saves instead of sending one form.
+    onsave?: () => void;
     // What is being written, beside the buttons.
     children: Snippet;
   };
 
-  let { label, cancelLabel, saveLabel, form, saving = false, disabled = false, oncancel, children }: Props = $props();
+  let { label, cancelLabel, saveLabel, form, saving = false, disabled = false, oncancel, onsave, children }: Props = $props();
 </script>
 
 <div class="bar" role="region" aria-label={label}>
   <p>{@render children()}</p>
   <div class="actions">
     <Button label={cancelLabel} variant={ButtonVariant.GHOST} onclick={oncancel} />
-    <Button label={saveLabel} type={ButtonType.SUBMIT} {form} loading={saving} {disabled} />
+    {#if onsave}
+      <Button label={saveLabel} loading={saving} {disabled} onclick={onsave} />
+    {:else}
+      <Button label={saveLabel} type={ButtonType.SUBMIT} {form} loading={saving} {disabled} />
+    {/if}
   </div>
 </div>
 

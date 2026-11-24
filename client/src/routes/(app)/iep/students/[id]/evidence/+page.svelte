@@ -1,25 +1,29 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount, untrack, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
+  import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import IepEvidenceAttachments from "#lib/components/iep/IepEvidenceAttachments.svelte";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
   import IepEvidenceNotes from "#lib/components/iep/IepEvidenceNotes.svelte";
   import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
   import IepEvidenceVersions from "#lib/components/iep/IepEvidenceVersions.svelte";
-  import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { ActionBar, Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepEvidenceText, IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
+  import { IepEvidenceText, IepGoalListText, IepPeriodText, IepWeeklySectionText } from "#lib/constants/copy.ts";
   import { IepEvidenceState } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, EvidenceSection, evidenceSummary, sectionTitle } from "#lib/utils/iep-evidence.ts";
+  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabel, weekNotesComplete, weekNotesOf, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import { canWriteReports } from "#lib/utils/iep-report.ts";
+
+  // The weekly report, which the page of the week adds as its last section.
+  let { report }: { report?: Snippet } = $props();
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
 
@@ -64,6 +68,23 @@
     if (student.plan && ws.week === week) student.week = week;
   }
 
+  // The sections of the week, for the card beside the page: which hold something.
+  $effect(() => {
+    const items = !evidence
+      ? []
+      : [
+          { section: WeeklySection.GOALS, filled: goalsFilled },
+          ...(evidence.no_school ? [] : [{ section: WeeklySection.NOTES, filled: notesFilled }]),
+          { section: WeeklySection.ATTACHMENTS, filled: ws.attachments.length > 0 },
+          { section: WeeklySection.VERSIONS, filled: evidence.version > 0 },
+          ...(report ? [{ section: WeeklySection.REPORT, filled: reportMade }] : []),
+        ];
+    student.sections = items.map((item) => ({ id: weeklySectionId(item.section), number: weeklySectionNumber(item.section), label: WEEKLY_SECTION_TITLE[item.section], filled: item.filled }));
+  });
+  onDestroy(() => {
+    student.sections = [];
+  });
+
   // Leaving the week with text that was not saved asks first, whatever moves away from it.
   student.leaveGuard = () => ws.confirmLeave();
   onDestroy(() => {
@@ -81,81 +102,124 @@
   // Entries of goals that are no longer active, such as one achieved by this very week.
   const closedEntries = $derived(evidence ? evidence.entries.filter((entry) => !evidence.goals.some((goal) => goal.id === entry.goal_id)) : []);
   const summary = $derived(evidence ? evidenceSummary(evidence.goals, evidence.entries) : null);
+  const mayEdit = $derived(ws.open && !ws.notStarted);
+  // What the week still lacks, for the border of a section and the tick in the list of sections.
+  const goalsFilled = $derived((evidence?.entries.length ?? 0) > 0);
+  const notesFilled = $derived(evidence ? weekNotesComplete(weekNotesOf(evidence)) : false);
+  const reportMade = $derived(student.plan?.units.find((unit) => unit.week_starting === ws.week)?.report != null);
   const locked = $derived(evidence?.state === IepEvidenceState.SUBMITTED);
 </script>
 
 {#if allowed}
   <section class="page">
     {#if ws.status === LoadStatus.OK && evidence}
-      <div class="bar">
-        <div class="week">
-          <!-- A plan of one week has no other week to choose; the weeks of the student are also in the card beside the page. -->
-          {#if ws.options.length > 1}
-            <Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={ws.options} value={ws.week} onchange={(week) => pickWeek(week)} />
-          {/if}
-          <span class="state">
-            {IepEvidenceText.STATE_LABEL}
+      <header class="bar">
+        <div class="title">
+          <h1>{IepWeeklySectionText.TITLE}</h1>
+          <p class="meta">
             <Badge label={EVIDENCE_STATE_LABEL[evidence.state]} tone={EVIDENCE_STATE_TONE[evidence.state]} />
-          </span>
-          {#if summary && summary.total > 0}
-            <span class="state">{IepEvidenceText.GOALS_WRITTEN} <strong>{summary.written} / {summary.total}</strong></span>
-            <span class="state">{IepEvidenceText.GOALS_ACHIEVED} <strong>{summary.achieved}</strong></span>
-          {/if}
+            <span class="item">{weekLabel(ws.week)}</span>
+            {#if summary && summary.total > 0}
+              <span class="item">{IepEvidenceText.GOALS_WRITTEN} <strong>{summary.written} / {summary.total}</strong></span>
+              <span class="item">{IepEvidenceText.GOALS_ACHIEVED} <strong>{summary.achieved}</strong></span>
+            {/if}
+          </p>
+          {#if ws.notStarted}<p class="hint">{IepEvidenceText.NOT_STARTED}</p>{/if}
+          {#if locked}<p class="hint">{evidence.can_manage ? IepEvidenceText.LOCKED_MANAGER_NOTE : IepEvidenceText.LOCKED_NOTE}</p>{/if}
         </div>
+        {#if ws.options.length > 1}
+          <div class="week"><Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={ws.options} value={ws.week} onchange={(week) => pickWeek(week)} /></div>
+        {/if}
         <div class="actions">
+          {#if ws.open}
+            <Button label={IepEvidenceText.SUBMIT} size={ButtonSize.COMPACT} disabled={!ws.canSubmit} loading={ws.saving} onclick={() => ws.submit()} />
+          {/if}
           {#if ws.canManage}
-            <Button label={IepEvidenceText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => ws.openReopen()} />
+            <Button label={IepEvidenceText.REOPEN} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => ws.openReopen()} />
           {/if}
           {#if ws.canDiscard}
-            <Button label={IepGoalListText.DISCARD} variant={ButtonVariant.OUTLINE} onclick={() => ws.discard()} />
-          {/if}
-          {#if ws.open}
-            <Button label={IepEvidenceText.SAVE} variant={ButtonVariant.OUTLINE} disabled={!ws.canSave} loading={ws.saving} onclick={() => ws.save()} />
-            <Button label={IepEvidenceText.SUBMIT} disabled={!ws.canSubmit} loading={ws.saving} onclick={() => ws.submit()} />
+            <Button label={IepGoalListText.DISCARD} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => ws.discard()} />
           {/if}
         </div>
+      </header>
+
+      <div class="sections">
+        <IepDocSection
+          id={weeklySectionId(WeeklySection.GOALS)}
+          number={weeklySectionNumber(WeeklySection.GOALS)}
+          title={WEEKLY_SECTION_TITLE[WeeklySection.GOALS]}
+          needed={ws.open && !goalsFilled}
+          editing={ws.isEditingSection(WeeklySection.GOALS)}
+          canEdit={mayEdit && !ws.isEditingSection(WeeklySection.GOALS)}
+          refusal={ws.refusal}
+          formId="weekly-form-goals"
+          onedit={() => ws.editSection(WeeklySection.GOALS)}
+          onsubmit={() => ws.saveSection()}
+        >
+          {#if evidence.no_school}
+            <EmptyState title={IepPeriodText.NO_SCHOOL_TITLE} message="{IepPeriodText.NO_SCHOOL_MESSAGE} {evidence.holiday_names.join(', ')}" />
+          {:else if evidence.goals.length === 0 && closedEntries.length === 0}
+            <EmptyState title={IepEvidenceText.NO_GOALS} />
+          {:else}
+            <div class="goals">
+              {#each evidence.goals as goal (goal.id)}
+                <IepEvidenceGoal
+                  goalId={goal.id}
+                  number={goal.number}
+                  title={firstPoint(goal.goal_text)}
+                  goalRest={restPoints(goal.goal_text)}
+                  entry={entryOf(goal.id)}
+                  form={ws.forms[goal.id]}
+                  note={!goal.can_write && mayWrite ? IepEvidenceText.NOT_YOURS : undefined}
+                  state={ws}
+                />
+              {/each}
+              {#each closedEntries as entry (entry.id)}
+                <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} state={ws} />
+              {/each}
+            </div>
+          {/if}
+        </IepDocSection>
+
+        {#if !evidence.no_school}
+          <IepDocSection
+            id={weeklySectionId(WeeklySection.NOTES)}
+            number={weeklySectionNumber(WeeklySection.NOTES)}
+            title={WEEKLY_SECTION_TITLE[WeeklySection.NOTES]}
+            needed={ws.open && !notesFilled}
+            editing={ws.isEditingSection(WeeklySection.NOTES)}
+            canEdit={mayEdit && !ws.isEditingSection(WeeklySection.NOTES)}
+            refusal={ws.refusal}
+            formId="weekly-form-notes"
+            onedit={() => ws.editSection(WeeklySection.NOTES)}
+            onsubmit={() => ws.saveSection()}
+          >
+            <IepEvidenceNotes state={ws} />
+          </IepDocSection>
+        {/if}
+
+        <IepDocSection id={weeklySectionId(WeeklySection.ATTACHMENTS)} number={weeklySectionNumber(WeeklySection.ATTACHMENTS)} title={WEEKLY_SECTION_TITLE[WeeklySection.ATTACHMENTS]}>
+          <IepEvidenceAttachments state={ws} />
+        </IepDocSection>
+
+        <IepDocSection id={weeklySectionId(WeeklySection.VERSIONS)} number={weeklySectionNumber(WeeklySection.VERSIONS)} title={WEEKLY_SECTION_TITLE[WeeklySection.VERSIONS]}>
+          {#key `${ws.planId}:${ws.week}`}
+            <IepEvidenceVersions state={ws} />
+          {/key}
+        </IepDocSection>
+
+        {#if report}
+          <IepDocSection id={weeklySectionId(WeeklySection.REPORT)} number={weeklySectionNumber(WeeklySection.REPORT)} title={WEEKLY_SECTION_TITLE[WeeklySection.REPORT]}>
+            {@render report()}
+          </IepDocSection>
+        {/if}
       </div>
-      {#if ws.notStarted}
-        <p class="note">{IepEvidenceText.NOT_STARTED}</p>
+
+      {#if ws.anyEditing}
+        <ActionBar label={IepWeeklySectionText.EDITING} cancelLabel={IepWeeklySectionText.CANCEL} saveLabel={IepEvidenceText.SAVE} form="weekly-form" onsave={() => ws.saveSection()} saving={ws.saving} disabled={!ws.canSave} oncancel={() => ws.cancelEdit()}>
+          {IepWeeklySectionText.EDITING}
+        </ActionBar>
       {/if}
-      {#if locked}
-        <p class="note">{evidence.can_manage ? IepEvidenceText.LOCKED_MANAGER_NOTE : IepEvidenceText.LOCKED_NOTE}</p>
-      {/if}
-      {#if evidence.no_school}
-        <EmptyState title={IepPeriodText.NO_SCHOOL_TITLE} message="{IepPeriodText.NO_SCHOOL_MESSAGE} {evidence.holiday_names.join(', ')}" />
-      {:else if evidence.goals.length === 0 && closedEntries.length === 0}
-        <EmptyState title={IepEvidenceText.NO_GOALS} />
-      {:else}
-        <Card>
-        <section class="progress" aria-labelledby="evidence-progress-title">
-        <h2 id="evidence-progress-title">{sectionTitle(EvidenceSection.PROGRESS)}</h2>
-        <div class="goals">
-          {#each evidence.goals as goal (goal.id)}
-            <IepEvidenceGoal
-              goalId={goal.id}
-              number={goal.number}
-              title={firstPoint(goal.goal_text)}
-              goalRest={restPoints(goal.goal_text)}
-              entry={entryOf(goal.id)}
-              form={ws.forms[goal.id]}
-              note={!goal.can_write && mayWrite ? IepEvidenceText.NOT_YOURS : undefined}
-              state={ws}
-            />
-          {/each}
-          {#each closedEntries as entry (entry.id)}
-            <IepEvidenceGoal goalId={entry.goal_id} title={firstPoint(entry.goal_text)} {entry} state={ws} />
-          {/each}
-        </div>
-        </section>
-        <IepEvidenceNotes state={ws} />
-        </Card>
-      {/if}
-      {#if ws.attachments.length > 0 || ws.canAttach}
-        <IepEvidenceAttachments state={ws} />
-      {/if}
-      {#key `${ws.planId}:${ws.week}`}
-        <IepEvidenceVersions state={ws} />
-      {/key}
       <IepEvidenceReopenDialog state={ws} />
     {:else if ws.status === LoadStatus.FORBIDDEN || ws.status === LoadStatus.NOT_FOUND}
       <EmptyState title={IepEvidenceText.FAILED_TITLE} />
@@ -171,54 +235,63 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-4);
   }
 
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .week {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
     gap: var(--space-4);
   }
 
-  .state {
-    display: inline-flex;
-    align-items: center;
+  .title {
+    display: flex;
+    flex-direction: column;
     gap: var(--space-2);
-    min-height: var(--control-height);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 
-  .actions {
+  h1 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+
+  .meta,
+  .hint {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .note {
+    align-items: center;
+    gap: var(--space-3);
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
 
-  .progress {
+  // A dot between the parts of the line, not a comma.
+  .item + .item::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-inline-end: var(--space-3);
+    vertical-align: middle;
+    background: var(--color-border-strong);
+  }
+
+  // The buttons as wide as the card of sections beside the page, so the two columns line up: one by itself the whole width.
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 12rem;
+  }
+
+  .sections {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--text-base);
+    min-width: 0;
   }
 
   .goals {
@@ -230,6 +303,11 @@
   .goals > :global(.goal + .goal) {
     padding-top: var(--space-5, var(--space-4));
     border-top: 1px solid var(--color-border-subtle);
+  }
+
+  // What the sections write inside them, with the same look as the sections of the semester.
+  .sections :global {
+    @include program-form;
   }
 
   strong {

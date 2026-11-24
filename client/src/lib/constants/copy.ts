@@ -1763,6 +1763,7 @@ export enum SchoolWeekText {
 // The versions of the evidence of a week: the list, the comparison of two, and writing an older one again.
 export enum IepEvidenceVersionText {
   TITLE = "Versions",
+  NONE = "No version yet. The first is made when the week is saved.",
   VERSION = "Version",
   COMPARE = "Compare",
   COMPARE_HINT = "Choose two versions to see what changed between them.",
@@ -1792,6 +1793,19 @@ export enum IepEvidenceVersionText {
   SUBMITTED = "Submitted",
   RESTORED_ACTION = "Restored",
   LATEST = "Latest",
+}
+
+export enum IepWeeklySectionText {
+  GOALS = "Goals and Evidence",
+  NOTES = "Notes of the Week",
+  ATTACHMENTS = "Attachments",
+  VERSIONS = "Versions",
+  REPORT = "Weekly Report",
+  EDIT = "Edit Section",
+  EDITING = "Editing this section",
+  CANCEL = "Cancel",
+  SAVE = "Save",
+  TITLE = "IEP Weekly",
 }
 
 export enum IepWeeklyText {

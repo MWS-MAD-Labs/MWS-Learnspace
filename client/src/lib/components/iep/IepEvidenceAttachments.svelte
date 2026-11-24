@@ -1,14 +1,13 @@
 <script lang="ts">
   import { Download, FileText, Trash2, Upload, X } from "@lucide/svelte";
   import { onDestroy } from "svelte";
-  import { Badge, Button, Card, IconButton } from "#lib/components/ui/index.ts";
+  import { Badge, Button, IconButton } from "#lib/components/ui/index.ts";
   import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { IepEvidenceText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import { EvidenceSection, sectionTitle } from "#lib/utils/iep-evidence.ts";
-  import { ATTACHMENT_ACCEPT, ATTACHMENT_TYPE_LABEL, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
+    import { ATTACHMENT_ACCEPT, ATTACHMENT_TYPE_LABEL, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
   import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
 
   let { state: week }: { state: IepEvidenceWeekState } = $props();
@@ -31,11 +30,9 @@
   }
 </script>
 
-<Card>
-  <section class="files" aria-labelledby="iep-attachments-title">
+<div class="files">
     <header class="head">
       <div class="title">
-        <h2 id="iep-attachments-title">{sectionTitle(EvidenceSection.DOCUMENTATION)}</h2>
         <Badge label={slotsLabel(week.attachments.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />
       </div>
     </header>
@@ -115,8 +112,7 @@
         </div>
       {/if}
     {/if}
-  </section>
-</Card>
+</div>
 
 <style lang="scss">
   .files {
@@ -125,13 +121,8 @@
     gap: var(--space-4);
   }
 
-  h2,
   p {
     margin: 0;
-  }
-
-  h2 {
-    font-size: var(--text-lg);
   }
 
   .head {

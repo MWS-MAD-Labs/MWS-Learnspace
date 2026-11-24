@@ -27,6 +27,7 @@ import {
   type WeekNotesErrors,
   type WeekNotesField,
   type WeekNotesForm,
+  WeeklySection,
 } from "#lib/utils/iep-evidence.ts";
 import { attachmentIssue, isImageFile, isImageType } from "#lib/utils/iep-attachments.ts";
 import type { Evidence, EvidenceAttachment } from "#lib/validation/iep-evidence.ts";
@@ -48,6 +49,8 @@ export class IepEvidenceWeekState {
   notes = $state<WeekNotesForm>(emptyWeekNotes());
   // The goals whose card is open, and those whose form is open for writing.
   editing = $state<string[]>([]);
+  // The sections being written, each opened with its pencil; Save and Cancel in the bar are for all of them. Empty while the page is read.
+  editingSections = $state<WeeklySection[]>([]);
   // The forms as they were loaded, to tell whether there is something unsaved.
   readonly #baseline = new Baseline(() => ({ forms: this.forms, notes: this.notes }));
   touched = $state(false);
@@ -113,6 +116,7 @@ export class IepEvidenceWeekState {
     this.forms = entryFormsOf(evidence);
     this.notes = weekNotesOf(evidence);
     this.editing = [];
+    this.editingSections = [];
     this.#baseline.reset();
     this.touched = false;
     this.refusal = null;
@@ -128,6 +132,39 @@ export class IepEvidenceWeekState {
     if (week === this.week) return;
     if (!(await this.confirmLeave())) return;
     await this.load(week);
+  }
+
+  // ---- A section written on its own
+
+  // Opens a section for writing. The goals that already hold evidence open with it; a goal with none is added with its plus.
+  isEditingSection = (section: WeeklySection) => this.editingSections.includes(section);
+
+  get anyEditing(): boolean {
+    return this.editingSections.length > 0;
+  }
+
+  editSection(section: WeeklySection) {
+    if (!this.open || this.isEditingSection(section) || this.notStarted) return;
+    if (section === WeeklySection.GOALS) {
+      const withEntry = (this.evidence?.entries ?? []).map((entry) => entry.goal_id).filter((id) => this.forms[id] !== undefined);
+      withEntry.forEach((id) => this.addEntry(id));
+      this.editing = [...new Set([...this.editing, ...withEntry])];
+      // A week with no evidence yet opens every goal there is to write.
+      if (withEntry.length === 0) Object.keys(this.forms).forEach((id) => this.edit(id));
+    }
+    this.editingSections = [...this.editingSections, section];
+  }
+
+  // Closes the section and drops what was typed in it, after asking when there is text.
+  async cancelEdit() {
+    if (!this.evidence || !this.anyEditing) return;
+    if (!(await this.confirmLeave())) return;
+    this.#show(this.evidence);
+  }
+
+  // Saves the section, which closes it once the week is saved.
+  async saveSection() {
+    await this.save();
   }
 
   // ---- The forms

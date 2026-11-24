@@ -1,4 +1,4 @@
-import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText, IepPeriodText, IepScoreMeaning, IepScoreName } from "#lib/constants/copy.ts";
+import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText, IepPeriodText, IepScoreMeaning, IepScoreName, IepWeeklySectionText } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
@@ -242,6 +242,28 @@ const SECTION_ORDER = Object.values(EvidenceSection);
 
 // "A. Progress Monitoring" ... "E. Documentation".
 export const sectionTitle = (section: EvidenceSection) => `${String.fromCharCode(65 + SECTION_ORDER.indexOf(section))}. ${SECTION_TITLE[section]}`;
+
+// The numbered sections of the IEP of the week, as the card of sections lists them. Only the first two are written with the pencil; the
+// attachments are added in place, and the versions and the report are read.
+export enum WeeklySection {
+  GOALS = "goals",
+  NOTES = "notes",
+  ATTACHMENTS = "attachments",
+  VERSIONS = "versions",
+  REPORT = "report",
+}
+
+export const WEEKLY_SECTIONS = Object.values(WeeklySection);
+export const WEEKLY_SECTION_TITLE: Record<WeeklySection, IepWeeklySectionText> = {
+  [WeeklySection.GOALS]: IepWeeklySectionText.GOALS,
+  [WeeklySection.NOTES]: IepWeeklySectionText.NOTES,
+  [WeeklySection.ATTACHMENTS]: IepWeeklySectionText.ATTACHMENTS,
+  [WeeklySection.VERSIONS]: IepWeeklySectionText.VERSIONS,
+  [WeeklySection.REPORT]: IepWeeklySectionText.REPORT,
+};
+export const weeklySectionNumber = (section: WeeklySection) => WEEKLY_SECTIONS.indexOf(section) + 1;
+// The address a section is jumped to by.
+export const weeklySectionId = (section: WeeklySection) => `weekly-${section}`;
 
 // ---- The scores: 1 to 5, each with a name and what it means
 

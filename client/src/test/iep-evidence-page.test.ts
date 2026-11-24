@@ -52,7 +52,10 @@ async function open(week = evidenceWeek(), permissions: string[] = WRITER, extra
   return fetch;
 }
 
-const chooseGoal = () => userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY }));
+// The pencils of the sections: the goals open for writing, and the notes of the week. A week with no evidence opens every goal.
+const editGoals = () => userEvent.click(screen.getByRole("button", { name: /^Edit Section: Goals and Evidence/ }));
+const editNotes = () => userEvent.click(screen.getByRole("button", { name: /^Edit Section: Notes of the Week/ }));
+const chooseGoal = editGoals;
 
 async function fillForm() {
   await userEvent.click(screen.getByRole("radio", { name: "3 (Developing)" }));
@@ -61,6 +64,7 @@ async function fillForm() {
 
 // What is written for the whole week, once.
 async function fillWeekNotes() {
+  if (!screen.queryByRole("textbox", { name: new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`) })) await editNotes();
   await type(IepEvidenceFormText.STRENGTHS_LABEL, "Warm and eager");
   await type(IepEvidenceFormText.CHALLENGES_LABEL, "A reminder at the door");
   await type(new RegExp(`${IepEvidenceFormText.HOME_SCHOOL_LABEL} .* 1`), "Practise names at dinner");
@@ -96,7 +100,9 @@ describe("/iep/students/[id]/evidence", () => {
     expect(screen.getByText("Goal 1")).toBeInTheDocument();
     expect(screen.getByText(IepEvidenceText.NO_ENTRY_YET)).toBeInTheDocument();
     expect(screen.queryByText(/Success Criteria/)).toBeNull();
-    expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeInTheDocument();
+    // Nothing to fill until the pencil of the section is pressed.
+    expect(screen.getByRole("button", { name: /^Edit Section: Goals and Evidence/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepEvidenceText.SAVE })).toBeNull();
     expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
     expect(screen.getByText("Not Started")).toBeInTheDocument();
   });
@@ -106,18 +112,17 @@ describe("/iep/students/[id]/evidence", () => {
     mockApi({ [iepEvidenceWeekPath(PLAN_ID, FUTURE)]: [ok(evidenceWeek({ week_starting: FUTURE }))], [WEEKS]: [ok(evidenceWeeks([planWeek(FUTURE)]))] });
     as(WRITER);
     render(Harness, { component: EvidencePageRoute });
-    await screen.findByRole("heading", { name: "A. Progress Monitoring" });
+    await screen.findByRole("heading", { name: /Goals and Evidence/ });
 
     expect(screen.getByText(IepEvidenceText.NOT_STARTED)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeDisabled();
-    expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^Edit Section/ })).toBeNull();
     expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeDisabled();
   });
 
   it("shows no hint for a week that has started", async () => {
     await open();
     expect(screen.queryByText(IepEvidenceText.NOT_STARTED)).toBeNull();
-    expect(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Edit Section: Goals and Evidence/ })).toBeEnabled();
   });
 
   it("has no choice of week for a plan of one week, since the weeks of the student are chosen in the panel beside the page", async () => {
@@ -125,7 +130,7 @@ describe("/iep/students/[id]/evidence", () => {
     as(WRITER);
     render(Harness, { component: EvidencePageRoute });
 
-    expect(await screen.findByRole("heading", { name: "A. Progress Monitoring" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Goals and Evidence/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Week/ })).toBeNull();
   });
 
@@ -169,16 +174,48 @@ describe("/iep/students/[id]/evidence", () => {
   });
 
   describe("the sections of the week", () => {
-    it("are A to E in order: progress, strengths, challenges, the home, and the documentation", async () => {
+    it("are numbered in order, with the pencil and the tick of each in the list beside the page", async () => {
       await open();
 
-      expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim()).filter((text) => /^[A-E]\. /.test(text ?? ""))).toEqual([
-        "A. Progress Monitoring",
-        "B. Strengths Observed This Week",
-        "C. Challenges / Areas Needing Support",
-        "D. Home-School Connection",
-        "E. Documentation",
-      ]);
+      expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Goals and Evidence", "2Notes of the Week", "3Attachments", "4Versions"]);
+      expect(screen.getAllByRole("button", { name: /^Edit Section/ })).toHaveLength(2);
+    });
+
+    it("marks a section that still asks for something, and takes the mark off once it holds it", async () => {
+      await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] }));
+
+      const goals = document.getElementById("weekly-goals")!;
+      const notes = document.getElementById("weekly-notes")!;
+      expect(goals.classList.contains("needed")).toBe(false);
+      expect(notes.classList.contains("needed")).toBe(true);
+    });
+
+    it("closes a section with Cancel and drops what was typed, after asking when there is text", async () => {
+      const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      await open();
+      await editNotes();
+      const strengths = () => screen.getByRole("textbox", { name: new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`) });
+      await fireEvent.input(strengths(), { target: { value: "Half written" } });
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepEvidenceText.DISCARD_TITLE }));
+      expect(strengths()).toHaveValue("Half written");
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("textbox", { name: new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`) })).toBeNull();
+      expect(screen.queryByRole("button", { name: IepEvidenceText.SAVE })).toBeNull();
+      await editNotes();
+      expect(strengths()).toHaveValue("");
+    });
+
+    it("lists the sections for the card beside the page, ticking those that hold something", async () => {
+      let student: { sections: { number: number; label: string; filled: boolean }[] } | undefined;
+      mockApi({ [WEEK]: [ok(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry()] }))], [WEEKS]: [ok(evidenceWeeks(PLAN_WEEKS))] });
+      as(WRITER);
+      render(Harness, { component: EvidencePageRoute, onstudent: (value: typeof student) => (student = value) });
+      await screen.findByRole("heading", { name: /Goals and Evidence/ });
+
+      await vi.waitFor(() => expect(student!.sections.map((item) => [item.number, item.label, item.filled])).toEqual([[1, "Goals and Evidence", true], [2, "Notes of the Week", false], [3, "Attachments", false], [4, "Versions", true]]));
     });
 
     it("does not repeat what each score means: the guide is in the report", async () => {
@@ -225,7 +262,7 @@ describe("/iep/students/[id]/evidence", () => {
 
       await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.SAVE }));
 
-      await vi.waitFor(() => expect(screen.getByRole("button", { name: IepEvidenceText.EDIT_ENTRY })).toBeInTheDocument());
+      await vi.waitFor(() => expect(screen.getByRole("button", { name: /^Edit Section: Goals and Evidence/ })).toBeInTheDocument());
       expect(screen.getByText(`${IepEvidenceText.SCORE} 3 (Developing)`)).toBeInTheDocument();
       expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
     });
@@ -236,10 +273,11 @@ describe("/iep/students/[id]/evidence", () => {
       await open();
 
       await chooseGoal();
+      await editNotes();
 
       expect(screen.getByLabelText(IepEvidenceFormText.STRATEGY_LABEL)).toHaveValue("Picture cards at the door");
       expect(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_EVIDENCE_OUTCOME_MAX));
-      expect(screen.getByLabelText(new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`))).toHaveAttribute("maxlength", String(LIMITS.IEP_EVIDENCE_TEXT_MAX));
+      expect(screen.getByRole("textbox", { name: new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`) })).toHaveAttribute("maxlength", String(LIMITS.IEP_EVIDENCE_TEXT_MAX));
       expect(screen.getByText(`0/${LIMITS.IEP_EVIDENCE_OUTCOME_MAX}`)).toBeInTheDocument();
     });
 
@@ -267,16 +305,17 @@ describe("/iep/students/[id]/evidence", () => {
 
       await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.REMOVE_ENTRY }));
       expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
-      await chooseGoal();
+      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY }));
       expect(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toHaveValue("");
     });
 
     it("keeps Save Draft and Submit Week off until a goal is chosen and its form is complete", async () => {
       await open();
-      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: IepEvidenceText.SAVE })).toBeNull();
       expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeDisabled();
 
       await chooseGoal();
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
       expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeDisabled();
 
       await fillForm();
@@ -291,6 +330,7 @@ describe("/iep/students/[id]/evidence", () => {
       await open();
       await chooseGoal();
       await fillForm();
+      await editNotes();
 
       await type(IepEvidenceFormText.STRENGTHS_LABEL, "Warm and eager");
       expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeDisabled();
@@ -303,7 +343,7 @@ describe("/iep/students/[id]/evidence", () => {
 
     it("writes the points for the home in boxes that hold a short paragraph each, up to a thousand letters", async () => {
       await open();
-      await chooseGoal();
+      await editNotes();
       const box = screen.getByRole("textbox", { name: new RegExp(`${IepEvidenceFormText.HOME_SCHOOL_LABEL} .* 1`) });
 
       expect(box.tagName).toBe("TEXTAREA");
@@ -389,7 +429,7 @@ describe("/iep/students/[id]/evidence", () => {
 
       expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
       expect(screen.queryByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.EDIT_ENTRY }));
+      await editGoals();
       expect(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toHaveValue("Greeted two classmates");
     });
   });
@@ -399,21 +439,23 @@ describe("/iep/students/[id]/evidence", () => {
 
     it("turns Save Draft on when a note of the week changes, and off again when it is as it was", async () => {
       await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry({ response_outcome: "Greeted two classmates" })], ...DRAFT_NOTES }));
+      await editNotes();
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
 
-      await type(new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`), "Warm and eager and kind");
+      await fireEvent.input(screen.getByRole("textbox", { name: new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`) }), { target: { value: "Warm and eager and kind" } });
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeEnabled();
-      await type(new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`), "Warm and eager");
+      await fireEvent.input(screen.getByRole("textbox", { name: new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`) }), { target: { value: "Warm and eager" } });
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
     });
 
     it("keeps Save Draft off for a draft that was not changed, and on again once it is", async () => {
       await open(evidenceWeek({ state: IepEvidenceState.DRAFT, version: 1, entries: [evidenceEntry({ response_outcome: "Greeted two classmates" })], ...DRAFT_NOTES }));
 
-      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: IepEvidenceText.SAVE })).toBeNull();
       expect(screen.getByRole("button", { name: IepEvidenceText.SUBMIT })).toBeEnabled();
 
-      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.EDIT_ENTRY }));
+      await editGoals();
+      expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeDisabled();
       await fireEvent.input(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL), { target: { value: "Greeted three classmates" } });
       expect(screen.getByRole("button", { name: IepEvidenceText.SAVE })).toBeEnabled();
 
@@ -530,7 +572,9 @@ describe("/iep/students/[id]/evidence", () => {
         }),
       );
 
-      expect(screen.getAllByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toHaveLength(1);
+      await editGoals();
+      // Only the goal of the teacher opens; the other is read.
+      expect(screen.getAllByLabelText(IepEvidenceFormText.RESPONSE_LABEL)).toHaveLength(1);
       expect(screen.getByText("budi@millennia21.id", { exact: false })).toBeInTheDocument();
     });
   });
@@ -546,7 +590,7 @@ describe("/iep/students/[id]/evidence", () => {
       expect(screen.getByText("A reminder at the door")).toBeInTheDocument();
       expect(screen.getByText("Math was heavy this week")).toBeInTheDocument();
       expect(screen.getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(expect.arrayContaining(["Practise names at dinner", "Read together"]));
-      expect(screen.queryByLabelText(new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`))).toBeNull();
+      expect(screen.queryByRole("textbox", { name: new RegExp(`^${IepEvidenceFormText.STRENGTHS_LABEL}`) })).toBeNull();
     });
 
     it("shows what was written, read only, with the score and the achievement", async () => {
@@ -580,7 +624,7 @@ describe("/iep/students/[id]/evidence", () => {
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
       expect(sent(fetch, "POST")).toEqual({ week_starting: THIS_WEEK, expected_version: 2, reason: "A score was wrong", confirmed: true });
-      expect(await screen.findByRole("button", { name: IepEvidenceText.SAVE })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: /^Edit Section: Goals and Evidence/ })).toBeInTheDocument();
       expect(toast.items.map((item) => item.message)).toContain(IepEvidenceText.REOPENED);
     });
 
@@ -656,7 +700,7 @@ describe("/iep/students/[id]/evidence", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
 
-    expect(await screen.findByRole("heading", { name: "A. Progress Monitoring" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Goals and Evidence/ })).toBeInTheDocument();
   });
 
   it("says the week cannot be opened for a student out of reach", async () => {
@@ -706,14 +750,15 @@ describe("the weeks without school", () => {
     it("lists the versions, the newest first and marked as the latest, with how each came to be and who made it", async () => {
       await openVersions();
 
-      const list = within((await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE })).closest("section")!);
+      await screen.findByText("Version 3");
+      const list = within(document.getElementById("weekly-versions")!);
       const rows = list.getAllByRole("listitem");
       expect(rows.map((row) => row.textContent?.replace(/\s+/g, " ").trim().slice(0, 40))).toEqual(["Version 3 Saved Latest sari, 24 Nov 2026", "Version 2 Saved sari, 24 Nov 2026, 10:00", "Version 1 Saved sari, 24 Nov 2026, 10:00"]);
     });
 
     it("sets two versions side by side with what changed marked, and everything with the box turned off", async () => {
       await openVersions();
-      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      await screen.findByText("Version 3");
 
       await userEvent.click(screen.getByRole("checkbox", { name: "Version 1" }));
       await userEvent.click(screen.getByRole("checkbox", { name: "Version 3" }));
@@ -728,7 +773,7 @@ describe("the weeks without school", () => {
 
     it("says two versions are the same when nothing differs", async () => {
       await openVersions(draft(), WRITER, { [VERSIONS]: [ok({ items: [version(2, "SAVED", snapshot()), version(1, "SAVED", snapshot())] })] });
-      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      await screen.findByText("Version 2");
 
       await userEvent.click(screen.getByRole("checkbox", { name: "Version 1" }));
       await userEvent.click(screen.getByRole("checkbox", { name: "Version 2" }));
@@ -739,7 +784,7 @@ describe("the weeks without school", () => {
     it("writes an older version again after asking, with the version the page read, and reads the week again", async () => {
       vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       const fetch = await openVersions(draft(), WRITER, { [iepEvidenceRestorePath(PLAN_ID, 2)]: [ok(draft())] });
-      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      await screen.findByText("Version 3");
       const row = screen.getByText("Version 2").closest("li")!;
 
       await userEvent.click(within(row).getByRole("button", { name: IepEvidenceVersionText.RESTORE }));
@@ -752,18 +797,18 @@ describe("the weeks without school", () => {
 
     it("has no Restore for the latest version, for a reader, or for a week that was submitted", async () => {
       await openVersions();
-      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      await screen.findByText("Version 3");
       expect(within(screen.getByText("Version 3").closest("li")!).queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
       expect(screen.getAllByRole("button", { name: IepEvidenceVersionText.RESTORE })).toHaveLength(2);
       cleanup();
 
       await openVersions({ ...draft(), can_write: false }, READER);
-      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      await screen.findByText("Version 3");
       expect(screen.queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
       cleanup();
 
       await openVersions(evidenceWeek({ state: IepEvidenceState.SUBMITTED, version: 3, can_write: false, strengths: "x" }));
-      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      await screen.findByText("Version 3");
       expect(screen.queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
     });
   });

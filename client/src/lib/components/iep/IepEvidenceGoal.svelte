@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Pencil, Plus, Trash2 } from "@lucide/svelte";
+  import { Plus, Trash2 } from "@lucide/svelte";
   import { Badge, IconButton, PointList, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
   import { IepEvidenceFormText, IepEvidenceText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import { FIELD_LIMIT, GoalAfterWeek, SCORES, canAchieve, entryErrors, scoreChoiceLabel, scoreName, type EntryForm } from "#lib/utils/iep-evidence.ts";
+  import { FIELD_LIMIT, GoalAfterWeek, SCORES, WeeklySection, canAchieve, entryErrors, scoreChoiceLabel, scoreName, type EntryForm } from "#lib/utils/iep-evidence.ts";
   import type { EvidenceEntry } from "#lib/validation/iep-evidence.ts";
   import GoalTag from "./GoalTag.svelte";
 
@@ -52,10 +52,10 @@
       </p>
     </div>
     <div class="tools">
-      {#if editing}
+      {#if !state.isEditingSection(WeeklySection.GOALS)}
+        <!-- Read: the pencil of the section opens the goals. -->
+      {:else if editing}
         <span class="remove"><IconButton label={IepEvidenceText.REMOVE_ENTRY} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.removeEntry(goalId)} /></span>
-      {:else if form && entry}
-        <IconButton label={IepEvidenceText.EDIT_ENTRY} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.notStarted} onclick={() => state.edit(goalId)} />
       {:else if form}
         <IconButton label={IepEvidenceText.ADD_ENTRY} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.notStarted} onclick={() => state.edit(goalId)} />
       {/if}

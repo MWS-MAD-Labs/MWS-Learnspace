@@ -3,21 +3,24 @@
   import { IepEvidenceFormText, IepEvidenceText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import { EvidenceSection, WEEK_NOTES_LIMIT, sectionTitle } from "#lib/utils/iep-evidence.ts";
+  import { EvidenceSection, WEEK_NOTES_LIMIT, WeeklySection, sectionTitle } from "#lib/utils/iep-evidence.ts";
 
   import LongPointsInput from "./LongPointsInput.svelte";
 
   let { state }: { state: IepEvidenceWeekState } = $props();
 
-  const open = $derived(state.open);
+  // The notes are written while their section is open with the pencil.
+  const open = $derived(state.isEditingSection(WeeklySection.NOTES));
   // What a week asks for shows only once the caller tried to save or submit.
   const errors = $derived(state.touched ? state.notesErrors : {});
   const evidence = $derived(state.evidence);
+  // "Strengths", with no letter: the numbered section holds them.
+  const partTitle = (section: EvidenceSection) => sectionTitle(section).replace(/^[A-Z]\. /, "");
   const written = (text: string | null | undefined) => (text && text.trim() !== "" ? text : null);
 </script>
 
 <section class="part" aria-labelledby="evidence-strengths-title">
-  <h2 id="evidence-strengths-title">{sectionTitle(EvidenceSection.STRENGTHS)}</h2>
+  <h3 id="evidence-strengths-title">{partTitle(EvidenceSection.STRENGTHS)}</h3>
   {#if open}
     <Textarea id="evidence-strengths" label={IepEvidenceFormText.STRENGTHS_LABEL} required rows={5} maxlength={WEEK_NOTES_LIMIT.strengths} value={state.notes.strengths} error={errors.strengths} oninput={(value) => state.setNote("strengths", value)} />
   {:else}
@@ -26,7 +29,7 @@
 </section>
 
 <section class="part" aria-labelledby="evidence-challenges-title">
-  <h2 id="evidence-challenges-title">{sectionTitle(EvidenceSection.CHALLENGES)}</h2>
+  <h3 id="evidence-challenges-title">{partTitle(EvidenceSection.CHALLENGES)}</h3>
   {#if open}
     <Textarea id="evidence-challenges" label={IepEvidenceFormText.CHALLENGES_LABEL} required rows={5} maxlength={WEEK_NOTES_LIMIT.challenges} value={state.notes.challenges} error={errors.challenges} oninput={(value) => state.setNote("challenges", value)} />
     <Textarea id="evidence-special-note" label={IepEvidenceFormText.SPECIAL_NOTE_LABEL} rows={4} maxlength={WEEK_NOTES_LIMIT.special_note} value={state.notes.special_note} oninput={(value) => state.setNote("special_note", value)} />
@@ -44,7 +47,7 @@
 </section>
 
 <section class="part" aria-labelledby="evidence-home-title">
-  <h2 id="evidence-home-title">{sectionTitle(EvidenceSection.HOME_SCHOOL)}</h2>
+  <h3 id="evidence-home-title">{partTitle(EvidenceSection.HOME_SCHOOL)}</h3>
   {#if open}
     <LongPointsInput id="evidence-home" label={IepEvidenceFormText.HOME_SCHOOL_LABEL} points={state.notes.home_school_points} error={errors.home_school_points} pointMax={LIMITS.IEP_HOME_POINT_MAX} showTotal={false} onchange={(points) => state.setHomePoints(points)} />
   {:else if (evidence?.home_school_points.length ?? 0) > 0}
@@ -64,7 +67,7 @@
     font-size: var(--text-sm);
   }
 
-  h2 {
+  h3 {
     margin: 0;
     font-size: var(--text-base);
   }

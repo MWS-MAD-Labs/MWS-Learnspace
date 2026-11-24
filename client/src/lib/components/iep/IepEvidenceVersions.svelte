@@ -43,9 +43,10 @@
   }
 </script>
 
-{#if versions.status === LoadStatus.OK && versions.items.length > 0}
-  <section class="versions" aria-labelledby="evidence-versions-title">
-    <h2 id="evidence-versions-title">{IepEvidenceVersionText.TITLE}</h2>
+{#if versions.status === LoadStatus.OK && versions.items.length === 0}
+  <p class="hint">{IepEvidenceVersionText.NONE}</p>
+{:else if versions.status === LoadStatus.OK}
+  <div class="versions">
     <p class="hint">{IepEvidenceVersionText.COMPARE_HINT}</p>
     <ul class="list">
       {#each versions.items as item (item.version_number)}
@@ -95,7 +96,7 @@
         {/if}
       </div>
     {/if}
-  </section>
+  </div>
 {/if}
 
 <style lang="scss">
@@ -103,12 +104,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding-top: var(--space-5, var(--space-4));
-    border-top: 1px solid var(--color-border-subtle);
     font-size: var(--text-sm);
   }
 
-  h2,
   h3 {
     margin: 0;
     font-size: var(--text-base);

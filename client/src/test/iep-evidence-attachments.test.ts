@@ -1,4 +1,3 @@
-import { EvidenceSection, sectionTitle } from "#lib/utils/iep-evidence.ts";
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -42,7 +41,7 @@ async function open(evidence = week(), permissions = WRITER, extra: Parameters<t
   });
   session.user = validMe({ permissions });
   render(Harness, { component: EvidencePageRoute });
-  await screen.findByRole("heading", { name: sectionTitle(EvidenceSection.DOCUMENTATION) });
+  await screen.findByRole("heading", { name: /Attachments/ });
   return fetch;
 }
 
@@ -146,7 +145,7 @@ describe("adding a file", () => {
   it("keeps what was typed in the forms when a file is added", async () => {
     const added = week([file()]);
     await open(week([]), WRITER, { [iepAttachmentsPath(PLAN_ID)]: [created(added)] });
-    await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.ADD_ENTRY }));
+    await userEvent.click(screen.getByRole("button", { name: /^Edit Section: Goals and Evidence/ }));
     await fireEvent.input(screen.getByLabelText(IepEvidenceFormText.RESPONSE_LABEL), { target: { value: "Greeted two classmates" } });
 
     await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png());
