@@ -22,7 +22,7 @@ import {
   homeSchema,
   identitySchema,
   measuresSchema,
-  performanceSchema,
+  performancePayloadSchema,
   scheduleSchema,
   servicesSchema,
   teamSchema,
@@ -187,7 +187,7 @@ export function payloadOf(section: IepProgramSection, draft: IepProgramContent[I
 const PAYLOAD_SCHEMA: Record<IepProgramSection, z.ZodType> = {
   [IepProgramSection.IDENTITY]: identitySchema,
   [IepProgramSection.TEAM]: teamSchema,
-  [IepProgramSection.PERFORMANCE]: performanceSchema,
+  [IepProgramSection.PERFORMANCE]: performancePayloadSchema,
   [IepProgramSection.SERVICES]: servicesSchema,
   [IepProgramSection.GOALS]: goalsPayloadSchema,
   [IepProgramSection.SCHEDULE]: scheduleSchema,
@@ -198,6 +198,9 @@ const PAYLOAD_SCHEMA: Record<IepProgramSection, z.ZodType> = {
 
 // The same checks as the server, with the same limits.
 export const isSectionValid = (section: IepProgramSection, draft: IepProgramContent[IepProgramSection]) => PAYLOAD_SCHEMA[section].safeParse(payloadOf(section, draft)).success;
+
+// The second number of a range cannot be less than the first: the words for the box when it is, else nothing.
+export const rangeError = (from: number | null | undefined, to: number | null | undefined): string | undefined => (from != null && to != null && to < from ? IepProgramFieldText.RANGE_ERROR : undefined);
 
 export const newId = () => crypto.randomUUID();
 export const emptyStrategy = () => ({ title: "", description: "" });

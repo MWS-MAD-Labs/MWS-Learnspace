@@ -32,6 +32,12 @@ export const performanceSchema = z.object({
   assessments: text,
   areas: z.array(z.object({ area: label, strengths: text, needs: text, impact: text })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
 });
+// What is written: every area has its three texts. A stored IEP from before may hold an empty one, so reading uses performanceSchema.
+const filledText = z.string().trim().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX);
+export const performancePayloadSchema = z.object({
+  assessments: text,
+  areas: z.array(z.object({ area: label, strengths: filledText, needs: filledText, impact: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
+});
 export const servicesSchema = z.object({
   subjects: z.array(z.object({ subject: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_SUBJECTS_MAX),
   non_academic: z.object({

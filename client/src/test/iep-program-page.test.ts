@@ -295,7 +295,7 @@ describe("/iep/students/[id]/program", () => {
     await userEvent.click(schedule.getByRole("switch", { name: IepProgramFieldText.MODIFICATION }));
     await userEvent.type(schedule.getByLabelText(IepProgramFieldText.FROM, { selector: "#program-schedule-duration-0-from" }), "30");
     await userEvent.type(schedule.getByLabelText(IepProgramFieldText.UP_TO, { selector: "#program-schedule-duration-0-to" }), "40");
-    await userEvent.click(within(schedule.getByRole("group", { name: IepProgramFieldText.FREQUENCY })).getByRole("checkbox", { name: IepProgramFieldText.AS_TIMETABLE }));
+    await userEvent.click(within(schedule.getByRole("group", { name: IepProgramFieldText.FREQUENCY })).getByRole("switch", { name: IepProgramFieldText.AS_TIMETABLE }));
     await userEvent.click(screen.getByRole("button", { name: IepProgramText.SAVE }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
@@ -385,6 +385,44 @@ describe("/iep/students/[id]/program", () => {
     const data = sent(fetch, "PUT").data;
     expect(data.subjects).toEqual([{ subject: "Matematika", adaptation: "ACCOMMODATION" }]);
     expect(data.non_academic.items).toEqual([{ item: "Resting", adaptation: "OPTION" }]);
+  });
+
+  it("does not let the second number of a duration or a frequency be less than the first, in the services and in the schedule", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(within(services()).getByRole("button", { name: IepProgramText.EDIT }));
+    const save = () => screen.getByRole("button", { name: IepProgramText.SAVE });
+
+    await userEvent.type(document.getElementById("program-duration-from")!, "30");
+    await userEvent.type(document.getElementById("program-duration-to")!, "20");
+    expect(within(services()).getByText(IepProgramFieldText.RANGE_ERROR)).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+    await userEvent.clear(document.getElementById("program-duration-to")!);
+    await userEvent.type(document.getElementById("program-duration-to")!, "40");
+    expect(within(services()).queryByText(IepProgramFieldText.RANGE_ERROR)).toBeNull();
+    expect(save()).toBeEnabled();
+
+    await userEvent.type(document.getElementById("program-frequency-from")!, "3");
+    await userEvent.type(document.getElementById("program-frequency-to")!, "2");
+    expect(within(services()).getByText(IepProgramFieldText.RANGE_ERROR)).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
+  it("needs the strengths, the needs and the impact of an area before it can be saved", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(within(section(IepProgramSection.PERFORMANCE)).getByRole("button", { name: IepProgramText.EDIT }));
+    await userEvent.click(within(section(IepProgramSection.PERFORMANCE)).getByRole("button", { name: IepProgramText.ADD }));
+    const save = () => screen.getByRole("button", { name: IepProgramText.SAVE });
+
+    expect(save()).toBeDisabled();
+    await userEvent.type(document.getElementById("program-strengths-0")!, "Reads aloud");
+    await userEvent.type(document.getElementById("program-needs-0")!, "Longer texts");
+    expect(save()).toBeDisabled();
+    await userEvent.type(document.getElementById("program-impact-0")!, "Slower in class");
+    expect(save()).toBeEnabled();
   });
 
   it("reads only the rows that were marked, with the mark in its column", async () => {

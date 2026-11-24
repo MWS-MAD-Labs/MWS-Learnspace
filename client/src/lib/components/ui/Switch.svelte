@@ -1,12 +1,14 @@
 <script lang="ts">
+  import { SwitchSize } from "#lib/constants/ui.ts";
+
   // An on and off switch for a setting that takes effect at once. The text beside it says what it is, and the one next to
   // that says which way it is set.
-  type Props = { id: string; label: string; checked: boolean; stateLabel?: string; disabled?: boolean; onchange?: (checked: boolean) => void };
+  type Props = { id: string; label: string; checked: boolean; stateLabel?: string; disabled?: boolean; size?: SwitchSize; onchange?: (checked: boolean) => void };
 
-  let { id, label, checked, stateLabel, disabled = false, onchange }: Props = $props();
+  let { id, label, checked, stateLabel, disabled = false, size = SwitchSize.DEFAULT, onchange }: Props = $props();
 </script>
 
-<div class="switch">
+<div class="switch {size}">
   <button {id} type="button" role="switch" aria-checked={checked} aria-label={label} {disabled} class:on={checked} onclick={() => onchange?.(!checked)}>
     <span class="thumb" aria-hidden="true"></span>
   </button>
@@ -21,6 +23,30 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-3);
+  }
+
+  // A smaller switch for a choice under a field: the text is not bold.
+  .compact {
+    gap: var(--space-2);
+
+    button {
+      width: 2.1rem;
+      height: 1.2rem;
+    }
+
+    .thumb {
+      left: 0.15rem;
+      width: 0.8rem;
+      height: 0.8rem;
+    }
+
+    button.on .thumb {
+      left: 1.05rem;
+    }
+
+    .label {
+      font-weight: 400;
+    }
   }
 
   button {

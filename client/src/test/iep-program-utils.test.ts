@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, missingSections, needsFilling, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, missingSections, needsFilling, rangeError, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
 import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram, profile, startedContent } from "./iep-program-fixtures.ts";
@@ -139,6 +139,16 @@ describe("how long and how often, in words", () => {
     expect(isSectionValid(IepProgramSection.SERVICES, services({ from: 30, to: 10, unit: "MINUTES" }, null) as never)).toBe(false);
     expect(isSectionValid(IepProgramSection.SERVICES, services(null, { times_from: 3, times_to: 2, every: 1, per: "WEEK" }) as never)).toBe(false);
     expect(isSectionValid(IepProgramSection.SERVICES, services(null, null) as never)).toBe(true);
+  });
+});
+
+describe("the second number of a range", () => {
+  it("is refused only when it is less than the first", () => {
+    expect(rangeError(30, 20)).toBe("Cannot be less than the first number");
+    expect(rangeError(30, 30)).toBeUndefined();
+    expect(rangeError(30, 40)).toBeUndefined();
+    expect(rangeError(30, null)).toBeUndefined();
+    expect(rangeError(undefined, 5)).toBeUndefined();
   });
 });
 

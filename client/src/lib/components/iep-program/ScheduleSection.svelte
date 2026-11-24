@@ -27,8 +27,8 @@
       <p class="sub">{service.name}</p>
       <dl class="read">
         {#if service.days.length > 0}<div><dt>{IepProgramFieldText.DAYS}</dt><dd>{daysLabel(service.days)}</dd></div>{/if}
-        {#if service.modification}<div><dt>{IepProgramFieldText.MODIFICATION}</dt><dd>{IepProgramFieldText.AS_STATED}</dd></div>{/if}
-        {#if service.accommodation}<div><dt>{IepProgramFieldText.ACCOMMODATION}</dt><dd>{IepProgramFieldText.AS_STATED}</dd></div>{/if}
+        {#if service.modification}<div><dt>{IepProgramFieldText.MODIFICATION}</dt><dd>{IepProgramFieldText.YES}</dd></div>{/if}
+        {#if service.accommodation}<div><dt>{IepProgramFieldText.ACCOMMODATION}</dt><dd>{IepProgramFieldText.YES}</dd></div>{/if}
         {#if service.duration}<div><dt>{IepProgramFieldText.DURATION}</dt><dd>{amountLabel(service.duration)}</dd></div>{/if}
         {#if service.frequency}<div><dt>{IepProgramFieldText.FREQUENCY}</dt><dd>{rateLabel(service.frequency)}</dd></div>{/if}
         {#if service.location}<div><dt>{IepProgramFieldText.LOCATION}</dt><dd>{service.location}</dd></div>{/if}
@@ -49,8 +49,8 @@
         <TextInput id="program-schedule-name-{index}" label={IepProgramFieldText.SERVICE} maxlength={LIMITS.IEP_PROGRAM_LABEL_MAX} showCount bind:value={service.name} />
         <DaysPicker id="program-schedule-days-{index}" days={service.days} onchange={(days) => (service.days = days)} />
         <div class="switches">
-          <Switch id="program-schedule-modification-{index}" label={IepProgramFieldText.MODIFICATION} stateLabel={service.modification ? IepProgramFieldText.AS_STATED : undefined} checked={service.modification} onchange={(checked) => (service.modification = checked)} />
-          <Switch id="program-schedule-accommodation-{index}" label={IepProgramFieldText.ACCOMMODATION} stateLabel={service.accommodation ? IepProgramFieldText.AS_STATED : undefined} checked={service.accommodation} onchange={(checked) => (service.accommodation = checked)} />
+          <Switch id="program-schedule-modification-{index}" label={IepProgramFieldText.MODIFICATION} checked={service.modification} onchange={(checked) => (service.modification = checked)} />
+          <Switch id="program-schedule-accommodation-{index}" label={IepProgramFieldText.ACCOMMODATION} checked={service.accommodation} onchange={(checked) => (service.accommodation = checked)} />
         </div>
         <AmountInput id="program-schedule-duration-{index}" label={IepProgramFieldText.DURATION} value={service.duration} timetable onchange={(value) => (service.duration = value)} />
         <RateInput id="program-schedule-frequency-{index}" label={IepProgramFieldText.FREQUENCY} value={service.frequency} timetable onchange={(value) => (service.frequency = value)} />

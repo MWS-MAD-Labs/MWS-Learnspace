@@ -45,9 +45,9 @@
       {#each draft.areas as item, index (index)}
         <li class="row">
           <Select id="program-area-{index}" label={IepProgramFieldText.AREA} options={areas} value={item.area} onchange={(value) => (item.area = value)} />
-          <Textarea id="program-strengths-{index}" label={IepProgramFieldText.STRENGTHS} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.strengths} />
-          <Textarea id="program-needs-{index}" label={IepProgramFieldText.NEEDS} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.needs} />
-          <Textarea id="program-impact-{index}" label={IepProgramFieldText.IMPACT} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.impact} />
+          <Textarea id="program-strengths-{index}" label={IepProgramFieldText.STRENGTHS} required rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.strengths} />
+          <Textarea id="program-needs-{index}" label={IepProgramFieldText.NEEDS} required rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.needs} />
+          <Textarea id="program-impact-{index}" label={IepProgramFieldText.IMPACT} required rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.impact} />
           <span class="remove"><IconButton label={IepProgramText.REMOVE} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.areas.splice(index, 1)} /></span>
         </li>
       {/each}

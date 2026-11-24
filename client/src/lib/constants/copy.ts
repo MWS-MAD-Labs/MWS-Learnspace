@@ -2485,6 +2485,7 @@ export enum IepProgramSectionTitle {
 }
 
 export enum IepProgramFieldText {
+  YES = "Yes",
   NEED_BASIS = "Why the student needs an IEP",
   BIRTH_DATE = "Date of Birth",
   ADDRESS = "Address",
@@ -2532,7 +2533,7 @@ export enum IepProgramFieldText {
   DAYS = "Days",
   MODIFICATION = "Modification",
   ACCOMMODATION = "Accommodation",
-  AS_STATED = "As stated in Services",
+  RANGE_ERROR = "Cannot be less than the first number",
   AS_TIMETABLE = "As in the school timetable",
   ITEM_TITLE = "Heading",
   ITEM_TEXT = "What is asked of the family",

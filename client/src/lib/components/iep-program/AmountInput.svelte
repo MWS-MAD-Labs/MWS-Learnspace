@@ -4,7 +4,7 @@
   import { IepByTimetable, IepDurationUnit } from "#lib/constants/iep-program.ts";
   import { InputType } from "#lib/constants/ui.ts";
   import TimetableChoice from "./TimetableChoice.svelte";
-  import { parseWhole } from "#lib/utils/iep-program.ts";
+  import { parseWhole, rangeError } from "#lib/utils/iep-program.ts";
   import type { IepAmount } from "#lib/validation/iep-program.ts";
 
   // How long: a number, or a range, and what it is counted in. "10 to 30 minutes". Where the timetable of the school says it, that is a choice.
@@ -29,7 +29,7 @@
   <div class="line">
     <div class="number"><TextInput id="{id}-from" type={InputType.NUMBER} label={IepProgramFieldText.FROM} hideLabel min={1} disabled={asTimetable} value={amount ? String(amount.from) : ""} oninput={setFrom} /></div>
     <span class="word">{IepAmountWord.TO}</span>
-    <div class="number"><TextInput id="{id}-to" type={InputType.NUMBER} label={IepProgramFieldText.UP_TO} hideLabel min={1} disabled={amount === null} value={amount?.to != null ? String(amount.to) : ""} oninput={(text) => amount && onchange({ ...amount, to: parseWhole(text) })} /></div>
+    <div class="number to"><TextInput id="{id}-to" type={InputType.NUMBER} label={IepProgramFieldText.UP_TO} hideLabel min={amount?.from ?? 1} disabled={amount === null} error={rangeError(amount?.from, amount?.to)} value={amount?.to != null ? String(amount.to) : ""} oninput={(text) => amount && onchange({ ...amount, to: parseWhole(text) })} /></div>
     <div class="unit"><Select id="{id}-unit" label={IepProgramFieldText.UNIT} hideLabel options={units} value={unit} disabled={amount === null} onchange={(next) => amount && onchange({ ...amount, unit: next })} /></div>
   </div>
   {#if timetable}
@@ -64,8 +64,25 @@
     gap: var(--space-2);
   }
 
+  // Room for the words about the range when they come.
+  .line:has(:global([aria-invalid="true"])) {
+    padding-bottom: var(--space-4);
+  }
+
   .number {
     width: 4.75rem;
+  }
+
+  // The words about the range lie under the box on one line, so the row does not move when they come.
+  .to {
+    position: relative;
+
+    :global([id$="-error"]) {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      white-space: nowrap;
+    }
   }
 
   .unit {

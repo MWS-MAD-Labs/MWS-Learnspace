@@ -14,6 +14,11 @@ export enum ButtonSize {
   COMPACT = "compact",
 }
 
+export enum SwitchSize {
+  DEFAULT = "default-size",
+  COMPACT = "compact",
+}
+
 export enum IconButtonSize {
   DEFAULT = "default-size",
   COMPACT = "compact",
