@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ClassText, IepFormText, IepListText, IepPlanText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
+import { ClassText, IepFormText, IepOverviewStep, IepListText, IepPlanText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, hasBothGoalStatuses, readyBlock, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -169,35 +169,40 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has the IEP of the semester and the weeks until the plan is ready, and then the months between them", () => {
-    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.PROGRAM, IepTabLabel.WEEKLY]);
+  it("has the overview, the plan and the semester until the plan is ready, and then the weeks and the months between", () => {
+    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN, IepTabLabel.PROGRAM]);
     expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => [tab.label, tab.href])).toEqual([
-      [IepTabLabel.PROGRAM, `${base}/program`],
-      [IepTabLabel.MONTHLY, `${base}/monthly`],
+      [IepTabLabel.OVERVIEW, base],
+      [IepTabLabel.PLAN, `${base}/plan`],
       [IepTabLabel.WEEKLY, `${base}/weekly`],
+      [IepTabLabel.MONTHLY, `${base}/monthly`],
+      [IepTabLabel.PROGRAM, `${base}/program`],
     ]);
   });
 
   it("lights the tab whose address holds the page, the longest one when several do", () => {
     const tabs = iepStudentTabs(IEP_STUDENT_ID, true);
 
+    expect(activeTabHref(base, tabs, IEP_STUDENT_ID)).toBe(base);
     expect(activeTabHref(`${base}/weekly`, tabs, IEP_STUDENT_ID)).toBe(`${base}/weekly`);
     expect(activeTabHref(`${base}/program`, tabs, IEP_STUDENT_ID)).toBe(`${base}/program`);
     expect(activeTabHref(`${base}/monthly/2026-11`, tabs, IEP_STUDENT_ID)).toBe(`${base}/monthly`);
-    // A report belongs to the months, and the plan, the evidence and the page of a goal to the weeks.
+    // A report belongs to the months and the evidence to the weeks; the plan and the page of a goal are the plan.
     expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID)).toBe(`${base}/monthly`);
-    expect(activeTabHref(`${base}/plan/goal`, tabs, IEP_STUDENT_ID)).toBe(`${base}/weekly`);
+    expect(activeTabHref(`${base}/plan/goal`, tabs, IEP_STUDENT_ID)).toBe(`${base}/plan`);
     expect(activeTabHref(`${base}/evidence`, tabs, IEP_STUDENT_ID)).toBe(`${base}/weekly`);
     expect(activeTabHref("/iep", tabs, IEP_STUDENT_ID)).toBeUndefined();
-    expect(activeTabHref(`${base}/reportsx`, tabs, IEP_STUDENT_ID)).toBeUndefined();
   });
 
   it("tells the pages that wait for a ready plan from the plan", () => {
     expect(leavesForPlan(`${base}/monthly`, IEP_STUDENT_ID)).toBe(true);
     expect(leavesForPlan(`${base}/monthly/2026-11`, IEP_STUDENT_ID)).toBe(true);
     expect(leavesForPlan(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
-    expect(leavesForPlan(`${base}/weekly`, IEP_STUDENT_ID)).toBe(false);
+    expect(leavesForPlan(`${base}/weekly`, IEP_STUDENT_ID)).toBe(true);
+    expect(leavesForPlan(`${base}/evidence`, IEP_STUDENT_ID)).toBe(true);
+    expect(leavesForPlan(base, IEP_STUDENT_ID)).toBe(false);
     expect(leavesForPlan(`${base}/plan`, IEP_STUDENT_ID)).toBe(false);
+    expect(leavesForPlan(`${base}/program`, IEP_STUDENT_ID)).toBe(false);
     expect(leavesForPlan(`${base}x`, IEP_STUDENT_ID)).toBe(false);
   });
 });
@@ -384,9 +389,9 @@ describe("where a page goes when the week changes", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
   it("goes to the plan from a page that waits for a ready plan when the week has a plan that is not ready, and stays when it is", () => {
-    for (const path of [`${base}/monthly`, `${base}/monthly/2026-11`, `${base}/reports/abc`]) {
-      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.DRAFT)).toBe(`${base}/weekly`);
-      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.NOT_STARTED)).toBe(`${base}/weekly`);
+    for (const path of [`${base}/weekly`, `${base}/evidence`, `${base}/monthly`, `${base}/reports/abc`]) {
+      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.DRAFT)).toBe(`${base}/plan`);
+      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.NOT_STARTED)).toBe(`${base}/plan`);
       expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.READY)).toBe(path);
       expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.CLOSED)).toBe(path);
     }
@@ -420,5 +425,40 @@ describe("what keeps a plan from being marked ready", () => {
     expect(hasBothGoalStatuses([owned])).toBe(false);
     expect(hasBothGoalStatuses([achieved])).toBe(false);
     expect(hasBothGoalStatuses([owned, achieved])).toBe(true);
+  });
+});
+
+describe("what the Overview says comes next", () => {
+  const base = `/iep/students/${IEP_STUDENT_ID}`;
+  const owned = iepGoal();
+  const ready = (over = {}) => iepDesign({ plan_status: IepPlanStatus.READY, goals: [owned], can_write: true, ...over });
+  const item = (evidence_state: IepEvidenceState, report: { id: string; status: string } | null = null) => ({ evidence_state, report });
+  const ID = "c4d10000-0000-4000-8000-000000000001";
+
+  it("is the plan to finish while it is a draft, with the way to it for the SE teacher only", () => {
+    expect(overviewNext(iepDesign({ plan_status: IepPlanStatus.DRAFT, goals: [], can_write: true }), null, false)).toMatchObject({ message: IepStepText.ADD_GOAL, href: `${base}/plan` });
+    expect(overviewNext(iepDesign({ plan_status: IepPlanStatus.DRAFT, goals: [], can_write: false }), null, false)).toMatchObject({ message: IepStepText.ADD_GOAL, href: null });
+  });
+
+  it("is the week to write, to finish and to send, for the SE teacher, and what waits for the others", () => {
+    expect(overviewNext(ready(), item(IepEvidenceState.NOT_STARTED), false)?.message).toBe(IepOverviewStep.WRITE_WEEK);
+    expect(overviewNext(ready(), item(IepEvidenceState.DRAFT), false)?.message).toBe(IepOverviewStep.CONTINUE_WEEK);
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED), false)?.message).toBe(IepOverviewStep.SEND_REPORT);
+    expect(overviewNext(ready({ can_write: false }), item(IepEvidenceState.NOT_STARTED), false)).toMatchObject({ message: IepOverviewStep.WAIT_WEEK, href: null });
+    expect(overviewNext(ready({ can_write: false }), item(IepEvidenceState.SUBMITTED), false)?.message).toBe(IepOverviewStep.WAIT_SEND);
+  });
+
+  it("follows the report: to send, to revise, to review for the reviewer, waiting for the rest, and approved", () => {
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "GENERATED" }), false)?.message).toBe(IepOverviewStep.SEND_REPORT);
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "REVISION_REQUESTED" }), false)).toMatchObject({ message: IepOverviewStep.REVISE_REPORT, href: `${base}/reports/${ID}` });
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "COORDINATOR_REVIEW" }), true)).toMatchObject({ message: IepOverviewStep.REVIEW_REPORT, href: `${base}/reports/${ID}` });
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "COORDINATOR_REVIEW" }), false)).toMatchObject({ message: IepOverviewStep.WAIT_REVIEW, href: null });
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "APPROVED" }), false)?.message).toBe(IepOverviewStep.REPORT_APPROVED);
+  });
+
+  it("has nothing to say for a student with no plan, and shows the weeks beside the overview, the plan and the weeks only", () => {
+    expect(overviewNext(iepDesign({ plan_status: IepPlanStatus.NOT_STARTED, plan: null, goals: [], can_write: false }), null, false)).toMatchObject({ message: IepStepText.ADD_GOAL });
+    for (const path of [base, `${base}/plan`, `${base}/weekly`, `${base}/evidence`, `${base}/reports/abc`]) expect(onWeekPage(path, IEP_STUDENT_ID)).toBe(true);
+    for (const path of [`${base}/plan/goal`, `${base}/program`, `${base}/monthly`, `${base}/monthly/2026-11`]) expect(onWeekPage(path, IEP_STUDENT_ID)).toBe(false);
   });
 });

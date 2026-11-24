@@ -5,13 +5,13 @@
   import { Badge, Card, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepMonthlyText, IepReportText, IepRunningText, IepText } from "#lib/constants/copy.ts";
-  import { iepMonthlyRoute, iepReportRoute } from "#lib/constants/routes.ts";
+  import { iepMonthRoute, iepMonthlyRoute, iepReportRoute } from "#lib/constants/routes.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepRunningReportsState } from "#lib/stores/iep-running-reports.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
-  import { monthRows, monthWeekRows } from "#lib/utils/iep-running.ts";
+  import { monthNeighbours, monthRows, monthWeekRows } from "#lib/utils/iep-running.ts";
 
   // One month by its weeks: the monthly report on top, then each week of the month, with a place for the week that has no report yet.
   const studentId = page.params.id ?? "";
@@ -21,6 +21,7 @@
   const running = new IepRunningReportsState(studentId);
   const today = $derived(schoolToday());
   const weeks = $derived(monthWeekRows(student.calendar, student.plans, month, today));
+  const near = $derived(monthNeighbours(student.calendar, month));
   const row = $derived(monthRows(student.calendar, running.items).find((item) => item.month === month) ?? null);
 
   $effect(() => {
@@ -42,7 +43,11 @@
     <section class="page">
       <header class="bar">
         <a class="back" href={iepMonthlyRoute(studentId)}>{IepMonthlyText.BACK}</a>
-        <h2>{row?.label ?? month}</h2>
+        <div class="moves">
+          {#if near.previous}<a class="move" href={iepMonthRoute(studentId, near.previous)} rel="prev">{IepMonthlyText.PREVIOUS}</a>{:else}<span></span>{/if}
+          <h2>{row?.label ?? month}</h2>
+          {#if near.next}<a class="move" href={iepMonthRoute(studentId, near.next)} rel="next">{IepMonthlyText.NEXT}</a>{:else}<span></span>{/if}
+        </div>
         <div class="monthly">
           <span class="label">{IepMonthlyText.MONTHLY_REPORT}</span>
           {#if row?.item}
@@ -80,7 +85,19 @@
     font-size: var(--text-lg);
   }
 
+  .moves {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: baseline;
+    gap: var(--space-3);
+
+    .move:last-child {
+      justify-self: end;
+    }
+  }
+
   .back,
+  .move,
   .link {
     color: var(--color-primary);
     font-size: var(--text-sm);

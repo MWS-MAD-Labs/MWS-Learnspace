@@ -9,12 +9,12 @@
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepWeeklyRoute, Route } from "#lib/constants/routes.ts";
+  import { Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, leavesForPlan, onWeekPage, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, onWeekPage, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -59,11 +59,11 @@
     if (!student.design) return;
     await goto(withWeek(weekTarget(page.url.pathname, studentId, student.design.plan_status), week), { replaceState: true });
   }
-  // The months and the reports are for a ready plan; for any other the address goes to the weeks.
+  // The weeks, the months and the reports are for a ready plan; for any other the address goes to the plan.
   const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);
 
   $effect(() => {
-    if (student.status === LoadStatus.OK && !student.switching && waiting) void goto(withWeek(iepWeeklyRoute(studentId), week), { replaceState: true });
+    if (student.status === LoadStatus.OK && !student.switching && waiting) void goto(withWeek(iepPlanRoute(studentId), week), { replaceState: true });
   });
 </script>
 

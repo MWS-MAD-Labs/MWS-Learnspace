@@ -1454,6 +1454,20 @@ export enum IepPublishText {
   NOT_SHARED_CELL = "Not shared",
 }
 
+// What the Overview says comes next for the student, by where the week stands and who is looking.
+export enum IepOverviewStep {
+  WRITE_WEEK = "Write the evidence of this week.",
+  WAIT_WEEK = "Waiting for the SE Teacher to write the evidence of this week.",
+  CONTINUE_WEEK = "The evidence of this week is a draft. Finish it and submit the week.",
+  SEND_REPORT = "The week is submitted. Send the weekly report to the coordinator.",
+  WAIT_SEND = "The week is submitted. Waiting for the SE Teacher to send the weekly report.",
+  REVIEW_REPORT = "The weekly report waits for your review.",
+  WAIT_REVIEW = "The weekly report is with the coordinator for review.",
+  REVISE_REPORT = "The coordinator asked for a revision of the weekly report.",
+  REPORT_APPROVED = "The weekly report is approved.",
+  OPEN = "Open",
+}
+
 export enum IepStepText {
   ADD_GOAL = "Add the first goal to start the plan.",
   ALL_ACHIEVED = "Every goal is achieved. Add a goal or reopen one.",
@@ -1769,6 +1783,8 @@ export enum IepMonthlyText {
   OPEN_REPORT = "Open Report",
   WRITE_WEEK = "Open Week",
   BACK = "IEP Monthly",
+  PREVIOUS = "Previous Month",
+  NEXT = "Next Month",
   GAP_NOT_STARTED = "The week has not started",
   GAP_NO_PLAN = "No plan for this week",
   GAP_NOT_SUBMITTED = "Waiting for the week to be submitted",

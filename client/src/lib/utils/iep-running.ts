@@ -77,6 +77,14 @@ export function monthRows(calendar: readonly { month: string }[], reports: reado
 
 // ---- A month by its weeks
 
+// The months of the school year in order, and the one before and the one after a month, for the page of a month to move by.
+export function monthNeighbours(calendar: readonly { month: string }[], month: string): { previous: string | null; next: string | null } {
+  const months = [...new Set(calendar.map((week) => week.month))].sort();
+  const at = months.indexOf(month);
+  return { previous: at > 0 ? months[at - 1]! : null, next: at >= 0 && at < months.length - 1 ? months[at + 1]! : null };
+}
+
+
 export enum WeekReportGap {
   NOT_STARTED = "NOT_STARTED",
   NO_PLAN = "NO_PLAN",

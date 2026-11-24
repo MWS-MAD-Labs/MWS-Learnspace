@@ -88,25 +88,28 @@ describe("the layout of a student", () => {
     });
   });
 
-  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED])("shows only the IEP of the semester and the weeks for a plan that is %s", async (status) => {
+  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED])("shows only the overview, the plan and the semester for a plan that is %s", async (status) => {
     await open(status);
 
-    expect(within(tabs()!).getAllByRole("link").map((link) => link.textContent)).toEqual([IepTabLabel.PROGRAM, IepTabLabel.WEEKLY]);
+    expect(within(tabs()!).getAllByRole("link").map((link) => link.textContent)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN, IepTabLabel.PROGRAM]);
   });
 
-  it("offers the months between the semester and the weeks once the plan is ready", async () => {
+  it("offers the weeks and the months between the plan and the semester once the plan is ready", async () => {
     await open(IepPlanStatus.READY);
 
     expect(within(tabs()!).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      [IepTabLabel.PROGRAM, iepProgramRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.MONTHLY, iepMonthlyRoute(IEP_STUDENT_ID)],
+      [IepTabLabel.OVERVIEW, iepStudentRoute(IEP_STUDENT_ID)],
+      [IepTabLabel.PLAN, iepPlanRoute(IEP_STUDENT_ID)],
       [IepTabLabel.WEEKLY, iepWeeklyRoute(IEP_STUDENT_ID)],
+      [IepTabLabel.MONTHLY, iepMonthlyRoute(IEP_STUDENT_ID)],
+      [IepTabLabel.PROGRAM, iepProgramRoute(IEP_STUDENT_ID)],
     ]);
   });
 
   it.each([
+    [iepStudentRoute(IEP_STUDENT_ID), IepTabLabel.OVERVIEW],
     [iepWeeklyRoute(IEP_STUDENT_ID), IepTabLabel.WEEKLY],
-    [iepPlanRoute(IEP_STUDENT_ID), IepTabLabel.WEEKLY],
+    [iepPlanRoute(IEP_STUDENT_ID), IepTabLabel.PLAN],
     [iepEvidenceRoute(IEP_STUDENT_ID), IepTabLabel.WEEKLY],
     [iepMonthlyRoute(IEP_STUDENT_ID), IepTabLabel.MONTHLY],
     [`${iepMonthlyRoute(IEP_STUDENT_ID)}/2026-11`, IepTabLabel.MONTHLY],
@@ -118,15 +121,15 @@ describe("the layout of a student", () => {
     expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 
-  it("sends the address of the months or of a report to the weeks while the plan is not ready, without showing its content", async () => {
+  it("sends the address of the weeks, the months or a report to the plan while the plan is not ready, without showing its content", async () => {
     await open(IepPlanStatus.DRAFT, iepMonthlyRoute(IEP_STUDENT_ID));
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepWeeklyRoute(IEP_STUDENT_ID), { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(iepPlanRoute(IEP_STUDENT_ID), { replaceState: true }));
     expect(screen.queryByText("Tab content")).toBeNull();
   });
 
-  it("leaves the weeks tab open for a plan that is not ready", async () => {
-    await open(IepPlanStatus.DRAFT, iepWeeklyRoute(IEP_STUDENT_ID));
+  it("leaves the plan tab open for a plan that is not ready", async () => {
+    await open(IepPlanStatus.DRAFT, iepPlanRoute(IEP_STUDENT_ID));
 
     expect(screen.getByText("Tab content")).toBeInTheDocument();
     expect(goto).not.toHaveBeenCalled();
@@ -486,15 +489,15 @@ describe("the rail of weeks beside a student", () => {
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
   });
 
-  it("moves once, to the weeks with the week, when a week whose plan is not ready is chosen on a page that waits for a ready plan", async () => {
+  it("moves once, to the plan with the week, when a week whose plan is not ready is chosen on a page that waits for a ready plan", async () => {
     const rail = await open(`${iepStudentReportsRoute(IEP_STUDENT_ID)}/abc`);
     goto.mockClear();
 
     await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
-    // Every move goes to the weeks, none back to the page that was left.
-    expect([...new Set(goto.mock.calls.map(([address]) => address))]).toEqual([iepWeeklyRoute(IEP_STUDENT_ID)]);
+    // Every move goes to the plan, none back to the page that was left.
+    expect([...new Set(goto.mock.calls.map(([address]) => address))]).toEqual([iepPlanRoute(IEP_STUDENT_ID)]);
   });
 
   it("stays on the page when the week chosen has a plan that is ready", async () => {
