@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { IepRunningText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-import { monthRows, runningGoals, runningSlots, sendsAfterEnd } from "#lib/utils/iep-running.ts";
+import { monthRows, runningGoals, runningSlots, waitsForWeeks } from "#lib/utils/iep-running.ts";
 import { PLAN_ID } from "./iep-fixtures.ts";
 import { report, reportItem, reportSnapshot } from "./iep-report-fixtures.ts";
 
@@ -56,12 +56,15 @@ describe("what a card reads of a report", () => {
     expect(runningGoals(report({ current: { ...report().current, snapshot } })).map((goal) => goal.number)).toEqual([4, 2]);
   });
 
-  it("waits for the end of the days only for a report nobody has sent, whose days are not over", () => {
-    expect(sendsAfterEnd(report({ period_ended: false, status: IepReportStatus.GENERATED }))).toBe(true);
-    expect(sendsAfterEnd(report({ period_ended: false, status: IepReportStatus.REVISION_REQUESTED }))).toBe(true);
-    expect(sendsAfterEnd(report({ period_ended: true, status: IepReportStatus.GENERATED }))).toBe(false);
-    expect(sendsAfterEnd(report({ period_ended: false, status: IepReportStatus.COORDINATOR_REVIEW }))).toBe(false);
-    expect(sendsAfterEnd(null)).toBe(false);
+  it("waits for the weekly reports of its weeks only for a summary nobody has sent that cannot be sent yet, and not for the last day", () => {
+    const summary = (over = {}) => report({ plan_id: null, can_submit: false, ...over });
+    expect(waitsForWeeks(summary({ status: IepReportStatus.GENERATED }))).toBe(true);
+    expect(waitsForWeeks(summary({ status: IepReportStatus.REVISION_REQUESTED }))).toBe(true);
+    expect(waitsForWeeks(summary({ status: IepReportStatus.GENERATED, can_submit: true }))).toBe(false);
+    expect(waitsForWeeks(summary({ status: IepReportStatus.GENERATED, is_stale: true }))).toBe(false);
+    expect(waitsForWeeks(summary({ status: IepReportStatus.COORDINATOR_REVIEW }))).toBe(false);
+    expect(waitsForWeeks(report({ plan_id: "9c2d0000-0000-4000-8000-000000000001", can_submit: false, status: IepReportStatus.GENERATED }))).toBe(false);
+    expect(waitsForWeeks(null)).toBe(false);
   });
 
   it("lists the months of the school year with the monthly report each has, none where there is none", () => {

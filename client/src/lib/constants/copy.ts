@@ -1754,7 +1754,7 @@ export enum IepRunningText {
   NO_WEEK_HINT = "It appears once the week is submitted.",
   OPEN = "Open Report",
   SEND = "Send for Review",
-  SEND_AFTER = "Send for review after",
+  WAITING_WEEKS = "Waiting for the weekly reports of its weeks to be approved",
   SENT = "The report was sent for review.",
   BASED_ON = "Based on",
   WEEK_NOTES_ONE = "week of notes",

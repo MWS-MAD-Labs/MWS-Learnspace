@@ -79,15 +79,26 @@ describe("the Report tab", () => {
     expect(screen.queryByRole("button", { name: /Generate/ })).toBeNull();
   });
 
-  it("holds Send for Review back until the days of the report are over, and says when", async () => {
+  it("holds Send for Review back while a weekly report of its weeks is not approved, and says so, not a date", async () => {
     await openReports({
       [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })],
-      [iepReportPath(MONTH_ID)]: [ok(detail(monthly, { can_submit: false }))],
+      [iepReportPath(MONTH_ID)]: [ok(detail(monthly, { plan_id: null, can_submit: false }))],
     });
 
     const card = (await screen.findAllByRole("article"))[1]!;
     expect(within(card).getByRole("button", { name: IepRunningText.SEND })).toBeDisabled();
-    expect(within(card).getByText(`${IepRunningText.SEND_AFTER} 30 Nov`)).toBeInTheDocument();
+    expect(within(card).getByText(IepRunningText.WAITING_WEEKS)).toBeInTheDocument();
+  });
+
+  it("lets a report that is still running be sent as soon as the server says it can, with no wait for its last day", async () => {
+    await openReports({
+      [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })],
+      [iepReportPath(MONTH_ID)]: [ok(detail(monthly, { plan_id: null, can_submit: true }))],
+    });
+
+    const card = (await screen.findAllByRole("article"))[1]!;
+    expect(within(card).getByRole("button", { name: IepRunningText.SEND })).toBeEnabled();
+    expect(within(card).queryByText(IepRunningText.WAITING_WEEKS)).toBeNull();
   });
 
   it("sends a report whose days are over for review, with the versions it was read at", async () => {

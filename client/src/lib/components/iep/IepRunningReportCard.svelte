@@ -4,8 +4,7 @@
   import { iepReportRoute } from "#lib/constants/routes.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, reportPeriodLabel, reportPeriodShort } from "#lib/utils/iep-report.ts";
-  import { runningGoals, sendsAfterEnd, type RunningSlot } from "#lib/utils/iep-running.ts";
-  import { shortDateLabel } from "#lib/utils/school-date.ts";
+  import { runningGoals, waitsForWeeks, type RunningSlot } from "#lib/utils/iep-running.ts";
   import ClampedText from "./ClampedText.svelte";
   import GoalStatus from "./GoalStatus.svelte";
   import GoalTag from "./GoalTag.svelte";
@@ -27,7 +26,7 @@
   let { studentId, slot, report, mayWrite = false, saving = false, emptyHint = IepRunningText.NO_REPORT_HINT, onsend }: Props = $props();
 
   const goals = $derived(report ? runningGoals(report) : []);
-  const waiting = $derived(sendsAfterEnd(report));
+  const waiting = $derived(waitsForWeeks(report));
 </script>
 
 <Card>
@@ -80,7 +79,7 @@
         <a class="open" href={iepReportRoute(studentId, slot.item.id)}>{IepRunningText.OPEN}</a>
         {#if mayWrite && report && onsend && (report.can_submit || waiting)}
           <Button label={IepRunningText.SEND} loading={saving} disabled={!report.can_submit} onclick={() => onsend(report)} />
-          {#if waiting}<span class="muted wait">{IepRunningText.SEND_AFTER} {shortDateLabel(report.period_end)}</span>{/if}
+          {#if waiting}<span class="muted wait">{IepRunningText.WAITING_WEEKS}</span>{/if}
         {/if}
       </footer>
     {/if}

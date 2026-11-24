@@ -42,9 +42,11 @@ export function runningGoals(report: IepReport): RunningGoal[] {
   }));
 }
 
-// A report that nobody sent yet and whose days are over can be sent; one still running says when.
+// A report nobody sent yet is sent as soon as it can be, with no wait for the last day; a summary says what it still waits for, the weekly
+// reports of its weeks that are not approved.
 export const canSendRunning = (report: IepReport | null) => report !== null && report.can_submit;
-export const sendsAfterEnd = (report: IepReport | null) => report !== null && !report.period_ended && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED);
+export const waitsForWeeks = (report: IepReport | null) =>
+  report !== null && report.plan_id === null && !report.can_submit && !report.is_stale && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED);
 
 // The title of the summary the closing week shows.
 export const CLOSING_TITLE: Record<"MONTH" | "MID_SEMESTER" | "SEMESTER", IepClosingText> = {
