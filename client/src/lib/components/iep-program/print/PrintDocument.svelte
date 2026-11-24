@@ -1,4 +1,7 @@
 <script lang="ts">
+  import "@fontsource/source-serif-4/400.css";
+  import "@fontsource/source-serif-4/400-italic.css";
+  import "@fontsource/source-serif-4/700.css";
   import { IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { CONSENT_LABEL, NEED_BASIS_LABEL, PROGRAM_STATUS_LABEL, SECTION_TITLE, TEAM_ROLE_LABEL, ageLabel, amountLabel, rateLabel, sectionNumber } from "#lib/utils/iep-program.ts";
@@ -179,10 +182,30 @@
 <style lang="scss">
   // Dark on white, set for A4: sizes in millimetres and points, borders thin, no background but a light header row.
   .document {
+    font-family: var(--font-document);
     color: var(--color-text);
     background: var(--color-surface-card);
     font-size: 10.5pt;
     line-height: 1.45;
+  }
+
+  // The headings and the labels stay in the sans of the app, so the structure is easy to scan; the words are in the serif.
+  h1,
+  h2,
+  h3,
+  dt,
+  thead th,
+  .kind,
+  .meta,
+  .small,
+  .signatures {
+    font-family: var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
   }
 
   .cover {
