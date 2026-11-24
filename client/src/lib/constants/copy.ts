@@ -2415,6 +2415,8 @@ export enum IepPrintText {
   BACK = "Back",
   TITLE = "Individualized Education Program",
   MARK = "\u2713",
+  AS_STATED = "As stated in Services",
+  NONE = "-",
   SIGNATURE = "Signature",
   DATE = "Date",
   PARENT = "Parent or Guardian",

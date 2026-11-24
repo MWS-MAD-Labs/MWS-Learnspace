@@ -5,7 +5,7 @@ import { iepCatalogPath, iepProgramPath, iepStudentProgramsPath } from "#lib/con
 import { IepPrintText, IepProgramFieldText } from "#lib/constants/copy.ts";
 import { IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { adaptationRows, scheduleRows } from "#lib/utils/iep-program-print.ts";
+import { adaptationRows, scheduleLines } from "#lib/utils/iep-program-print.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
@@ -39,9 +39,15 @@ describe("the IEP of the semester laid out for paper", () => {
     ]);
   });
 
-  it("writes the cells of a scheduled service, an empty cell for what was not set", () => {
-    const [row] = scheduleRows([{ name: "One on one", days: ["MONDAY", "TUESDAY", "WEDNESDAY"] as never, modification: true, accommodation: false, duration: { from: 30, to: 40, unit: "MINUTES" as never }, frequency: null, location: "", focus: "Reading" }]);
-    expect(row).toEqual({ name: "One on one", days: "Monday to Wednesday", modification: true, accommodation: false, duration: "30 to 40 minutes", frequency: "", location: "", focus: "Reading" });
+  it("writes a scheduled service as lines in the order of the document, with no line for what was not set", () => {
+    const lines = scheduleLines({ name: "One on one", days: ["MONDAY", "TUESDAY", "WEDNESDAY"] as never, modification: true, accommodation: false, duration: { from: 30, to: 40, unit: "MINUTES" as never }, frequency: "TIMETABLE" as never, location: "", focus: "Reading" });
+    expect(lines).toEqual([
+      { label: "Days", value: "Monday to Wednesday" },
+      { label: "Modification", value: "As stated in Services" },
+      { label: "Duration", value: "30 to 40 minutes" },
+      { label: "Frequency", value: "As in the school timetable" },
+      { label: "Focus of the Session", value: "Reading" },
+    ]);
   });
 });
 
@@ -58,14 +64,41 @@ describe("/iep/students/[id]/program/print", () => {
     expect(signed[1]).toContain(IepPrintText.COORDINATOR);
   });
 
-  it("reads the goals with their numbers and strategies, the schedule as a table, and the home items with the heading in bold", async () => {
+  it("reads the goals with their numbers, and a strategy as its title in bold with the words under it and no colon", async () => {
     open();
     await screen.findByRole("heading", { level: 1, name: "Alya Putri" });
 
     expect(screen.getByText("Reads a page alone")).toBeInTheDocument();
-    expect(screen.getByText("Read aloud").tagName).toBe("STRONG");
-    const schedule = within(screen.getByRole("columnheader", { name: IepProgramFieldText.SERVICE }).closest("table")!);
-    expect(schedule.getByRole("rowheader", { name: /One on one/ })).toBeInTheDocument();
+    const title = screen.getByText("Read aloud");
+    expect(title.tagName).toBe("STRONG");
+    expect(title.nextElementSibling?.textContent).toBe("Reads aloud with the teacher");
+    expect(title.parentElement?.textContent).toBe("Read aloudReads aloud with the teacher");
+  });
+
+  it("reads each scheduled service as a block of lines under its name, not a table", async () => {
+    const content = completeContent();
+    content.SCHEDULE.services = [{ name: "One on one", days: ["FRIDAY" as never], modification: true, accommodation: true, duration: null, frequency: null, location: "Resource room", focus: "Reading" }];
+    open(iepProgram({ content }));
+    await screen.findByRole("heading", { level: 1, name: "Alya Putri" });
+
+    const block = within(screen.getByRole("heading", { level: 3, name: "One on one" }).parentElement!);
+    expect(block.queryByRole("table")).toBeNull();
+    expect(block.getAllByRole("term").map((term) => term.textContent)).toEqual(["Days", "Modification", "Accommodation", "Location", "Focus of the Session"]);
+  });
+
+  it("reads Measuring Progress as a table with a column for each of the three, a dash for the empty one", async () => {
+    open();
+    await screen.findByRole("heading", { level: 1, name: "Alya Putri" });
+
+    const table = within(screen.getByRole("columnheader", { name: IepProgramFieldText.METHODS }).closest("table")!);
+    expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([IepProgramFieldText.METHODS, IepProgramFieldText.OTHER, IepProgramFieldText.COMMUNICATION]);
+    expect(table.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["-", "Portfolio", "-"]);
+  });
+
+  it("reads the home items with the heading in bold", async () => {
+    open();
+    await screen.findByRole("heading", { level: 1, name: "Alya Putri" });
+
     expect(screen.getByText("Focus").tagName).toBe("STRONG");
   });
 

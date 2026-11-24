@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { IepAdaptationLabel, IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
+  import { IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { CONSENT_LABEL, NEED_BASIS_LABEL, PROGRAM_STATUS_LABEL, SECTION_TITLE, TEAM_ROLE_LABEL, ageLabel, amountLabel, rateLabel, sectionNumber } from "#lib/utils/iep-program.ts";
-  import { SCHEDULE_COLUMNS, adaptationRows, scheduleRows } from "#lib/utils/iep-program-print.ts";
+  import { adaptationRows, scheduleLines } from "#lib/utils/iep-program-print.ts";
   import type { IepProgram } from "#lib/validation/iep-program.ts";
   import PrintTable from "./PrintTable.svelte";
 
@@ -17,7 +17,6 @@
     { legend: IepProgramFieldText.ENVIRONMENT, items: content.SERVICES.accommodations.environment },
     { legend: IepProgramFieldText.ASSESSMENT, items: content.SERVICES.accommodations.assessment },
   ]);
-  const schedule = $derived(scheduleRows(content.SCHEDULE.services));
 </script>
 
 {#snippet heading(section: IepProgramSection)}
@@ -110,7 +109,7 @@
           <div class="short">
             <p><strong>{short.number}</strong> {short.statement}</p>
             {#if short.strategies.length > 0}
-              <ul>{#each short.strategies as strategy (strategy.title)}<li><strong>{strategy.title}</strong>: {strategy.description}</li>{/each}</ul>
+              <ul class="strategies">{#each short.strategies as strategy (strategy.title)}<li><strong>{strategy.title}</strong><span>{strategy.description}</span></li>{/each}</ul>
             {/if}
           </div>
         {/each}
@@ -120,36 +119,36 @@
 
   <section>
     {@render heading(IepProgramSection.SCHEDULE)}
-    {#if schedule.length > 0}
-      <table class="grid">
-        <thead><tr>{#each SCHEDULE_COLUMNS as column (column)}<th scope="col">{column}</th>{/each}</tr></thead>
-        <tbody>
-          {#each schedule as row, index (index)}
-            <tr>
-              <th scope="row">
-                {row.name}
-                {#if row.modification}<span class="tick">{IepAdaptationLabel.MODIFICATION} {IepPrintText.MARK}</span>{/if}
-                {#if row.accommodation}<span class="tick">{IepAdaptationLabel.ACCOMMODATION} {IepPrintText.MARK}</span>{/if}
-              </th>
-              <td>{row.days}</td>
-              <td>{row.duration}</td>
-              <td>{row.frequency}</td>
-              <td>{row.location}</td>
-              <td>{row.focus}</td>
-            </tr>
+    {#each content.SCHEDULE.services as service, index (index)}
+      <div class="service">
+        <h3>{service.name}</h3>
+        <dl class="lines">
+          {#each scheduleLines(service) as line (line.label)}
+            <div><dt>{line.label}</dt><dd>{line.value}</dd></div>
           {/each}
-        </tbody>
-      </table>
-    {/if}
+        </dl>
+      </div>
+    {/each}
   </section>
 
   <section>
     {@render heading(IepProgramSection.MEASURES)}
-    <dl>
-      {#if content.MEASURES.methods.length > 0}<div><dt>{IepProgramFieldText.METHODS}</dt><dd><ul>{#each content.MEASURES.methods as method (method)}<li>{method}</li>{/each}</ul></dd></div>{/if}
-      {#if content.MEASURES.other}<div><dt>{IepProgramFieldText.OTHER}</dt><dd>{content.MEASURES.other}</dd></div>{/if}
-      {#if content.MEASURES.communication.length > 0}<div><dt>{IepProgramFieldText.COMMUNICATION}</dt><dd><ul>{#each content.MEASURES.communication as item (item)}<li>{item}</li>{/each}</ul></dd></div>{/if}
-    </dl>
+    <table class="grid">
+      <thead>
+        <tr>
+          <th scope="col">{IepProgramFieldText.METHODS}</th>
+          <th scope="col">{IepProgramFieldText.OTHER}</th>
+          <th scope="col">{IepProgramFieldText.COMMUNICATION}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{#if content.MEASURES.methods.length > 0}<ul>{#each content.MEASURES.methods as method (method)}<li>{method}</li>{/each}</ul>{:else}{IepPrintText.NONE}{/if}</td>
+          <td>{content.MEASURES.other || IepPrintText.NONE}</td>
+          <td>{#if content.MEASURES.communication.length > 0}<ul>{#each content.MEASURES.communication as item (item)}<li>{item}</li>{/each}</ul>{:else}{IepPrintText.NONE}{/if}</td>
+        </tr>
+      </tbody>
+    </table>
   </section>
 
   <section>
@@ -313,13 +312,34 @@
   }
 
   .grid {
-    font-size: 9pt;
+    font-size: 10pt;
   }
 
-  .tick {
+  .grid ul {
+    padding-left: 4mm;
+  }
+
+  .service {
+    margin-top: 5mm;
+    break-inside: avoid;
+  }
+
+  .service h3 {
+    margin-top: 0;
+  }
+
+  .lines > div {
+    grid-template-columns: 38mm 1fr;
+  }
+
+  // The strategies: a bullet at the heading, the words under it.
+  .strategies li {
+    margin-bottom: 1.5mm;
+  }
+
+  .strategies strong,
+  .strategies span {
     display: block;
-    color: var(--color-text-muted);
-    font-size: 8pt;
   }
 
   .home {
