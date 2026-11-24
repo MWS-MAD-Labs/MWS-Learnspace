@@ -1,0 +1,59 @@
+import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { iepReportPath, iepReportSubmitPath } from "#lib/constants/api.ts";
+import { IepWeeklyText } from "#lib/constants/copy.ts";
+import { IepPlanStatus } from "#lib/constants/iep.ts";
+import { toast } from "#lib/stores/toast.svelte.ts";
+import { mockApi, ok } from "./academic-fixtures.ts";
+import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepPlanInfo } from "./iep-fixtures.ts";
+import { REPORT_ID, report } from "./iep-report-fixtures.ts";
+
+vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
+vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
+vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
+
+const { default: Harness } = await import("./harness/IepStudentReadyHarness.svelte");
+const { default: Weekly } = await import("./harness/IepWeeklyReportHarness.svelte");
+
+const PLAN = iepPlanInfo({ id: PLAN_ID });
+const item = (reportItem: { id: string; status: string } | null) => ({ ...PLAN, plan_status: IepPlanStatus.READY, goal_count: 1, evidence_state: "SUBMITTED" as never, report: reportItem });
+const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
+
+const open = (reportItem: { id: string; status: string } | null, routes: Parameters<typeof mockApi>[0] = {}) => {
+  const fetch = mockApi(routes);
+  render(Harness, { component: Weekly as never, design: iepDesign({ plan: PLAN, plan_status: IepPlanStatus.READY }), plans: [item(reportItem)] });
+  return fetch;
+};
+
+afterEach(() => toast.clear());
+
+describe("the weekly report on the page of the week", () => {
+  it("says why a week has no report yet", () => {
+    open(null);
+
+    expect(screen.getByText(IepWeeklyText.NO_REPORT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepWeeklyText.SEND })).toBeNull();
+  });
+
+  it("has the report and its PDF one click away, and sends it to the coordinator with the versions it was read at", async () => {
+    const sent = report({ status: "COORDINATOR_REVIEW" as never, can_submit: false, version: 2 });
+    const fetch = open({ id: REPORT_ID, status: "GENERATED" }, { [iepReportPath(REPORT_ID)]: [ok(report({ can_submit: true })), ok(sent)], [iepReportSubmitPath(REPORT_ID)]: [ok(sent)] });
+
+    expect(screen.getByRole("link", { name: IepWeeklyText.OPEN })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}`);
+    expect(screen.getByRole("link", { name: IepWeeklyText.OPEN_PDF })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/print`);
+    await userEvent.click(await screen.findByRole("button", { name: IepWeeklyText.SEND }));
+
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(JSON.parse(String((calls(fetch, "POST")[0]![1] as RequestInit).body))).toEqual({ expected_version: 1, expected_report_version_id: report().current.id });
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: IepWeeklyText.SEND })).toBeNull());
+  });
+
+  it("offers no Send for a report that cannot be sent: already with the coordinator, or approved", async () => {
+    open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: "COORDINATOR_REVIEW" as never, can_submit: false }))] });
+
+    expect(await screen.findByText("Coordinator Review")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("button", { name: IepWeeklyText.SEND })).toBeNull();
+  });
+});

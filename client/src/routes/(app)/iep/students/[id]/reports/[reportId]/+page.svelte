@@ -5,17 +5,18 @@
   import { page } from "$app/state";
   import IepReportPublication from "#lib/components/iep/IepReportPublication.svelte";
   import IepReportRevisionDialog from "#lib/components/iep/IepReportRevisionDialog.svelte";
-  import IepReportSnapshot from "#lib/components/iep/IepReportSnapshot.svelte";
+  import IepReportDocument from "#lib/components/iep/IepReportDocument.svelte";
+  import IepReportSection from "#lib/components/iep/IepReportSection.svelte";
   import IepReportTrail from "#lib/components/iep/IepReportTrail.svelte";
   import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { iepReportPrintRoute, Route } from "#lib/constants/routes.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, reportWeekNotes } from "#lib/utils/iep-report.ts";
 
   const state = new IepReportState(page.params.reportId ?? "");
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
@@ -33,32 +34,36 @@
 {#if allowed}
   <section class="page">
     {#if state.status === LoadStatus.OK && report}
-      <div class="bar">
+      <header class="bar">
         <div class="title">
-          <h1 title={reportPeriodLabel(report.period_start, report.period_end)}>
-            {reportTitle(report.report_type)}
+          <div class="heading">
+            <h1 title={reportPeriodLabel(report.period_start, report.period_end)}>{reportTitle(report.report_type)}</h1>
+            <IconButton label={IepPrintText.PRINT} icon={Printer} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goto(iepReportPrintRoute(page.params.id ?? "", report.id))} />
+          </div>
+          <p class="meta">
             <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
-          </h1>
-          <p class="subtitle">{reportSubtitle(report.period_start, report.period_end)}</p>
-          <p class="muted">{preparedLine(report.current.generated_by, report.current.generated_at, report.current.version_number)}</p>
+            <span class="item">{reportSubtitle(report.period_start, report.period_end)}</span>
+            <span class="item">{preparedLine(report.current.generated_by, report.current.generated_at, report.current.version_number)}</span>
+          </p>
+          {#if report.is_stale}<p class="warning" role="status">{IepReportText.STALE_REPORT}</p>{/if}
         </div>
-        <div class="actions">
-          <IconButton label={IepPrintText.PRINT} icon={Printer} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goto(iepReportPrintRoute(page.params.id ?? "", report.id))} />
-          {#if report.can_review}
-            <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.openRevision()} />
-            <Button label={IepReportText.APPROVE} loading={state.saving} onclick={() => state.approve()} />
-          {/if}
-          {#if report.can_submit}
-            <Button label={IepReportText.SUBMIT} loading={state.saving} onclick={() => state.submit()} />
-          {/if}
-        </div>
-      </div>
-      {#if report.is_stale}
-        <p class="warning" role="status">{IepReportText.STALE_REPORT}</p>
-      {/if}
-      <IepReportSnapshot snapshot={report.current.snapshot} />
+        {#if report.can_review || report.can_submit}
+          <div class="actions" style="--n: {report.can_review ? 2 : 1}">
+            {#if report.can_review}
+              <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.openRevision()} />
+              <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
+            {/if}
+            {#if report.can_submit}
+              <Button label={IepReportText.SUBMIT} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.submit()} />
+            {/if}
+          </div>
+        {/if}
+      </header>
+      <IepReportDocument snapshot={report.current.snapshot} />
+      <IepReportSection number={reportWeekNotes(report.current.snapshot).length > 0 ? 4 : 3} title={IepReportText.REVIEW_TRAIL} id="report-trail-section">
+        <IepReportTrail reviews={report.reviews} titled={false} />
+      </IepReportSection>
       <IepReportPublication {state} />
-      <IepReportTrail reviews={report.reviews} />
       <IepReportRevisionDialog {state} />
     {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
       <EmptyState title={IepReportText.FAILED_TITLE} />
@@ -74,53 +79,72 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-4);
   }
 
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-4);
   }
 
   .title {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-2);
+  }
+
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   h1 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+
+  .meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     margin: 0;
-    font-size: var(--text-xl);
-  }
-
-  .subtitle {
-    margin: 0;
-    color: var(--color-primary);
+    color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
 
-  .muted {
-    margin: 0;
-    color: var(--color-primary);
-    font-size: var(--text-sm);
+  // A dot between the parts of the line, not a comma.
+  .item + .item::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-inline-end: var(--space-3);
+    vertical-align: middle;
+    background: var(--color-border-strong);
   }
 
-  // Both ways to decide are as wide as each other, so the outline and the filled one look the same size.
-  .actions :global(button) {
-    min-width: 9rem;
-  }
-
+  // The buttons the width of the card of the index of the semester: one by itself the whole width, two sharing it.
   .actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
     gap: var(--space-2);
+    width: 12rem;
+    flex: none;
+  }
+
+  .actions :global(button) {
+    width: 100%;
+  }
+
+  @include below-desktop {
+    .actions {
+      width: 100%;
+    }
   }
 
   .warning {

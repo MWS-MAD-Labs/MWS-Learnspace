@@ -5,11 +5,12 @@
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
-  let { reviews }: { reviews: IepReport["reviews"] } = $props();
+  // The title is left out where a numbered section already says it.
+  let { reviews, titled = true }: { reviews: IepReport["reviews"]; titled?: boolean } = $props();
 </script>
 
-<section class="trail" aria-labelledby="report-trail">
-  <h2 id="report-trail">{IepReportText.REVIEW_TRAIL}</h2>
+<section class="trail" aria-labelledby={titled ? "report-trail" : undefined}>
+  {#if titled}<h2 id="report-trail">{IepReportText.REVIEW_TRAIL}</h2>{/if}
   {#if reviews.length === 0}
     <p class="muted">{IepReportText.NO_REVIEWS}</p>
   {:else}

@@ -1,0 +1,181 @@
+<script lang="ts">
+  import { PointList } from "#lib/components/ui/index.ts";
+  import { IepReportText } from "#lib/constants/copy.ts";
+  import { EvidenceSection, SCORING_GUIDE, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
+  import { goalScores, reportGoalGroups, reportGoalSections, reportWeekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { firstPoint, restPoints } from "#lib/utils/points.ts";
+  import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
+  import ClampedText from "./ClampedText.svelte";
+  import GoalScore from "./GoalScore.svelte";
+  import GoalStatus from "./GoalStatus.svelte";
+  import GoalTag from "./GoalTag.svelte";
+  import IepReportSection from "./IepReportSection.svelte";
+  import ScoreStrip from "./ScoreStrip.svelte";
+
+  // What a report holds, as numbered sections like the IEP of the semester: each goal under its long term goal as rows of a label and its
+  // words, the notes of the weeks, and how the scores are read.
+  let { snapshot }: { snapshot: IepReportSnapshot } = $props();
+
+  const sections = $derived(reportGoalSections(snapshot));
+  const groups = $derived(reportGoalGroups(sections));
+  const notes = $derived(reportWeekNotes(snapshot));
+  const plain = (title: string) => title.replace(/^[A-Z]\.\s*/, "");
+  // The parts of the notes of a week that were written.
+  const parts = (week: ReportWeekNotes) =>
+    [
+      { id: "strengths", title: plain(sectionTitle(EvidenceSection.STRENGTHS)), text: week.strengths },
+      { id: "challenges", title: plain(sectionTitle(EvidenceSection.CHALLENGES)), text: week.challenges },
+      { id: "special", title: IepReportText.SPECIAL_NOTE, text: week.special_note ?? "" },
+    ].filter((part) => part.text.trim() !== "");
+</script>
+
+<IepReportSection number={1} title={IepReportText.PROGRESS} id="report-progress">
+  {#if sections.length === 0}<p class="muted">{IepReportText.NO_ENTRIES}</p>{/if}
+  {#each groups as group (group.long?.id ?? "other")}
+    <div class="group">
+      {#if groups.length > 1 || group.long}
+        <div class="long">
+          <p class="sub">{group.long ? `${IepReportText.LONG_GOAL} ${group.long.number}` : IepReportText.OTHER_GOALS}{#if group.long}<span class="area">{group.long.area}</span>{/if}</p>
+          {#if group.long}<p class="muted">{group.long.statement}</p>{/if}
+        </div>
+      {/if}
+      {#each group.sections as section (section.goal.goal_id)}
+        <article class="goal" aria-labelledby="report-goal-{section.goal.goal_id}">
+          <header class="goal-head">
+            <GoalTag number={section.number} />
+            {#if section.goal.short_goal}<span class="from">{IepReportText.FROM_SHORT} {section.goal.short_goal.number}</span>{/if}
+            <GoalStatus label={section.goal.status === "ACHIEVED" ? IepReportText.ACHIEVED : IepReportText.ACTIVE} achieved={section.goal.status === "ACHIEVED"} />
+          </header>
+          <dl class="read">
+            <div>
+              <dt>{IepReportText.GOAL}</dt>
+              <dd>
+                <span id="report-goal-{section.goal.goal_id}" class="words">{firstPoint(section.goal.goal_text)}</span>
+                <PointList points={restPoints(section.goal.goal_text)} />
+              </dd>
+            </div>
+            <div>
+              <dt>{IepReportText.SCORE_LABEL}</dt>
+              <dd class="score">
+                <GoalScore value={section.latest.score} />
+                {#if section.earlier.length > 0}<ScoreStrip scores={goalScores(snapshot, section.goal.goal_id)} />{/if}
+              </dd>
+            </div>
+            <div><dt>{IepReportText.STRATEGY_USED}</dt><dd><ClampedText text={section.latest.strategy_support} /></dd></div>
+            <div><dt>{IepReportText.HOW_IT_WENT}</dt><dd><ClampedText text={section.latest.response_outcome} /></dd></div>
+          </dl>
+          {#if section.earlier.length > 0}
+            <details class="earlier">
+              <summary>{IepReportText.EARLIER_WEEKS}</summary>
+              {#each section.earlier as entry (entry.entry_id)}
+                <dl class="read week">
+                  <div><dt title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}</dt><dd class="score"><GoalScore value={entry.score} /></dd></div>
+                  <div><dt>{IepReportText.HOW_IT_WENT}</dt><dd><ClampedText text={entry.response_outcome} /></dd></div>
+                </dl>
+              {/each}
+            </details>
+          {/if}
+        </article>
+      {/each}
+    </div>
+  {/each}
+</IepReportSection>
+
+{#if notes.length > 0}
+  <IepReportSection number={2} title={IepReportText.WEEK_NOTES_TITLE} id="report-notes">
+    {#each notes as week (week.week_starting)}
+      <div class="week-notes">
+        {#if notes.length > 1}<p class="sub" title={weekLabel(week.week_starting)}>{weekShortLabel(week.week_starting)}</p>{/if}
+        <dl class="read">
+          {#each parts(week) as part (part.id)}
+            <div><dt>{part.title}</dt><dd><ClampedText text={part.text} /></dd></div>
+          {/each}
+          {#if week.home_school_points.length > 0}
+            <div><dt>{plain(sectionTitle(EvidenceSection.HOME_SCHOOL))}</dt><dd><PointList points={week.home_school_points} /></dd></div>
+          {/if}
+        </dl>
+      </div>
+    {/each}
+  </IepReportSection>
+{/if}
+
+<IepReportSection number={notes.length > 0 ? 3 : 2} title={IepReportText.SCORING_GUIDE} id="report-guide">
+  <dl class="read">
+    {#each SCORING_GUIDE as level (level.score)}
+      <div><dt>{level.score} = {level.name}</dt><dd>{level.meaning}</dd></div>
+    {/each}
+  </dl>
+</IepReportSection>
+
+<style lang="scss">
+  .group,
+  .goal,
+  .week-notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .group + .group {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .long .sub,
+  .week-notes .sub {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .area {
+    margin-inline-start: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  .muted {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .goal + .goal {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .goal-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .from {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .words {
+    font-weight: 600;
+  }
+
+  .score {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .earlier summary {
+    cursor: pointer;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .earlier .week {
+    margin-top: var(--space-3);
+  }
+</style>

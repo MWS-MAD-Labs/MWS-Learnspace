@@ -1,24 +1,61 @@
 <script lang="ts">
+  import { Button } from "#lib/components/ui/index.ts";
   import { Badge } from "#lib/components/ui/index.ts";
-  import { IepRunningText, IepWeeklyText } from "#lib/constants/copy.ts";
-  import { iepReportRoute } from "#lib/constants/routes.ts";
-  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { fetchReport, submitReport } from "#lib/api/iep-report-api.ts";
+  import { LoadStatus } from "#lib/constants/academic.ts";
+  import { IepRunningText, IepWeeklyText, ToastMessage } from "#lib/constants/copy.ts";
+  import { iepReportPrintRoute, iepReportRoute } from "#lib/constants/routes.ts";
+  import { BadgeTone, ButtonSize } from "#lib/constants/ui.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
+  import { toast } from "#lib/stores/toast.svelte.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
+  import type { IepReport } from "#lib/validation/iep-report.ts";
 
-  // The weekly report of the week looked at: its state and the way to it, or why it is not there yet.
+  // The weekly report of the week looked at: its state, the way to it and to its PDF, and the SE teacher sends it to the coordinator from
+  // here once the week is submitted. A week with no report says why.
   let { studentId }: { studentId: string } = $props();
 
   const student = useIepStudent();
   const plan = $derived(student.plans.find((item) => item.id === student.design?.plan?.id) ?? null);
   const report = $derived(plan?.report ?? null);
+  let detail = $state<IepReport | null>(null);
+  let sending = $state(false);
+
+  // What the report allows (send, with which versions) is read from the report itself.
+  async function read(id: string) {
+    const result = await fetchReport(id);
+    detail = result.status === LoadStatus.OK ? result.data : null;
+  }
+
+  $effect(() => {
+    const id = report?.id;
+    detail = null;
+    if (id) void read(id);
+  });
+
+  async function send() {
+    if (!detail || !detail.can_submit || sending) return;
+    sending = true;
+    const result = await submitReport(detail.id, { expected_version: detail.version, expected_report_version_id: detail.current.id });
+    sending = false;
+    if (result.status === LoadStatus.OK) toast.success(IepRunningText.SENT);
+    else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
+    else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
+    await read(detail.id);
+    student.markStale();
+    void student.refreshIfStale();
+  }
 </script>
 
 {#if report}
-  <p class="line">
+  <div class="line">
     <Badge label={REPORT_STATUS_LABEL[report.status as keyof typeof REPORT_STATUS_LABEL] ?? report.status} tone={REPORT_STATUS_TONE[report.status as keyof typeof REPORT_STATUS_TONE] ?? BadgeTone.NEUTRAL} />
     <a class="link" href={iepReportRoute(studentId, report.id)}>{IepWeeklyText.OPEN}</a>
-  </p>
+    <a class="link" href={iepReportPrintRoute(studentId, report.id)}>{IepWeeklyText.OPEN_PDF}</a>
+    {#if detail?.can_submit}
+      <Button label={IepWeeklyText.SEND} size={ButtonSize.COMPACT} loading={sending} onclick={send} />
+    {/if}
+  </div>
 {:else}
   <p class="line"><Badge label={IepRunningText.NO_REPORT} tone={BadgeTone.NEUTRAL} /> <span class="muted">{IepWeeklyText.NO_REPORT}</span></p>
 {/if}

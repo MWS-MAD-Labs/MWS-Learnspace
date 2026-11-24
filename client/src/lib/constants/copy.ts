@@ -1109,6 +1109,8 @@ export enum IepReportColumnLabel {
 }
 
 export enum IepReportText {
+  PROGRESS = "Progress Monitoring",
+  GOAL = "Goal",
   LONG_GOAL = "Long Term Goal",
   OTHER_GOALS = "Other Goals",
   FROM_SHORT = "from",
@@ -1798,6 +1800,8 @@ export enum IepWeeklyText {
   REPORT = "Weekly Report",
   NO_REPORT = "The weekly report is made once the week is submitted.",
   OPEN = "Open Report",
+  OPEN_PDF = "Open PDF",
+  SEND = "Send to Coordinator",
 }
 
 export enum IepMonthlyText {
