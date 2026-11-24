@@ -85,7 +85,7 @@
                   <h5>{IepProgramFieldText.STRATEGY} {strategyIndex + 1}</h5>
                   <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.STRATEGY} {index + 1}.{shortIndex + 1}.{strategyIndex + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => short.strategies.splice(strategyIndex, 1)} />
                 </header>
-                <div class="pair">
+                <div class="fields">
                   <TextInput id="program-strategy-title-{index}-{shortIndex}-{strategyIndex}" label={IepProgramFieldText.STRATEGY_TITLE} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={strategy.title} />
                   <Textarea id="program-strategy-text-{index}-{shortIndex}-{strategyIndex}" label={IepProgramFieldText.STRATEGY_TEXT} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={strategy.description} />
                 </div>
@@ -172,6 +172,13 @@
     padding: var(--space-3) 0 0 var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
     border-inline-start: 2px solid var(--color-border-subtle);
+  }
+
+  // Heading and text one under the other, the same width, as in the other sections.
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
   }
 
   .strategy {
