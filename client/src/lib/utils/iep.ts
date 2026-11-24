@@ -149,13 +149,13 @@ export const SPECIAL_NEED_LABEL: Record<SpecialNeedType, string> = {
 
 export const outstandingItems = (actions: readonly IepOutstanding[]) => actions.map((action) => OUTSTANDING[action]);
 
-// "Week 2, Jun" for a week of the plans, from what the server says of it.
-export const planWeekName = (plan: Pick<IepPlanInfo, "month" | "week_number">) => `Week ${plan.week_number}, ${shortMonthLabel(`${plan.month}-01`)}`;
+// "November 2026" for a plan: a plan is the weeks of a month.
+export const planMonthName = (plan: Pick<IepPlanInfo, "month">) => monthYearLabel(`${plan.month}-01`);
 
-// The plan that waits to be marked, with how many more wait after it: "Week 2, Jun" or "Week 2, Jun +2".
+// The plan that waits to be marked, with how many more wait after it: "Jun 2026" or "Jun 2026 +2".
 export function waitingPlanLabel(item: Pick<IepStudent, "plan" | "ready_plan_count">): string {
   if (!item.plan) return ClassText.EMPTY_VALUE;
-  return item.ready_plan_count > 1 ? `${planWeekName(item.plan)} +${item.ready_plan_count - 1}` : planWeekName(item.plan);
+  return item.ready_plan_count > 1 ? `${planMonthName(item.plan)} +${item.ready_plan_count - 1}` : planMonthName(item.plan);
 }
 
 // The plain cells. The student, status and open items have their own markup.
@@ -379,8 +379,8 @@ export const canWithdrawNote = (note: IepNote, canManage: boolean, email: string
 // A plan or a report can be written for or read once the plan is ready, and after it closed.
 export const planHasWeeks = (status: IepPlanStatus) => status === IepPlanStatus.READY || status === IepPlanStatus.CLOSED;
 
-// "Week 2, November 2026 (9 Nov to 15 Nov)": the week of a plan.
-export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start">) => weekLabel(plan.period_start);
+// "1 Nov to 30 Nov": the days of a plan.
+export const planPeriodLabel = (plan: Pick<IepPlanInfo, "period_start" | "period_end">) => `${shortDateLabel(plan.period_start)} to ${shortDateLabel(plan.period_end)}`;
 
 
 // "9-15 Nov", or "30 Nov-6 Dec" when the week crosses a month.
@@ -406,13 +406,35 @@ export function planMonths(calendar: readonly Pick<PickerCalendarWeek, "month">[
   return [...new Set(months)].sort().map((value) => ({ value, label: monthYearLabel(`${value}-01`) }));
 }
 
-// The weeks of one month, oldest first, each with the plan that starts on its first day.
+// The plan that holds a day: a plan is the weeks of a month.
+export const planHolding = <T extends Pick<IepPlanInfo, "period_start" | "period_end">>(plans: readonly T[], day: string): T | null => plans.find((plan) => plan.period_start <= day && day <= plan.period_end) ?? null;
+
+// The first day of the week of a plan that holds a day, or the first week of the plan when the day is before it.
+export const planWeekOf = (plan: Pick<IepPlanItem, "units" | "period_start">, day: string): string => [...plan.units].reverse().find((unit) => unit.week_starting <= day)?.week_starting ?? plan.units[0]?.week_starting ?? plan.period_start;
+
+// The last day of a week of a plan: the day before the next week begins, the end of the plan for the last one.
+export const planWeekEnd = (plan: Pick<IepPlanItem, "units" | "period_end">, start: string): string => {
+  const next = plan.units.find((unit) => unit.week_starting > start);
+  return next ? addDaysIso(next.week_starting, -1) : plan.period_end;
+};
+
+const addDaysIso = (day: string, days: number): string => {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+// The weeks of one month, oldest first, each with the plan that holds it, as that week stands: the evidence and the report of the week.
 export function weeksOfMonth(calendar: readonly PickerCalendarWeek[], plans: readonly IepPlanItem[], month: string): PickerWeek[] {
-  const byStart = new Map(plans.map((plan) => [plan.period_start, plan]));
+  const stand = (plan: IepPlanItem | null, start: string): IepPlanItem | null => {
+    if (!plan) return null;
+    const unit = plan.units.find((item) => item.week_starting === start);
+    return unit ? { ...plan, evidence_state: unit.evidence_state, report: unit.report } : plan;
+  };
   const weeks: PickerWeek[] =
     calendar.length > 0
-      ? calendar.filter((week) => week.month === month).map((week) => ({ start: week.start_date, end: week.end_date, weekNumber: week.week_number, plan: byStart.get(week.start_date) ?? null }))
-      : plans.filter((plan) => plan.month === month).map((plan) => ({ start: plan.period_start, end: plan.period_end, weekNumber: plan.week_number, plan }));
+      ? calendar.filter((week) => week.month === month).map((week) => ({ start: week.start_date, end: week.end_date, weekNumber: week.week_number, plan: stand(planHolding(plans, week.start_date), week.start_date) }))
+      : plans.filter((plan) => plan.month === month).flatMap((plan) => plan.units.map((unit) => ({ start: unit.week_starting, end: planWeekEnd(plan, unit.week_starting), weekNumber: unit.week_number, plan: stand(plan, unit.week_starting) })));
   return weeks.sort((a, b) => a.start.localeCompare(b.start));
 }
 

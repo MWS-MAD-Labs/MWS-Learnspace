@@ -54,7 +54,7 @@ describe("the weekly work of an SE teacher on the Dashboard", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
-    expect(within(rows[0]!).getByText("Week 2, Nov, 1 active goal")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("November 2026, 1 active goal")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Not Started")).toBeInTheDocument();
     expect(within(rows[1]!).getByText("Draft")).toBeInTheDocument();
     expect(within(rows[1]!).getByText(/2 active goals/)).toBeInTheDocument();

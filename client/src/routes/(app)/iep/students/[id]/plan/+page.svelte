@@ -36,7 +36,7 @@
   // The week that closes a month, a half of the semester or the semester shows what that period gathered: the goals of every week of it.
   const running = new IepRunningReportsState(state.studentId);
   const closing = $derived(design?.plan?.closing ?? []);
-  const loadClosing = () => (design?.plan ? running.load(design.plan, state.isThisWeek, closing.map((kind) => CLOSING_TYPE[kind])) : Promise.resolve());
+  const loadClosing = () => (design?.plan ? running.load({ id: design.plan.id, period_start: state.weekLooked }, state.isThisWeek, closing.map((kind) => CLOSING_TYPE[kind])) : Promise.resolve());
 
   $effect(() => {
     if (design?.plan && closing.length > 0) void loadClosing();

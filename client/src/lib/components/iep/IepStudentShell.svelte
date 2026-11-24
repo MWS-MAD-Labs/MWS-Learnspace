@@ -15,7 +15,7 @@
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, onWeekPage, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, onWeekPage, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planMonthName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -45,18 +45,18 @@
   const months = $derived(planMonths(student.calendar, student.plans));
   const shownMonth = $derived(student.weekMonth ?? design?.plan?.month ?? "");
   // The week looked at stays in the address, so a reload and a shared link come back to it. This week needs no mark.
-  const week = $derived(student.isThisWeek ? null : (design?.plan?.period_start ?? null));
+  const week = $derived(student.addressWeek);
   const plainTabs = $derived(iepStudentTabs(studentId, ready));
   const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
   const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs, studentId) ?? "", week));
 
   // The semester and the months are not a week, so they have no weeks beside them; the weeks, and the pages of a week, have.
-  const showPanel = $derived(student.plans.length > 1 && design !== null && design.plan !== null && onWeekPage(page.url.pathname, studentId));
+  const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && onWeekPage(page.url.pathname, studentId));
 
   // The address is set once, from the week that is now looked at: a week whose plan is not ready goes to the plan, the others stay on
   // the page they are on. Two moves of the address, one to the plan and one back to the page left, left the page empty.
-  async function pick(planId: string | null) {
-    await student.selectPlan(planId);
+  async function pick(day: string | null) {
+    await student.selectWeek(day);
     if (!student.design) return;
     await goto(withWeek(weekTarget(page.url.pathname, studentId, student.design.plan_status), week), { replaceState: true });
   }
@@ -80,7 +80,7 @@
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}
         {IepText.PLAN_LABEL}
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
-        {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planWeekName(design.plan)}</span>{/if}
+        {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planMonthName(design.plan)}</span>{/if}
       </p>
       {#if tabs.length > 1}
         <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />
@@ -97,9 +97,9 @@
             months={months}
             month={shownMonth}
             weeks={weeksOfMonth(student.calendar, student.plans, shownMonth)}
-            selected={design.plan?.period_start ?? ""}
+            selected={student.weekLooked}
             away={!student.isThisWeek}
-            onselect={(id) => pick(id)}
+            onselect={(start) => pick(start)}
             onmonth={(month) => student.setWeekMonth(month)}
             onthisweek={() => pick(null)}
           />

@@ -1,6 +1,7 @@
 import { IepClosingText, IepMonthlyText, IepRunningText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import type { IepCalendarWeek, IepPlanItem } from "#lib/validation/iep.ts";
+import { planHolding } from "./iep.ts";
 import type { IepReport, IepReportItem } from "#lib/validation/iep-report.ts";
 import { goalScores, type GoalScore } from "./iep-report.ts";
 import { firstPoint } from "./points.ts";
@@ -16,7 +17,7 @@ export function runningSlots(reports: readonly IepReportItem[], plan: { id: stri
   const pick = (type: IepReportType) => reports.find((item) => item.report_type === type && within(item, plan.period_start)) ?? null;
   const mid = pick(IepReportType.MID_SEMESTER);
   return [
-    { type: IepReportType.WEEKLY, title: isThisWeek ? IepRunningText.THIS_WEEK : IepRunningText.WEEK, item: reports.find((item) => item.plan_id === plan.id) ?? null },
+    { type: IepReportType.WEEKLY, title: isThisWeek ? IepRunningText.THIS_WEEK : IepRunningText.WEEK, item: reports.find((item) => item.report_type === IepReportType.WEEKLY && item.period_start === plan.period_start) ?? null },
     { type: IepReportType.MONTHLY, title: isThisWeek ? IepRunningText.THIS_MONTH : IepRunningText.MONTH, item: pick(IepReportType.MONTHLY) },
     ...(mid ? [{ type: IepReportType.MID_SEMESTER, title: IepRunningText.MID_SEMESTER, item: mid }] : []),
     { type: IepReportType.SEMESTER, title: isThisWeek ? IepRunningText.THIS_SEMESTER : IepRunningText.SEMESTER, item: pick(IepReportType.SEMESTER) },
@@ -108,8 +109,8 @@ export function monthWeekRows(calendar: readonly IepCalendarWeek[], plans: reado
     .filter((week) => week.month === month)
     .sort((a, b) => a.start_date.localeCompare(b.start_date))
     .map((week) => {
-      const plan = plans.find((item) => item.period_start === week.start_date) ?? null;
-      const report = plan?.report ?? null;
+      const plan = planHolding(plans, week.start_date);
+      const report = plan?.units.find((unit) => unit.week_starting === week.start_date)?.report ?? null;
       const gap = report ? null : week.start_date > today ? WeekReportGap.NOT_STARTED : plan ? WeekReportGap.NOT_SUBMITTED : WeekReportGap.NO_PLAN;
       return { start: week.start_date, end: week.end_date, number: week.week_number, plan, report, gap };
     });

@@ -19,7 +19,7 @@
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { IepReviewState } from "#lib/stores/iep-review.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, notesOf, planPeriodLabel, planWeekName, readyBlock, reviewHref, weekOfSearch } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, notesOf, planPeriodLabel, planMonthName, readyBlock, reviewHref, weekOfSearch } from "#lib/utils/iep.ts";
 
   // The review of a plan that waits to be marked ready: a page of its own, apart from the tabs of the IEP of the student, with what the
   // coordinator does about the plan: mark it ready, leave a note, take it back to a draft, and go on to the next.
@@ -59,7 +59,7 @@
           <p class="meta">
             <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
             {#if design.student.class}<span class="item">{design.student.class.name}</span>{/if}
-            <span class="item">{planWeekName(design.plan)}</span>
+            <span class="item">{planMonthName(design.plan)}</span>
             <span class="item">{planPeriodLabel(design.plan)}</span>
             {#if review.position > 0}<span class="item">{review.position} {IepReviewText.OF} {review.total} {IepReviewText.WAITING}</span>{/if}
           </p>

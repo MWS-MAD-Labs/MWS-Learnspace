@@ -43,9 +43,26 @@
       if (!planId || planId === ws.planId) return;
       ws.releasePreviews();
       ws = makeState();
-      if (allowed) void ws.load();
+      if (allowed) void ws.load(startWeek());
     });
   });
+
+  // The week looked at is chosen beside the page, so the evidence follows it within the plan of the month.
+  $effect(() => {
+    const week = student.weekLooked;
+    untrack(() => {
+      if (student.plan && allowed && ws.planId === student.planId && ws.week !== week && ws.status === LoadStatus.OK) void ws.load(week);
+    });
+  });
+
+  // The week looked at when the plans are known; else the week the state picks itself.
+  const startWeek = () => (student.plan ? student.weekLooked : null);
+
+  // Another week of the plan, kept as the week looked at so the card beside the page and the address follow.
+  async function pickWeek(week: string) {
+    await ws.selectWeek(week);
+    if (student.plan && ws.week === week) student.week = week;
+  }
 
   // Leaving the week with text that was not saved asks first, whatever moves away from it.
   student.leaveGuard = () => ws.confirmLeave();
@@ -56,9 +73,7 @@
 
   onMount(() => {
     student.markStale();
-    if (allowed) {
-      ws.load();
-      }
+    if (allowed) void ws.load(startWeek());
   });
 
   const evidence = $derived(ws.evidence);
@@ -74,9 +89,9 @@
     {#if ws.status === LoadStatus.OK && evidence}
       <div class="bar">
         <div class="week">
-          <!-- A plan of one week has no other week to choose: the weeks of the student are in the panel beside the page. -->
+          <!-- A plan of one week has no other week to choose; the weeks of the student are also in the card beside the page. -->
           {#if ws.options.length > 1}
-            <Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={ws.options} value={ws.week} onchange={(week) => ws.selectWeek(week)} />
+            <Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={ws.options} value={ws.week} onchange={(week) => pickWeek(week)} />
           {/if}
           <span class="state">
             {IepEvidenceText.STATE_LABEL}

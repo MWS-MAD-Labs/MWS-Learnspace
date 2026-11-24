@@ -17,7 +17,7 @@
 
   const student = useIepStudent();
   const plan = $derived(student.plans.find((item) => item.id === student.design?.plan?.id) ?? null);
-  const report = $derived(plan?.report ?? null);
+  const report = $derived(plan?.units.find((unit) => unit.week_starting === student.weekLooked)?.report ?? null);
   let detail = $state<IepReport | null>(null);
   let sending = $state(false);
 

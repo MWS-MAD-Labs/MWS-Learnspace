@@ -9,6 +9,7 @@ const item = (over: { plan_status?: IepPlanStatus; evidence_state?: IepEvidenceS
   goal_count: 1,
   evidence_state: IepEvidenceState.NOT_STARTED,
   report: null,
+  units: [],
   ...over,
 });
 const week = (plan: ReturnType<typeof item> | null) => ({ start: "2026-11-16", end: "2026-11-22", weekNumber: 3, plan });

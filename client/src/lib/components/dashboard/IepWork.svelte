@@ -5,7 +5,7 @@
   import { iepEvidenceRoute } from "#lib/constants/routes.ts";
   import type { IepWorkState } from "#lib/stores/iep-work.svelte.ts";
   import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE } from "#lib/utils/iep-evidence.ts";
-  import { planWeekName } from "#lib/utils/iep.ts";
+  import { planMonthName } from "#lib/utils/iep.ts";
 
   let { work }: { work: IepWorkState } = $props();
 </script>
@@ -25,7 +25,7 @@
           <li class="row">
             <div class="who">
               <a class="name" href={iepEvidenceRoute(item.student.id)}>{item.student.full_name}</a>
-              <span class="muted">{planWeekName(item.plan)}, {item.goal_count} {item.goal_count === 1 ? IepWorkText.GOALS_ONE : IepWorkText.GOALS_MANY}</span>
+              <span class="muted">{planMonthName(item.plan)}, {item.goal_count} {item.goal_count === 1 ? IepWorkText.GOALS_ONE : IepWorkText.GOALS_MANY}</span>
             </div>
             <Badge label={EVIDENCE_STATE_LABEL[item.state]} tone={EVIDENCE_STATE_TONE[item.state]} />
             <a class="write" href={iepEvidenceRoute(item.student.id)}>{IepWorkText.WRITE}</a>

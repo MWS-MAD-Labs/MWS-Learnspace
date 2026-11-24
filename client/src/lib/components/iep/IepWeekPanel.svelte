@@ -15,7 +15,7 @@
     selected: string | null;
     // True while another week than this one is looked at.
     away: boolean;
-    onselect: (plan: string) => void;
+    onselect: (start: string) => void;
     onmonth: (month: string) => void;
     onthisweek: () => void;
   };
@@ -45,7 +45,7 @@
           title={row.title}
           aria-label={row.title}
           disabled={row.planId === null}
-          onclick={() => row.planId && onselect(row.planId)}
+          onclick={() => row.planId && onselect(row.start)}
         >
           <span class="top">
             <span class="name">{row.label}</span>

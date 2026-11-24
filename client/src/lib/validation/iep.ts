@@ -54,11 +54,22 @@ export const iepPlanInfoSchema = z.object({
   closing: z.array(z.enum(["MONTH", "MID_SEMESTER", "SEMESTER"])).max(3),
 });
 
+const iepReportRefSchema = z.object({ id: z.uuid(), status: z.string().max(LIMITS.IEP_STATUS_MAX) });
+
+// A week of a plan: a plan holds the weeks of a month, each with where its evidence stands and its weekly report.
+export const iepPlanUnitSchema = z.object({
+  week_starting: date,
+  week_number: z.number().int().min(1).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
+  evidence_state: z.enum(IepEvidenceState),
+  report: iepReportRefSchema.nullable(),
+});
+
 export const iepPlanItemSchema = iepPlanInfoSchema.extend({
   plan_status: z.enum(IepPlanStatus),
   goal_count: z.number().int().min(0),
   evidence_state: z.enum(IepEvidenceState),
-  report: z.object({ id: z.uuid(), status: z.string().max(LIMITS.IEP_STATUS_MAX) }).nullable(),
+  report: iepReportRefSchema.nullable(),
+  units: z.array(iepPlanUnitSchema).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
 });
 export const iepPlanListResponseSchema = z.object({ data: z.object({ items: z.array(iepPlanItemSchema).max(LIMITS.IEP_PLANS_MAX) }) });
 
@@ -156,6 +167,7 @@ export type IepList = z.infer<typeof iepListSchema>;
 export type IepQueueCounts = z.infer<typeof iepQueueCountsSchema>;
 export type IepPlanInfo = z.infer<typeof iepPlanInfoSchema>;
 export type IepPlanItem = z.infer<typeof iepPlanItemSchema>;
+export type IepPlanUnit = z.infer<typeof iepPlanUnitSchema>;
 export type IepWork = z.infer<typeof iepWorkSchema>;
 export type IepWorkItem = IepWork["items"][number];
 export type IepCalendarWeek = z.infer<typeof iepCalendarWeekSchema>;

@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -249,18 +249,18 @@ describe("the lists of the coordinator and the director", () => {
     expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.dot)).toEqual([false, false, false]);
   });
 
-  it("names the plan that waits by its week, with how many more wait after it", () => {
+  it("names the plan that waits by its month, with how many more wait after it", () => {
     const plan = iepPlanInfo({ month: "2026-06", week_number: 2 });
-    expect(planWeekName(plan)).toBe("Week 2, Jun");
-    expect(waitingPlanLabel({ plan, ready_plan_count: 1 })).toBe("Week 2, Jun");
-    expect(waitingPlanLabel({ plan, ready_plan_count: 3 })).toBe("Week 2, Jun +2");
+    expect(planMonthName(plan)).toBe("June 2026");
+    expect(waitingPlanLabel({ plan, ready_plan_count: 1 })).toBe("June 2026");
+    expect(waitingPlanLabel({ plan, ready_plan_count: 3 })).toBe("June 2026 +2");
     expect(waitingPlanLabel({ plan: null, ready_plan_count: 0 })).toBe(ClassText.EMPTY_VALUE);
   });
 
   it("adds the week column to the list of plans to mark only", () => {
     expect(iepColumns(true, true, IepQueue.READY_TO_MARK).map((column) => column.key).slice(0, 2)).toEqual(["student", "waiting-plan"]);
     expect(iepColumns(true, true, IepQueue.ALL).some((column) => column.key === "waiting-plan")).toBe(false);
-    expect(iepCell(iepStudent({ plan: iepPlanInfo({ month: "2026-06", week_number: 2 }), ready_plan_count: 2 }), "waiting-plan")).toBe("Week 2, Jun +1");
+    expect(iepCell(iepStudent({ plan: iepPlanInfo({ month: "2026-06", week_number: 2 }), ready_plan_count: 2 }), "waiting-plan")).toBe("June 2026 +1");
   });
 
   it("gives the coordinator the action column and nobody else", () => {
@@ -299,9 +299,9 @@ describe("notes of the coordinator", () => {
 });
 
 describe("the plans of a student", () => {
-  it("names a plan by its week", () => {
+  it("names a plan by its days", () => {
     const plan = { id: "4e7a0000-0000-4000-8000-000000000001", period_start: "2026-11-02", period_end: "2026-11-08", weeks: 1, copied_from_id: null, month: "2026-11", week_number: 1, days: 7, closing: [] };
-    expect(planPeriodLabel(plan)).toBe("Week 1, November 2026 | 2 – 8");
+    expect(planPeriodLabel(plan)).toBe("2 Nov to 8 Nov");
   });
 
   it("says a week of the strip shortly, from the number the server gave it", () => {
@@ -317,7 +317,14 @@ describe("the plans of a student", () => {
       { month: "2026-11", week_number: 1, start_date: "2026-11-01", end_date: "2026-11-08" },
       { month: "2026-11", week_number: 2, start_date: "2026-11-09", end_date: "2026-11-15" },
     ];
-    const plan = (period_start: string, month: string, week_number: number) => ({ ...iepPlanInfo({ period_start, period_end: period_start, month, week_number }), plan_status: IepPlanStatus.DRAFT, goal_count: 0, evidence_state: IepEvidenceState.NOT_STARTED, report: null });
+    const plan = (period_start: string, month: string, week_number: number) => ({
+      ...iepPlanInfo({ period_start, period_end: period_start, month, week_number }),
+      plan_status: IepPlanStatus.DRAFT,
+      goal_count: 0,
+      evidence_state: IepEvidenceState.NOT_STARTED,
+      report: null,
+      units: [{ week_starting: period_start, week_number, evidence_state: IepEvidenceState.NOT_STARTED, report: null }],
+    });
     const plans = [plan("2026-11-09", "2026-11", 2), plan("2026-10-12", "2026-10", 2)];
 
     it("lists every month of the school year, also the ones the student has no plan in", () => {
@@ -336,6 +343,30 @@ describe("the plans of a student", () => {
         ["2026-11-09", "2026-11-15", 2, "2026-11-09"],
       ]);
       expect(weeksOfMonth(calendar, plans, "2027-01")).toEqual([]);
+    });
+
+    it("holds the weeks of a month in one plan: the plan of a day, the week of a day, and where a week ends", () => {
+      const unit = (week_starting: string, week_number: number, evidence_state = IepEvidenceState.NOT_STARTED) => ({ week_starting, week_number, evidence_state, report: null });
+      const month = {
+        ...iepPlanInfo({ period_start: "2026-11-01", period_end: "2026-11-30", month: "2026-11", weeks: 4 }),
+        plan_status: IepPlanStatus.READY,
+        goal_count: 1,
+        evidence_state: IepEvidenceState.SUBMITTED,
+        report: null,
+        units: [unit("2026-11-01", 1, IepEvidenceState.SUBMITTED), unit("2026-11-09", 2, IepEvidenceState.DRAFT), unit("2026-11-16", 3), unit("2026-11-23", 4)],
+      };
+      expect(planHolding([month], "2026-11-20")).toBe(month);
+      expect(planHolding([month], "2026-12-01")).toBeNull();
+      expect(planWeekOf(month, "2026-11-12")).toBe("2026-11-09");
+      expect(planWeekOf(month, "2026-10-20")).toBe("2026-11-01");
+      expect(planWeekEnd(month, "2026-11-09")).toBe("2026-11-15");
+      expect(planWeekEnd(month, "2026-11-23")).toBe("2026-11-30");
+      const weeks = weeksOfMonth([...calendar, { month: "2026-11", week_number: 3, start_date: "2026-11-16", end_date: "2026-11-22" }], [month], "2026-11");
+      expect(weeks.map((week) => [week.start, week.plan?.id, week.plan?.evidence_state])).toEqual([
+        ["2026-11-01", month.id, IepEvidenceState.SUBMITTED],
+        ["2026-11-09", month.id, IepEvidenceState.DRAFT],
+        ["2026-11-16", month.id, IepEvidenceState.NOT_STARTED],
+      ]);
     });
 
     it("falls back to the plans while the calendar is not known", () => {

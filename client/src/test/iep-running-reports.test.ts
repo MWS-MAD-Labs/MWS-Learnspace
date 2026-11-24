@@ -38,7 +38,18 @@ const as = (permissions: string[]) => {
 };
 const calendarWeek = (month: string, number: number, start: string, end: string) => ({ id: `a1b10000-0000-4000-8000-0000000001${String(number).padStart(2, "0")}`, month, week_number: number, start_date: start, end_date: end, days: 5, closing: [] as never[], semester_id: "e2b20000-0000-4000-8000-000000000001", edited: false, locked: false, started: true });
 const CALENDAR = [calendarWeek("2026-10", 4, "2026-10-26", "2026-11-01"), calendarWeek("2026-11", 1, "2026-11-02", "2026-11-08"), calendarWeek("2026-11", 2, "2026-11-09", "2026-11-15"), calendarWeek("2026-11", 3, "2026-11-16", "2026-11-22"), calendarWeek("2026-11", 4, "2026-11-23", "2026-11-30")];
-const planItem = (start: string, number: number, over: Record<string, unknown> = {}) => ({ ...iepPlanInfo({ id: `9c2d0000-0000-4000-8000-0000000002${number}`, period_start: start, period_end: start, month: "2026-11", week_number: number }), plan_status: IepPlanStatus.READY, goal_count: 1, evidence_state: "NOT_STARTED" as never, report: null, ...over });
+const planItem = (start: string, number: number, over: Record<string, unknown> = {}) => {
+  const report = (over.report as { id: string; status: string } | null | undefined) ?? null;
+  return {
+    ...iepPlanInfo({ id: `9c2d0000-0000-4000-8000-0000000002${number}`, period_start: start, period_end: start, month: "2026-11", week_number: number }),
+    plan_status: IepPlanStatus.READY,
+    goal_count: 1,
+    evidence_state: "NOT_STARTED" as never,
+    report: null,
+    units: [{ week_starting: start, week_number: number, evidence_state: "NOT_STARTED" as never, report }],
+    ...over,
+  };
+};
 const PLANS = [planItem("2026-11-02", 1, { report: { id: REPORT_ID, status: "APPROVED" } }), planItem("2026-11-09", 2)];
 
 const openMonthly = async (routes: Parameters<typeof mockApi>[0], component: unknown, plan = design()) => {

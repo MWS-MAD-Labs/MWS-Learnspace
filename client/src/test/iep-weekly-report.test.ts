@@ -17,7 +17,7 @@ const { default: Harness } = await import("./harness/IepStudentReadyHarness.svel
 const { default: Weekly } = await import("./harness/IepWeeklyReportHarness.svelte");
 
 const PLAN = iepPlanInfo({ id: PLAN_ID });
-const item = (reportItem: { id: string; status: string } | null) => ({ ...PLAN, plan_status: IepPlanStatus.READY, goal_count: 1, evidence_state: "SUBMITTED" as never, report: reportItem });
+const item = (reportItem: { id: string; status: string } | null) => ({ ...PLAN, plan_status: IepPlanStatus.READY, goal_count: 1, evidence_state: "SUBMITTED" as never, report: reportItem, units: [{ week_starting: PLAN.period_start, week_number: 1, evidence_state: "SUBMITTED" as never, report: reportItem }] });
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 
 const open = (reportItem: { id: string; status: string } | null, routes: Parameters<typeof mockApi>[0] = {}) => {

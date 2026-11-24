@@ -33,7 +33,7 @@
 
   $effect(() => {
     const plan = design?.plan;
-    if (plan) void running.load(plan, student.isThisWeek, []);
+    if (plan) void running.load({ id: plan.id, period_start: student.weekLooked }, student.isThisWeek, []);
   });
 
   onMount(() => {
@@ -45,7 +45,7 @@
   {#if student.switching || running.status === LoadStatus.LOADING}
     <InlineLoader label={IepText.LOADING} />
   {:else if running.status !== LoadStatus.OK}
-    <ErrorState title={IepReportText.FAILED_TITLE} onretry={() => design.plan && running.load(design.plan, student.isThisWeek, [])} />
+    <ErrorState title={IepReportText.FAILED_TITLE} onretry={() => design.plan && running.load({ id: design.plan.id, period_start: student.weekLooked }, student.isThisWeek, [])} />
   {:else}
     {#if student.progress}
       <IepSummaryCard name={design.student.full_name} className={design.student.class?.name ?? null} {tiles} submitted={student.progress.summary.weeks_submitted} expected={student.progress.summary.weeks_expected} />

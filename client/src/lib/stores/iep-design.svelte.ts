@@ -8,7 +8,7 @@ import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
-import { goalFormAddress, visibleGoals, type GoalFilter, readyBlock } from "#lib/utils/iep.ts";
+import { goalFormAddress, planHolding, planWeekEnd, planWeekOf, visibleGoals, type GoalFilter, readyBlock } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
@@ -86,7 +86,7 @@ export class IepDesignState {
   constructor(
     readonly studentId: string,
     readonly today: () => string,
-    // The week asked for in the address (the first day of its plan); null looks at the week of today.
+    // The week asked for in the address (its first day); null looks at the week of today.
     private initialWeek: string | null = null,
   ) {}
 
@@ -124,7 +124,11 @@ export class IepDesignState {
     const week = this.initialWeek;
     this.initialWeek = null;
     const plans = await fetchIepPlans(this.studentId);
-    if (plans.status === LoadStatus.OK) this.planId = plans.data.find((plan) => plan.period_start === week)?.id ?? null;
+    if (plans.status === LoadStatus.OK && week) {
+      const plan = planHolding(plans.data, week);
+      this.planId = plan?.id ?? null;
+      this.week = plan ? planWeekOf(plan, week) : null;
+    }
     return plans;
   }
 
@@ -146,19 +150,50 @@ export class IepDesignState {
     this.weekMonth = month;
   }
 
-  // True while the plan looked at is the one of today.
-  get isThisWeek(): boolean {
-    const plan = this.design?.plan;
-    return plan ? plan.period_start <= this.today() && this.today() <= plan.period_end : false;
+  // The week of the plan that is looked at, by its first day; null looks at the week of today in the plan, else its first week.
+  week = $state<string | null>(null);
+
+  // The plan (the month) that is looked at, as the list of plans names it.
+  get plan(): IepPlanItem | null {
+    return this.plans.find((item) => item.id === (this.design?.plan?.id ?? this.planId)) ?? null;
   }
 
-  // Looks at another plan of the student, or at the plan of today when no id is given.
-  // Reads only what belongs to the week: its plan, its weeks of evidence and its progress, side by side. The plans of the student, the
+  // The first day of the week looked at: the week asked for, else the week of today in the plan, else the first week of the plan.
+  get weekLooked(): string {
+    const plan = this.plan;
+    if (this.week) return this.week;
+    if (!plan) return this.design?.plan?.period_start ?? this.today();
+    return planWeekOf(plan, plan.period_start <= this.today() && this.today() <= plan.period_end ? this.today() : plan.period_start);
+  }
+
+  // True while the week looked at is the week of today.
+  get isThisWeek(): boolean {
+    const plan = this.plan;
+    if (!plan) return this.design?.plan ? this.design.plan.period_start <= this.today() && this.today() <= this.design.plan.period_end : false;
+    const start = this.weekLooked;
+    return start <= this.today() && this.today() <= planWeekEnd(plan, start);
+  }
+
+  // Looks at another week of the student: of the plan looked at, or of another month, which is read. With no day, the week of today.
+  async selectWeek(day: string | null) {
+    if (this.leaveGuard && !(await this.leaveGuard())) return;
+    const plan = planHolding(this.plans, day ?? this.today());
+    if (plan && plan.id === this.planId) {
+      this.week = day === null ? null : planWeekOf(plan, day);
+      return;
+    }
+    // This week is the plan of today, as the server names it.
+    await this.selectPlan(day === null ? null : (plan?.id ?? null), day === null || !plan ? null : planWeekOf(plan, day));
+  }
+
+  // Looks at another plan of the student (a month), or at the plan of today when no id is given.
+  // Reads only what belongs to the month: its plan, its weeks of evidence and its progress, side by side. The plans of the student, the
   // calendar and the latest reports stay as they are.
-  async selectPlan(planId: string | null) {
+  async selectPlan(planId: string | null, week: string | null = null) {
     if (this.leaveGuard && !(await this.leaveGuard())) return;
     const request = ++this.#request;
     this.planId = planId;
+    this.week = week;
     this.weekMonth = null;
     this.switching = true;
     const result = await this.#fetchDesign();
@@ -289,7 +324,7 @@ export class IepDesignState {
 
   // The week kept in an address, so a reload and a shared link come back to it; this week needs no mark.
   get addressWeek(): string | null {
-    return this.isThisWeek ? null : (this.design?.plan?.period_start ?? null);
+    return this.isThisWeek ? null : this.weekLooked;
   }
 
   // The plan as it came back from a change made on a page of its own, such as the goals written together.
