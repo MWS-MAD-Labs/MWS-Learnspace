@@ -14,8 +14,6 @@
 
   let { goal, state: plan, canWrite, canManage, notes = [] }: { goal: IepGoal; state: IepDesignState; canWrite: boolean; canManage: boolean; notes?: readonly IepNote[] } = $props();
 
-  // A card is closed to its goal and who is responsible; the rest of the words and the strategy open on a click.
-  let details = $state(false);
   const current = $derived(goal.current);
   const active = $derived(goal.status === IepGoalStatus.ACTIVE);
   const items = $derived<ActionMenuItem[]>([
@@ -40,8 +38,8 @@
     {/if}
   </header>
   <div class="words">
-    <h3 id="goal-{goal.id}" class:cut={!details} title={details ? undefined : current.goal_points[0]}>{current.goal_points[0]}</h3>
-    {#if details}<PointList points={current.goal_points.slice(1)} />{/if}
+    <h3 id="goal-{goal.id}">{current.goal_points[0]}</h3>
+    <PointList points={current.goal_points.slice(1)} />
   </div>
   <div class="owners-line">
       <span class="label">{IepText.OWNERS}</span>
@@ -55,22 +53,19 @@
         </ul>
       {/if}
   </div>
-  {#if details}
-    <dl>
-      <div>
-        <dt>{IepText.STRATEGY}</dt>
-        <dd>
-          <!-- One long point is cut with a way to read the rest; a few points stay a list. -->
-          {#if current.strategy_points.length === 1}
-            <ClampedText text={current.strategy_points[0]!} lines={2} />
-          {:else}
-            <PointList points={current.strategy_points} />
-          {/if}
-        </dd>
-      </div>
-    </dl>
-  {/if}
-  <button type="button" class="toggle" aria-expanded={details} onclick={() => (details = !details)}>{details ? IepGoalListText.HIDE_DETAILS : IepGoalListText.SHOW_DETAILS}</button>
+  <dl>
+    <div>
+      <dt>{IepText.STRATEGY}</dt>
+      <dd>
+        <!-- One long point is cut with a way to read the rest; a few points stay a list. -->
+        {#if current.strategy_points.length === 1}
+          <ClampedText text={current.strategy_points[0]!} lines={2} />
+        {:else}
+          <PointList points={current.strategy_points} />
+        {/if}
+      </dd>
+    </div>
+  </dl>
   <IepNoteList {notes} state={plan} {canWrite} {canManage} />
 </article>
 
@@ -114,14 +109,6 @@
     @include goal-sentence;
   }
 
-  h3.cut {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-  }
-
   .from {
     padding: 0 var(--space-2);
     border: 1px solid var(--color-primary);
@@ -144,19 +131,6 @@
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-weight: 600;
-  }
-
-  .toggle {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-primary);
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    text-decoration: underline;
-    cursor: pointer;
   }
 
   .words :global(ul) {

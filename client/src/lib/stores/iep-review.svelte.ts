@@ -1,7 +1,8 @@
 import { fetchIepStudents } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepQuery } from "#lib/constants/api.ts";
-import { IepGoalStatus, IepPlanStatus, IepQueue, IepReadiness } from "#lib/constants/iep.ts";
+import { IepPlanStatus, IepQueue, IepReadiness } from "#lib/constants/iep.ts";
+import { readyBlock } from "#lib/utils/iep.ts";
 import type { IepStudent } from "#lib/validation/iep.ts";
 import type { IepDesignState } from "./iep-design.svelte.ts";
 
@@ -39,7 +40,12 @@ export class IepReviewState {
     return this.items.slice(this.position).find((item) => item.student.id !== this.student.studentId) ?? others[0] ?? null;
   }
 
-  // The ribbon is for the person who marks plans, on a plan that is a draft.
+  // The one before this student among those who wait, or null at the first.
+  get previous(): IepStudent | null {
+    return this.position > 1 ? (this.items[this.position - 2] ?? null) : null;
+  }
+
+  // The review is for the person who marks plans, on a plan that is not closed.
   get visible(): boolean {
     return this.student.design?.can_manage === true && this.student.design.plan_status !== IepPlanStatus.CLOSED;
   }
@@ -47,7 +53,7 @@ export class IepReviewState {
   // The same rules as the server: a draft with an active goal and no note left open.
   get canMark(): boolean {
     const design = this.student.design;
-    return !!design && design.plan_status === IepPlanStatus.DRAFT && design.open_note_count === 0 && design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE) && !this.marking && !this.student.saving;
+    return !!design && design.plan_status === IepPlanStatus.DRAFT && readyBlock(design) === null && !this.marking && !this.student.saving;
   }
 
   // Marks the plan ready and says where the review goes: to the student who waits next, or back to the list when nobody does.

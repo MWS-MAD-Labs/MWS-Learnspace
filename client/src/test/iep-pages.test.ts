@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepReportQueuePath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepReportQueuePath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
 import { AttentionKey } from "#lib/constants/attention.ts";
 import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, IepProgressText, IepStepText, PaginationText, IepReviewQueueText, IepReviewText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
@@ -157,13 +157,13 @@ describe("/iep", () => {
     expect(screen.getAllByRole("link", { name: new RegExp(`^${IepReviewText.REVIEW_PLAN}`) })).toHaveLength(1);
   });
 
-  it("offers the coordinator Review Plan, a link that opens the plan of the week that waits with the review ribbon, only for a plan waiting to be marked", async () => {
+  it("offers the coordinator Review Plan, a link that opens the page of the review on the week that waits, only for a plan waiting to be marked", async () => {
     mockApi({ [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan: iepPlanInfo({ period_start: "2026-11-23", period_end: "2026-11-30" }) }), iepStudent({ student: { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" } })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
     as(MANAGER);
     render(ListPage);
     await screen.findByRole("table");
 
-    expect(screen.getByRole("link", { name: `${IepReviewText.REVIEW_PLAN}: Alya Putri` })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/plan?week=2026-11-23&review=queue`);
+    expect(screen.getByRole("link", { name: `${IepReviewText.REVIEW_PLAN}: Alya Putri` })).toHaveAttribute("href", `/iep/review/${IEP_STUDENT_ID}?week=2026-11-23`);
     expect(screen.queryByRole("link", { name: `${IepReviewText.REVIEW_PLAN}: Budi` })).toBeNull();
     expect(screen.queryByRole("button", { name: new RegExp(`^${IepText.MARK_READY}`) })).toBeNull();
   });
@@ -277,11 +277,9 @@ describe("/iep/students/[id]", () => {
 
     const goal = screen.getByRole("article");
     expect(within(goal).getByRole("heading", { name: "Greets a classmate by name" })).toBeInTheDocument();
-    // A card is closed to the goal and who is responsible; the strategy comes with Show Details.
-    expect(within(goal).queryByText("Picture cards at the door")).toBeNull();
-    await userEvent.click(within(goal).getByRole("button", { name: IepGoalListText.SHOW_DETAILS }));
+    // The card shows the strategy at once: there is no button to open it.
     expect(within(goal).getByText("Picture cards at the door")).toBeInTheDocument();
-    expect(within(goal).getByRole("button", { name: IepGoalListText.HIDE_DETAILS })).toHaveAttribute("aria-expanded", "true");
+    expect(within(goal).queryByRole("button", { name: /Details/ })).toBeNull();
     expect(within(goal).getByText("Strategy and Support")).toBeInTheDocument();
     expect(within(goal).queryByText("Success Criteria")).toBeNull();
     expect(within(goal).getByText(IepGoalStatus.ACTIVE.charAt(0) + IepGoalStatus.ACTIVE.slice(1).toLowerCase())).toBeInTheDocument();
@@ -312,8 +310,6 @@ describe("/iep/students/[id]", () => {
 
     const goal = screen.getByRole("article");
     expect(within(goal).getByRole("heading", { name: "Greets a classmate" })).toBeInTheDocument();
-    expect(within(goal).queryByText("Waits for a turn")).toBeNull();
-    await userEvent.click(within(goal).getByRole("button", { name: IepGoalListText.SHOW_DETAILS }));
     expect(within(goal).getByText("Waits for a turn")).toBeInTheDocument();
     expect(within(goal).getAllByRole("listitem").map((item) => item.textContent)).toEqual([TEACHER.name, "Picture cards", "A short routine"]);
   });
@@ -325,7 +321,6 @@ describe("/iep/students/[id]", () => {
     const goal = screen.getByRole("article");
     expect(within(goal).getByText("Goal 3")).toBeInTheDocument();
     expect(within(goal).getByText("Active")).toBeInTheDocument();
-    await userEvent.click(within(goal).getByRole("button", { name: IepGoalListText.SHOW_DETAILS }));
     expect(within(goal).getByRole("button", { name: "Read more" })).toBeInTheDocument();
   });
 
@@ -342,19 +337,13 @@ describe("/iep/students/[id]", () => {
     expect(fetch).toBeDefined();
   });
 
-  it("has Mark Ready and Add Note once while the plan is reviewed, in the ribbon, not again beside the plan", async () => {
-    const { page } = await import("$app/state");
-    const before = page.url;
-    page.url = new URL("http://app.test/iep/students/x/plan?review=queue");
-    try {
-      await open(iepDesign({ can_manage: true, version: 3 }), MANAGER);
+  it("has no Mark Ready, Back to Draft or Add Plan Note beside the plan: the coordinator makes them on the page of the review", async () => {
+    await open(iepDesign({ can_manage: true, can_write: false, version: 3 }), MANAGER);
 
-      expect(screen.getAllByRole("button", { name: IepText.MARK_READY })).toHaveLength(1);
-      expect(screen.getAllByRole("button", { name: /^Add Note/ })).toHaveLength(1);
-      expect(screen.queryByRole("button", { name: IepNoteText.ADD_PLAN })).toBeNull();
-    } finally {
-      page.url = before;
-    }
+    for (const name of [IepText.MARK_READY, IepText.BACK_TO_DRAFT, IepNoteText.ADD_PLAN]) expect(screen.queryByRole("button", { name })).toBeNull();
+    cleanup();
+    await open(iepDesign({ can_manage: true, can_write: false, plan_status: IepPlanStatus.READY }), MANAGER);
+    for (const name of [IepText.MARK_READY, IepText.BACK_TO_DRAFT, IepNoteText.ADD_PLAN]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("offers no Delete Goal for a goal that cannot be deleted, so there is no button that is refused", async () => {
@@ -660,13 +649,11 @@ describe("/iep/students/[id]", () => {
     const PLAN_NOTE = { id: "9b1e0000-0000-4000-8000-000000000002", goal_id: null, text: "Add a goal about turn taking", author: "someone.else@millennia21.id", created_at: "2026-11-04T02:00:00.000Z", resolved_at: null };
     const withNotes = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ notes: [PLAN_NOTE, OTHER_GOAL_NOTE], open_note_count: 2, ...over });
 
-    it("lets the coordinator add a note to the plan or to a goal, and nobody else", async () => {
+    it("lets the coordinator add a note to a goal from its card, and nobody else", async () => {
       await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
-      expect(screen.getByRole("button", { name: IepNoteText.ADD_PLAN })).toBeInTheDocument();
       expect(await hasGoalAction(IepNoteText.ADD)).toBe(true);
       cleanup();
       await open(iepDesign(), WRITER);
-      expect(screen.queryByRole("button", { name: IepNoteText.ADD_PLAN })).toBeNull();
       expect(await hasGoalAction(IepNoteText.ADD)).toBe(false);
     });
 
@@ -688,17 +675,6 @@ describe("/iep/students/[id]", () => {
       expect(screen.getByText("Say how many greetings a day")).toBeInTheDocument();
     });
 
-    it("sends a note on the whole plan without a goal", async () => {
-      await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
-      const sentTo = mockApi({ [DESIGN]: [ok(iepDesign())], [iepNotesPath(PLAN_ID)]: [{ status: 201, body: { data: withNotes() } }] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepNoteText.ADD_PLAN }));
-      const dialog = screen.getByRole("dialog", { name: IepNoteText.TITLE });
-      await fireEvent.input(within(dialog).getByLabelText(IepNoteText.LABEL), { target: { value: "Add a goal about turn taking" } });
-      await userEvent.click(within(dialog).getByRole("button", { name: IepNoteText.SAVE }));
-
-      await vi.waitFor(() => expect(sent(sentTo, "POST")).toEqual({ goal_id: null, text: "Add a goal about turn taking" }));
-    });
 
     it("shows the notes of the plan above the goals and the notes of a goal on its card, to everyone", async () => {
       await open(withNotes(), READER);
@@ -738,17 +714,6 @@ describe("/iep/students/[id]", () => {
       await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain(IepNoteText.WITHDRAWN));
     });
 
-    it("keeps Mark Ready off while a note is open, and tells each person what is left to do", async () => {
-      await open(withNotes({ can_manage: true, can_write: false }), MANAGER);
-      expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeDisabled();
-      expect(screen.getByRole("status")).toHaveTextContent(IepStepText.WAIT_FOR_NOTES);
-      cleanup();
-      await open(withNotes({ can_write: true }), WRITER);
-      expect(screen.getByRole("status")).toHaveTextContent(IepStepText.RESOLVE_NOTES);
-      cleanup();
-      await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
-      expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeEnabled();
-    });
   });
 
   describe("the coordinator guides and reads", () => {
@@ -758,75 +723,17 @@ describe("/iep/students/[id]", () => {
       expect(screen.queryByRole("button", { name: IepText.ADD_GOAL })).toBeNull();
       expect(await hasGoalAction(IepText.NEW_VERSION)).toBe(false);
       expect(await hasGoalAction(IepGoalListText.DELETE)).toBe(false);
-      expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeInTheDocument();
     });
   });
 
   describe("readiness", () => {
-    it("marks a draft ready with the version it was read at, and says so", async () => {
-      await open(iepDesign({ can_manage: true, version: 4 }), MANAGER);
-      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 5, can_manage: true }))] });
 
-      await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
 
-      await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-      expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, readiness: "READY" });
-      expect(await screen.findByRole("button", { name: IepText.BACK_TO_DRAFT })).toBeInTheDocument();
-      expect(toast.items.map((item) => item.message)).toContain(IepText.READY_MARKED);
-    });
 
-    it("shows the reason as a message when the plan is not ready yet, and keeps the plan as it was", async () => {
-      await open(iepDesign({ can_manage: true }), MANAGER);
-      mockApi({ [DESIGN]: [ok(iepDesign({ can_manage: true }))], [iepReadinessPath(PLAN_ID)]: [{ status: 409, body: { errors: "An IEP is ready only with an active goal that has a responsible teacher" } }] });
 
-      await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
 
-      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("An IEP is ready only with an active goal that has a responsible teacher"));
-      expect(screen.getByRole("button", { name: IepText.MARK_READY })).toBeInTheDocument();
-    });
 
-    it("offers a way back to a draft for a ready plan, and nothing for a plan with no goals", async () => {
-      await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY }), MANAGER);
-      expect(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT })).toBeInTheDocument();
-    });
-
-    it("asks before taking a ready IEP back to a draft, and sends nothing when the answer is no", async () => {
-      const ask = vi.spyOn(confirm, "ask").mockResolvedValue(false);
-      await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY, version: 4 }), MANAGER);
-      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT }));
-
-      expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepText.DRAFT_TITLE, message: IepText.DRAFT_MESSAGE }));
-      expect(calls(fetch, "PUT")).toHaveLength(0);
-      expect(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT })).toBeInTheDocument();
-    });
-
-    it("takes it back to a draft with the version it was read at once the answer is yes", async () => {
-      vi.spyOn(confirm, "ask").mockResolvedValue(true);
-      await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY, version: 4 }), MANAGER);
-      const fetch = mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT, version: 5, can_manage: true }))] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepText.BACK_TO_DRAFT }));
-
-      await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-      expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, readiness: "DRAFT" });
-      expect(await screen.findByRole("button", { name: IepText.MARK_READY })).toBeInTheDocument();
-      expect(toast.items.map((item) => item.message)).toContain(IepText.DRAFT_MARKED);
-    });
-
-    it("asks nothing for Mark Ready", async () => {
-      const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
-      await open(iepDesign({ can_manage: true, version: 4 }), MANAGER);
-      mockApi({ [DESIGN]: [ok(iepDesign())], [iepReadinessPath(PLAN_ID)]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, version: 5, can_manage: true }))] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepText.MARK_READY }));
-
-      await screen.findByRole("button", { name: IepText.BACK_TO_DRAFT });
-      expect(ask).not.toHaveBeenCalled();
-    });
-
-    it("offers readiness to a manager only", async () => {
+    it("offers readiness to nobody on the plan tab: it is on the review page", async () => {
       await open(iepDesign({ can_manage: false }), WRITER);
       expect(screen.queryByRole("button", { name: IepText.MARK_READY })).toBeNull();
     });

@@ -16,7 +16,7 @@ import {
 import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepProgramRoute, iepReviewRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -245,13 +245,9 @@ export type IepStudentTab = { label: IepTabLabel; href: string };
 
 export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)}/plan`;
 
-// Reviewing the plans that wait to be marked ready, one after the other: the plan tab of the student, on the week that waits, with the
-// ribbon of the review.
-export const IEP_REVIEW_PARAM = "review";
-export const IEP_REVIEW_QUEUE = "queue";
-export const isReviewing = (search: Pick<URLSearchParams, "get">) => search.get(IEP_REVIEW_PARAM) === IEP_REVIEW_QUEUE;
-export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) =>
-  `${iepPlanRoute(item.student.id)}?${item.plan ? `${IEP_WEEK_PARAM}=${item.plan.period_start}&` : ""}${IEP_REVIEW_PARAM}=${IEP_REVIEW_QUEUE}`;
+// Reviewing the plans that wait to be marked ready, one after the other: a page of its own, on the week that waits, apart from the tabs
+// of the IEP of the student.
+export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) => withWeek(iepReviewRoute(item.student.id), item.plan?.period_start ?? null);
 
 // Until the plan is ready or closed there is only the plan: the overview would say nothing the plan does not. Once it is, the
 // overview comes first, with the weekly evidence and the report after the plan.
@@ -293,16 +289,27 @@ export type IepNextStep = { message: IepStepText };
 export function iepNextStep(design: IepDesign): IepNextStep | null {
   // A plan that is ready or closed has nothing left to do before the weeks.
   if (design.plan_status === IepPlanStatus.READY || design.plan_status === IepPlanStatus.CLOSED) return null;
-  if (design.goals.length === 0) return { message: IepStepText.ADD_GOAL };
-  if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE)) return { message: IepStepText.ALL_ACHIEVED };
-  if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE && goal.current.owners.length > 0)) return { message: IepStepText.ASSIGN_OWNER };
-  if (design.open_note_count > 0) return { message: design.can_write ? IepStepText.RESOLVE_NOTES : IepStepText.WAIT_FOR_NOTES };
+  const blocked = readyBlock(design);
+  if (blocked) return { message: blocked };
   return { message: design.can_manage ? IepStepText.MARK_READY : IepStepText.ASK_COORDINATOR };
+}
+
+// Why a plan cannot be marked ready yet, the same rules as the server: an active goal with someone responsible for it, and no note of
+// the coordinator left open. Null when it can.
+export function readyBlock(design: IepDesign): IepStepText | null {
+  if (design.goals.length === 0) return IepStepText.ADD_GOAL;
+  if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE)) return IepStepText.ALL_ACHIEVED;
+  if (!design.goals.some((goal) => goal.status === IepGoalStatus.ACTIVE && goal.current.owners.length > 0)) return IepStepText.ASSIGN_OWNER;
+  if (design.open_note_count > 0) return design.can_write ? IepStepText.RESOLVE_NOTES : IepStepText.WAIT_FOR_NOTES;
+  return null;
 }
 
 // ---- Goals of a plan
 
 export type GoalFilter = IepGoalStatus | typeof ALL_GOAL_STATUSES;
+
+// The filter of the goals of a plan is for a plan that has both active and achieved goals.
+export const hasBothGoalStatuses = (goals: readonly IepGoal[]) => goals.some((goal) => goal.status === IepGoalStatus.ACTIVE) && goals.some((goal) => goal.status === IepGoalStatus.ACHIEVED);
 
 export const visibleGoals = (goals: readonly IepGoal[], filter: GoalFilter): IepGoal[] => (filter === ALL_GOAL_STATUSES ? [...goals] : goals.filter((goal) => goal.status === filter));
 

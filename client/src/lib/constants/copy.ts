@@ -975,6 +975,9 @@ export enum IepReviewText {
   NOT_WAITING = "This plan is not waiting to be marked ready.",
   ADD_NOTE = "Add Note",
   NEXT = "Next",
+  PREVIOUS = "Previous",
+  TITLE = "Review Plan",
+  BACK_TO_LIST = "IEP Lists",
   REVIEW_PLAN = "Review Plan",
 }
 
@@ -1602,8 +1605,6 @@ export enum IepCoverageReasonText {
 }
 
 export enum IepGoalListText {
-  SHOW_DETAILS = "Show Details",
-  HIDE_DETAILS = "Hide Details",
   ROW_ACTIONS = "Goal Actions",
   FILTER_LEGEND = "Show Goals",
   ALL = "All Goals",

@@ -1,34 +1,30 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
   import IepGoalCard from "#lib/components/iep/IepGoalCard.svelte";
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
   import IepClosingSummary from "#lib/components/iep/IepClosingSummary.svelte";
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
-  import IepReviewRibbon from "#lib/components/iep/IepReviewRibbon.svelte";
   import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
   import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
   import { Button, Card, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
   import { IepGoalListText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
-  import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
+  import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus } from "#lib/constants/iep.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepRunningReportsState } from "#lib/stores/iep-running-reports.svelte.ts";
   import { CLOSING_TYPE } from "#lib/utils/iep-running.ts";
-  import { iepNextStep, isReviewing, notesOf } from "#lib/utils/iep.ts";
+  import { hasBothGoalStatuses, iepNextStep, notesOf } from "#lib/utils/iep.ts";
 
   // The student comes from the layout; this tab is the plan, with its goals.
   const state = useIepStudent();
   const design = $derived(state.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
   const next = $derived(design ? iepNextStep(design) : null);
-  const reviewing = $derived(isReviewing(page.url.searchParams) && design?.can_manage === true);
   // A ready plan with nothing written for this week yet: the next thing to do is the evidence.
   const askForEvidence = $derived(status === IepPlanStatus.READY && state.progressKnown && !currentWeekItem(state.weeks, schoolToday()) && design?.can_write === true);
   const goalFilters: { value: IepGoalStatus | typeof ALL_GOAL_STATUSES; label: string }[] = [
@@ -53,9 +49,6 @@
 </script>
 
 {#if design}
-  {#if reviewing}
-    <IepReviewRibbon student={state} />
-  {/if}
   {#if next}
     <IepNextStep {next} />
   {/if}
@@ -65,21 +58,12 @@
   {#if askForEvidence}
     <IepEvidenceHint studentId={design.student.id} />
   {/if}
-  <div class="actions">
-    {#if reviewing}
-      <!-- The ribbon has Mark Ready and Add Note while reviewing; they are not twice on the page. -->
-    {:else if design.can_manage && status === IepPlanStatus.DRAFT}
-      <Button label={IepText.MARK_READY} variant={ButtonVariant.OUTLINE} loading={state.saving} disabled={design.open_note_count > 0} onclick={() => state.setReadiness(IepReadiness.READY)} />
-    {:else if design.can_manage && status === IepPlanStatus.READY}
-      <Button label={IepText.BACK_TO_DRAFT} variant={ButtonVariant.OUTLINE} loading={state.saving} onclick={() => state.setReadiness(IepReadiness.DRAFT)} />
-    {/if}
-    {#if design.can_manage && design.version > 0 && !reviewing}
-      <Button label={IepNoteText.ADD_PLAN} variant={ButtonVariant.OUTLINE} onclick={() => state.openNote(null)} />
-    {/if}
-    {#if design.can_write}
+  <!-- Marking a plan ready and the notes of the coordinator are made on the page of the review, not among the tabs of the IEP. -->
+  {#if design.can_write}
+    <div class="actions">
       <Button label={IepText.ADD_GOAL} onclick={() => goto(state.goalAddress(null))} />
-    {/if}
-  </div>
+    </div>
+  {/if}
   {#if notesOf(design.notes, null).length > 0}
     <section class="plan-notes" aria-labelledby="plan-notes-title">
       <h2 id="plan-notes-title">{IepNoteText.PLAN_NOTES}</h2>
@@ -95,7 +79,10 @@
     <EmptyState title={IepText.NO_PLAN} message={design.can_write ? IepText.NO_PLAN_MESSAGE : undefined} />
   {:else}
     <Card>
-    <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
+    <!-- A plan has goals that are active or achieved; the filter is for a plan that has both. -->
+    {#if hasBothGoalStatuses(design.goals)}
+      <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
+    {/if}
     <div class="goals" aria-label={IepGoalListText.CAPTION}>
       {#each state.goalRows.rows as goal (goal.id)}
         <IepGoalCard {goal} {state} canWrite={design.can_write} canManage={design.can_manage} notes={notesOf(design.notes, goal.id)} />

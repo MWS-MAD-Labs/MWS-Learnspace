@@ -29,6 +29,7 @@ export const iepReportPrintRoute = (studentId: string, reportId: string) => `${i
 export const iepEvidenceRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/evidence`;
 export const iepProgramRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/program`;
 export const iepProgramPrintRoute = (studentId: string) => `${iepProgramRoute(studentId)}/print`;
+export const iepReviewRoute = (studentId: string) => `${Route.IEP}/review/${encodeURIComponent(studentId)}`;
 export const iepStudentRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}`;
 export const studentObservationsRoute = (studentId: string) => `${Route.OBSERVATIONS}/students/${encodeURIComponent(studentId)}`;
 

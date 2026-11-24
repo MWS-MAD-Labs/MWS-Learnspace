@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, hasBothGoalStatuses, readyBlock, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -399,5 +399,24 @@ describe("where a page goes when the week changes", () => {
     expect(iepNextStep(iepDesign({ plan_status: IepPlanStatus.CLOSED }))).toBeNull();
     expect(iepNextStep(iepDesign({ plan_status: IepPlanStatus.READY }))).toBeNull();
     expect(iepNextStep(iepDesign({ plan_status: IepPlanStatus.DRAFT, goals: [] }))?.message).toBe(IepStepText.ADD_GOAL);
+  });
+});
+
+describe("what keeps a plan from being marked ready", () => {
+  const owned = iepGoal();
+  it("is no goal, no active goal, no one responsible, or a note left open, in that order, and nothing when none holds", () => {
+    expect(readyBlock(iepDesign({ goals: [] }))).toBe(IepStepText.ADD_GOAL);
+    expect(readyBlock(iepDesign({ goals: [iepGoal({ status: IepGoalStatus.ACHIEVED })] }))).toBe(IepStepText.ALL_ACHIEVED);
+    expect(readyBlock(iepDesign({ goals: [iepGoal({ current: iepVersion({ owners: [] }) })] }))).toBe(IepStepText.ASSIGN_OWNER);
+    expect(readyBlock(iepDesign({ goals: [owned], open_note_count: 1, can_write: true }))).toBe(IepStepText.RESOLVE_NOTES);
+    expect(readyBlock(iepDesign({ goals: [owned], open_note_count: 1, can_write: false }))).toBe(IepStepText.WAIT_FOR_NOTES);
+    expect(readyBlock(iepDesign({ goals: [owned] }))).toBeNull();
+  });
+
+  it("shows the filter of the goals only for a plan with both active and achieved goals", () => {
+    const achieved = iepGoal({ status: IepGoalStatus.ACHIEVED });
+    expect(hasBothGoalStatuses([owned])).toBe(false);
+    expect(hasBothGoalStatuses([achieved])).toBe(false);
+    expect(hasBothGoalStatuses([owned, achieved])).toBe(true);
   });
 });

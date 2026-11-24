@@ -8,7 +8,7 @@ import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
-import { goalFormAddress, visibleGoals, type GoalFilter } from "#lib/utils/iep.ts";
+import { goalFormAddress, visibleGoals, type GoalFilter, readyBlock } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
@@ -387,8 +387,8 @@ export class IepDesignState {
   async setReadiness(readiness: IepReadiness) {
     const design = this.design;
     if (!design || this.saving) return;
-    // A plan with a note left open is not marked ready, so nothing is sent.
-    if (readiness === IepReadiness.READY && design.open_note_count > 0) return;
+    // A plan that does not meet what the server asks is not marked ready, so nothing is sent.
+    if (readiness === IepReadiness.READY && readyBlock(design) !== null) return;
     // Taking the IEP back to a draft pauses what depends on it, so it is asked first.
     if (readiness === IepReadiness.DRAFT && !(await confirm.ask({ title: IepText.DRAFT_TITLE, message: IepText.DRAFT_MESSAGE, confirmLabel: IepText.DRAFT_TITLE }))) return;
     this.saving = true;
