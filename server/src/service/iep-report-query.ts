@@ -158,12 +158,16 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
   const guardianCount = await prismaClient.guardian.count({ where: { student_id: report.student_id, is_active: true } });
   const published = report.publications[0] ?? null;
   const latest = report.versions[0]!;
+  const classRow = await prismaClient.student.findUnique({ where: { id: report.student_id }, select: { class: { select: { name: true, grade: { select: { name: true } } } } } });
+  const supports = await prismaClient.studentSupport.findMany({ where: { student_id: report.student_id }, orderBy: { member_name: "asc" }, select: { member_name: true } });
   const ended = periodEnded(report.period_end);
   // Sent as soon as the weeks it stands on are written, not at the end of its days.
   const ready = await readyToSend(report);
   return {
     id: report.id,
     student: report.student,
+    class_label: classRow?.class ? `${classRow.class.grade.name} ${classRow.class.name}` : null,
+    se_teachers: supports.map((support) => support.member_name),
     plan_id: report.plan_id,
     report_type: report.report_type,
     period_start: formatIsoDate(report.period_start),

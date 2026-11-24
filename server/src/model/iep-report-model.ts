@@ -165,6 +165,9 @@ export type IepReportReviewResponse = {
 export type IepReportResponse = {
   id: string;
   student: { id: string; nis: string | null; full_name: string };
+  // "9 Monte Rosa": the grade and the class of the student, and the SE teachers of the student, as the paper names them.
+  class_label: string | null;
+  se_teachers: string[];
   // The plan the report closes; null for a semester summary.
   plan_id: string | null;
   report_type: IepReportType;

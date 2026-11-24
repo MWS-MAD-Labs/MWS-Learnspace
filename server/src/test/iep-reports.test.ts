@@ -206,6 +206,8 @@ describe("the weekly report of a plan", () => {
     expect(report).toMatchObject({ plan_id: planId, report_type: IepReportType.WEEKLY, period_start: W2, period_end: addDays(W2, 6), status: IepReportStatus.GENERATED, can_submit: true, period_ended: true });
     expect(report.current.snapshot.goals[0]).toMatchObject({ goal_id: goalId, evidence_count: 1 });
     expect(report.current.snapshot.entries.map((item) => item.week_starting)).toEqual([W2]);
+    // The grade and the class, and the SE teachers of the student, as the paper names them.
+    expect([report.class_label, report.se_teachers]).toEqual(["Grade 1 Class a", ["Teacher rp-ana"]]);
     expect((await prismaClient.iepPlan.findUniqueOrThrow({ where: { id: planId } })).closed_at).toBeNull();
     await submit(await signIn(teacher, WRITER), report);
     expect((await prismaClient.iepPlan.findUniqueOrThrow({ where: { id: planId } })).closed_at).not.toBeNull();
