@@ -121,7 +121,7 @@ export enum IepErrorMessage {
   COMMENT_REQUIRED = "A comment is required to ask for a revision",
   REPORT_NOT_FOUND = "Report not found",
   REPORT_COVERAGE_INCOMPLETE = "Some weeks of this period still have no submitted evidence",
-  REPORT_PERIOD_NOT_ENDED = "This period has not ended yet",
+  REPORT_SUMMARY_NOT_READY = "The weekly reports of these weeks are not approved yet:",
   WEEK_NO_SCHOOL = "There is no school this week",
   REPORT_STALE = "The evidence changed since this report was generated. Generate it again",
   REPORT_NOT_APPROVED = "Only an approved report can be published",

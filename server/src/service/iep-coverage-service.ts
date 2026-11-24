@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepCoverageStatus, IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { AttendanceStatus, IepEvidenceStatus, IepGoalStatus } from "../generated/prisma/client";
+import { AttendanceStatus, IepEvidenceStatus, IepGoalStatus, IepReportStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
@@ -33,28 +33,46 @@ export class IepCoverageService {
     const end = formatIsoDate(plan.period_end);
     const weeks = await IepCoverageService.weeks(plan);
     const periodEnded = end < todayIn(SCHOOL_TIME_ZONE);
-    const complete = periodEnded && weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED) && !weeks.some((week) => OWED.includes(week.status));
+    const complete = weeks.some((week) => week.status === IepCoverageStatus.SUBMITTED) && !weeks.some((week) => OWED.includes(week.status));
     return { plan_id: plan.id, period_start: start, period_end: end, period_ended: periodEnded, complete, weeks };
   }
 
-  // The report of a plan is made, sent for review and approved once its week is over and the week it asks for is written. With
-  // no week submitted at all, the report refuses for that reason instead, so this lets it pass. It returns how many weeks were
-  // asked for and written.
+  // The report of a plan is made, sent for review and approved once the week it asks for is written, without waiting for the last day
+  // of the week. With no week submitted at all, the report refuses for that reason instead, so this lets it pass. It returns how many
+  // weeks were asked for and written.
   static async assertReady(planId: string) {
-    const { weeks, period_ended: periodEnded } = await IepCoverageService.forPlan(planId);
-    if (!periodEnded) throw new ResponseError(409, IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
+    const { weeks } = await IepCoverageService.forPlan(planId);
     if (weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
     const asked = weeks.filter((week) => ASKED.includes(week.status));
     return { expected: asked.length, written: asked.filter((week) => week.status === IepCoverageStatus.SUBMITTED).length };
   }
 
-  // The same, for a report that exists. A summary stands on the weekly reports it was made of, and waits for the end of its days.
-  static async assertReportReady(report: { plan_id: string | null; period_end: Date }) {
-    if (report.plan_id === null) {
-      if (formatIsoDate(report.period_end) >= todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(409, IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
+  // The same, for a report that exists. A summary stands on the weekly reports of its days: it is ready once every plan of its days that
+  // asks for evidence has its weekly report approved, with no wait for its last day. A plan of weeks of no school, or with no goal, asks for none.
+  static async assertReportReady(report: { plan_id: string | null; student_id: string; period_start: Date; period_end: Date }) {
+    if (report.plan_id !== null) {
+      await IepCoverageService.assertReady(report.plan_id);
       return;
     }
-    await IepCoverageService.assertReady(report.plan_id);
+    const waiting = await IepCoverageService.weeksWaitedFor(report.student_id, report.period_start, report.period_end);
+    if (waiting.length > 0) throw new ResponseError(409, `${IepErrorMessage.REPORT_SUMMARY_NOT_READY} ${waiting.join(", ")}`);
+  }
+
+  // The first days of the weeks of a student in some days that a summary still waits for: a plan that asks for evidence and has no approved
+  // weekly report.
+  static async weeksWaitedFor(studentId: string, from: Date, to: Date): Promise<string[]> {
+    const plans = await prismaClient.iepPlan.findMany({
+      where: { student_id: studentId, period_start: { gte: from, lte: to } },
+      select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true, report: { select: { status: true } } },
+      orderBy: { period_start: "asc" },
+    });
+    const waiting: string[] = [];
+    for (const plan of plans) {
+      if (plan.report?.status === IepReportStatus.APPROVED) continue;
+      const { weeks } = await IepCoverageService.forPlan(plan);
+      if (weeks.some((week) => ASKED.includes(week.status))) waiting.push(formatIsoDate(plan.period_start));
+    }
+    return waiting;
   }
 
   // How many stretches a plan asks for and how many of them were written.

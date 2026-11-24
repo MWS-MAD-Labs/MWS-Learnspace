@@ -18,6 +18,7 @@ import {
 import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
 import { IepAccessService } from "./iep-access-service";
+import { IepCoverageService } from "./iep-coverage-service";
 
 type Db = Prisma.TransactionClient | typeof prismaClient;
 
@@ -81,6 +82,17 @@ export async function staleIds(db: Db, all: readonly (Period & { id: string; pla
       .map((report) => report.id),
   ]);
 }
+
+// Whether the report has all it waits for: the weeks of its plan are written, or the weekly reports of its days are approved.
+const readyToSend = async (report: ReportRow) => {
+  try {
+    await IepCoverageService.assertReportReady(report);
+    return true;
+  } catch (error) {
+    if (error instanceof ResponseError) return false;
+    throw error;
+  }
+};
 
 const periodEnded = (periodEnd: Date) => formatIsoDate(periodEnd) < todayIn(SCHOOL_TIME_ZONE);
 
@@ -147,6 +159,8 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
   const published = report.publications[0] ?? null;
   const latest = report.versions[0]!;
   const ended = periodEnded(report.period_end);
+  // Sent as soon as the weeks it stands on are written, not at the end of its days.
+  const ready = await readyToSend(report);
   return {
     id: report.id,
     student: report.student,
@@ -173,7 +187,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
       created_at: review.created_at.toISOString(),
     })),
     period_ended: ended,
-    can_submit: canWrite && !stale && ended && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
+    can_submit: canWrite && !stale && ready && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
     can_review:
       (report.status === IepReportStatus.COORDINATOR_REVIEW && has(principal, Permission.IEP_MANAGE)) ||
       (report.status === IepReportStatus.DIRECTOR_REVIEW && has(principal, Permission.IEP_APPROVE)),

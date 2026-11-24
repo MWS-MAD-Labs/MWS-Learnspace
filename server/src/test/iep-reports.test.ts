@@ -154,6 +154,17 @@ async function clearExtras() {
 }
 
 describe("the weekly report of a plan", () => {
+  it("can be sent in the week it is written, before the week is over", async () => {
+    const week = monday(0);
+    const { planId } = await weekPlan("ana", teacher, week);
+    const cookie = await signIn(teacher, WRITER);
+
+    const report = (await generate(planId, cookie)).body.data!;
+
+    expect(report).toMatchObject({ period_ended: false, can_submit: true });
+    expect((await submit(cookie, report)).body.data).toMatchObject({ status: IepReportStatus.COORDINATOR_REVIEW });
+  });
+
   it("keeps where a goal sits in the IEP of the semester: the short term goal it follows and the long term goal over it", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2);
     const cookie = await signIn(teacher, WRITER);
@@ -543,17 +554,21 @@ describe("the monthly, mid semester and semester reports", () => {
     expect((await getReport(cookie, month.id)).body.data!.is_stale).toBe(true);
   });
 
-  it("goes to review only once its days are over, and is built only from approved weekly reports in the school year", async () => {
+  it("goes to review as soon as the weekly reports of its days are approved, not at its last day, and waits for a week of its days that is not approved", async () => {
     const cookie = await signIn(teacher, WRITER);
     expect(await IepReportAutomationService.syncStudent(world.id("ana"))).toBe(0);
     await approvedWeeks([W1]);
     const now = (await summaryOf(cookie, "ana", { period_start: `${todayIn(SCHOOL_TIME_ZONE).slice(0, 7)}-01` })).status;
     expect(now).toBe(404);
     const semester = (await summaryOf(cookie, "ana", { report_type: "SEMESTER", period_start: "2026-07-13" })).body.data!;
-    expect(semester).toMatchObject({ period_ended: false, can_submit: false });
-    expect((await submit(cookie, semester)).body.errors).toBe(IepErrorMessage.REPORT_PERIOD_NOT_ENDED);
-    const month = (await summaryOf(cookie, "ana")).body.data!;
-    expect(month).toMatchObject({ period_ended: true, can_submit: true });
+    expect(semester).toMatchObject({ period_ended: false, can_submit: true });
+
+    // A week of its days with evidence written and the weekly report not yet approved is waited for.
+    await weekPlan("ana", teacher, W2);
+    const waiting = (await summaryOf(cookie, "ana", { report_type: "SEMESTER", period_start: "2026-07-13" })).body.data!;
+    expect(waiting.can_submit).toBe(false);
+    const refused = await submit(cookie, waiting);
+    expect([refused.status, refused.body.errors]).toEqual([409, `${IepErrorMessage.REPORT_SUMMARY_NOT_READY} ${W2}`]);
   });
 
   it("is for the SE teacher of the student, and goes to the coordinator, then the director", async () => {
