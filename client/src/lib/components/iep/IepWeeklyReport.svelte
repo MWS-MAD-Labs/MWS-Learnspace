@@ -13,11 +13,13 @@
 
   // The weekly report of the week looked at: its state, the way to it and to its PDF, and the SE teacher sends it to the coordinator from
   // here once the week is submitted. A week with no report says why.
-  let { studentId }: { studentId: string } = $props();
+  // `given` is the report of another period, such as the month; left out, it is the report of the week looked at. `empty` is what a period with
+  // no report says.
+  let { studentId, report: given, empty, onsent }: { studentId: string; report?: { id: string; status: string } | null; empty?: string; onsent?: () => void } = $props();
 
   const student = useIepStudent();
   const plan = $derived(student.plans.find((item) => item.id === student.design?.plan?.id) ?? null);
-  const report = $derived(plan?.units.find((unit) => unit.week_starting === student.weekLooked)?.report ?? null);
+  const report = $derived(given !== undefined ? given : (plan?.units.find((unit) => unit.week_starting === student.weekLooked)?.report ?? null));
   let detail = $state<IepReport | null>(null);
   let sending = $state(false);
 
@@ -44,6 +46,7 @@
     await read(detail.id);
     student.markStale();
     void student.refreshIfStale();
+    onsent?.();
   }
 </script>
 
@@ -57,7 +60,7 @@
     {/if}
   </div>
 {:else}
-  <p class="line"><Badge label={IepRunningText.NO_REPORT} tone={BadgeTone.NEUTRAL} /> <span class="muted">{IepWeeklyText.NO_REPORT}</span></p>
+  <p class="line"><Badge label={IepRunningText.NO_REPORT} tone={BadgeTone.NEUTRAL} /> <span class="muted">{empty ?? IepWeeklyText.NO_REPORT}</span></p>
 {/if}
 
 <style lang="scss">

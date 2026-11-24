@@ -76,6 +76,11 @@ export function monthRows(calendar: readonly { month: string }[], reports: reado
   return today === null ? rows : rows.filter((row) => row.item !== null || row.month <= today.slice(0, 7));
 }
 
+// The months of the school year for the card of months, each with the report of the month when the system has made one. Before the calendar is
+// known, the months of the plans.
+export const monthRowsOf = (calendar: readonly { month: string }[], plans: readonly { month: string }[], reports: readonly IepReportItem[]): MonthRow[] =>
+  monthRows(calendar.length > 0 ? calendar : plans, reports);
+
 // ---- A month by its weeks
 
 // The months of the school year in order, and the one before and the one after a month, for the page of a month to move by.

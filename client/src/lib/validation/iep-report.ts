@@ -15,6 +15,8 @@ export const reportSnapshotSchema = z.object({
   period_start: date,
   period_end: date,
   generated_at: z.string(),
+  // What the SE teacher wrote about a month or a semester.
+  narrative: z.string().max(LIMITS.IEP_NARRATIVE_MAX).optional(),
   goals: z
     .array(
       z.object({

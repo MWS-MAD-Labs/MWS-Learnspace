@@ -238,6 +238,7 @@ const reportQuery = (params: Partial<Record<IepReportQuery, string>>) => new URL
 export const iepStudentReportsPath = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `${iepStudentPath(studentId)}/reports?${reportQuery(params)}`;
 export const iepReportQueuePath = (params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `/api/iep/report-queue?${reportQuery(params)}`;
 export const iepReportPath = (reportId: string): IepPath => `/api/iep/reports/${encodeURIComponent(reportId)}`;
+export const iepReportNarrativePath = (reportId: string): IepPath => `${iepReportPath(reportId)}/narrative`;
 export const iepReportSubmitPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/submit`;
 export const iepReportDecisionPath = (reportId: string, stage: "coordinator" | "director"): IepPath => `${iepReportPath(reportId)}/${stage}-decision`;
 

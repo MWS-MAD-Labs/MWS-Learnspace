@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { IepClosingText } from "#lib/constants/copy.ts";
+import { iepReportNarrativePath, iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
+import { IepClosingText, IepMonthSectionText } from "#lib/constants/copy.ts";
 import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -108,26 +109,69 @@ describe("the Plan tab in a week that closes a period", () => {
 
 describe("/iep/students/[id]/monthly", () => {
   const page = { items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } };
+  const PATH = iepReportPath(MONTH_ID);
+  const monthDetail = (over: Record<string, unknown> = {}) => detail(monthly, { status: "GENERATED", version: 3, ...over });
+  const open = (detailBody: ReturnType<typeof ok> | null = ok(monthDetail()), listBody = page, routes: Parameters<typeof mockApi>[0] = {}) =>
+    openMonthly({ [LIST]: [ok(listBody)], ...(detailBody ? { [PATH]: [detailBody] } : {}), ...routes }, MonthlyPage);
 
-  it("lists the months of the school year with how many weeks have a report, the report of the month, and the way in", async () => {
-    await openMonthly({ [LIST]: [ok(page)] }, MonthlyPage);
+  it("reads the month as numbered sections: how each goal began, what was done, where it stands, the notes, the narrative, the weeks and the report", async () => {
+    await open();
 
-    const table = await screen.findByRole("table", { name: "Months of the school year" });
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()))).toEqual([
-      ["October 2026", "0 of 1", "No report yet", "Open Month"],
-      ["November 2026", "1 of 2", "In Progress", "Open Month"],
-    ]);
-    expect(within(table).getByRole("link", { name: "November 2026" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/monthly/2026-11");
+    await screen.findByRole("heading", { name: /Initial Condition/ });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Initial Condition", "2Intervention", "3Output", "4Strengths and Challenges", "5Summary Narrative", "6Weeks", "7Monthly Report"]);
+    expect(screen.getAllByText("Greets a classmate by name").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText("Warm and eager")).toBeInTheDocument();
+    const weeks = within(screen.getByRole("table", { name: "Weeks of the month" }));
+    expect(weeks.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))[0]).toEqual(["Week 1", "2 Nov to 8 Nov 2026", "Approved"]);
+    expect(screen.getAllByRole("link", { name: "Open Report" }).map((link) => link.getAttribute("href"))).toContain(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${MONTH_ID}`);
+  });
+
+  it("lets the SE teacher write the narrative, with Save off until it differs, and keeps what the server returns", async () => {
+    const saved = monthDetail({ version: 4, current: { ...monthDetail().current, snapshot: reportSnapshot({ report_type: IepReportType.MONTHLY, narrative: "A steady month." }) } });
+    const fetch = (await open(ok(monthDetail()), page, { [iepReportNarrativePath(MONTH_ID)]: [ok(saved)] })) as unknown as ReturnType<typeof vi.fn>;
+    await screen.findByRole("heading", { name: /Summary Narrative/ });
+    expect(screen.getByText(IepMonthSectionText.NARRATIVE_EMPTY)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE }));
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await fireEvent.input(screen.getByRole("textbox"), { target: { value: "  A steady month.  " } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PUT")).toBe(true));
+    const put = fetch.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT")!;
+    expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ expected_version: 3, narrative: "A steady month." });
+    expect(await screen.findByText("A steady month.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("marks the narrative as still to write, and offers no pencil to a reader or once the report is with the coordinator", async () => {
+    await open();
+    await screen.findByRole("heading", { name: /Summary Narrative/ });
+    expect(document.getElementById("month-narrative")!.classList.contains("needed")).toBe(true);
+    cleanup();
+
+    await open(ok(monthDetail({ status: "COORDINATOR_REVIEW" })));
+    await screen.findByRole("heading", { name: /Summary Narrative/ });
+    expect(screen.queryByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE })).toBeNull();
+    expect(document.getElementById("month-narrative")!.classList.contains("needed")).toBe(false);
+  });
+
+  it("says the report is not made yet when the month has none", async () => {
+    await open(null, { items: [], paging: { page: 1, size: 100, total: 0, total_pages: 0 } });
+
+    await screen.findByRole("heading", { name: /Summary Narrative/ });
+    expect(screen.getAllByText(IepMonthSectionText.NO_REPORT).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE })).toBeNull();
   });
 });
 
 describe("/iep/students/[id]/monthly/[month]", () => {
-  it("lists each week of the month, a week with no report saying why, and the way to a report or to the week", async () => {
+  it("is the same document for the month the address names", async () => {
     const { page } = await import("$app/state");
     (page.params as Record<string, string>).month = "2026-11";
     try {
-      await openMonthly({ [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })] }, MonthPage);
+      await openMonthly({ [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })], [iepReportPath(MONTH_ID)]: [ok(detail(monthly, { status: "GENERATED" }))] }, MonthPage);
 
       const table = await screen.findByRole("table", { name: "Weeks of the month" });
       const rows = within(table).getAllByRole("row").slice(1);
@@ -139,7 +183,6 @@ describe("/iep/students/[id]/monthly/[month]", () => {
       ]);
       expect(within(rows[0]!).getByRole("link", { name: "Open Report" })).toHaveAttribute("href", `/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${REPORT_ID}`);
       expect(within(rows[1]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-11-09");
-      expect(screen.getByText("Monthly Report")).toBeInTheDocument();
     } finally {
       delete (page.params as Record<string, string>).month;
     }

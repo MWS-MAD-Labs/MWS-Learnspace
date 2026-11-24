@@ -1825,6 +1825,35 @@ export enum IepWeeklyText {
   SEND = "Send to Coordinator",
 }
 
+export enum IepMonthSectionText {
+  INITIAL = "Initial Condition",
+  INTERVENTION = "Intervention",
+  OUTPUT = "Output",
+  STRENGTHS_CHALLENGES = "Strengths and Challenges",
+  NARRATIVE = "Summary Narrative",
+  WEEKS = "Weeks",
+  REPORT = "Monthly Report",
+  NARRATIVE_LABEL = "What the month shows",
+  NARRATIVE_EMPTY = "Not written yet.",
+  NARRATIVE_HINT = "Written by the SE teacher over the weekly reports of the month.",
+  EDIT_NARRATIVE = "Edit Section: Summary Narrative",
+  SAVED = "Narrative saved.",
+  NO_REPORT = "The monthly report is made once a weekly report of the month is approved.",
+  NO_GOALS = "No goal was written about in this month yet.",
+  FIRST_WEEK = "First week",
+  LATEST_WEEK = "Latest week",
+  STRATEGY = "Strategy and Support",
+  STATUS = "Status",
+  SCORES = "Scores by Week",
+  STRENGTHS = "Strengths",
+  CHALLENGES = "Challenges",
+  MONTHS = "Months",
+  NO_PLAN = "No plan for this month",
+  SEND = "Send to Coordinator",
+  OPEN_PDF = "Open PDF",
+  FAILED = "The month could not be read.",
+}
+
 export enum IepMonthlyText {
   TITLE = "IEP Monthly",
   MONTHS_CAPTION = "Months of the school year",

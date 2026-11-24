@@ -1,12 +1,12 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportCoveragePath, iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { iepReportCoveragePath, iepReportDecisionPath, iepReportNarrativePath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
 import { IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
+import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -24,6 +24,11 @@ export const fetchStudentReports = (studentId: string, params: Partial<Record<Ie
 export const fetchReportQueue = (params: Partial<Record<IepReportQuery, string>>): Promise<ApiResult<IepReportList>> => read(iepReportQueuePath(params), reportListResponseSchema);
 
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
+
+// What the SE teacher wrote about the month or the semester, against the version of the report it was read at.
+export async function setReportNarrative(reportId: string, body: { expected_version: number; narrative: string }): Promise<ChangeResult<IepReport>> {
+  return change(await putJsonWithRefresh(iepReportNarrativePath(reportId), body), [HttpStatus.OK], parseReport);
+}
 
 type Reviewed = { expected_version: number; expected_report_version_id: string };
 

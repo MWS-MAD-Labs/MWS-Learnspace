@@ -547,3 +547,47 @@ describe("the weeks of one plan of a month", () => {
     expect(picker.getByRole("button", { name: IepPlanText.THIS_WEEK })).toBeInTheDocument();
   });
 });
+
+describe("the months beside the page of a month", () => {
+  const OCT = "4e7a0000-0000-4000-8000-0000000000c1";
+  const unit = (week_starting: string, week_number: number) => ({ week_starting, week_number, evidence_state: "NOT_STARTED", report: null });
+  const plan = (id: string, month: string, start: string, end: string) => ({
+    id, period_start: start, period_end: end, weeks: 1, copied_from_id: null, month, week_number: 1, days: 30, closing: ["MONTH"],
+    plan_status: IepPlanStatus.READY, goal_count: 1, evidence_state: "NOT_STARTED", report: null, units: [unit(start, 1)],
+  });
+  const items = [plan(PLAN_ID, "2026-11", "2026-11-01", "2026-11-30"), plan(OCT, "2026-10", "2026-10-01", "2026-10-31")];
+  const calendar = [["2026-10", "2026-10-01", "2026-10-31"], ["2026-11", "2026-11-01", "2026-11-30"]].map(([month, start_date, end_date], index) => ({
+    id: `6a000000-0000-4000-8000-00000000020${index}`, month, week_number: 1, start_date, end_date, days: 30, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false, started: true,
+  }));
+  const older = () => iepDesign({ plan_status: IepPlanStatus.READY, plan: iepPlanInfo({ id: OCT, period_start: "2026-10-01", period_end: "2026-10-31", month: "2026-10", weeks: 1 }) });
+
+  it("lists the months instead of the weeks, marks the one looked at, and opens another month as the month document", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepMonthlyRoute(IEP_STUDENT_ID)}`);
+    goto.mockClear();
+    mockApi({
+      [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, plan: iepPlanInfo({ ...items[0], units: undefined } as never) }))],
+      [iepPlanReadPath(OCT)]: [ok(older())],
+      [PLANS]: Array(3).fill(ok({ items })),
+      [iepWeeksPath()]: [ok({ items: calendar })],
+      [iepEvidenceWeeksPath(PLAN_ID)]: [ok({ items: [], no_school_weeks: [] })],
+      [iepEvidenceWeeksPath(OCT)]: [ok({ items: [], no_school_weeks: [] })],
+      [iepProgressPath(PLAN_ID)]: [ok(iepProgress())],
+      [iepProgressPath(OCT)]: [ok(iepProgress())],
+      [iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" })]: [ok({ items: [], paging: { page: 1, size: 20, total: 0, total_pages: 1 } })],
+    });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    render(Layout, { children });
+    await screen.findByRole("heading", { name: "Alya Putri" });
+    const months = within(await screen.findByRole("complementary", { name: "Months" }));
+
+    expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
+    expect(months.getAllByRole("button").map((button) => button.textContent?.replace(/\s+/g, " ").trim())).toEqual(["October2026", "November2026"]);
+    expect(months.getByRole("button", { name: /November/ })).toHaveAttribute("aria-current", "true");
+
+    await userEvent.click(months.getByRole("button", { name: /October/ }));
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(expect.stringContaining(iepMonthlyRoute(IEP_STUDENT_ID)), { replaceState: true }));
+    await vi.waitFor(() => expect(months.getByRole("button", { name: /October/ })).toHaveAttribute("aria-current", "true"));
+  });
+});

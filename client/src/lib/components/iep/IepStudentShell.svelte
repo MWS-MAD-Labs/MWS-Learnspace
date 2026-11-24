@@ -6,16 +6,18 @@
   import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
+  import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import IepWeekPanel from "#lib/components/iep/IepWeekPanel.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { Route } from "#lib/constants/routes.ts";
+  import { iepMonthlyRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, onWeekPage, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planMonthName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, onMonthPage, onWeekPage, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planMonthName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -51,7 +53,18 @@
   const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs, studentId) ?? "", week));
 
   // The semester and the months are not a week, so they have no weeks beside them; the weeks, and the pages of a week, have.
-  const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && onWeekPage(page.url.pathname, studentId));
+  const monthPage = $derived(onMonthPage(page.url.pathname, studentId));
+  const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && (onWeekPage(page.url.pathname, studentId) || monthPage));
+  // The months of the school year with their reports, for the card beside the page of a month.
+  const monthRows = $derived(monthRowsOf(student.calendar, student.plans, student.recentReports));
+  const planOfMonth = (month: string) => student.plans.find((plan) => plan.month === month) ?? null;
+  async function pickMonth(month: string) {
+    const plan = planOfMonth(month);
+    if (!plan) return;
+    await student.selectPlan(plan.id);
+    if (!student.design) return;
+    await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
+  }
 
   // The address is set once, from the week that is now looked at: a week whose plan is not ready goes to the plan, the others stay on
   // the page they are on. Two moves of the address, one to the plan and one back to the page left, left the page empty.
@@ -93,6 +106,9 @@
         </div>
         {#if showPanel}
           <div class="side">
+          {#if monthPage}
+            <IepMonthPanel rows={monthRows} selected={design.plan?.month ?? ""} hasPlan={(month) => planOfMonth(month) !== null} onselect={(month) => pickMonth(month)} />
+          {:else}
           <IepWeekPanel
             months={months}
             month={shownMonth}
@@ -103,6 +119,7 @@
             onmonth={(month) => student.setWeekMonth(month)}
             onthisweek={() => pick(null)}
           />
+          {/if}
             {#if student.sections.length > 0}<IepSectionsIndex sections={student.sections} />{/if}
           </div>
         {/if}

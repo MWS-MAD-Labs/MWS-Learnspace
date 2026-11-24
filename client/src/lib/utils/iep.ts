@@ -289,6 +289,9 @@ export const onWeekPage = (pathname: string, studentId: string) => {
   return pathname === iepStudentRoute(studentId) || (!pathname.startsWith(`${iepPlanRoute(studentId)}/goal`) && [iepWeeklyRoute(studentId), iepPlanRoute(studentId), iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some(under));
 };
 
+// The pages of a month: the months of the school year are beside them, in place of the weeks.
+export const onMonthPage = (pathname: string, studentId: string) => pathname === iepMonthlyRoute(studentId) || pathname.startsWith(`${iepMonthlyRoute(studentId)}/`);
+
 // The pages that wait for a ready plan: the weeks, the evidence, the months and the reports. Until then the address goes to the plan.
 export const leavesForPlan = (pathname: string, studentId: string) =>
   [iepWeeklyRoute(studentId), iepEvidenceRoute(studentId), iepMonthlyRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
