@@ -16,7 +16,7 @@ import {
 import { ALL_GOAL_STATUSES, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepProgramRoute, iepReviewRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepMonthlyRoute, iepProgramRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -249,36 +249,47 @@ export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)
 // of the IEP of the student.
 export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) => withWeek(iepReviewRoute(item.student.id), item.plan?.period_start ?? null);
 
-// Until the plan is ready or closed there is only the plan: the overview would say nothing the plan does not. Once it is, the
-// overview comes first, with the weekly evidence and the report after the plan.
+// The IEP of a student is three documents, one after the other: the semester, the months and the weeks. The semester is the program the
+// weeks follow, so it is there from the start and comes first; the months wait for a plan that is ready or closed.
 export function iepStudentTabs(studentId: string, ready: boolean): IepStudentTab[] {
-  const plan = { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) };
-  // The IEP of the semester is the program the weeks follow, so it is there from the start and comes first.
   const program = { label: IepTabLabel.PROGRAM, href: iepProgramRoute(studentId) };
-  if (!ready) return [program, plan];
-  return [
-    program,
-    { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) },
-    plan,
-    { label: IepTabLabel.EVIDENCE, href: iepEvidenceRoute(studentId) },
-    { label: IepTabLabel.REPORTS, href: iepStudentReportsRoute(studentId) },
-  ];
+  const weekly = { label: IepTabLabel.WEEKLY, href: iepWeeklyRoute(studentId) };
+  if (!ready) return [program, weekly];
+  return [program, { label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) }, weekly];
 }
 
-// The tab that holds a page: the longest tab address the path starts with, so a report keeps Reports lit.
-export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[]): string | undefined {
-  return tabs
+// The pages that belong to a tab without being under its address: a report to the months, the plan, the evidence and its goal page to the
+// weeks.
+const tabOf = (pathname: string, studentId: string): string | undefined => {
+  const under = (route: string) => pathname === route || pathname.startsWith(`${route}/`);
+  if (under(iepStudentReportsRoute(studentId))) return iepMonthlyRoute(studentId);
+  if (under(iepPlanRoute(studentId)) || under(iepEvidenceRoute(studentId))) return iepWeeklyRoute(studentId);
+  return undefined;
+};
+
+// The tab that holds a page: the longest tab address the path starts with, or the tab the page belongs to.
+export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[], studentId = ""): string | undefined {
+  const own = tabs
     .filter((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  if (own) return own;
+  const other = studentId ? tabOf(pathname, studentId) : undefined;
+  return tabs.some((tab) => tab.href === other) ? other : undefined;
 }
 
 // Where a page goes when the week looked at changes: the page it is on, or the plan when the week has a plan that is not ready and the
 // page is one of those that wait for a ready plan. Worked out from the week that is now looked at, so the address is set once.
-export const weekTarget = (pathname: string, studentId: string, planStatus: IepPlanStatus): string => (!planHasWeeks(planStatus) && leavesForPlan(pathname, studentId) ? iepPlanRoute(studentId) : pathname);
+export const weekTarget = (pathname: string, studentId: string, planStatus: IepPlanStatus): string => (!planHasWeeks(planStatus) && leavesForPlan(pathname, studentId) ? iepWeeklyRoute(studentId) : pathname);
 
-// The pages that wait for a ready plan: the overview, the weekly evidence and the reports. Until then the address goes to the plan.
-export const leavesForPlan = (pathname: string, studentId: string) =>
-  pathname === iepStudentRoute(studentId) || [iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+// The pages of a week, with the weeks beside them: the weeks tab, the plan and the evidence of the week, and its report. Not the page where
+// goals are written, the semester, or the months.
+export const onWeekPage = (pathname: string, studentId: string) => {
+  const under = (route: string) => pathname === route || pathname.startsWith(`${route}/`);
+  return !pathname.startsWith(`${iepPlanRoute(studentId)}/goal`) && [iepWeeklyRoute(studentId), iepPlanRoute(studentId), iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some(under);
+};
+
+// The pages that wait for a ready plan: the months and the reports. Until then the address goes to the weeks.
+export const leavesForPlan = (pathname: string, studentId: string) => [iepMonthlyRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 // ---- What to do next on the plan
 

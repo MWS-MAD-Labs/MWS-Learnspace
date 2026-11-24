@@ -169,32 +169,34 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has the IEP of the semester and the plan until the plan is ready, and then the overview, the plan, the weekly evidence and the reports after it", () => {
-    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.PROGRAM, IepTabLabel.PLAN]);
+  it("has the IEP of the semester and the weeks until the plan is ready, and then the months between them", () => {
+    expect(iepStudentTabs(IEP_STUDENT_ID, false).map((tab) => tab.label)).toEqual([IepTabLabel.PROGRAM, IepTabLabel.WEEKLY]);
     expect(iepStudentTabs(IEP_STUDENT_ID, true).map((tab) => [tab.label, tab.href])).toEqual([
       [IepTabLabel.PROGRAM, `${base}/program`],
-      [IepTabLabel.OVERVIEW, base],
-      [IepTabLabel.PLAN, `${base}/plan`],
-      [IepTabLabel.EVIDENCE, `${base}/evidence`],
-      [IepTabLabel.REPORTS, `${base}/reports`],
+      [IepTabLabel.MONTHLY, `${base}/monthly`],
+      [IepTabLabel.WEEKLY, `${base}/weekly`],
     ]);
   });
 
   it("lights the tab whose address holds the page, the longest one when several do", () => {
     const tabs = iepStudentTabs(IEP_STUDENT_ID, true);
 
-    expect(activeTabHref(base, tabs)).toBe(base);
-    expect(activeTabHref(`${base}/plan`, tabs)).toBe(`${base}/plan`);
-    expect(activeTabHref(`${base}/program`, tabs)).toBe(`${base}/program`);
-    expect(activeTabHref(`${base}/reports/abc`, tabs)).toBe(`${base}/reports`);
-    expect(activeTabHref("/iep", tabs)).toBeUndefined();
-    expect(activeTabHref(`${base}/reportsx`, tabs)).toBe(base);
+    expect(activeTabHref(`${base}/weekly`, tabs, IEP_STUDENT_ID)).toBe(`${base}/weekly`);
+    expect(activeTabHref(`${base}/program`, tabs, IEP_STUDENT_ID)).toBe(`${base}/program`);
+    expect(activeTabHref(`${base}/monthly/2026-11`, tabs, IEP_STUDENT_ID)).toBe(`${base}/monthly`);
+    // A report belongs to the months, and the plan, the evidence and the page of a goal to the weeks.
+    expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID)).toBe(`${base}/monthly`);
+    expect(activeTabHref(`${base}/plan/goal`, tabs, IEP_STUDENT_ID)).toBe(`${base}/weekly`);
+    expect(activeTabHref(`${base}/evidence`, tabs, IEP_STUDENT_ID)).toBe(`${base}/weekly`);
+    expect(activeTabHref("/iep", tabs, IEP_STUDENT_ID)).toBeUndefined();
+    expect(activeTabHref(`${base}/reportsx`, tabs, IEP_STUDENT_ID)).toBeUndefined();
   });
 
   it("tells the pages that wait for a ready plan from the plan", () => {
-    expect(leavesForPlan(`${base}/evidence`, IEP_STUDENT_ID)).toBe(true);
+    expect(leavesForPlan(`${base}/monthly`, IEP_STUDENT_ID)).toBe(true);
+    expect(leavesForPlan(`${base}/monthly/2026-11`, IEP_STUDENT_ID)).toBe(true);
     expect(leavesForPlan(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
-    expect(leavesForPlan(base, IEP_STUDENT_ID)).toBe(true);
+    expect(leavesForPlan(`${base}/weekly`, IEP_STUDENT_ID)).toBe(false);
     expect(leavesForPlan(`${base}/plan`, IEP_STUDENT_ID)).toBe(false);
     expect(leavesForPlan(`${base}x`, IEP_STUDENT_ID)).toBe(false);
   });
@@ -382,9 +384,9 @@ describe("where a page goes when the week changes", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
   it("goes to the plan from a page that waits for a ready plan when the week has a plan that is not ready, and stays when it is", () => {
-    for (const path of [base, `${base}/evidence`, `${base}/reports`, `${base}/reports/abc`]) {
-      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.DRAFT)).toBe(`${base}/plan`);
-      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.NOT_STARTED)).toBe(`${base}/plan`);
+    for (const path of [`${base}/monthly`, `${base}/monthly/2026-11`, `${base}/reports/abc`]) {
+      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.DRAFT)).toBe(`${base}/weekly`);
+      expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.NOT_STARTED)).toBe(`${base}/weekly`);
       expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.READY)).toBe(path);
       expect(weekTarget(path, IEP_STUDENT_ID, IepPlanStatus.CLOSED)).toBe(path);
     }

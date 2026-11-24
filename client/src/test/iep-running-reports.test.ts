@@ -1,9 +1,8 @@
 import { render, screen, within } from "@testing-library/svelte";
-import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { iepReportPath, iepReportSubmitPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { IepClosingText, IepRunningText } from "#lib/constants/copy.ts";
-import { IepPlanStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
+import { IepClosingText } from "#lib/constants/copy.ts";
+import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -16,15 +15,14 @@ vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 
-const { default: ReportsPage } = await import("../routes/(app)/iep/students/[id]/reports/+page.svelte");
 const { default: PlanPage } = await import("../routes/(app)/iep/students/[id]/plan/+page.svelte");
+const { default: MonthlyPage } = await import("../routes/(app)/iep/students/[id]/monthly/+page.svelte");
+const { default: MonthPage } = await import("../routes/(app)/iep/students/[id]/monthly/[month]/+page.svelte");
 const { default: Harness } = await import("./harness/IepStudentReadyHarness.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
-const READER = [Permission.USE, Permission.IEP_READ];
 const MONTH_ID = "c4d10000-0000-4000-8000-0000000000a1";
-const SEMESTER_ID = "c4d10000-0000-4000-8000-0000000000a2";
 const LIST = iepStudentReportsPath(IEP_STUDENT_ID, { size: "100" });
 // The week of today (12 Nov) is the second week of November.
 const PLAN = iepPlanInfo({ period_start: "2026-11-09", period_end: "2026-11-15", month: "2026-11", week_number: 2 });
@@ -32,124 +30,35 @@ const design = (plan = PLAN) => iepDesign({ plan, plan_status: IepPlanStatus.REA
 
 const weekly = reportItem({ id: REPORT_ID, plan_id: PLAN_ID, period_start: "2026-11-09", period_end: "2026-11-15", period_ended: false, in_progress: true });
 const monthly = reportItem({ id: MONTH_ID, plan_id: null, report_type: IepReportType.MONTHLY, period_start: "2026-11-01", period_end: "2026-11-30", period_ended: false, in_progress: true });
-const semester = reportItem({ id: SEMESTER_ID, plan_id: null, report_type: IepReportType.SEMESTER, period_start: "2026-07-13", period_end: "2026-12-18", period_ended: false, in_progress: true });
 const detail = (item: typeof weekly, over: Record<string, unknown> = {}) =>
   report({ id: item.id, plan_id: item.plan_id, report_type: item.report_type, period_start: item.period_start, period_end: item.period_end, period_ended: item.period_ended, can_submit: false, current: { ...report().current, snapshot: reportSnapshot({ report_type: item.report_type }) }, ...over });
 
 const as = (permissions: string[]) => {
   session.user = validMe({ permissions });
 };
-const openReports = async (routes: Parameters<typeof mockApi>[0], permissions = WRITER, plan = design()) => {
+const calendarWeek = (month: string, number: number, start: string, end: string) => ({ id: `a1b10000-0000-4000-8000-0000000001${String(number).padStart(2, "0")}`, month, week_number: number, start_date: start, end_date: end, days: 5, closing: [] as never[], semester_id: "e2b20000-0000-4000-8000-000000000001", edited: false, locked: false, started: true });
+const CALENDAR = [calendarWeek("2026-10", 4, "2026-10-26", "2026-11-01"), calendarWeek("2026-11", 1, "2026-11-02", "2026-11-08"), calendarWeek("2026-11", 2, "2026-11-09", "2026-11-15"), calendarWeek("2026-11", 3, "2026-11-16", "2026-11-22"), calendarWeek("2026-11", 4, "2026-11-23", "2026-11-30")];
+const planItem = (start: string, number: number, over: Record<string, unknown> = {}) => ({ ...iepPlanInfo({ id: `9c2d0000-0000-4000-8000-0000000002${number}`, period_start: start, period_end: start, month: "2026-11", week_number: number }), plan_status: IepPlanStatus.READY, goal_count: 1, evidence_state: "NOT_STARTED" as never, report: null, ...over });
+const PLANS = [planItem("2026-11-02", 1, { report: { id: REPORT_ID, status: "APPROVED" } }), planItem("2026-11-09", 2)];
+
+const openMonthly = async (routes: Parameters<typeof mockApi>[0], component: unknown, plan = design()) => {
   const fetch = mockApi({ [iepStudentReportsPath(IEP_STUDENT_ID, { page: "1", size: "10" })]: [ok({ items: [], paging: { page: 1, size: 10, total: 0, total_pages: 0 } })], ...routes });
-  as(permissions);
-  render(Harness, { component: ReportsPage, design: plan, today: "2026-11-12" });
+  as(WRITER);
+  render(Harness, { component: component as never, design: plan, calendar: CALENDAR, plans: PLANS, today: "2026-11-12" });
   return fetch;
 };
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-12T03:00:00Z"));
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   session.user = null;
   toast.clear();
   goto.mockClear();
   vi.unstubAllGlobals();
-});
-
-describe("the Report tab", () => {
-  it("shows the week, the month and the semester of the week looked at, running until their days are over", async () => {
-    await openReports({
-      [LIST]: [ok({ items: [weekly, monthly, semester], paging: { page: 1, size: 100, total: 3, total_pages: 1 } })],
-      [iepReportPath(REPORT_ID)]: [ok(detail(weekly))],
-      [iepReportPath(MONTH_ID)]: [ok(detail(monthly))],
-      [iepReportPath(SEMESTER_ID)]: [ok(detail(semester))],
-    });
-
-    const cards = await screen.findAllByRole("article");
-    expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([IepRunningText.THIS_WEEK, IepRunningText.THIS_MONTH, IepRunningText.THIS_SEMESTER]);
-    for (const card of cards) expect(within(card).getByText(IepRunningText.IN_PROGRESS)).toBeInTheDocument();
-    expect(within(cards[1]!).getByText("Greets a classmate by name")).toBeInTheDocument();
-    expect(within(cards[1]!).getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
-  });
-
-  it("says there is no report yet, and why, instead of a button to make one", async () => {
-    await openReports({ [LIST]: [ok({ items: [], paging: { page: 1, size: 100, total: 0, total_pages: 0 } })] });
-
-    const cards = await screen.findAllByRole("article");
-    expect(cards).toHaveLength(3);
-    expect(within(cards[0]!).getByText(new RegExp(`${IepRunningText.NO_REPORT}. ${IepRunningText.NO_WEEK_HINT}`))).toBeInTheDocument();
-    expect(within(cards[1]!).getByText(new RegExp(IepRunningText.NO_REPORT_HINT))).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Generate/ })).toBeNull();
-  });
-
-  it("holds Send for Review back while a weekly report of its weeks is not approved, and says so, not a date", async () => {
-    await openReports({
-      [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })],
-      [iepReportPath(MONTH_ID)]: [ok(detail(monthly, { plan_id: null, can_submit: false }))],
-    });
-
-    const card = (await screen.findAllByRole("article"))[1]!;
-    expect(within(card).getByRole("button", { name: IepRunningText.SEND })).toBeDisabled();
-    expect(within(card).getByText(IepRunningText.WAITING_WEEKS)).toBeInTheDocument();
-  });
-
-  it("lets a report that is still running be sent as soon as the server says it can, with no wait for its last day", async () => {
-    await openReports({
-      [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })],
-      [iepReportPath(MONTH_ID)]: [ok(detail(monthly, { plan_id: null, can_submit: true }))],
-    });
-
-    const card = (await screen.findAllByRole("article"))[1]!;
-    expect(within(card).getByRole("button", { name: IepRunningText.SEND })).toBeEnabled();
-    expect(within(card).queryByText(IepRunningText.WAITING_WEEKS)).toBeNull();
-  });
-
-  it("sends a report whose days are over for review, with the versions it was read at", async () => {
-    const ended = reportItem({ ...monthly, period_ended: true, in_progress: false });
-    const sentBack = detail(ended, { status: IepReportStatus.COORDINATOR_REVIEW, version: 2, can_submit: false });
-    const fetch = await openReports({
-      [LIST]: [ok({ items: [ended], paging: { page: 1, size: 100, total: 1, total_pages: 1 } }), ok({ items: [{ ...ended, status: IepReportStatus.COORDINATOR_REVIEW }], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })],
-      [iepReportPath(MONTH_ID)]: [ok(detail(ended, { can_submit: true, version: 1 })), ok(sentBack)],
-      [iepReportSubmitPath(MONTH_ID)]: [ok(sentBack)],
-    });
-
-    const card = (await screen.findAllByRole("article"))[1]!;
-    await userEvent.click(within(card).getByRole("button", { name: IepRunningText.SEND }));
-
-    const posts = () => (fetch.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "POST");
-    await vi.waitFor(() => expect(posts()).toHaveLength(1));
-    const body = JSON.parse(String(posts()[0]![1]!.body));
-    expect(body).toEqual({ expected_version: 1, expected_report_version_id: report().current.id });
-    expect(toast.items.map((item) => item.message)).toContain(IepRunningText.SENT);
-  });
-
-  it("gives a reader the cards without any button", async () => {
-    await openReports(
-      { [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })], [iepReportPath(MONTH_ID)]: [ok(detail(monthly, { can_submit: false }))] },
-      READER,
-    );
-
-    await screen.findAllByRole("article");
-    expect(screen.queryByRole("button", { name: IepRunningText.SEND })).toBeNull();
-  });
-
-  it("lists every month of the school year, with No report yet for the months without one", async () => {
-    const calendar = [
-      { id: "6a000000-0000-4000-8000-000000000001", month: "2026-10", week_number: 1, start_date: "2026-10-01", end_date: "2026-10-11", days: 11, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false, started: true },
-      { id: "6a000000-0000-4000-8000-000000000002", month: "2026-11", week_number: 1, start_date: "2026-11-01", end_date: "2026-11-08", days: 8, closing: [], semester_id: "5e3a0000-0000-4000-8000-000000000001", edited: false, locked: false, started: true },
-    ];
-    mockApi({
-      [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })],
-      [iepReportPath(MONTH_ID)]: [ok(detail(monthly))],
-      [iepStudentReportsPath(IEP_STUDENT_ID, { page: "1", size: "10" })]: [ok({ items: [], paging: { page: 1, size: 10, total: 0, total_pages: 0 } })],
-    });
-    as(WRITER);
-    render(Harness, { component: ReportsPage, design: design(), calendar, today: "2026-11-12" });
-
-    const table = await screen.findByRole("table", { name: IepRunningText.SCHOOL_YEAR_CAPTION });
-    const rows = within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()));
-    expect(rows).toEqual([
-      ["October 2026", IepRunningText.NO_REPORT, ""],
-      ["November 2026", IepRunningText.IN_PROGRESS, IepRunningText.OPEN],
-    ]);
-  });
 });
 
 describe("the Plan tab in a week that closes a period", () => {
@@ -183,5 +92,45 @@ describe("the Plan tab in a week that closes a period", () => {
     render(Harness, { component: PlanPage, design: design(), today: "2026-11-12" });
 
     await screen.findByRole("heading", { name: "Greets a classmate by name" });
+  });
+});
+
+describe("/iep/students/[id]/monthly", () => {
+  const page = { items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } };
+
+  it("lists the months of the school year with how many weeks have a report, the report of the month, and the way in", async () => {
+    await openMonthly({ [LIST]: [ok(page)] }, MonthlyPage);
+
+    const table = await screen.findByRole("table", { name: "Months of the school year" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()))).toEqual([
+      ["October 2026", "0 of 1", "No report yet", "Open Month"],
+      ["November 2026", "1 of 2", "In Progress", "Open Month"],
+    ]);
+    expect(within(table).getByRole("link", { name: "November 2026" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/monthly/2026-11");
+  });
+});
+
+describe("/iep/students/[id]/monthly/[month]", () => {
+  it("lists each week of the month, a week with no report saying why, and the way to a report or to the week", async () => {
+    const { page } = await import("$app/state");
+    (page.params as Record<string, string>).month = "2026-11";
+    try {
+      await openMonthly({ [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })] }, MonthPage);
+
+      const table = await screen.findByRole("table", { name: "Weeks of the month" });
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))).toEqual([
+        ["Week 1", "2 Nov to 8 Nov 2026", "Approved", "Open Report"],
+        ["Week 2", "9 Nov to 15 Nov 2026", "No report yet Waiting for the week to be submitted", "Open Week"],
+        ["Week 3", "16 Nov to 22 Nov 2026", "No report yet The week has not started", ""],
+        ["Week 4", "23 Nov to 30 Nov 2026", "No report yet The week has not started", ""],
+      ]);
+      expect(within(rows[0]!).getByRole("link", { name: "Open Report" })).toHaveAttribute("href", `/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${REPORT_ID}`);
+      expect(within(rows[1]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-11-09");
+      expect(screen.getByText("Monthly Report")).toBeInTheDocument();
+    } finally {
+      delete (page.params as Record<string, string>).month;
+    }
   });
 });

@@ -1,5 +1,6 @@
-import { IepClosingText, IepRunningText } from "#lib/constants/copy.ts";
+import { IepClosingText, IepMonthlyText, IepRunningText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
+import type { IepCalendarWeek, IepPlanItem } from "#lib/validation/iep.ts";
 import type { IepReport, IepReportItem } from "#lib/validation/iep-report.ts";
 import { goalScores, type GoalScore } from "./iep-report.ts";
 import { firstPoint } from "./points.ts";
@@ -72,4 +73,52 @@ export function monthRows(calendar: readonly { month: string }[], reports: reado
     item: reports.find((item) => item.report_type === IepReportType.MONTHLY && item.period_start.startsWith(month)) ?? null,
   }));
   return today === null ? rows : rows.filter((row) => row.item !== null || row.month <= today.slice(0, 7));
+}
+
+// ---- A month by its weeks
+
+export enum WeekReportGap {
+  NOT_STARTED = "NOT_STARTED",
+  NO_PLAN = "NO_PLAN",
+  NOT_SUBMITTED = "NOT_SUBMITTED",
+}
+
+export type MonthWeekRow = {
+  start: string;
+  end: string;
+  number: number;
+  plan: IepPlanItem | null;
+  // The weekly report of the week, when it has one; else why it has none.
+  report: { id: string; status: string } | null;
+  gap: WeekReportGap | null;
+};
+
+// The weeks of a month in order, each with its plan and weekly report, and for one with no report why: it has not started, the student has no
+// plan for it (no school, or no SE teacher), or its evidence is not submitted yet.
+export function monthWeekRows(calendar: readonly IepCalendarWeek[], plans: readonly IepPlanItem[], month: string, today: string): MonthWeekRow[] {
+  return calendar
+    .filter((week) => week.month === month)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date))
+    .map((week) => {
+      const plan = plans.find((item) => item.period_start === week.start_date) ?? null;
+      const report = plan?.report ?? null;
+      const gap = report ? null : week.start_date > today ? WeekReportGap.NOT_STARTED : plan ? WeekReportGap.NOT_SUBMITTED : WeekReportGap.NO_PLAN;
+      return { start: week.start_date, end: week.end_date, number: week.week_number, plan, report, gap };
+    });
+}
+
+// How many weeks of the month have a weekly report, of those that have started.
+export const weeksReported = (rows: readonly MonthWeekRow[]) => ({ reported: rows.filter((row) => row.report !== null).length, started: rows.filter((row) => row.gap !== WeekReportGap.NOT_STARTED).length });
+
+export const WEEK_GAP_TEXT: Record<WeekReportGap, IepMonthlyText> = {
+  [WeekReportGap.NOT_STARTED]: IepMonthlyText.GAP_NOT_STARTED,
+  [WeekReportGap.NO_PLAN]: IepMonthlyText.GAP_NO_PLAN,
+  [WeekReportGap.NOT_SUBMITTED]: IepMonthlyText.GAP_NOT_SUBMITTED,
+};
+
+// A row of the table of months: the monthly report, and how many weeks of the month have their weekly report of those that started.
+export type MonthTableRow = MonthRow & { reported: number; started: number };
+
+export function monthTableRows(calendar: readonly IepCalendarWeek[], plans: readonly IepPlanItem[], reports: readonly IepReportItem[], today: string): MonthTableRow[] {
+  return monthRows(calendar, reports, today).map((row) => ({ ...row, ...weeksReported(monthWeekRows(calendar, plans, row.month, today)) }));
 }

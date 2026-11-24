@@ -1,24 +1,23 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPrintText, IepPublishText, IepReportFormText, IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
+import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepPrintText, IepPublishText, IepReportFormText, IepReportText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepReportRoute, Route } from "#lib/constants/routes.ts";
+import { Route } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
-import { REPORT_ID, REPORT_VERSION_ID, SECOND_REPORT_ID, report, reportItem, reportList, reportSnapshot, reviewed } from "./iep-report-fixtures.ts";
+import { REPORT_ID, REPORT_VERSION_ID, report, reportSnapshot, reviewed } from "./iep-report-fixtures.ts";
 
 const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep/reports") } }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: pageState }));
 
-const { default: StudentReportsRoute } = await import("../routes/(app)/iep/students/[id]/reports/+page.svelte");
 const { default: Harness } = await import("./harness/IepStudentContextHarness.svelte");
 const { default: ReportPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
@@ -33,10 +32,7 @@ const as = (permissions: string[]) => {
 };
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
-const rowsOf = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
-const cellsOf = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
 
-const LIST = iepStudentReportsPath(IEP_STUDENT_ID, { page: "1", size: "10" });
 const REPORT = iepReportPath(REPORT_ID);
 
 beforeEach(() => {
@@ -52,100 +48,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
-});
-
-describe("/iep/students/[id]/reports", () => {
-  const open = async (permissions: string[] = WRITER, routes: Record<string, ReturnType<typeof ok>[]> = {}, list = reportList()) => {
-    pageState.params = { id: IEP_STUDENT_ID };
-    const fetch = mockApi({ [LIST]: [ok(list)], ...routes });
-    as(permissions);
-    render(Harness, { component: StudentReportsRoute });
-    await vi.waitFor(() => expect(screen.queryByText(IepReportText.LOADING)).toBeNull());
-    return fetch;
-  };
-  const pick = async (label: string, option: string) => {
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
-    await userEvent.click(await screen.findByRole("option", { name: option }));
-  };
-
-  it("lists the reports of every type with one value in each cell, and the period links to the report", async () => {
-    await open(WRITER, {}, reportList([reportItem({ is_stale: true, version_number: 2 })]));
-
-    await screen.findByRole("table", { name: IepReportText.CAPTION });
-
-    expect(cellsOf(rowsOf()[0]!).slice(0, 6)).toEqual(["Weekly", "14 Sept to 20 Sept 2026", "Generated", "Not shared", "Needs update", "21 Sept"]);
-    expect(screen.getByRole("link", { name: "14 Sept to 20 Sept 2026" })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
-  });
-
-  it("shows when a report was shared with guardians, or that it was not", async () => {
-    await open(WRITER, {}, reportList([reportItem({ published_at: "2026-09-22T03:00:00.000Z" }), reportItem({ id: SECOND_REPORT_ID })]));
-
-    await screen.findByRole("table", { name: IepReportText.CAPTION });
-
-    expect(cellsOf(rowsOf()[0]!)[3]).toContain("22 Sept 2026");
-    expect(cellsOf(rowsOf()[1]!)[3]).toBe(IepPublishText.NOT_SHARED_CELL);
-  });
-
-  it("says there is nothing yet, and tries again after a failure", async () => {
-    pageState.params = { id: IEP_STUDENT_ID };
-    mockApi({ [LIST]: [{ status: 500, body: {} }, ok(reportList([]))] });
-    as(WRITER);
-    render(Harness, { component: StudentReportsRoute });
-
-    await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
-
-    expect(await screen.findByText(IepReportText.EMPTY)).toBeInTheDocument();
-  });
-
-  it("has no button to generate: reports are made from the weekly evidence and the monthly and semester tabs", async () => {
-    await open(WRITER);
-    await screen.findByRole("table", { name: IepReportText.CAPTION });
-
-    expect(screen.queryByRole("button", { name: IepReportText.GENERATE })).toBeNull();
-  });
-
-  it("filters by type, and the type goes to the server", async () => {
-    const SEMESTER = iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "SEMESTER", page: "1", size: "10" });
-    const fetch = await open(WRITER, { [SEMESTER]: [ok(reportList([reportItem({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30" })]))] });
-    await screen.findByRole("table", { name: IepReportText.CAPTION });
-
-    await pick(IepReportText.TYPE_LABEL, "Semester");
-
-    await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).includes("report_type=SEMESTER"))).toBe(true));
-    expect(await screen.findByText("1 Sept to 30 Sept 2026")).toBeInTheDocument();
-  });
-
-  it("filters by status, and the status goes to the server", async () => {
-    const REVIEW = iepStudentReportsPath(IEP_STUDENT_ID, { status: "COORDINATOR_REVIEW", page: "1", size: "10" });
-    const fetch = await open(WRITER, { [REVIEW]: [ok(reportList([]))] });
-    await screen.findByRole("table", { name: IepReportText.CAPTION });
-
-    await pick(IepPeriodText.STATUS_LABEL, "Coordinator Review");
-
-    await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).includes("status=COORDINATOR_REVIEW"))).toBe(true));
-    expect(await screen.findByText(IepReportText.EMPTY)).toBeInTheDocument();
-  });
-
-  it("opens on the type a link asked for, and on every type when the address names none that exists", async () => {
-    pageState.url = new URL("http://app.test/iep/students/x/reports?report_type=SEMESTER");
-    await open(WRITER, { [iepStudentReportsPath(IEP_STUDENT_ID, { report_type: "SEMESTER", page: "1", size: "10" })]: [ok(reportList([]))] });
-    expect(screen.getByRole("button", { name: new RegExp(IepReportText.TYPE_LABEL) })).toHaveTextContent("Semester");
-    cleanup();
-
-    pageState.url = new URL("http://app.test/iep/students/x/reports?report_type=NOPE");
-    await open(WRITER);
-    expect(screen.getByRole("button", { name: new RegExp(IepReportText.TYPE_LABEL) })).toHaveTextContent(IepReportText.ALL_TYPES);
-  });
-
-  it("sends someone with no part in the IEP home, and asks the server for nothing", async () => {
-    pageState.params = { id: IEP_STUDENT_ID };
-    const fetch = mockApi({});
-    as([Permission.USE]);
-    render(Harness, { component: StudentReportsRoute });
-
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
-    expect(fetch).not.toHaveBeenCalled();
-  });
 });
 
 describe("/iep/reports/[id]", () => {

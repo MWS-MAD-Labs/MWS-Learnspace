@@ -1,19 +1,19 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepGoalPath, iepEvidenceWeeksPath, iepProgressPath, iepQueueCountsPath, iepReportQueuePath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { iepGoalPath, iepQueueCountsPath, iepReportQueuePath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPath, iepStudentPlansPath, iepStudentsPath } from "#lib/constants/api.ts";
 import { AttentionKey } from "#lib/constants/attention.ts";
-import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepOverviewText, IepPlanStatusLabel, IepPlanText, IepProgressText, IepStepText, PaginationText, IepReviewQueueText, IepReviewText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
+import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepPlanStatusLabel, IepPlanText, PaginationText, IepReviewQueueText, IepReviewText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepReportRoute, Route } from "#lib/constants/routes.ts";
+import { Route } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi as baseMockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { REPORT_ID, reportItem } from "./iep-report-fixtures.ts";
-import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID, TEACHER, iepDesign, iepGoal, iepList, iepPlanInfo, iepProgress, iepStudent, iepVersion } from "./iep-fixtures.ts";
+import { reportItem } from "./iep-report-fixtures.ts";
+import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID, TEACHER, iepDesign, iepGoal, iepList, iepPlanInfo, iepStudent, iepVersion } from "./iep-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -22,7 +22,6 @@ vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-00
 
 const { default: ListPage } = await import("../routes/(app)/iep/(overview)/+page.svelte");
 const { default: DesignPage } = await import("./harness/IepStudentHarness.svelte");
-const { default: OverviewPage } = await import("./harness/IepOverviewHarness.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 // The actions of a goal are in a menu: open it, then pick one.
@@ -420,145 +419,6 @@ describe("/iep/students/[id]", () => {
     expect(screen.getByText(IepPlanText.EMPTY_TITLE)).toBeInTheDocument();
     expect(screen.getByText(IepPlanText.EMPTY_MESSAGE)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Create Plan|Copy Goals|Delete Plan/ })).toBeNull();
-  });
-
-  describe("the overview", () => {
-    const WEEKS = iepEvidenceWeeksPath(PLAN_ID);
-    const RECENT = iepStudentReportsPath(IEP_STUDENT_ID, { size: "20" });
-    const PROGRESS = iepProgressPath(PLAN_ID);
-    const weekOf = (week_starting: string, state: string) => ({ week_starting, state, version: 1, entry_count: 1, submitted_at: null });
-    const weeks = (...items: ReturnType<typeof weekOf>[]) => ok({ items, paging: { page: 1, size: 52, total: items.length, total_pages: 1 }, no_school_weeks: [] });
-    const reports = (...items: unknown[]) => ok({ items, paging: { page: 1, size: 3, total: items.length, total_pages: 1 } });
-    const ready = (over: Parameters<typeof iepDesign>[0] = {}) => iepDesign({ plan_status: IepPlanStatus.READY, ...over });
-    const openReady = async (week: ReturnType<typeof ok>, recent: ReturnType<typeof ok>, design = ready(), permissions: string[] = WRITER, progress = ok(iepProgress())) => {
-      mockApi({ [DESIGN]: [ok(design)], [WEEKS]: [week], [RECENT]: [recent], [PROGRESS]: [progress] });
-      as(permissions);
-      render(OverviewPage);
-      await screen.findByRole("heading", { name: design.student.full_name });
-      await screen.findByRole("article", { name: "Weekly" });
-    };
-
-    it("shows this week and the latest reports for a ready plan", async () => {
-      await openReady(weeks(weekOf("2026-11-02", "DRAFT")), reports(reportItem({ period_start: "2026-10-26", period_end: "2026-11-01", status: IepReportStatus.APPROVED })));
-
-      const week = screen.getByRole("region", { name: IepOverviewText.THIS_WEEK });
-      expect(within(week).getByText("Week 1, November 2026 | 2 – 8")).toBeInTheDocument();
-      expect(within(week).getByText("Draft")).toBeInTheDocument();
-      expect(within(week).getByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
-      expect(within(week).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toBeInTheDocument();
-      const weekly = screen.getByRole("article", { name: "Weekly" });
-      expect(within(weekly).getByRole("link", { name: /26 Oct to 1 Nov/ })).toHaveAttribute("href", iepReportRoute(IEP_STUDENT_ID, REPORT_ID));
-      expect(within(weekly).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
-      expect(within(screen.getByRole("article", { name: "Semester" })).getByText(IepStepText.REPORTS_NEED_EVIDENCE)).toBeInTheDocument();
-    });
-
-    it("sums the student up with a ring of the weeks submitted, and a column for each kind of report", async () => {
-      await openReady(weeks(), reports(reportItem({ status: IepReportStatus.APPROVED })), ready(), WRITER, ok(iepProgress({ summary: { ...iepProgress().summary, weeks_submitted: 3, weeks_expected: 12 } })));
-
-      const summary = screen.getByRole("region", { name: "Alya Putri" });
-      expect(within(summary).getByText("Grade 1 Alpha")).toBeInTheDocument();
-      expect(within(summary).getByRole("img", { name: /Weeks Submitted: 3 of 12/ })).toHaveTextContent("25%");
-      expect(screen.getAllByRole("article").map((column) => within(column).getByRole("heading").textContent)).toEqual(["Weekly", "Monthly", "Semester"]);
-    });
-
-    it("shows the counts, and each goal by its number with its latest score as a bar, a figure and one word", async () => {
-      await openReady(weeks(), reports());
-
-      expect(screen.getByText(IepProgressText.ACTIVE_GOALS).nextElementSibling).toHaveTextContent("1");
-      expect(screen.getByText(IepProgressText.ACHIEVED_GOALS).nextElementSibling).toHaveTextContent("1");
-      expect(screen.getByText(IepProgressText.WEEKS_SUBMITTED).nextElementSibling).toHaveTextContent("2 of 4");
-      const goals = screen.getByRole("region", { name: IepProgressText.GOALS_TITLE });
-      const rows = within(goals).getAllByRole("listitem");
-      expect(within(rows[0]!).getByText("Goal 1")).toBeInTheDocument();
-      expect(within(rows[0]!).getByText("4/5")).toBeInTheDocument();
-      expect(within(rows[0]!).getByText("Consistent")).toBeInTheDocument();
-      expect(within(rows[1]!).getByText("Goal 2")).toBeInTheDocument();
-      expect(within(rows[1]!).getByText(IepProgressText.ACHIEVED)).toBeInTheDocument();
-      // A plan is one week, so there is no chart over time.
-      expect(screen.queryByRole("img", { name: /Scores per Goal/ })).toBeNull();
-    });
-
-    it("says a goal was not written yet instead of a score", async () => {
-      await openReady(weeks(), reports(), ready(), WRITER, ok(iepProgress({ goals: [{ goal_id: GOAL_ID, number: 1, goal_text: "Greets a classmate by name", status: "ACTIVE", points: [] }] })));
-
-      expect(within(screen.getByRole("region", { name: IepProgressText.GOALS_TITLE })).getByText(IepProgressText.NOT_WRITTEN)).toBeInTheDocument();
-    });
-
-    it("shows the number of reports waiting only to a reviewer", async () => {
-      await openReady(weeks(), reports(), ready({ can_manage: true }), MANAGER, ok(iepProgress({ summary: { active_goals: 1, achieved_goals: 0, weeks_submitted: 1, weeks_expected: 1, reports_awaiting_review: 2 } })));
-      expect(screen.getByText(IepProgressText.AWAITING_REVIEW).nextElementSibling).toHaveTextContent("2");
-      cleanup();
-
-      await openReady(weeks(), reports(), ready(), WRITER);
-      expect(screen.queryByText(IepProgressText.AWAITING_REVIEW)).toBeNull();
-    });
-
-    it("keeps the cards and the numbers of a week that was submitted and closed, whose plan is no longer ready", async () => {
-      await openReady(weeks(weekOf("2026-11-02", "SUBMITTED")), reports(), ready({ plan_status: IepPlanStatus.CLOSED }));
-
-      expect(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).toBeInTheDocument();
-      expect(screen.getByRole("region", { name: IepOverviewText.REPORTS })).toBeInTheDocument();
-    });
-
-    it("offers to write the week when none was started, and only to view it once it is submitted", async () => {
-      await openReady(weeks(), reports());
-      expect(within(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).getByText("Not Started")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toBeInTheDocument();
-      cleanup();
-
-      await openReady(weeks(weekOf("2026-11-02", "SUBMITTED")), reports());
-      expect(screen.getByRole("link", { name: IepOverviewText.VIEW_THIS_WEEK })).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toBeNull();
-    });
-
-    it("offers a reader no way to write the week, but the way to all weeks", async () => {
-      await openReady(weeks(), reports(), ready({ can_write: false }), READER);
-
-      expect(screen.queryByRole("link", { name: IepOverviewText.WRITE_THIS_WEEK })).toBeNull();
-      expect(screen.getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toBeInTheDocument();
-    });
-
-    it("opens the list of the type of the latest report", async () => {
-      await openReady(weeks(), reports(reportItem({ report_type: IepReportType.WEEKLY, period_start: "2026-10-01", period_end: "2026-10-31" })));
-
-      expect(within(screen.getByRole("article", { name: "Weekly" })).getByRole("link", { name: IepOverviewText.SEE_ALL_REPORTS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports?report_type=WEEKLY`);
-      expect(within(screen.getByRole("article", { name: "Weekly" })).getByRole("link", { name: /1 Nov to 31 Oct|October 2026|1 Oct/ })).toBeInTheDocument();
-    });
-
-    it("says reports need submitted evidence when there is none yet, and points to the weeks", async () => {
-      await openReady(weeks(), reports());
-
-      expect(screen.getAllByText(IepStepText.REPORTS_NEED_EVIDENCE)).toHaveLength(3);
-      expect(within(screen.getByRole("region", { name: IepOverviewText.THIS_WEEK })).getByRole("link", { name: IepOverviewText.SEE_ALL_WEEKS })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/evidence`);
-    });
-
-    it("says there are no reports yet once evidence was submitted", async () => {
-      await openReady(weeks(weekOf("2026-10-26", "SUBMITTED")), reports());
-
-      expect(screen.getAllByText(IepOverviewText.NO_REPORTS)).toHaveLength(3);
-    });
-
-    it("shows no cards until the weeks and the reports are known, so there is no guess to correct", async () => {
-      mockApi({ [DESIGN]: [ok(ready())] });
-      as(WRITER);
-      render(OverviewPage);
-      await screen.findByRole("heading", { name: ready().student.full_name });
-
-      expect(screen.queryByRole("region", { name: IepOverviewText.THIS_WEEK })).toBeNull();
-      expect(screen.queryByRole("region", { name: IepOverviewText.REPORTS })).toBeNull();
-      expect(screen.queryByRole("img", { name: /Scores per Goal/ })).toBeNull();
-    });
-
-    it("shows nothing of the week or the reports while the plan is not ready", async () => {
-      mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT, can_manage: true }))] });
-      as(MANAGER);
-      render(OverviewPage);
-      await screen.findByRole("heading", { name: "Alya Putri" });
-
-      expect(screen.queryByRole("region", { name: IepOverviewText.THIS_WEEK })).toBeNull();
-      expect(screen.queryByRole("region", { name: IepOverviewText.REPORTS })).toBeNull();
-      expect(screen.queryByRole("status")).toBeNull();
-    });
   });
 
   describe("adding a goal and a new version", () => {

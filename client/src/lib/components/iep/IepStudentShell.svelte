@@ -9,12 +9,12 @@
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepProgramRoute, Route } from "#lib/constants/routes.ts";
+  import { iepWeeklyRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, iepPlanRoute, leavesForPlan, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, leavesForPlan, onWeekPage, planHasWeeks, weekTarget, planMonths, planPeriodLabel, planWeekName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -47,10 +47,10 @@
   const week = $derived(student.isThisWeek ? null : (design?.plan?.period_start ?? null));
   const plainTabs = $derived(iepStudentTabs(studentId, ready));
   const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
-  const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs) ?? "", week));
+  const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs, studentId) ?? "", week));
 
-  // The IEP of the semester is not a week, so its tab has no weeks beside it.
-  const showPanel = $derived(student.plans.length > 1 && design !== null && design.plan !== null && page.url.pathname !== iepProgramRoute(studentId) && !page.url.pathname.startsWith(`${iepPlanRoute(studentId)}/goal`));
+  // The semester and the months are not a week, so they have no weeks beside them; the weeks, and the pages of a week, have.
+  const showPanel = $derived(student.plans.length > 1 && design !== null && design.plan !== null && onWeekPage(page.url.pathname, studentId));
 
   // The address is set once, from the week that is now looked at: a week whose plan is not ready goes to the plan, the others stay on
   // the page they are on. Two moves of the address, one to the plan and one back to the page left, left the page empty.
@@ -59,11 +59,11 @@
     if (!student.design) return;
     await goto(withWeek(weekTarget(page.url.pathname, studentId, student.design.plan_status), week), { replaceState: true });
   }
-  // The overview, evidence and reports are for a ready plan; for any other the address goes to the plan.
+  // The months and the reports are for a ready plan; for any other the address goes to the weeks.
   const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);
 
   $effect(() => {
-    if (student.status === LoadStatus.OK && !student.switching && waiting) void goto(withWeek(iepPlanRoute(studentId), week), { replaceState: true });
+    if (student.status === LoadStatus.OK && !student.switching && waiting) void goto(withWeek(iepWeeklyRoute(studentId), week), { replaceState: true });
   });
 </script>
 

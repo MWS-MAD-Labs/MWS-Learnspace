@@ -1069,6 +1069,8 @@ export enum IepText {
 export enum IepTabLabel {
   NAVIGATION = "Student IEP sections",
   PROGRAM = "IEP Semester",
+  MONTHLY = "IEP Monthly",
+  WEEKLY = "IEP Weekly",
   OVERVIEW = "Overview",
   PLAN = "Plan",
   EVIDENCE = "Weekly Evidence",
@@ -1740,6 +1742,38 @@ export enum SchoolWeekText {
 }
 
 // The reports the system keeps up for a student: this week, this month, this semester, running until their days are over.
+// The months of the IEP of a student, and one month by its weeks.
+// The week of the IEP of a student: its plan, its evidence, its report.
+export enum IepWeeklyText {
+  PLAN = "Plan",
+  EVIDENCE = "Weekly Evidence",
+  REPORT = "Weekly Report",
+  NO_REPORT = "The weekly report is made once the week is submitted.",
+  OPEN = "Open Report",
+}
+
+export enum IepMonthlyText {
+  TITLE = "IEP Monthly",
+  MONTHS_CAPTION = "Months of the school year",
+  MONTH = "Month",
+  WEEKS_REPORTED = "Weeks Reported",
+  MONTHLY_REPORT = "Monthly Report",
+  OF = "of",
+  OPEN_MONTH = "Open Month",
+  SEMESTER_REPORTS = "Semester Reports",
+  SEMESTER_CAPTION = "Reports of the semester",
+  WEEKS_CAPTION = "Weeks of the month",
+  WEEK = "Week",
+  DATES = "Dates",
+  WEEKLY_REPORT = "Weekly Report",
+  OPEN_REPORT = "Open Report",
+  WRITE_WEEK = "Open Week",
+  BACK = "IEP Monthly",
+  GAP_NOT_STARTED = "The week has not started",
+  GAP_NO_PLAN = "No plan for this week",
+  GAP_NOT_SUBMITTED = "Waiting for the week to be submitted",
+}
+
 export enum IepRunningText {
   LABEL = "Running reports",
   THIS_WEEK = "This Week",
