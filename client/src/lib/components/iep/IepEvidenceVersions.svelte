@@ -6,7 +6,7 @@
   import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepEvidenceVersionsState } from "#lib/stores/iep-evidence-versions.svelte.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import { VersionChange, versionLabel } from "#lib/utils/iep-evidence-versions.ts";
+  import { VersionChange, versionNames } from "#lib/utils/iep-evidence-versions.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
 
   // The versions of the week: each save, submit and restore, two of them set side by side, and an older one written again while the week is
@@ -17,6 +17,8 @@
   const versions = new IepEvidenceVersionsState(week.planId, week.week);
   const evidence = $derived(week.evidence);
   const comparison = $derived(versions.comparison);
+  const names = $derived(versionNames(versions.items));
+  const versionLabel = (item: { version_number: number }) => names.get(item.version_number) ?? "";
 
   // The list is read again whenever the week is saved, so it is never behind the page.
   $effect(() => {
@@ -52,9 +54,9 @@
       <thead>
         <tr>
           <th scope="col">{IepEvidenceVersionText.COLUMN_VERSION}</th>
-          <th scope="col">{IepEvidenceVersionText.COLUMN_WHAT}</th>
+          <th scope="col">{IepEvidenceVersionText.COLUMN_ACTION}</th>
           <th scope="col">{IepEvidenceVersionText.COLUMN_BY}</th>
-          <th scope="col">{IepEvidenceVersionText.COLUMN_WHEN}</th>
+          <th scope="col">{IepEvidenceVersionText.COLUMN_DATE}</th>
           <th scope="col"><span class="visually-hidden">{IepEvidenceVersionText.COMPARE}</span></th>
         </tr>
       </thead>

@@ -44,5 +44,20 @@ export function diffVersions(older: EvidenceVersionSnapshot, newer: EvidenceVers
 
 export const changedOnly = (differences: readonly VersionDifference[]) => differences.filter((item) => item.change !== VersionChange.SAME);
 
-// "Version 3, Saved": how a version is named in a list.
-export const versionLabel = (version: Pick<EvidenceVersion, "version_number" | "action">) => `${IepEvidenceVersionText.VERSION} ${version.version_number}`;
+// How the versions are named: the first is V1, each save after it a small step (V1.1, V1.2), and a submit a big one (V2), after which the
+// small steps start again (V2.1). A version written again is a small step too. Worked out from the list, whichever way it is ordered.
+export function versionNames(items: readonly Pick<EvidenceVersion, "version_number" | "action">[]): Map<number, string> {
+  const names = new Map<number, string>();
+  let major = 1;
+  let minor = 0;
+  [...items]
+    .sort((a, b) => a.version_number - b.version_number)
+    .forEach((item, index) => {
+      if (index > 0 && item.action === "SUBMITTED") {
+        major += 1;
+        minor = 0;
+      } else if (index > 0) minor += 1;
+      names.set(item.version_number, minor === 0 ? `V${major}` : `V${major}.${minor}`);
+    });
+  return names;
+}
