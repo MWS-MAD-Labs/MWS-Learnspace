@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceDiscardPath, iepEvidencePath, iepEvidenceReopenPath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepEvidenceFormText, IepGoalListText, IepEvidenceText, IepFormText, IepPeriodText } from "#lib/constants/copy.ts";
+import { iepEvidenceDiscardPath, iepEvidencePath, iepEvidenceRestorePath, iepEvidenceVersionsPath, iepEvidenceReopenPath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepEvidenceFormText, IepEvidenceVersionText, IepGoalListText, IepEvidenceText, IepFormText, IepPeriodText } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -687,5 +687,84 @@ describe("the weeks without school", () => {
     expect(screen.getByText(`${IepPeriodText.NO_SCHOOL_MESSAGE} Mid Term Break, Public Holiday`)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
     expect(screen.queryByRole("button", { name: IepEvidenceText.SUBMIT })).toBeNull();
+  });
+  describe("the versions of the week", () => {
+    const VERSIONS = iepEvidenceVersionsPath(PLAN_ID, THIS_WEEK);
+    const snapshot = (over: Record<string, unknown> = {}, entry: Record<string, unknown> = {}) => ({
+      strengths: "Warm and eager",
+      challenges: "A reminder at the door",
+      special_note: null,
+      home_school_points: ["Practise names at dinner"],
+      entries: [{ goal_id: GOAL_ID, goal_text: "Greets a classmate by name", score: 3, achievement_confirmed: false, strategy_support: "Picture cards", response_outcome: "Greeted two classmates", ...entry }],
+      ...over,
+    });
+    const version = (number: number, action: string, snap: ReturnType<typeof snapshot>) => ({ version_number: number, action, author: "sari@millennia21.id", created_at: "2026-11-24T03:00:00.000Z", entry_count: snap.entries.length, snapshot: snap });
+    const LIST = [version(3, "SAVED", snapshot({ strengths: "Warm, eager and kind" }, { score: 4, response_outcome: "Greeted three classmates" })), version(2, "SAVED", snapshot()), version(1, "SAVED", snapshot({ challenges: "Needs a reminder" }))];
+    const draft = () => evidenceWeek({ state: IepEvidenceState.DRAFT, version: 3, strengths: "Warm, eager and kind" });
+    const openVersions = (week = draft(), permissions = WRITER, extra: Record<string, ReturnType<typeof ok>[]> = {}) => open(week, permissions, { [VERSIONS]: [ok({ items: LIST })], ...extra });
+
+    it("lists the versions, the newest first and marked as the latest, with how each came to be and who made it", async () => {
+      await openVersions();
+
+      const list = within((await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE })).closest("section")!);
+      const rows = list.getAllByRole("listitem");
+      expect(rows.map((row) => row.textContent?.replace(/\s+/g, " ").trim().slice(0, 40))).toEqual(["Version 3 Saved Latest sari, 24 Nov 2026", "Version 2 Saved sari, 24 Nov 2026, 10:00", "Version 1 Saved sari, 24 Nov 2026, 10:00"]);
+    });
+
+    it("sets two versions side by side with what changed marked, and everything with the box turned off", async () => {
+      await openVersions();
+      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+
+      await userEvent.click(screen.getByRole("checkbox", { name: "Version 1" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Version 3" }));
+
+      const compare = within(screen.getByRole("region", { name: IepEvidenceVersionText.COMPARE }));
+      expect(compare.getByText("Needs a reminder")).toBeInTheDocument();
+      expect(compare.getByText("Greeted three classmates")).toBeInTheDocument();
+      expect(compare.queryByText("Practise names at dinner")).toBeNull();
+      await userEvent.click(compare.getByRole("checkbox", { name: IepEvidenceVersionText.ONLY_CHANGES }));
+      expect(compare.getByText("Practise names at dinner", { selector: "td:first-of-type" })).toBeInTheDocument();
+    });
+
+    it("says two versions are the same when nothing differs", async () => {
+      await openVersions(draft(), WRITER, { [VERSIONS]: [ok({ items: [version(2, "SAVED", snapshot()), version(1, "SAVED", snapshot())] })] });
+      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+
+      await userEvent.click(screen.getByRole("checkbox", { name: "Version 1" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Version 2" }));
+
+      expect(screen.getByText(IepEvidenceVersionText.NO_CHANGES)).toBeInTheDocument();
+    });
+
+    it("writes an older version again after asking, with the version the page read, and reads the week again", async () => {
+      vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      const fetch = await openVersions(draft(), WRITER, { [iepEvidenceRestorePath(PLAN_ID, 2)]: [ok(draft())] });
+      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      const row = screen.getByText("Version 2").closest("li")!;
+
+      await userEvent.click(within(row).getByRole("button", { name: IepEvidenceVersionText.RESTORE }));
+      expect(calls(fetch, "POST")).toHaveLength(0);
+      await userEvent.click(within(row).getByRole("button", { name: IepEvidenceVersionText.RESTORE }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(sent(fetch, "POST")).toEqual({ week_starting: THIS_WEEK, expected_version: 3 });
+    });
+
+    it("has no Restore for the latest version, for a reader, or for a week that was submitted", async () => {
+      await openVersions();
+      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      expect(within(screen.getByText("Version 3").closest("li")!).queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
+      expect(screen.getAllByRole("button", { name: IepEvidenceVersionText.RESTORE })).toHaveLength(2);
+      cleanup();
+
+      await openVersions({ ...draft(), can_write: false }, READER);
+      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      expect(screen.queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
+      cleanup();
+
+      await openVersions(evidenceWeek({ state: IepEvidenceState.SUBMITTED, version: 3, can_write: false, strengths: "x" }));
+      await screen.findByRole("heading", { name: IepEvidenceVersionText.TITLE });
+      expect(screen.queryByRole("button", { name: IepEvidenceVersionText.RESTORE })).toBeNull();
+    });
   });
 });

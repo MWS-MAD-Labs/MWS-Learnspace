@@ -254,6 +254,9 @@ export const iepEvidenceWeeksPath = (planId: string): IepPath => `${iepEvidenceP
 export const iepAttachmentsPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/attachments`;
 export const iepAttachmentPath = (attachmentId: string): IepPath => `/api/iep/attachments/${encodeURIComponent(attachmentId)}`;
 export const iepEvidenceSubmitPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/submit`;
+export const iepEvidenceVersionsPath = (planId: string, week: string): IepPath => `${iepEvidencePath(planId)}/versions?${query({ [IepEvidenceQuery.WEEK_STARTING]: week })}`;
+export const iepEvidenceVersionPath = (planId: string, number: number, week: string): IepPath => `${iepEvidencePath(planId)}/versions/${number}?${query({ [IepEvidenceQuery.WEEK_STARTING]: week })}`;
+export const iepEvidenceRestorePath = (planId: string, number: number): IepPath => `${iepEvidencePath(planId)}/versions/${number}/restore`;
 export const iepEvidenceReopenPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/reopen`;
 
 export type ApiUrl =

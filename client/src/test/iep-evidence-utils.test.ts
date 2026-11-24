@@ -1,3 +1,5 @@
+import { VersionChange, changedOnly, diffVersions } from "#lib/utils/iep-evidence-versions.ts";
+import type { EvidenceVersionSnapshot } from "#lib/validation/iep-evidence.ts";
 import { describe, expect, it } from "vitest";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
@@ -246,5 +248,47 @@ describe("the scores", () => {
     expect(scoreChoiceLabel("3")).toBe("3 (Developing)");
     expect(SCORING_GUIDE.map((level) => `${level.score} = ${level.name}`)).toEqual(["1 = Not Yet Observed", "2 = Emerging", "3 = Developing", "4 = Consistent", "5 = Independent"]);
     expect(SCORING_GUIDE.every((level) => level.meaning.length > 40)).toBe(true);
+  });
+});
+
+describe("what changed between two versions of a week", () => {
+  const snap = (over: Partial<EvidenceVersionSnapshot> = {}): EvidenceVersionSnapshot => ({
+    strengths: "Warm",
+    challenges: "A reminder",
+    special_note: null,
+    home_school_points: ["Practise names"],
+    entries: [{ goal_id: "9a1e0000-0000-4000-8000-000000000001", goal_text: "Greets a classmate", score: 3, achievement_confirmed: false, strategy_support: "Cards", response_outcome: "Two classmates" }],
+    ...over,
+  });
+
+  it("marks each note and each field of each goal as the same, changed, added or removed", () => {
+    const older = snap();
+    const newer = snap({
+      strengths: "Warm and kind",
+      special_note: "Heavy week",
+      home_school_points: ["Practise names", "Read together"],
+      entries: [
+        { goal_id: "9a1e0000-0000-4000-8000-000000000001", goal_text: "Greets a classmate", score: 4, achievement_confirmed: false, strategy_support: "Cards", response_outcome: "Three classmates" },
+        { goal_id: "9a1e0000-0000-4000-8000-000000000002", goal_text: "Asks for a break", score: 2, achievement_confirmed: false, strategy_support: "Card", response_outcome: "Once" },
+      ],
+    });
+
+    const result = diffVersions(older, newer);
+
+    const change = (id: string) => result.find((item) => item.id === id)!.change;
+    expect(change("strengths")).toBe(VersionChange.CHANGED);
+    expect(change("challenges")).toBe(VersionChange.SAME);
+    expect(change("special_note")).toBe(VersionChange.CHANGED);
+    expect(change("home")).toBe(VersionChange.CHANGED);
+    expect(change("9a1e0000-0000-4000-8000-000000000001:score")).toBe(VersionChange.CHANGED);
+    expect(change("9a1e0000-0000-4000-8000-000000000001:strategy")).toBe(VersionChange.SAME);
+    expect(change("9a1e0000-0000-4000-8000-000000000002:score")).toBe(VersionChange.ADDED);
+    expect(diffVersions(newer, older).find((item) => item.id === "9a1e0000-0000-4000-8000-000000000002:outcome")!.change).toBe(VersionChange.REMOVED);
+    expect(changedOnly(result).map((item) => item.id)).not.toContain("challenges");
+    expect(result.find((item) => item.id === "9a1e0000-0000-4000-8000-000000000002:score")).toMatchObject({ group: "Asks for a break", before: "", after: "2" });
+  });
+
+  it("finds nothing changed between a version and itself", () => {
+    expect(changedOnly(diffVersions(snap(), snap()))).toEqual([]);
   });
 });

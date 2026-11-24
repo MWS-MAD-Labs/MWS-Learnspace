@@ -87,3 +87,34 @@ export type EvidenceEntryBody = {
 
 // What the server takes for the whole week besides its goals.
 export type EvidenceWeekNotesBody = { strengths: string; challenges: string; special_note: string | null; home_school_points: string[] };
+
+// One version of the evidence of a week, as it was kept: the notes of the week and the entry of each goal with the goal as it was worded.
+export const evidenceVersionSnapshotSchema = z.object({
+  strengths: weekText,
+  challenges: weekText,
+  special_note: weekText.nullable(),
+  home_school_points: z.array(z.string().max(LIMITS.IEP_HOME_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+  entries: z
+    .array(
+      z.object({
+        goal_id: z.uuid(),
+        goal_text: z.string().max(LIMITS.IEP_TEXT_MAX),
+        score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX),
+        achievement_confirmed: z.boolean(),
+        strategy_support: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
+        response_outcome: z.string().max(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
+      }),
+    )
+    .max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX),
+});
+export const evidenceVersionSchema = z.object({
+  version_number: z.number().int().min(1),
+  action: z.enum(["SAVED", "SUBMITTED", "RESTORED"]),
+  author: z.string().max(LIMITS.EMAIL_MAX),
+  created_at: z.string(),
+  entry_count: z.number().int().min(0),
+  snapshot: evidenceVersionSnapshotSchema,
+});
+export const evidenceVersionsResponseSchema = z.object({ data: z.object({ items: z.array(evidenceVersionSchema).max(LIMITS.IEP_EVIDENCE_VERSIONS_MAX) }) });
+export type EvidenceVersion = z.infer<typeof evidenceVersionSchema>;
+export type EvidenceVersionSnapshot = z.infer<typeof evidenceVersionSnapshotSchema>;

@@ -1,8 +1,8 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepAttachmentPath, iepAttachmentsPath, iepEvidenceDiscardPath, iepEvidenceReopenPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
+import { iepEvidenceRestorePath, iepEvidenceVersionsPath, iepAttachmentPath, iepAttachmentsPath, iepEvidenceDiscardPath, iepEvidenceReopenPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { evidenceResponseSchema, evidenceWeeksResponseSchema, type Evidence, type EvidenceEntryBody, type EvidenceWeekNotesBody, type EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
+import { evidenceResponseSchema, evidenceVersionsResponseSchema, evidenceWeeksResponseSchema, type Evidence, type EvidenceVersion, type EvidenceEntryBody, type EvidenceWeekNotesBody, type EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getBlobWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -17,6 +17,16 @@ async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema
 const parseEvidence = (body: unknown): Evidence | null => evidenceResponseSchema.safeParse(body).data?.data ?? null;
 
 export const fetchEvidence = (planId: string, week: string): Promise<ApiResult<Evidence>> => read(iepEvidenceWeekPath(planId, week), evidenceResponseSchema);
+
+export const fetchEvidenceVersions = async (planId: string, week: string): Promise<ApiResult<EvidenceVersion[]>> => {
+  const result = await read(iepEvidenceVersionsPath(planId, week), evidenceVersionsResponseSchema);
+  return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
+};
+
+// Writes an older version of a draft week again as the newest one; the answer is the week.
+export async function restoreEvidenceVersion(planId: string, number: number, body: { week_starting: string; expected_version: number }): Promise<ChangeResult<Evidence>> {
+  return change(await postJsonWithRefresh(iepEvidenceRestorePath(planId, number), body), [HttpStatus.OK], parseEvidence);
+}
 
 export const fetchEvidenceWeeks = (planId: string): Promise<ApiResult<EvidenceWeeks>> =>
   read(iepEvidenceWeeksPath(planId), evidenceWeeksResponseSchema);

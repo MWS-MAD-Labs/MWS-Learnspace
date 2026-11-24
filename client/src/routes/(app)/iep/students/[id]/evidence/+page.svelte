@@ -5,6 +5,7 @@
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
   import IepEvidenceNotes from "#lib/components/iep/IepEvidenceNotes.svelte";
   import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
+  import IepEvidenceVersions from "#lib/components/iep/IepEvidenceVersions.svelte";
   import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText, IepGoalListText, IepPeriodText } from "#lib/constants/copy.ts";
@@ -137,6 +138,9 @@
       {#if ws.attachments.length > 0 || ws.canAttach}
         <IepEvidenceAttachments state={ws} />
       {/if}
+      {#key `${ws.planId}:${ws.week}`}
+        <IepEvidenceVersions state={ws} />
+      {/key}
       <IepEvidenceReopenDialog state={ws} />
     {:else if ws.status === LoadStatus.FORBIDDEN || ws.status === LoadStatus.NOT_FOUND}
       <EmptyState title={IepEvidenceText.FAILED_TITLE} />

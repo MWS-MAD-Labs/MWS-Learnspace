@@ -1,6 +1,7 @@
 import { AuthErrorMessage } from "../constants/auth";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
+import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
 import { IepAction, IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
 import { mediaStorage } from "../lib/media-storage";
@@ -337,7 +338,7 @@ export class IepEvidenceService {
     assertPlanWeek(plan, query.week_starting);
     const evidence = await prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(query.week_starting) } }, select: { id: true } });
     if (!evidence) return { items: [] };
-    const rows = await prismaClient.iepEvidenceVersion.findMany({ where: { evidence_id: evidence.id }, orderBy: { version_number: "desc" }, include: { author: { select: { email: true } } } });
+    const rows = await prismaClient.iepEvidenceVersion.findMany({ where: { evidence_id: evidence.id }, orderBy: { version_number: "desc" }, take: LIMITS.IEP_EVIDENCE_VERSIONS_MAX, include: { author: { select: { email: true } } } });
     return { items: rows.map(toVersionResponse) };
   }
 

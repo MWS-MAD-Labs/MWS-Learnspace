@@ -1758,6 +1758,40 @@ export enum SchoolWeekText {
 // The reports the system keeps up for a student: this week, this month, this semester, running until their days are over.
 // The months of the IEP of a student, and one month by its weeks.
 // The week of the IEP of a student: its plan, its evidence, its report.
+// The versions of the evidence of a week: the list, the comparison of two, and writing an older one again.
+export enum IepEvidenceVersionText {
+  TITLE = "Versions",
+  VERSION = "Version",
+  COMPARE = "Compare",
+  COMPARE_HINT = "Choose two versions to see what changed between them.",
+  RESTORE = "Restore",
+  RESTORE_TITLE = "Restore This Version",
+  RESTORE_MESSAGE = "The week is written again as this version. It becomes the newest version and nothing in the history is lost.",
+  RESTORED = "Version restored.",
+  CLEAR = "Clear",
+  ONLY_CHANGES = "Only what changed",
+  NO_CHANGES = "The two versions are the same.",
+  BEFORE = "Older",
+  AFTER = "Newer",
+  EMPTY = "A version is kept each time the week is saved.",
+  FAILED = "The versions could not be read.",
+  STRENGTHS = "Strengths Observed This Week",
+  CHALLENGES = "Challenges / Areas Needing Support",
+  SPECIAL_NOTE = "Special Note",
+  HOME_SCHOOL = "Home-School Connection",
+  SCORE = "Score",
+  STRATEGY = "Strategy and Support",
+  OUTCOME = "Response and Outcome",
+  ADDED = "Added",
+  REMOVED = "Removed",
+  CHANGED = "Changed",
+  SAME = "Same",
+  SAVED = "Saved",
+  SUBMITTED = "Submitted",
+  RESTORED_ACTION = "Restored",
+  LATEST = "Latest",
+}
+
 export enum IepWeeklyText {
   PLAN = "Plan",
   EVIDENCE = "Weekly Evidence",
