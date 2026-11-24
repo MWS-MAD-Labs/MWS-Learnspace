@@ -2431,7 +2431,7 @@ export enum IepProgramText {
   RETIRED = "no longer in the list",
   SUBMIT = "Send to Coordinator",
   APPROVE = "Approve",
-  RETURN = "Send Back",
+  RETURN = "Return",
   REOPEN = "Reopen",
   REASON_LABEL = "Reason",
   REASON_REQUIRED = "Say why",

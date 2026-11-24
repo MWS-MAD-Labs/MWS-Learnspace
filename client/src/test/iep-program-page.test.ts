@@ -117,6 +117,7 @@ describe("/iep/students/[id]/program", () => {
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     expect(screen.getByRole("button", { name: IepProgramText.SUBMIT })).toBeDisabled();
+    expect(screen.getByRole("button", { name: IepProgramText.SUBMIT }).parentElement!.style.getPropertyValue("--n")).toBe("1");
     expect(screen.getByText(IepProgramText.INCOMPLETE_HINT)).toBeInTheDocument();
     const marked = (key: IepProgramSection) => document.getElementById(`program-${key}`)!.classList.contains("needed");
     expect([IepProgramSection.IDENTITY, IepProgramSection.TEAM, IepProgramSection.SCHEDULE, IepProgramSection.CONSENT].map(marked)).toEqual([true, false, true, false]);
@@ -158,6 +159,10 @@ describe("/iep/students/[id]/program", () => {
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     expect(screen.getByRole("button", { name: IepProgramText.APPROVE })).toBeInTheDocument();
+    // The two buttons share the width of the Sections card, in the header.
+    const row = screen.getByRole("button", { name: IepProgramText.APPROVE }).parentElement!;
+    expect(row.style.getPropertyValue("--n")).toBe("2");
+    expect(row.closest("header")).not.toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: IepProgramText.RETURN }));
     const dialog = await screen.findByRole("dialog");

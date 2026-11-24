@@ -75,21 +75,23 @@
         </p>
         {#if hint}<p class="hint">{hint}</p>{/if}
       </div>
-      <div class="actions">
-        {#if semesters.length > 1}
-          <Select id="program-semester" label={IepProgramText.SEMESTER} options={semesters} value={program.id} onchange={(value) => state.load(value)} />
-        {/if}
-        {#each state.commands as offer (offer.command)}
-          <Button
-            label={COMMAND_LABEL[offer.command]}
-            size={ButtonSize.COMPACT}
-            variant={offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
-            loading={state.saving && state.asking === null}
-            disabled={!offered(offer.command) || state.editing !== null}
-            onclick={() => state.run(offer.command)}
-          />
-        {/each}
-      </div>
+      {#if semesters.length > 1}
+        <div class="semester"><Select id="program-semester" label={IepProgramText.SEMESTER} options={semesters} value={program.id} onchange={(value) => state.load(value)} /></div>
+      {/if}
+      {#if state.commands.length > 0}
+        <div class="actions" style="--n: {state.commands.length}">
+          {#each state.commands as offer (offer.command)}
+            <Button
+              label={COMMAND_LABEL[offer.command]}
+              size={ButtonSize.COMPACT}
+              variant={offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
+              loading={state.saving && state.asking === null}
+              disabled={!offered(offer.command) || state.editing !== null}
+              onclick={() => state.run(offer.command)}
+            />
+          {/each}
+        </div>
+      {/if}
     </header>
     <div class="layout">
       <div class="sections">
@@ -178,16 +180,27 @@
     min-width: 0;
   }
 
+  // The buttons as wide as the Sections card below the header, so the two columns line up: one by itself the whole width, two sharing it.
   .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
     gap: var(--space-2);
+    width: 12rem;
+    flex: none;
   }
 
-  // Every button of the group the same width and height.
+  @include below-desktop {
+    .actions {
+      width: 100%;
+    }
+  }
+
   .actions :global(button) {
-    min-width: 8.5rem;
+    width: 100%;
+  }
+
+  .semester {
+    min-width: 12rem;
   }
 
   // A dot between the parts of the line, not a comma.
