@@ -21,7 +21,6 @@ vi.mock("$app/state", () => ({ page: pageState }));
 const { default: Layout } = await import("../routes/(app)/iep/students/[id]/+layout.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 const { IepDesignState } = await import("#lib/stores/iep-design.svelte.ts");
-const { weekRail } = await import("#lib/stores/week-rail.svelte.ts");
 
 const DESIGN = iepStudentPath(IEP_STUDENT_ID);
 const PLANS = iepStudentPlansPath(IEP_STUDENT_ID);
@@ -469,22 +468,12 @@ describe("the rail of weeks beside a student", () => {
     return within(screen.queryByRole("complementary", { name: IepPlanText.SWITCH }) ?? document.body);
   };
 
-  beforeEach(() => {
-    localStorage.clear();
-    weekRail.open = true;
-  });
-
-  it("opens with the weeks and closes to a thin rail of squares that still moves between the weeks", async () => {
+  it("always shows the weeks of the month as a card of its own with the way to the month before and after", async () => {
     const rail = await open();
+
     expect(rail.getByText("W1, 2-8 Nov")).toBeInTheDocument();
-
-    await userEvent.click(rail.getByRole("button", { name: "Close Weeks" }));
-
-    expect(rail.queryByText("W1, 2-8 Nov")).toBeNull();
-    expect(rail.getByRole("button", { name: "Open Weeks" })).toBeInTheDocument();
-    expect(rail.getByText("W1")).toBeInTheDocument();
-    expect(rail.getByText("W2")).toBeInTheDocument();
-    expect(rail.queryByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeNull();
+    expect(rail.queryByRole("button", { name: "Close Weeks" })).toBeNull();
+    expect(rail.getByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeInTheDocument();
     await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
   });
@@ -519,16 +508,4 @@ describe("the rail of weeks beside a student", () => {
     expect(screen.getByRole("complementary", { name: IepPlanText.SWITCH })).toBeInTheDocument();
   });
 
-  it("keeps the rail as it was left, on the device", async () => {
-    const rail = await open();
-    await userEvent.click(rail.getByRole("button", { name: "Close Weeks" }));
-
-    expect(localStorage.getItem("learnspace.iep.week-rail")).toBe("closed");
-    await userEvent.click(rail.getByRole("button", { name: "Open Weeks" }));
-    expect(localStorage.getItem("learnspace.iep.week-rail")).toBe("open");
-  });
-
-  it("opens when the device keeps nothing", () => {
-    expect(weekRail.open).toBe(true);
-  });
 });

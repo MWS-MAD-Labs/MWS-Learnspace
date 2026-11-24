@@ -5,6 +5,7 @@
   import { page } from "$app/state";
   import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
+  import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepWeekPanel from "#lib/components/iep/IepWeekPanel.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus } from "#lib/constants/iep.ts";
@@ -91,6 +92,7 @@
           {/if}
         </div>
         {#if showPanel}
+          <div class="side">
           <IepWeekPanel
             months={months}
             month={shownMonth}
@@ -101,6 +103,8 @@
             onmonth={(month) => student.setWeekMonth(month)}
             onthisweek={() => pick(null)}
           />
+            {#if student.sections.length > 0}<IepSectionsIndex sections={student.sections} />{/if}
+          </div>
         {/if}
       </div>
     {:else if student.status === LoadStatus.FORBIDDEN || student.status === LoadStatus.NOT_FOUND}
@@ -130,21 +134,28 @@
     &.with-panel {
       @include desktop-up {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) 12rem;
         align-items: start;
 
-        > :global(.panel) {
+        > .side {
           position: sticky;
           top: var(--space-4);
         }
       }
 
-      @include mobile {
-        > :global(.panel) {
+      @include below-desktop {
+        > .side {
           order: -1;
         }
       }
     }
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
   }
 
   .content {

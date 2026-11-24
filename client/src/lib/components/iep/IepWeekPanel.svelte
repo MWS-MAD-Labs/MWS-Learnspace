@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { ChevronLeft, ChevronRight, PanelRightClose, PanelRightOpen } from "@lucide/svelte";
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Button, IconButton } from "#lib/components/ui/index.ts";
   import { IepPlanText, IepWeekPanelText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { weekRail } from "#lib/stores/week-rail.svelte.ts";
   import { StageLevel, weekPanelRows } from "#lib/utils/iep-week-panel.ts";
   import type { PickerWeek, PlanMonth } from "#lib/utils/iep.ts";
 
@@ -25,28 +24,16 @@
   const index = $derived(months.findIndex((item) => item.value === month));
   const monthLabel = $derived(months[index]?.label ?? "");
   const rows = $derived(weekPanelRows(weeks));
-  const open = $derived(weekRail.open);
 </script>
 
-<aside class="rail" class:open aria-label={IepPlanText.SWITCH}>
-  <header class="head">
-    {#if open}<h2>{IepWeekPanelText.TITLE}</h2>{/if}
-    <IconButton
-      label={open ? IepWeekPanelText.CLOSE : IepWeekPanelText.OPEN}
-      icon={open ? PanelRightClose : PanelRightOpen}
-      variant={ButtonVariant.GHOST}
-      expanded={open}
-      onclick={() => weekRail.toggle()}
-    />
-  </header>
-  {#if open}
-    <div class="months">
-      <IconButton label={IepPlanText.PREVIOUS_MONTH} icon={ChevronLeft} variant={ButtonVariant.GHOST} disabled={index <= 0} onclick={() => onmonth(months[index - 1]!.value)} />
-      <p class="month" aria-live="polite">{monthLabel}</p>
-      <IconButton label={IepPlanText.NEXT_MONTH} icon={ChevronRight} variant={ButtonVariant.GHOST} disabled={index < 0 || index >= months.length - 1} onclick={() => onmonth(months[index + 1]!.value)} />
-    </div>
-    {#if away}<Button label={IepPlanText.THIS_WEEK} variant={ButtonVariant.GHOST} onclick={onthisweek} />{/if}
-  {/if}
+<aside class="rail" aria-label={IepPlanText.SWITCH}>
+  <h2>{IepWeekPanelText.TITLE}</h2>
+  <div class="months">
+    <IconButton label={IepPlanText.PREVIOUS_MONTH} icon={ChevronLeft} variant={ButtonVariant.GHOST} disabled={index <= 0} onclick={() => onmonth(months[index - 1]!.value)} />
+    <p class="month" aria-live="polite">{monthLabel}</p>
+    <IconButton label={IepPlanText.NEXT_MONTH} icon={ChevronRight} variant={ButtonVariant.GHOST} disabled={index < 0 || index >= months.length - 1} onclick={() => onmonth(months[index + 1]!.value)} />
+  </div>
+  {#if away}<Button label={IepPlanText.THIS_WEEK} variant={ButtonVariant.GHOST} onclick={onthisweek} />{/if}
   <ul class="weeks">
     {#each rows as row (row.start)}
       <li>
@@ -60,24 +47,20 @@
           disabled={row.planId === null}
           onclick={() => row.planId && onselect(row.planId)}
         >
-          {#if open}
-            <span class="top">
-              <span class="name">{row.label}</span>
-              <span class="word">{row.word}</span>
-            </span>
-            <span class="bar" aria-hidden="true">
-              {#each row.stages as level, stage (stage)}
-                <span class="stage" class:half={level === StageLevel.HALF} class:full={level === StageLevel.FULL}></span>
-              {/each}
-            </span>
-          {:else}
-            <span class="number">{row.number}</span>
-          {/if}
+          <span class="top">
+            <span class="name">{row.label}</span>
+            <span class="word">{row.word}</span>
+          </span>
+          <span class="bar" aria-hidden="true">
+            {#each row.stages as level, stage (stage)}
+              <span class="stage" class:half={level === StageLevel.HALF} class:full={level === StageLevel.FULL}></span>
+            {/each}
+          </span>
         </button>
       </li>
     {/each}
   </ul>
-  {#if open && months.length > 0}<p class="note" aria-hidden="true">{IepWeekPanelText.PLAN} / {IepWeekPanelText.EVIDENCE} / {IepWeekPanelText.REPORT}</p>{/if}
+  {#if months.length > 0}<p class="note" aria-hidden="true">{IepWeekPanelText.PLAN} / {IepWeekPanelText.EVIDENCE} / {IepWeekPanelText.REPORT}</p>{/if}
 </aside>
 
 <style lang="scss">
@@ -85,25 +68,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    width: 3.5rem;
-    padding: var(--space-2);
+    padding: var(--space-4);
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
     background: var(--color-surface-card);
     font-size: var(--text-sm);
-
-    &.open {
-      width: 15rem;
-      padding: var(--space-4);
-    }
-
-    @include mobile {
-      width: 100%;
-
-      &.open {
-        width: 100%;
-      }
-    }
   }
 
   .head,
@@ -112,10 +81,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-  }
-
-  .rail:not(.open) .head {
-    justify-content: center;
   }
 
   h2 {
@@ -137,12 +102,6 @@
     padding: 0;
     list-style: none;
 
-    @include mobile {
-      .rail:not(.open) & {
-        flex-direction: row;
-        flex-wrap: wrap;
-      }
-    }
   }
 
   .week {
@@ -191,11 +150,6 @@
     }
   }
 
-  .rail:not(.open) .week {
-    align-items: center;
-    padding: var(--space-2) 0;
-  }
-
   .top {
     display: flex;
     align-items: baseline;
@@ -210,10 +164,6 @@
   .word {
     font-size: var(--text-xs);
     opacity: 0.85;
-  }
-
-  .number {
-    font-weight: 700;
   }
 
   .bar {

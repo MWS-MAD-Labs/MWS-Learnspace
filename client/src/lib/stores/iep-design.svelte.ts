@@ -22,6 +22,9 @@ const RECENT_REPORTS = 20;
 
 // State of /iep/students/[id]: the plan with its goals, the goal form (new goal or new version), the reopen dialog
 // and the version history.
+// A section of the document a tab shows, for the card of sections beside it.
+export type SectionItem = { id: string; number: number; label: string; filled: boolean };
+
 export class IepDesignState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   design = $state<IepDesign | null>(null);
@@ -30,6 +33,8 @@ export class IepDesignState {
   plans = $state<IepPlanItem[]>([]);
   // The weeks of the school year the plans follow, to name them and to pick one; empty until read.
   calendar = $state<IepCalendarWeek[]>([]);
+  // The sections of the document the tab shows, set by the page, for the card of sections beside it.
+  sections = $state<SectionItem[]>([]);
   // Weeks of evidence that were submitted; null while unknown, which locks and hints nothing.
   submittedWeeks = $state<number | null>(null);
   readonly noEvidenceYet = $derived(this.submittedWeeks === 0);
