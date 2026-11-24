@@ -1104,6 +1104,9 @@ export enum IepReportColumnLabel {
 }
 
 export enum IepReportText {
+  LONG_GOAL = "Long Term Goal",
+  OTHER_GOALS = "Other Goals",
+  FROM_SHORT = "from",
   OPEN = "Reports",
   TITLE = "Reports",
   LOADING = "Loading reports...",

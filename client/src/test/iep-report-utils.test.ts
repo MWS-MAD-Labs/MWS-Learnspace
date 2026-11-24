@@ -18,6 +18,7 @@ import {
   stageOfStatus,
   goalCount,
   preparedLine,
+  reportGoalGroups,
   reportGoalSections,
   reportSubtitle,
   reportTitle,
@@ -80,6 +81,36 @@ describe("the words of a report", () => {
     expect(section!.earlier.map((entry) => entry.week_starting)).toEqual(["2026-09-14", "2026-09-07"]);
     expect(reportWeeksWritten(snapshot)).toBe(3);
     expect(reportGoalSections(reportSnapshot({ entries: [] }))).toEqual([]);
+  });
+});
+
+describe("the goals of a report under the long term goal", () => {
+  const LONG_ONE = { id: "a1b10000-0000-4000-8000-000000000001", number: "1", area: "Area Membaca", statement: "Reads a text alone" };
+  const LONG_TWO = { id: "a1b10000-0000-4000-8000-000000000002", number: "2", area: "Area Kognitif", statement: "Follows steps" };
+  const goalOf = (id: string, over: object = {}) => ({ ...reportSnapshot().goals[0]!, goal_id: id, ...over });
+  const entryOf = (id: string) => ({ ...reportSnapshot().entries[0]!, entry_id: `${id}-e`, goal_id: id });
+  const sectionsOf = (goals: ReturnType<typeof goalOf>[]) => reportGoalSections(reportSnapshot({ goals, entries: goals.map((goal) => entryOf(goal.goal_id)) }));
+
+  it("is one group with no long term goal for a report none of whose goals follows a short term goal", () => {
+    const groups = reportGoalGroups(sectionsOf([goalOf("b1b10000-0000-4000-8000-000000000001"), goalOf("b1b10000-0000-4000-8000-000000000002")]));
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.long).toBeNull();
+    expect(groups[0]!.sections).toHaveLength(2);
+  });
+
+  it("groups the goals by their long term goal in the order of the IEP, the goals under none last", () => {
+    const [a, b, c, d] = ["b1b10000-0000-4000-8000-000000000001", "b1b10000-0000-4000-8000-000000000002", "b1b10000-0000-4000-8000-000000000003", "b1b10000-0000-4000-8000-000000000004"] as const;
+    const groups = reportGoalGroups(sectionsOf([goalOf(a, { long_goal: LONG_TWO }), goalOf(b, { long_goal: LONG_ONE }), goalOf(c), goalOf(d, { long_goal: LONG_TWO })]));
+
+    expect(groups.map((group) => [group.long?.number ?? null, group.sections.map((section) => section.goal.goal_id)])).toEqual([["1", [b]], ["2", [a, d]], [null, [c]]]);
+  });
+
+  it("orders ten long term goals by number, not by letters", () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `b1b10000-0000-4000-8000-0000000000${String(i + 10)}`);
+    const goals = ids.map((id, i) => goalOf(id, { long_goal: { ...LONG_ONE, id: `a1b10000-0000-4000-8000-0000000000${String(i + 10)}`, number: String(10 - i) } }));
+
+    expect(reportGoalGroups(sectionsOf(goals)).map((group) => group.long!.number)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
   });
 });
 

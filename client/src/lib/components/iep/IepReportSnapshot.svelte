@@ -3,7 +3,7 @@
   import { IepReportText } from "#lib/constants/copy.ts";
   import { EvidenceSection, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
-  import { goalCount, goalScores, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { goalCount, goalScores, reportGoalGroups, reportGoalSections, reportWeekNotes, reportWeeksWritten, weekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepScoringGuide from "./IepScoringGuide.svelte";
@@ -15,6 +15,7 @@
   let { snapshot }: { snapshot: IepReportSnapshot } = $props();
 
   const sections = $derived(reportGoalSections(snapshot));
+  const groups = $derived(reportGoalGroups(sections));
   const weeks = $derived(reportWeeksWritten(snapshot));
   const notes = $derived(reportWeekNotes(snapshot));
   // The parts of the notes of a week, in the order and under the letters of the weekly evidence.
@@ -57,54 +58,65 @@
 {/snippet}
 
 <div class="report">
-  {#each sections as section (section.goal.goal_id)}
-    <article class="goal" aria-labelledby="report-goal-{section.goal.goal_id}">
-      <header class="goal-head">
-        <div class="goal-title">
-          <GoalTag number={section.number} />
-          <h3 id="report-goal-{section.goal.goal_id}">{firstPoint(section.goal.goal_text)}</h3>
-          <PointList points={restPoints(section.goal.goal_text)} />
-        </div>
-        <GoalStatus label={section.goal.status === "ACHIEVED" ? IepReportText.ACHIEVED : IepReportText.ACTIVE} achieved={section.goal.status === "ACHIEVED"} />
-      </header>
-      <dl class="rows">
-        <div>
-          <dt>{IepReportText.SCORE_LABEL}</dt>
-          <dd class="score">
-            {@render score(section.latest.score)}
-            {#if section.earlier.length > 0}
-              <span class="strip-label">{IepReportText.SCORES_BY_WEEK}</span>
-              <ScoreStrip scores={goalScores(snapshot, section.goal.goal_id)} />
-            {/if}
-          </dd>
-        </div>
-        <div>
-          <dt>{IepReportText.STRATEGY_USED}</dt>
-          <dd><ClampedText text={section.latest.strategy_support} /></dd>
-        </div>
-        <div>
-          <dt>{IepReportText.HOW_IT_WENT}</dt>
-          <dd><ClampedText text={section.latest.response_outcome} /></dd>
-        </div>
-      </dl>
-      {#if section.earlier.length > 0}
-        <details class="earlier">
-          <summary>{IepReportText.EARLIER_WEEKS}</summary>
-          {#each section.earlier as entry (entry.entry_id)}
-            <dl class="rows week">
-              <div>
-                <dt title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}</dt>
-                <dd>{@render score(entry.score)}</dd>
-              </div>
-              <div>
-                <dt>{IepReportText.HOW_IT_WENT}</dt>
-                <dd><ClampedText text={entry.response_outcome} /></dd>
-              </div>
-            </dl>
-          {/each}
-        </details>
+  {#each groups as group (group.long?.id ?? "other")}
+    <section class="long" aria-label={group.long ? `${IepReportText.LONG_GOAL} ${group.long.number}` : IepReportText.OTHER_GOALS}>
+      {#if groups.length > 1 || group.long}
+        <header class="long-head">
+          <h3>{group.long ? `${IepReportText.LONG_GOAL} ${group.long.number}` : IepReportText.OTHER_GOALS}{#if group.long}<span class="area">{group.long.area}</span>{/if}</h3>
+          {#if group.long}<p>{group.long.statement}</p>{/if}
+        </header>
       {/if}
-    </article>
+      {#each group.sections as section (section.goal.goal_id)}
+      <article class="goal" aria-labelledby="report-goal-{section.goal.goal_id}">
+        <header class="goal-head">
+          <div class="goal-title">
+            <GoalTag number={section.number} />
+              {#if section.goal.short_goal}<span class="from">{IepReportText.FROM_SHORT} {section.goal.short_goal.number}</span>{/if}
+            <h3 id="report-goal-{section.goal.goal_id}">{firstPoint(section.goal.goal_text)}</h3>
+            <PointList points={restPoints(section.goal.goal_text)} />
+          </div>
+          <GoalStatus label={section.goal.status === "ACHIEVED" ? IepReportText.ACHIEVED : IepReportText.ACTIVE} achieved={section.goal.status === "ACHIEVED"} />
+        </header>
+        <dl class="rows">
+          <div>
+            <dt>{IepReportText.SCORE_LABEL}</dt>
+            <dd class="score">
+              {@render score(section.latest.score)}
+              {#if section.earlier.length > 0}
+                <span class="strip-label">{IepReportText.SCORES_BY_WEEK}</span>
+                <ScoreStrip scores={goalScores(snapshot, section.goal.goal_id)} />
+              {/if}
+            </dd>
+          </div>
+          <div>
+            <dt>{IepReportText.STRATEGY_USED}</dt>
+            <dd><ClampedText text={section.latest.strategy_support} /></dd>
+          </div>
+          <div>
+            <dt>{IepReportText.HOW_IT_WENT}</dt>
+            <dd><ClampedText text={section.latest.response_outcome} /></dd>
+          </div>
+        </dl>
+        {#if section.earlier.length > 0}
+          <details class="earlier">
+            <summary>{IepReportText.EARLIER_WEEKS}</summary>
+            {#each section.earlier as entry (entry.entry_id)}
+              <dl class="rows week">
+                <div>
+                  <dt title={weekLabel(entry.week_starting)}>{weekShortLabel(entry.week_starting)}</dt>
+                  <dd>{@render score(entry.score)}</dd>
+                </div>
+                <div>
+                  <dt>{IepReportText.HOW_IT_WENT}</dt>
+                  <dd><ClampedText text={entry.response_outcome} /></dd>
+                </div>
+              </dl>
+            {/each}
+          </details>
+        {/if}
+      </article>
+      {/each}
+    </section>
   {/each}
 
   {#if notes.length > 0}
@@ -152,6 +164,51 @@
     font-size: var(--text-sm);
   }
 
+  .long {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5, var(--space-4));
+  }
+
+  .long + .long,
+  .long + .notes,
+  .long + .guide {
+    padding-top: var(--space-5, var(--space-4));
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  // The long term goal over the goals under it: a heading and its sentence, set apart from the goals by a rail on the left.
+  .long-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+
+    h3 {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-3);
+      margin: 0;
+      font-size: var(--text-md);
+    }
+
+    p {
+      margin: 0;
+      color: var(--color-text-muted);
+    }
+  }
+
+  .area {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  .from {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
   .goal,
   .notes,
   .guide {
@@ -161,9 +218,7 @@
   }
 
   .goal + .goal,
-  .goal + .notes,
-  .notes + .guide,
-  .goal + .guide {
+  .notes + .guide {
     padding-top: var(--space-5, var(--space-4));
     border-top: 1px solid var(--color-border-subtle);
   }

@@ -128,6 +128,24 @@ export function reportGoalSections(snapshot: IepReportSnapshot): ReportGoalSecti
   });
 }
 
+export type ReportLongGoal = NonNullable<IepReportSnapshot["goals"][number]["long_goal"]>;
+export type ReportGoalGroup = { long: ReportLongGoal | null; sections: ReportGoalSection[] };
+
+// The goals under the long term goal of the IEP of the semester they follow, the long term goals in the order of the IEP and the goals that
+// follow none last. A report none of whose goals follows a short term goal is one group with no heading, as before.
+export function reportGoalGroups(sections: ReportGoalSection[]): ReportGoalGroup[] {
+  if (!sections.some((section) => section.goal.long_goal)) return sections.length > 0 ? [{ long: null, sections }] : [];
+  const longs = new Map<string, ReportGoalGroup>();
+  const loose: ReportGoalSection[] = [];
+  for (const section of sections) {
+    const long = section.goal.long_goal;
+    if (!long) loose.push(section);
+    else longs.set(long.id, { long, sections: [...(longs.get(long.id)?.sections ?? []), section] });
+  }
+  const ordered = [...longs.values()].sort((a, b) => Number(a.long!.number) - Number(b.long!.number));
+  return loose.length > 0 ? [...ordered, { long: null, sections: loose }] : ordered;
+}
+
 // The tone of the name of a score: grey where it has not come yet, blue on its way, green once it is held.
 export const scoreTone = (score: number): BadgeTone => (score <= 1 ? BadgeTone.NEUTRAL : score <= 3 ? BadgeTone.INFO : BadgeTone.SUCCESS);
 

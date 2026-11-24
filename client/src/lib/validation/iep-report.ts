@@ -21,6 +21,9 @@ export const reportSnapshotSchema = z.object({
         goal_id: z.uuid(),
         // Goal 1, Goal 2. A report made before the numbers has none.
         goal_number: z.number().int().positive().optional(),
+        // Where the goal sits in the IEP of the semester, when it follows a short term goal: a report made before has none.
+        short_goal: z.object({ id: z.uuid(), number: z.string() }).optional(),
+        long_goal: z.object({ id: z.uuid(), number: z.string(), area: z.string(), statement: z.string() }).optional(),
         goal_version_id: z.uuid(),
         goal_text: goalText,
         strategy_support: goalText,
