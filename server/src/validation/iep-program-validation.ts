@@ -60,7 +60,7 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
     .object({
       assessments: open(),
       areas: z
-        .array(z.object({ area: label(), strengths: open(), needs: open(), impact: open() }).strict())
+        .array(z.object({ area: label(), strengths: text(LIMITS.IEP_PROGRAM_TEXT_MAX), needs: text(LIMITS.IEP_PROGRAM_TEXT_MAX), impact: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
         .max(LIMITS.IEP_PROGRAM_AREAS_MAX)
         .refine((areas) => unique(areas.map((item) => item.area)), IepProgramErrorMessage.DUPLICATE),
     })

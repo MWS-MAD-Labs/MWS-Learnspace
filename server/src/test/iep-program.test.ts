@@ -111,10 +111,20 @@ describe("writing a section", () => {
     }
   });
 
+  it("needs the strengths, the needs and the impact of every area", async () => {
+    const { teacher, id } = await started();
+    const area = { area: "Area Membaca", strengths: "Reads aloud", needs: "Longer texts", impact: "Slower in class" };
+
+    for (const over of [{ strengths: "" }, { needs: "  " }, { impact: "" }]) {
+      expect([over, (await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", areas: [{ ...area, ...over }] })).status]).toEqual([over, 400]);
+    }
+    expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", areas: [area] })).status).toBe(200);
+  });
+
   it("does not take the same area or subject twice", async () => {
     const { teacher, id } = await started();
 
-    const twice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", areas: [{ area: "Area Membaca", strengths: "", needs: "", impact: "" }, { area: "area membaca", strengths: "", needs: "", impact: "" }] });
+    const twice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", areas: [{ area: "Area Membaca", strengths: "a", needs: "b", impact: "c" }, { area: "area membaca", strengths: "a", needs: "b", impact: "c" }] });
 
     expect(twice.status).toBe(400);
   });
