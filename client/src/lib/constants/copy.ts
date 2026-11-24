@@ -2414,6 +2414,22 @@ export enum PlanStatusText {
 // The IEP of a semester (the program the weekly plans follow) and the lists it chooses from.
 // The printed IEP of the semester.
 export enum IepPrintText {
+  GOAL = "Goal",
+  STATUS = "Status",
+  SCORE = "Score",
+  ACHIEVED = "Goal achieved",
+  STRATEGY = "Strategy and Support",
+  OUTCOME = "Response and Outcome",
+  EARLIER = "Earlier Weeks",
+  NOTES = "Notes of the Week",
+  APPROVED_REPORT = "Approved",
+  PREPARED = "Prepared by",
+  STUDENT = "Student",
+  NIS = "NIS",
+  PERIOD = "Period",
+  REVIEWED_BY = "Reviewed by",
+  COORDINATOR_SIGN = "Coordinator SE",
+  TEACHER_SIGN = "SE Teacher",
   PRINT = "Print",
   BACK = "Back",
   TITLE = "Individualized Education Program",

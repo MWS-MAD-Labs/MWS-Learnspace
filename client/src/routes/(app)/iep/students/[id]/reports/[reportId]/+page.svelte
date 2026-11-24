@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Printer } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -6,12 +7,12 @@
   import IepReportRevisionDialog from "#lib/components/iep/IepReportRevisionDialog.svelte";
   import IepReportSnapshot from "#lib/components/iep/IepReportSnapshot.svelte";
   import IepReportTrail from "#lib/components/iep/IepReportTrail.svelte";
-  import { Badge, Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepReportText } from "#lib/constants/copy.ts";
+  import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { Route } from "#lib/constants/routes.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { iepReportPrintRoute, Route } from "#lib/constants/routes.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle } from "#lib/utils/iep-report.ts";
@@ -42,6 +43,7 @@
           <p class="muted">{preparedLine(report.current.generated_by, report.current.generated_at, report.current.version_number)}</p>
         </div>
         <div class="actions">
+          <IconButton label={IepPrintText.PRINT} icon={Printer} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goto(iepReportPrintRoute(page.params.id ?? "", report.id))} />
           {#if report.can_review}
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.saving} onclick={() => state.openRevision()} />
             <Button label={IepReportText.APPROVE} loading={state.saving} onclick={() => state.approve()} />

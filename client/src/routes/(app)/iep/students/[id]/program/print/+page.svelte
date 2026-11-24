@@ -9,6 +9,7 @@
   import { iepProgramRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
+  import { PRINT_SHEET_STYLE } from "#lib/utils/print-style.ts";
 
   // The IEP of the semester laid out for A4: seen here as the sheet, printed or saved as a PDF from the print dialog.
   const state = new IepProgramState(page.params.id!);
@@ -21,7 +22,7 @@
 
 <svelte:head>
   <title>{IepPrintText.TITLE}</title>
-  {@html "<style>@page { size: A4; margin: 16mm; } @media print { body * { visibility: hidden; } .print-sheet, .print-sheet * { visibility: visible; } .print-sheet { position: absolute; left: 0; top: 0; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; } }</style>"}
+  {@html PRINT_SHEET_STYLE}
 </svelte:head>
 
 <section class="screen">
@@ -69,7 +70,7 @@
     max-width: 100%;
     margin: 0 auto;
     padding: 16mm;
-    background: #fff;
+    background: var(--color-surface-card);
     border: 1px solid var(--color-border-subtle);
     box-shadow: var(--shadow-xs);
   }

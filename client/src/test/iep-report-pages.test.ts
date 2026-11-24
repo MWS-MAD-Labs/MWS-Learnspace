@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/sve
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPublishText, IepReportFormText, IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepPrintText, IepPublishText, IepReportFormText, IepPeriodText, IepReportText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepReportRoute, Route } from "#lib/constants/routes.ts";
@@ -186,6 +186,14 @@ describe("/iep/reports/[id]", () => {
 
     expect(screen.queryByRole("region", { name: new RegExp(IepReportText.LONG_GOAL) })).toBeNull();
     expect(screen.getByText("Greets a classmate by name")).toBeInTheDocument();
+  });
+
+  it("offers Print to anyone who reads the report, and it opens the sheet of that report", async () => {
+    await open(report(), READER);
+
+    await userEvent.click(screen.getByRole("button", { name: IepPrintText.PRINT }));
+
+    expect(goto).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/print`);
   });
 
   it("adds the update number from the second version on", async () => {
