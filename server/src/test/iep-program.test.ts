@@ -58,6 +58,8 @@ describe("starting the IEP of a semester", () => {
     const teacher = await call<IepProgramListResponse>("GET", programsPath("ana"), await signIn(world.teacherOne, WRITER));
 
     expect(reader.body.data!.items).toHaveLength(1);
+    // The semester comes with its days, so a page can tell which one holds a week.
+    expect(reader.body.data!.items[0]!.semester).toMatchObject({ start_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), end_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
     expect(reader.body.data).toMatchObject({ can_create: false });
     expect(teacher.body.data).toMatchObject({ can_create: true });
   });

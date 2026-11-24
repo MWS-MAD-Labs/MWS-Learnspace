@@ -49,11 +49,11 @@ export class IepProgramService {
     const rows = await prismaClient.iepProgram.findMany({
       where: { student_id: studentId },
       orderBy: [{ semester: { start_date: "desc" } }],
-      select: { id: true, status: true, version: true, updated_at: true, semester: { select: { id: true, name: true } } },
+      select: { id: true, status: true, version: true, updated_at: true, semester: { select: { id: true, name: true, start_date: true, end_date: true } } },
       take: LIMITS.IEP_PAGE_SIZE_MAX,
     });
     return {
-      items: rows.map((row) => ({ id: row.id, semester: row.semester, status: row.status, version: row.version, updated_at: row.updated_at.toISOString() })),
+      items: rows.map((row) => ({ id: row.id, semester: semesterInfo(row.semester), status: row.status, version: row.version, updated_at: row.updated_at.toISOString() })),
       can_create: await IepAccessService.canWrite(studentId, principal),
     };
   }

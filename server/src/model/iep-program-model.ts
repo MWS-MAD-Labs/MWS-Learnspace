@@ -74,7 +74,7 @@ export type IepProgramResponse = {
 
 export type IepProgramItemResponse = {
   id: string;
-  semester: { id: string; name: string };
+  semester: { id: string; name: string; start_date: string; end_date: string };
   status: "DRAFT" | "IN_REVIEW" | "APPROVED";
   version: number;
   updated_at: string;
