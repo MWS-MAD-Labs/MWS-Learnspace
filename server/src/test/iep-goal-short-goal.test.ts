@@ -103,3 +103,47 @@ describe("a goal that follows a short term goal of the IEP of the semester", () 
     expect(freed.body.data!.goals.find((item) => item.id === carried.id)!.current.short_goal).toBeNull();
   });
 });
+
+describe("goals written at once", () => {
+  const batch = (planId: string, cookie: string, goals: unknown[]) => call<{ goals: { current: { goal_points: string[]; short_goal: { number: string } | null } }[] }>("POST", `/api/iep/plans/${planId}/goals/batch`, cookie, { goals });
+
+  it("are made together, each with its link, and the plan counts them as one change", async () => {
+    const shorts = await programOf("ana", world.teacherOne);
+    const cookie = await signIn(world.teacherOne, WRITER);
+    const planId = (await api.createPlan("ana", cookie, { period_start: monday(0) })).body.data!.plan!.id;
+
+    const made = await batch(planId, cookie, [goal({ goal_points: ["Reads a page alone"], short_goal_id: shorts[0]!.id }), goal({ goal_points: ["Reads two pages alone"], short_goal_id: shorts[1]!.id }), goal({ goal_points: ["Greets a classmate"] })]);
+
+    expect(made.status).toBe(201);
+    expect(made.body.data!.goals.map((item) => [item.current.goal_points[0], item.current.short_goal?.number ?? null])).toEqual([["Reads a page alone", "1.1"], ["Reads two pages alone", "1.2"], ["Greets a classmate", null]]);
+  });
+
+  it("are none when one cannot be made", async () => {
+    const shorts = await programOf("ana", world.teacherOne);
+    const cookie = await signIn(world.teacherOne, WRITER);
+    const planId = (await api.createPlan("ana", cookie, { period_start: monday(0) })).body.data!.plan!.id;
+
+    const refused = await batch(planId, cookie, [goal({ goal_points: ["Reads a page alone"], short_goal_id: shorts[0]!.id }), goal({ goal_points: ["Lost"], short_goal_id: "5d2c0000-0000-4000-8000-000000000099" })]);
+
+    expect(refused.status).toBe(400);
+    expect(await prismaClient.iepGoal.count({ where: { plan_id: planId } })).toBe(0);
+  });
+
+  it("refuse the same short term goal twice, none at all, and more than the most", async () => {
+    const shorts = await programOf("ana", world.teacherOne);
+    const cookie = await signIn(world.teacherOne, WRITER);
+    const planId = (await api.createPlan("ana", cookie, { period_start: monday(0) })).body.data!.plan!.id;
+
+    expect((await batch(planId, cookie, [goal({ short_goal_id: shorts[0]!.id }), goal({ short_goal_id: shorts[0]!.id })])).status).toBe(400);
+    expect((await batch(planId, cookie, [])).status).toBe(400);
+    expect((await batch(planId, cookie, Array.from({ length: 7 }, () => goal()))).status).toBe(400);
+    expect((await batch(planId, cookie, Array.from({ length: 6 }, () => goal()))).status).toBe(201);
+  });
+
+  it("are for the SE teacher of the student", async () => {
+    const cookie = await signIn(world.teacherOne, WRITER);
+    const planId = (await api.createPlan("ana", cookie, { period_start: monday(0) })).body.data!.plan!.id;
+
+    expect((await batch(planId, await signIn(world.teacherTwo, WRITER), [goal()])).status).toBe(403);
+  });
+});

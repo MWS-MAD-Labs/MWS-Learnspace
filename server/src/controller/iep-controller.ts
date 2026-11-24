@@ -87,6 +87,12 @@ export class IepController {
     return c.json({ data: await IepService.getPlan(params.id, c.get("principal")) });
   }
 
+  static async addGoals(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepValidation.GOALS_BATCH, await body(c));
+    return c.json({ data: await IepService.addGoals(params.id, request.goals, c.get("principal")) }, 201);
+  }
+
   static async addGoal(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.GOAL, await body(c));

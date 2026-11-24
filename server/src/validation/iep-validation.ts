@@ -52,6 +52,15 @@ export class IepValidation {
     .strict()
     .superRefine(withinColumns);
 
+  // Several goals at once, each from a short term goal or written on its own; none follows one short term goal twice.
+  static readonly GOALS_BATCH = z
+    .object({ goals: z.array(z.object(goalFields).strict().superRefine(withinColumns)).min(1).max(LIMITS.IEP_GOALS_BATCH_MAX) })
+    .strict()
+    .refine((value) => {
+      const linked = value.goals.flatMap((goal) => (goal.short_goal_id ? [goal.short_goal_id] : []));
+      return new Set(linked).size === linked.length;
+    }, IepErrorMessage.SHORT_GOAL_TWICE);
+
   static readonly GOAL_VERSION = z
     .object({ expected_lifecycle_version: z.number().int().positive(), ...goalFields })
     .strict()
@@ -76,6 +85,7 @@ export class IepValidation {
 }
 
 export type IepListQuery = z.infer<typeof IepValidation.LIST_QUERY>;
+export type IepGoalsBatchRequest = z.infer<typeof IepValidation.GOALS_BATCH>;
 export type IepGoalRequest = z.infer<typeof IepValidation.GOAL>;
 export type IepGoalVersionRequest = z.infer<typeof IepValidation.GOAL_VERSION>;
 export type IepDeleteGoalQuery = z.infer<typeof IepValidation.DELETE_GOAL_QUERY>;

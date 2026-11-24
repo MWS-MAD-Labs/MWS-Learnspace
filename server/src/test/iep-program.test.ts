@@ -84,13 +84,13 @@ describe("writing a section", () => {
 
   it("refuses an old version, a section that does not fit, and someone who does not write this student", async () => {
     const { teacher, id } = await started();
-    await section(id, IepProgramSection.HOME, teacher, 1, { points: ["Practise at home"] });
+    await section(id, IepProgramSection.HOME, teacher, 1, { items: [{ title: "Focus", text: "Set one simple target" }] });
 
-    expect((await section(id, IepProgramSection.HOME, teacher, 1, { points: [] })).status).toBe(409);
-    expect((await section(id, IepProgramSection.HOME, teacher, 2, { points: [], extra: true })).status).toBe(400);
+    expect((await section(id, IepProgramSection.HOME, teacher, 1, { items: [] })).status).toBe(409);
+    expect((await section(id, IepProgramSection.HOME, teacher, 2, { items: [], extra: true })).status).toBe(400);
     expect((await section(id, IepProgramSection.IDENTITY, teacher, 2, { need_basis: "SOMETHING", placement: null })).status).toBe(400);
-    expect((await section(id, IepProgramSection.HOME, await signIn(world.teacherTwo, WRITER), 2, { points: [] })).status).toBe(403);
-    expect((await section(id, IepProgramSection.HOME, await signIn(world.coordinator, MANAGER), 2, { points: [] })).status).toBe(403);
+    expect((await section(id, IepProgramSection.HOME, await signIn(world.teacherTwo, WRITER), 2, { items: [] })).status).toBe(403);
+    expect((await section(id, IepProgramSection.HOME, await signIn(world.coordinator, MANAGER), 2, { items: [] })).status).toBe(403);
   });
 
   it("takes a choice only from the list of the school, or one that was already in the document", async () => {
@@ -134,7 +134,7 @@ describe("the way an IEP goes", () => {
 
     const sent = await command(id, teacher, filled.body.data!.version, IepProgramCommand.SUBMIT);
     expect(sent.body.data).toMatchObject({ status: "IN_REVIEW", can_write: false });
-    expect((await section(id, IepProgramSection.HOME, teacher, sent.body.data!.version, { points: [] })).status).toBe(409);
+    expect((await section(id, IepProgramSection.HOME, teacher, sent.body.data!.version, { items: [] })).status).toBe(409);
     expect((await command(id, teacher, sent.body.data!.version, IepProgramCommand.APPROVE)).status).toBe(403);
 
     const approved = await command(id, coordinator, sent.body.data!.version, IepProgramCommand.APPROVE);
@@ -243,8 +243,23 @@ describe("how long and how often", () => {
     expect(saved.status).toBe(200);
     expect(saved.body.data!.content[IepProgramSection.SERVICES].non_academic).toMatchObject({ duration: { from: 10, to: 30, unit: "MINUTES" }, frequency: { times_from: 2, times_to: 3, every: 1, per: "WEEK" } });
 
-    const schedule = await section(id, IepProgramSection.SCHEDULE, teacher, 2, { services: [{ name: "Weekly reflection", time: "Friday", duration: { from: 5, to: null, unit: "MINUTES" }, frequency: { times_from: 1, times_to: null, every: 2, per: "WEEK" }, location: "", focus: "" }] });
+    const schedule = await section(id, IepProgramSection.SCHEDULE, teacher, 2, { services: [{ name: "Weekly reflection", days: ["FRIDAY"], modification: true, accommodation: true, duration: { from: 5, to: null, unit: "MINUTES" }, frequency: { times_from: 1, times_to: null, every: 2, per: "WEEK" }, location: "", focus: "" }] });
     expect(schedule.status).toBe(200);
+  });
+
+  it("takes a scheduled service by its days, whether it follows the services, and a duration or frequency that is the school's timetable", async () => {
+    const { teacher, id } = await started();
+    const service = (over: Record<string, unknown>) => ({ name: "One on one", days: ["MONDAY", "TUESDAY"], modification: true, accommodation: false, duration: "TIMETABLE", frequency: "TIMETABLE", location: "Room", focus: "Targets", ...over });
+    const attempt = (over: Record<string, unknown>, version = 1) => section(id, IepProgramSection.SCHEDULE, teacher, version, { services: [service(over)] });
+
+    const saved = await attempt({});
+    expect(saved.status).toBe(200);
+    expect(saved.body.data!.content[IepProgramSection.SCHEDULE].services[0]).toMatchObject({ days: ["MONDAY", "TUESDAY"], duration: "TIMETABLE", frequency: "TIMETABLE" });
+    expect((await attempt({ days: ["MONDAY", "MONDAY"] }, 2)).status).toBe(400);
+    expect((await attempt({ days: ["FUNDAY"] }, 2)).status).toBe(400);
+    expect((await attempt({ duration: "WHENEVER" }, 2)).status).toBe(400);
+    expect((await attempt({ time: "Friday" }, 2)).status).toBe(400);
+    expect((await attempt({ modification: "yes" }, 2)).status).toBe(400);
   });
 
   it("refuses a second number below the first, a unit that is not one, and words where numbers go", async () => {
@@ -260,21 +275,24 @@ describe("how long and how often", () => {
     expect((await attempt({ duration: { from: 1000, to: null, unit: "MINUTES" } })).status).toBe(400);
   });
 
-  it("clears the words written before, and the team section, when the data is moved", async () => {
+  it("clears the words written before, moves the schedule and the home support to their new shape, and empties the team section, when the data is moved", async () => {
     const { id } = await started();
     const old = emptySections() as Record<string, unknown>;
     old.TEAM = { start_date: "2026-07-01" };
     old.SERVICES = { subjects: [], non_academic: { duration: "10-30 menit", frequency: "2-3 kali", location: "Ruang khusus", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } };
     old.SCHEDULE = { services: [{ name: "Refleksi", time: "Jumat", duration: "5 menit", frequency: "1 kali", location: "", focus: "" }] };
+    old.HOME = { points: ["Fokus – Tetapkan satu target", "Tanpa judul"] };
     await prismaClient.iepProgram.update({ where: { id }, data: { content: old as never } });
 
-    const migration = readFileSync(new URL("../../prisma/migrations/20261203090000_iep_program_structured_services/migration.sql", import.meta.url), "utf8");
-    await prismaClient.$executeRawUnsafe(migration);
+    for (const name of ["20261203090000_iep_program_structured_services", "20261205090000_iep_program_schedule_home"]) {
+      await prismaClient.$executeRawUnsafe(readFileSync(new URL(`../../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8"));
+    }
 
     const content = (await prismaClient.iepProgram.findUniqueOrThrow({ where: { id } })).content as unknown as ReturnType<typeof emptySections>;
     expect(content.TEAM).toEqual({});
     expect(content.SERVICES.non_academic).toEqual({ duration: null, frequency: null, location: "Ruang khusus", items: [] });
-    expect(content.SCHEDULE.services[0]).toMatchObject({ name: "Refleksi", time: "Jumat", duration: null, frequency: null });
+    expect(content.SCHEDULE.services[0]).toEqual({ name: "Refleksi", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" });
+    expect(content.HOME).toEqual({ items: [{ title: "Fokus", text: "Tetapkan satu target" }, { title: "", text: "Tanpa judul" }] });
   });
 });
 

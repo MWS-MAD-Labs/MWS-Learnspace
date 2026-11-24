@@ -265,7 +265,12 @@ export class IepService {
     });
   }
 
-  static async addGoal(planId: string, request: IepGoalRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
+  static addGoal(planId: string, request: IepGoalRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
+    return IepService.addGoals(planId, [request], principal);
+  }
+
+  // Goals written together are all made or none: one that cannot be made leaves the plan as it was.
+  static async addGoals(planId: string, requests: IepGoalRequest[], principal: AuthPrincipal): Promise<IepDesignResponse> {
     const plan = await IepService.plan(planId);
     await IepAccessService.assertCanWrite(plan.student_id, principal);
     await serializable(async (tx) => {
@@ -273,12 +278,14 @@ export class IepService {
       IepService.assertOpen(current);
       const student = await tx.student.findUniqueOrThrow({ where: { id: plan.student_id }, select: studentSelect });
       if (student.supports.length === 0) throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
-      await assertShortGoalOf(tx, plan.student_id, request.short_goal_id);
-      const goal = await tx.iepGoal.create({ data: { plan_id: planId } });
-      // The student has one SE teacher, and the goal is theirs whoever writes it.
-      await IepService.createVersion(tx, goal.id, 1, request, student.supports, principal);
+      for (const request of requests) {
+        await assertShortGoalOf(tx, plan.student_id, request.short_goal_id);
+        const goal = await tx.iepGoal.create({ data: { plan_id: planId } });
+        // The student has one SE teacher, and the goal is theirs whoever writes it.
+        await IepService.createVersion(tx, goal.id, 1, request, student.supports, principal);
+        await log(tx, planId, goal.id, IepAction.GOAL_ADDED, principal);
+      }
       await tx.iepPlan.update({ where: { id: planId }, data: { version: { increment: 1 } } });
-      await log(tx, planId, goal.id, IepAction.GOAL_ADDED, principal);
     });
     return IepService.design(prismaClient, plan.student_id, planId, principal);
   }

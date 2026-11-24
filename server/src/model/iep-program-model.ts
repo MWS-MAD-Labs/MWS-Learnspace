@@ -11,7 +11,7 @@ export const emptySections = (): IepProgramSections => ({
   [IepProgramSection.GOALS]: { goals: [], learning: [] },
   [IepProgramSection.SCHEDULE]: { services: [] },
   [IepProgramSection.MEASURES]: { methods: [], other: "", communication: [] },
-  [IepProgramSection.HOME]: { points: [] },
+  [IepProgramSection.HOME]: { items: [] },
   [IepProgramSection.CONSENT]: { decision: null, name: "", date: null },
 });
 

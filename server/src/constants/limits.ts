@@ -60,6 +60,8 @@ export const LIMITS = {
   IEP_POINT_MAX: 240,
   // A point of a goal or of its strategy is a sentence or a short paragraph; all the points of one together stay within IEP_TEXT_MAX.
   IEP_GOAL_POINT_MAX: 1000,
+  // Goals written at once from the short term goals of the IEP of a semester.
+  IEP_GOALS_BATCH_MAX: 6,
   LEARNING_SUPPORT_SUMMARY_MAX: 500,
   STUDENT_ADDRESS_MAX: 1000,
   STUDENT_PHONE_MAX: 50,

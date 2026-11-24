@@ -3,12 +3,14 @@ import { IepErrorMessage } from "../constants/iep";
 import {
   IepAdaptation,
   IepConsentDecision,
+  IepByTimetable,
   IepDurationUnit,
   IepFrequencyPeriod,
   IepNeedBasis,
   IepProgramCommand,
   IepProgramErrorMessage,
   IepProgramSection,
+  IepWeekday,
 } from "../constants/iep-program";
 import { LIMITS } from "../constants/limits";
 import { IepCatalogKind } from "../generated/prisma/client";
@@ -26,19 +28,21 @@ const day = () =>
     .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value), IepProgramErrorMessage.INVALID_DATE);
 const whole = (max: number) => z.number().int().min(1).max(max);
 // "10 to 30 minutes": the second number is optional and is not less than the first.
-const duration = () =>
+const durationValue = () =>
   z
     .object({ from: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX), to: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX).nullable(), unit: z.enum(IepDurationUnit) })
     .strict()
-    .refine((value) => value.to === null || value.to >= value.from, IepProgramErrorMessage.RANGE)
-    .nullable();
+    .refine((value) => value.to === null || value.to >= value.from, IepProgramErrorMessage.RANGE);
+const duration = () => durationValue().nullable();
 // "2 to 3 times per week", "1 time per 2 weeks".
-const frequency = () =>
+const frequencyValue = () =>
   z
     .object({ times_from: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX), times_to: whole(LIMITS.IEP_PROGRAM_AMOUNT_MAX).nullable(), every: whole(LIMITS.IEP_PROGRAM_EVERY_MAX), per: z.enum(IepFrequencyPeriod) })
     .strict()
-    .refine((value) => value.times_to === null || value.times_to >= value.times_from, IepProgramErrorMessage.RANGE)
-    .nullable();
+    .refine((value) => value.times_to === null || value.times_to >= value.times_from, IepProgramErrorMessage.RANGE);
+const frequency = () => frequencyValue().nullable();
+// A duration or a frequency of a scheduled service may also be whatever the timetable of the school says.
+const orTimetable = <T extends z.ZodType>(schema: T) => z.union([z.enum(IepByTimetable), schema]);
 const labels = (max: number) => z.array(label()).max(max);
 // Anyone listed once.
 const unique = (items: string[]) => new Set(items.map((item) => item.toLowerCase())).size === items.length;
@@ -120,9 +124,13 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
           z
             .object({
               name: line(LIMITS.IEP_PROGRAM_LABEL_MAX),
-              time: open(LIMITS.IEP_PROGRAM_SHORT_MAX),
-              duration: duration(),
-              frequency: frequency(),
+              // The days it is given on, each once; Monday to Friday is five of them.
+              days: z.array(z.enum(IepWeekday)).max(7).refine((days) => new Set(days).size === days.length, IepProgramErrorMessage.DUPLICATE),
+              // Whether the modification and the accommodation are as the section of the services says.
+              modification: z.boolean(),
+              accommodation: z.boolean(),
+              duration: orTimetable(durationValue()).nullable(),
+              frequency: orTimetable(frequencyValue()).nullable(),
               location: open(LIMITS.IEP_PROGRAM_LINE_MAX),
               focus: open(),
             })
@@ -138,7 +146,10 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
       communication: labels(LIMITS.IEP_PROGRAM_ITEMS_MAX),
     })
     .strict(),
-  [IepProgramSection.HOME]: z.object({ points: z.array(line(LIMITS.IEP_PROGRAM_TEXT_MAX)).max(LIMITS.IEP_PROGRAM_POINTS_MAX) }).strict(),
+  // Each item is a heading and what is asked of the family, as the school writes it: "Focus when doing a task - Set one simple target ...".
+  [IepProgramSection.HOME]: z
+    .object({ items: z.array(z.object({ title: open(LIMITS.IEP_PROGRAM_LINE_MAX).refine((value) => !/[\r\n]/.test(value), IepErrorMessage.POINT_ONE_LINE), text: text() }).strict()).max(LIMITS.IEP_PROGRAM_POINTS_MAX) })
+    .strict(),
   [IepProgramSection.CONSENT]: z
     .object({ decision: z.enum(IepConsentDecision).nullable(), name: open(LIMITS.IEP_PROGRAM_NAME_MAX), date: day().nullable() })
     .strict(),
