@@ -43,6 +43,8 @@ export const reportSnapshot = (over: Partial<IepReportSnapshot> = {}): IepReport
 export const report = (over: Partial<IepReport> = {}): IepReport => ({
   id: REPORT_ID,
   student: { id: IEP_STUDENT_ID, nis: "2400001", full_name: "Alya Putri" },
+  class_label: "Grade 1 Class a",
+  se_teachers: ["Bu Sari"],
   plan_id: PLAN_ID,
   report_type: IepReportType.WEEKLY,
   period_start: WEEK,

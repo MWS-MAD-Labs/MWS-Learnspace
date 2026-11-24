@@ -166,7 +166,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
   return {
     id: report.id,
     student: report.student,
-    class_label: classRow?.class ? `${classRow.class.grade.name} ${classRow.class.name}` : null,
+    class_label: classRow?.class ? (classRow.class.name.startsWith(classRow.class.grade.name) ? classRow.class.name : `${classRow.class.grade.name} ${classRow.class.name}`) : null,
     se_teachers: supports.map((support) => support.member_name),
     plan_id: report.plan_id,
     report_type: report.report_type,

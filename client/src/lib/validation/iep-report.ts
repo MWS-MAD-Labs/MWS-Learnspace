@@ -69,6 +69,9 @@ export const reportSnapshotSchema = z.object({
 export const reportSchema = z.object({
   id: z.uuid(),
   student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  // "9 Monte Rosa" and the SE teachers of the student, for the head of the printed report.
+  class_label: z.string().nullable(),
+  se_teachers: z.array(z.string()),
   plan_id: z.uuid().nullable(),
   report_type: z.enum(IepReportType),
   period_start: date,

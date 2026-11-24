@@ -2443,6 +2443,20 @@ export enum IepPrintText {
   APPROVED_ON = "on",
   PAGE = "Page",
   OF = "of",
+  TITLE_WORDS = "IEP PROGRESS REPORT",
+  STUDENT_NAME = "Student's Name",
+  CLASS = "Grade/Class",
+  WEEK_DATE = "Week/Date",
+  SE_TEACHER = "Special Ed. Teacher",
+  PROGRESS = "Progress Monitoring",
+  GOALS_ADDRESSED = "IEP Goal(s) addressed this week",
+  STRATEGY_USED = "Support Provided/Strategy Used",
+  RESPONSE_OUTCOME = "Response/Outcome",
+  SCORING_GUIDE = "Scoring Guide",
+  STRENGTHS = "Strengths Observed This Week",
+  CHALLENGES = "Challenges / Areas Needing Support",
+  SPECIAL_NOTE = "Special Note",
+  HOME_SCHOOL = "Home-School Connection",
 }
 
 export enum IepProgramText {
