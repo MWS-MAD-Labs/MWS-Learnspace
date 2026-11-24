@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepCoverageStatus, IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { AttendanceStatus, IepEvidenceStatus, IepGoalStatus, IepReportStatus } from "../generated/prisma/client";
+import { AttendanceStatus, IepEvidenceStatus, IepGoalStatus, IepReportStatus, IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
@@ -40,8 +40,10 @@ export class IepCoverageService {
   // The report of a plan is made, sent for review and approved once the week it asks for is written, without waiting for the last day
   // of the week. With no week submitted at all, the report refuses for that reason instead, so this lets it pass. It returns how many
   // weeks were asked for and written.
-  static async assertReady(planId: string) {
-    const { weeks } = await IepCoverageService.forPlan(planId);
+  static async assertReady(planId: string, week?: string) {
+    const { weeks: all } = await IepCoverageService.forPlan(planId);
+    // A report of one week of a plan that holds the weeks of a month waits only for that week.
+    const weeks = week ? all.filter((item) => item.week_starting === week) : all;
     if (weeks.some((week) => OWED.includes(week.status))) throw new ResponseError(409, IepErrorMessage.REPORT_COVERAGE_INCOMPLETE);
     const asked = weeks.filter((week) => ASKED.includes(week.status));
     return { expected: asked.length, written: asked.filter((week) => week.status === IepCoverageStatus.SUBMITTED).length };
@@ -51,7 +53,7 @@ export class IepCoverageService {
   // asks for evidence has its weekly report approved, with no wait for its last day. A plan of weeks of no school, or with no goal, asks for none.
   static async assertReportReady(report: { plan_id: string | null; student_id: string; period_start: Date; period_end: Date }) {
     if (report.plan_id !== null) {
-      await IepCoverageService.assertReady(report.plan_id);
+      await IepCoverageService.assertReady(report.plan_id, formatIsoDate(report.period_start));
       return;
     }
     const waiting = await IepCoverageService.weeksWaitedFor(report.student_id, report.period_start, report.period_end);
@@ -63,21 +65,22 @@ export class IepCoverageService {
   static async weeksWaitedFor(studentId: string, from: Date, to: Date): Promise<string[]> {
     const plans = await prismaClient.iepPlan.findMany({
       where: { student_id: studentId, period_start: { gte: from, lte: to } },
-      select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true, report: { select: { status: true } } },
+      select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true, reports: { where: { report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED }, select: { period_start: true } } },
       orderBy: { period_start: "asc" },
     });
     const waiting: string[] = [];
     for (const plan of plans) {
-      if (plan.report?.status === IepReportStatus.APPROVED) continue;
+      const approved = new Set(plan.reports.map((report) => formatIsoDate(report.period_start)));
       const { weeks } = await IepCoverageService.forPlan(plan);
-      if (weeks.some((week) => ASKED.includes(week.status))) waiting.push(formatIsoDate(plan.period_start));
+      for (const week of weeks) if (ASKED.includes(week.status) && !approved.has(week.week_starting)) waiting.push(week.week_starting);
     }
     return waiting;
   }
 
   // How many stretches a plan asks for and how many of them were written.
-  static async counts(planId: string): Promise<{ expected: number; written: number }> {
-    const { weeks } = await IepCoverageService.forPlan(planId);
+  static async counts(planId: string, week?: string): Promise<{ expected: number; written: number }> {
+    const { weeks: all } = await IepCoverageService.forPlan(planId);
+    const weeks = week ? all.filter((item) => item.week_starting === week) : all;
     const asked = weeks.filter((week) => ASKED.includes(week.status));
     return { expected: asked.length, written: asked.filter((week) => week.status === IepCoverageStatus.SUBMITTED).length };
   }

@@ -7,9 +7,12 @@ import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
 import { IepWeekService } from "./iep-week-service";
 
-// The plans are prepared, not made: every student with an SE teacher has a draft plan for every school week of the semesters of the
-// school year of Central, from the first day (see IepWeekService), so the SE teacher only writes the goals. The plans are empty; the
-// goals still active carry over into the plan of the week once the week before was done (see IepService.fillFromPrevious).
+// A stretch of days a plan is made for, with the weeks it holds (one when it is left out).
+export type PlanPeriod = PlanUnit & { weeks?: number };
+
+// The plans are prepared, not made: every student with an SE teacher has a draft plan for every month of the semesters of the school
+// year of Central (the weeks of the month, from its first day, see IepWeekService), so the SE teacher only writes the goals. The plans are
+// empty; the goals still active carry over into the plan of the month once the month before was done (see IepService.fillFromPrevious).
 export class IepPlanAutomationService {
   // Returns how many plans were prepared. Safe to run again: a week that has a plan is left as it is. It makes the weeks of the
   // semesters first, so a semester that is new gets its plans from its first week.
@@ -29,24 +32,30 @@ export class IepPlanAutomationService {
     return created;
   }
 
-  // The weeks of the semesters of the school year of Central, the ones that are over too, without those that have no school day.
-  // With no week known, this week alone.
-  static async schoolPeriods(today: string): Promise<PlanUnit[]> {
+  // The months of the semesters of the school year of Central, the ones that are over too: each from the first day of its first week to the
+  // last day of its last, with how many weeks it holds, without a month that has no school day at all. With no week known, this week alone.
+  static async schoolPeriods(today: string): Promise<PlanPeriod[]> {
     const semesters = await IepWeekService.semesters(prismaClient, today);
-    const rows = await prismaClient.iepWeek.findMany({ where: { semester_id: { in: semesters.map((semester) => semester.id) } }, orderBy: { start_date: "asc" }, select: { start_date: true, end_date: true } });
+    const rows = await prismaClient.iepWeek.findMany({ where: { semester_id: { in: semesters.map((semester) => semester.id) } }, orderBy: { start_date: "asc" }, select: { month: true, start_date: true, end_date: true } });
     // Semesters should not overlap; if two do, a day is in the first week that holds it.
-    const periods: PlanUnit[] = [];
+    const weeks: (PlanUnit & { month: string })[] = [];
     for (const row of rows) {
-      const period = { start: formatIsoDate(row.start_date), end: formatIsoDate(row.end_date) };
-      if (!periods.some((other) => other.start <= period.end && period.start <= other.end)) periods.push(period);
+      const week = { month: row.month, start: formatIsoDate(row.start_date), end: formatIsoDate(row.end_date) };
+      if (!weeks.some((other) => other.start <= week.end && week.start <= other.end)) weeks.push(week);
     }
-    if (periods.length === 0) periods.push({ start: mondayOf(today), end: weekEndOf(mondayOf(today)) });
-    const off = new Set(await IepCoverageService.noSchoolWeeks(periods));
-    return periods.filter((period) => !off.has(period.start));
+    if (weeks.length === 0) return [{ start: mondayOf(today), end: weekEndOf(mondayOf(today)), weeks: 1 }];
+    const off = new Set(await IepCoverageService.noSchoolWeeks(weeks));
+    const months = new Map<string, PlanPeriod & { school: boolean }>();
+    for (const week of weeks) {
+      const held = !off.has(week.start);
+      const month = months.get(week.month);
+      months.set(week.month, month ? { start: month.start, end: week.end, weeks: (month.weeks ?? 1) + 1, school: month.school || held } : { start: week.start, end: week.end, weeks: 1, school: held });
+    }
+    return [...months.values()].filter((month) => month.school).map(({ start, end, weeks: count }) => ({ start, end, weeks: count }));
   }
 
   // The weeks of a student that have no plan get an empty draft, logged for the system. One transaction for the student.
-  static async prepare(studentId: string, periods: PlanUnit[]): Promise<number> {
+  static async prepare(studentId: string, periods: PlanPeriod[]): Promise<number> {
     return serializable(async (tx) => {
       const plans = await tx.iepPlan.findMany({ where: { student_id: studentId, period_end: { gte: parseIsoDate(periods[0]!.start) } }, select: { period_start: true, period_end: true } });
       const missing = periods.filter((period) => {
@@ -56,7 +65,7 @@ export class IepPlanAutomationService {
       });
       if (missing.length === 0) return 0;
       const made = await tx.iepPlan.createManyAndReturn({
-        data: missing.map((period) => ({ student_id: studentId, period_start: parseIsoDate(period.start), weeks: 1, period_end: parseIsoDate(period.end) })),
+        data: missing.map((period) => ({ student_id: studentId, period_start: parseIsoDate(period.start), weeks: period.weeks ?? 1, period_end: parseIsoDate(period.end) })),
         select: { id: true },
       });
       await tx.iepChange.createMany({ data: made.map((plan) => ({ plan_id: plan.id, action: IepAction.PLAN_CREATED, changed_by_id: null })) });

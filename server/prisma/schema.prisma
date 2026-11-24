@@ -560,7 +560,7 @@ model IepPlan {
   changes        IepChange[]
   notes          IepPlanNote[]
   evidence       IepWeeklyEvidence[]
-  report         IepReport?
+  reports        IepReport[]
   created_at     DateTime            @default(now())
   updated_at     DateTime            @updatedAt
 
@@ -807,7 +807,8 @@ model IepReport {
   id           String                 @id @default(uuid()) @db.Uuid
   student_id   String                 @db.Uuid
   student      Student                @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  plan_id      String?                @unique @db.Uuid
+  // The plan a weekly report belongs to: a plan holds the weeks of a month, and each week has its own weekly report.
+  plan_id      String?                @db.Uuid
   plan         IepPlan?               @relation(fields: [plan_id], references: [id], onDelete: Restrict)
   report_type  IepReportType
   period_start DateTime               @db.Date
@@ -821,6 +822,7 @@ model IepReport {
   updated_at   DateTime               @updatedAt
 
   @@unique([student_id, report_type, period_start])
+  @@index([plan_id])
   @@index([status, report_type])
   @@map("iep_reports")
 }

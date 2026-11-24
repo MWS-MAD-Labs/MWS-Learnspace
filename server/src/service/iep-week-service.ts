@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepEvidenceStatus } from "../generated/prisma/client";
+import { IepEvidenceStatus, IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { addDays, formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
@@ -122,9 +122,8 @@ export class IepWeekService {
 
   // A week whose plans carry submitted evidence or a report keeps its dates.
   private static async isLocked(db: Db, row: { start_date: Date; end_date: Date }): Promise<boolean> {
-    const inWeek = { period_start: { gte: row.start_date, lte: row.end_date } };
-    if ((await db.iepWeeklyEvidence.count({ where: { status: IepEvidenceStatus.SUBMITTED, plan: inWeek } })) > 0) return true;
-    return (await db.iepReport.count({ where: { plan: inWeek } })) > 0;
+    if ((await db.iepWeeklyEvidence.count({ where: { status: IepEvidenceStatus.SUBMITTED, week_starting: { gte: row.start_date, lte: row.end_date } } })) > 0) return true;
+    return (await db.iepReport.count({ where: { report_type: IepReportType.WEEKLY, period_start: { gte: row.start_date, lte: row.end_date } } })) > 0;
   }
 
   // Moves the first and the last day of a week that has not started. The boundary moves with the week beside it: a new last day is the
@@ -173,12 +172,14 @@ export class IepWeekService {
     await serializable(async (tx) => {
       const now = new Date();
       for (const move of moves) {
-        const plans = await tx.iepPlan.findMany({ where: { period_start: parseIsoDate(move.from.start) }, select: { id: true } });
-        const ids = plans.map((plan) => plan.id);
-        if (ids.length > 0) {
-          if (move.to.start !== move.from.start) await tx.iepWeeklyEvidence.updateMany({ where: { plan_id: { in: ids } }, data: { week_starting: parseIsoDate(move.to.start) } });
-          await tx.iepPlan.updateMany({ where: { id: { in: ids } }, data: { period_start: parseIsoDate(move.to.start), period_end: parseIsoDate(move.to.end), version: { increment: 1 } } });
+        // The plan of a month starts with its first week and ends with its last: it follows the week at either edge. The drafts of
+        // evidence of the week follow too.
+        const [fromStart, fromEnd] = [parseIsoDate(move.from.start), parseIsoDate(move.from.end)];
+        if (move.to.start !== move.from.start) {
+          await tx.iepWeeklyEvidence.updateMany({ where: { week_starting: fromStart }, data: { week_starting: parseIsoDate(move.to.start) } });
+          await tx.iepPlan.updateMany({ where: { period_start: fromStart }, data: { period_start: parseIsoDate(move.to.start), version: { increment: 1 } } });
         }
+        if (move.to.end !== move.from.end) await tx.iepPlan.updateMany({ where: { period_end: fromEnd }, data: { period_end: parseIsoDate(move.to.end), version: { increment: 1 } } });
         await tx.iepWeek.update({ where: { id: move.id }, data: { start_date: parseIsoDate(move.to.start), end_date: parseIsoDate(move.to.end), edited_by_id: principal.user.id, edited_at: now } });
       }
     });

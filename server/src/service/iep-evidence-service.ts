@@ -323,11 +323,14 @@ export class IepEvidenceService {
         await log(tx, plan.id, existing.id, entry.goal_id, IepAction.GOAL_ACHIEVED, principal);
       }
       if (achieved.length > 0) await tx.iepPlan.update({ where: { id: plan.id }, data: { version: { increment: 1 } } });
-      // The goals still active carry into the plan of the next week that has one, when nobody has touched it.
-      const next = await tx.iepPlan.findFirst({ where: { student_id: plan.student_id, period_start: { gt: plan.period_start } }, orderBy: { period_start: "asc" }, select: { id: true } });
-      if (next) await IepService.fillFromPrevious(tx, next.id, principal);
+      // The goals still active carry into the plan that follows when the week that ends this plan was submitted, if nobody has touched it.
+      const last = unitsOf(found).at(-1);
+      if (last?.start === request.week_starting) {
+        const next = await tx.iepPlan.findFirst({ where: { student_id: plan.student_id, period_start: { gt: plan.period_start } }, orderBy: { period_start: "asc" }, select: { id: true } });
+        if (next) await IepService.fillFromPrevious(tx, next.id, principal);
+      }
     });
-    await IepEvidenceService.reportOf(planId, principal);
+    await IepEvidenceService.reportOf(planId, request.week_starting, principal);
     return respond(planId, request.week_starting, principal);
   }
 
@@ -426,9 +429,9 @@ export class IepEvidenceService {
 
   // The weekly report follows the week as soon as it is submitted. The week stays submitted even if the report cannot be built now:
   // the next submit or the hourly job builds it.
-  private static async reportOf(planId: string, principal: AuthPrincipal): Promise<void> {
+  private static async reportOf(planId: string, week: string, principal: AuthPrincipal): Promise<void> {
     try {
-      await IepReportAutomationService.syncWeekly(planId, principal.user.id);
+      await IepReportAutomationService.syncWeekly(planId, principal.user.id, week);
       const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
       if (plan) await IepReportAutomationService.syncStudent(plan.student_id);
     } catch (error) {

@@ -26,7 +26,7 @@ const clearHolidays = () => prismaClient.schoolHoliday.deleteMany({ where: { nam
 const startsOf = async (student: string) => (await prismaClient.iepPlan.findMany({ where: { student_id: world.id(student) }, orderBy: { period_start: "asc" }, select: { period_start: true } })).map((plan) => plan.period_start.toISOString().slice(0, 10));
 const planOf = (student: string, start: string) =>
   prismaClient.iepPlan.findFirst({
-    where: { student_id: world.id(student), period_start: parseIsoDate(start) },
+    where: { student_id: world.id(student), period_start: { lte: parseIsoDate(start) }, period_end: { gte: parseIsoDate(start) } },
     include: { goals: { orderBy: { created_at: "asc" }, include: { versions: { include: { owners: true } } } } },
   });
 const fill = async (planId: string) => {
@@ -34,14 +34,14 @@ const fill = async (planId: string) => {
   return serializable((tx) => IepService.fillFromPrevious(tx, planId, { user }));
 };
 
-describe("the plans prepared for every school week", () => {
+describe("the plans prepared for every month", () => {
   it("prepares a draft for each student with an SE teacher, whether or not the teacher ever signed in", async () => {
     await IepPlanAutomationService.run(THIS_MONDAY);
 
     for (const student of ["ana", "dee", "bo"]) {
       const made = (await planOf(student, THIS_MONDAY))!;
-      expect(made).toMatchObject({ readiness: "DRAFT", weeks: 1, copied_from_id: null, closed_at: null });
-      expect(made.period_end).toEqual(parseIsoDate(addDays(THIS_MONDAY, 6)));
+      expect(made).toMatchObject({ readiness: "DRAFT", weeks: 4, copied_from_id: null, closed_at: null });
+      expect(made.period_end).toEqual(parseIsoDate("2026-11-30"));
       expect(made.goals).toHaveLength(0);
     }
     expect(await startsOf("cy")).toEqual([]);
@@ -53,22 +53,13 @@ describe("the plans prepared for every school week", () => {
 
     const starts = await startsOf("ana");
     expect(starts[0]).toBe("2026-07-13");
-    expect(starts).toContain(THIS_MONDAY);
-    expect(starts.length).toBeGreaterThan(20);
-    // Four weeks a month: the first begins on the first day of the month, the last ends on its last day.
-    expect(starts).toContain("2026-11-01");
-    expect(starts).toContain("2026-11-23");
-    const november = await prismaClient.iepPlan.findMany({ where: { student_id: world.id("ana"), period_start: { gte: parseIsoDate("2026-11-01"), lte: parseIsoDate("2026-11-30") } }, orderBy: { period_start: "asc" }, select: { period_start: true, period_end: true } });
-    expect(november.map((plan) => [plan.period_start.toISOString().slice(0, 10), plan.period_end.toISOString().slice(0, 10)])).toEqual([
-      ["2026-11-01", "2026-11-08"],
-      ["2026-11-09", "2026-11-15"],
-      ["2026-11-16", "2026-11-22"],
-      ["2026-11-23", "2026-11-30"],
-    ]);
-    expect(starts).toContain("2027-01-04");
+    expect(starts.length).toBeGreaterThan(4);
+    // One plan a month: it begins on the first day of the month and ends on its last day, and holds its weeks.
+    const november = await prismaClient.iepPlan.findMany({ where: { student_id: world.id("ana"), period_start: { gte: parseIsoDate("2026-11-01"), lte: parseIsoDate("2026-11-30") } }, select: { period_start: true, period_end: true, weeks: true } });
+    expect(november.map((plan) => [plan.period_start.toISOString().slice(0, 10), plan.period_end.toISOString().slice(0, 10), plan.weeks])).toEqual([["2026-11-01", "2026-11-30", 4]]);
+    expect(starts).toContain("2026-10-01");
     expect(starts).not.toContain("2026-12-21");
     expect(starts).not.toContain("2027-06-28");
-    expect(starts).toContain("2026-10-01");
   });
 
   it("leaves a week that has a plan as it is, and prepares nothing twice", async () => {
@@ -86,20 +77,21 @@ describe("the plans prepared for every school week", () => {
     expect((await planOf("ana", THIS_MONDAY))!.goals).toHaveLength(1);
   });
 
-  it("skips a week with no school", async () => {
+  it("skips a month with no school day, and keeps a month that only has a week of holiday", async () => {
     const user = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherOne.sub } }).catch(async () => {
       await api.student("ana", await signIn(world.teacherOne, WRITER));
       return prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherOne.sub } });
     });
-    await prismaClient.schoolHoliday.create({ data: { name: `${TEST_RUN_ID}-break`, start_date: parseIsoDate("2026-10-12"), end_date: parseIsoDate("2026-10-16"), created_by_id: user.id } });
+    await prismaClient.schoolHoliday.create({ data: { name: `${TEST_RUN_ID}-break`, start_date: parseIsoDate("2026-10-01"), end_date: parseIsoDate("2026-10-31"), created_by_id: user.id } });
+    await prismaClient.schoolHoliday.create({ data: { name: `${TEST_RUN_ID}-pause`, start_date: parseIsoDate("2026-11-09"), end_date: parseIsoDate("2026-11-13"), created_by_id: user.id } });
 
     await IepPlanAutomationService.run(THIS_MONDAY);
 
     const starts = await startsOf("ana");
-    // The second week of October runs from the 12th to the 18th: its school days are all holiday.
-    expect(starts).toContain("2026-10-01");
-    expect(starts).not.toContain("2026-10-12");
-    expect(starts).toContain("2026-10-19");
+    // October has no school day at all; November has one week off and keeps its plan of four weeks.
+    expect(starts).not.toContain("2026-10-01");
+    expect(starts).toContain("2026-11-01");
+    expect((await planOf("ana", "2026-11-10"))!.weeks).toBe(4);
   });
 
   it("is not prepared for a student without an SE teacher, one who is not active, or one who is not in special needs", async () => {
@@ -128,9 +120,9 @@ describe("the plans prepared for every school week", () => {
   });
 });
 
-describe("the goals that carry into the plan of this week", () => {
+describe("the goals that carry into the plan of this month", () => {
   it("are the goals still active of the plan before, for the teacher of the student, when the job runs", async () => {
-    const { planId } = await api.draftPlan("ana", world.teacherOne, { period_start: monday(-1) });
+    const { planId } = await api.draftPlan("ana", world.teacherOne, { period_start: "2026-10-19" });
 
     await IepPlanAutomationService.run(THIS_MONDAY);
 

@@ -15,6 +15,7 @@ import {
   toGoalResponse,
   toPerson,
   toPlanInfo,
+  type IepPlanUnit,
   type IepDesignResponse,
   type IepGoalResponse,
   type IepPlanListResponse,
@@ -27,7 +28,9 @@ import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { evidenceStateOf } from "../model/iep-evidence-model";
 import { IepWeekService } from "./iep-week-service";
+import { weekOfDay } from "../utils/iep-calendar";
 import { joinPoints, splitPoints } from "../utils/iep-points";
+import { planUnits } from "../utils/iep-plan-period";
 import { serializable } from "../utils/iep-transaction";
 import type {
   IepDeleteGoalQuery,
@@ -206,10 +209,20 @@ export class IepService {
     const rows = await prismaClient.iepPlan.findMany({
       where: { student_id: studentId },
       orderBy: { period_start: "desc" },
-      select: { ...planLite, _count: { select: { goals: true } }, report: { select: { id: true, status: true } }, evidence: { select: { status: true, week_starting: true } } },
+      select: { ...planLite, _count: { select: { goals: true } }, reports: { select: { id: true, status: true, period_start: true } }, evidence: { select: { status: true, week_starting: true } } },
     });
     const calendar = await IepWeekService.calendar(prismaClient);
-    return { items: rows.map((row) => ({ ...toPlanInfo(row, calendar), plan_status: planStatusOf(row), goal_count: row._count.goals, evidence_state: evidenceStateOf(row.evidence.find((item) => formatIsoDate(item.week_starting) === formatIsoDate(row.period_start)) ?? null), report: row.report })) };
+    return {
+      items: rows.map((row) => {
+        const units: IepPlanUnit[] = planUnits(formatIsoDate(row.period_start), formatIsoDate(row.period_end), row.weeks).map((unit) => ({
+          week_starting: unit.start,
+          week_number: weekOfDay(calendar.weeks, unit.start)?.week_number ?? 1,
+          evidence_state: evidenceStateOf(row.evidence.find((item) => formatIsoDate(item.week_starting) === unit.start) ?? null),
+          report: row.reports.filter((report) => formatIsoDate(report.period_start) === unit.start).map((report) => ({ id: report.id, status: report.status }))[0] ?? null,
+        }));
+        return { ...toPlanInfo(row, calendar), plan_status: planStatusOf(row), goal_count: row._count.goals, evidence_state: units[0]?.evidence_state ?? evidenceStateOf(null), report: units[0]?.report ?? null, units };
+      }),
+    };
   }
 
   // The design of the plan of today of a student, or the empty design of one who has none.

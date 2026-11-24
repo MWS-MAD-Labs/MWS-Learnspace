@@ -171,6 +171,8 @@ export const toPlanInfo = (plan: { id: string; period_start: Date; period_end: D
   const start = formatIsoDate(plan.period_start);
   const end = formatIsoDate(plan.period_end);
   const week = weekOfDay(calendar.weeks, start) ?? { month: start.slice(0, 7), week_number: 1, start, end };
+  // What the plan closes is what its last week closes: a plan that holds the weeks of a month closes the month.
+  const last = weekOfDay(calendar.weeks, end) ?? week;
   return {
     id: plan.id,
     period_start: start,
@@ -180,13 +182,16 @@ export const toPlanInfo = (plan: { id: string; period_start: Date; period_end: D
     month: week.month,
     week_number: week.week_number,
     days: daysInWeek({ start, end }),
-    closing: closingOf(week, calendar.weeks, calendar.semesters),
+    closing: closingOf(last, calendar.weeks, calendar.semesters),
   };
 };
 
 // One plan of a student in the list of their plans, newest period first.
 // `evidence_state` is where the evidence of the week of the plan stands; the week asks for it once the plan is ready.
-export type IepPlanItem = IepPlanInfo & { plan_status: IepPlanStatus; goal_count: number; evidence_state: IepEvidenceState; report: { id: string; status: string } | null };
+// `units` are the weeks the plan holds, each with where its evidence stands and its weekly report; `evidence_state` and `report` are those of
+// the first week (the only one of a plan of one week).
+export type IepPlanUnit = { week_starting: string; week_number: number; evidence_state: IepEvidenceState; report: { id: string; status: string } | null };
+export type IepPlanItem = IepPlanInfo & { plan_status: IepPlanStatus; goal_count: number; evidence_state: IepEvidenceState; report: { id: string; status: string } | null; units: IepPlanUnit[] };
 export type IepPlanListResponse = { items: IepPlanItem[] };
 
 // What is still to do. Late work is named by the first thing missing, never twice.

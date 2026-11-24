@@ -51,15 +51,14 @@ describe("the plans the system prepares", () => {
     expect((await api.addGoal(design.plan!.id, cookie)).status).toBe(201);
   });
 
-  it("is prepared for every school week of every semester of the school year", async () => {
+  it("is prepared for every month of every semester of the school year", async () => {
     await IepPlanAutomationService.run(THIS_MONDAY);
 
     const starts = (await prismaClient.iepPlan.findMany({ where: { student_id: world.id("ana") }, orderBy: { period_start: "asc" }, select: { period_start: true } })).map((plan) => plan.period_start.toISOString().slice(0, 10));
     expect(starts[0]).toBe("2026-07-13");
-    expect(starts).toContain(THIS_MONDAY);
-    expect(starts.length).toBeGreaterThan(20);
+    expect(starts).toContain("2026-11-01");
+    expect(starts.length).toBeGreaterThan(4);
     expect(new Set(starts).size).toBe(starts.length);
-    expect(starts).toContain("2027-01-04");
     expect(starts).not.toContain("2026-12-21");
     expect(await prismaClient.iepChange.count({ where: { action: "PLAN_CREATED", changed_by_id: null, plan: { student_id: world.id("ana") } } })).toBe(starts.length);
     expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("cy") } })).toBe(0);
@@ -72,10 +71,9 @@ describe("the calendar of a plan", () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     const items = (await plansOf("ana", cookie)).body.data!.items;
     const nov = (start: string) => items.find((item) => item.period_start === start)!;
-    expect(nov("2026-11-09")).toMatchObject({ month: "2026-11", week_number: 2, days: 7, closing: [] });
-    expect(nov("2026-11-23")).toMatchObject({ month: "2026-11", week_number: 4, closing: ["MONTH"] });
-    expect(nov("2026-12-01")).toMatchObject({ month: "2026-12", week_number: 1, days: 13 });
-    expect(nov("2026-11-23")).toMatchObject({ days: 8 });
+    expect(nov("2026-11-01")).toMatchObject({ month: "2026-11", week_number: 1, weeks: 4, days: 30, closing: ["MONTH"] });
+    expect(nov("2026-11-01").units.map((unit) => [unit.week_starting, unit.week_number])).toEqual([["2026-11-01", 1], ["2026-11-09", 2], ["2026-11-16", 3], ["2026-11-23", 4]]);
+    expect(nov("2026-12-01")).toMatchObject({ month: "2026-12", week_number: 1, weeks: 2, days: 18, closing: ["MONTH", "SEMESTER"] });
   });
 });
 

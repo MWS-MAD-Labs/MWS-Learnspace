@@ -38,8 +38,8 @@ export class IepReportService {
       if ((await tx.iepReportReview.count({ where: { report_id: reportId } })) > 0) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_DELETABLE);
       if ((await tx.iepReportPublication.count({ where: { report_id: reportId } })) > 0) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_DELETABLE);
       await tx.iepReport.delete({ where: { id: reportId } });
-      // Without its report the plan is not closed any more.
-      if (found.plan_id) {
+      // Without the report of its last week the plan is not closed any more.
+      if (found.plan_id && report.plan && report.period_end.getTime() >= report.plan.period_end.getTime()) {
         await tx.iepPlan.update({ where: { id: found.plan_id }, data: { closed_at: null, version: { increment: 1 } } });
         await tx.iepChange.create({ data: { plan_id: found.plan_id, action: IepAction.REPORT_DELETED, reason: `Report of ${formatIsoDate(found.period_start)}`, changed_by_id: principal.user.id } });
       }
@@ -59,8 +59,8 @@ export class IepReportService {
       if (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_SUBMITTABLE);
       if ((await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
       await tx.iepReport.update({ where: { id: reportId }, data: { status: IepReportStatus.COORDINATOR_REVIEW, version: { increment: 1 } } });
-      // Sending the report of a plan closes it: its goals are not changed any more.
-      if (report.plan_id) await tx.iepPlan.updateMany({ where: { id: report.plan_id, closed_at: null }, data: { closed_at: new Date(), version: { increment: 1 } } });
+      // Sending the report of the last week of a plan closes it: its goals are not changed any more.
+      if (report.plan_id && report.plan && report.period_end.getTime() >= report.plan.period_end.getTime()) await tx.iepPlan.updateMany({ where: { id: report.plan_id, closed_at: null }, data: { closed_at: new Date(), version: { increment: 1 } } });
       await tx.iepReportReview.create({ data: { report_id: reportId, report_version_id: report.versions[0]!.id, decision: IepReviewDecision.SUBMITTED, actor_id: principal.user.id } });
     });
     return toResponse(await loadReport(prismaClient, reportId), principal);

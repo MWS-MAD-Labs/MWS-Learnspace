@@ -47,7 +47,7 @@ export async function loadCoverage(db: Db, studentId: string, period: { start: D
 // The latest version of each approved weekly report whose week starts in the days of a summary.
 export async function approvedPlanVersionIds(db: Db, studentId: string, from: Date, to: Date): Promise<string[]> {
   const reports = await db.iepReport.findMany({
-    where: { student_id: studentId, report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED, plan: { period_start: { gte: from, lte: to } } },
+    where: { student_id: studentId, report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED, period_start: { gte: from, lte: to } },
     select: { versions: { orderBy: { version_number: "desc" }, take: 1, select: { id: true } } },
   });
   return reports.flatMap((report) => report.versions.map((version) => version.id));
@@ -120,7 +120,7 @@ export const reportCoreSelect = {
   id: true,
   student_id: true,
   plan_id: true,
-  plan: { select: { weeks: true } },
+  plan: { select: { weeks: true, period_end: true } },
   report_type: true,
   period_start: true,
   period_end: true,

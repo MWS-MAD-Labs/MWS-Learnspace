@@ -67,7 +67,7 @@ async function submitEvidence(planId: string, who: TestPerson, goalId: string, s
 
 // Reports are built by the system when a week is submitted and when a weekly report is approved. These read what it built.
 const reportOfPlan = async (planId: string, cookie: string) => {
-  const found = await prismaClient.iepReport.findUnique({ where: { plan_id: planId }, select: { id: true } });
+  const found = await prismaClient.iepReport.findFirst({ where: { plan_id: planId }, select: { id: true } });
   return found ? call<IepReportResponse>("GET", `/api/iep/reports/${found.id}`, cookie) : { status: 404, body: {} as { data?: IepReportResponse; errors?: string } };
 };
 const generate = (planId: string, cookie: string) => reportOfPlan(planId, cookie);
