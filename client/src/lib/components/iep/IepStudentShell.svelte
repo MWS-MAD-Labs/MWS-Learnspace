@@ -50,7 +50,7 @@
   const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs) ?? "", week));
 
   // The IEP of the semester is not a week, so its tab has no weeks beside it.
-  const showPanel = $derived(student.plans.length > 1 && design !== null && design.plan !== null && page.url.pathname !== iepProgramRoute(studentId));
+  const showPanel = $derived(student.plans.length > 1 && design !== null && design.plan !== null && page.url.pathname !== iepProgramRoute(studentId) && !page.url.pathname.startsWith(`${iepPlanRoute(studentId)}/goal`));
 
   // The address is set once, from the week that is now looked at: a week whose plan is not ready goes to the plan, the others stay on
   // the page they are on. Two moves of the address, one to the plan and one back to the page left, left the page empty.

@@ -13,6 +13,8 @@ export const iepVersionSchema = z.object({
   version: z.number().int().positive(),
   goal_points: points,
   strategy_points: points,
+  // The short term goal of the IEP of the semester this goal follows, with its number ("1.1"); null when it was written without one.
+  short_goal: z.object({ id: z.uuid(), number: z.string().nullable() }).nullable(),
   owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),
   created_at: z.string(),
   created_by: z.string().max(LIMITS.EMAIL_MAX),
@@ -162,6 +164,7 @@ export type IepNote = z.infer<typeof iepNoteSchema>;
 export type IepGoalBody = {
   goal_points: string[];
   strategy_points: string[];
+  short_goal_id: string | null;
 };
 
 // Shapes from docs/server/api-iep.md, "Progres siswa".

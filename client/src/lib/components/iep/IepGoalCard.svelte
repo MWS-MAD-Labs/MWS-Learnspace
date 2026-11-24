@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
     import { ActionsMenu, PointList } from "#lib/components/ui/index.ts";
-  import { IepGoalListText, IepNoteText, IepText } from "#lib/constants/copy.ts";
+  import { IepGoalListText, IepGoalPageText, IepNoteText, IepText } from "#lib/constants/copy.ts";
   import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
@@ -18,7 +19,7 @@
   const current = $derived(goal.current);
   const active = $derived(goal.status === IepGoalStatus.ACTIVE);
   const items = $derived<ActionMenuItem[]>([
-    ...(canWrite && active ? [{ label: IepText.NEW_VERSION, action: () => plan.openRevise(goal) }] : []),
+    ...(canWrite && active ? [{ label: IepText.NEW_VERSION, action: () => goto(plan.goalAddress(goal.id)) }] : []),
     ...(canManage ? [{ label: IepNoteText.ADD, action: () => plan.openNote(goal.id) }] : []),
     ...(canManage && !active ? [{ label: IepText.REOPEN, action: () => plan.openReopen(goal) }] : []),
     ...(goal.can_delete ? [{ label: IepGoalListText.DELETE, disabled: plan.saving, action: () => plan.deleteGoal(goal) }] : []),
@@ -32,6 +33,7 @@
       <GoalTag number={goal.number} />
       <GoalStatus label={GOAL_STATUS_LABEL[goal.status]} achieved={!active} />
       <span class="muted">{IepText.VERSION} {current.version}</span>
+      {#if current.short_goal?.number}<span class="from" title={IepGoalPageText.FOLLOWING}>{IepGoalPageText.IEP_TAG} {current.short_goal.number}</span>{/if}
     </div>
     {#if items.length > 0}
       <ActionsMenu id="iep-goal-actions-{goal.id}" label="{IepGoalListText.ROW_ACTIONS}: {current.goal_points[0]}" {items} />
@@ -118,6 +120,16 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
+  }
+
+  .from {
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+    color: var(--color-primary);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: 1.375rem;
   }
 
   .owners-line {

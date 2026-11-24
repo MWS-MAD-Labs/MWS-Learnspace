@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormErrors, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planWeekName, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, weekTarget, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -65,10 +65,19 @@ describe("the goal form", () => {
   it.each([
     ["a blank goal point", { goal_points: ["   "] }, "goal_points"],
     ["no goal point", { goal_points: [] }, "goal_points"],
-    ["a goal point over the limit", { goal_points: ["g".repeat(LIMITS.IEP_POINT_MAX + 1)] }, "goal_points"],
-    ["a strategy point over the limit", { strategy_points: ["s".repeat(LIMITS.IEP_POINT_MAX + 1)] }, "strategy_points"],
+    ["a goal point over the limit", { goal_points: ["g".repeat(LIMITS.IEP_GOAL_POINT_MAX + 1)] }, "goal_points"],
+    ["a strategy point over the limit", { strategy_points: ["s".repeat(LIMITS.IEP_GOAL_POINT_MAX + 1)] }, "strategy_points"],
+    ["goal points that together do not fit the column", { goal_points: ["g".repeat(900), "g".repeat(900), "g".repeat(900)] }, "goal_points"],
+    ["strategy points that together do not fit the column", { strategy_points: ["s".repeat(900), "s".repeat(900), "s".repeat(900)] }, "strategy_points"],
   ])("refuses %s", (_label, change, field) => {
     expect(goalFormErrors(complete(change))).toHaveProperty(field);
+  });
+
+  it("takes a point of a thousand letters, and points that fill the column to the last letter", () => {
+    expect(hasGoalFormErrors(goalFormErrors(complete({ goal_points: ["g".repeat(LIMITS.IEP_GOAL_POINT_MAX)] })))).toBe(false);
+    // 1000 + 1 for the line break + 999 = 2000.
+    expect(hasGoalFormErrors(goalFormErrors(complete({ goal_points: ["g".repeat(1000), "g".repeat(999)] })))).toBe(false);
+    expect(hasGoalFormErrors(goalFormErrors(complete({ goal_points: ["g".repeat(1000), "g".repeat(1000)] })))).toBe(true);
   });
 
   it("builds the body with trimmed texts, and no teachers, since the SE Teacher takes the goal", () => {
@@ -77,6 +86,7 @@ describe("the goal form", () => {
     expect(body).toEqual({
       goal_points: ["Goal", "Second point"],
       strategy_points: ["Strategy"],
+      short_goal_id: null,
     });
   });
 
@@ -86,7 +96,22 @@ describe("the goal form", () => {
     expect(goalFormOf(goal)).toEqual({
       goal_points: ["Now", "And this"],
       strategy_points: ["Picture cards at the door"],
+      short_goal_id: null,
     });
+    expect(goalFormOf(iepGoal({ current: iepVersion({ short_goal: { id: "e4d40000-0000-4000-8000-000000000001", number: "1.1" } }) })).short_goal_id).toBe("e4d40000-0000-4000-8000-000000000001");
+  });
+
+  it("starts a goal from a short term goal: its words are the goal, each strategy a point, and the link is kept", () => {
+    const form = goalFormOfShortGoal({ id: "e4d40000-0000-4000-8000-000000000001", statement: "Follows steps\nin a group", strategies: [{ title: "Self-Monitoring", description: "A checklist." }, { title: "Visual Supports", description: "Short steps." }] });
+
+    expect(form).toEqual({ goal_points: ["Follows steps", "in a group"], strategy_points: ["Self-Monitoring: A checklist.", "Visual Supports: Short steps."], short_goal_id: "e4d40000-0000-4000-8000-000000000001" });
+    expect(toGoalBody(form).short_goal_id).toBe("e4d40000-0000-4000-8000-000000000001");
+  });
+
+  it("names the page where a goal is written, with the week and the goal in the address", () => {
+    expect(goalFormAddress(IEP_STUDENT_ID, null, null)).toBe(`/iep/students/${IEP_STUDENT_ID}/plan/goal`);
+    expect(goalFormAddress(IEP_STUDENT_ID, "2026-11-09", null)).toBe(`/iep/students/${IEP_STUDENT_ID}/plan/goal?week=2026-11-09`);
+    expect(goalFormAddress(IEP_STUDENT_ID, "2026-11-09", "abc")).toBe(`/iep/students/${IEP_STUDENT_ID}/plan/goal?week=2026-11-09&goal=abc`);
   });
 });
 

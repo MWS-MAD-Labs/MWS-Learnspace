@@ -19,7 +19,7 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
-import { cleanPoints, emptyPoints } from "./points.ts";
+import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
 import { weekLabel } from "./iep-evidence.ts";
 import { monthYearLabel, shortDateLabel, shortMonthLabel } from "./school-date.ts";
 
@@ -180,34 +180,61 @@ export function iepCell(item: IepStudent, key: string): string {
 export type GoalForm = {
   goal_points: string[];
   strategy_points: string[];
+  // The short term goal of the IEP of the semester the words come from; null for a goal written on its own.
+  short_goal_id: string | null;
 };
 
 export type GoalFormErrors = { goal_points?: string; strategy_points?: string };
 
-export const emptyGoalForm = (): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints() });
+export const emptyGoalForm = (): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints(), short_goal_id: null });
 
 // The form of a goal as it stands now, to write the next version from.
 export const goalFormOf = (goal: IepGoal): GoalForm => ({
   goal_points: [...goal.current.goal_points],
   strategy_points: [...goal.current.strategy_points],
+  short_goal_id: goal.current.short_goal?.id ?? null,
 });
 
 // At least one point with something in it, and none past the limit of a point.
-const noPoints = (points: readonly string[]) => cleanPoints(points).length === 0 || points.some((point) => point.length > LIMITS.IEP_POINT_MAX);
+const noPoints = (points: readonly string[]) => cleanPoints(points).length === 0 || points.some((point) => point.length > LIMITS.IEP_GOAL_POINT_MAX);
+
+// The points are kept as one text, one to a line, which holds IEP_TEXT_MAX letters.
+export const pointsLength = (points: readonly string[]) => cleanPoints(points).join("\n").length;
+const tooLong = (points: readonly string[]) => pointsLength(points) > LIMITS.IEP_TEXT_MAX;
 
 export function goalFormErrors(form: GoalForm): GoalFormErrors {
   const errors: GoalFormErrors = {};
   if (noPoints(form.goal_points)) errors.goal_points = IepFormText.GOAL_REQUIRED;
+  else if (tooLong(form.goal_points)) errors.goal_points = IepFormText.GOAL_TOO_LONG;
   if (noPoints(form.strategy_points)) errors.strategy_points = IepFormText.STRATEGY_REQUIRED;
+  else if (tooLong(form.strategy_points)) errors.strategy_points = IepFormText.STRATEGY_TOO_LONG;
   return errors;
 }
+
+// A goal that starts from a short term goal of the IEP of the semester: its words are the goal, its strategies the strategy, one point each.
+export const goalFormOfShortGoal = (short: { id: string; statement: string; strategies: readonly { title: string; description: string }[] }): GoalForm => ({
+  goal_points: splitPoints(short.statement).slice(0, LIMITS.IEP_POINTS_MAX),
+  strategy_points: short.strategies.map((strategy) => `${strategy.title}: ${strategy.description}`).slice(0, LIMITS.IEP_POINTS_MAX),
+  short_goal_id: short.id,
+});
 
 export const hasGoalFormErrors = (errors: GoalFormErrors) => Object.keys(errors).length > 0;
 
 export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   goal_points: cleanPoints(form.goal_points),
   strategy_points: cleanPoints(form.strategy_points),
+  short_goal_id: form.short_goal_id,
 });
+
+// The address of the page where a goal is written: this plan's week stays in it, and a goal being revised is named.
+export const IEP_GOAL_PARAM = "goal";
+export function goalFormAddress(studentId: string, week: string | null, goalId: string | null): string {
+  const query = new URLSearchParams();
+  if (week) query.set(IEP_WEEK_PARAM, week);
+  if (goalId) query.set(IEP_GOAL_PARAM, goalId);
+  const text = query.toString();
+  return `${iepPlanRoute(studentId)}/goal${text ? `?${text}` : ""}`;
+}
 
 // ---- Tabs of one student
 

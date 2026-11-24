@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import IepGoalCard from "#lib/components/iep/IepGoalCard.svelte";
-  import IepGoalDialog from "#lib/components/iep/IepGoalDialog.svelte";
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
   import IepClosingSummary from "#lib/components/iep/IepClosingSummary.svelte";
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
@@ -77,7 +77,7 @@
       <Button label={IepNoteText.ADD_PLAN} variant={ButtonVariant.OUTLINE} onclick={() => state.openNote(null)} />
     {/if}
     {#if design.can_write}
-      <Button label={IepText.ADD_GOAL} onclick={() => state.openAdd()} />
+      <Button label={IepText.ADD_GOAL} onclick={() => goto(state.goalAddress(null))} />
     {/if}
   </div>
   {#if notesOf(design.notes, null).length > 0}
@@ -106,7 +106,6 @@
     {/if}
     </Card>
   {/if}
-  <IepGoalDialog {state} />
   <IepNoteDialog {state} />
   <IepReopenDialog {state} />
   <IepHistoryDialog {state} />

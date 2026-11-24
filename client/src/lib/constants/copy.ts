@@ -1300,6 +1300,36 @@ export enum IepEvidenceFormText {
   REASON_REQUIRED = "A reason is required.",
 }
 
+// The page where a goal is written: from a short term goal of the IEP of the semester, or on its own.
+export enum IepGoalPageText {
+  ADD = "Add Goal",
+  VERSION = "New Version",
+  BACK = "Back to Plan",
+  SAVE = "Save Goal",
+  SAVE_VERSION = "Save Version",
+  CANCEL = "Cancel",
+  EDITING = "Writing",
+  START_FROM = "Start from the IEP of the Semester",
+  START_HINT = "Choose a short term goal to fill the goal and its strategy. Both can still be changed.",
+  SEARCH = "Search Short Term Goals",
+  WRITE_OWN = "Write My Own",
+  FOLLOWING = "Following",
+  IEP_TAG = "IEP",
+  USED = "Used",
+  STRATEGIES_ONE = "strategy",
+  STRATEGIES_MANY = "strategies",
+  NO_PROGRAM = "There is no IEP of the semester for this week yet. Write the goal on its own.",
+  NO_MATCH = "No short term goal matches.",
+  LOADING = "Loading the IEP of the semester...",
+  LONG_GOAL = "Long Term Goal",
+  ADD_POINT = "Add Point",
+  REMOVE_POINT = "Remove Point",
+  POINT = "Point",
+  OF = "of",
+  POINTS = "points",
+  DRAFT_PROGRAM = "Draft",
+}
+
 export enum IepFormText {
   ADD_TITLE = "Add Goal",
   VERSION_TITLE = "New Version",
@@ -1317,6 +1347,8 @@ export enum IepFormText {
   REOPEN_CONFIRM = "Reopen Goal",
   KEEP = "Keep Achieved",
   GOAL_REQUIRED = "Add at least one point for the goal.",
+  GOAL_TOO_LONG = "The points of the goal together are too long. Keep them within 2000 letters.",
+  STRATEGY_TOO_LONG = "The points of the strategy together are too long. Keep them within 2000 letters.",
   STRATEGY_REQUIRED = "Add at least one point for the strategy and support.",
   FROM_REQUIRED = "Pick the day the goal starts.",
   DATE_ORDER = "The end must not be before the start.",

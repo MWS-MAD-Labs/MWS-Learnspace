@@ -8,7 +8,7 @@ import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
-import { emptyGoalForm,  goalFormErrors, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
+import { emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, toGoalBody, visibleGoals, type GoalFilter, type GoalForm } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
@@ -293,6 +293,32 @@ export class IepDesignState {
     this.#openForm(emptyGoalForm(), null);
   }
 
+  // Where the page for writing a goal is, with the week looked at in its address; a goal named there is revised.
+  goalAddress(goalId: string | null): string {
+    return goalFormAddress(this.studentId, this.addressWeek, goalId);
+  }
+
+  // The week kept in an address, so a reload and a shared link come back to it; this week needs no mark.
+  get addressWeek(): string | null {
+    return this.isThisWeek ? null : (this.design?.plan?.period_start ?? null);
+  }
+
+  // The words of a short term goal of the IEP of the semester fill the form: the goal, its strategy, and the link to it.
+  useShortGoal(short: Parameters<typeof goalFormOfShortGoal>[0]) {
+    if (!this.form) return;
+    this.form = goalFormOfShortGoal(short);
+    this.touchedFields = ["goal_points", "strategy_points"];
+    this.refusal = null;
+  }
+
+  // The form is written on its own, with no short term goal behind it.
+  writeOwn() {
+    if (!this.form) return;
+    this.form = emptyGoalForm();
+    this.touchedFields = [];
+    this.refusal = null;
+  }
+
   openRevise(goal: IepGoal) {
     this.#openForm(goalFormOf(goal), goal);
   }
@@ -322,16 +348,16 @@ export class IepDesignState {
     if (!this.touchedFields.includes(field)) this.touchedFields = [...this.touchedFields, field];
   }
 
-  async saveGoal() {
+  async saveGoal(): Promise<boolean> {
     const form = this.form;
     this.touched = true;
-    if (!form || !this.canSave) return;
+    if (!form || !this.canSave) return false;
     this.saving = true;
     const body = toGoalBody(form);
     const goal = this.revising;
     const result = goal ? await reviseIepGoal(goal.id, { ...body, expected_lifecycle_version: goal.lifecycle_version }) : await addIepGoal(this.planId ?? "", body);
     this.saving = false;
-    await this.#settle(result, () => this.closeForm(), goal ? IepText.GOAL_REVISED : IepText.GOAL_ADDED);
+    return this.#settle(result, () => this.closeForm(), goal ? IepText.GOAL_REVISED : IepText.GOAL_ADDED);
   }
 
   // ---- Notes of the coordinator

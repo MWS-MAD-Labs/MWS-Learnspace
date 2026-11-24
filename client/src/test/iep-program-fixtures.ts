@@ -90,8 +90,8 @@ export const CATALOG = [
   catalogItem(IepCatalogKind.ACCOMMODATION_ASSESSMENT, "Waktu lebih panjang"),
 ];
 
-export const programList = (over: Partial<{ items: { id: string; semester: { id: string; name: string }; status: IepProgramStatus; version: number; updated_at: string }[]; can_create: boolean }> = {}) => ({
-  items: [{ id: PROGRAM_ID, semester: { id: SEMESTER_ID, name: "Semester 1" }, status: IepProgramStatus.DRAFT, version: 1, updated_at: "2026-11-05T03:00:00.000Z" }],
+export const programList = (over: Partial<{ items: { id: string; semester: { id: string; name: string; start_date: string; end_date: string }; status: IepProgramStatus; version: number; updated_at: string }[]; can_create: boolean }> = {}) => ({
+  items: [{ id: PROGRAM_ID, semester: { id: SEMESTER_ID, name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-19" }, status: IepProgramStatus.DRAFT, version: 1, updated_at: "2026-11-05T03:00:00.000Z" }],
   can_create: true,
   ...over,
 });
