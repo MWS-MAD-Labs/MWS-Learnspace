@@ -67,6 +67,8 @@ export enum IepErrorMessage {
   PLAN_HAS_OPEN_NOTES = "The plan has notes that are not resolved yet. The SE Teacher resolves them first",
   NO_SUPPORT_TEACHER = "Assign an SE Teacher in Central before writing this IEP",
   POINT_ONE_LINE = "A point is one line",
+  GOAL_TEXT_TOO_LONG = "The points together are too long: keep the goal and the strategy each within 2000 letters",
+  SHORT_GOAL_NOT_FOUND = "Short term goal not found",
   GOAL_DELETE_DENIED = "A goal of a plan that is ready cannot be deleted. Ask the SE coordinator to put the plan back to draft first",
   GOAL_NOT_ACTIVE = "Only an active goal can get a new version",
   GOAL_NOT_ACHIEVED = "Only an achieved goal can be reopened",

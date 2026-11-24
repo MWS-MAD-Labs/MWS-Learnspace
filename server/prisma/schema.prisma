@@ -598,6 +598,8 @@ model IepGoalVersion {
   version          Int
   goal_text        String             @db.VarChar(2000)
   strategy_support String             @db.VarChar(2000)
+  // The short term goal of the IEP of the semester the words come from. Null for a goal written without one.
+  short_goal_id    String?            @db.Uuid
   created_by_id    String             @db.Uuid
   created_by       User               @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
   owners           IepGoalOwner[]
@@ -605,6 +607,7 @@ model IepGoalVersion {
   created_at       DateTime           @default(now())
 
   @@unique([goal_id, version])
+  @@index([short_goal_id])
   @@map("iep_goal_versions")
 }
 

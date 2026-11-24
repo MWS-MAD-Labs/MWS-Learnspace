@@ -12,6 +12,8 @@ export type IepGoalVersionResponse = {
   // One entry for each point, in the order they were written.
   goal_points: string[];
   strategy_points: string[];
+  // The short term goal of the IEP of the semester this goal follows, with its number (1.1); null when written without one.
+  short_goal: { id: string; number: string | null } | null;
   owners: Person[];
   created_at: string;
   created_by: string;
@@ -117,11 +119,12 @@ export const toPerson = (member: { member_person_id: string; member_name: string
   email: member.member_email,
 });
 
-export const toVersionResponse = (row: VersionRow): IepGoalVersionResponse => ({
+export const toVersionResponse = (row: VersionRow, shortGoals: ReadonlyMap<string, string> = new Map()): IepGoalVersionResponse => ({
   id: row.id,
   version: row.version,
   goal_points: splitPoints(row.goal_text),
   strategy_points: splitPoints(row.strategy_support),
+  short_goal: row.short_goal_id ? { id: row.short_goal_id, number: shortGoals.get(row.short_goal_id) ?? null } : null,
   owners: row.owners.map(toPerson),
   created_at: row.created_at.toISOString(),
   created_by: row.created_by.email,
@@ -132,14 +135,14 @@ const sameWords = (a: VersionRow, b: VersionRow) => a.goal_text === b.goal_text 
 // The versions of a goal, newest first, with those of the goals it carries on before its own (`earlier`, oldest first). A copy starts
 // from the words of the goal before it, so a version that only repeats the one before it is left out. The numbers run on from the first
 // goal of the chain: a goal carried into the third week and changed there is "Version 2", not "Version 1" again.
-export function chainedVersions(own: readonly VersionRow[], earlier: readonly VersionRow[]): IepGoalVersionResponse[] {
+export function chainedVersions(own: readonly VersionRow[], earlier: readonly VersionRow[], shortGoals: ReadonlyMap<string, string> = new Map()): IepGoalVersionResponse[] {
   const oldestFirst = [...earlier, ...[...own].reverse()];
   const distinct = oldestFirst.filter((row, index) => index === 0 || !sameWords(row, oldestFirst[index - 1]!));
-  return distinct.map((row, index) => ({ ...toVersionResponse(row), version: index + 1 })).reverse();
+  return distinct.map((row, index) => ({ ...toVersionResponse(row, shortGoals), version: index + 1 })).reverse();
 }
 
-export const toGoalResponse = (goal: PlanRow["goals"][number], number: number, canDelete = false, earlier: readonly VersionRow[] = []): IepGoalResponse => {
-  const versions = earlier.length > 0 ? chainedVersions(goal.versions, earlier) : goal.versions.map(toVersionResponse);
+export const toGoalResponse = (goal: PlanRow["goals"][number], number: number, canDelete = false, earlier: readonly VersionRow[] = [], shortGoals: ReadonlyMap<string, string> = new Map()): IepGoalResponse => {
+  const versions = earlier.length > 0 ? chainedVersions(goal.versions, earlier, shortGoals) : goal.versions.map((row) => toVersionResponse(row, shortGoals));
   return {
     id: goal.id,
     number,

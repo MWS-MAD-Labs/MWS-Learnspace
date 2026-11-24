@@ -239,7 +239,7 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
       const { current } = await IepWeekService.around(prismaClient, today, 0);
       await IepPlanAutomationService.prepare(second.id, [{ start: current.start, end: current.end }]);
       const draft = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: second.id, period_start: parseIsoDate(current.start) }, select: { id: true } });
-      await IepService.addGoal(draft.id, { goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"] }, teacher);
+      await IepService.addGoal(draft.id, { goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"], short_goal_id: null }, teacher);
     }
     const guardians = await prismaClient.guardian.findMany({ where: { student_id: first.id, is_active: true }, include: { student: { select: { full_name: true } } }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] });
     seeded.guardianLogins = guardians.map((guardian) => ({ student: guardian.student.full_name, guardian: guardian.full_name, email: guardian.email }));

@@ -16,13 +16,22 @@ const wholeNumber = (message: string, min: number, max: number) =>
 // One to eight points of one line each.
 const points = () =>
   z
-    .array(text(LIMITS.IEP_POINT_MAX).refine((point) => !/[\r\n]/.test(point), IepErrorMessage.POINT_ONE_LINE))
+    .array(text(LIMITS.IEP_GOAL_POINT_MAX).refine((point) => !/[\r\n]/.test(point), IepErrorMessage.POINT_ONE_LINE))
     .min(1)
     .max(LIMITS.IEP_POINTS_MAX);
 
 const goalFields = {
   goal_points: points(),
   strategy_points: points(),
+  // The short term goal of the IEP of the semester this goal comes from; null when it is written without one.
+  short_goal_id: id().nullable().default(null),
+};
+
+// The points of the goal and of the strategy are kept as one text each, which holds IEP_TEXT_MAX letters.
+const withinColumns = (value: { goal_points: string[]; strategy_points: string[] }, context: z.RefinementCtx) => {
+  for (const field of ["goal_points", "strategy_points"] as const) {
+    if (value[field].join("\n").length > LIMITS.IEP_TEXT_MAX) context.addIssue({ code: "custom", path: [field], message: IepErrorMessage.GOAL_TEXT_TOO_LONG });
+  }
 };
 
 
@@ -40,11 +49,13 @@ export class IepValidation {
 
   static readonly GOAL = z
     .object(goalFields)
-    .strict();
+    .strict()
+    .superRefine(withinColumns);
 
   static readonly GOAL_VERSION = z
     .object({ expected_lifecycle_version: z.number().int().positive(), ...goalFields })
-    .strict();
+    .strict()
+    .superRefine(withinColumns);
 
   static readonly DELETE_GOAL_QUERY = z.object({ expected_lifecycle_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
 

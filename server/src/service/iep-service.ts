@@ -5,6 +5,7 @@ import { IepAction, IepGoalStatus, IepReadiness, Prisma } from "../generated/pri
 import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
+import { assertShortGoalOf, shortGoalNumbersOf } from "./iep-short-goal";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
   outstandingOf,
@@ -254,12 +255,12 @@ export class IepService {
     const goals = await tx.iepGoal.findMany({
       where: { plan_id: planId, status: IepGoalStatus.ACTIVE },
       orderBy: { created_at: "asc" },
-      select: { id: true, origin_goal_id: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true } } },
+      select: { id: true, origin_goal_id: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true, short_goal_id: true } } },
     });
     return goals.flatMap((goal) => {
       const version = goal.versions[0];
       return version
-        ? [{ chainId: goal.origin_goal_id ?? goal.id, request: { goal_points: splitPoints(version.goal_text), strategy_points: splitPoints(version.strategy_support) } }]
+        ? [{ chainId: goal.origin_goal_id ?? goal.id, request: { goal_points: splitPoints(version.goal_text), strategy_points: splitPoints(version.strategy_support), short_goal_id: version.short_goal_id } }]
         : [];
     });
   }
@@ -272,6 +273,7 @@ export class IepService {
       IepService.assertOpen(current);
       const student = await tx.student.findUniqueOrThrow({ where: { id: plan.student_id }, select: studentSelect });
       if (student.supports.length === 0) throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
+      await assertShortGoalOf(tx, plan.student_id, request.short_goal_id);
       const goal = await tx.iepGoal.create({ data: { plan_id: planId } });
       // The student has one SE teacher, and the goal is theirs whoever writes it.
       await IepService.createVersion(tx, goal.id, 1, request, student.supports, principal);
@@ -290,6 +292,7 @@ export class IepService {
       if (goal.lifecycle_version !== request.expected_lifecycle_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (goal.status !== IepGoalStatus.ACTIVE) throw new ResponseError(409, IepErrorMessage.GOAL_NOT_ACTIVE);
       const student = await tx.student.findUniqueOrThrow({ where: { id: found.student_id }, select: studentSelect });
+      await assertShortGoalOf(tx, found.student_id, request.short_goal_id);
       await IepService.createVersion(tx, goalId, goal.versions[0]!.version + 1, request, student.supports, principal);
       await tx.iepGoal.update({ where: { id: goalId }, data: { lifecycle_version: { increment: 1 } } });
       await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
@@ -397,7 +400,7 @@ export class IepService {
     tx: Tx,
     goalId: string,
     version: number,
-    request: Pick<IepGoalRequest, "goal_points" | "strategy_points">,
+    request: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id">,
     owners: Owner[],
     principal: Actor,
   ) {
@@ -407,6 +410,7 @@ export class IepService {
         version,
         goal_text: joinPoints(request.goal_points),
         strategy_support: joinPoints(request.strategy_points),
+        short_goal_id: request.short_goal_id,
         created_by_id: principal.user.id,
         owners: { create: owners.map((owner) => ({ member_person_id: owner.member_person_id, member_name: owner.member_name, member_email: owner.member_email })) },
       },
@@ -471,6 +475,7 @@ export class IepService {
       : new Set<string>();
     const earlier = await IepService.earlierVersions(db, plan);
     const numbers = await goalNumbersOf(db, plan.student_id);
-    return plan.goals.map((goal) => toGoalResponse(goal, goalNumberOf(numbers, goal), mayDelete && !withEvidence.has(goal.id), earlier.get(goal.id) ?? []));
+    const shortGoals = await shortGoalNumbersOf(db, plan.student_id);
+    return plan.goals.map((goal) => toGoalResponse(goal, goalNumberOf(numbers, goal), mayDelete && !withEvidence.has(goal.id), earlier.get(goal.id) ?? [], shortGoals));
   }
 }
