@@ -9,6 +9,7 @@ import * as mailer from "../lib/mailer";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgressResponse, IepStudentListResponse } from "../model/iep-model";
+import type { IepProgramResponse } from "../model/iep-program-model";
 import { toParentSafeReport, type IepCoverageResponse, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { addDays, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
@@ -153,6 +154,37 @@ async function clearExtras() {
 }
 
 describe("the weekly report of a plan", () => {
+  it("keeps where a goal sits in the IEP of the semester: the short term goal it follows and the long term goal over it", async () => {
+    const { planId, goalId } = await weekPlan("ana", teacher, W2);
+    const cookie = await signIn(teacher, WRITER);
+    const semester = await prismaClient.semester.findFirstOrThrow({ orderBy: { position: "asc" } });
+    const program = await call<IepProgramResponse>("POST", `/api/iep/students/${world.id("ana")}/programs`, cookie, { semester_id: semester.id });
+    const saved = await call<IepProgramResponse>("PUT", `/api/iep/programs/${program.body.data!.id}/sections/GOALS`, cookie, {
+      expected_version: 1,
+      data: { goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [] }] }], learning: [] },
+    });
+    const short = saved.body.data!.content.GOALS.goals[0]!.short_goals[0]!;
+    await prismaClient.iepGoalVersion.updateMany({ where: { goal_id: goalId }, data: { short_goal_id: short.id } });
+    // The report was built when the week was submitted; a touched entry makes it be built again.
+    await prismaClient.iepEvidenceEntry.updateMany({ where: { goal_id: goalId }, data: { response_outcome: "Changed after the link" } });
+    expect(await IepReportAutomationService.syncWeekly(planId, await userId(teacher))).toBe(true);
+
+    const report = (await generate(planId, cookie)).body.data!;
+
+    expect(report.current.snapshot.goals[0]).toMatchObject({
+      short_goal: { id: short.id, number: "1.1" },
+      long_goal: { id: saved.body.data!.content.GOALS.goals[0]!.id, number: "1", area: "Area Membaca", statement: "Reads a text alone" },
+    });
+  });
+
+  it("has no place in the IEP for a goal that follows no short term goal", async () => {
+    const { planId } = await weekPlan("ana", teacher, W2);
+
+    const report = (await generate(planId, await signIn(teacher, WRITER))).body.data!;
+
+    expect(report.current.snapshot.goals[0]).not.toHaveProperty("long_goal");
+  });
+
   it("is built when the week is submitted, and the plan closes once the report is sent", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2);
 

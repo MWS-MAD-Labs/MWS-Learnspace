@@ -111,3 +111,13 @@ describe("the notes of the week in a report", () => {
     expect(safe).toMatchObject({ strengths: "Warm", challenges: "A reminder", home_school_points: ["Practise", "Read together"] });
   });
 });
+
+describe("where a goal sits in the IEP of the semester, in a summary", () => {
+  const place = { short_goal: { id: "s1", number: "1.1" }, long_goal: { id: "l1", number: "1", area: "Area Membaca", statement: "Reads a text alone" } };
+
+  it("is kept for a goal that carries on through the weeks", () => {
+    const summary = sum([week("2026-11-02", [goal("g1", "Reads", { chain_id: CHAIN, ...place })]), week("2026-11-09", [goal("g2", "Reads", { chain_id: CHAIN, ...place })])]);
+
+    expect(summary.goals[0]).toMatchObject(place);
+  });
+});
