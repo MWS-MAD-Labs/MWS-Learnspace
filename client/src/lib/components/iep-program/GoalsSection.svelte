@@ -97,7 +97,7 @@
           </section>
         {/each}
         {#if goal.short_goals.length < LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX}
-          <AddRow label={`${IepProgramText.ADD} ${IepProgramFieldText.SHORT_GOAL}`} onclick={() => goal.short_goals.push(emptyShortGoal())} />
+          <div class="indented"><AddRow label={`${IepProgramText.ADD} ${IepProgramFieldText.SHORT_GOAL}`} onclick={() => goal.short_goals.push(emptyShortGoal())} /></div>
         {/if}
       </section>
     {/each}
@@ -168,10 +168,16 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    margin-inline-start: var(--space-2);
-    padding: var(--space-3) 0 0 var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
-    border-inline-start: 2px solid var(--color-border-subtle);
+    margin-inline-start: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-inline-start: 3px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+  }
+
+  // The row that adds a short term goal sits in line with the short term goals.
+  .indented {
+    margin-inline-start: var(--space-4);
   }
 
   // Heading and text one under the other, the same width, as in the other sections.

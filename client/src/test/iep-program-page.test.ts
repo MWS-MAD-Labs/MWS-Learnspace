@@ -315,7 +315,12 @@ describe("/iep/students/[id]/program", () => {
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     const home = () => screen.getByRole("region", { name: /Partnership and Support at Home/ });
     const bullets = within(home()).getAllByRole("listitem");
-    expect(within(bullets[0]!).getByText("Focus when doing a task").tagName).toBe("STRONG");
+    // The heading is bold on a line of its own, the text under it; an item without a heading is only its text.
+    const heading = within(bullets[0]!).getByText("Focus when doing a task");
+    expect(heading.tagName).toBe("STRONG");
+    expect(within(bullets[0]!).getByText("Set one simple target at the start.").tagName).toBe("P");
+    expect(bullets[0]).not.toHaveTextContent("\u2013");
+    expect(within(bullets[1]!).queryByRole("strong")).toBeNull();
     expect(bullets[1]).toHaveTextContent("Rest when tired.");
 
     await userEvent.click(within(home()).getByRole("button", { name: IepProgramText.EDIT }));

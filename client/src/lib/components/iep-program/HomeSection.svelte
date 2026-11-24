@@ -23,7 +23,10 @@
   {:else}
     <ul class="bullets">
       {#each saved.items as item, index (index)}
-        <li>{#if item.title}<strong>{item.title}</strong>{" – "}{/if}{item.text}</li>
+        <li>
+          {#if item.title}<strong class="title">{item.title}</strong>{/if}
+          <p class="text">{item.text}</p>
+        </li>
       {/each}
     </ul>
   {/if}
@@ -60,6 +63,18 @@
     padding-inline-start: var(--space-5, var(--space-4));
     font-size: var(--text-sm);
     line-height: 1.7;
+  }
+
+  .title {
+    display: block;
+    font-size: var(--text-md);
+    font-weight: 700;
+    line-height: 1.5;
+  }
+
+  .text {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .item {
