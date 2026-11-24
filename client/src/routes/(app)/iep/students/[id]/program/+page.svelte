@@ -17,9 +17,9 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramCommand, IepProgramStatus } from "#lib/constants/iep-program.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, isProgramComplete } from "#lib/utils/iep-program.ts";
+  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, missingSections } from "#lib/utils/iep-program.ts";
 
   // The IEP of the student for a semester: the program the weekly plans follow, written section by section.
   const state = new IepProgramState(page.params.id!);
@@ -31,14 +31,15 @@
     [IepProgramCommand.REOPEN]: IepProgramText.REOPEN,
   };
   const semesters = $derived((state.list?.items ?? []).map((item) => ({ value: item.id, label: item.semester.name })));
-  const complete = $derived(program ? isProgramComplete(program.content) : false);
+  const missing = $derived(program ? missingSections(program) : []);
+  const complete = $derived(program !== null && missing.length === 0);
   // A command that does nothing is off: the draft is sent only once it holds what the coordinator needs.
   const offered = (command: IepProgramCommand) => command !== IepProgramCommand.SUBMIT || complete;
   const hint = $derived(
     !program
       ? ""
       : program.status === IepProgramStatus.DRAFT && program.can_write && !complete
-        ? IepProgramText.INCOMPLETE_HINT
+        ? `${IepProgramText.INCOMPLETE_HINT} ${missing.map((section) => SECTION_TITLE[section]).join(", ")}`
         : program.status === IepProgramStatus.IN_REVIEW
           ? IepProgramText.WAITING_HINT
           : program.status === IepProgramStatus.APPROVED
@@ -68,8 +69,9 @@
         <h1>{IepProgramText.TITLE}</h1>
         <p class="meta">
           <Badge label={PROGRAM_STATUS_LABEL[program.status]} tone={PROGRAM_STATUS_TONE[program.status]} />
-          <span>{program.semester.name}, {program.semester.start_date} - {program.semester.end_date}</span>
-          {#if program.approved_by}<span>{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
+          <span class="item">{program.semester.name}</span>
+          <span class="item">{program.semester.start_date} {IepProgramText.DATE_TO} {program.semester.end_date}</span>
+          {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
         </p>
         {#if hint}<p class="hint">{hint}</p>{/if}
       </div>
@@ -80,6 +82,7 @@
         {#each state.commands as offer (offer.command)}
           <Button
             label={COMMAND_LABEL[offer.command]}
+            size={ButtonSize.COMPACT}
             variant={offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
             loading={state.saving && state.asking === null}
             disabled={!offered(offer.command) || state.editing !== null}
@@ -182,7 +185,20 @@
     gap: var(--space-2);
   }
 
+  // Every button of the group the same width and height.
   .actions :global(button) {
-    min-width: 9rem;
+    min-width: 8.5rem;
+  }
+
+  // A dot between the parts of the line, not a comma.
+  .item + .item::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-inline-end: var(--space-3);
+    vertical-align: middle;
+    background: var(--color-border-strong);
+    border-radius: 50%;
   }
 </style>

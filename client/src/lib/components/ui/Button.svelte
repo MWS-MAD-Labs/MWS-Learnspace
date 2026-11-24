@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { Component } from "svelte";
-  import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import Spinner from "./Spinner.svelte";
 
   type Props = {
     label: string;
     variant?: ButtonVariant;
+    size?: ButtonSize;
     type?: ButtonType;
     icon?: Component;
     loading?: boolean;
@@ -20,6 +21,7 @@
   let {
     label,
     variant = ButtonVariant.DEFAULT,
+    size = ButtonSize.DEFAULT,
     type = ButtonType.BUTTON,
     icon: Icon,
     loading = false,
@@ -34,7 +36,7 @@
 
 <button
   {type}
-  class="button {variant}"
+  class="button {variant} {size}"
   class:has-icon={Icon}
   disabled={disabled || loading}
   aria-busy={loading}
@@ -57,6 +59,12 @@
   .button {
     @include button-base;
     padding: 0 var(--space-4);
+  }
+
+  // The size of the controls inside the sections of a page.
+  .compact {
+    min-height: 2.25rem;
+    padding: 0 var(--space-3);
   }
 
   .default {

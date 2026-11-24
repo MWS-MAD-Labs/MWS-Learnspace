@@ -9,7 +9,7 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
-import { CATALOG, PROGRAM_ID, SEMESTER_ID, completeContent, iepProgram, programList } from "./iep-program-fixtures.ts";
+import { CATALOG, PROGRAM_ID, SEMESTER_ID, completeContent, iepProgram, programList, startedContent } from "./iep-program-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
@@ -74,7 +74,9 @@ describe("/iep/students/[id]/program", () => {
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.replace(/\s+/g, " ").trim()?.slice(0, 1))).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
     expect(screen.getByText("Draft")).toBeInTheDocument();
-    expect(screen.getByText(/Semester 1, 2026-07-01 - 2026-12-19/)).toBeInTheDocument();
+    // The parts of the line are items of their own, with no comma or hyphen between them.
+    expect(screen.getByText("Semester 1")).toBeInTheDocument();
+    expect(screen.getByText("2026-07-01 to 2026-12-19")).toBeInTheDocument();
   });
 
   it("edits a section with Save off until something changed, and sends it with the version", async () => {
@@ -110,12 +112,21 @@ describe("/iep/students/[id]/program", () => {
     expect(within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepProgramText.EDIT })).toBeInTheDocument();
   });
 
-  it("keeps Send to Coordinator off until the reason and a long term goal with a short term goal are written, then sends", async () => {
+  it("keeps Send to Coordinator off until every section but the consent is filled, and names the ones still empty", async () => {
     mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     expect(screen.getByRole("button", { name: IepProgramText.SUBMIT })).toBeDisabled();
-    expect(screen.getByText(IepProgramText.INCOMPLETE_HINT)).toBeInTheDocument();
+    expect(screen.getByText(`${IepProgramText.INCOMPLETE_HINT} Student Identity, Performance Areas, Services, Modifications and Accommodations, Annual Goals, Service Schedule, Measuring Progress, Partnership and Support at Home`)).toBeInTheDocument();
+    cleanup();
+
+    const oneLeft = completeContent();
+    oneLeft.SCHEDULE = { services: [] };
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content: oneLeft }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    expect(screen.getByRole("button", { name: IepProgramText.SUBMIT })).toBeDisabled();
+    expect(screen.getByText(`${IepProgramText.INCOMPLETE_HINT} Service Schedule`)).toBeInTheDocument();
     cleanup();
 
     const fetch = mockApi({
@@ -196,7 +207,7 @@ describe("/iep/students/[id]/program", () => {
   });
 
   it("lists the nine sections in an index that jumps to each, and marks the ones that hold something", async () => {
-    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content: completeContent() }))] });
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content: startedContent() }))] });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, isProgramComplete, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, missingSections, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
+import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
-import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram, profile } from "./iep-program-fixtures.ts";
+import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram, profile, startedContent } from "./iep-program-fixtures.ts";
 
 const semester = (id: string, start: string, end: string) => ({ id, name: id, position: 1, start_date: start, end_date: end, half_end_date: null });
 const year = (...semesters: ReturnType<typeof semester>[]): AcademicYear => ({ id: "a1b10000-0000-4000-8000-000000000001", name: "2026/2027", start_date: "2026-07-01", end_date: null, is_active: true, semesters });
@@ -27,12 +28,30 @@ describe("the semester an IEP is started for", () => {
 });
 
 describe("what an IEP needs to be sent", () => {
-  it("is the reason for the IEP and a long term goal with a short term goal", () => {
-    expect(isProgramComplete(emptyContent())).toBe(false);
-    expect(isProgramComplete(completeContent())).toBe(true);
+  const program = (content = completeContent()) => iepProgram({ content });
+
+  it("is every section but the team and the consent, and a short term goal under every long term goal", () => {
+    expect(missingSections(program())).toEqual([]);
+    expect(missingSections(program(emptyContent()))).toEqual([IepProgramSection.IDENTITY, IepProgramSection.PERFORMANCE, IepProgramSection.SERVICES, IepProgramSection.GOALS, IepProgramSection.SCHEDULE, IepProgramSection.MEASURES, IepProgramSection.HOME]);
     const noShort = completeContent();
     noShort.GOALS.goals[0]!.short_goals = [];
-    expect(isProgramComplete(noShort)).toBe(false);
+    expect(missingSections(program(noShort))).toEqual([IepProgramSection.GOALS]);
+    const second = completeContent();
+    second.GOALS.goals.push({ ...second.GOALS.goals[0]!, id: "e3c30000-0000-4000-8000-000000000009", short_goals: [] });
+    expect(missingSections(program(second))).toEqual([IepProgramSection.GOALS]);
+  });
+
+  it("names each section that is empty, one at a time, and leaves the consent and the team out", () => {
+    const cleared: [IepProgramSection, () => IepProgramContent][] = [
+      [IepProgramSection.IDENTITY, () => ({ ...completeContent(), IDENTITY: emptyContent().IDENTITY })],
+      [IepProgramSection.PERFORMANCE, () => ({ ...completeContent(), PERFORMANCE: emptyContent().PERFORMANCE })],
+      [IepProgramSection.SERVICES, () => ({ ...completeContent(), SERVICES: emptyContent().SERVICES })],
+      [IepProgramSection.SCHEDULE, () => ({ ...completeContent(), SCHEDULE: emptyContent().SCHEDULE })],
+      [IepProgramSection.MEASURES, () => ({ ...completeContent(), MEASURES: emptyContent().MEASURES })],
+      [IepProgramSection.HOME, () => ({ ...completeContent(), HOME: emptyContent().HOME })],
+    ];
+    for (const [section, content] of cleared) expect([section, missingSections(program(content()))]).toEqual([section, [section]]);
+    expect(missingSections(program({ ...completeContent(), CONSENT: emptyContent().CONSENT }))).toEqual([]);
   });
 });
 
@@ -72,7 +91,7 @@ describe("the sections that hold something", () => {
 
   it("are told from the empty ones for the index, and the team is filled once every role has someone in Central", () => {
     expect(filled(iepProgram())).toEqual([]);
-    expect(filled(iepProgram({ content: completeContent() }))).toEqual([IepProgramSection.IDENTITY, IepProgramSection.GOALS]);
+    expect(filled(iepProgram({ content: startedContent() }))).toEqual([IepProgramSection.IDENTITY, IepProgramSection.GOALS]);
     expect(filled(iepProgram({ profile: named }))).toEqual([IepProgramSection.TEAM]);
     const content = emptyContent();
     content.SERVICES.accommodations.environment = ["Quiet room"];

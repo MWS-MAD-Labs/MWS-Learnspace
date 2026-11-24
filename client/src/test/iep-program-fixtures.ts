@@ -19,15 +19,23 @@ export const emptyContent = (): IepProgramContent => ({
   CONSENT: { decision: null, name: "", date: null },
 });
 
-// What the IEP needs to be sent: the reason, and a long term goal with a short term goal.
+// What the IEP needs to be sent: every section but the team and the consent.
 export const completeContent = (): IepProgramContent => ({
   ...emptyContent(),
   IDENTITY: { need_basis: "IDENTIFIED" as IepProgramContent["IDENTITY"]["need_basis"], placement: null },
+  PERFORMANCE: { assessments: "Reading check", areas: [] },
+  SERVICES: { subjects: [{ subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
+  SCHEDULE: { services: [{ name: "One on one", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" }] },
+  MEASURES: { methods: [], other: "Portfolio", communication: [] },
+  HOME: { items: [{ title: "Focus", text: "Set one target" }] },
   GOALS: {
     learning: [],
     goals: [{ id: GOAL, number: "1", area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ id: SHORT, number: "1.1", statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Reads aloud with the teacher" }] }] }],
   },
 });
+
+// An IEP just begun: the reason and one goal are written, nothing else.
+export const startedContent = (): IepProgramContent => ({ ...emptyContent(), IDENTITY: completeContent().IDENTITY, GOALS: completeContent().GOALS });
 
 export const profile = (over: Partial<IepProgramProfile> = {}): IepProgramProfile => ({
   birth_date: "2012-03-14",

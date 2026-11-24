@@ -9,6 +9,11 @@ export enum ButtonType {
   SUBMIT = "submit",
 }
 
+export enum ButtonSize {
+  DEFAULT = "default-size",
+  COMPACT = "compact",
+}
+
 export enum IconButtonSize {
   DEFAULT = "default-size",
   COMPACT = "compact",

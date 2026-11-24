@@ -128,7 +128,15 @@ export function currentSemesterId(years: readonly AcademicYear[], today: string)
 }
 
 // What the SE teacher must have written before the coordinator can read it: why the IEP, and a long term goal with a short term goal.
-export const isProgramComplete = (content: IepProgramContent) => content.IDENTITY.need_basis !== null && content.GOALS.goals.some((goal) => goal.short_goals.length > 0);
+// What a coordinator needs filled before the IEP is sent: every section but the team (read from Central) and the consent (recorded once it is
+// sent), and a short term goal under every long term goal. The same rule as the server.
+export function missingSections(program: IepProgram): IepProgramSection[] {
+  return IEP_PROGRAM_SECTIONS.filter((section) => {
+    if (section === IepProgramSection.TEAM || section === IepProgramSection.CONSENT) return false;
+    if (section === IepProgramSection.GOALS) return !(program.content.GOALS.goals.length > 0 && program.content.GOALS.goals.every((goal) => goal.short_goals.length > 0));
+    return !sectionFilled(section, program);
+  });
+}
 
 export type ProgramCommandOffer = { command: IepProgramCommand; needsReason: boolean };
 
