@@ -282,6 +282,8 @@
     display: grid;
     grid-template-columns: 42mm 1fr;
     gap: 3mm;
+    // The label (sans) and its words (serif) sit on the same line of text.
+    align-items: baseline;
     break-inside: avoid;
   }
 
