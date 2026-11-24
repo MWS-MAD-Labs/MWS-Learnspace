@@ -235,6 +235,11 @@
     color: var(--color-text-muted);
   }
 
+  .goal h3 {
+    display: flex;
+    gap: 3mm;
+  }
+
   h3 {
     margin: 3mm 0 1mm;
     font-size: 10.5pt;
