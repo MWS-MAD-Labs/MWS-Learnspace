@@ -378,10 +378,9 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepPublishText.CONFIRM_TITLE }));
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     expect(sent(fetch, "POST")).toEqual({ expected_version: 4, expected_report_version_id: REPORT_VERSION_ID });
-    const table = within(await screen.findByRole("table", { name: IepDeliveryText.TABLE_CAPTION }));
-    const rows = table.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()));
-    expect(rows[0]).toEqual(["Siti Ibu", "Mother", expect.stringMatching(/^Sent, /), expect.stringMatching(/23 Sept/)]);
-    expect(rows[1]).toEqual(["Joko Ayah", "Father", "Failed: smtp down", IepDeliveryText.NOT_READ]);
+    await vi.waitFor(() => expect(stop("Email Notice")).toMatch(/^Email Notice Partly Sent.*1 of 2 sent.*smtp down/));
+    expect(stop("Read by Guardians")).toContain("1 of 2 read it");
+    expect(screen.queryByRole("table", { name: /email/i })).toBeNull();
     expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
   });
 
@@ -401,10 +400,10 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     expect(screen.getByText(IepPublishText.NEWER_NOT_SHARED)).toBeInTheDocument();
   });
 
-  it("shows readers who the report was shared with, but no button", async () => {
+  it("shows readers where the report stands with the guardians, but no button", async () => {
     await open(approved({ publication: shared() }), READER, { [PUBLICATIONS]: [ok(publications())] });
 
-    expect(await screen.findByText("Siti Ibu")).toBeInTheDocument();
+    await vi.waitFor(() => expect(stop("Sent to Portal")).toContain("Sent"));
     expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
     expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH_AGAIN })).toBeNull();
   });
@@ -530,9 +529,6 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
       [iepReportPublicationsPath(REPORT_ID)]: [ok({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardians }] })],
     });
 
-    const table = within(await screen.findByRole("table", { name: IepDeliveryText.TABLE_CAPTION }));
-    const rows = table.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()));
-    expect(rows.map((row) => row[2])).toEqual([IepDeliveryText.EMAIL_SKIPPED, IepDeliveryText.EMAIL_NONE]);
-    expect(stop("Email Notice")).toBe("Email Notice Not Recorded");
+    await vi.waitFor(() => expect(stop("Email Notice")).toBe("Email Notice Not Recorded"));
   });
 });

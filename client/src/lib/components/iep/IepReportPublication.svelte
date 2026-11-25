@@ -1,13 +1,13 @@
 <script lang="ts">
   import { Eye } from "@lucide/svelte";
   import { goto } from "$app/navigation";
-  import { Badge, Button, Card, Table } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Card } from "#lib/components/ui/index.ts";
     import { IepDeliveryText, IepPublishText } from "#lib/constants/copy.ts";
   import { IepDeliveryState } from "#lib/constants/iep.ts";
   import { iepReportGuardianRoute } from "#lib/constants/routes.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
-  import { ButtonSize, ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
-  import { deliveryBadge, deliveryGuardianRows, deliveryTrack, type DeliveryGuardianRow } from "#lib/utils/iep-report-timeline.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { deliveryBadge, deliveryTrack } from "#lib/utils/iep-report-timeline.ts";
   import IepDeliveryDialog from "./IepDeliveryDialog.svelte";
   import IepDeliveryTrack from "./IepDeliveryTrack.svelte";
 
@@ -21,15 +21,7 @@
   const delivery = $derived(report?.delivery ?? null);
   const badge = $derived(report ? deliveryBadge(report) : null);
   const track = $derived(report ? deliveryTrack(report, state.publications[0]?.guardians ?? []) : []);
-  const rows = $derived(deliveryGuardianRows(state.publications[0]?.guardians ?? []));
   const newerWaiting = $derived(!!report && !!publication && publication.report_version < report.current.version_number);
-  const columns: readonly TableColumn[] = [
-    { key: "name", label: IepDeliveryText.COL_GUARDIAN },
-    { key: "relationship", label: IepDeliveryText.COL_RELATIONSHIP },
-    { key: "email", label: IepDeliveryText.COL_EMAIL },
-    { key: "read", label: IepDeliveryText.COL_READ },
-  ];
-  const cellOf = (row: DeliveryGuardianRow, key: string) => row[key as keyof DeliveryGuardianRow];
 </script>
 
 {#if report && badge && (delivery || publication || report.can_publish)}
@@ -56,22 +48,10 @@
 
       <IepDeliveryTrack steps={track} />
 
-      <details class="receive">
-        <summary>{IepDeliveryText.RECEIVE_TITLE}</summary>
-        <ul>
-          <li>{IepDeliveryText.RECEIVE_EMAIL}</li>
-          <li>{IepDeliveryText.RECEIVE_PORTAL}</li>
-        </ul>
-        <p class="muted">{IepDeliveryText.NOT_SHARED}</p>
-      </details>
+      <p class="receive">{IepDeliveryText.RECEIVE_NOTE}</p>
 
       {#if newerWaiting}<p class="warning" role="status">{IepPublishText.NEWER_NOT_SHARED}</p>{/if}
 
-      {#if rows.length > 0}
-        <Table {columns} {rows} rowKey={(row) => row.id} caption={IepDeliveryText.TABLE_CAPTION}>
-          {#snippet cell(row, column)}{cellOf(row, column.key)}{/snippet}
-        </Table>
-      {/if}
     </section>
   </Card>
   <IepDeliveryDialog {state} />
@@ -113,29 +93,9 @@
     font-size: var(--text-md);
   }
 
-  // What guardians get is for whoever wants to know; it stays folded so the way of the report is what is seen first.
   .receive {
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
-    font-size: var(--text-sm);
-
-    summary {
-      cursor: pointer;
-      font-weight: 600;
-    }
-
-    ul {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-      margin: var(--space-2) 0;
-      padding-inline-start: var(--space-4);
-    }
-  }
-
-  .muted {
     color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .warning {

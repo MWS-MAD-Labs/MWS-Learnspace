@@ -5,7 +5,6 @@ import { DECISION_LABEL } from "./iep-report.ts";
 import { formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 import type { IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
-import { displayRole } from "./user.ts";
 
 export type IepPerson = IepReport["current"]["generated_by"];
 
@@ -63,25 +62,6 @@ export function deliveryLine(delivery: NonNullable<IepReport["delivery"]>): stri
   }
 }
 
-// One guardian of a publication as the table of the delivery says it: what became of the email, and whether they read the report.
-export type DeliveryGuardianRow = { id: string; name: string; relationship: string; email: string; read: string };
-
-export function deliveryGuardianRows(guardians: IepPublicationList["items"][number]["guardians"]): DeliveryGuardianRow[] {
-  return guardians.map((guardian) => ({
-    id: guardian.id,
-    name: guardian.full_name,
-    relationship: displayRole(guardian.relationship),
-    email: !guardian.notice
-      ? IepDeliveryText.EMAIL_NONE
-      : guardian.notice.state === IepNoticeState.SENT
-        ? `${IepDeliveryText.EMAIL_SENT}, ${when(guardian.notice.at)}`
-        : guardian.notice.state === IepNoticeState.FAILED
-          ? `${IepDeliveryText.EMAIL_FAILED}${guardian.notice.error ? `: ${guardian.notice.error}` : ""}`
-          : IepDeliveryText.EMAIL_SKIPPED,
-    read: guardian.acknowledged_at ? when(guardian.acknowledged_at) : IepDeliveryText.NOT_READ,
-  }));
-}
-
 // The one word and colour for where the delivery stands: a report published by hand, before there was a schedule, counts as sent.
 export function deliveryBadge(report: Pick<IepReport, "delivery" | "publication">): { label: IepDeliveryText; tone: BadgeTone } {
   const state = report.delivery?.state ?? (report.publication ? IepDeliveryState.SENT : null);
@@ -100,27 +80,27 @@ export function deliveryBadge(report: Pick<IepReport, "delivery" | "publication"
 }
 
 // One stop on the way of a report to the guardians: what it is, one word of where it stands, and the line that says more.
-export type TrackStep = { key: string; title: IepDeliveryText; status: IepDeliveryText; tone: BadgeTone; detail: string };
+export type TrackStep = { key: string; title: IepDeliveryText; status: IepDeliveryText; tone: BadgeTone; details: string[] };
 
 type Guardians = IepPublicationList["items"][number]["guardians"];
 
 const APPROVED_BY: IepReviewDecision[] = [IepReviewDecision.COORDINATOR_APPROVED, IepReviewDecision.DIRECTOR_APPROVED];
 
 // What became of the email to the guardians of a publication, in one word and one line.
-function emailStep(guardians: Guardians, sent: boolean): Pick<TrackStep, "status" | "tone" | "detail"> {
-  if (!sent) return { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, detail: IepDeliveryText.TRACK_AFTER_SENT };
+function emailStep(guardians: Guardians, sent: boolean): Pick<TrackStep, "status" | "tone" | "details"> {
+  if (!sent) return { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, details: [IepDeliveryText.TRACK_AFTER_SENT] };
   const notices = guardians.map((guardian) => guardian.notice);
-  if (guardians.length === 0 || notices.some((notice) => notice === null)) return { status: IepDeliveryText.EMAIL_NONE, tone: BadgeTone.NEUTRAL, detail: "" };
+  if (guardians.length === 0 || notices.some((notice) => notice === null)) return { status: IepDeliveryText.EMAIL_NONE, tone: BadgeTone.NEUTRAL, details: [] };
   const count = (state: IepNoticeState) => notices.filter((notice) => notice?.state === state).length;
   const total = guardians.length;
   const failed = count(IepNoticeState.FAILED);
   const delivered = count(IepNoticeState.SENT);
   const reason = guardians.find((guardian) => guardian.notice?.state === IepNoticeState.FAILED)?.notice?.error ?? "";
-  if (failed === total) return { status: IepDeliveryText.EMAIL_FAILED, tone: BadgeTone.DANGER, detail: reason };
-  if (failed > 0) return { status: IepDeliveryText.TRACK_PARTLY, tone: BadgeTone.WARNING, detail: `${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}${reason ? `, ${reason}` : ""}` };
-  if (delivered === total) return { status: IepDeliveryText.TRACK_SUCCESS, tone: BadgeTone.SUCCESS, detail: `${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}` };
-  if (delivered > 0) return { status: IepDeliveryText.TRACK_PARTLY, tone: BadgeTone.WARNING, detail: `${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}, ${IepDeliveryText.TRACK_PORTAL_CLOSED}` };
-  return { status: IepDeliveryText.TRACK_WAITING, tone: BadgeTone.INFO, detail: IepDeliveryText.EMAIL_SKIPPED };
+  if (failed === total) return { status: IepDeliveryText.EMAIL_FAILED, tone: BadgeTone.DANGER, details: reason ? [reason] : [] };
+  if (failed > 0) return { status: IepDeliveryText.TRACK_PARTLY, tone: BadgeTone.WARNING, details: [`${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}`, ...(reason ? [reason] : [])] };
+  if (delivered === total) return { status: IepDeliveryText.TRACK_SUCCESS, tone: BadgeTone.SUCCESS, details: [`${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}`] };
+  if (delivered > 0) return { status: IepDeliveryText.TRACK_PARTLY, tone: BadgeTone.WARNING, details: [`${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}`, IepDeliveryText.TRACK_PORTAL_CLOSED] };
+  return { status: IepDeliveryText.TRACK_WAITING, tone: BadgeTone.INFO, details: [IepDeliveryText.EMAIL_SKIPPED] };
 }
 
 // The four stops of an approved report on its way to the guardians, like the stops of a parcel: approved, sent to the portal, the email that
@@ -130,23 +110,23 @@ export function deliveryTrack(report: Pick<IepReport, "delivery" | "publication"
   const state = report.delivery?.state ?? (report.publication ? IepDeliveryState.SENT : null);
   const sentAt = report.delivery?.sent_at ?? report.publication?.published_at ?? null;
   const sent = state === IepDeliveryState.SENT;
-  const portal: Pick<TrackStep, "status" | "tone" | "detail"> =
+  const portal: Pick<TrackStep, "status" | "tone" | "details"> =
     state === IepDeliveryState.SENT
-      ? { status: IepDeliveryText.STATE_SENT, tone: BadgeTone.SUCCESS, detail: [sentAt ? when(sentAt) : "", report.publication?.published_by.name ?? ""].filter(Boolean).join(", ") }
+      ? { status: IepDeliveryText.STATE_SENT, tone: BadgeTone.SUCCESS, details: [sentAt ? when(sentAt) : "", report.publication?.published_by.name ?? ""].filter(Boolean) }
       : state === IepDeliveryState.SCHEDULED
-        ? { status: IepDeliveryText.STATE_SCHEDULED, tone: BadgeTone.INFO, detail: report.delivery?.send_on ? `${IepDeliveryText.TRACK_GOES_OUT} ${shortDateLabel(report.delivery.send_on)}` : "" }
+        ? { status: IepDeliveryText.STATE_SCHEDULED, tone: BadgeTone.INFO, details: report.delivery?.send_on ? [`${IepDeliveryText.TRACK_GOES_OUT} ${shortDateLabel(report.delivery.send_on)}`] : [] }
         : state === IepDeliveryState.HELD
-          ? { status: IepDeliveryText.STATE_HELD, tone: BadgeTone.WARNING, detail: "" }
+          ? { status: IepDeliveryText.STATE_HELD, tone: BadgeTone.WARNING, details: [] }
           : state === IepDeliveryState.FAILED
-            ? { status: IepDeliveryText.STATE_FAILED, tone: BadgeTone.DANGER, detail: report.delivery?.note ?? "" }
-            : { status: IepDeliveryText.STATE_NONE, tone: BadgeTone.NEUTRAL, detail: "" };
+            ? { status: IepDeliveryText.STATE_FAILED, tone: BadgeTone.DANGER, details: report.delivery?.note ? [report.delivery.note] : [] }
+            : { status: IepDeliveryText.STATE_NONE, tone: BadgeTone.NEUTRAL, details: [] };
   const total = report.publication?.guardian_count ?? report.delivery?.guardian_count ?? 0;
   const read = report.publication?.acknowledged_count ?? report.delivery?.acknowledged_count ?? 0;
-  const reading: Pick<TrackStep, "status" | "tone" | "detail"> = !sent
-    ? { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, detail: IepDeliveryText.TRACK_AFTER_SENT }
-    : { status: read === total && total > 0 ? IepDeliveryText.TRACK_DONE : IepDeliveryText.TRACK_WAITING, tone: read === total && total > 0 ? BadgeTone.SUCCESS : read > 0 ? BadgeTone.INFO : BadgeTone.NEUTRAL, detail: `${read} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.READ}` };
+  const reading: Pick<TrackStep, "status" | "tone" | "details"> = !sent
+    ? { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, details: [IepDeliveryText.TRACK_AFTER_SENT] }
+    : { status: read === total && total > 0 ? IepDeliveryText.TRACK_DONE : IepDeliveryText.TRACK_WAITING, tone: read === total && total > 0 ? BadgeTone.SUCCESS : read > 0 ? BadgeTone.INFO : BadgeTone.NEUTRAL, details: [`${read} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.READ}`] };
   return [
-    { key: "approved", title: IepDeliveryText.TRACK_APPROVED, status: IepDeliveryText.TRACK_DONE, tone: BadgeTone.SUCCESS, detail: approval ? [when(approval.created_at), approval.actor.name].join(", ") : "" },
+    { key: "approved", title: IepDeliveryText.TRACK_APPROVED, status: IepDeliveryText.TRACK_DONE, tone: BadgeTone.SUCCESS, details: approval ? [when(approval.created_at), approval.actor.name] : [] },
     { key: "portal", title: IepDeliveryText.TRACK_PORTAL, ...portal },
     { key: "email", title: IepDeliveryText.TRACK_EMAIL, ...emailStep(guardians, sent) },
     { key: "read", title: IepDeliveryText.TRACK_READ, ...reading },

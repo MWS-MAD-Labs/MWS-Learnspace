@@ -60,7 +60,7 @@ describe("the way of an approved report to the guardians", () => {
     const steps = deliveryTrack(base, []);
     expect(steps.map((step) => step.key)).toEqual(["approved", "portal", "email", "read"]);
     expect(line(steps, "approved")).toMatchObject({ status: "Done", tone: "success" });
-    expect(line(steps, "approved").detail).toContain("budi");
+    expect(line(steps, "approved").details).toEqual([expect.stringContaining("Nov"), "budi"]);
     expect(line(steps, "portal")).toMatchObject({ status: "Not Sent", tone: "neutral" });
     expect(line(steps, "email")).toMatchObject({ status: "Not Yet" });
     expect(line(steps, "read")).toMatchObject({ status: "Not Yet" });
@@ -69,24 +69,24 @@ describe("the way of an approved report to the guardians", () => {
   it("tells a delivery planned, held or failed, in its own word and colour", () => {
     const stop = (delivery: NonNullable<typeof base.delivery>) => line(deliveryTrack(report({ ...base, delivery }), []), "portal");
     const plan = { state: IepDeliveryState.SCHEDULED, send_on: "2026-11-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_manage: true } as const;
-    expect(stop(plan)).toMatchObject({ status: "Scheduled", tone: "info", detail: "Goes out 30 Nov" });
+    expect(stop(plan)).toMatchObject({ status: "Scheduled", tone: "info", details: ["Goes out 30 Nov"] });
     expect(stop({ ...plan, state: IepDeliveryState.HELD })).toMatchObject({ status: "Held", tone: "warning" });
-    expect(stop({ ...plan, state: IepDeliveryState.FAILED, note: "No guardian" })).toMatchObject({ status: "Failed", tone: "danger", detail: "No guardian" });
+    expect(stop({ ...plan, state: IepDeliveryState.FAILED, note: "No guardian" })).toMatchObject({ status: "Failed", tone: "danger", details: ["No guardian"] });
   });
 
   it("tells what became of the email: success, partly sent with the reason, failed, waiting for the portal, or not recorded", () => {
     const email = (guardians: ReturnType<typeof guardian>[]) => line(deliveryTrack(sent(guardians.length), guardians), "email");
-    expect(email([guardian(IepNoticeState.SENT), guardian(IepNoticeState.SENT)])).toMatchObject({ status: "Success", tone: "success", detail: "2 of 2 sent" });
-    expect(email([guardian(IepNoticeState.SENT), guardian(IepNoticeState.FAILED, "smtp down")])).toMatchObject({ status: "Partly Sent", tone: "warning", detail: "1 of 2 sent, smtp down" });
-    expect(email([guardian(IepNoticeState.FAILED, "smtp down")])).toMatchObject({ status: "Failed", tone: "danger", detail: "smtp down" });
-    expect(email([guardian(IepNoticeState.SKIPPED)])).toMatchObject({ status: "Waiting", tone: "info", detail: "Waiting for the portal to open" });
-    expect(email([guardian(IepNoticeState.SENT), guardian(IepNoticeState.SKIPPED)])).toMatchObject({ status: "Partly Sent", detail: "1 of 2 sent, waiting for the portal to open" });
+    expect(email([guardian(IepNoticeState.SENT), guardian(IepNoticeState.SENT)])).toMatchObject({ status: "Success", tone: "success", details: ["2 of 2 sent"] });
+    expect(email([guardian(IepNoticeState.SENT), guardian(IepNoticeState.FAILED, "smtp down")])).toMatchObject({ status: "Partly Sent", tone: "warning", details: ["1 of 2 sent", "smtp down"] });
+    expect(email([guardian(IepNoticeState.FAILED, "smtp down")])).toMatchObject({ status: "Failed", tone: "danger", details: ["smtp down"] });
+    expect(email([guardian(IepNoticeState.SKIPPED)])).toMatchObject({ status: "Waiting", tone: "info", details: ["Waiting for the portal to open"] });
+    expect(email([guardian(IepNoticeState.SENT), guardian(IepNoticeState.SKIPPED)])).toMatchObject({ status: "Partly Sent", details: ["1 of 2 sent", "waiting for the portal to open"] });
     expect(email([guardian(null)])).toMatchObject({ status: "Not Recorded", tone: "neutral" });
   });
 
   it("counts the guardians who read it: waiting, some, or all", () => {
-    expect(line(deliveryTrack(sent(2, 0), []), "read")).toMatchObject({ status: "Waiting", tone: "neutral", detail: "0 of 2 read it" });
-    expect(line(deliveryTrack(sent(2, 1), []), "read")).toMatchObject({ status: "Waiting", tone: "info", detail: "1 of 2 read it" });
-    expect(line(deliveryTrack(sent(2, 2), []), "read")).toMatchObject({ status: "Done", tone: "success", detail: "2 of 2 read it" });
+    expect(line(deliveryTrack(sent(2, 0), []), "read")).toMatchObject({ status: "Waiting", tone: "neutral", details: ["0 of 2 read it"] });
+    expect(line(deliveryTrack(sent(2, 1), []), "read")).toMatchObject({ status: "Waiting", tone: "info", details: ["1 of 2 read it"] });
+    expect(line(deliveryTrack(sent(2, 2), []), "read")).toMatchObject({ status: "Done", tone: "success", details: ["2 of 2 read it"] });
   });
 });

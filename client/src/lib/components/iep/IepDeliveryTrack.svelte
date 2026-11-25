@@ -30,7 +30,11 @@
       </div>
       <p class="title">{step.title}</p>
       <Badge label={step.status} tone={step.tone} />
-      {#if step.detail}<p class="detail">{step.detail}</p>{/if}
+      {#if step.details.length > 0}
+        <ul class="details">
+          {#each step.details as line, index (index)}<li>{line}</li>{/each}
+        </ul>
+      {/if}
     </li>
   {/each}
 </ol>
@@ -114,7 +118,12 @@
     font-size: var(--text-sm);
   }
 
-  .detail {
+  .details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-inline-start: var(--space-4);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
