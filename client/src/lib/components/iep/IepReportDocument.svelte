@@ -1,8 +1,9 @@
 <script lang="ts">
   import { PointList } from "#lib/components/ui/index.ts";
+  import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { IepReportText } from "#lib/constants/copy.ts";
   import { EvidenceSection, SCORING_GUIDE, sectionTitle, weekLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
-  import { goalScores, reportGoalGroups, reportGoalSections, reportWeekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { goalScores, reportGoalGroups, reportGoalSections, reportPhotos, reportWeekNotes, type ReportWeekNotes } from "#lib/utils/iep-report.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
   import ClampedText from "./ClampedText.svelte";
@@ -19,6 +20,7 @@
   const sections = $derived(reportGoalSections(snapshot));
   const groups = $derived(reportGoalGroups(sections));
   const notes = $derived(reportWeekNotes(snapshot));
+  const photos = $derived(reportPhotos(snapshot));
   const plain = (title: string) => title.replace(/^[A-Z]\.\s*/, "");
   // The parts of the notes of a week that were written.
   const parts = (week: ReportWeekNotes) =>
@@ -99,7 +101,20 @@
   </IepReportSection>
 {/if}
 
-<IepReportSection number={notes.length > 0 ? 3 : 2} title={IepReportText.SCORING_GUIDE} id="report-guide">
+{#if photos.length > 0}
+  <IepReportSection number={notes.length > 0 ? 3 : 2} title={IepReportText.DOCUMENTATION_TITLE} id="report-documentation">
+    <ul class="photos">
+      {#each photos as photo (photo.attachment_id)}
+        <li>
+          <img src={iepAttachmentPath(photo.attachment_id)} alt="{IepReportText.PHOTO_OF} {weekLabel(photo.week_starting)}: {photo.name}" loading="lazy" />
+          <span class="caption" title={photo.name}>{weekShortLabel(photo.week_starting)}, {photo.name}</span>
+        </li>
+      {/each}
+    </ul>
+  </IepReportSection>
+{/if}
+
+<IepReportSection number={(notes.length > 0 ? 3 : 2) + (photos.length > 0 ? 1 : 0)} title={IepReportText.SCORING_GUIDE} id="report-guide">
   <dl class="read">
     {#each SCORING_GUIDE as level (level.score)}
       <div><dt>{level.score} = {level.name}</dt><dd>{level.meaning}</dd></div>
@@ -108,6 +123,44 @@
 </IepReportSection>
 
 <style lang="scss">
+  // Every photo is 4:3, two to a row, with the week and the name under it.
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .photos li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .photos img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+  }
+
+  .caption {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .group,
   .goal,
   .week-notes {

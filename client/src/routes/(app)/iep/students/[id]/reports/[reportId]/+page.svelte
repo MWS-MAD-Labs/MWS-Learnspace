@@ -16,7 +16,7 @@
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, reportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, reportPhotos, reportWeekNotes } from "#lib/utils/iep-report.ts";
 
   const state = new IepReportState(page.params.reportId ?? "");
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
@@ -60,7 +60,7 @@
         {/if}
       </header>
       <IepReportDocument snapshot={report.current.snapshot} />
-      <IepReportSection number={reportWeekNotes(report.current.snapshot).length > 0 ? 4 : 3} title={IepReportText.REVIEW_TRAIL} id="report-trail-section">
+      <IepReportSection number={(reportWeekNotes(report.current.snapshot).length > 0 ? 4 : 3) + (reportPhotos(report.current.snapshot).length > 0 ? 1 : 0)} title={IepReportText.REVIEW_TRAIL} id="report-trail-section">
         <IepReportTrail reviews={report.reviews} titled={false} />
       </IepReportSection>
       <IepReportPublication {state} />

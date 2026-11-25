@@ -29,7 +29,7 @@ import {
   type WeekNotesForm,
   WeeklySection,
 } from "#lib/utils/iep-evidence.ts";
-import { attachmentIssue, isImageFile, isImageType } from "#lib/utils/iep-attachments.ts";
+import { attachmentIssue, imageSize, isImageFile, isImageType, photoTooSmall } from "#lib/utils/iep-attachments.ts";
 import type { Evidence, EvidenceAttachment } from "#lib/validation/iep-evidence.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -348,6 +348,13 @@ export class IepEvidenceWeekState {
     this.attachError = file ? attachmentIssue(file, this.attachments.length) : null;
     // A new choice is a new picker, so the same file can be chosen again after it was dropped.
     this.pickerKey += 1;
+    if (file && this.attachError === null) void this.#checkSize(file);
+  }
+
+  // A photo under the least size is told before it is sent; the server holds the same rule.
+  async #checkSize(file: File) {
+    const size = await imageSize(file);
+    if (size && photoTooSmall(size) && this.chosen === file) this.attachError = IepEvidenceText.ATTACH_SMALL_ERROR;
   }
 
   // The preview of a photo added, read with the authorization of the page; a file that is not a photo has none.

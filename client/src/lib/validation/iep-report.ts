@@ -66,6 +66,8 @@ export const reportSnapshotSchema = z.object({
         challenges: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
         special_note: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable(),
         home_school_points: z.array(z.string().max(LIMITS.IEP_HOME_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+        // The photos of the week (documentation); a report made before has none.
+        photos: z.array(z.object({ attachment_id: z.uuid(), name: z.string().min(1).max(LIMITS.IEP_ATTACHMENT_NAME_MAX) })).max(LIMITS.IEP_ATTACHMENTS_MAX).optional(),
       }),
     )
     .optional(),

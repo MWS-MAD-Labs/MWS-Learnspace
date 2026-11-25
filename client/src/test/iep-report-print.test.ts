@@ -113,4 +113,20 @@ describe("/iep/students/[id]/reports/[reportId]/print", () => {
 
     expect(print).toHaveBeenCalledTimes(1);
   });
+
+  it("sets the photos of the weeks under Documentation, each in the same 4:3 frame, from the address the staff may read", async () => {
+    const A = "a7a70000-0000-4000-8000-000000000001";
+    const B = "a7a70000-0000-4000-8000-000000000002";
+    const snapshot = reportSnapshot({ week_notes: [{ week_starting: "2026-09-14", strengths: "Warm", challenges: "Reminder", special_note: null, home_school_points: ["Practise"], photos: [{ attachment_id: A, name: "work.png" }, { attachment_id: B, name: "card.png" }] }] });
+    await open(report({ current: { ...report().current, snapshot } }));
+
+    expect(screen.getByRole("heading", { level: 2, name: `E. ${IepPrintText.DOCUMENTATION}` })).toBeInTheDocument();
+    expect(screen.getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual([`/api/iep/attachments/${A}`, `/api/iep/attachments/${B}`]);
+  });
+
+  it("has no Documentation when the weeks have no photo", async () => {
+    await open();
+
+    expect(screen.queryByRole("heading", { name: `E. ${IepPrintText.DOCUMENTATION}` })).toBeNull();
+  });
 });

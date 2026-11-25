@@ -7,7 +7,7 @@
   import { IepEvidenceText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-    import { ATTACHMENT_ACCEPT, ATTACHMENT_TYPE_LABEL, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
+    import { ATTACHMENT_ACCEPT, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
   import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
 
   let { state: week }: { state: IepEvidenceWeekState } = $props();
@@ -50,14 +50,16 @@
                 <FileText size={22} />
               {/if}
             </div>
-            <div class="what">
-              <span class="name" title={file.name}>{file.name}</span>
-              <span class="muted">{ATTACHMENT_TYPE_LABEL[file.content_type]}, {formatFileSize(file.size_bytes)}, {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(file.created_at)))}, {file.uploaded_by.split("@")[0]}</span>
+            <div class="info">
+              <div class="what">
+                <span class="name" title={file.name}>{file.name}</span>
+                <span class="muted">{formatFileSize(file.size_bytes)}, {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(file.created_at)))}, {file.uploaded_by.split("@")[0]}</span>
+              </div>
+              <a class="download" href={iepAttachmentPath(file.id)} download={file.name} aria-label="{IepEvidenceText.ATTACH_DOWNLOAD}: {file.name}" title={IepEvidenceText.ATTACH_DOWNLOAD}><Download size={16} aria-hidden="true" /></a>
+              {#if file.can_delete}
+                <IconButton label="{IepEvidenceText.ATTACH_REMOVE}: {file.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading || week.saving} onclick={() => week.removeAttachment(file)} />
+              {/if}
             </div>
-            <a class="download" href={iepAttachmentPath(file.id)} download={file.name} aria-label="{IepEvidenceText.ATTACH_DOWNLOAD}: {file.name}" title={IepEvidenceText.ATTACH_DOWNLOAD}><Download size={16} aria-hidden="true" /></a>
-            {#if file.can_delete}
-              <IconButton label="{IepEvidenceText.ATTACH_REMOVE}: {file.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading || week.saving} onclick={() => week.removeAttachment(file)} />
-            {/if}
           </li>
         {/each}
       </ul>
@@ -85,6 +87,7 @@
                 <span class="pick">{IepEvidenceText.ATTACH_CHOOSE}</span>
                 <input class="input" type="file" accept={ATTACHMENT_ACCEPT} aria-label={IepEvidenceText.ATTACH_CHOOSE} onchange={(event) => week.choose(event.currentTarget.files?.[0] ?? null)} />
                 <span class="muted">{IepEvidenceText.ATTACH_RULES}</span>
+                <span class="muted">{IepEvidenceText.ATTACH_SAVED_AS}</span>
               </label>
             {/key}
           {:else}
@@ -169,7 +172,16 @@
     }
   }
 
-  .file,
+  .file {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+  }
+
   .chosen {
     display: flex;
     align-items: center;
@@ -180,13 +192,19 @@
     background: var(--color-surface-card);
   }
 
+  .info {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  // Every photo is kept 4:3, so they sit alike.
   .thumb {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 3.5rem;
-    height: 3.5rem;
+    aspect-ratio: 4 / 3;
     overflow: hidden;
     border-radius: var(--radius-md);
     background: var(--color-surface-sunken);
@@ -197,6 +215,14 @@
       height: 100%;
       object-fit: cover;
     }
+  }
+
+  .chosen .thumb {
+    width: 4.5rem;
+  }
+
+  .file .thumb {
+    width: 100%;
   }
 
   .what {

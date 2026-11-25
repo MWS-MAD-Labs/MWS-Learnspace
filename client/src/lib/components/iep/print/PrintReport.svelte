@@ -2,9 +2,10 @@
   import "@fontsource/source-serif-4/400.css";
   import "@fontsource/source-serif-4/400-italic.css";
   import "@fontsource/source-serif-4/700.css";
+  import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
   import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekShortLabel } from "#lib/utils/iep-evidence.ts";
-  import { REPORT_TYPE_LABEL, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { REPORT_TYPE_LABEL, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes } from "#lib/utils/iep-report.ts";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
   // A report as the school keeps it on paper: a table for the facts, a table for each goal with its score marked, the scoring guide, then
@@ -16,6 +17,7 @@
   // The oldest week first, as the weeks were lived.
   const notes = $derived([...reportWeekNotes(snapshot)].reverse());
   const manyWeeks = $derived(notes.length > 1);
+  const photos = $derived(reportPhotos(snapshot));
   const when = $derived(report.report_type === "WEEKLY" ? weekName(report.period_start) : reportPeriodLabel(report.period_start, report.period_end));
   const points = (text: string) =>
     text
@@ -117,6 +119,20 @@
       <tr><td>{@render weeks((week) => week.home_school_points)}</td></tr>
     </tbody>
   </table>
+
+  {#if photos.length > 0}
+    <section class="documentation">
+      <h2>E. {IepPrintText.DOCUMENTATION}</h2>
+      <ul class="photos">
+        {#each photos as photo (photo.attachment_id)}
+          <li>
+            <img src={iepAttachmentPath(photo.attachment_id)} alt="{photo.name}" />
+            <span>{weekShortLabel(photo.week_starting)}</span>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   <table class="signatures">
     <tbody>
@@ -272,6 +288,35 @@
   .narrow {
     width: 14mm;
     text-align: center;
+  }
+
+  // Every photo is 4:3, two to a row, and none is split across a page.
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4mm;
+    margin: 2mm 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .photos li {
+    break-inside: avoid;
+  }
+
+  .photos img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  .photos span {
+    font-size: 8pt;
+  }
+
+  .documentation {
+    margin-top: 4mm;
   }
 
   .guide {

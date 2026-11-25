@@ -127,6 +127,17 @@ describe("/iep/reports/[id]", () => {
     expect(screen.getByText(IepReportText.NO_REVIEWS)).toBeInTheDocument();
   });
 
+  it("shows the photos of the weeks as a Documentation section after the notes, each in the 4:3 frame, and numbers the sections after it", async () => {
+    const A = "a7a70000-0000-4000-8000-000000000001";
+    const snapshot = reportSnapshot({ week_notes: [{ week_starting: "2026-09-14", strengths: "Warm", challenges: "Reminder", special_note: null, home_school_points: ["Practise"], photos: [{ attachment_id: A, name: "work.png" }] }] });
+    await open(report({ current: { ...report().current, snapshot } }));
+
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["1Progress Monitoring", "2Notes of the Week", "3Documentation", "4Scoring Guide", "5Review Trail"]);
+    const photo = within(screen.getByRole("region", { name: /Documentation/ })).getByRole("img");
+    expect(photo).toHaveAttribute("src", `/api/iep/attachments/${A}`);
+    expect(photo).toHaveAccessibleName(/work\.png/);
+  });
+
   it("has the scoring guide as a section of the report, with what each score means", async () => {
     await open();
 

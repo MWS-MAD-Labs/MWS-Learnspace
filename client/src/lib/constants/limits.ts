@@ -129,8 +129,12 @@ export const LIMITS = {
   // The versions of the evidence of one week that a list reads.
   IEP_EVIDENCE_VERSIONS_MAX: 500,
   // A private file added to the evidence of a week, as on the server: how big, how many, how long its name.
-  IEP_ATTACHMENT_BYTES_MAX: 5 * 1024 * 1024,
-  IEP_ATTACHMENTS_MAX: 3,
+  IEP_ATTACHMENT_BYTES_MAX: 10 * 1024 * 1024,
+  IEP_ATTACHMENTS_MAX: 6,
+  IEP_PHOTO_WIDTH: 1600,
+  IEP_PHOTO_HEIGHT: 1200,
+  IEP_PHOTO_MIN_WIDTH: 800,
+  IEP_PHOTO_MIN_HEIGHT: 600,
   IEP_ATTACHMENT_NAME_MAX: 255,
   IEP_SCORE_MIN: 1,
   IEP_SCORE_MAX: 5,

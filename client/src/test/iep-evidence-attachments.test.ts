@@ -53,9 +53,10 @@ afterEach(() => {
 });
 
 describe("what the picker allows", () => {
-  it("accepts a photo or a PDF within the limits, and says why not otherwise", () => {
+  it("accepts a photo within the limits, refuses a PDF, and says why not otherwise", () => {
     expect(attachmentIssue({ size: 1000, type: "image/jpeg" }, 0)).toBeNull();
-    expect(attachmentIssue({ size: 1000, type: "application/pdf" }, LIMITS.IEP_ATTACHMENTS_MAX - 1)).toBeNull();
+    expect(attachmentIssue({ size: 1000, type: "image/webp" }, LIMITS.IEP_ATTACHMENTS_MAX - 1)).toBeNull();
+    expect(attachmentIssue({ size: 1000, type: "application/pdf" }, 0)).toBe(IepEvidenceText.ATTACH_TYPE_ERROR);
     expect(attachmentIssue({ size: 1000, type: "application/zip" }, 0)).toBe(IepEvidenceText.ATTACH_TYPE_ERROR);
     expect(attachmentIssue({ size: LIMITS.IEP_ATTACHMENT_BYTES_MAX + 1, type: "image/png" }, 0)).toBe(IepEvidenceText.ATTACH_SIZE_ERROR);
     expect(attachmentIssue({ size: 0, type: "image/png" }, 0)).toBe(IepEvidenceText.ATTACH_EMPTY_ERROR);
@@ -83,7 +84,7 @@ describe("the files of a week", () => {
 
     const list = screen.getByRole("list", { name: IepEvidenceText.ATTACHMENTS_LIST });
     expect(within(list).getByText("work.png")).toBeInTheDocument();
-    expect(within(list).getByText(/PNG, 2 KB, .*sari$/)).toBeInTheDocument();
+    expect(within(list).getByText(/2 KB, .*sari$/)).toBeInTheDocument();
     const link = within(list).getByRole("link", { name: `${IepEvidenceText.ATTACH_DOWNLOAD}: work.png` });
     expect(link).toHaveAttribute("href", iepAttachmentPath(FILE_ID));
     expect(link).toHaveAttribute("download", "work.png");
@@ -193,7 +194,7 @@ describe("the room of the week", () => {
 
   it("says how many of the files of the week are used", async () => {
     await open(week(many(1)));
-    expect(screen.getByText("1 of 3 files")).toBeInTheDocument();
+    expect(screen.getByText("1 of 6 photos")).toBeInTheDocument();
   });
 
   it("puts a message in place of the box once the limit is reached, and brings the box back when one is removed", async () => {
@@ -201,7 +202,7 @@ describe("the room of the week", () => {
     await open(week(many(LIMITS.IEP_ATTACHMENTS_MAX)), WRITER, { [iepAttachmentPath("a7a70000-0000-4000-8000-000000000010")]: [ok(week(many(LIMITS.IEP_ATTACHMENTS_MAX).slice(1)))] });
 
     expect(screen.getByRole("status")).toHaveTextContent(IepEvidenceText.ATTACH_FULL);
-    expect(screen.getByText(`${LIMITS.IEP_ATTACHMENTS_MAX} of ${LIMITS.IEP_ATTACHMENTS_MAX} files`)).toBeInTheDocument();
+    expect(screen.getByText(`${LIMITS.IEP_ATTACHMENTS_MAX} of ${LIMITS.IEP_ATTACHMENTS_MAX} photos`)).toBeInTheDocument();
     expect(screen.queryByLabelText(IepEvidenceText.ATTACH_CHOOSE)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: `${IepEvidenceText.ATTACH_REMOVE}: file-0.pdf` }));
 
@@ -260,5 +261,25 @@ describe("the small pictures of the files added", () => {
     await vi.waitFor(() => expect(document.querySelector("img[src='blob:added']")).not.toBeNull());
     const asked = (fetch.mock.calls as unknown as [unknown][]).map(([url]) => String(url)).filter((url) => url.includes("/api/iep/attachments/"));
     expect(asked).toEqual([iepAttachmentPath(FILE_ID)]);
+  });
+});
+
+describe("a photo that is too small", () => {
+  it("is told before it is sent, with the least size, and Add Photo stays off", async () => {
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 640, height: 480, close: () => undefined }));
+    await open(week([]), WRITER);
+
+    await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png("small.png", 1000));
+
+    expect(await screen.findByText(IepEvidenceText.ATTACH_SMALL_ERROR)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD })).toBeDisabled();
+  });
+
+  it("tells the size to aim for and what it is saved as", async () => {
+    await open(week([]), WRITER);
+
+    expect(screen.getByText(/2000 x 1500/)).toBeInTheDocument();
+    expect(screen.getByText(/1600 x 1200/)).toBeInTheDocument();
+    expect(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE)).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
   });
 });

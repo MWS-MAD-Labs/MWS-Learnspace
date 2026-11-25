@@ -163,7 +163,11 @@ export function goalScores(snapshot: IepReportSnapshot, goalId: string): GoalSco
 export const CLAMP_CHARS = 180;
 export const isClamped = (text: string, chars: number = CLAMP_CHARS) => text.trim().length > chars;
 
-export type ReportWeekNotes = { week_starting: string; strengths: string; challenges: string; special_note: string | null; home_school_points: string[] };
+export type ReportWeekNotes = { week_starting: string; strengths: string; challenges: string; special_note: string | null; home_school_points: string[]; photos?: { attachment_id: string; name: string }[] };
+
+// The photos of the report in the order of the weeks, oldest first, each with its week: the documentation of the period.
+export const reportPhotos = (snapshot: IepReportSnapshot): { week_starting: string; attachment_id: string; name: string }[] =>
+  [...reportWeekNotes(snapshot)].reverse().flatMap((week) => (week.photos ?? []).map((photo) => ({ week_starting: week.week_starting, ...photo })));
 
 // The notes of each week of a report, the newest first. A report made before the notes were written once for the week has them in its
 // entries, and the first entry of a week stands for it.
