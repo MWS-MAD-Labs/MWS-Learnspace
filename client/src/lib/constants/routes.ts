@@ -70,3 +70,4 @@ export enum GuardianRoute {
 }
 
 export const guardianReportRoute = (id: string) => `${GuardianRoute.HOME}/reports/${encodeURIComponent(id)}`;
+export const guardianReportPrintRoute = (id: string) => `${guardianReportRoute(id)}/print`;

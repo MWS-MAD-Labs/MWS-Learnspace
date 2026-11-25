@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { guardianAcknowledgePath, guardianReportPath, guardianReportsPath, GuardianApiPath } from "#lib/constants/api.ts";
-import { GuardianText } from "#lib/constants/copy.ts";
+import { GuardianPrintText, GuardianText } from "#lib/constants/copy.ts";
 import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
 import { GuardianRoute } from "#lib/constants/routes.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -18,6 +18,7 @@ const { default: ShellHarness } = await import("./harness/GuardianBareHarness.sv
 const { default: Shell } = await import("#lib/components/guardian/GuardianShell.svelte");
 const { default: ListPage } = await import("../routes/guardian/+page.svelte");
 const { default: ReportPage } = await import("../routes/guardian/reports/[id]/+page.svelte");
+const { default: PrintPage } = await import("../routes/guardian/reports/[id]/print/+page.svelte");
 const { default: GuardianLayout } = await import("../routes/guardian/+layout.svelte");
 const { guardianSession } = await import("#lib/stores/guardian-session.svelte.ts");
 const { guardianRedirect, childOptions, maskEmail, splitReports, initialsOf, childChoices } = await import("#lib/utils/guardian.ts");
@@ -370,6 +371,16 @@ describe("guardian report page", () => {
     expect(container.querySelector(".page > a")).toBeNull();
   });
 
+  it("offers to save the report as a PDF, which opens the sheet for print", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
+    render(ReportPage);
+    await screen.findByText("Greets classmates");
+
+    await userEvent.click(screen.getByRole("button", { name: GuardianPrintText.SAVE_PDF }));
+
+    expect(goto).toHaveBeenCalledWith(`/guardian/reports/${PUB_1}/print`);
+  });
+
   it("shows the first point of a goal as its title and the other points as bullets", async () => {
     mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, goal_text: "Greets classmates\nWaits for a turn" }], ...notes, weeks_expected: null, weeks_written: null } }))] });
     render(ReportPage);
@@ -526,5 +537,33 @@ describe("maskEmail", () => {
     expect(maskEmail("mom@parents.example.com")).toBe("m***@parents.example.com");
     expect(maskEmail("  A@b.co ")).toBe("A***@b.co");
     expect(maskEmail("not-an-email")).toBe("not-an-email");
+  });
+});
+
+describe("/guardian/reports/[id]/print", () => {
+  beforeEach(() => {
+    pageState.params = { id: PUB_1 };
+  });
+
+  it("lays out what the guardian reads as a sheet, with the student, the period, each goal with how it went, and the notes, and nothing of the staff", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
+    render(PrintPage);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "WEEKLY REPORT" })).toBeTruthy();
+    expect(screen.getByText("Ana")).toBeTruthy();
+    expect(screen.getByText("Greets classmates")).toBeTruthy();
+    expect(screen.getByText("Greeted two classmates")).toBeTruthy();
+    expect(screen.getByText("Warm")).toBeTruthy();
+    expect(screen.getByText("Practice at home")).toBeTruthy();
+    expect(screen.queryByText(/score|strategy|review comment/i)).toBeNull();
+    expect(screen.getByRole("button", { name: GuardianPrintText.PRINT })).toBeTruthy();
+    expect(screen.getByRole("button", { name: GuardianPrintText.BACK })).toBeTruthy();
+  });
+
+  it("says the report is not found for one that is not the guardian's", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [{ status: 404, body: { errors: "x" } }] });
+    render(PrintPage);
+
+    expect(await screen.findByText(GuardianText.NOT_FOUND_TITLE)).toBeTruthy();
   });
 });

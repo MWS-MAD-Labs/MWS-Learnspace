@@ -1,9 +1,11 @@
 <script lang="ts">
   import { Badge, Button, Card, PointList } from "#lib/components/ui/index.ts";
-  import { GuardianText } from "#lib/constants/copy.ts";
+  import { goto } from "$app/navigation";
+  import { GuardianPrintText, GuardianText } from "#lib/constants/copy.ts";
+  import { guardianReportPrintRoute } from "#lib/constants/routes.ts";
   import { GuardianGoalStatus } from "#lib/constants/guardian.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { GuardianReportState } from "#lib/stores/guardian-report.svelte.ts";
   import { incompleteNote } from "#lib/utils/guardian.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
@@ -33,6 +35,9 @@
     </p>
     {#if note}<p class="shared">{note}</p>{/if}
     <p class="shared" title={formatSchoolDateTime(report.published_at, SCHOOL_TIME_ZONE)}>{GuardianText.PUBLISHED} {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(report.published_at)))}</p>
+    {#if !preview}
+      <div class="pdf"><Button label={GuardianPrintText.SAVE_PDF} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => goto(guardianReportPrintRoute(report.id))} /></div>
+    {/if}
   </header>
 
   {#if !report.is_current}
@@ -104,6 +109,10 @@
   .shared,
   .chips {
     margin: 0;
+  }
+
+  .pdf {
+    align-self: flex-start;
   }
 
   .head {

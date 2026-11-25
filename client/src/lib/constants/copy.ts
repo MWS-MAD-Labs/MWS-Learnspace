@@ -1374,6 +1374,24 @@ export enum IepFormText {
   CLOSE = "Close",
 }
 
+// The sheet a guardian saves as a PDF: words only, laid out for A4.
+export enum GuardianPrintText {
+  SAVE_PDF = "Save as PDF",
+  PRINT = "Print",
+  BACK = "Back to Report",
+  TITLE = "Progress Report",
+  STUDENT = "Student",
+  REPORT = "Report",
+  PERIOD = "Period",
+  SHARED = "Shared",
+  GOAL = "Goal",
+  PROGRESS = "How it went",
+  STRENGTHS = "Strengths",
+  SUPPORT_NEEDS = "What helps",
+  HOME_SCHOOL = "Home and school",
+  FOOTER = "Written by the special education team for the family of the student.",
+}
+
 export enum GuardianText {
   BRAND = "Learnspace",
   SIGNED_IN_AS = "Signed in as",
