@@ -1720,8 +1720,8 @@ model IepCatalogItem {
   @@map("iep_catalog_items")
 }
 
-// The words the coordinator keeps for a score, for the SE teachers to put into the narrative of a month or a semester of any student, and
-// then change for that student. The narrative of a report is a copy: it holds no link back here.
+// The words an SE teacher keeps for a score, for their own use in the narrative of a month or a semester of any of their students, and then
+// change for that student. Each teacher has their own. The narrative of a report is a copy: it holds no link back here.
 model IepNarrativeTemplate {
   id            String   @id @default(uuid()) @db.Uuid
   // 1 (Not Yet Observed) to 5 (Independent).
@@ -1733,12 +1733,12 @@ model IepNarrativeTemplate {
   position      Int
   is_active     Boolean  @default(true)
   version       Int      @default(1)
-  created_by_id String?  @db.Uuid
-  created_by    User?    @relation(fields: [created_by_id], references: [id], onDelete: SetNull)
+  owner_id      String   @db.Uuid
+  owner         User     @relation(fields: [owner_id], references: [id], onDelete: Cascade)
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
 
-  @@unique([score, title_key])
-  @@index([score, is_active, position])
+  @@unique([owner_id, score, title_key])
+  @@index([owner_id, score, is_active, position])
   @@map("iep_narrative_templates")
 }

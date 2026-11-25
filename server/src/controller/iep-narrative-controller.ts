@@ -11,7 +11,7 @@ const body = async (c: Ctx) => c.req.json().catch(() => null);
 export class IepNarrativeController {
   static async list(c: Ctx) {
     const query = Validation.validate(IepNarrativeValidation.QUERY, c.req.query());
-    return c.json({ data: await IepNarrativeTemplateService.list(query) });
+    return c.json({ data: await IepNarrativeTemplateService.list(query, c.get("principal")) });
   }
 
   static async create(c: Ctx) {
@@ -22,12 +22,12 @@ export class IepNarrativeController {
   static async update(c: Ctx) {
     const params = Validation.validate(IepNarrativeValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepNarrativeValidation.UPDATE, await body(c));
-    return c.json({ data: await IepNarrativeTemplateService.update(params.id, request) });
+    return c.json({ data: await IepNarrativeTemplateService.update(params.id, request, c.get("principal")) });
   }
 
   static async setActive(c: Ctx) {
     const params = Validation.validate(IepNarrativeValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepNarrativeValidation.ACTIVE, await body(c));
-    return c.json({ data: await IepNarrativeTemplateService.setActive(params.id, request) });
+    return c.json({ data: await IepNarrativeTemplateService.setActive(params.id, request, c.get("principal")) });
   }
 }

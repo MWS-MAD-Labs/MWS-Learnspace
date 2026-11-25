@@ -241,10 +241,10 @@ iepRouter.post("/students/:id/programs", writeLimiterMiddleware, ...canWrite, (c
 iepRouter.get("/programs/:id", readLimiterMiddleware, ...canRead, (c) => IepProgramController.get(c));
 iepRouter.put("/programs/:id/sections/:section", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.saveSection(c));
 iepRouter.post("/programs/:id/commands", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.command(c));
-iepRouter.get("/narrative-templates", readLimiterMiddleware, ...canRead, (c) => IepNarrativeController.list(c));
-iepRouter.post("/narrative-templates", writeLimiterMiddleware, ...canManage, (c) => IepNarrativeController.create(c));
-iepRouter.put("/narrative-templates/:id", writeLimiterMiddleware, ...canManage, (c) => IepNarrativeController.update(c));
-iepRouter.put("/narrative-templates/:id/active", writeLimiterMiddleware, ...canManage, (c) => IepNarrativeController.setActive(c));
+iepRouter.get("/narrative-templates", readLimiterMiddleware, ...canWrite, (c) => IepNarrativeController.list(c));
+iepRouter.post("/narrative-templates", writeLimiterMiddleware, ...canWrite, (c) => IepNarrativeController.create(c));
+iepRouter.put("/narrative-templates/:id", writeLimiterMiddleware, ...canWrite, (c) => IepNarrativeController.update(c));
+iepRouter.put("/narrative-templates/:id/active", writeLimiterMiddleware, ...canWrite, (c) => IepNarrativeController.setActive(c));
 iepRouter.get("/catalog", readLimiterMiddleware, ...canRead, (c) => IepProgramController.catalog(c));
 iepRouter.post("/catalog", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.createCatalogItem(c));
 iepRouter.put("/catalog/:id", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.updateCatalogItem(c));
