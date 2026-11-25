@@ -8,7 +8,7 @@
   import { reportPeriodLabel, reportTitle } from "#lib/utils/iep-report.ts";
   import { BrandMark } from "#lib/utils/brand.ts";
   import { splitPoints } from "#lib/utils/points.ts";
-  import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
+  import { fullDateLabel, todayIn } from "#lib/utils/school-date.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
 
   // What a guardian reads, as a sheet for A4 to keep: the same words as the page of the portal, with no score, strategy, comment or photo,
@@ -34,7 +34,7 @@
     <tbody>
       <tr><th scope="row">{GuardianPrintText.STUDENT}</th><td>{report.student.full_name}</td></tr>
       <tr><th scope="row">{GuardianPrintText.PERIOD}</th><td>{reportPeriodLabel(report.period_start, report.period_end)}</td></tr>
-      <tr><th scope="row">{GuardianPrintText.SHARED}</th><td>{shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(report.published_at)))}</td></tr>
+      <tr><th scope="row">{GuardianPrintText.SHARED}</th><td>{fullDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(report.published_at)))}</td></tr>
     </tbody>
   </table>
 

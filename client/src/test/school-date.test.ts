@@ -3,6 +3,7 @@ import {
   addDays,
   daysBetween,
   formatSchoolDateTime,
+  fullDateLabel,
   isIsoDate,
   isWeekday,
   isSchoolDay,
@@ -120,5 +121,12 @@ describe("a list of holidays that covers everything", () => {
 
     expect(() => shiftSchoolDay("2026-11-02", -1, always)).not.toThrow();
     expect(shiftSchoolDay("2026-11-02", -1, always) < "2026-11-02").toBe(true);
+  });
+});
+
+describe("fullDateLabel", () => {
+  it("says a date with its year", () => {
+    expect(fullDateLabel("2026-11-25")).toBe("25 Nov 2026");
+    expect(fullDateLabel("2027-01-05")).toBe("5 Jan 2027");
   });
 });

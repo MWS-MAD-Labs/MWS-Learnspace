@@ -432,7 +432,7 @@ describe("guardian report page", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "WEEKLY REPORT" })).toBeTruthy();
     const facts = screen.getAllByRole("row").map((row) => row.textContent);
-    expect(facts.slice(0, 3)).toEqual(["StudentAna", expect.stringContaining("14 Sept to 20 Sept 2026"), expect.stringContaining("21 Sept")]);
+    expect(facts.slice(0, 3)).toEqual(["StudentAna", expect.stringContaining("14 Sept to 20 Sept 2026"), expect.stringContaining("21 Sept 2026")]);
   });
 
   it("says how many weeks of notes it is based on when it was made before all were written, and nothing otherwise", async () => {

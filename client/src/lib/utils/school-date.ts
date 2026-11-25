@@ -91,6 +91,10 @@ export const shortDayLabel = (isoDate: string) => `${WEEKDAY_SHORT[parse(isoDate
 export const shortDateLabel = (isoDate: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(parse(isoDate));
 
+// "25 Nov 2026", a date with its year, for what is kept or printed.
+export const fullDateLabel = (isoDate: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(parse(isoDate));
+
 // "Nov", the short name of the month of a date.
 export const shortMonthLabel = (isoDate: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(parse(isoDate));
