@@ -2710,8 +2710,6 @@ export enum IepPrintText {
   SHEET_PREPARED = "Prepared by",
   SHEET_ACTIONS = "Sheet actions",
   SEMESTER_REPORTS = "Semester Reports",
-  SEMESTERS = "Semesters",
-  BACK_PROGRAM = "Back to IEP",
   ABOUT = "About",
   TITLE = "Individualized Education Program",
   MARK = "\u2713",
