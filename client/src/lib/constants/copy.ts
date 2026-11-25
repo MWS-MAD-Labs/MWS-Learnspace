@@ -32,6 +32,7 @@ export enum NavLabel {
   HOLIDAYS = "School Holidays",
   OBSERVATIONS = "Observations",
   IEP = "IEP",
+  IEP_NARRATIVES = "Narrative Texts",
   DIRECTORY = "Directory",
   OBSERVATION_LOG = "Observation Log",
   SCHOOL_HOURS = "School Hours",
