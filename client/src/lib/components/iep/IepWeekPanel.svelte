@@ -4,6 +4,7 @@
   import { IepPlanText, IepWeekPanelText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { StageLevel, weekPanelRows } from "#lib/utils/iep-week-panel.ts";
+  import { monthLabelParts } from "#lib/utils/iep-sections.ts";
   import type { PickerWeek, PlanMonth } from "#lib/utils/iep.ts";
 
   type Props = {
@@ -24,8 +25,7 @@
   const index = $derived(months.findIndex((item) => item.value === month));
   // "November" with the year under it, so the name stays on one line between the arrows.
   const monthLabel = $derived(months[index]?.label ?? "");
-  const monthName = $derived(monthLabel.split(" ")[0] ?? "");
-  const monthYear = $derived(monthLabel.split(" ")[1] ?? "");
+  const parts = $derived(monthLabelParts(monthLabel));
   const rows = $derived(weekPanelRows(weeks));
 </script>
 
@@ -33,7 +33,7 @@
   <h2>{IepWeekPanelText.TITLE}</h2>
   <div class="months">
     <IconButton label={IepPlanText.PREVIOUS_MONTH} icon={ChevronLeft} variant={ButtonVariant.GHOST} disabled={index <= 0} onclick={() => onmonth(months[index - 1]!.value)} />
-    <p class="month" aria-live="polite" aria-label={monthLabel}><span class="name">{monthName}</span><span class="year">{monthYear}</span></p>
+    <p class="month" aria-live="polite" aria-label={monthLabel}><span class="name">{parts.name}</span><span class="year">{parts.year}</span></p>
     <IconButton label={IepPlanText.NEXT_MONTH} icon={ChevronRight} variant={ButtonVariant.GHOST} disabled={index < 0 || index >= months.length - 1} onclick={() => onmonth(months[index + 1]!.value)} />
   </div>
   {#if away}<Button label={IepPlanText.THIS_WEEK} variant={ButtonVariant.GHOST} onclick={onthisweek} />{/if}

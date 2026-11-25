@@ -24,6 +24,13 @@ export enum SpecialNeedType {
   OTHER = "OTHER",
 }
 
+// What made a version of the evidence of a week: a save, a submit, or an older version written again.
+export enum IepEvidenceVersionAction {
+  SAVED = "SAVED",
+  SUBMITTED = "SUBMITTED",
+  RESTORED = "RESTORED",
+}
+
 export enum IepGoalStatus {
   ACTIVE = "ACTIVE",
   ACHIEVED = "ACHIEVED",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepAttachmentType, IepEvidenceState } from "#lib/constants/iep.ts";
+import { IepAttachmentType, IepEvidenceState, IepEvidenceVersionAction } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md, "Bukti mingguan".
@@ -109,7 +109,7 @@ export const evidenceVersionSnapshotSchema = z.object({
 });
 export const evidenceVersionSchema = z.object({
   version_number: z.number().int().min(1),
-  action: z.enum(["SAVED", "SUBMITTED", "RESTORED"]),
+  action: z.enum(IepEvidenceVersionAction),
   author: z.string().max(LIMITS.EMAIL_MAX),
   created_at: z.string(),
   entry_count: z.number().int().min(0),

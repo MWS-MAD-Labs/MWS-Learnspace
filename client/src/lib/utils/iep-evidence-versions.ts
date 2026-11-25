@@ -1,4 +1,5 @@
 import { IepEvidenceVersionText } from "#lib/constants/copy.ts";
+import { IepEvidenceVersionAction } from "#lib/constants/iep.ts";
 import type { EvidenceVersion, EvidenceVersionSnapshot } from "#lib/validation/iep-evidence.ts";
 
 export enum VersionChange {
@@ -53,7 +54,7 @@ export function versionNames(items: readonly Pick<EvidenceVersion, "version_numb
   [...items]
     .sort((a, b) => a.version_number - b.version_number)
     .forEach((item, index) => {
-      if (index > 0 && item.action === "SUBMITTED") {
+      if (index > 0 && item.action === IepEvidenceVersionAction.SUBMITTED) {
         major += 1;
         minor = 0;
       } else if (index > 0) minor += 1;

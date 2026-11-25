@@ -186,6 +186,14 @@ export class IepDesignState {
     await this.selectPlan(day === null ? null : (plan?.id ?? null), day === null || !plan ? null : planWeekOf(plan, day));
   }
 
+  // Opens the plan of a month. False when the student has none for it.
+  async selectMonth(month: string): Promise<boolean> {
+    const plan = this.plans.find((item) => item.month === month);
+    if (!plan) return false;
+    await this.selectPlan(plan.id);
+    return this.design !== null;
+  }
+
   // Looks at another plan of the student (a month), or at the plan of today when no id is given.
   // Reads only what belongs to the month: its plan, its weeks of evidence and its progress, side by side. The plans of the student, the
   // calendar and the latest reports stay as they are.

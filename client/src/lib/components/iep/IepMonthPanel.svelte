@@ -2,6 +2,7 @@
   import { IepMonthSectionText } from "#lib/constants/copy.ts";
   import type { MonthRow } from "#lib/utils/iep-running.ts";
   import { monthStateWord } from "#lib/utils/iep-month-panel.ts";
+  import { monthLabelParts } from "#lib/utils/iep-sections.ts";
 
   // The months of the school year in a card beside the page of the month, as the card of weeks is beside the page of a week: the month
   // looked at is marked, and each says where its report stands.
@@ -15,7 +16,7 @@
     {#each rows as row (row.month)}
       <li>
         <button type="button" class="month" class:selected={row.month === selected} aria-current={row.month === selected ? "true" : undefined} disabled={!hasPlan(row.month)} title={hasPlan(row.month) ? row.label : `${row.label}. ${IepMonthSectionText.NO_PLAN}`} onclick={() => onselect(row.month)}>
-          <span class="name">{row.label.split(" ")[0]}<span class="year">{row.label.split(" ")[1]}</span></span>
+          <span class="name">{monthLabelParts(row.label).name}<span class="year">{monthLabelParts(row.label).year}</span></span>
           <span class="word">{monthStateWord(row.item)}</span>
         </button>
       </li>

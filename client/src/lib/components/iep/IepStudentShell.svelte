@@ -60,11 +60,7 @@
   const monthRows = $derived(monthRowsOf(student.calendar, student.plans, student.recentReports));
   const planOfMonth = (month: string) => student.plans.find((plan) => plan.month === month) ?? null;
   async function pickMonth(month: string) {
-    const plan = planOfMonth(month);
-    if (!plan) return;
-    await student.selectPlan(plan.id);
-    if (!student.design) return;
-    await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
+    if (await student.selectMonth(month)) await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
   }
 
   // The address is set once, from the week that is now looked at; a week whose plan is not ready stays on its page, which says so.

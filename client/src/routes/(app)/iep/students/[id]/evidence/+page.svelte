@@ -18,7 +18,8 @@
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabel, weekNotesComplete, weekNotesOf, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
+  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabel, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
+  import { goalsWritten, notesWritten, weeklySectionItems } from "#lib/utils/iep-sections.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import { canWriteReports } from "#lib/utils/iep-report.ts";
 
@@ -70,16 +71,7 @@
 
   // The sections of the week, for the card beside the page: which hold something.
   $effect(() => {
-    const items = !evidence
-      ? []
-      : [
-          { section: WeeklySection.GOALS, filled: goalsFilled },
-          ...(evidence.no_school ? [] : [{ section: WeeklySection.NOTES, filled: notesFilled }]),
-          { section: WeeklySection.ATTACHMENTS, filled: ws.attachments.length > 0 },
-          { section: WeeklySection.VERSIONS, filled: evidence.version > 0 },
-          ...(report ? [{ section: WeeklySection.REPORT, filled: reportMade }] : []),
-        ];
-    student.sections = items.map((item) => ({ id: weeklySectionId(item.section), number: weeklySectionNumber(item.section), label: WEEKLY_SECTION_TITLE[item.section], filled: item.filled }));
+    student.sections = weeklySectionItems({ evidence, attachments: ws.attachments.length, withReport: report !== undefined, reportMade });
   });
   onDestroy(() => {
     student.sections = [];
@@ -104,8 +96,8 @@
   const summary = $derived(evidence ? evidenceSummary(evidence.goals, evidence.entries) : null);
   const mayEdit = $derived(ws.open && !ws.notStarted);
   // What the week still lacks, for the border of a section and the tick in the list of sections.
-  const goalsFilled = $derived((evidence?.entries.length ?? 0) > 0);
-  const notesFilled = $derived(evidence ? weekNotesComplete(weekNotesOf(evidence)) : false);
+  const goalsFilled = $derived(goalsWritten(evidence));
+  const notesFilled = $derived(notesWritten(evidence));
   const reportMade = $derived(student.plan?.units.find((unit) => unit.week_starting === ws.week)?.report != null);
   const locked = $derived(evidence?.state === IepEvidenceState.SUBMITTED);
 </script>

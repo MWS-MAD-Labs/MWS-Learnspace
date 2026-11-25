@@ -8,6 +8,7 @@
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { monthGoalRows } from "#lib/utils/iep-month.ts";
+  import { MONTH_SECTION, monthSectionItems } from "#lib/utils/iep-sections.ts";
   import { canWriteReports, reportWeekNotes } from "#lib/utils/iep-report.ts";
   import { monthWeekRows } from "#lib/utils/iep-running.ts";
   import { weekShortLabel } from "#lib/utils/iep-evidence.ts";
@@ -32,7 +33,7 @@
   const goals = $derived(snapshot ? monthGoalRows(snapshot) : []);
   const notes = $derived(snapshot ? reportWeekNotes(snapshot) : []);
   const weeks = $derived(monthWeekRows(student.calendar, student.plans, month, schoolToday()));
-  const SECTION = { INITIAL: "month-initial", INTERVENTION: "month-intervention", OUTPUT: "month-output", NOTES: "month-notes", NARRATIVE: "month-narrative", WEEKS: "month-weeks", REPORT: "month-report" } as const;
+  const SECTION = MONTH_SECTION;
   const narrativeFilled = $derived((snapshot?.narrative ?? "").trim() !== "");
 
   $effect(() => {
@@ -41,17 +42,7 @@
 
   // The card of sections beside the page.
   $effect(() => {
-    const filled = goals.length > 0;
-    const list: [string, string, boolean][] = [
-      [SECTION.INITIAL, IepMonthSectionText.INITIAL, filled],
-      [SECTION.INTERVENTION, IepMonthSectionText.INTERVENTION, filled],
-      [SECTION.OUTPUT, IepMonthSectionText.OUTPUT, filled],
-      [SECTION.NOTES, IepMonthSectionText.STRENGTHS_CHALLENGES, notes.length > 0],
-      [SECTION.NARRATIVE, IepMonthSectionText.NARRATIVE, narrativeFilled],
-      [SECTION.WEEKS, IepMonthSectionText.WEEKS, weeks.some((row) => row.report !== null)],
-      [SECTION.REPORT, IepMonthSectionText.REPORT, state.report !== null],
-    ];
-    student.sections = list.map(([id, label, done], index) => ({ id, number: index + 1, label, filled: done }));
+    student.sections = monthSectionItems({ goals: goals.length, notes: notes.length, narrative: narrativeFilled, weeksReported: weeks.some((row) => row.report !== null), reported: state.report !== null });
   });
   onDestroy(() => {
     student.sections = [];
@@ -150,7 +141,6 @@
       {:else}
         <p class="muted">{state.report ? IepMonthSectionText.NARRATIVE_EMPTY : IepMonthSectionText.NO_REPORT}</p>
       {/if}
-      <p class="muted">{IepMonthSectionText.NARRATIVE_HINT}</p>
     </IepDocSection>
 
     <IepDocSection id={SECTION.WEEKS} number={6} title={IepMonthSectionText.WEEKS}>

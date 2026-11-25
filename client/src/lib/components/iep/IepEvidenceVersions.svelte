@@ -3,6 +3,7 @@
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceVersionText } from "#lib/constants/copy.ts";
+  import { IepEvidenceVersionAction } from "#lib/constants/iep.ts";
   import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepEvidenceVersionsState } from "#lib/stores/iep-evidence-versions.svelte.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
@@ -26,10 +27,10 @@
     void versions.load();
   });
 
-  const ACTION: Record<"SAVED" | "SUBMITTED" | "RESTORED", IepEvidenceVersionText> = {
-    SAVED: IepEvidenceVersionText.SAVED,
-    SUBMITTED: IepEvidenceVersionText.SUBMITTED,
-    RESTORED: IepEvidenceVersionText.RESTORED_ACTION,
+  const ACTION: Record<IepEvidenceVersionAction, IepEvidenceVersionText> = {
+    [IepEvidenceVersionAction.SAVED]: IepEvidenceVersionText.SAVED,
+    [IepEvidenceVersionAction.SUBMITTED]: IepEvidenceVersionText.SUBMITTED,
+    [IepEvidenceVersionAction.RESTORED]: IepEvidenceVersionText.RESTORED_ACTION,
   };
   const CHANGE: Record<VersionChange, IepEvidenceVersionText> = {
     [VersionChange.SAME]: IepEvidenceVersionText.SAME,

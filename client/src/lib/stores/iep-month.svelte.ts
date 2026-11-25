@@ -4,7 +4,7 @@ import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepMonthSectionText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import type { IepReport, IepReportItem } from "#lib/validation/iep-report.ts";
+import { reportNarrativeSchema, type IepReport, type IepReportItem } from "#lib/validation/iep-report.ts";
 import { toast } from "./toast.svelte.ts";
 
 // State of one month of the IEP of a student as a document: the monthly report the system made from the approved weekly reports, with
@@ -38,7 +38,7 @@ export class IepMonthState {
 
   // Save is on only when the text differs from what was saved.
   get canSave(): boolean {
-    return this.editing && !this.saving && this.narrative.trim() !== this.saved.trim() && this.narrative.length <= this.maxNarrative;
+    return this.editing && !this.saving && this.narrative.trim() !== this.saved.trim() && reportNarrativeSchema.safeParse(this.narrative).success;
   }
 
   async load(month: string) {
