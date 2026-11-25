@@ -63,7 +63,7 @@ async function publication(student: string, over: { status?: IepPublicationStatu
       report_version_id: version.id,
       number: 1,
       status: over.status ?? IepPublicationStatus.PUBLISHED,
-      snapshot: { student: { id: studentIds[student], full_name: `Student ${student}` }, goals: [] },
+      snapshot: { student: { id: studentIds[student], full_name: `Student ${student}` }, report_type: IepReportType.WEEKLY, period_start: start, period_end: start, published_at: new Date().toISOString(), goals: [], strengths: "Warm", challenges: "", home_school_points: [], weeks_expected: 1, weeks_written: 1 },
       published_by_id: userId,
     },
   });
@@ -173,6 +173,23 @@ describe("guardian reports", () => {
     expect(other.body.errors).toBe(GuardianAuthMessage.REPORT_NOT_FOUND);
     expect((await get(`/reports/${crypto.randomUUID()}`, cookie)).status).toBe(404);
     expect((await get("/reports/not-an-id", cookie)).status).toBe(400);
+  });
+
+  it("gives the copy as a PDF to keep, only for the guardian's own children, and does not count it as read", async () => {
+    const mine = await publication("ana");
+    const theirs = await publication("cici");
+    const cookie = await signIn(MOM);
+
+    const res = await web.request(`/api/guardian/reports/${mine.id}/pdf`, { headers: { cookie } });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("content-disposition")).toContain("attachment");
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-");
+    expect((await get<GuardianReportResponse>(`/reports/${mine.id}`, cookie)).body.data!.acknowledged_at).toBeNull();
+    expect((await web.request(`/api/guardian/reports/${theirs.id}/pdf`, { headers: { cookie } })).status).toBe(404);
+    expect((await web.request(`/api/guardian/reports/${mine.id}/pdf`)).status).toBe(401);
   });
 
   it("still opens a replaced report, marked as not current, but not in the list", async () => {

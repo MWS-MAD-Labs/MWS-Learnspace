@@ -224,6 +224,9 @@ iepRouter.put("/reports/:id/delivery", writeLimiterMiddleware, ...canManage, (c)
 iepRouter.get("/reports/:id/guardian-preview", readLimiterMiddleware, ...canRead, (c) =>
   IepController.guardianPreview(c),
 );
+iepRouter.get("/reports/:id/guardian-preview/pdf", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.guardianPreviewPdf(c),
+);
 iepRouter.get("/reports/:id/publications", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportPublications(c),
 );

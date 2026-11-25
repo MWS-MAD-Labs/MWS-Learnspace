@@ -21,6 +21,7 @@ import { Validation } from "../validation/validation";
 import { IepCoverageService } from "../service/iep-coverage-service";
 import { IepNoteService } from "../service/iep-note-service";
 import { IepProgressService } from "../service/iep-progress-service";
+import { guardianPdfResponse } from "../utils/guardian-report-pdf";
 
 type Ctx = Context<{ Variables: AuthVariables }>;
 
@@ -255,6 +256,12 @@ export class IepController {
   static async guardianPreview(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepReportPublicationService.preview(params.id, c.get("principal")) });
+  }
+
+  static async guardianPreviewPdf(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const file = await guardianPdfResponse(await IepReportPublicationService.preview(params.id, c.get("principal")));
+    return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200, file.headers);
   }
 
   static async publishReport(c: Ctx) {

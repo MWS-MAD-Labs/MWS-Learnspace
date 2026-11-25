@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { GUARDIAN_NOTICE_SUBJECT, GUARDIAN_SIGN_IN_PATH } from "../constants/guardian-auth";
 import { IepCoverageStatus, IepDeliveryAction, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
@@ -893,6 +894,11 @@ describe("publishing to guardians", () => {
     await publish(manager, report);
     const published = (await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } })).snapshot as unknown as ParentSafeReport;
     expect({ ...preview.body.data!, published_at: "" }).toEqual({ ...published, published_at: "" });
+    const pdf = await web.request(`/api/iep/reports/${report.id}/guardian-preview/pdf`, { headers: { cookie: manager } });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+    expect(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-");
+    expect((await web.request(`/api/iep/reports/${report.id}/guardian-preview/pdf`, { headers: { cookie: await signIn(other, WRITER) } })).status).toBe(403);
     expect((await call("GET", `/api/iep/reports/${report.id}/guardian-preview`, await signIn(other, WRITER))).status).toBe(403);
     expect((await call("GET", `/api/iep/reports/${crypto.randomUUID()}/guardian-preview`, manager)).status).toBe(404);
   });

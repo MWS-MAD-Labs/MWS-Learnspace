@@ -68,6 +68,11 @@ export class GuardianReportService {
     };
   }
 
+  // The copy the guardian reads, to keep as a file. It does not count as read.
+  static async copy(guardian: GuardianPrincipal, publicationId: string): Promise<ParentSafeReport> {
+    return (await GuardianReportService.own(guardian, publicationId)).snapshot as unknown as ParentSafeReport;
+  }
+
   // Saying "I have read this". Saying it again changes nothing.
   static async acknowledge(guardian: GuardianPrincipal, publicationId: string): Promise<GuardianReportResponse> {
     const row = await GuardianReportService.own(guardian, publicationId);
