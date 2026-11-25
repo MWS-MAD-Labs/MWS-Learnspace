@@ -24,21 +24,23 @@
   {#each steps as step (step.key)}
     {@const Icon = ICON[step.tone]}
     <li class="step {step.tone}">
-      <span class="icon"><Icon size={18} aria-hidden="true" /></span>
-      <div class="body">
-        <p class="title">{step.title}</p>
-        <Badge label={step.status} tone={step.tone} />
-        {#if step.detail}<p class="detail">{step.detail}</p>{/if}
+      <div class="marker">
+        <span class="icon"><Icon size={18} aria-hidden="true" /></span>
+        <span class="line" aria-hidden="true"></span>
       </div>
+      <p class="title">{step.title}</p>
+      <Badge label={step.status} tone={step.tone} />
+      {#if step.detail}<p class="detail">{step.detail}</p>{/if}
     </li>
   {/each}
 </ol>
 
 <style lang="scss">
+  // A line of stops, each joined to the next, so it reads as a way with a place reached.
   .track {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: var(--space-3);
+    gap: var(--space-4) var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -46,41 +48,61 @@
 
   .step {
     display: flex;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
-  }
-
-  .icon {
-    display: inline-flex;
-    padding-top: 2px;
-    color: var(--color-text-muted);
-  }
-
-  .success .icon {
-    color: var(--color-success);
-  }
-
-  .danger .icon {
-    color: var(--color-danger);
-  }
-
-  .warning .icon {
-    color: var(--color-warning);
-  }
-
-  .info .icon {
-    color: var(--color-info);
-  }
-
-  .body {
-    display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-1);
     min-width: 0;
+  }
+
+  .marker {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+  }
+
+  .icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+  }
+
+  .line {
+    flex: 1;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--color-border-subtle);
+  }
+
+  .step:last-child .line {
+    visibility: hidden;
+  }
+
+  .success .icon {
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
+  .danger .icon {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+
+  .warning .icon {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  .info .icon {
+    background: var(--color-info-soft);
+    color: var(--color-info);
   }
 
   p {

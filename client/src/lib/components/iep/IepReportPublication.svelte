@@ -13,7 +13,8 @@
 
   // How the report reaches the guardians, in one card: where it stands and what can be done, what they receive, who sent it, and for each
   // guardian what became of the email and whether they read the report.
-  let { state }: { state: IepReportState } = $props();
+  // `preview` is the page where the staff look at what guardians read: the way to it is not offered again there.
+  let { state, preview = false }: { state: IepReportState; preview?: boolean } = $props();
 
   const report = $derived(state.report);
   const publication = $derived(report?.publication ?? null);
@@ -49,20 +50,20 @@
           {:else if report.can_publish}
             <Button label={publication ? IepPublishText.PUBLISH_AGAIN : IepPublishText.PUBLISH} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.publish()} />
           {/if}
-          <Button label={IepDeliveryText.PREVIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportGuardianRoute(report.student.id, report.id))} />
+          {#if !preview}<Button label={IepDeliveryText.PREVIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportGuardianRoute(report.student.id, report.id))} />{/if}
         </div>
       </header>
 
       <IepDeliveryTrack steps={track} />
 
-      <div class="receive">
-        <h3>{IepDeliveryText.RECEIVE_TITLE}</h3>
+      <details class="receive">
+        <summary>{IepDeliveryText.RECEIVE_TITLE}</summary>
         <ul>
           <li>{IepDeliveryText.RECEIVE_EMAIL}</li>
           <li>{IepDeliveryText.RECEIVE_PORTAL}</li>
         </ul>
         <p class="muted">{IepDeliveryText.NOT_SHARED}</p>
-      </div>
+      </details>
 
       {#if newerWaiting}<p class="warning" role="status">{IepPublishText.NEWER_NOT_SHARED}</p>{/if}
 
@@ -112,16 +113,15 @@
     font-size: var(--text-md);
   }
 
+  // What guardians get is for whoever wants to know; it stays folded so the way of the report is what is seen first.
   .receive {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
     font-size: var(--text-sm);
 
-    h3 {
-      margin: 0;
-      color: var(--color-text-muted);
-      font-size: var(--text-sm);
+    summary {
+      cursor: pointer;
       font-weight: 600;
     }
 
@@ -129,7 +129,7 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-1);
-      margin: 0;
+      margin: var(--space-2) 0;
       padding-inline-start: var(--space-4);
     }
   }
