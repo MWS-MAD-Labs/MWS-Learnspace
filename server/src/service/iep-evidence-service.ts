@@ -36,6 +36,7 @@ import type {
 import { logger } from "../lib/logger";
 import { IepAccessService } from "./iep-access-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
+import { IepReportService } from "./iep-report-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
@@ -432,6 +433,8 @@ export class IepEvidenceService {
   private static async reportOf(planId: string, week: string, principal: AuthPrincipal): Promise<void> {
     try {
       await IepReportAutomationService.syncWeekly(planId, principal.user.id, week);
+      // The SE teacher submits the week once: the report goes to the coordinator with it.
+      await IepReportService.sendWeekly(planId, week, principal.user.id);
       const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
       if (plan) await IepReportAutomationService.syncStudent(plan.student_id);
     } catch (error) {

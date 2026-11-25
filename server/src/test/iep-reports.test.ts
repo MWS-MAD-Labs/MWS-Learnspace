@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { GUARDIAN_NOTICE_SUBJECT, GUARDIAN_SIGN_IN_PATH } from "../constants/guardian-auth";
@@ -16,6 +16,7 @@ import { addDays, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
+import { IepReportService } from "../service/iep-report-service";
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
 import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WEEK_NOTES, WRITER } from "./iep-world";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
@@ -150,9 +151,17 @@ afterAll(async () => {
   await closePortalFixture();
   await world.teardown();
 });
+// The weekly report goes to the coordinator by itself when its week is submitted. Most of these tests start from the report as it is built, before
+// anyone sends it, so the sending is left aside; the tests of the sending itself bring it back.
+let leftAside: ReturnType<typeof spyOn> | null = null;
 beforeEach(async () => {
   await world.reset();
   await clearExtras();
+  leftAside = spyOn(IepReportService, "sendWeekly").mockResolvedValue(undefined);
+});
+afterEach(() => {
+  leftAside?.mockRestore();
+  leftAside = null;
 });
 
 // What the tests add around the plans: guardians, absences, holidays and the portal periods.
@@ -165,6 +174,34 @@ async function clearExtras() {
 }
 
 describe("the weekly report of a plan", () => {
+  it("goes to the coordinator when the SE teacher submits the week, as sent by the teacher, and is sent again when the week is submitted again after a revision", async () => {
+    leftAside?.mockRestore();
+    const manager = await signIn(coordinator, MANAGER);
+    const { planId, goalId } = await weekPlan("ana", teacher, W1);
+
+    const sent = (await generate(planId, await signIn(teacher, WRITER))).body.data!;
+
+    expect(sent.status).toBe(IepReportStatus.COORDINATOR_REVIEW);
+    expect(sent.reviews.map((review) => review.decision)).toEqual(["SUBMITTED"]);
+    expect(sent.reviews[0]!.actor.email).toBe(teacher.email);
+    expect(sent.can_review).toBe(false);
+    expect((await generate(planId, manager)).body.data!.can_review).toBe(true);
+
+    // A revision opens the week again; the teacher writes it anew and submits, and it goes once more with a version of its own.
+    const asked = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Add a score" });
+    expect(asked.status).toBe(200);
+    const cookie = await signIn(teacher, WRITER);
+    const week = await call<{ version: number }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${W1}`, cookie);
+    const body = { week_starting: W1, expected_version: week.body.data!.version, entries: [entry(goalId, 4)], ...WEEK_NOTES };
+    expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
+    const saved = await call<{ version: number }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${W1}`, cookie);
+    expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: saved.body.data!.version })).status).toBe(200);
+
+    const again = (await generate(planId, cookie)).body.data!;
+    expect(again.status).toBe(IepReportStatus.COORDINATOR_REVIEW);
+    expect(again.reviews.map((review) => review.decision)).toEqual(["SUBMITTED", "COORDINATOR_REVISION_REQUESTED", "SUBMITTED"]);
+  });
+
   it("can be sent in the week it is written, before the week is over", async () => {
     const week = monday(0);
     const { planId } = await weekPlan("ana", teacher, week);

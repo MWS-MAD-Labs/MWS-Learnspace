@@ -70,17 +70,30 @@ export class IepReportService {
     const found = await loadReadableReport(reportId, principal);
     await IepAccessService.assertCanWrite(found.student_id, principal);
     await IepCoverageService.assertReportReady(found);
+    await IepReportService.send(reportId, principal.user.id, { version: request.expected_version, versionId: request.expected_report_version_id });
+    return toResponse(await loadReport(prismaClient, reportId), principal);
+  }
+
+  // The weekly report goes to the coordinator the moment its week is submitted, so the SE teacher does the work once. It is sent as it is, with
+  // no version to match, by the person who submitted the week. A report that cannot be sent is left as it was, and the error is for the caller.
+  static async sendWeekly(planId: string, week: string, userId: string): Promise<void> {
+    const report = await prismaClient.iepReport.findFirst({ where: { plan_id: planId, report_type: IepReportType.WEEKLY, period_start: new Date(`${week}T00:00:00Z`) }, select: { id: true, status: true } });
+    if (!report || (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED)) return;
+    await IepReportService.send(report.id, userId, null);
+  }
+
+  // One sending, for the SE teacher by hand and for the week that was just submitted. `expected` is what the person saw; none takes the report as it is.
+  private static async send(reportId: string, userId: string, expected: { version: number; versionId: string } | null): Promise<void> {
     await serializable(async (tx) => {
       const report = await reportCore(tx, reportId);
-      if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-      if (report.versions[0]!.id !== request.expected_report_version_id) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
+      if (expected && report.version !== expected.version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (expected && report.versions[0]!.id !== expected.versionId) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
       if (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_SUBMITTABLE);
       if ((await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
       await tx.iepReport.update({ where: { id: reportId }, data: { status: IepReportStatus.COORDINATOR_REVIEW, version: { increment: 1 } } });
       // Sending the report of the last week of a plan closes it: its goals are not changed any more.
       if (report.plan_id && report.plan && report.period_end.getTime() >= report.plan.period_end.getTime()) await tx.iepPlan.updateMany({ where: { id: report.plan_id, closed_at: null }, data: { closed_at: new Date(), version: { increment: 1 } } });
-      await tx.iepReportReview.create({ data: { report_id: reportId, report_version_id: report.versions[0]!.id, decision: IepReviewDecision.SUBMITTED, actor_id: principal.user.id } });
+      await tx.iepReportReview.create({ data: { report_id: reportId, report_version_id: report.versions[0]!.id, decision: IepReviewDecision.SUBMITTED, actor_id: userId } });
     });
-    return toResponse(await loadReport(prismaClient, reportId), principal);
   }
 }
