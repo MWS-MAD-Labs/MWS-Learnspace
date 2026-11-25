@@ -1,15 +1,15 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportPath } from "#lib/constants/api.ts";
+import { IepReportQuery, iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { IepPlanText, IepPrintText, IepReportText } from "#lib/constants/copy.ts";
 import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { REPORT_ID, report, reportSnapshot } from "./iep-report-fixtures.ts";
-import { iepDesign, iepPlanInfo } from "./iep-fixtures.ts";
-import { IepEvidenceState, IepPlanStatus } from "#lib/constants/iep.ts";
+import { REPORT_ID, report, reportItem, reportList, reportSnapshot } from "./iep-report-fixtures.ts";
+import { IEP_STUDENT_ID, iepDesign, iepPlanInfo } from "./iep-fixtures.ts";
+import { IepEvidenceState, IepPlanStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -185,5 +185,23 @@ describe("the weeks beside the sheet of a weekly report", () => {
     await userEvent.click(within(weeks).getByRole("button", { name: /^Week 3, September 2026/ }));
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${OTHER}/print`));
+  });
+
+  it("moves between the reports of the semester from a report of the semester, in place of the weeks", async () => {
+    const mid = reportItem({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", period_end: "2026-09-30", status: IepReportStatus.APPROVED });
+    const whole = reportItem({ id: REPORT_ID, report_type: IepReportType.SEMESTER, period_start: "2026-07-01", period_end: "2026-12-19", status: IepReportStatus.GENERATED });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    mockApi({
+      [iepReportPath(REPORT_ID)]: [ok(report({ report_type: IepReportType.SEMESTER, period_start: "2026-07-01", period_end: "2026-12-19"}))],
+      [iepStudentReportsPath(IEP_STUDENT_ID, { [IepReportQuery.SIZE]: "100" })]: [ok(reportList([mid, whole], { size: 100 }))],
+    });
+    render(PrintPage);
+
+    const switcher = within(await screen.findByRole("region", { name: IepPrintText.SEMESTER_REPORTS }));
+    await switcher.findAllByRole("button");
+    expect(switcher.getAllByRole("button").map((button) => button.textContent?.replace(/\s+/g, " ").trim())).toEqual([expect.stringMatching(/^Mid Semester/), expect.stringMatching(/^Semester/)]);
+    await userEvent.click(switcher.getAllByRole("button")[0]!);
+    expect(goto).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/print`);
+    expect(screen.queryByText("Weeks")).toBeNull();
   });
 });

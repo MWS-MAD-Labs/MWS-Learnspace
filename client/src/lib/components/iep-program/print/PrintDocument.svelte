@@ -30,22 +30,22 @@
 
 <article class="document">
   <SchoolLetterhead />
-  <header class="cover">
-    <p class="kind">{IepPrintText.TITLE}</p>
-    <h1>{program.student.full_name}</h1>
-    <p class="meta">
-      <span>{program.semester.name}</span>
-      <span>{program.semester.start_date} {IepProgramText.DATE_TO} {program.semester.end_date}</span>
-      <span class="status">{PROGRAM_STATUS_LABEL[program.status]}</span>
-      {#if program.approved_by}<span>{IepProgramText.APPROVED_BY} {program.approved_by}{#if program.approved_at}{" "}{IepPrintText.APPROVED_ON} {program.approved_at.slice(0, 10)}{/if}</span>{/if}
-    </p>
-  </header>
+  <h1>{IepPrintText.TITLE.toUpperCase()}</h1>
+
+  <table class="facts">
+    <tbody>
+      <tr><th scope="row">{IepPrintText.STUDENT_NAME}</th><td>{program.student.full_name}</td></tr>
+      <tr><th scope="row">{IepProgramFieldText.NIS}</th><td>{program.student.nis ?? ""}</td></tr>
+      <tr><th scope="row">{IepProgramText.SEMESTER}</th><td>{program.semester.name}</td></tr>
+      <tr><th scope="row">{IepPrintText.PERIOD}</th><td>{program.semester.start_date} {IepProgramText.DATE_TO} {program.semester.end_date}</td></tr>
+      <tr><th scope="row">{IepPrintText.STATUS}</th><td>{PROGRAM_STATUS_LABEL[program.status]}</td></tr>
+      {#if program.approved_by}<tr><th scope="row">{IepProgramText.APPROVED_BY}</th><td>{program.approved_by}{#if program.approved_at}{" "}{IepPrintText.APPROVED_ON} {program.approved_at.slice(0, 10)}{/if}</td></tr>{/if}
+    </tbody>
+  </table>
 
   <section>
     {@render heading(IepProgramSection.IDENTITY)}
     <dl>
-      <div><dt>{IepProgramFieldText.NAME}</dt><dd>{program.student.full_name}</dd></div>
-      <div><dt>{IepProgramFieldText.NIS}</dt><dd>{program.student.nis ?? ""}</dd></div>
       <div><dt>{IepProgramFieldText.BIRTH_DATE}</dt><dd>{profile.birth_date ?? ""}{#if profile.age}{" "}({ageLabel(profile.age)}){/if}</dd></div>
       <div><dt>{IepProgramFieldText.ADDRESS}</dt><dd>{profile.address ?? ""}</dd></div>
       <div><dt>{IepProgramFieldText.PHONE}</dt><dd>{profile.phone ?? ""}</dd></div>
@@ -56,7 +56,6 @@
 
   <section>
     {@render heading(IepProgramSection.TEAM)}
-    <dl><div><dt>{IepProgramFieldText.IEP_STARTS}</dt><dd>{program.semester.start_date}</dd></div></dl>
     <table class="plain">
       <thead><tr><th scope="col">{IepProgramFieldText.ROLE}</th><th scope="col">{IepProgramFieldText.NAME}</th></tr></thead>
       <tbody>
@@ -201,8 +200,6 @@
   h3,
   dt,
   thead th,
-  .kind,
-  .meta,
   .small,
   .signatures {
     font-family: var(--font-body);
@@ -214,34 +211,23 @@
     font-weight: 700;
   }
 
-  .cover {
-    padding-bottom: 3mm;
-    margin-bottom: 4mm;
-    border-bottom: 0.5mm solid var(--color-text);
-  }
-
-  .kind {
-    margin: 0;
-    font-size: 9pt;
-    color: var(--color-text-muted);
-  }
-
   h1 {
-    margin: 1mm 0;
-    font-size: 18pt;
+    margin: 0 0 4mm;
+    text-align: center;
+    font-size: 14pt;
   }
 
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1mm 5mm;
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 9.5pt;
-  }
+  // The facts of the IEP in a table, as the report of the week opens: the label on the left, the words on the right.
+  .facts {
+    margin-bottom: 5mm;
 
-  .status {
-    font-weight: 700;
+    th {
+      width: 40mm;
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+      font-family: var(--font-body);
+      font-weight: 700;
+    }
   }
 
   section {
