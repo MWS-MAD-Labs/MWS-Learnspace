@@ -1,37 +1,43 @@
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText, IepTimelineText } from "#lib/constants/copy.ts";
-import { IepDeliveryState, IepReportStatus } from "#lib/constants/iep.ts";
+import { IepDeliveryState, IepNoticeState, IepReportStatus } from "#lib/constants/iep.ts";
 import { DECISION_LABEL } from "./iep-report.ts";
 import { formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
-import type { IepReport } from "#lib/validation/iep-report.ts";
+import type { IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
+import { displayRole } from "./user.ts";
 
-export type TimelineStep = { key: string; title: string; detail: string; comment: string | null; done: boolean };
+export type IepPerson = IepReport["current"]["generated_by"];
+
+// One step of a report: what it was, who did it and when (a step still to come has neither), and what was said with it.
+export type TimelineStep = { key: string; title: string; person: IepPerson | null; when: string; detail: string; comment: string | null; done: boolean };
 
 // Where the report stands with the guardians: sent, planned for a day, held, failed, or not planned yet. A report made before there was a
 // schedule is told by whether it was published.
 function guardianStep(report: Pick<IepReport, "status" | "delivery" | "publication">): TimelineStep | null {
   const delivery = report.delivery;
-  const sent = (at: string, read: number, total: number): TimelineStep => ({ key: "guardians", title: IepDeliveryText.SENT, detail: `${when(at)}, ${read} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.READ}`, comment: null, done: true });
-  if (delivery?.state === IepDeliveryState.SENT && delivery.sent_at) return sent(delivery.sent_at, delivery.acknowledged_count, delivery.guardian_count);
-  if (delivery?.state === IepDeliveryState.SCHEDULED && delivery.send_on) return { key: "guardians", title: `${IepDeliveryText.SCHEDULED} ${shortDateLabel(delivery.send_on)}`, detail: "", comment: null, done: false };
-  if (delivery?.state === IepDeliveryState.HELD) return { key: "guardians", title: IepDeliveryText.HELD, detail: "", comment: null, done: false };
-  if (delivery?.state === IepDeliveryState.FAILED) return { key: "guardians", title: IepDeliveryText.FAILED, detail: delivery.note ?? "", comment: null, done: false };
-  if (report.publication) return sent(report.publication.published_at, report.publication.acknowledged_count, report.publication.guardian_count);
-  return report.status === IepReportStatus.APPROVED ? { key: "guardians", title: IepDeliveryText.NOT_SENT, detail: "", comment: null, done: false } : null;
+  const sent = (at: string, read: number, total: number, by: IepPerson | null): TimelineStep => ({ key: "guardians", title: IepDeliveryText.SENT, person: by, when: when(at), detail: `${read} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.READ}`, comment: null, done: true });
+  if (delivery?.state === IepDeliveryState.SENT && delivery.sent_at) return sent(delivery.sent_at, delivery.acknowledged_count, delivery.guardian_count, report.publication?.published_by ?? null);
+  if (delivery?.state === IepDeliveryState.SCHEDULED && delivery.send_on) return { key: "guardians", title: `${IepDeliveryText.SCHEDULED} ${shortDateLabel(delivery.send_on)}`, person: null, when: "", detail: "", comment: null, done: false };
+  if (delivery?.state === IepDeliveryState.HELD) return { key: "guardians", title: IepDeliveryText.HELD, person: null, when: "", detail: "", comment: null, done: false };
+  if (delivery?.state === IepDeliveryState.FAILED) return { key: "guardians", title: IepDeliveryText.FAILED, person: null, when: "", detail: delivery.note ?? "", comment: null, done: false };
+  if (report.publication) return sent(report.publication.published_at, report.publication.acknowledged_count, report.publication.guardian_count, report.publication.published_by);
+  return report.status === IepReportStatus.APPROVED ? { key: "guardians", title: IepDeliveryText.NOT_SENT, person: null, when: "", detail: "", comment: null, done: false } : null;
 }
 
-const who = (email: string) => email.split("@")[0]!;
 const when = (iso: string) => formatSchoolDateTime(iso, SCHOOL_TIME_ZONE);
 
 // The steps of a report in the order they happened: made, each send and decision with who and when, and whether the guardians have it. A step
 // still to come is shown as not done, so a reader can tell where the report is.
 export function reportTimeline(report: Pick<IepReport, "id" | "status" | "current" | "reviews" | "publication" | "delivery">): TimelineStep[] {
   const steps: TimelineStep[] = [
-    { key: "made", title: IepTimelineText.MADE, detail: `${IepTimelineText.BY} ${who(report.current.generated_by)}, ${when(report.current.generated_at)}`, comment: null, done: true },
+    { key: "made", title: IepTimelineText.MADE, person: report.current.generated_by, when: when(report.current.generated_at), detail: "", comment: null, done: true },
     ...report.reviews.map((review) => ({
       key: review.id,
       title: DECISION_LABEL[review.decision],
-      detail: `${IepTimelineText.BY} ${who(review.actor)}, ${when(review.created_at)}`,
+      person: review.actor,
+      when: when(review.created_at),
+      detail: "",
       comment: review.comment,
       done: true,
     })),
@@ -54,5 +60,41 @@ export function deliveryLine(delivery: NonNullable<IepReport["delivery"]>): stri
       return `${IepDeliveryText.SENT}${delivery.sent_at ? `, ${when(delivery.sent_at)}` : ""}, ${delivery.acknowledged_count} ${IepDeliveryText.OF} ${delivery.guardian_count} ${IepDeliveryText.READ}`;
     default:
       return IepDeliveryText.NOT_SENT;
+  }
+}
+
+// One guardian of a publication as the table of the delivery says it: what became of the email, and whether they read the report.
+export type DeliveryGuardianRow = { id: string; name: string; relationship: string; email: string; read: string };
+
+export function deliveryGuardianRows(guardians: IepPublicationList["items"][number]["guardians"]): DeliveryGuardianRow[] {
+  return guardians.map((guardian) => ({
+    id: guardian.id,
+    name: guardian.full_name,
+    relationship: displayRole(guardian.relationship),
+    email: !guardian.notice
+      ? IepDeliveryText.EMAIL_NONE
+      : guardian.notice.state === IepNoticeState.SENT
+        ? `${IepDeliveryText.EMAIL_SENT}, ${when(guardian.notice.at)}`
+        : guardian.notice.state === IepNoticeState.FAILED
+          ? `${IepDeliveryText.EMAIL_FAILED}${guardian.notice.error ? `: ${guardian.notice.error}` : ""}`
+          : IepDeliveryText.EMAIL_SKIPPED,
+    read: guardian.acknowledged_at ? when(guardian.acknowledged_at) : IepDeliveryText.NOT_READ,
+  }));
+}
+
+// The one word and colour for where the delivery stands: a report published by hand, before there was a schedule, counts as sent.
+export function deliveryBadge(report: Pick<IepReport, "delivery" | "publication">): { label: IepDeliveryText; tone: BadgeTone } {
+  const state = report.delivery?.state ?? (report.publication ? IepDeliveryState.SENT : null);
+  switch (state) {
+    case IepDeliveryState.SENT:
+      return { label: IepDeliveryText.STATE_SENT, tone: BadgeTone.SUCCESS };
+    case IepDeliveryState.SCHEDULED:
+      return { label: IepDeliveryText.STATE_SCHEDULED, tone: BadgeTone.INFO };
+    case IepDeliveryState.HELD:
+      return { label: IepDeliveryText.STATE_HELD, tone: BadgeTone.WARNING };
+    case IepDeliveryState.FAILED:
+      return { label: IepDeliveryText.STATE_FAILED, tone: BadgeTone.DANGER };
+    default:
+      return { label: IepDeliveryText.STATE_NONE, tone: BadgeTone.NEUTRAL };
   }
 }

@@ -26,7 +26,7 @@ import {
   scoreTone,
   reportWeeksWritten,
   scoreSegments,
-  trailLine,
+  trailMoment,
   weekNotes,
 } from "#lib/utils/iep-report.ts";
 import { reportItem, reportSnapshot } from "./iep-report-fixtures.ts";
@@ -61,8 +61,8 @@ describe("the words of a report", () => {
   });
 
   it("says who prepared it, with the update number only from the second version", () => {
-    expect(preparedLine("guru-se@dev.local", "2026-11-02T02:00:00.000Z", 1)).toBe("Prepared by guru-se, 2 Nov");
-    expect(preparedLine("guru-se@dev.local", "2026-11-02T02:00:00.000Z", 3)).toBe("Prepared by guru-se, 2 Nov, update 3");
+    expect(preparedLine("guru-se", "2026-11-02T02:00:00.000Z", 1)).toBe("Prepared by guru-se, 2 Nov");
+    expect(preparedLine("guru-se", "2026-11-02T02:00:00.000Z", 3)).toBe("Prepared by guru-se, 2 Nov, update 3");
   });
 
   it("counts goals and weeks in the singular and the plural", () => {
@@ -121,9 +121,9 @@ describe("the meter and the trail", () => {
     expect(scoreSegments(-1, 2)).toEqual([false, false]);
   });
 
-  it("writes a step of the review as a plain line, the update number only from the second version", () => {
-    expect(trailLine("Sent for review", "guru-se@dev.local", "2026-11-10T07:48:00.000Z", 1)).toBe("Sent for review, guru-se, 10 Nov");
-    expect(trailLine("Approved by the coordinator", "ratih@dev.local", "2026-11-11T03:00:00.000Z", 2)).toBe("Approved by the coordinator, ratih, 11 Nov, update 2");
+  it("says when a step of the review was made, the update number only from the second version", () => {
+    expect(trailMoment("2026-11-10T07:48:00.000Z", 1)).toBe("10 Nov");
+    expect(trailMoment("2026-11-11T03:00:00.000Z", 2)).toBe("11 Nov, update 2");
   });
 });
 

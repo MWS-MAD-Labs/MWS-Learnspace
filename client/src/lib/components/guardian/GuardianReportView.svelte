@@ -11,7 +11,8 @@
   import { formatSchoolDateTime, shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
 
-  let { state, report }: { state: GuardianReportState; report: GuardianReport } = $props();
+  // `preview` is the staff looking at what guardians will read: nothing to mark as read.
+  let { state, report, preview = false }: { state?: GuardianReportState; report: GuardianReport; preview?: boolean } = $props();
 
   const note = $derived(incompleteNote(report.report));
   // Strengths, what helps, and what to do at home, side by side, each with a colour of its own. A point left empty is not shown.
@@ -80,10 +81,12 @@
     </Card>
   {/if}
 
-  {#if report.acknowledged_at}
+  {#if preview}
+    <!-- Nothing to mark as read while the staff look. -->
+  {:else if report.acknowledged_at}
     <p class="read" role="status">{GuardianText.READ_ON} {formatSchoolDateTime(report.acknowledged_at, SCHOOL_TIME_ZONE)}.</p>
   {:else if report.is_current}
-    <div class="mark"><Button label={GuardianText.MARK_AS_READ} loading={state.saving} onclick={() => state.markAsRead()} /></div>
+    <div class="mark"><Button label={GuardianText.MARK_AS_READ} loading={state?.saving ?? false} onclick={() => state?.markAsRead()} /></div>
   {/if}
 </div>
 

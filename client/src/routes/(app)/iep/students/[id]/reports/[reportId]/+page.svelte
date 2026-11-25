@@ -54,7 +54,7 @@
           <p class="meta">
             <Badge label={REPORT_STATUS_LABEL[report.status]} tone={REPORT_STATUS_TONE[report.status]} />
             <span class="item">{reportSubtitle(report.period_start, report.period_end)}</span>
-            <span class="item">{preparedLine(report.current.generated_by, report.current.generated_at, report.current.version_number)}</span>
+            <span class="item">{preparedLine(report.current.generated_by.name, report.current.generated_at, report.current.version_number)}</span>
           </p>
           {#if report.is_stale}<p class="warning" role="status">{IepReportText.STALE_REPORT}</p>{/if}
         </div>

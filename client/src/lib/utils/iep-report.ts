@@ -108,7 +108,7 @@ export const reportSubtitle = (start: string, end: string) => periodLabel(start,
 
 // "Prepared by guru-se, 2 Nov", with ", update 2" from the second version on.
 export const preparedLine = (generatedBy: string, generatedAt: string, versionNumber: number) =>
-  `${IepReportText.PREPARED_BY} ${generatedBy.split("@")[0]}, ${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(generatedAt)))}${versionNumber > 1 ? `, ${IepReportText.UPDATE} ${versionNumber}` : ""}`;
+  `${IepReportText.PREPARED_BY} ${generatedBy}, ${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(generatedAt)))}${versionNumber > 1 ? `, ${IepReportText.UPDATE} ${versionNumber}` : ""}`;
 
 // "1 week of notes", "3 weeks of notes".
 export const weekNotes = (count: number) => `${count} ${count === 1 ? IepReportText.WEEK_NOTES_ONE : IepReportText.WEEK_NOTES_MANY}`;
@@ -192,9 +192,9 @@ export function reportWeekNotes(snapshot: IepReportSnapshot): ReportWeekNotes[] 
 // The segments of a score meter: filled up to the value, which is held inside the scale.
 export const scoreSegments = (value: number, max: number): boolean[] => Array.from({ length: max }, (_, index) => index < Math.min(Math.max(value, 0), max));
 
-// "Sent for review, guru-se, 10 Nov", with ", update 2" from the second version on.
-export const trailLine = (decision: string, actor: string, createdAt: string, reportVersion: number) =>
-  `${decision}, ${actor.split("@")[0]}, ${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(createdAt)))}${reportVersion > 1 ? `, ${IepReportText.UPDATE} ${reportVersion}` : ""}`;
+// "10 Nov", with ", update 2" from the second version on: when a step of the trail was made, the person and the role being shown beside it.
+export const trailMoment = (createdAt: string, reportVersion: number) =>
+  `${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(createdAt)))}${reportVersion > 1 ? `, ${IepReportText.UPDATE} ${reportVersion}` : ""}`;
 
 export const reportWeeksWritten = (snapshot: IepReportSnapshot) => new Set(snapshot.entries.map((entry) => entry.week_starting)).size;
 

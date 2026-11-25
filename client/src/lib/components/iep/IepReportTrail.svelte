@@ -1,7 +1,8 @@
 <script lang="ts">
   import { IepReportText } from "#lib/constants/copy.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-  import { DECISION_LABEL, trailLine } from "#lib/utils/iep-report.ts";
+  import { DECISION_LABEL, trailMoment } from "#lib/utils/iep-report.ts";
+  import IepPersonTag from "./IepPersonTag.svelte";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
@@ -17,7 +18,11 @@
     <ol>
       {#each reviews as review (review.id)}
         <li>
-          <p class="line" title={formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE)}>{trailLine(DECISION_LABEL[review.decision], review.actor, review.created_at, review.report_version)}</p>
+          <p class="line" title={formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE)}>
+            <span class="decision">{DECISION_LABEL[review.decision]}</span>
+            <IepPersonTag person={review.actor} />
+            <span class="when">{trailMoment(review.created_at, review.report_version)}</span>
+          </p>
           {#if review.comment}<p class="comment">{review.comment}</p>{/if}
         </li>
       {/each}
@@ -54,9 +59,25 @@
   .line,
   .comment {
     margin: 0;
-    color: var(--color-primary);
+    color: var(--color-text);
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
+  }
+
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .decision {
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .when {
+    color: var(--color-text-muted);
   }
 
   .comment {

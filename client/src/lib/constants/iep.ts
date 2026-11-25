@@ -45,6 +45,13 @@ export enum IepDeliveryAction {
   SCHEDULE = "SCHEDULE",
 }
 
+// What became of the email that told a guardian address a report was waiting.
+export enum IepNoticeState {
+  SENT = "SENT",
+  FAILED = "FAILED",
+  SKIPPED = "SKIPPED",
+}
+
 export enum IepGoalStatus {
   ACTIVE = "ACTIVE",
   ACHIEVED = "ACHIEVED",

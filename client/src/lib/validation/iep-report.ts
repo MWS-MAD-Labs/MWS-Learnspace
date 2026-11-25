@@ -1,10 +1,19 @@
 import { z } from "zod";
-import { IepCoverageStatus, IepDeliveryState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { IepCoverageStatus, IepDeliveryState, IepNoticeState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { guardianReportSchema } from "./guardian.ts";
 
 // Shapes from docs/server/api-iep.md, "Laporan".
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const email = z.string().max(LIMITS.EMAIL_MAX);
+
+// Someone who acted on a report, with the role they have, so the teacher, the coordinator and anyone else can be told apart.
+export const iepPersonSchema = z.object({
+  name: z.string().min(1).max(LIMITS.MEMBER_NAME_MAX),
+  email,
+  role: z.string().max(LIMITS.ROLE_MAX),
+  permissions: z.array(z.string().max(LIMITS.PERMISSION_KEY_MAX)).max(LIMITS.PERMISSIONS_MAX),
+});
 const goalText = z.string().min(1).max(LIMITS.IEP_TEXT_MAX);
 const evidenceText = z.string().min(1).max(LIMITS.IEP_EVIDENCE_TEXT_MAX);
 const context = z.string().max(LIMITS.IEP_EVIDENCE_CONTEXT_MAX).nullable();
@@ -86,14 +95,14 @@ export const reportSchema = z.object({
   status: z.enum(IepReportStatus),
   version: z.number().int().positive(),
   is_stale: z.boolean(),
-  current: z.object({ id: z.uuid(), version_number: z.number().int().positive(), generated_at: z.string(), generated_by: email, snapshot: reportSnapshotSchema }),
+  current: z.object({ id: z.uuid(), version_number: z.number().int().positive(), generated_at: z.string(), generated_by: iepPersonSchema, snapshot: reportSnapshotSchema }),
   reviews: z.array(
     z.object({
       id: z.uuid(),
       report_version: z.number().int().positive(),
       decision: z.enum(IepReviewDecision),
       comment: z.string().max(LIMITS.IEP_REPORT_COMMENT_MAX).nullable(),
-      actor: email,
+      actor: iepPersonSchema,
       created_at: z.string(),
     }),
   ),
@@ -119,7 +128,7 @@ export const reportSchema = z.object({
       number: z.number().int().positive(),
       report_version: z.number().int().positive(),
       published_at: z.string(),
-      published_by: email,
+      published_by: iepPersonSchema,
       guardian_count: z.number().int().min(0),
       acknowledged_count: z.number().int().min(0),
     })
@@ -149,6 +158,10 @@ export const reportListSchema = z.object({
   paging: z.object({ page: z.number().int().min(1), size: z.number().int().min(1).max(LIMITS.IEP_REPORT_SIZE_MAX), total: z.number().int().min(0), total_pages: z.number().int().min(0) }),
 });
 
+// What the guardians will read: the copy made for them, shown to the staff before it is sent.
+export const guardianPreviewSchema = guardianReportSchema.shape.report.extend({ report_type: z.enum(IepReportType), period_start: date, period_end: date, published_at: z.string() });
+export const guardianPreviewResponseSchema = z.object({ data: guardianPreviewSchema });
+
 export const publicationListSchema = z.object({
   items: z.array(
     z.object({
@@ -157,8 +170,19 @@ export const publicationListSchema = z.object({
       status: z.enum(["PUBLISHED", "SUPERSEDED"]),
       report_version: z.number().int().positive(),
       published_at: z.string(),
-      published_by: email,
-      guardians: z.array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), relationship: z.string().max(LIMITS.GUARDIAN_RELATIONSHIP_MAX), acknowledged_at: z.string().nullable() })).max(LIMITS.GUARDIANS_PER_STUDENT_MAX),
+      published_by: iepPersonSchema,
+      guardians: z
+        .array(
+          z.object({
+            id: z.uuid(),
+            full_name: z.string().max(LIMITS.STUDENT_NAME_MAX),
+            relationship: z.string().max(LIMITS.GUARDIAN_RELATIONSHIP_MAX),
+            acknowledged_at: z.string().nullable(),
+            // The email that told this guardian address the report was waiting; null for a publication made before it was kept.
+            notice: z.object({ state: z.enum(IepNoticeState), at: z.string(), error: z.string().max(LIMITS.IEP_REASON_MAX).nullable() }).nullable(),
+          }),
+        )
+        .max(LIMITS.GUARDIANS_PER_STUDENT_MAX),
     }),
   ),
 });
@@ -177,6 +201,7 @@ export const reportResponseSchema = z.object({ data: reportSchema });
 export const publicationListResponseSchema = z.object({ data: publicationListSchema });
 export const reportListResponseSchema = z.object({ data: reportListSchema });
 
+export type GuardianPreview = z.infer<typeof guardianPreviewSchema>;
 export type IepPublicationList = z.infer<typeof publicationListSchema>;
 export type IepReport = z.infer<typeof reportSchema>;
 export type IepReportItem = z.infer<typeof reportItemSchema>;

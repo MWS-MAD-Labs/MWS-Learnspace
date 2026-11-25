@@ -7,7 +7,7 @@ import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepPlanInfo } from "./iep-fixtures.ts";
-import { REPORT_ID, report } from "./iep-report-fixtures.ts";
+import { REPORT_ID, report, person } from "./iep-report-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
@@ -63,8 +63,8 @@ describe("the weekly report on the page of the week", () => {
       can_submit: false,
       publication: null,
       reviews: [
-        { id: "d1d10000-0000-4000-8000-000000000001", report_version: 1, decision: "SUBMITTED" as never, comment: null, actor: "sari@millennia21.id", created_at: "2026-11-25T03:00:00.000Z" },
-        { id: "d1d10000-0000-4000-8000-000000000002", report_version: 1, decision: "COORDINATOR_APPROVED" as never, comment: null, actor: "budi@millennia21.id", created_at: "2026-11-25T05:00:00.000Z" },
+        { id: "d1d10000-0000-4000-8000-000000000001", report_version: 1, decision: "SUBMITTED" as never, comment: null, actor: person(), created_at: "2026-11-25T03:00:00.000Z" },
+        { id: "d1d10000-0000-4000-8000-000000000002", report_version: 1, decision: "COORDINATOR_APPROVED" as never, comment: null, actor: person("budi@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), created_at: "2026-11-25T05:00:00.000Z" },
       ],
     });
     open({ id: REPORT_ID, status: "APPROVED" }, { [iepReportPath(REPORT_ID)]: [ok(approved)] });

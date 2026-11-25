@@ -2,6 +2,9 @@ import { IepCoverageStatus, IepReportStatus, IepReportType, IepReviewDecision } 
 import type { IepCoverage, IepReport, IepReportItem, IepReportList, IepReportSnapshot } from "#lib/validation/iep-report.ts";
 import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID } from "./iep-fixtures.ts";
 
+// A person who acted on a report: the teacher by default, the coordinator when the permission to manage is given.
+export const person = (email = "sari@millennia21.id", permissions: string[] = ["learnspace.iep.write"], role = "SE Teacher") => ({ name: email.split("@")[0]!, email, role, permissions });
+
 export const REPORT_ID = "c4d10000-0000-4000-8000-000000000001";
 export const SECOND_REPORT_ID = "c4d10000-0000-4000-8000-000000000002";
 export const REPORT_VERSION_ID = "d5e20000-0000-4000-8000-000000000001";
@@ -52,7 +55,7 @@ export const report = (over: Partial<IepReport> = {}): IepReport => ({
   status: IepReportStatus.GENERATED,
   version: 1,
   is_stale: false,
-  current: { id: REPORT_VERSION_ID, version_number: 1, generated_at: "2026-09-21T02:00:00.000Z", generated_by: "sari@millennia21.id", snapshot: reportSnapshot() },
+  current: { id: REPORT_VERSION_ID, version_number: 1, generated_at: "2026-09-21T02:00:00.000Z", generated_by: person(), snapshot: reportSnapshot() },
   reviews: [],
   period_ended: true,
   can_submit: true,
@@ -92,7 +95,7 @@ export const reviewed = (decision: IepReviewDecision, over = {}) => ({
   report_version: 1,
   decision,
   comment: null,
-  actor: "ratih@millennia21.id",
+  actor: person("ratih@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"),
   created_at: "2026-09-22T03:00:00.000Z",
   ...over,
 });

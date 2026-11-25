@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportCoveragePath, iepReportDecisionPath, iepReportDeliveryPath, iepReportNarrativePath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { iepReportCoveragePath, iepReportDecisionPath, iepReportDeliveryPath, iepReportGuardianPreviewPath, iepReportNarrativePath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
 import { type IepDeliveryAction, IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
+import { coverageResponseSchema, guardianPreviewResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type GuardianPreview, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -55,6 +55,9 @@ export async function publishReport(reportId: string, body: Reviewed): Promise<C
 }
 
 export const fetchReportPublications = (reportId: string): Promise<ApiResult<IepPublicationList>> => read(iepReportPublicationsPath(reportId), publicationListResponseSchema);
+
+// What the guardians will read, from the report as it is now.
+export const fetchGuardianPreview = (reportId: string): Promise<ApiResult<GuardianPreview>> => read(iepReportGuardianPreviewPath(reportId), guardianPreviewResponseSchema);
 
 export const fetchReportCoverage = (planId: string): Promise<ApiResult<IepCoverage>> => read(iepReportCoveragePath(planId), coverageResponseSchema);
 

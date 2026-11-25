@@ -1,5 +1,5 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { decideReport, fetchReport, fetchReportPublications, publishReport, setReportDelivery, submitReport } from "#lib/api/iep-report-api.ts";
+import { decideReport, fetchGuardianPreview, fetchReport, fetchReportPublications, publishReport, setReportDelivery, submitReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepDeliveryAction, IepReviewCommand } from "#lib/constants/iep.ts";
@@ -7,7 +7,7 @@ import { schoolToday } from "./attendance-day.svelte.ts";
 import { addDays } from "#lib/utils/school-date.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { stageOfStatus } from "#lib/utils/iep-report.ts";
-import type { IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
+import type { GuardianPreview, IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -102,6 +102,24 @@ export class IepReportState {
   }
 
   // ---- Delivery to the guardians
+
+  // What the guardians will read, looked at by the staff before it goes.
+  preview = $state<GuardianPreview | null>(null);
+  previewing = $state(false);
+  previewFailed = $state(false);
+
+  async openPreview() {
+    this.previewing = true;
+    this.previewFailed = false;
+    this.preview = null;
+    const result = await fetchGuardianPreview(this.reportId);
+    if (result.status === LoadStatus.OK) this.preview = result.data;
+    else this.previewFailed = true;
+  }
+
+  closePreview() {
+    this.previewing = false;
+  }
 
   scheduling = $state(false);
   sendOn = $state("");
