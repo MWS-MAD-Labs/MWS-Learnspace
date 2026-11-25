@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Badge, Button, Card } from "#lib/components/ui/index.ts";
   import { IepGoalStatusLabel, IepRunningText } from "#lib/constants/copy.ts";
-  import { iepReportRoute } from "#lib/constants/routes.ts";
+  import { reportHomeRoute } from "#lib/utils/iep.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, reportPeriodLabel, reportPeriodShort } from "#lib/utils/iep-report.ts";
   import { runningGoals, waitsForWeeks, type RunningSlot } from "#lib/utils/iep-running.ts";
@@ -76,7 +76,7 @@
 
     {#if slot.item}
       <footer class="foot">
-        <a class="open" href={iepReportRoute(studentId, slot.item.id)}>{IepRunningText.OPEN}</a>
+        <a class="open" href={reportHomeRoute(studentId, slot.item)}>{IepRunningText.OPEN}</a>
         {#if mayWrite && report && onsend && (report.can_submit || waiting)}
           <Button label={IepRunningText.SEND} loading={saving} disabled={!report.can_submit} onclick={() => onsend(report)} />
           {#if waiting}<span class="muted wait">{IepRunningText.WAITING_WEEKS}</span>{/if}

@@ -9,11 +9,12 @@
   import { iepReportGuardianPreviewPdfPath } from "#lib/constants/api.ts";
   import { IepDeliveryText, IepReportText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepReportRoute, Route } from "#lib/constants/routes.ts";
+  import { iepWeeklyRoute, Route } from "#lib/constants/routes.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { guardianCopyOf } from "#lib/utils/guardian.ts";
+  import { reportHomeRoute } from "#lib/utils/iep.ts";
   import { deliveryBadge } from "#lib/utils/iep-report-timeline.ts";
   import { reportTitle } from "#lib/utils/iep-report.ts";
 
@@ -51,7 +52,7 @@
           <GuardianReportPage report={copy} pdfPath={iepReportGuardianPreviewPdfPath(state.reportId)} preview>
             {#snippet lead()}
               <div class="head">
-                <IconLink href={iepReportRoute(page.params.id ?? "", state.reportId)} label={IepDeliveryText.BACK} icon={ArrowLeft} />
+                <IconLink href={reportHomeRoute(page.params.id ?? "", { id: state.reportId, report_type: copy.report_type, period_start: copy.period_start })} label={IepDeliveryText.BACK} icon={ArrowLeft} />
                 <h1>{reportTitle(copy.report.report_type)}</h1>
                 <span class="who">{copy.report.student.full_name}</span>
                 {#if badge}<Badge label={badge.label} tone={badge.tone} />{/if}
@@ -63,7 +64,7 @@
         <aside class="side" aria-label={IepDeliveryText.TITLE}><IepReportPublication {state} preview /></aside>
       </div>
     {:else if state.previewFailed}
-      <IconLink href={iepReportRoute(page.params.id ?? "", state.reportId)} label={IepDeliveryText.BACK} icon={ArrowLeft} />
+      <IconLink href={iepWeeklyRoute(page.params.id ?? "")} label={IepDeliveryText.BACK} icon={ArrowLeft} />
       <ErrorState title={IepDeliveryText.PREVIEW_FAILED} onretry={() => state.loadPreview()} />
     {:else}
       <InlineLoader label={IepReportText.LOADING} />

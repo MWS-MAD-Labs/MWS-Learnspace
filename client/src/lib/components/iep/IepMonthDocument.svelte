@@ -19,7 +19,7 @@
   import GoalTag from "./GoalTag.svelte";
   import IepDocSection from "./IepDocSection.svelte";
   import IepMonthWeeks from "./IepMonthWeeks.svelte";
-  import IepWeeklyReport from "./IepWeeklyReport.svelte";
+  import IepReportPanel from "./IepReportPanel.svelte";
   import ScoreStrip from "./ScoreStrip.svelte";
 
   // One month of the IEP as a document of numbered sections, the same card as the IEP of the semester: how each goal began, what was done,
@@ -148,7 +148,7 @@
     </IepDocSection>
 
     <IepDocSection id={SECTION.REPORT} number={7} title={IepMonthSectionText.REPORT}>
-      <IepWeeklyReport {studentId} report={state.report ? { id: state.report.id, status: state.report.status } : null} empty={IepMonthSectionText.NO_REPORT} onsent={() => state.load(month)} />
+      <IepReportPanel {studentId} report={state.report ? { id: state.report.id, status: state.report.status } : null} empty={IepMonthSectionText.NO_REPORT} onchanged={() => state.load(month)} />
     </IepDocSection>
 
     {#if state.editing}

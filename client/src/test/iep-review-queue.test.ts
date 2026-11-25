@@ -30,7 +30,7 @@ describe("the queue of reports of a reviewer", () => {
 
     await screen.findByRole("table", { name: IepReviewQueueText.CAPTION });
     expect(cells(rows()[0]!).slice(0, 4)).toEqual(["Budi", "Weekly", "14 Sept to 20 Sept 2026", "Coordinator Review"]);
-    expect(within(rows()[0]!).getByRole("link")).toHaveAttribute("href", `/iep/students/${BUDI}/reports/${waiting.id}`);
+    expect(within(rows()[0]!).getByRole("link")).toHaveAttribute("href", `/iep/students/${BUDI}/weekly?week=${waiting.period_start}`);
     expect(screen.getAllByRole("radio").slice(0, 4).map((radio) => radio.closest("label")?.textContent?.trim())).toEqual([IepReviewQueueText.AWAITING, IepReviewQueueText.REVISION_REQUESTED, IepReviewQueueText.APPROVED, IepReviewQueueText.ALL]);
     expect(screen.getByRole("radio", { name: IepReviewQueueText.AWAITING })).toBeChecked();
   });
@@ -110,14 +110,14 @@ describe("the rules of the queue", () => {
 });
 
 describe("the way into a report from the queue", () => {
-  it("opens the report from the name of the student, not from the period", async () => {
+  it("opens the page of the report from the name of the student, not from the period", async () => {
     const waiting = reportItem({ status: IepReportStatus.COORDINATOR_REVIEW, student: { id: BUDI, full_name: "Budi" } });
     mockApi({ [path()]: [page([waiting])] });
     render(IepReviewQueue, { stages: [IepReviewStage.COORDINATOR] });
 
     await screen.findByRole("table", { name: IepReviewQueueText.CAPTION });
 
-    expect(screen.getByRole("link", { name: "Budi" })).toHaveAttribute("href", `/iep/students/${BUDI}/reports/${waiting.id}`);
+    expect(screen.getByRole("link", { name: "Budi" })).toHaveAttribute("href", `/iep/students/${BUDI}/weekly?week=${waiting.period_start}`);
     expect(within(rows()[0]!).getAllByRole("link")).toHaveLength(1);
   });
 });

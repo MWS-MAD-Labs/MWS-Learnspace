@@ -1,39 +1,46 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportDeliveryPath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepDeliveryText, IepPrintText, IepPublishText, IepReportFormText, IepReportText } from "#lib/constants/copy.ts";
-import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { iepReportDecisionPath, iepReportDeliveryPath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath } from "#lib/constants/api.ts";
+import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText } from "#lib/constants/copy.ts";
+import { IepPlanStatus, IepReportStatus, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { Route } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
-import { validMe } from "./auth-fixtures.ts";
-import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
-import { REPORT_ID, REPORT_VERSION_ID, report, reportSnapshot, reviewed, person } from "./iep-report-fixtures.ts";
+import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepPlanInfo } from "./iep-fixtures.ts";
+import { REPORT_ID, REPORT_VERSION_ID, report, reviewed, person } from "./iep-report-fixtures.ts";
 
-const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep/reports") } }));
+const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
-vi.mock("$app/state", () => ({ page: pageState }));
+vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 
-const { default: Harness } = await import("./harness/IepStudentContextHarness.svelte");
-const { default: ReportPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/+page.svelte");
-const { session } = await import("#lib/stores/session.svelte.ts");
+const { default: Harness } = await import("./harness/IepStudentReadyHarness.svelte");
+const { default: Panel } = await import("./harness/IepReportPanelHarness.svelte");
+const { panelProps } = await import("./harness/iep-report-panel-props.ts");
 
-const READER = [Permission.USE, Permission.IEP_READ];
-const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
+// The decision, the sending and the delivery to the guardians of a report, on the panel of its period, as each person who has a part in it sees them.
 const COORDINATOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
 const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
+const READER = [Permission.USE, Permission.IEP_READ];
+const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 
-const as = (permissions: string[]) => {
-  session.user = validMe({ permissions });
-};
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
 
 const REPORT = iepReportPath(REPORT_ID);
+const PLAN = iepPlanInfo({ id: PLAN_ID });
+
+// The panel of the report as the page of its period puts it: the report is given, and what each person may press comes from the report.
+async function show(data: { status: string }, routes: Record<string, ReturnType<typeof ok>[]>) {
+  const fetch = mockApi({ [REPORT]: [ok(data)], ...routes });
+  panelProps.given = { id: REPORT_ID, status: data.status };
+  panelProps.withNarrative = false;
+  render(Harness, { component: Panel as never, design: iepDesign({ plan: PLAN, plan_status: IepPlanStatus.READY }), plans: [] });
+  await screen.findByRole("button", { name: IepReportText.PREVIEW_PDF });
+  return fetch;
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -41,213 +48,16 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  session.user = null;
   toast.clear();
   goto.mockClear();
-  pageState.url = new URL("http://app.test/iep/reports");
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  cleanup();
 });
 
-describe("/iep/reports/[id]", () => {
-  const SUBMIT = iepReportSubmitPath(REPORT_ID);
-  const open = async (data = report(), permissions: string[] = WRITER, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
-    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
-    const fetch = mockApi({ [REPORT]: [ok(data)], ...routes });
-    as(permissions);
-    render(Harness, { component: ReportPage });
-    await screen.findByText(/^Prepared by/);
-    return fetch;
-  };
-
-  it("tells the layout which type of report it shows, so the tab of that type is held, and lets go when it is left", async () => {
-    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
-    let student: { reportType: string | null } | undefined;
-    mockApi({ [REPORT]: [ok(report())] });
-    as(WRITER);
-    const view = render(Harness, { component: ReportPage, onstudent: (value: { reportType: string | null }) => (student = value) });
-    await screen.findByText(/^Prepared by/);
-
-    await vi.waitFor(() => expect(student!.reportType).toBe("WEEKLY"));
-    view.unmount();
-    expect(student!.reportType).toBeNull();
-  });
-
-  it("shows the steps the report went through with who and when, in the section of the review trail", async () => {
-    await open(report({ reviews: [{ id: "d1d10000-0000-4000-8000-000000000001", report_version: 1, decision: "SUBMITTED" as never, comment: null, actor: person(), created_at: "2026-11-25T03:00:00.000Z" }] }));
-
-    const trail = within(screen.getByRole("region", { name: /Review Trail/ }));
-    expect(trail.getByText("Sent for review")).toBeInTheDocument();
-    expect(trail.getByText("sari")).toBeInTheDocument();
-    expect(trail.getByText("Se Teacher")).toBeInTheDocument();
-    expect(trail.getByText("25 Nov")).toBeInTheDocument();
-  });
-
-  it("titles the report briefly, and says who prepared it without a version while it is the first", async () => {
-    await open();
-
-    expect(screen.getByRole("heading", { level: 1, name: /Weekly Report/ })).toBeInTheDocument();
-    expect(screen.getByText("14 Sept to 20 Sept 2026")).toBeInTheDocument();
-    expect(screen.getByText("Generated")).toBeInTheDocument();
-    expect(screen.getByText("Prepared by sari, 21 Sept")).toBeInTheDocument();
-    expect(screen.queryByText(/Version|Generated By/)).toBeNull();
-  });
-
-  it("groups the goals under the long term goal they follow, with the short term goal each follows", async () => {
-    const snapshot = reportSnapshot();
-    const goal = { ...snapshot.goals[0]!, short_goal: { id: "e4d40000-0000-4000-8000-000000000001", number: "1.1" }, long_goal: { id: "e3c30000-0000-4000-8000-000000000001", number: "1", area: "Area Membaca", statement: "Reads a text alone" } };
-    await open(report({ current: { ...report().current, snapshot: { ...snapshot, goals: [goal] } } }));
-
-    const progress = within(screen.getByRole("region", { name: /Progress Monitoring/ }));
-    expect(progress.getByText(`${IepReportText.LONG_GOAL} 1`)).toBeInTheDocument();
-    expect(progress.getByText("Area Membaca")).toBeInTheDocument();
-    expect(progress.getByText("Reads a text alone")).toBeInTheDocument();
-    expect(progress.getByText("Greets a classmate by name")).toBeInTheDocument();
-    expect(progress.getByText(`${IepReportText.FROM_SHORT} 1.1`)).toBeInTheDocument();
-  });
-
-  it("shows a report made before the goals followed the IEP as one list with no long term goal heading", async () => {
-    await open();
-
-    expect(screen.queryByRole("region", { name: new RegExp(IepReportText.LONG_GOAL) })).toBeNull();
-    expect(screen.getByText("Greets a classmate by name")).toBeInTheDocument();
-  });
-
-  it("offers Print to anyone who reads the report, and it opens the sheet of that report", async () => {
-    await open(report(), READER);
-
-    await userEvent.click(screen.getByRole("button", { name: IepPrintText.PRINT }));
-
-    expect(goto).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/print`);
-  });
-
-  it("adds the update number from the second version on", async () => {
-    await open(report({ version: 2, current: { ...report().current, version_number: 2 } }));
-
-    expect(screen.getByText("Prepared by sari, 21 Sept, update 2")).toBeInTheDocument();
-  });
-
-  it("reads as numbered sections like the IEP of the semester: the goals with the score in words, the notes of the week, the scoring guide and the trail", async () => {
-    await open();
-
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["1Progress Monitoring", "2Notes of the Week", "3Scoring Guide", "4Review Trail"]);
-    const goal = screen.getByRole("article");
-    expect(within(goal).getByRole("img", { name: "Score 4 of 5" })).toBeInTheDocument();
-    for (const label of ["Goal", "Score", "Support Provided/Strategy Used", "Response/Outcome"]) expect(within(goal).getByText(label)).toBeInTheDocument();
-    expect(within(goal).getByText("Picture cards")).toBeInTheDocument();
-    // The score is the bar, a small 4/5 and one word in a badge, not a sentence with a comma.
-    expect(within(goal).getByText("4/5")).toBeInTheDocument();
-    expect(within(goal).getByText("Consistent")).toBeInTheDocument();
-    expect(within(goal).getByText("Active")).toBeInTheDocument();
-    expect(within(goal).getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
-    expect(within(goal).queryByText("Earlier Weeks")).toBeNull();
-    // What was seen of the whole week stands apart from the goals, without the letters of the weekly form.
-    const notes = within(screen.getByRole("region", { name: /Notes of the Week/ }));
-    for (const label of ["Strengths Observed This Week", "Challenges / Areas Needing Support", "Home-School Connection", "Special Note"]) expect(notes.getByText(label)).toBeInTheDocument();
-    expect(notes.getByText("Practise names at dinner")).toBeInTheDocument();
-    expect(notes.getByText("Math was heavy this week")).toBeInTheDocument();
-    expect(screen.getByText(IepReportText.NO_REVIEWS)).toBeInTheDocument();
-  });
-
-  it("shows the photos of the weeks as a Documentation section after the notes, each in the 4:3 frame, and numbers the sections after it", async () => {
-    const A = "a7a70000-0000-4000-8000-000000000001";
-    const snapshot = reportSnapshot({ week_notes: [{ week_starting: "2026-09-14", strengths: "Warm", challenges: "Reminder", special_note: null, home_school_points: ["Practise"], photos: [{ attachment_id: A, name: "work.png" }] }] });
-    await open(report({ current: { ...report().current, snapshot } }));
-
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["1Progress Monitoring", "2Notes of the Week", "3Documentation", "4Scoring Guide", "5Review Trail"]);
-    const photo = within(screen.getByRole("region", { name: /Documentation/ })).getByRole("img");
-    expect(photo).toHaveAttribute("src", `/api/iep/attachments/${A}`);
-    expect(photo).toHaveAccessibleName(/work\.png/);
-  });
-
-  it("has the scoring guide as a section of the report, with what each score means", async () => {
-    await open();
-
-    const guide = within(screen.getByRole("region", { name: /Scoring Guide/ }));
-    for (const level of ["1 = Not Yet Observed", "2 = Emerging", "3 = Developing", "4 = Consistent", "5 = Independent"]) expect(guide.getByText(level)).toBeInTheDocument();
-  });
-
-  it("draws the scores of a goal over its weeks only when there is more than one week, and cuts a long answer with a way to read it all", async () => {
-    await open();
-    expect(screen.queryByRole("img", { name: /Scores by week/ })).toBeNull();
-    cleanup();
-
-    const long = "Ananda menunjukkan kemampuan secara konsisten dalam sebagian besar situasi. ".repeat(4);
-    const entry = (week: string, score: number, outcome: string) => ({ ...reportSnapshot().entries[0]!, entry_id: `e7a10000-0000-4000-8000-0000000000${week.slice(8)}`, week_starting: week, score, response_outcome: outcome });
-    const snapshot = reportSnapshot({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", entries: [entry("2026-09-07", 2, "Early"), entry("2026-09-21", 5, long)] });
-    await open(report({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", current: { ...report().current, snapshot } }));
-
-    const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
-    expect(within(goal).getByRole("img", { name: /Scores by week: .*2 Emerging.*5 Independent/ })).toBeInTheDocument();
-    // The latest answer is read in the headline and again in its week of the list of all the weeks.
-    const more = within(goal).getAllByRole("button", { name: "Read more" })[0]!;
-    await userEvent.click(more);
-    expect(within(goal).getAllByRole("button", { name: "Show less" }).length).toBeGreaterThan(0);
-  });
-
-  it("lists every week of a longer report from the first month on, under the months, below the latest one", async () => {
-    const entry = (week: string, score: number, outcome: string) => ({ ...reportSnapshot().entries[0]!, entry_id: `e7a10000-0000-4000-8000-0000000000${week.slice(8)}`, week_starting: week, score, response_outcome: outcome });
-    const snapshot = reportSnapshot({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", entries: [entry("2026-09-07", 2, "Needed help to find the card"), entry("2026-09-21", 5, "Asked for a break every time")] });
-    await open(report({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", current: { ...report().current, snapshot } }));
-
-    const goal = screen.getByRole("article");
-    expect(within(goal).getAllByRole("img", { name: "Score 5 of 5" }).length).toBeGreaterThan(0);
-    expect(within(goal).getAllByText("Asked for a break every time").length).toBeGreaterThan(0);
-    expect(within(goal).getByText("Progress by Week")).toBeInTheDocument();
-    // The months are named and the first week comes before the last one.
-    expect(within(goal).getByText("September 2026")).toBeInTheDocument();
-    const weeks = within(goal).getAllByText(/^Week \d, Sept$/).map((item) => item.textContent);
-    expect(weeks[0]).toBe("Week 1, Sept");
-    expect(weeks.length).toBe(2);
-    expect(within(goal).getByRole("img", { name: "Score 2 of 5" })).toBeInTheDocument();
-    expect(within(goal).getByText("Needed help to find the card")).toBeInTheDocument();
-  });
-
-  it("goes back to the list of the type of the report", async () => {
-    await open(report({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30" }));
-
-    expect(screen.queryByRole("link", { name: /^Back/ })).toBeNull();
-  });
-
-  it("warns when the evidence changed after the report was generated", async () => {
-    await open(report({ is_stale: true, can_submit: false }));
-    expect(screen.getByText(IepReportText.STALE_REPORT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: IepReportText.SUBMIT })).toBeNull();
-  });
-
-  it("shows a reader the report without any button", async () => {
-    await open(report({ can_submit: false, can_review: false }), READER);
-    for (const name of [IepReportText.SUBMIT, IepReportText.APPROVE, IepReportText.REQUEST_REVISION]) expect(screen.queryByRole("button", { name })).toBeNull();
-  });
-
-  it("sends the report for review with the versions it was read at, and shows the new state", async () => {
-    const inReview = report({ status: IepReportStatus.COORDINATOR_REVIEW, version: 2, can_submit: false, reviews: [reviewed(IepReviewDecision.SUBMITTED)] });
-    const fetch = await open(report({ version: 1 }), WRITER, { [SUBMIT]: [ok(inReview)] });
-
-    await userEvent.click(screen.getByRole("button", { name: IepReportText.SUBMIT }));
-
-    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(sent(fetch, "POST")).toEqual({ expected_version: 1, expected_report_version_id: REPORT_VERSION_ID });
-    expect(await screen.findByText("Coordinator Review")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: /Review Trail/ })).getByText("Sent for review")).toBeInTheDocument();
-    expect(toast.items.map((item) => item.message)).toContain(IepReportText.SUBMITTED_DONE);
-  });
-
-  it("leaves out a point nobody wrote, and puts the update number in the trail from the second version", async () => {
-    const snapshot = reportSnapshot({ week_notes: [{ ...reportSnapshot().week_notes![0]!, challenges: "  " }] });
-    await open(report({ current: { ...report().current, snapshot }, reviews: [reviewed(IepReviewDecision.SUBMITTED, { report_version: 2 })] }));
-
-    expect(screen.queryByText("Challenges / Areas Needing Support")).toBeNull();
-    expect(screen.getByText("Strengths Observed This Week")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: /Review Trail/ })).getByText("22 Sept, update 2")).toBeInTheDocument();
-  });
-
-  it("has no button to build the report: the system keeps it up", async () => {
-    await open(report({ is_stale: true }), WRITER);
-
-    expect(screen.queryByRole("button", { name: /Generate/ })).toBeNull();
-  });
+describe("the report on the panel of its period", () => {
+  const open = async (data = report(), _permissions: string[] = WRITER, routes: Record<string, ReturnType<typeof ok>[]> = {}) => show(data, routes);
 
   describe("reviewing", () => {
     const waiting = (status = IepReportStatus.COORDINATOR_REVIEW) => report({ status, version: 2, can_submit: false, can_review: true });
@@ -325,32 +135,7 @@ describe("/iep/reports/[id]", () => {
       expect(screen.getByText("Too short")).toBeInTheDocument();
     });
   });
-
-  it("says the report cannot be opened for a student out of reach, and tries again after a failure", async () => {
-    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
-    mockApi({ [REPORT]: [{ status: 403, body: { errors: "x" } }] });
-    as(READER);
-    render(Harness, { component: ReportPage });
-    expect(await screen.findByText(IepReportText.FAILED_TITLE)).toBeInTheDocument();
-    cleanup();
-
-    mockApi({ [REPORT]: [{ status: 500, body: {} }, ok(report())] });
-    render(Harness, { component: ReportPage });
-    await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
-    expect(await screen.findByText(/^Prepared by/)).toBeInTheDocument();
-  });
-
-  it("sends someone with no part in the IEP home", async () => {
-    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
-    const fetch = mockApi({});
-    as([Permission.USE]);
-    render(Harness, { component: ReportPage });
-
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
-    expect(fetch).not.toHaveBeenCalled();
-  });
 });
-
 
 describe("/iep/reports/[id] (sharing with guardians)", () => {
   const PUBLISH = iepReportPublishPath(REPORT_ID);
@@ -361,13 +146,8 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     { id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: "2026-09-23T03:00:00.000Z", notice: { state: "SENT", at: "2026-09-22T03:00:05.000Z", error: null } },
     { id: "f1000000-0000-4000-8000-000000000002", full_name: "Joko Ayah", relationship: "FATHER", acknowledged_at: null, notice: { state: "FAILED", at: "2026-09-22T03:00:05.000Z", error: "smtp down" } },
   ]) => ({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardians }] });
-  const open = async (data = approved(), permissions: string[] = COORDINATOR, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
-    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
-    const fetch = mockApi({ [REPORT]: [ok(data)], ...routes });
-    as(permissions);
-    render(Harness, { component: ReportPage });
-    await screen.findByText(/^Prepared by/);
-    return fetch;
+  const open = async (data = approved(), _permissions: string[] = COORDINATOR, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
+    return show(data, routes);
   };
 
   it("offers Publish to Guardians on an approved report, asks first, then shows who has read it", async () => {
@@ -431,13 +211,8 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
   const DELIVERY = iepReportDeliveryPath(REPORT_ID);
   const delivery = (over: Record<string, unknown> = {}) => ({ state: "SCHEDULED", send_on: "2026-09-20", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_manage: true, ...over });
   const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_submit: false, can_review: false, can_publish: true, ...over });
-  const open = async (data: ReturnType<typeof approved>, permissions: string[] = COORDINATOR, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
-    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
-    const fetch = mockApi({ [REPORT]: [ok(data)], ...routes });
-    as(permissions);
-    render(Harness, { component: ReportPage });
-    await screen.findByText(/^Prepared by/);
-    return fetch;
+  const open = async (data: ReturnType<typeof approved>, _permissions: string[] = COORDINATOR, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
+    return show(data, routes);
   };
 
   it("says when the weekly report goes to the guardians, and gives the coordinator Send Now, Hold and Reschedule instead of Publish", async () => {

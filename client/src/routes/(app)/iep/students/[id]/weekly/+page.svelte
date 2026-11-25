@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/state";
-  import IepWeeklyReport from "#lib/components/iep/IepWeeklyReport.svelte";
+  import IepReportPanel from "#lib/components/iep/IepReportPanel.svelte";
   import EvidencePage from "../evidence/+page.svelte";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
 
@@ -16,7 +16,7 @@
 </script>
 
 {#snippet report()}
-  <IepWeeklyReport studentId={page.params.id ?? ""} />
+  <IepReportPanel studentId={page.params.id ?? ""} />
 {/snippet}
 
 {#if design}

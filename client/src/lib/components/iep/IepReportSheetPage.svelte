@@ -11,7 +11,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
   import { IepReportType } from "#lib/constants/iep.ts";
-  import { iepReportPrintRoute, iepReportRoute } from "#lib/constants/routes.ts";
+  import { iepReportPrintRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { IepSemesterReportsState } from "#lib/stores/iep-semester-reports.svelte.ts";
@@ -19,7 +19,7 @@
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, reportPeriodShort, sheetOfReport } from "#lib/utils/iep-report.ts";
   import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { reportFacts } from "#lib/utils/iep-report-sheet.ts";
-  import { weekReportTarget } from "#lib/utils/iep.ts";
+  import { reportHomeRoute, weekReportTarget } from "#lib/utils/iep.ts";
   import { PRINT_SHEET_STYLE } from "#lib/utils/print-style.ts";
 
   // A report laid out for A4: seen here as the sheet, printed or saved as a PDF from the print dialog. Beside the sheet: what the report is,
@@ -80,7 +80,7 @@
       {#snippet side()}
         <div class="actions" role="group" aria-label={IepPrintText.SHEET_ACTIONS}>
           <Button label={IepPrintText.PRINT} icon={Printer} variant={ButtonVariant.DEFAULT} onclick={() => window.print()} />
-          <Button label={IepPrintText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(iepReportRoute(studentId, report.id))} />
+          <Button label={IepPrintText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(reportHomeRoute(studentId, report))} />
         </div>
         {#if student && report.report_type === IepReportType.WEEKLY}
           <IepStudentWeeks onpick={(day) => pickWeek(day)} />

@@ -8,7 +8,7 @@ import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus, IepRe
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
-import { goalFormAddress, planHolding, planWeekEnd, planWeekOf, visibleGoals, type GoalFilter, readyBlock } from "#lib/utils/iep.ts";
+import { defaultPlanWeek, goalFormAddress, planHolding, planWeekEnd, planWeekOf, visibleGoals, type GoalFilter, readyBlock } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
@@ -90,6 +90,8 @@ export class IepDesignState {
     readonly today: () => string,
     // The week asked for in the address (its first day); null looks at the week of today.
     private initialWeek: string | null = null,
+    // A reviewer opens on the month that has a report waiting; the address names no week.
+    private readonly reviewer: boolean = false,
   ) {}
 
   // `quiet` keeps what is on the page while another week is read, so the strip of weeks does not blink away.
@@ -97,7 +99,7 @@ export class IepDesignState {
     const request = ++this.#request;
     if (!quiet || this.status !== LoadStatus.OK) this.status = LoadStatus.LOADING;
     // The plans of the student are read once: for the week the address names, and for the strip of weeks.
-    const named = this.initialWeek !== null ? await this.#pickInitialWeek() : null;
+    const named = await this.#pickInitialWeek();
     if (request !== this.#request) return;
     // Asked together with the design; a design that cannot be read does not wait for it.
     const plansRead = named ?? fetchIepPlans(this.studentId);
@@ -123,9 +125,11 @@ export class IepDesignState {
 
   // The plan whose week the address names; an address that names no week of the student looks at today. Hands the plans back.
   async #pickInitialWeek() {
-    const week = this.initialWeek;
+    let week = this.initialWeek;
     this.initialWeek = null;
     const plans = await fetchIepPlans(this.studentId);
+    // An address with no week opens on today, except for a reviewer when a report waits in another week.
+    if (plans.status === LoadStatus.OK && !week) week = defaultPlanWeek(plans.data, this.reviewer);
     if (plans.status === LoadStatus.OK && week) {
       const plan = planHolding(plans.data, week);
       this.planId = plan?.id ?? null;

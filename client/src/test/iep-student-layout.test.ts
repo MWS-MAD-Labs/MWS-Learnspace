@@ -145,7 +145,7 @@ describe("the layout of a student", () => {
   it("says the IEP cannot be opened for a student out of reach, and shows no tab content", async () => {
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepWeeklyRoute(IEP_STUDENT_ID)}`);
-    mockApi({ [DESIGN]: [{ status: 403, body: { errors: "x" } }] });
+    mockApi({ [DESIGN]: [{ status: 403, body: { errors: "x" } }], [PLANS]: [{ status: 403, body: { errors: "x" } }] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
 
@@ -597,5 +597,34 @@ describe("the months beside the page of a month", () => {
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(expect.stringContaining(iepMonthlyRoute(IEP_STUDENT_ID)), { replaceState: true }));
     await vi.waitFor(() => expect(months.getByRole("button", { name: /October/ })).toHaveAttribute("aria-current", "true"));
+  });
+});
+
+describe("where a student opens when the address names no week", () => {
+  const JULY = "4e7a0000-0000-4000-8000-0000000000a1";
+  const unit = (week: string, report: { id: string; status: string } | null) => ({ week_starting: week, week_number: 1, evidence_state: "SUBMITTED", report });
+  const plan = (id: string, period_start: string, plan_status: IepPlanStatus, report: { id: string; status: string } | null) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month: period_start.slice(0, 7), week_number: 1, days: 7, closing: [], plan_status, goal_count: 1, evidence_state: "SUBMITTED", report, units: [unit(period_start, report)] });
+  const items = [plan(PLAN_ID, "2026-11-02", IepPlanStatus.DRAFT, null), plan(JULY, "2026-07-01", IepPlanStatus.READY, { id: "c4d10000-0000-4000-8000-0000000000a1", status: "COORDINATOR_REVIEW" })];
+  const julyDesign = iepDesign({ plan: iepPlanInfo({ id: JULY, period_start: "2026-07-01", period_end: "2026-07-07", month: "2026-07" }), plan_status: IepPlanStatus.READY });
+
+  it("opens a reviewer on the week that has a report waiting, and a writer on today's week, whose plan is still a draft", async () => {
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepWeeklyRoute(IEP_STUDENT_ID)}`);
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT }))], [iepPlanReadPath(JULY)]: [ok(julyDesign)], [PLANS]: Array(4).fill(ok({ items })) });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE] });
+    render(Layout, { children });
+
+    expect(await screen.findByTitle("1 Jul to 7 Jul")).toBeInTheDocument();
+    expect(screen.queryByText(/Is Not Open Yet/)).toBeNull();
+    cleanup();
+
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.DRAFT }))], [PLANS]: Array(4).fill(ok({ items })) });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
+    render(Layout, { children });
+
+    expect(await screen.findByText(/Is Not Open Yet/)).toBeInTheDocument();
+    // The months whose plan is ready can be opened from the page that waits.
+    const months = within(screen.getByRole("navigation", { name: "Months With a Ready Plan" }));
+    expect(months.getByRole("link", { name: "July 2026" }).getAttribute("href")).toBe(`${iepWeeklyRoute(IEP_STUDENT_ID)}?week=2026-07-01`);
   });
 });

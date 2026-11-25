@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, onReportPage, onPrintPage, weekReportTarget, iepJourney, JourneyState, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, onReportPage, onPrintPage, weekReportTarget, reportHomeRoute, defaultPlanWeek, iepJourney, JourneyState, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -490,8 +490,8 @@ describe("what the Overview says comes next", () => {
 
   it("follows the report: to send, to revise, to review for the reviewer, waiting for the rest, and approved", () => {
     expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "GENERATED" }), false)?.message).toBe(IepOverviewStep.SEND_REPORT);
-    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "REVISION_REQUESTED" }), false)).toMatchObject({ message: IepOverviewStep.REVISE_REPORT, href: `${base}/reports/${ID}` });
-    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "COORDINATOR_REVIEW" }), true)).toMatchObject({ message: IepOverviewStep.REVIEW_REPORT, href: `${base}/reports/${ID}` });
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "REVISION_REQUESTED" }), false)).toMatchObject({ message: IepOverviewStep.REVISE_REPORT, href: `${base}/weekly` });
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "COORDINATOR_REVIEW" }), true)).toMatchObject({ message: IepOverviewStep.REVIEW_REPORT, href: `${base}/weekly` });
     expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "COORDINATOR_REVIEW" }), false)).toMatchObject({ message: IepOverviewStep.WAIT_REVIEW, href: null });
     expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "APPROVED" }), false)?.message).toBe(IepOverviewStep.REPORT_APPROVED);
   });
@@ -515,10 +515,18 @@ describe("where a week of the card of weeks leads from a report", () => {
   };
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("opens the weekly report of the week, or its sheet, and the page of the week when it has no report", () => {
-    expect(weekReportTarget([plan], IEP_STUDENT_ID, "2026-11-01")).toBe(`${base}/reports/c4d10000-0000-4000-8000-0000000000a1`);
+  it("opens the page of the week, or the sheet of its report for print, and the page of the week when it has no report", () => {
+    expect(weekReportTarget([plan], IEP_STUDENT_ID, "2026-11-01")).toBe(`${base}/weekly?week=2026-11-01`);
     expect(weekReportTarget([plan], IEP_STUDENT_ID, "2026-11-01", true)).toBe(`${base}/reports/c4d10000-0000-4000-8000-0000000000a1/print`);
     expect(weekReportTarget([plan], IEP_STUDENT_ID, "2026-11-09")).toBe(`${base}/weekly?week=2026-11-09`);
+  });
+
+  it("tells where a report is told: the page of its week, of its month, or under the IEP of the semester", () => {
+    const at = (report_type: IepReportType, period_start: string) => reportHomeRoute(IEP_STUDENT_ID, { id: "abc", report_type, period_start });
+    expect(at(IepReportType.WEEKLY, "2026-11-09")).toBe(`${base}/weekly?week=2026-11-09`);
+    expect(at(IepReportType.MONTHLY, "2026-11-01")).toBe(`${base}/monthly?week=2026-11-01`);
+    expect(at(IepReportType.SEMESTER, "2026-07-13")).toBe(`${base}/program#report-abc`);
+    expect(at(IepReportType.MID_SEMESTER, "2026-07-13")).toBe(`${base}/program#report-abc`);
   });
 
   it("tells a report page and a sheet for print from the rest of the student", () => {
@@ -526,5 +534,22 @@ describe("where a week of the card of weeks leads from a report", () => {
     expect(onPrintPage(`${base}/reports/abc/print`, IEP_STUDENT_ID)).toBe(true);
     expect(onPrintPage(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(false);
     expect(onReportPage(`${base}/weekly`, IEP_STUDENT_ID)).toBe(false);
+  });
+});
+
+describe("the week a student opens on when the address names none", () => {
+  const unit = (week_starting: string, status: string | null) => ({ week_starting, week_number: 1, evidence_state: IepEvidenceState.SUBMITTED, report: status ? { id: "c4d10000-0000-4000-8000-0000000000a1", status } : null });
+  const plan = (period_start: string, status: string | null) => ({ ...iepPlanInfo({ period_start, period_end: period_start, month: period_start.slice(0, 7), weeks: 1 }), plan_status: IepPlanStatus.READY, goal_count: 1, evidence_state: IepEvidenceState.SUBMITTED, report: null, units: [unit(period_start, status)] });
+
+  it("is the latest week with a report waiting for a reviewer, and today's week for anyone else", () => {
+    const plans = [plan("2026-11-02", null), plan("2026-09-07", "COORDINATOR_REVIEW"), plan("2026-07-01", "DIRECTOR_REVIEW")];
+
+    expect(defaultPlanWeek(plans, true)).toBe("2026-09-07");
+    expect(defaultPlanWeek(plans, false)).toBeNull();
+  });
+
+  it("is today's week when nothing waits, for a reviewer too", () => {
+    expect(defaultPlanWeek([plan("2026-11-02", "APPROVED"), plan("2026-07-01", null)], true)).toBeNull();
+    expect(defaultPlanWeek([], true)).toBeNull();
   });
 });

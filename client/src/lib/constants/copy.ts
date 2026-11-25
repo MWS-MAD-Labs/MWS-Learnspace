@@ -1134,6 +1134,7 @@ export enum IepReportText {
   APPROVED_DONE = "Report approved.",
   REVISION_DONE = "Revision requested.",
   NARRATIVE_SAVED = "Narrative saved.",
+  PREVIEW_PDF = "Preview PDF",
   MONTHS = "Months",
   NARRATIVE_TITLE = "Narrative Summary",
   OPEN_PLAN = "Open Plan",
@@ -1600,7 +1601,8 @@ export enum IepJourneyText {
   STATE_NOW = "Now",
   STATE_LOCKED = "Locked",
   LOCKED_SUFFIX = "Is Not Open Yet",
-  LOCKED_MESSAGE = "It opens once the plan for this month is marked ready.",
+  LOCKED_MESSAGE = "It opens once the plan for this month is marked ready. A month whose plan is ready can be opened below.",
+  OTHER_MONTHS = "Months With a Ready Plan",
   OPEN_PLAN = "Open Plan",
 }
 
@@ -1960,9 +1962,9 @@ export enum IepWeeklyText {
   EVIDENCE = "Weekly Evidence",
   REPORT = "Weekly Report",
   NO_REPORT = "The weekly report is made once the week is submitted.",
-  OPEN = "Open Report",
   SEND = "Send to Coordinator",
   WAITING = "Waiting for the SE Coordinator to review it.",
+  WAITING_DIRECTOR = "Waiting for the Director to review it.",
 }
 
 export enum IepMonthSectionText {
@@ -2006,7 +2008,7 @@ export enum IepMonthlyText {
   WEEK = "Week",
   DATES = "Dates",
   WEEKLY_REPORT = "Weekly Report",
-  OPEN_REPORT = "Open Report",
+  OPEN_REPORT = "Open Week",
   WRITE_WEEK = "Open Week",
   BACK = "IEP Monthly",
   PREVIOUS = "Previous Month",

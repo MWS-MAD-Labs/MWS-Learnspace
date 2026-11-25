@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Badge, Table } from "#lib/components/ui/index.ts";
   import { IepMonthlyText, IepRunningText } from "#lib/constants/copy.ts";
-  import { iepReportRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
+  import { iepWeeklyRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, periodLabel } from "#lib/utils/iep-report.ts";
   import { WEEK_GAP_TEXT, type MonthWeekRow } from "#lib/utils/iep-running.ts";
@@ -31,7 +31,7 @@
         <span class="gap"><Badge label={IepRunningText.NO_REPORT} tone={BadgeTone.NEUTRAL} /> <span class="why">{row.gap ? WEEK_GAP_TEXT[row.gap] : ""}</span></span>
       {/if}
     {:else if row.report}
-      <a class="link" href={iepReportRoute(studentId, row.report.id)}>{IepMonthlyText.OPEN_REPORT}</a>
+      <a class="link" href={withWeek(iepWeeklyRoute(studentId), row.start)}>{IepMonthlyText.OPEN_REPORT}</a>
     {:else if row.plan}
       <a class="link" href={withWeek(iepWeeklyRoute(studentId), row.start)}>{IepMonthlyText.WRITE_WEEK}</a>
     {/if}

@@ -18,7 +18,7 @@ import {
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepMonthlyRoute, iepProgramRoute, iepReportPrintRoute, iepReportRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepMonthlyRoute, iepProgramRoute, iepReportPrintRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -296,7 +296,15 @@ export const onPrintPage = (pathname: string, studentId: string) => onReportPage
 export function weekReportTarget(plans: readonly IepPlanItem[], studentId: string, start: string, sheet = false): string {
   const unit = planHolding(plans, start)?.units.find((item) => item.week_starting === start);
   if (!unit?.report) return withWeek(iepWeeklyRoute(studentId), start);
-  return sheet ? iepReportPrintRoute(studentId, unit.report.id) : iepReportRoute(studentId, unit.report.id);
+  return sheet ? iepReportPrintRoute(studentId, unit.report.id) : withWeek(iepWeeklyRoute(studentId), start);
+}
+
+// The page where a report is told, decided on and sent: there is no page of the report itself. A weekly report is on the page of its week, a
+// monthly one on the page of its month, and the ones of the semester under the IEP of the semester.
+export function reportHomeRoute(studentId: string, report: { id: string; report_type: IepReportType; period_start: string }): string {
+  if (report.report_type === IepReportType.WEEKLY) return withWeek(iepWeeklyRoute(studentId), report.period_start);
+  if (report.report_type === IepReportType.MONTHLY) return withWeek(iepMonthlyRoute(studentId), report.period_start);
+  return `${iepProgramRoute(studentId)}#report-${report.id}`;
 }
 
 // The pages of a week, with the weeks beside them: the overview, the plan, the weeks, the evidence of the week, and its report. Not the page
@@ -385,12 +393,12 @@ export function overviewNext(design: IepDesign, plan: Pick<IepPlanItem, "evidenc
     case IepReportStatus.GENERATED:
       return design.can_write ? to(IepOverviewStep.SEND_REPORT, weekly) : to(IepOverviewStep.WAIT_SEND, null);
     case IepReportStatus.REVISION_REQUESTED:
-      return design.can_write ? to(IepOverviewStep.REVISE_REPORT, iepReportRoute(design.student.id, report.id)) : to(IepOverviewStep.WAIT_SEND, null);
+      return design.can_write ? to(IepOverviewStep.REVISE_REPORT, weekly) : to(IepOverviewStep.WAIT_SEND, null);
     case IepReportStatus.COORDINATOR_REVIEW:
     case IepReportStatus.DIRECTOR_REVIEW:
-      return canReview ? to(IepOverviewStep.REVIEW_REPORT, iepReportRoute(design.student.id, report.id)) : to(IepOverviewStep.WAIT_REVIEW, null);
+      return canReview ? to(IepOverviewStep.REVIEW_REPORT, weekly) : to(IepOverviewStep.WAIT_REVIEW, null);
     default:
-      return to(IepOverviewStep.REPORT_APPROVED, iepReportRoute(design.student.id, report.id));
+      return to(IepOverviewStep.REPORT_APPROVED, weekly);
   }
 }
 
@@ -454,6 +462,18 @@ export function planMonths(calendar: readonly Pick<PickerCalendarWeek, "month">[
 
 // The plan that holds a day: a plan is the weeks of a month.
 export const planHolding = <T extends Pick<IepPlanInfo, "period_start" | "period_end">>(plans: readonly T[], day: string): T | null => plans.find((plan) => plan.period_start <= day && day <= plan.period_end) ?? null;
+
+// The week a student opens on when the address names none: today's week, except for a reviewer, who opens on the latest week with a report waiting
+// for review wherever it is, so what waits is found without hunting for its month. Null is today's week. The ones who write keep today's week even
+// when its plan is a draft, because that is the plan they have to make ready.
+export function defaultPlanWeek(plans: readonly IepPlanItem[], reviewer: boolean): string | null {
+  if (!reviewer) return null;
+  const waiting = plans
+    .flatMap((plan) => plan.units)
+    .filter((unit) => unit.report?.status === IepReportStatus.COORDINATOR_REVIEW || unit.report?.status === IepReportStatus.DIRECTOR_REVIEW)
+    .sort((a, b) => b.week_starting.localeCompare(a.week_starting));
+  return waiting[0]?.week_starting ?? null;
+}
 
 // The first day of the week of a plan that holds a day, or the first week of the plan when the day is before it.
 export const planWeekOf = (plan: Pick<IepPlanItem, "units" | "period_start">, day: string): string => [...plan.units].reverse().find((unit) => unit.week_starting <= day)?.week_starting ?? plan.units[0]?.week_starting ?? plan.period_start;

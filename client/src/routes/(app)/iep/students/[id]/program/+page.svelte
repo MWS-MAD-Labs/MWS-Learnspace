@@ -99,11 +99,9 @@
     </header>
     <div class="layout">
       <div class="sections">
-        <!-- The ways to the documents come first, side by side: whoever only wants to read or print them should not have to pass the nine sections. -->
-        <div class="documents">
-          <IepProgramDocumentCard {program} studentId={page.params.id!} />
-          <IepSemesterReports studentId={page.params.id!} />
-        </div>
+        <!-- The documents come first: whoever only wants to read, decide on or print them should not have to pass the nine sections. -->
+        <IepProgramDocumentCard {program} studentId={page.params.id!} />
+        <IepSemesterReports studentId={page.params.id!} />
         <IdentitySection {state} />
         <TeamSection {state} />
         <PerformanceSection {state} />
@@ -122,16 +120,6 @@
 </section>
 
 <style lang="scss">
-  .documents {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-    align-items: stretch;
-
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
 
   .page {
     display: flex;

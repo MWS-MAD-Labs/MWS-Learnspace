@@ -12,12 +12,13 @@
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepMonthlyRoute, iepReportRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
+  import { iepMonthlyRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
+  import { canReviewReports } from "#lib/utils/iep-report.ts";
   import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planMonthName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
@@ -30,7 +31,7 @@
     previous = from ? { pathname: from.url.pathname, search: from.url.search } : null;
   });
   const backHref = $derived(iepBackTarget(previous, page.url.pathname, studentId));
-  const student = new IepDesignState(studentId, schoolToday, weekOfSearch(page.url.searchParams));
+  const student = new IepDesignState(studentId, schoolToday, weekOfSearch(page.url.searchParams), canReviewReports(session.user?.permissions ?? []));
   provideIepStudent(student);
 
   // Someone with no part in the IEP has no business here: this address goes home.
@@ -63,8 +64,7 @@
   const planOfMonth = (month: string) => student.plans.find((plan) => plan.month === month) ?? null;
   async function pickMonth(month: string) {
     if (!(await student.selectMonth(month))) return;
-    const report = monthRows.find((row) => row.month === month)?.item;
-    await goto(onReport && report ? iepReportRoute(studentId, report.id) : withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
+    await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
   }
 
   // The address is set once, from the week that is now looked at; a week whose plan is not ready stays on its page, which says so.
@@ -99,7 +99,7 @@
       <div class="body" class:with-panel={showPanel}>
         <div class="content">
           {#if waiting && !student.switching}
-            <IepLockedPage {design} name={lockedName} {week} />
+            <IepLockedPage {design} name={lockedName} {week} plans={student.plans} route={page.url.pathname} />
           {:else if !waiting}
             {@render children()}
           {/if}

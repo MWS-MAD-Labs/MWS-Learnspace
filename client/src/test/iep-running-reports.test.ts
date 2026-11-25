@@ -123,7 +123,9 @@ describe("/iep/students/[id]/monthly", () => {
     expect(screen.getByText("Warm and eager")).toBeInTheDocument();
     const weeks = within(screen.getByRole("table", { name: "Weeks of the month" }));
     expect(weeks.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))[0]).toEqual(["Week 1", "2 Nov to 8 Nov 2026", "Approved"]);
-    expect(screen.getAllByRole("link", { name: "Open Report" }).map((link) => link.getAttribute("href"))).toContain(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${MONTH_ID}`);
+    // The report of the month is told in the section of the report, under its weeks: there is no page of it to open.
+    expect(screen.queryByRole("link", { name: "Open Report" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Open Week" }).length).toBeGreaterThan(0);
   });
 
   it("lets the SE teacher write the narrative, with Save off until it differs, and keeps what the server returns", async () => {
@@ -176,12 +178,12 @@ describe("/iep/students/[id]/monthly/[month]", () => {
       const table = await screen.findByRole("table", { name: "Weeks of the month" });
       const rows = within(table).getAllByRole("row").slice(1);
       expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))).toEqual([
-        ["Week 1", "2 Nov to 8 Nov 2026", "Approved", "Open Report"],
+        ["Week 1", "2 Nov to 8 Nov 2026", "Approved", "Open Week"],
         ["Week 2", "9 Nov to 15 Nov 2026", "No report yet Waiting for the week to be submitted", "Open Week"],
         ["Week 3", "16 Nov to 22 Nov 2026", "No report yet The week has not started", ""],
         ["Week 4", "23 Nov to 30 Nov 2026", "No report yet The week has not started", ""],
       ]);
-      expect(within(rows[0]!).getByRole("link", { name: "Open Report" })).toHaveAttribute("href", `/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${REPORT_ID}`);
+      expect(within(rows[0]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-11-02");
       expect(within(rows[1]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-11-09");
     } finally {
       delete (page.params as Record<string, string>).month;

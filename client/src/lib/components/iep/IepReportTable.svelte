@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Badge, EmptyState, Pagination, Table } from "#lib/components/ui/index.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-  import { iepReportRoute } from "#lib/constants/routes.ts";
+  import { reportHomeRoute } from "#lib/utils/iep.ts";
   import type { PageSize, TableColumn } from "#lib/constants/ui.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, ReportColumn, reportPeriodLabel, reportPeriodShort, reportCell } from "#lib/utils/iep-report.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
@@ -31,12 +31,12 @@
   <Table {columns} rows={items} rowKey={(item) => item.id} {caption}>
     {#snippet cell(item, column)}
       {#if column.key === ReportColumn.STUDENT}
-        <a class="link" href={iepReportRoute(item.student.id, item.id)}>{item.student.full_name}</a>
+        <a class="link" href={reportHomeRoute(item.student.id, item)}>{item.student.full_name}</a>
       {:else if column.key === ReportColumn.PERIOD}
         {#if byStudent}
           <span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span>
         {:else}
-          <a class="link" href={iepReportRoute(item.student.id, item.id)}><span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span></a>
+          <a class="link" href={reportHomeRoute(item.student.id, item)}><span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span></a>
         {/if}
       {:else if column.key === ReportColumn.STATUS}
         <Badge label={REPORT_STATUS_LABEL[item.status]} tone={REPORT_STATUS_TONE[item.status]} />
