@@ -716,6 +716,63 @@ describe("the monthly, mid semester and semester reports", () => {
   });
 });
 
+describe("delivery of the report of the semester to the guardians", () => {
+  const today = () => todayIn(SCHOOL_TIME_ZONE);
+  const approvedSemester = async () => {
+    await approvedWeeks([W1]);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await summaryOf(cookie, "ana", { report_type: "SEMESTER", period_start: "2026-07-13" })).body.data!)).body.data!;
+    const coordinated = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+    return { coordinated, finished: (await decide(await signIn(director, DIRECTOR), "director", coordinated)).body.data! };
+  };
+
+  it("is scheduled for the end of the semester when the director approves it, and not when only the coordinator has", async () => {
+    await IepReportAutomationService.syncStudent(world.id("ana"));
+    const { coordinated, finished } = await approvedSemester();
+
+    expect(coordinated.delivery).toBeNull();
+    expect(finished.delivery).toMatchObject({ state: "SCHEDULED", sent_at: null, can_manage: false });
+    // The end of the semester is the day it goes, or today when that day has passed.
+    expect(finished.delivery!.send_on! >= finished.period_end || finished.delivery!.send_on === today()).toBe(true);
+  });
+
+  it("is sent by the job on its day, and the coordinator can send it sooner, hold it, or choose another day", async () => {
+    await addGuardian("Siti Ibu", { is_primary: true });
+    await IepReportAutomationService.syncStudent(world.id("ana"));
+    const { finished } = await approvedSemester();
+    const manager = await signIn(coordinator, MANAGER);
+    const planned = (await getReport(manager, finished.id)).body.data!;
+    expect(planned.delivery).toMatchObject({ state: "SCHEDULED", can_manage: true });
+
+    const held = await call<IepReportResponse>("PUT", `/api/iep/reports/${finished.id}/delivery`, manager, { expected_version: planned.version, action: "HOLD" });
+    expect(held.body.data!.delivery).toMatchObject({ state: "HELD" });
+    const now = await call<IepReportResponse>("PUT", `/api/iep/reports/${finished.id}/delivery`, manager, { expected_version: held.body.data!.version, action: "SEND_NOW" });
+    expect(now.status).toBe(200);
+    expect(now.body.data!.delivery).toMatchObject({ state: "SENT", guardian_count: 1 });
+    // The job on a later day does not send it a second time.
+    await IepReportDeliveryService.run(addDays(finished.period_end, 1));
+    expect(await prismaClient.iepReportPublication.count({ where: { report_id: finished.id } })).toBe(1);
+  });
+
+  it("is taken away by a revision asked by the director, and is not made for the monthly and the mid semester reports", async () => {
+    await IepReportAutomationService.syncStudent(world.id("ana"));
+    await approvedWeeks([W1]);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await summaryOf(cookie, "ana", { report_type: "SEMESTER", period_start: "2026-07-13" })).body.data!)).body.data!;
+    const coordinated = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+    const asked = await decide(await signIn(director, DIRECTOR), "director", coordinated, { command: IepReviewCommand.REQUEST_REVISION, comment: "Too short" });
+    expect(asked.body.data!.delivery).toBeNull();
+
+    const month = (await summarize(cookie, "ana")).body.data!;
+    const monthSent = (await submit(cookie, month)).body.data!;
+    const monthDone = (await decide(await signIn(director, DIRECTOR), "director", (await decide(await signIn(coordinator, MANAGER), "coordinator", monthSent)).body.data!)).body.data!;
+    expect(monthDone.status).toBe(IepReportStatus.APPROVED);
+    expect(monthDone.delivery).toBeNull();
+    const stored = await prismaClient.iepReport.findUniqueOrThrow({ where: { id: monthDone.id }, select: { delivery_state: true } });
+    expect(stored.delivery_state).toBeNull();
+  });
+});
+
 describe("reading reports", () => {
   it("lists the reports of a student with their state, and filters by type and status", async () => {
     const { planId } = await weekPlan("ana", teacher, W2);

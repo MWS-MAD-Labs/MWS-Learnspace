@@ -1,5 +1,5 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { IepErrorMessage } from "../constants/iep";
+import { IepErrorMessage, isDeliveredBySchedule } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { IepDeliveryState, IepEvidenceStatus, IepNoticeState, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -159,7 +159,7 @@ type Published = ReportRow["publications"][number] | null;
 
 // How a weekly report goes to the guardians. A report that was published by hand before there was a schedule counts as sent.
 function deliveryOf(report: ReportRow, published: Published, guardianCount: number, mayManage: boolean): IepDeliveryResponse | null {
-  if (report.report_type !== IepReportType.WEEKLY || report.status !== IepReportStatus.APPROVED) return null;
+  if (!isDeliveredBySchedule(report.report_type) || report.status !== IepReportStatus.APPROVED) return null;
   const latest = report.versions[0]!;
   const sentNow = published?.report_version.version_number === latest.version_number;
   return {

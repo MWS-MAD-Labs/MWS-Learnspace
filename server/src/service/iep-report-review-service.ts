@@ -1,5 +1,5 @@
 import { AuthErrorMessage } from "../constants/auth";
-import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage, isDeliveredBySchedule } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -68,8 +68,9 @@ export class IepReportReviewService {
       // A report whose evidence changed cannot be approved, but a revision can still be asked.
       if (approving && (await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
       const next = !approving ? IepReportStatus.REVISION_REQUESTED : stage === IepReviewStage.COORDINATOR ? afterCoordinator(report) : IepReportStatus.APPROVED;
-      // An approved weekly report is scheduled for the guardians; a revision takes the schedule away.
-      const delivery = report.report_type !== IepReportType.WEEKLY || stage !== IepReviewStage.COORDINATOR ? {} : approving ? IepReportDeliveryService.scheduled(report.period_end) : IepReportDeliveryService.cleared();
+      // A report that ends in approval is scheduled for the guardians once it is approved for good (the coordinator for the weekly one, the
+      // director for the one of the semester); a revision at any stage takes the schedule away.
+      const delivery = !isDeliveredBySchedule(report.report_type) ? {} : next === IepReportStatus.APPROVED ? IepReportDeliveryService.scheduled(report.period_end) : !approving ? IepReportDeliveryService.cleared() : {};
       await tx.iepReport.update({ where: { id: reportId }, data: { status: next, version: { increment: 1 }, ...delivery } });
       await tx.iepReportReview.create({
         data: {

@@ -1,8 +1,8 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { IepDeliveryAction, IepErrorMessage } from "../constants/iep";
+import { DELIVERED_BY_SCHEDULE, IepDeliveryAction, IepErrorMessage, isDeliveredBySchedule } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { IepDeliveryState, IepReportStatus, IepReportType, IepReviewDecision } from "../generated/prisma/client";
+import { IepDeliveryState, IepReportStatus, IepReviewDecision } from "../generated/prisma/client";
 import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -16,7 +16,7 @@ import { serializable } from "../utils/iep-transaction";
 
 const later = (a: string, b: string) => (a > b ? a : b);
 
-// An approved weekly report goes to the guardians on its own: on the last day of its week, or at once when that day has passed. The
+// An approved weekly report, or the one of the semester, goes to the guardians on its own: on the last day of its period, or at once when that day has passed. The
 // coordinator can send it sooner, hold it back, or choose another day.
 export class IepReportDeliveryService {
   // What a report is given when the coordinator approves it.
@@ -33,7 +33,7 @@ export class IepReportDeliveryService {
   // the reason, never left scheduled to fail every hour. Returns how many went.
   static async run(today: string): Promise<number> {
     const due = await prismaClient.iepReport.findMany({
-      where: { report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED, delivery_state: IepDeliveryState.SCHEDULED, send_on: { lte: parseIsoDate(today) } },
+      where: { report_type: { in: [...DELIVERED_BY_SCHEDULE] }, status: IepReportStatus.APPROVED, delivery_state: IepDeliveryState.SCHEDULED, send_on: { lte: parseIsoDate(today) } },
       select: { id: true, reviews: { where: { decision: IepReviewDecision.COORDINATOR_APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } } },
     });
     let sent = 0;
@@ -62,7 +62,7 @@ export class IepReportDeliveryService {
   static async set(reportId: string, request: IepReportDeliveryRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
     const found = await loadReadableReport(reportId, principal);
     await IepAccessService.assertCanGuide(found.student_id, principal);
-    if (found.report_type !== IepReportType.WEEKLY || found.status !== IepReportStatus.APPROVED) throw new ResponseError(409, IepErrorMessage.DELIVERY_NOT_ALLOWED);
+    if (!isDeliveredBySchedule(found.report_type) || found.status !== IepReportStatus.APPROVED) throw new ResponseError(409, IepErrorMessage.DELIVERY_NOT_ALLOWED);
     if (found.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
     if (request.action === IepDeliveryAction.SEND_NOW) {
       await IepReportPublicationService.issue(reportId, { version: request.expected_version, versionId: found.versions[0]!.id }, principal.user.id);

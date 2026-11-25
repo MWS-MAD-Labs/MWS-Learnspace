@@ -1,3 +1,4 @@
+import { IepReportType } from "../generated/prisma/client";
 // Where a plan stands: none yet, being written, ready (marked by the coordinator), or closed (its report was made).
 export enum IepPlanStatus {
   NOT_STARTED = "NOT_STARTED",
@@ -140,7 +141,7 @@ export enum IepErrorMessage {
   NOTICE_NOT_PUBLISHED = "This report is not shared with the guardians yet",
   NOTICE_NOTHING_TO_RESEND = "Every guardian already got the email",
   NOTICE_PORTAL_CLOSED = "The family portal is closed. The email goes when it opens",
-  DELIVERY_NOT_ALLOWED = "Only an approved weekly report can be sent to the guardians on a schedule",
+  DELIVERY_NOT_ALLOWED = "Only an approved weekly report or one of the semester can be sent to the guardians on a schedule",
   DELIVERY_DATE_INVALID = "Choose a day from today to 60 days ahead",
   DELIVERY_NOTE_NO_GUARDIAN = "The student has no active guardian to send it to",
   DELIVERY_NOTE_STALE = "The report changed after it was approved",
@@ -173,3 +174,8 @@ const PERIOD_WORDS: IepReportWords = { when: "Period", addressed: "IEP Goal(s) a
 
 export const IEP_REPORT_WORDS: Record<"WEEKLY" | "MONTHLY" | "MID_SEMESTER" | "SEMESTER", IepReportWords> = { WEEKLY: WEEK_WORDS, MONTHLY: PERIOD_WORDS, MID_SEMESTER: PERIOD_WORDS, SEMESTER: PERIOD_WORDS };
 export const IEP_NARRATIVE_TITLE = "Narrative Summary";
+
+// The reports that go to the guardians on their own day: the weekly one when its week ends, and the one of the semester when the semester
+// ends. The monthly and the mid semester ones are shared by hand.
+export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.SEMESTER];
+export const isDeliveredBySchedule = (type: IepReportType) => DELIVERED_BY_SCHEDULE.includes(type);

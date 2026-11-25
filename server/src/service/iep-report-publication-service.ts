@@ -1,6 +1,6 @@
-import { IepErrorMessage } from "../constants/iep";
+import { IepErrorMessage, isDeliveredBySchedule } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepDeliveryState, IepNoticeState, IepPublicationStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepDeliveryState, IepNoticeState, IepPublicationStatus, IepReportStatus, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { personSelect, toGuardianCopy, toPerson, type GuardianCopy, type IepPerson, type IepReportResponse, type IepReportSnapshot } from "../model/iep-report-model";
@@ -69,7 +69,7 @@ export class IepReportPublicationService {
       });
       publicationId = created.id;
       // A weekly report that went out is sent, whoever sent it and whatever was planned for it.
-      if (report.report_type === IepReportType.WEEKLY) await tx.iepReport.update({ where: { id: reportId }, data: { delivery_state: IepDeliveryState.SENT, delivery_note: null } });
+      if (isDeliveredBySchedule(report.report_type)) await tx.iepReport.update({ where: { id: reportId }, data: { delivery_state: IepDeliveryState.SENT, delivery_note: null } });
     });
     // The report is out whether or not the mail goes, so a mail that fails never fails the publish.
     await GuardianNoticeService.reportPublished(studentId, publicationId);
