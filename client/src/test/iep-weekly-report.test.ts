@@ -1,9 +1,10 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { iepReportPath, iepReportSubmitPath } from "#lib/constants/api.ts";
+import { iepReportDecisionPath, iepReportPath, iepReportSubmitPath } from "#lib/constants/api.ts";
 import { IepWeeklyText } from "#lib/constants/copy.ts";
-import { IepPlanStatus } from "#lib/constants/iep.ts";
+import { IepPlanStatus, IepReportStatus } from "#lib/constants/iep.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepPlanInfo } from "./iep-fixtures.ts";
@@ -73,5 +74,28 @@ describe("the weekly report on the page of the week", () => {
 
     const steps = within(await screen.findByRole("list", { name: "Steps of the report" }));
     expect(steps.getAllByRole("listitem").map((row) => row.querySelector(".title")?.textContent)).toEqual(["Report made", "Sent for review", "Approved by the coordinator", "Not sent to guardians yet"]);
+  });
+
+  it("gives the coordinator Approve and Request Revision where the report is told, and approves with the version it was read at", async () => {
+    vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    const waiting = report({ status: IepReportStatus.COORDINATOR_REVIEW, can_review: true, can_submit: false });
+    const approved = report({ status: IepReportStatus.APPROVED, can_review: false, can_submit: false, version: 3 });
+    const fetch = open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(waiting), ok(approved)], [iepReportDecisionPath(REPORT_ID, "coordinator")]: [ok(approved)] });
+
+    const approve = await screen.findByRole("button", { name: "Approve" });
+    expect(screen.getByRole("button", { name: "Request Revision" })).toBeInTheDocument();
+    await userEvent.click(approve);
+
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(JSON.parse(String((calls(fetch, "POST")[0]![1] as RequestInit).body))).toMatchObject({ command: "APPROVE", expected_version: waiting.version, expected_report_version_id: waiting.current.id });
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Approve" })).toBeNull());
+  });
+
+  it("tells the SE teacher that the report waits for the coordinator, with nothing to press", async () => {
+    open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false }))] });
+
+    expect(await screen.findByText(IepWeeklyText.WAITING)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: IepWeeklyText.SEND })).toBeNull();
   });
 });

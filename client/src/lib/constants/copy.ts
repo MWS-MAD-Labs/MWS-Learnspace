@@ -1324,7 +1324,7 @@ export enum IepEvidenceFormText {
   CHALLENGES_REQUIRED = "Write the challenges of the week.",
   HOME_SCHOOL_REQUIRED = "Write at least one point for the home.",
   SUBMIT_TITLE = "Submit Week",
-  SUBMIT_MESSAGE = "Submitting locks this week. Only a manager can reopen it.",
+  SUBMIT_MESSAGE = "Submitting locks this week and sends its report to the SE Coordinator. Only a manager can reopen it.",
   SUBMIT_CONFIRM = "Submit Week",
   ACHIEVED_WARNING = "A goal marked achieved becomes achieved when the week is submitted.",
   REOPEN_TITLE = "Reopen Week",
@@ -1962,6 +1962,7 @@ export enum IepWeeklyText {
   NO_REPORT = "The weekly report is made once the week is submitted.",
   OPEN = "Open Report",
   SEND = "Send to Coordinator",
+  WAITING = "Waiting for the SE Coordinator to review it.",
 }
 
 export enum IepMonthSectionText {

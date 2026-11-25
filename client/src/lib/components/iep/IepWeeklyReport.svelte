@@ -7,6 +7,8 @@
   import { iepReportRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonSize } from "#lib/constants/ui.ts";
   import IepReportTimeline from "./IepReportTimeline.svelte";
+  import IepWeeklyReview from "./IepWeeklyReview.svelte";
+  import { IepReportStatus } from "#lib/constants/iep.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { toast } from "#lib/stores/toast.svelte.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
@@ -36,6 +38,14 @@
     if (id) void read(id);
   });
 
+  // After the coordinator decided here: the card reads the report again and the page of the student its weeks.
+  async function reloadAfterDecision(id: string) {
+    await read(id);
+    student.markStale();
+    void student.refreshIfStale();
+    onsent?.();
+  }
+
   async function send() {
     if (!detail || !detail.can_submit || sending) return;
     sending = true;
@@ -56,10 +66,20 @@
   <div class="line">
     <a class="link" href={iepReportRoute(studentId, report.id)}>{IepWeeklyText.OPEN}</a>
     <Badge label={REPORT_STATUS_LABEL[report.status as keyof typeof REPORT_STATUS_LABEL] ?? report.status} tone={REPORT_STATUS_TONE[report.status as keyof typeof REPORT_STATUS_TONE] ?? BadgeTone.NEUTRAL} />
+    <!-- Sent with the week; this is only the way out when it could not be sent then. -->
     {#if detail?.can_submit}
       <Button label={IepWeeklyText.SEND} size={ButtonSize.COMPACT} loading={sending} onclick={send} />
     {/if}
   </div>
+  {#if detail && detail.status === IepReportStatus.COORDINATOR_REVIEW && !detail.can_review}
+    <p class="muted" role="status">{IepWeeklyText.WAITING}</p>
+  {/if}
+  {#if detail?.can_review}
+    {@const decided = detail}
+    {#key `${decided.id}-${decided.version}`}
+      <IepWeeklyReview report={decided} onchanged={() => reloadAfterDecision(decided.id)} />
+    {/key}
+  {/if}
   {#if detail}<IepReportTimeline report={detail} />{/if}
   </div>
 {:else}
