@@ -801,17 +801,41 @@ describe("the weeks without school", () => {
       expect(screen.getByText(IepEvidenceVersionText.NO_CHANGES)).toBeInTheDocument();
     });
 
-    it("writes an older version again after asking, with the version the page read, and reads the week again", async () => {
-      vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    it("shows what a restore would do before it is made: the changes, the name the version gets, and that nothing is lost; Cancel sends nothing", async () => {
+      const fetch = await openVersions(draft(), WRITER, { [iepEvidenceRestorePath(PLAN_ID, 1)]: [ok(draft())] });
+      await screen.findByText("V0.3");
+
+      await userEvent.click(screen.getByRole("button", { name: "Restore V0.1" }));
+
+      const dialog = within(await screen.findByRole("dialog", { name: "Restore V0.1?" }));
+      expect(dialog.getByText("V0.4")).toBeInTheDocument();
+      expect(dialog.getByText(IepEvidenceVersionText.RESTORE_PREVIEW, { exact: false })).toBeInTheDocument();
+      // The week reads "Warm, eager and kind" now and "Warm and eager" in V0.1: the table says both.
+      expect(dialog.getByText("Warm, eager and kind")).toBeInTheDocument();
+      expect(dialog.getByText("Needs a reminder")).toBeInTheDocument();
+      await userEvent.click(dialog.getByRole("button", { name: IepEvidenceVersionText.CANCEL }));
+      expect(calls(fetch, "POST")).toHaveLength(0);
+      expect(screen.queryByRole("dialog", { name: "Restore V0.1?" })).toBeNull();
+    });
+
+    it("writes an older version again once the preview is confirmed, with the version the page read, and reads the week again", async () => {
       const fetch = await openVersions(draft(), WRITER, { [iepEvidenceRestorePath(PLAN_ID, 2)]: [ok(draft())] });
       await screen.findByText("V0.3");
 
       await userEvent.click(screen.getByRole("button", { name: "Restore V0.2" }));
-      expect(calls(fetch, "POST")).toHaveLength(0);
-      await userEvent.click(screen.getByRole("button", { name: "Restore V0.2" }));
+      await userEvent.click(within(await screen.findByRole("dialog", { name: "Restore V0.2?" })).getByRole("button", { name: IepEvidenceVersionText.RESTORE }));
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
       expect(sent(fetch, "POST")).toEqual({ week_starting: THIS_WEEK, expected_version: 3 });
+    });
+
+    it("says the week already reads like the version when the restore would change nothing", async () => {
+      await openVersions(draft(), WRITER, { [VERSIONS]: [ok({ items: [version(2, "SAVED", snapshot()), version(1, "SAVED", snapshot())] })] });
+      await screen.findByText("V0.2");
+
+      await userEvent.click(screen.getByRole("button", { name: "Restore V0.1" }));
+
+      expect(await screen.findByText(IepEvidenceVersionText.RESTORE_SAME)).toBeInTheDocument();
     });
 
     it("has no Restore for the latest version, for a reader, or for a week that was submitted", async () => {

@@ -3,6 +3,7 @@
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceVersionText } from "#lib/constants/copy.ts";
+  import IepVersionRestoreDialog from "./IepVersionRestoreDialog.svelte";
   import { IepEvidenceVersionAction } from "#lib/constants/iep.ts";
   import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepEvidenceVersionsState } from "#lib/stores/iep-evidence-versions.svelte.ts";
@@ -40,9 +41,8 @@
   };
   const TONE: Record<VersionChange, BadgeTone> = { [VersionChange.SAME]: BadgeTone.NEUTRAL, [VersionChange.CHANGED]: BadgeTone.INFO, [VersionChange.ADDED]: BadgeTone.SUCCESS, [VersionChange.REMOVED]: BadgeTone.WARNING };
 
-  async function restore(number: number) {
-    if (!evidence) return;
-    if (await versions.restore(number, evidence.version)) await week.load(week.week);
+  async function restore() {
+    if (evidence && (await versions.confirmRestore(evidence.version))) await week.load(week.week);
   }
 </script>
 
@@ -82,7 +82,7 @@
                 />
               {/if}
               {#if week.open && evidence?.can_write && item.version_number !== versions.latest}
-                <Button label={IepEvidenceVersionText.RESTORE} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={versions.restoring} ariaLabel="{IepEvidenceVersionText.RESTORE} {versionLabel(item)}" onclick={() => restore(item.version_number)} />
+                <Button label={IepEvidenceVersionText.RESTORE} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} ariaLabel="{IepEvidenceVersionText.RESTORE} {versionLabel(item)}" onclick={() => versions.previewRestore(item.version_number)} />
               {/if}
             </td>
           </tr>
@@ -123,6 +123,8 @@
     {/if}
   </div>
 {/if}
+
+<IepVersionRestoreDialog {versions} onrestore={restore} />
 
 <style lang="scss">
   .versions {

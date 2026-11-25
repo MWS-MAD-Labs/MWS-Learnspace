@@ -1,9 +1,9 @@
 import { fetchEvidenceVersions, restoreEvidenceVersion } from "#lib/api/iep-evidence-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepEvidenceVersionText, ToastMessage } from "#lib/constants/copy.ts";
-import { changedOnly, diffVersions } from "#lib/utils/iep-evidence-versions.ts";
+import { IepEvidenceVersionAction } from "#lib/constants/iep.ts";
+import { changedOnly, diffVersions, versionNames } from "#lib/utils/iep-evidence-versions.ts";
 import type { EvidenceVersion } from "#lib/validation/iep-evidence.ts";
-import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
 // The versions of the evidence of one week: the list, the change a version made, and writing an older one again.
@@ -61,19 +61,51 @@ export class IepEvidenceVersionsState {
     return { older, newer, differences: this.showAll ? all : changedOnly(all), same: changedOnly(all).length === 0 };
   }
 
-  // Asks first, then writes the version again as the newest. Returns true when it was written, for the page to read the week again.
-  async restore(number: number, expectedVersion: number): Promise<boolean> {
-    if (this.restoring) return false;
-    if (!(await confirm.ask({ title: IepEvidenceVersionText.RESTORE_TITLE, message: IepEvidenceVersionText.RESTORE_MESSAGE, confirmLabel: IepEvidenceVersionText.RESTORE }))) return false;
+  // ---- Writing an older version again
+
+  // The version whose restore is being looked at, by number; null while none is.
+  previewing = $state<number | null>(null);
+
+  previewRestore(number: number) {
+    this.previewing = number;
+  }
+
+  closePreview() {
+    this.previewing = null;
+  }
+
+  // The names of the versions now, and the name the restored one will get.
+  get names(): Map<number, string> {
+    return versionNames(this.items);
+  }
+
+  get resultName(): string {
+    return versionNames([...this.items, { version_number: this.latest + 1, action: IepEvidenceVersionAction.RESTORED }]).get(this.latest + 1) ?? "";
+  }
+
+  // What the restore changes: the week as it reads now against the version chosen, only what differs.
+  get restoreChanges() {
+    const chosen = this.items.find((item) => item.version_number === this.previewing);
+    const current = this.items[0];
+    if (!chosen || !current) return null;
+    return changedOnly(diffVersions(current.snapshot, chosen.snapshot));
+  }
+
+  // Writes the version chosen as the newest. Returns true when it was written, for the page to read the week again.
+  async confirmRestore(expectedVersion: number): Promise<boolean> {
+    if (this.restoring || this.previewing === null) return false;
+    const number = this.previewing;
     this.restoring = true;
     const result = await restoreEvidenceVersion(this.planId, number, { week_starting: this.week, expected_version: expectedVersion });
     this.restoring = false;
     if (result.status === LoadStatus.OK) {
       toast.success(IepEvidenceVersionText.RESTORED);
       this.compared = null;
+      this.previewing = null;
       await this.load();
       return true;
     }
+    this.previewing = null;
     if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) toast.error(result.message);
     else if (result.status !== LoadStatus.REDIRECTING) toast.error(ToastMessage.FAILED);
     return false;
