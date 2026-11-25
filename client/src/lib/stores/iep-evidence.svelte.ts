@@ -30,6 +30,7 @@ import {
   WeeklySection,
 } from "#lib/utils/iep-evidence.ts";
 import { attachmentIssue, imageSize, isImageFile, isImageType, photoTooSmall } from "#lib/utils/iep-attachments.ts";
+import { type CropView, type PhotoSize, clampView, cropRect, initialView, isInitialView, maxZoom, panView, renderCrop, ZOOM_STEP, zoomView } from "#lib/utils/iep-photo-crop.ts";
 import type { Evidence, EvidenceAttachment } from "#lib/validation/iep-evidence.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -343,6 +344,11 @@ export class IepEvidenceWeekState {
 
   choose(file: File | null) {
     this.#forget(this.chosenPreview);
+    this.cropping = false;
+    this.cropSource = null;
+    this.cropNatural = null;
+    this.#forget(this.cropUrl);
+    this.cropUrl = null;
     this.chosen = file;
     this.chosenPreview = file && isImageFile(file) ? this.#objectUrl(file) : null;
     this.attachError = file ? attachmentIssue(file, this.attachments.length) : null;
@@ -354,7 +360,90 @@ export class IepEvidenceWeekState {
   // A photo under the least size is told before it is sent; the server holds the same rule.
   async #checkSize(file: File) {
     const size = await imageSize(file);
-    if (size && photoTooSmall(size) && this.chosen === file) this.attachError = IepEvidenceText.ATTACH_SMALL_ERROR;
+    if (this.chosen !== file) return;
+    if (size && photoTooSmall(size)) this.attachError = IepEvidenceText.ATTACH_SMALL_ERROR;
+    else if (size) this.#openCrop(file, size);
+  }
+
+  // ---- Choosing which part of the photo stays
+
+  // The photo is looked at and cut to the shape of every photo before it is added. Where the browser cannot read the photo, there is no cutting
+  // and the server keeps the middle of it.
+  cropping = $state(false);
+  cropSource = $state<File | null>(null);
+  cropNatural = $state<PhotoSize | null>(null);
+  cropView = $state<CropView | null>(null);
+  cropUrl = $state<string | null>(null);
+
+  #openCrop(file: File, size: PhotoSize) {
+    this.cropSource = file;
+    this.cropNatural = size;
+    this.cropView = initialView(size);
+    this.#forget(this.cropUrl);
+    this.cropUrl = this.#objectUrl(file);
+    this.cropping = true;
+  }
+
+  // How far the photo may be come closer to, and where the part that stays is, for the controls.
+  get cropMaxZoom(): number {
+    return this.cropNatural ? maxZoom(this.cropNatural) : 1;
+  }
+
+  get cropRect() {
+    return this.cropNatural && this.cropView ? cropRect(this.cropNatural, this.cropView) : null;
+  }
+
+  get canZoomIn(): boolean {
+    return !!this.cropView && this.cropView.zoom < this.cropMaxZoom;
+  }
+
+  get canZoomOut(): boolean {
+    return !!this.cropView && this.cropView.zoom > 1;
+  }
+
+  setZoom(zoom: number) {
+    if (this.cropNatural && this.cropView) this.cropView = zoomView(this.cropNatural, this.cropView, zoom);
+  }
+
+  zoomIn() {
+    if (this.cropView) this.setZoom(this.cropView.zoom + ZOOM_STEP);
+  }
+
+  zoomOut() {
+    if (this.cropView) this.setZoom(this.cropView.zoom - ZOOM_STEP);
+  }
+
+  pan(move: { dx: number; dy: number }, frameWidth: number) {
+    if (this.cropNatural && this.cropView) this.cropView = panView(this.cropNatural, this.cropView, move, frameWidth);
+  }
+
+  // Back to the whole photo, in the middle.
+  resetCrop() {
+    if (this.cropNatural) this.cropView = initialView(this.cropNatural);
+  }
+
+  // The photo that was chosen is looked at again to change what stays.
+  adjustCrop() {
+    if (this.cropSource && this.cropNatural && this.cropUrl) this.cropping = true;
+  }
+
+  // Keeps the part chosen: drawn to the shape and the size it is saved at, and shown as it will be. The whole photo in the middle is not drawn
+  // again: the server keeps the same part of it, and the photo is not made worse.
+  async applyCrop() {
+    const file = this.cropSource;
+    if (!file || !this.cropNatural || !this.cropView) return;
+    const view = clampView(this.cropNatural, this.cropView);
+    const cut = isInitialView(this.cropNatural, view) ? null : await renderCrop(file, cropRect(this.cropNatural, view));
+    this.cropping = false;
+    if (!cut) return;
+    this.#forget(this.chosenPreview);
+    this.chosen = cut;
+    this.chosenPreview = this.#objectUrl(cut);
+  }
+
+  // Leaves without a photo.
+  cancelCrop() {
+    this.choose(null);
   }
 
   // The preview of a photo added, read with the authorization of the page; a file that is not a photo has none.
@@ -371,6 +460,7 @@ export class IepEvidenceWeekState {
   // Lets go of every picture, for when the page is left.
   releasePreviews() {
     this.#forget(this.chosenPreview);
+    this.#forget(this.cropUrl);
     for (const url of Object.values(this.previews)) this.#forget(url);
     this.chosenPreview = null;
     this.previews = {};

@@ -1,11 +1,12 @@
 <script lang="ts">
   import { Download, FileText, Trash2, Upload, X } from "@lucide/svelte";
   import { onDestroy } from "svelte";
-  import { Badge, Button, IconButton } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Dialog, IconButton } from "#lib/components/ui/index.ts";
+  import IepPhotoCropper from "./IepPhotoCropper.svelte";
   import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { IepEvidenceText } from "#lib/constants/copy.ts";
-  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
     import { ATTACHMENT_ACCEPT, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
   import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
@@ -92,7 +93,7 @@
             {/key}
           {:else}
             <div class="chosen" aria-label={IepEvidenceText.ATTACH_CHOSEN}>
-              <div class="thumb" aria-hidden="true">
+              <div class="thumb" aria-hidden={week.chosenPreview ? undefined : "true"}>
                 {#if week.chosenPreview}
                   <img src={week.chosenPreview} alt={IepEvidenceText.ATTACH_PREVIEW} />
                 {:else}
@@ -103,6 +104,9 @@
                 <span class="name" title={week.chosen.name}>{week.chosen.name}</span>
                 <span class="muted">{formatFileSize(week.chosen.size)}</span>
               </div>
+              {#if week.cropSource}
+                <Button label={IepEvidenceText.CROP_ADJUST} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.adjustCrop()} />
+              {/if}
               <IconButton label={IepEvidenceText.ATTACH_CANCEL} icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.choose(null)} />
             </div>
           {/if}
@@ -116,6 +120,14 @@
       {/if}
     {/if}
 </div>
+
+<Dialog id="iep-photo-crop" title={IepEvidenceText.CROP_TITLE} open={week.cropping} onclose={() => week.cancelCrop()}>
+  <IepPhotoCropper state={week} />
+  {#snippet footer()}
+    <Button label={IepEvidenceText.ATTACH_CANCEL} variant={ButtonVariant.GHOST} onclick={() => week.cancelCrop()} />
+    <Button label={IepEvidenceText.CROP_USE} onclick={() => week.applyCrop()} />
+  {/snippet}
+</Dialog>
 
 <style lang="scss">
   .files {
@@ -217,8 +229,14 @@
     }
   }
 
-  .chosen .thumb {
-    width: 4.5rem;
+  // What was chosen is shown as large as it will be seen, in the shape it is saved at.
+  .chosen {
+    flex-wrap: wrap;
+
+    .thumb {
+      width: 100%;
+      max-width: 22rem;
+    }
   }
 
   .file .thumb {
