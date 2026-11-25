@@ -2,6 +2,8 @@ export enum ButtonVariant {
   DEFAULT = "default",
   OUTLINE = "outline",
   GHOST = "ghost",
+  // Text in the colour of the brand, for the actions in a row of a list (Compare, Restore).
+  LINK = "link",
 }
 
 export enum ButtonType {

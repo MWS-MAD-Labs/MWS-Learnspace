@@ -66,7 +66,7 @@
           <tr class:active={versions.compared === item.version_number}>
             <th scope="row">
               <span class="name">{versionLabel(item)}</span>
-              {#if item.version_number === versions.latest}<span class="latest">{IepEvidenceVersionText.LATEST}</span>{/if}
+              {#if item.version_number === versions.latest}<Badge label={IepEvidenceVersionText.LATEST} dot={false} compact />{/if}
             </th>
             <td>{ACTION[item.action]}</td>
             <td>{item.author.split("@")[0]}</td>
@@ -75,14 +75,14 @@
               {#if versions.items.length > 1}
                 <Button
                   label={IepEvidenceVersionText.COMPARE}
-                  variant={ButtonVariant.OUTLINE}
+                  variant={ButtonVariant.LINK}
                   size={ButtonSize.COMPACT}
                   ariaLabel="{IepEvidenceVersionText.COMPARE} {versionLabel(item)}"
                   onclick={() => versions.compare(item.version_number)}
                 />
               {/if}
               {#if week.open && evidence?.can_write && item.version_number !== versions.latest}
-                <Button label={IepEvidenceVersionText.RESTORE} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} loading={versions.restoring} ariaLabel="{IepEvidenceVersionText.RESTORE} {versionLabel(item)}" onclick={() => restore(item.version_number)} />
+                <Button label={IepEvidenceVersionText.RESTORE} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={versions.restoring} ariaLabel="{IepEvidenceVersionText.RESTORE} {versionLabel(item)}" onclick={() => restore(item.version_number)} />
               {/if}
             </td>
           </tr>
@@ -94,8 +94,8 @@
       <div class="compare" role="region" aria-label={IepEvidenceVersionText.COMPARE}>
         <header class="head">
           <h3>{versionLabel(comparison.older)} {IepEvidenceVersionText.TO} {versionLabel(comparison.newer)}</h3>
-          <Button label={versions.showAll ? IepEvidenceVersionText.SHOW_CHANGES : IepEvidenceVersionText.SHOW_ALL} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} onclick={() => (versions.showAll = !versions.showAll)} />
-          <Button label={IepEvidenceVersionText.CLOSE} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} onclick={() => versions.clear()} />
+          <Button label={versions.showAll ? IepEvidenceVersionText.SHOW_CHANGES : IepEvidenceVersionText.SHOW_ALL} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => (versions.showAll = !versions.showAll)} />
+          <Button label={IepEvidenceVersionText.CLOSE} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => versions.clear()} />
         </header>
         {#if comparison.same && !versions.showAll}
           <p class="hint">{IepEvidenceVersionText.NO_CHANGES}</p>
@@ -165,6 +165,7 @@
 
     &.active {
       background: var(--color-primary-soft);
+      box-shadow: inset 3px 0 0 var(--color-primary);
     }
   }
 
@@ -175,8 +176,9 @@
   .tools {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
 
   .visually-hidden {
@@ -188,14 +190,10 @@
   }
 
   .name {
+    margin-inline-end: var(--space-2);
     font-weight: 600;
   }
 
-  .latest {
-    color: var(--color-primary);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
 
   .compare {
     display: flex;

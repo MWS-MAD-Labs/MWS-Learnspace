@@ -79,6 +79,15 @@
     @include button-ghost;
   }
 
+  .link {
+    @include button-link;
+  }
+
+  .link.compact {
+    min-height: 1.75rem;
+    padding: 0 var(--space-2);
+  }
+
   .hidden {
     visibility: hidden;
   }

@@ -82,7 +82,7 @@
   legend {
     padding: 0;
     margin-bottom: var(--space-2);
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
     font-weight: 600;
   }
 

@@ -2,10 +2,11 @@
   import { BadgeTone } from "#lib/constants/ui.ts";
 
   // A status is a colored dot and its name. A plain label (a duty, a kind) passes dot={false}.
-  let { label, tone = BadgeTone.NEUTRAL, dot = true }: { label: string; tone?: BadgeTone; dot?: boolean } = $props();
+  // `compact` is a small mark of the brand colour next to a name, such as the latest version.
+  let { label, tone = BadgeTone.NEUTRAL, dot = true, compact = false }: { label: string; tone?: BadgeTone; dot?: boolean; compact?: boolean } = $props();
 </script>
 
-<span class="badge {tone}" class:plain={!dot}>{label}</span>
+<span class="badge {tone}" class:plain={!dot} class:compact>{label}</span>
 
 <style lang="scss">
   .badge {
@@ -35,6 +36,16 @@
 
   .primary {
     --badge-dot: var(--color-primary);
+  }
+
+  .compact {
+    min-height: 1.125rem;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: var(--text-xs);
+    font-weight: 600;
   }
 
   .info {

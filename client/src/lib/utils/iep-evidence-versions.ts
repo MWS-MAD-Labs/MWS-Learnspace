@@ -45,20 +45,19 @@ export function diffVersions(older: EvidenceVersionSnapshot, newer: EvidenceVers
 
 export const changedOnly = (differences: readonly VersionDifference[]) => differences.filter((item) => item.change !== VersionChange.SAME);
 
-// How the versions are named: the first is V1, each save after it a small step (V1.1, V1.2), and a submit a big one (V2), after which the
-// small steps start again (V2.1). A version written again is a small step too. Worked out from the list, whichever way it is ordered.
+// How the versions are named: they begin at V0.1, each save after it a small step (V0.2, V0.3 ...), and a submit the next big one (V1.0), after which
+// the small steps start again (V1.1) until the next submit (V2.0). A version written again is a small step too. Worked out from the list,
+// whichever way it is ordered.
 export function versionNames(items: readonly Pick<EvidenceVersion, "version_number" | "action">[]): Map<number, string> {
   const names = new Map<number, string>();
-  let major = 1;
+  let major = 0;
   let minor = 0;
-  [...items]
-    .sort((a, b) => a.version_number - b.version_number)
-    .forEach((item, index) => {
-      if (index > 0 && item.action === IepEvidenceVersionAction.SUBMITTED) {
-        major += 1;
-        minor = 0;
-      } else if (index > 0) minor += 1;
-      names.set(item.version_number, minor === 0 ? `V${major}` : `V${major}.${minor}`);
-    });
+  for (const item of [...items].sort((a, b) => a.version_number - b.version_number)) {
+    if (item.action === IepEvidenceVersionAction.SUBMITTED) {
+      major += 1;
+      minor = 0;
+    } else minor += 1;
+    names.set(item.version_number, `V${major}.${minor}`);
+  }
   return names;
 }

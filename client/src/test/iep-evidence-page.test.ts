@@ -750,21 +750,21 @@ describe("the weeks without school", () => {
     it("lists the versions, the newest first and marked as the latest, with how each came to be and who made it", async () => {
       await openVersions();
 
-      await screen.findByText("V1.2");
+      await screen.findByText("V0.3");
       const list = within(document.getElementById("weekly-versions")!);
       const rows = list.getAllByRole("row").slice(1);
       expect(rows.map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.trim()))).toEqual([["Saved", "sari", "24 Nov 2026, 10:00"], ["Saved", "sari", "24 Nov 2026, 10:00"], ["Saved", "sari", "24 Nov 2026, 10:00"]]);
-      expect(rows.map((row) => within(row).getByRole("rowheader").textContent?.replace(/\s+/g, " ").trim())).toEqual(["V1.2 Latest", "V1.1", "V1"]);
+      expect(rows.map((row) => within(row).getByRole("rowheader").textContent?.replace(/\s+/g, " ").trim())).toEqual(["V0.3 Latest", "V0.2", "V0.1"]);
     });
 
     it("shows what a version changed from the one after it, with only the changes at first and everything on request", async () => {
       await openVersions();
-      await screen.findByText("V1.2");
+      await screen.findByText("V0.3");
 
-      await userEvent.click(screen.getByRole("button", { name: "Compare V1" }));
+      await userEvent.click(screen.getByRole("button", { name: "Compare V0.1" }));
 
       const compare = within(screen.getByRole("region", { name: IepEvidenceVersionText.COMPARE }));
-      expect(compare.getByRole("heading", { name: "V1 to V1.1" })).toBeInTheDocument();
+      expect(compare.getByRole("heading", { name: "V0.1 to V0.2" })).toBeInTheDocument();
       expect(compare.getByText("Needs a reminder")).toBeInTheDocument();
       expect(compare.queryByText("Practise names at dinner")).toBeNull();
       await userEvent.click(compare.getByRole("button", { name: IepEvidenceVersionText.SHOW_ALL }));
@@ -775,20 +775,20 @@ describe("the weeks without school", () => {
 
     it("sets the latest version against the one before it, since nothing comes after it", async () => {
       await openVersions();
-      await screen.findByText("V1.2");
+      await screen.findByText("V0.3");
 
-      await userEvent.click(screen.getByRole("button", { name: "Compare V1.2" }));
+      await userEvent.click(screen.getByRole("button", { name: "Compare V0.3" }));
 
       const compare = within(screen.getByRole("region", { name: IepEvidenceVersionText.COMPARE }));
-      expect(compare.getByRole("heading", { name: "V1.1 to V1.2" })).toBeInTheDocument();
+      expect(compare.getByRole("heading", { name: "V0.2 to V0.3" })).toBeInTheDocument();
       expect(compare.getByText("Greeted three classmates")).toBeInTheDocument();
     });
 
     it("says nothing changed when two versions are the same", async () => {
       await openVersions(draft(), WRITER, { [VERSIONS]: [ok({ items: [version(2, "SAVED", snapshot()), version(1, "SAVED", snapshot())] })] });
-      await screen.findByText("V1.1");
+      await screen.findByText("V0.2");
 
-      await userEvent.click(screen.getByRole("button", { name: "Compare V1" }));
+      await userEvent.click(screen.getByRole("button", { name: "Compare V0.1" }));
 
       expect(screen.getByText(IepEvidenceVersionText.NO_CHANGES)).toBeInTheDocument();
     });
@@ -796,11 +796,11 @@ describe("the weeks without school", () => {
     it("writes an older version again after asking, with the version the page read, and reads the week again", async () => {
       vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       const fetch = await openVersions(draft(), WRITER, { [iepEvidenceRestorePath(PLAN_ID, 2)]: [ok(draft())] });
-      await screen.findByText("V1.2");
+      await screen.findByText("V0.3");
 
-      await userEvent.click(screen.getByRole("button", { name: "Restore V1.1" }));
+      await userEvent.click(screen.getByRole("button", { name: "Restore V0.2" }));
       expect(calls(fetch, "POST")).toHaveLength(0);
-      await userEvent.click(screen.getByRole("button", { name: "Restore V1.1" }));
+      await userEvent.click(screen.getByRole("button", { name: "Restore V0.2" }));
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
       expect(sent(fetch, "POST")).toEqual({ week_starting: THIS_WEEK, expected_version: 3 });
@@ -808,18 +808,18 @@ describe("the weeks without school", () => {
 
     it("has no Restore for the latest version, for a reader, or for a week that was submitted", async () => {
       await openVersions();
-      await screen.findByText("V1.2");
-      expect(screen.queryByRole("button", { name: "Restore V1.2" })).toBeNull();
+      await screen.findByText("V0.3");
+      expect(screen.queryByRole("button", { name: "Restore V0.3" })).toBeNull();
       expect(screen.getAllByRole("button", { name: /^Restore V/ })).toHaveLength(2);
       cleanup();
 
       await openVersions({ ...draft(), can_write: false }, READER);
-      await screen.findByText("V1.2");
+      await screen.findByText("V0.3");
       expect(screen.queryByRole("button", { name: /^Restore V/ })).toBeNull();
       cleanup();
 
       await openVersions(evidenceWeek({ state: IepEvidenceState.SUBMITTED, version: 3, can_write: false, strengths: "x" }));
-      await screen.findByText("V1.2");
+      await screen.findByText("V0.3");
       expect(screen.queryByRole("button", { name: /^Restore V/ })).toBeNull();
     });
   });

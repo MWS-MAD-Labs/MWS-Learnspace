@@ -89,6 +89,18 @@
   }
 }
 
+// An action that reads as text in a row of a list: burgundy, no box, underlined on hover.
+@mixin button-link {
+  background: none;
+  color: var(--color-primary);
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
 // Compact label/value rows used by read-only IEP details.
 @mixin iep-detail-list($label-width: 10rem) {
   display: grid;
