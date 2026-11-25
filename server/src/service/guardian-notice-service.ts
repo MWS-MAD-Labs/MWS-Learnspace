@@ -1,3 +1,5 @@
+import { IepErrorMessage } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
 import { GUARDIAN_NOTICE_SUBJECT, GUARDIAN_SIGN_IN_PATH } from "../constants/guardian-auth";
 import { LIMITS } from "../constants/limits";
 import { IepNoticeState } from "../generated/prisma/client";
@@ -29,5 +31,31 @@ export class GuardianNoticeService {
       return { publication_id: publicationId, email: emails[index]!, state: result.status === "fulfilled" ? IepNoticeState.SENT : IepNoticeState.FAILED, error: result.status === "rejected" ? String(result.reason).slice(0, LIMITS.IEP_REASON_MAX) : null };
     });
     await prismaClient.iepReportNotice.createMany({ data: rows, skipDuplicates: true });
+  }
+
+  // The mail again to the addresses that did not get it: the ones that failed, or were left while the portal was closed. An address that got
+  // it is not mailed twice. The result of each replaces what was kept, so the staff see where it stands now.
+  static async resend(studentId: string, publicationId: string): Promise<void> {
+    const student = await prismaClient.student.findUnique({ where: { id: studentId }, select: { full_name: true } });
+    const guardians = await prismaClient.guardian.findMany({ where: { student_id: studentId, is_active: true }, select: { email: true } });
+    const notices = await prismaClient.iepReportNotice.findMany({ where: { publication_id: publicationId }, select: { email: true, state: true } });
+    const done = new Set(notices.filter((notice) => notice.state === IepNoticeState.SENT).map((notice) => notice.email));
+    const emails = [...new Set(guardians.map((guardian) => guardian.email))].filter((email) => !done.has(email));
+    if (!student || emails.length === 0) throw new ResponseError(409, IepErrorMessage.NOTICE_NOTHING_TO_RESEND);
+    if (!(await GuardianPortalService.status()).open) throw new ResponseError(409, IepErrorMessage.NOTICE_PORTAL_CLOSED);
+
+    const signInUrl = `${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}`;
+    const results = await Promise.allSettled(emails.map((to) => sendMail(noticeMail({ to, subject: GUARDIAN_NOTICE_SUBJECT, studentName: student.full_name, signInUrl }))));
+    for (const [index, result] of results.entries()) {
+      if (result.status === "rejected") logger.error("Guardian report notice was not sent again", { error: result.reason });
+      const state = result.status === "fulfilled" ? IepNoticeState.SENT : IepNoticeState.FAILED;
+      const error = result.status === "rejected" ? String(result.reason).slice(0, LIMITS.IEP_REASON_MAX) : null;
+      const email = emails[index]!;
+      await prismaClient.iepReportNotice.upsert({
+        where: { publication_id_email: { publication_id: publicationId, email } },
+        create: { publication_id: publicationId, email, state, error },
+        update: { state, error, created_at: new Date() },
+      });
+    }
   }
 }

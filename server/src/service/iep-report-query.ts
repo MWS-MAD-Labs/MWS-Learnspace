@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepDeliveryState, IepEvidenceStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepDeliveryState, IepEvidenceStatus, IepNoticeState, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
@@ -190,6 +190,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
   const published = report.publications[0] ?? null;
   const latest = report.versions[0]!;
   const meta = await reportSheetMeta(prismaClient, report.student_id);
+  const waiting = published ? await prismaClient.iepReportNotice.count({ where: { publication_id: published.id, state: { not: IepNoticeState.SENT } } }) : 0;
   const ended = periodEnded(report.period_end);
   // Sent as soon as the weeks it stands on are written, not at the end of its days.
   const ready = await readyToSend(report);
@@ -238,6 +239,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
       : null,
     delivery: deliveryOf(report, published, guardianCount, has(principal, Permission.IEP_MANAGE)),
     // An approved report whose evidence did not change, not yet published in this version, with a guardian to show it to.
+    can_resend: has(principal, Permission.IEP_MANAGE) && waiting > 0,
     can_publish:
       has(principal, Permission.IEP_MANAGE) &&
       report.status === IepReportStatus.APPROVED &&

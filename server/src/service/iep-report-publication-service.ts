@@ -75,6 +75,15 @@ export class IepReportPublicationService {
     await GuardianNoticeService.reportPublished(studentId, publicationId);
   }
 
+  // The email again to the guardians who did not get it, for the publication that is out now.
+  static async resendNotices(reportId: string, principal: AuthPrincipal): Promise<IepReportResponse> {
+    const report = await loadReadableReport(reportId, principal);
+    const published = report.publications[0];
+    if (!published) throw new ResponseError(409, IepErrorMessage.NOTICE_NOT_PUBLISHED);
+    await GuardianNoticeService.resend(report.student_id, published.id);
+    return toResponse(await loadReport(prismaClient, reportId), principal);
+  }
+
   // What the guardians will read, from the version of the report as it is now: the same copy as the one made on publishing, shown to the staff
   // before it goes. Nothing is kept.
   static async preview(reportId: string, principal: AuthPrincipal): Promise<GuardianCopy> {

@@ -149,6 +149,7 @@ export type IepReportReviewResponse = {
   created_at: string;
 };
 
+// `can_resend`: the coordinator can mail again the guardians who did not get the email of the report that is out.
 export type IepReportResponse = {
   id: string;
   student: { id: string; nis: string | null; full_name: string };
@@ -174,6 +175,7 @@ export type IepReportResponse = {
   // The publication guardians see now, if any.
   publication: IepPublicationSummary | null;
   can_publish: boolean;
+  can_resend: boolean;
   // How the approved weekly report goes to the guardians; null for any other report.
   delivery: IepDeliveryResponse | null;
 };

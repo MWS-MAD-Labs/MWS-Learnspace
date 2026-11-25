@@ -871,6 +871,49 @@ describe("publishing to guardians", () => {
     expect((await publications(manager, second.report.id)).body.data!.items[0]!.guardians.every((item) => item.notice === null)).toBe(true);
   });
 
+  it("mails again only the guardians who did not get the email, shows the result in place, and refuses when nobody is left or the portal is closed", async () => {
+    await openPortalToday();
+    await addGuardian("Siti Ibu");
+    await addGuardian("Budi Wali");
+    const { report } = await approvedWeek("ana", teacher, W2);
+    const manager = await signIn(coordinator, MANAGER);
+    const resend = () => call<IepReportResponse>("POST", `/api/iep/reports/${report.id}/notices/resend`, manager);
+    const failing = spyOn(mailer, "sendMail").mockRejectedValueOnce(new Error("smtp down"));
+    await publish(manager, report);
+    failing.mockRestore();
+    const states = async () => Object.fromEntries((await publications(manager, report.id)).body.data!.items[0]!.guardians.map((item) => [item.full_name, item.notice?.state]));
+    expect(Object.values(await states()).sort()).toEqual(["FAILED", "SENT"]);
+    expect((await call<IepReportResponse>("GET", `/api/iep/reports/${report.id}`, manager)).body.data!.can_resend).toBe(true);
+    testOutbox.length = 0;
+
+    const again = await resend();
+
+    expect(again.status).toBe(200);
+    expect(testOutbox).toHaveLength(1);
+    expect(Object.values(await states())).toEqual(["SENT", "SENT"]);
+    expect(again.body.data!.can_resend).toBe(false);
+    expect((await resend()).status).toBe(409);
+    expect(testOutbox).toHaveLength(1);
+
+    await prismaClient.iepReportNotice.updateMany({ where: {}, data: { state: "SKIPPED" } });
+    await closePortalFixture();
+    const closed = await resend();
+    expect(closed.status).toBe(409);
+    expect(closed.body.errors).toBe(IepErrorMessage.NOTICE_PORTAL_CLOSED);
+  });
+
+  it("lets only the coordinator mail again, and only for a report that is out", async () => {
+    await addGuardian("Siti Ibu");
+    const { report } = await approvedWeek("ana", teacher, W2);
+    const manager = await signIn(coordinator, MANAGER);
+
+    expect((await call("POST", `/api/iep/reports/${report.id}/notices/resend`, manager)).status).toBe(409);
+    await publish(manager, report);
+    expect((await call("POST", `/api/iep/reports/${report.id}/notices/resend`, await signIn(teacher, WRITER))).status).toBe(403);
+    expect((await call("POST", `/api/iep/reports/${crypto.randomUUID()}/notices/resend`, manager)).status).toBe(404);
+    expect((await call<IepReportResponse>("GET", `/api/iep/reports/${report.id}`, await signIn(teacher, WRITER))).body.data!.can_resend).toBe(false);
+  });
+
   it("shows the staff what the guardians will read before it is sent, the same as what is published, without the scores, strategies or the people", async () => {
     await addGuardian("Siti Ibu");
     const { report } = await approvedWeek("ana", teacher, W2);

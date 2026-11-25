@@ -218,6 +218,9 @@ iepRouter.post(
   ...canManage,
   (c) => IepController.publishReport(c),
 );
+iepRouter.post("/reports/:id/notices/resend", writeLimiterMiddleware, ...canManage, (c) =>
+  IepController.resendNotices(c),
+);
 iepRouter.put("/reports/:id/delivery", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.setReportDelivery(c),
 );
