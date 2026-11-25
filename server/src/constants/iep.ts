@@ -59,10 +59,7 @@ export enum IepReportQueue {
 
 export enum IepNarrativeMessage {
   NOT_FOUND = "Narrative text not found",
-  EXISTS = "This score already has a text with this title",
-  FULL = "This score already has the most texts it can hold",
   INVALID_SCORE = "Score must be a whole number from 1 to 5",
-  INVALID_ACTIVE = "Active must be true or false",
 }
 
 export enum IepErrorMessage {

@@ -10,24 +10,18 @@ const body = async (c: Ctx) => c.req.json().catch(() => null);
 
 export class IepNarrativeController {
   static async list(c: Ctx) {
-    const query = Validation.validate(IepNarrativeValidation.QUERY, c.req.query());
-    return c.json({ data: await IepNarrativeTemplateService.list(query, c.get("principal")) });
+    return c.json({ data: await IepNarrativeTemplateService.list(c.get("principal")) });
   }
 
-  static async create(c: Ctx) {
-    const request = Validation.validate(IepNarrativeValidation.CREATE, await body(c));
-    return c.json({ data: await IepNarrativeTemplateService.create(request, c.get("principal")) }, 201);
-  }
-
-  static async update(c: Ctx) {
+  static async save(c: Ctx) {
     const params = Validation.validate(IepNarrativeValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepNarrativeValidation.UPDATE, await body(c));
-    return c.json({ data: await IepNarrativeTemplateService.update(params.id, request, c.get("principal")) });
+    const request = Validation.validate(IepNarrativeValidation.SAVE, await body(c));
+    return c.json({ data: await IepNarrativeTemplateService.save(params.score, request, c.get("principal")) });
   }
 
-  static async setActive(c: Ctx) {
+  static async clear(c: Ctx) {
     const params = Validation.validate(IepNarrativeValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepNarrativeValidation.ACTIVE, await body(c));
-    return c.json({ data: await IepNarrativeTemplateService.setActive(params.id, request, c.get("principal")) });
+    await IepNarrativeTemplateService.clear(params.score, c.get("principal"));
+    return c.json({ data: true });
   }
 }

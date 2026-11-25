@@ -1720,25 +1720,19 @@ model IepCatalogItem {
   @@map("iep_catalog_items")
 }
 
-// The words an SE teacher keeps for a score, for their own use in the narrative of a month or a semester of any of their students, and then
-// change for that student. Each teacher has their own. The narrative of a report is a copy: it holds no link back here.
+// The words an SE teacher keeps for a score, one text for each of the five scores, for use in the narrative of a month or a semester of any of
+// their students, and then changed for that student. Each teacher has their own. The narrative of a report is a copy: it holds no link back here.
 model IepNarrativeTemplate {
-  id            String   @id @default(uuid()) @db.Uuid
+  id         String   @id @default(uuid()) @db.Uuid
   // 1 (Not Yet Observed) to 5 (Independent).
-  score         Int
-  title         String   @db.VarChar(100)
-  // The title in lower case, unique within a score.
-  title_key     String   @db.VarChar(100)
-  text          String   @db.VarChar(1500)
-  position      Int
-  is_active     Boolean  @default(true)
-  version       Int      @default(1)
-  owner_id      String   @db.Uuid
-  owner         User     @relation(fields: [owner_id], references: [id], onDelete: Cascade)
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  score      Int
+  text       String   @db.VarChar(1500)
+  version    Int      @default(1)
+  owner_id   String   @db.Uuid
+  owner      User     @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  @@unique([owner_id, score, title_key])
-  @@index([owner_id, score, is_active, position])
+  @@unique([owner_id, score])
   @@map("iep_narrative_templates")
 }
