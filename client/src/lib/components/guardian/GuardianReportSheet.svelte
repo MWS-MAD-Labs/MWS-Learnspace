@@ -3,8 +3,10 @@
   import "@fontsource/source-serif-4/400-italic.css";
   import "@fontsource/source-serif-4/700.css";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-  import { GuardianPrintText } from "#lib/constants/copy.ts";
+  import { BrandLogo } from "#lib/components/ui/index.ts";
+  import { GuardianPrintText, GuardianText } from "#lib/constants/copy.ts";
   import { reportPeriodLabel, reportTitle } from "#lib/utils/iep-report.ts";
+  import { BrandMark } from "#lib/utils/brand.ts";
   import { splitPoints } from "#lib/utils/points.ts";
   import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
@@ -22,6 +24,9 @@
   );
 </script>
 
+<div class="stage">
+  <div class="ribbon"><BrandLogo mark={BrandMark.LOGO} width={110} label={GuardianText.BRAND} /></div>
+  <div class="print-sheet">
 <article class="document">
   <h1>{reportTitle(report.report_type).toUpperCase()}</h1>
 
@@ -55,8 +60,42 @@
 
   <p class="footer">{GuardianPrintText.FOOTER}</p>
 </article>
+  </div>
+</div>
 
 <style lang="scss">
+  // On screen the sheet is a sheet of A4 on a tinted desk with the mark of the school above, so it is more than a bare page. Printed, only the
+  // sheet is left (PRINT_SHEET_STYLE).
+  .stage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--color-primary-soft);
+  }
+
+  .ribbon {
+    display: flex;
+    justify-content: center;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .print-sheet {
+    box-sizing: border-box;
+    width: 210mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 16mm;
+    background: var(--color-surface-card);
+    box-shadow: var(--shadow-sm, 0 1px 4px rgb(0 0 0 / 15%));
+
+    @media (max-width: 40rem) {
+      padding: var(--space-4);
+    }
+  }
+
   // Dark on white like the sheets of the school: bordered tables, a shaded label column, the serif for the words.
   .document {
     font-family: var(--font-document);

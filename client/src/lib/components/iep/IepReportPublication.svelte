@@ -1,15 +1,15 @@
 <script lang="ts">
+  import { Eye } from "@lucide/svelte";
+  import { goto } from "$app/navigation";
   import { Badge, Button, Card, Table } from "#lib/components/ui/index.ts";
-  import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-  import { IepDeliveryText, IepPublishText } from "#lib/constants/copy.ts";
+    import { IepDeliveryText, IepPublishText } from "#lib/constants/copy.ts";
   import { IepDeliveryState } from "#lib/constants/iep.ts";
+  import { iepReportGuardianRoute } from "#lib/constants/routes.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { ButtonSize, ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
-  import { deliveryBadge, deliveryGuardianRows, deliveryLine, type DeliveryGuardianRow } from "#lib/utils/iep-report-timeline.ts";
-  import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
+  import { deliveryBadge, deliveryGuardianRows, deliveryTrack, type DeliveryGuardianRow } from "#lib/utils/iep-report-timeline.ts";
   import IepDeliveryDialog from "./IepDeliveryDialog.svelte";
-  import IepGuardianPreviewDialog from "./IepGuardianPreviewDialog.svelte";
-  import IepPersonTag from "./IepPersonTag.svelte";
+  import IepDeliveryTrack from "./IepDeliveryTrack.svelte";
 
   // How the report reaches the guardians, in one card: where it stands and what can be done, what they receive, who sent it, and for each
   // guardian what became of the email and whether they read the report.
@@ -19,6 +19,7 @@
   const publication = $derived(report?.publication ?? null);
   const delivery = $derived(report?.delivery ?? null);
   const badge = $derived(report ? deliveryBadge(report) : null);
+  const track = $derived(report ? deliveryTrack(report, state.publications[0]?.guardians ?? []) : []);
   const rows = $derived(deliveryGuardianRows(state.publications[0]?.guardians ?? []));
   const newerWaiting = $derived(!!report && !!publication && publication.report_version < report.current.version_number);
   const columns: readonly TableColumn[] = [
@@ -48,38 +49,20 @@
           {:else if report.can_publish}
             <Button label={publication ? IepPublishText.PUBLISH_AGAIN : IepPublishText.PUBLISH} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.publish()} />
           {/if}
-          <Button label={IepDeliveryText.PREVIEW} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => state.openPreview()} />
+          <Button label={IepDeliveryText.PREVIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportGuardianRoute(report.student.id, report.id))} />
         </div>
       </header>
 
-      <dl class="read">
-        <div>
-          <dt>{IepDeliveryText.STATUS}</dt>
-          <dd>{delivery ? deliveryLine(delivery) : publication ? `${IepPublishText.SHARED} ${formatSchoolDateTime(publication.published_at, SCHOOL_TIME_ZONE)}` : IepPublishText.NOT_SHARED}</dd>
-        </div>
-        {#if delivery?.note}
-          <div>
-            <dt>{IepDeliveryText.FAILED}</dt>
-            <dd>{delivery.note}</dd>
-          </div>
-        {/if}
-        {#if publication}
-          <div>
-            <dt>{IepDeliveryText.SENT_BY}</dt>
-            <dd class="who"><IepPersonTag person={publication.published_by} /><span class="muted">{formatSchoolDateTime(publication.published_at, SCHOOL_TIME_ZONE)}</span></dd>
-          </div>
-        {/if}
-        <div>
-          <dt>{IepDeliveryText.RECEIVE_TITLE}</dt>
-          <dd>
-            <ul class="receive">
-              <li>{IepDeliveryText.RECEIVE_EMAIL}</li>
-              <li>{IepDeliveryText.RECEIVE_PORTAL}</li>
-            </ul>
-            <p class="muted">{IepDeliveryText.NOT_SHARED}</p>
-          </dd>
-        </div>
-      </dl>
+      <IepDeliveryTrack steps={track} />
+
+      <div class="receive">
+        <h3>{IepDeliveryText.RECEIVE_TITLE}</h3>
+        <ul>
+          <li>{IepDeliveryText.RECEIVE_EMAIL}</li>
+          <li>{IepDeliveryText.RECEIVE_PORTAL}</li>
+        </ul>
+        <p class="muted">{IepDeliveryText.NOT_SHARED}</p>
+      </div>
 
       {#if newerWaiting}<p class="warning" role="status">{IepPublishText.NEWER_NOT_SHARED}</p>{/if}
 
@@ -91,7 +74,6 @@
     </section>
   </Card>
   <IepDeliveryDialog {state} />
-  <IepGuardianPreviewDialog {state} />
 {/if}
 
 <style lang="scss">
@@ -110,8 +92,7 @@
   }
 
   .title,
-  .tools,
-  .who {
+  .tools {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -131,26 +112,30 @@
     font-size: var(--text-md);
   }
 
-  .read {
-    @include iep-detail-list(12rem);
-
-    dd {
-      color: var(--color-text);
-      font-size: var(--text-sm);
-    }
-  }
-
   .receive {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    margin: 0 0 var(--space-2);
-    padding-inline-start: var(--space-4);
+    font-size: var(--text-sm);
+
+    h3 {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: var(--text-sm);
+      font-weight: 600;
+    }
+
+    ul {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      margin: 0;
+      padding-inline-start: var(--space-4);
+    }
   }
 
   .muted {
     color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 
   .warning {

@@ -1376,7 +1376,7 @@ export enum IepFormText {
 
 // The sheet a guardian saves as a PDF: words only, laid out for A4.
 export enum GuardianPrintText {
-  SAVE_PDF = "Save as PDF",
+  DOWNLOAD_PDF = "Download PDF",
   PRINT = "Print",
   BACK = "Back to Report",
   TITLE = "Progress Report",
@@ -1518,8 +1518,9 @@ export enum IepDeliveryText {
   RECEIVE_PORTAL = "The report in words in the family portal: goals, how they went, strengths and challenges. They can save it as a PDF there.",
   NOT_SHARED = "Not shared: scores, strategies, review comments, photos and who wrote what.",
   PREVIEW = "Preview as Guardian",
-  PREVIEW_NOTE = "This is what guardians read.",
+  PREVIEW_NOTE = "This is what guardians read. Nothing here is marked as read.",
   PREVIEW_FAILED = "The preview could not be read.",
+  BACK = "Back to Report",
   SENT_BY = "Sent by",
   COL_GUARDIAN = "Guardian",
   COL_RELATIONSHIP = "Relationship",
@@ -1529,7 +1530,7 @@ export enum IepDeliveryText {
   EMAIL_SENT = "Sent",
   EMAIL_FAILED = "Failed",
   EMAIL_SKIPPED = "Waiting for the portal to open",
-  EMAIL_NONE = "Not recorded",
+  EMAIL_NONE = "Not Recorded",
   NOT_READ = "Not read yet",
   PUBLISHED_BY_HAND = "Published",
   STATE_SCHEDULED = "Scheduled",
@@ -1538,6 +1539,20 @@ export enum IepDeliveryText {
   STATE_FAILED = "Failed",
   STATE_NONE = "Not Sent",
   STATUS = "Status",
+  TRACK_CAPTION = "Where the report is on its way to the guardians",
+  TRACK_APPROVED = "Approved",
+  TRACK_PORTAL = "Sent to Portal",
+  TRACK_EMAIL = "Email Notice",
+  TRACK_READ = "Read by Guardians",
+  TRACK_DONE = "Done",
+  TRACK_WAITING = "Waiting",
+  TRACK_SUCCESS = "Success",
+  TRACK_PARTLY = "Partly Sent",
+  TRACK_NOT_YET = "Not Yet",
+  TRACK_AFTER_SENT = "After it is sent",
+  TRACK_GOES_OUT = "Goes out",
+  TRACK_COUNT_SENT = "sent",
+  TRACK_PORTAL_CLOSED = "waiting for the portal to open",
 }
 
 // The steps a report went through, told in the section of the report.

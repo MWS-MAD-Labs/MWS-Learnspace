@@ -238,6 +238,7 @@ const reportQuery = (params: Partial<Record<IepReportQuery, string>>) => new URL
 export const iepStudentReportsPath = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `${iepStudentPath(studentId)}/reports?${reportQuery(params)}`;
 export const iepReportQueuePath = (params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `/api/iep/report-queue?${reportQuery(params)}`;
 export const iepReportPath = (reportId: string): IepPath => `/api/iep/reports/${encodeURIComponent(reportId)}`;
+export const iepReportGuardianPreviewPdfPath = (reportId: string): IepPath => `${iepReportGuardianPreviewPath(reportId)}/pdf`;
 export const iepReportGuardianPreviewPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/guardian-preview`;
 export const iepReportDeliveryPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/delivery`;
 export const iepReportNarrativePath = (reportId: string): IepPath => `${iepReportPath(reportId)}/narrative`;
@@ -309,6 +310,7 @@ export type GuardianUrl = GuardianApiPath | `${GuardianApiPath.REPORTS}/${string
 export const guardianReportsPath = (studentId?: string): GuardianUrl =>
   studentId ? `${GuardianApiPath.REPORTS}?${new URLSearchParams({ student_id: studentId })}` : GuardianApiPath.REPORTS;
 export const guardianReportPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}`;
+export const guardianReportPdfPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/pdf`;
 export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;
 
 export const iepReportPublishPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publish`;

@@ -105,20 +105,14 @@ export class IepReportState {
 
   // What the guardians will read, looked at by the staff before it goes.
   preview = $state<GuardianPreview | null>(null);
-  previewing = $state(false);
   previewFailed = $state(false);
 
-  async openPreview() {
-    this.previewing = true;
+  async loadPreview() {
     this.previewFailed = false;
     this.preview = null;
     const result = await fetchGuardianPreview(this.reportId);
     if (result.status === LoadStatus.OK) this.preview = result.data;
     else this.previewFailed = true;
-  }
-
-  closePreview() {
-    this.previewing = false;
   }
 
   scheduling = $state(false);

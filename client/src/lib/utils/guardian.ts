@@ -2,7 +2,7 @@ import { GuardianRoute } from "#lib/constants/routes.ts";
 import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
 import { GuardianText } from "#lib/constants/copy.ts";
 import type { SelectOption } from "./select.ts";
-import type { GuardianMe } from "#lib/validation/guardian.ts";
+import type { GuardianMe, GuardianReport } from "#lib/validation/guardian.ts";
 
 // Where a guardian belongs, given the session and the page. null: stay.
 export function guardianRedirect(status: GuardianSessionStatus, pathname: string): string | null {
@@ -43,6 +43,11 @@ export function splitReports<T extends { acknowledged_at: string | null }>(items
 }
 
 // "Based on 3 of 4 weeks of notes" when the report was made before every week was written, nothing otherwise.
+// The copy made for the guardians, shaped as the report a guardian opens, for the staff to look at before it goes.
+export function guardianCopyOf(id: string, copy: GuardianReport["report"] & Pick<GuardianReport, "report_type" | "period_start" | "period_end" | "published_at">): GuardianReport {
+  return { id, student: copy.student, report_type: copy.report_type, period_start: copy.period_start, period_end: copy.period_end, published_at: copy.published_at, acknowledged_at: null, is_current: true, report: copy };
+}
+
 export function incompleteNote(report: { weeks_expected: number | null; weeks_written: number | null }): string | null {
   const { weeks_expected: expected, weeks_written: written } = report;
   return expected !== null && written !== null && written < expected ? `${GuardianText.BASED_ON} ${written} ${GuardianText.BASED_OF} ${expected} ${GuardianText.WEEK_NOTES_MANY}` : null;

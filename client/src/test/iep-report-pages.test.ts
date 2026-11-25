@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportDeliveryPath, iepReportGuardianPreviewPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath } from "#lib/constants/api.ts";
+import { iepReportDecisionPath, iepReportDeliveryPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepDeliveryText, IepPrintText, IepPublishText, IepReportFormText, IepReportText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -371,7 +371,7 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
       [PUBLISH]: [ok(approved({ publication: shared(), can_publish: false }))],
       [PUBLICATIONS]: [ok(publications())],
     });
-    expect(screen.getByText(IepPublishText.NOT_SHARED)).toBeInTheDocument();
+    expect(stop("Sent to Portal")).toContain("Not Sent");
 
     await userEvent.click(screen.getByRole("button", { name: IepPublishText.PUBLISH }));
 
@@ -416,6 +416,13 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
   });
 });
 
+// What one stop of the way to the guardians says: its name, one word of where it stands, and the line under it.
+const stop = (title: string) =>
+  within(screen.getByRole("list", { name: IepDeliveryText.TRACK_CAPTION }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent?.replace(/\s+/g, " ").trim() ?? "")
+    .find((text) => text.startsWith(title))!;
+
 describe("/iep/reports/[id] (delivery to the guardians)", () => {
   const DELIVERY = iepReportDeliveryPath(REPORT_ID);
   const delivery = (over: Record<string, unknown> = {}) => ({ state: "SCHEDULED", send_on: "2026-09-20", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_manage: true, ...over });
@@ -433,7 +440,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     await open(approved({ delivery: delivery() }));
 
     const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
-    expect(section.getByText("Scheduled for 20 Sept")).toBeInTheDocument();
+    expect(stop("Sent to Portal")).toBe("Sent to Portal Scheduled Goes out 20 Sept");
     expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.SEND_NOW, IepDeliveryText.HOLD, IepDeliveryText.RESCHEDULE, IepDeliveryText.PREVIEW]);
     expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
   });
@@ -446,7 +453,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "SEND_NOW" });
-    expect(await screen.findByText(/^Sent to guardians, 21 Sept/)).toBeInTheDocument();
+    await vi.waitFor(() => expect(stop("Sent to Portal")).toMatch(/^Sent to Portal Sent 21 Sept/));
     expect(screen.queryByRole("button", { name: IepDeliveryText.SEND_NOW })).toBeNull();
   });
 
@@ -457,7 +464,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "HOLD" });
-    expect(await screen.findByText(IepDeliveryText.HELD)).toBeInTheDocument();
+    await vi.waitFor(() => expect(stop("Sent to Portal")).toBe("Sent to Portal Held"));
     expect(screen.queryByRole("button", { name: IepDeliveryText.HOLD })).toBeNull();
   });
 
@@ -478,41 +485,40 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "SCHEDULE", send_on: "2026-09-25" });
-    expect(await screen.findByText("Scheduled for 25 Sept")).toBeInTheDocument();
+    await vi.waitFor(() => expect(stop("Sent to Portal")).toBe("Sent to Portal Scheduled Goes out 25 Sept"));
   });
 
   it("tells a teacher where it stands, and why it failed, with nothing to press", async () => {
     await open(approved({ can_publish: false, delivery: delivery({ state: "FAILED", can_manage: false, note: "The student has no active guardian to send it to" }) }), WRITER);
 
     const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
-    expect(section.getAllByText(IepDeliveryText.FAILED).length).toBeGreaterThan(0);
-    expect(section.getByText("The student has no active guardian to send it to")).toBeInTheDocument();
+    expect(stop("Sent to Portal")).toBe("Sent to Portal Failed The student has no active guardian to send it to");
     // Nothing to press but the look at what guardians would read.
     expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.PREVIEW]);
   });
 
-  it("shows the staff what the guardians will read in a preview, with nothing to mark as read", async () => {
-    const preview = {
-      student: { id: IEP_STUDENT_ID, full_name: "Alya Putri" },
-      report_type: "WEEKLY",
-      period_start: "2026-09-14",
-      period_end: "2026-09-20",
-      published_at: "2026-09-21T03:00:00.000Z",
-      goals: [{ goal_id: "7b3f0000-0000-4000-8000-000000000001", goal_text: "Greets a classmate by name", status: "ACTIVE", weeks_of_evidence: 1, progress: "Greeted two classmates" }],
-      strengths: "Warm and eager",
-      challenges: "A reminder at the door",
-      home_school_points: ["Practise names at dinner"],
-      weeks_expected: 1,
-      weeks_written: 1,
-    };
-    await open(approved({ delivery: delivery() }), COORDINATOR, { [iepReportGuardianPreviewPath(REPORT_ID)]: [ok(preview)] });
+  it("opens the preview as a page of its own from a burgundy button, not a dialog", async () => {
+    await open(approved({ delivery: delivery() }));
 
     await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.PREVIEW }));
 
-    const dialog = within(await screen.findByRole("dialog", { name: IepDeliveryText.PREVIEW }));
-    expect(await dialog.findByText("Greeted two classmates")).toBeInTheDocument();
-    expect(dialog.getByText(IepDeliveryText.PREVIEW_NOTE)).toBeInTheDocument();
-    expect(dialog.queryByRole("button", { name: /Mark as Read/i })).toBeNull();
+    expect(goto).toHaveBeenCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/guardian`);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("tells the four stops of the way to the guardians with one word each", async () => {
+    const guardians = [{ id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: "2026-09-23T03:00:00.000Z", notice: { state: "SENT", at: "2026-09-22T03:00:05.000Z", error: null } }];
+    const by = person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator");
+    await open(
+      approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-22T03:00:00.000Z", can_manage: false, guardian_count: 1, acknowledged_count: 1 }), publication: { id: "f2000000-0000-4000-8000-000000000001", number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: by, guardian_count: 1, acknowledged_count: 1 } }),
+      COORDINATOR,
+      { [iepReportPublicationsPath(REPORT_ID)]: [ok({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: by, guardians }] })] },
+    );
+
+    await vi.waitFor(() => expect(stop("Email Notice")).toBe("Email Notice Success 1 of 1 sent"));
+    expect(stop("Approved")).toMatch(/^Approved Done/);
+    expect(stop("Sent to Portal")).toMatch(/^Sent to Portal Sent 22 Sept.*coord/);
+    expect(stop("Read by Guardians")).toBe("Read by Guardians Done 1 of 1 read it");
   });
 
   it("tells what each guardian's email came to: sent, failed with the reason, or waiting for the portal to open", async () => {
@@ -527,7 +533,6 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     const table = within(await screen.findByRole("table", { name: IepDeliveryText.TABLE_CAPTION }));
     const rows = table.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()));
     expect(rows.map((row) => row[2])).toEqual([IepDeliveryText.EMAIL_SKIPPED, IepDeliveryText.EMAIL_NONE]);
-    // Who sent it, with the role, is told once above the table.
-    expect(screen.getByText("coord")).toBeInTheDocument();
+    expect(stop("Email Notice")).toBe("Email Notice Not Recorded");
   });
 });
