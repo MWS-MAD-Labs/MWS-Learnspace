@@ -310,6 +310,7 @@ export type GuardianUrl = GuardianApiPath | `${GuardianApiPath.REPORTS}/${string
 export const guardianReportsPath = (studentId?: string): GuardianUrl =>
   studentId ? `${GuardianApiPath.REPORTS}?${new URLSearchParams({ student_id: studentId })}` : GuardianApiPath.REPORTS;
 export const guardianReportPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}`;
+export const guardianReportPhotoPath = (id: string, photoId: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`;
 export const guardianReportPdfPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/pdf`;
 export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;
 

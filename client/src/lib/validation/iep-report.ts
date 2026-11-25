@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { IepCoverageStatus, IepDeliveryState, IepNoticeState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { guardianReportSchema } from "./guardian.ts";
 
 // Shapes from docs/server/api-iep.md, "Laporan".
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -27,6 +26,9 @@ export const reportSnapshotSchema = z.object({
   period_start: date,
   period_end: date,
   generated_at: z.string(),
+  // How many weeks the period asks for and how many were written: a report made before has neither.
+  weeks_expected: z.number().int().min(0).optional(),
+  weeks_written: z.number().int().min(0).optional(),
   // What the SE teacher wrote about a month or a semester.
   narrative: z.string().max(LIMITS.IEP_NARRATIVE_MAX).optional(),
   goals: z
@@ -159,7 +161,18 @@ export const reportListSchema = z.object({
 });
 
 // What the guardians will read: the copy made for them, shown to the staff before it is sent.
-export const guardianPreviewSchema = guardianReportSchema.shape.report.extend({ report_type: z.enum(IepReportType), period_start: date, period_end: date, published_at: z.string() });
+export const guardianCopySchema = z.object({
+  student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+  report_type: z.enum(IepReportType),
+  period_start: date,
+  period_end: date,
+  published_at: z.string(),
+  class_label: z.string().nullable(),
+  se_teachers: z.array(z.string()),
+  // The whole report, as the sheet the staff print holds it.
+  snapshot: reportSnapshotSchema,
+});
+export const guardianPreviewSchema = guardianCopySchema;
 export const guardianPreviewResponseSchema = z.object({ data: guardianPreviewSchema });
 
 export const publicationListSchema = z.object({

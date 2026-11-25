@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { GUARDIAN_EMAIL_PATTERN, GuardianGoalStatus } from "#lib/constants/guardian.ts";
+import { GUARDIAN_EMAIL_PATTERN } from "#lib/constants/guardian.ts";
 import { IepReportType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { GuardianText } from "#lib/constants/copy.ts";
+import { guardianCopySchema } from "./iep-report.ts";
 
 // Shapes from docs/server/api-guardian-auth.md and api-guardian.md.
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const studentName = z.string().min(1).max(LIMITS.STUDENT_NAME_MAX);
-const text = z.string().max(LIMITS.IEP_TEXT_MAX);
 
 export const guardianMeSchema = z.object({
   email: z.string().max(LIMITS.EMAIL_MAX),
@@ -29,25 +29,11 @@ const item = {
 export const guardianReportItemSchema = z.object(item);
 export const guardianReportListResponseSchema = z.object({ data: z.object({ items: z.array(guardianReportItemSchema) }) });
 
-export const guardianGoalSchema = z.object({
-  goal_id: z.uuid(),
-  goal_text: text,
-  status: z.enum(GuardianGoalStatus),
-  weeks_of_evidence: z.number().int().min(0),
-  progress: text,
-});
-
 export const guardianReportSchema = z.object({
   ...item,
   is_current: z.boolean(),
-  report: z.object({
-    student: z.object({ id: z.uuid(), full_name: studentName }),
-    goals: z.array(guardianGoalSchema),
-    // The notes of the latest week, for the whole report.
-    strengths: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
-    challenges: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
-    home_school_points: z.array(z.string().max(LIMITS.IEP_HOME_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
-    weeks_expected: z.number().int().min(0).nullable(), weeks_written: z.number().int().min(0).nullable() }),
+  // The copy for the family: the report as the sheet the staff print holds it.
+  report: guardianCopySchema,
 });
 export const guardianReportResponseSchema = z.object({ data: guardianReportSchema });
 

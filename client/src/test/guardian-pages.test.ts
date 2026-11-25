@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { guardianAcknowledgePath, guardianReportPath, guardianReportPdfPath, guardianReportsPath, GuardianApiPath } from "#lib/constants/api.ts";
+import { guardianAcknowledgePath, guardianReportPath, guardianReportPdfPath, guardianReportPhotoPath, guardianReportsPath, GuardianApiPath } from "#lib/constants/api.ts";
 import { GuardianPrintText, GuardianText } from "#lib/constants/copy.ts";
 import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
 import { GuardianRoute } from "#lib/constants/routes.ts";
@@ -40,9 +40,21 @@ const item = (id: string, student = { id: ANA, full_name: "Ana" }, acknowledged_
   published_at: "2026-09-21T03:00:00.000Z",
   acknowledged_at,
 });
-const goal = { goal_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", goal_text: "Greets classmates", status: "ACTIVE", weeks_of_evidence: 3, progress: "Greeted two classmates" };
-const notes = { strengths: "Warm", challenges: "Picture cards", home_school_points: ["Practice at home"] };
-const detail = (over: Record<string, unknown> = {}) => ({ ...item(PUB_1), is_current: true, report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], ...notes, weeks_expected: null, weeks_written: null }, ...over });
+const GOAL = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const entry = (over: Record<string, unknown> = {}) => ({ entry_id: "e7a10000-0000-4000-8000-000000000001", week_starting: "2026-09-14", goal_id: GOAL, score: 4, achievement_confirmed: false, strategy_support: "Picture cards", response_outcome: "Greeted two classmates", ...over });
+const snapshotOf = (over: Record<string, unknown> = {}) => ({
+  student: { id: ANA, full_name: "Ana" },
+  report_type: "WEEKLY",
+  period_start: "2026-09-14",
+  period_end: "2026-09-20",
+  generated_at: "2026-09-21T02:00:00.000Z",
+  goals: [{ goal_id: GOAL, goal_version_id: "7b3f0000-0000-4000-8000-000000000001", goal_text: "Greets classmates", strategy_support: "Picture cards", status: "ACTIVE", latest_score: 4, evidence_count: 1 }],
+  entries: [entry()],
+  week_notes: [{ week_starting: "2026-09-14", strengths: "Warm", challenges: "A reminder at the door", special_note: "Math was heavy", home_school_points: ["Practice at home"] }],
+  ...over,
+});
+const copyOf = (over: Record<string, unknown> = {}) => ({ student: { id: ANA, full_name: "Ana" }, report_type: "WEEKLY", period_start: "2026-09-14", period_end: "2026-09-20", published_at: "2026-09-21T03:00:00.000Z", class_label: "Grade 1 Alpha", se_teachers: ["Bu Sari"], snapshot: snapshotOf(), ...over });
+const detail = (over: Record<string, unknown> = {}) => ({ ...item(PUB_1), is_current: true, report: copyOf(), ...over });
 
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
@@ -370,15 +382,14 @@ describe("guardian report page", () => {
     expect(container.querySelector(".page > a")).toBeNull();
   });
 
-  it("lays the report out as a sheet of words, with Download PDF from the server and Print, and nothing of the staff", async () => {
+  it("lays the report out as the sheet the staff print, with Download PDF from the server and Print", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
     render(ReportPage);
 
-    expect(await screen.findByText("WEEKLY REPORT")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "WEEKLY IEP PROGRESS REPORT" })).toBeTruthy();
     expect(screen.getByText("Greeted two classmates")).toBeTruthy();
-    expect(screen.getByText("Practice at home")).toBeTruthy();
-    expect(screen.queryByText(/score|strategy|review comment/i)).toBeNull();
+    expect(screen.getByText("Picture cards", { selector: "td" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: GuardianPrintText.DOWNLOAD_PDF }));
 
     expect(click).toHaveBeenCalledTimes(1);
@@ -387,63 +398,45 @@ describe("guardian report page", () => {
     click.mockRestore();
   });
 
-  it("shows every point of a goal in the sheet, one under the other", async () => {
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [{ ...goal, goal_text: "Greets classmates\nWaits for a turn" }], ...notes, weeks_expected: null, weeks_written: null } }))] });
-    render(ReportPage);
-
-    expect(await screen.findByText("Greets classmates")).toBeTruthy();
-    expect(screen.getByText("Waits for a turn")).toBeTruthy();
-  });
-
-  it("shows the goals in words, and nothing the school keeps to itself", async () => {
+  it("opens with the table of facts: the student, the grade and class, the week and the SE teacher", async () => {
     mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
     render(ReportPage);
 
-    expect(await screen.findByText("Greets classmates")).toBeTruthy();
-    expect(screen.getByText("Greeted two classmates")).toBeTruthy();
-    expect(screen.getByRole("link", { name: GuardianText.BACK }).getAttribute("href")).toBe(GuardianRoute.HOME);
+    await screen.findByRole("heading", { level: 1, name: "WEEKLY IEP PROGRESS REPORT" });
+    const facts = screen.getAllByRole("row").slice(0, 4).map((row) => row.textContent);
+    expect(facts).toEqual(["Student's NameAna", "Grade/ClassGrade 1 Alpha", "Week/DateWeek 2, September 2026", "Special Ed. TeacherBu Sari"]);
   });
 
-  it("shows the narrative first and the three points beside it, and leaves out a point the school left empty", async () => {
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], ...notes, challenges: "  ", weeks_expected: null, weeks_written: null } }))] });
+  it("holds the score, the strategy, every point of a goal, and the notes with the special note, as the staff sheet does", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: copyOf({ snapshot: snapshotOf({ goals: [{ ...snapshotOf().goals[0], goal_text: "Greets classmates\nWaits for a turn" }] }) }) }))] });
     render(ReportPage);
 
-    expect(await screen.findByText(GuardianText.PROGRESS)).toBeTruthy();
-    expect(screen.getByText(GuardianText.STRENGTHS)).toBeTruthy();
-    expect(screen.getByText(GuardianText.HOME_SCHOOL)).toBeTruthy();
-    expect(screen.queryByText(GuardianText.SUPPORT_NEEDS)).toBeNull();
-  });
-
-  it("shows the strengths, what helps and the points for the home once for the whole report, not under each goal", async () => {
-    const second = { ...goal, goal_id: "ffffffff-ffff-4fff-8fff-ffffffffffff", goal_text: "Shares a toy" };
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal, second], ...notes, home_school_points: ["Practice at home", "Read together"], weeks_expected: null, weeks_written: null } }))] });
-    render(ReportPage);
-
-    await screen.findByText("Shares a toy");
-    expect(screen.getAllByText(GuardianText.STRENGTHS)).toHaveLength(1);
-    expect(screen.getAllByText(GuardianText.HOME_SCHOOL)).toHaveLength(1);
+    expect(await screen.findByText("Waits for a turn")).toBeTruthy();
+    expect(screen.getByText("Greets classmates")).toBeTruthy();
+    expect(screen.getByText("Warm")).toBeTruthy();
+    expect(screen.getByText("A reminder at the door")).toBeTruthy();
+    expect(screen.getByText("Math was heavy")).toBeTruthy();
     expect(screen.getByText("Practice at home")).toBeTruthy();
-    expect(screen.getByText("Read together")).toBeTruthy();
   });
 
-  it("opens with the kind of report, the child, the period, and when it was shared, as a table of facts", async () => {
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
+  it("shows the photos of the report from the address of the family, not the one of the staff", async () => {
+    const photo = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: copyOf({ snapshot: snapshotOf({ week_notes: [{ week_starting: "2026-09-14", strengths: "Warm", challenges: "", special_note: null, home_school_points: [], photos: [{ attachment_id: photo, name: "work.png" }] }] }) }) }))] });
     render(ReportPage);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "WEEKLY REPORT" })).toBeTruthy();
-    const facts = screen.getAllByRole("row").map((row) => row.textContent);
-    expect(facts.slice(0, 3)).toEqual(["StudentAna", expect.stringContaining("14 Sept to 20 Sept 2026"), expect.stringContaining("21 Sept 2026")]);
+    const image = await screen.findByRole("img", { name: "work.png" });
+    expect(image.getAttribute("src")).toBe(guardianReportPhotoPath(PUB_1, photo));
   });
 
   it("says how many weeks of notes it is based on when it was made before all were written, and nothing otherwise", async () => {
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], ...notes, weeks_expected: 4, weeks_written: 3 } }))] });
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: copyOf({ snapshot: snapshotOf({ weeks_expected: 4, weeks_written: 3 }) }) }))] });
     render(ReportPage);
     expect(await screen.findByText("Based on 3 of 4 weeks of notes")).toBeTruthy();
     cleanup();
 
-    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: { student: { id: ANA, full_name: "Ana" }, goals: [goal], ...notes, weeks_expected: 4, weeks_written: 4 } }))] });
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail({ report: copyOf({ snapshot: snapshotOf({ weeks_expected: 4, weeks_written: 4 }) }) }))] });
     render(ReportPage);
-    await screen.findByText("Greets classmates");
+    await screen.findByText("Greeted two classmates");
     expect(screen.queryByText(/of 4 weeks of notes/)).toBeNull();
   });
 

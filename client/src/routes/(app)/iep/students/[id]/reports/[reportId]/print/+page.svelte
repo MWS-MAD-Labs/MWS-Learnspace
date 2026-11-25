@@ -13,7 +13,8 @@
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, sheetOfReport } from "#lib/utils/iep-report.ts";
+  import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { reportFacts } from "#lib/utils/iep-report-sheet.ts";
   import { weekReportTarget } from "#lib/utils/iep.ts";
   import { PRINT_SHEET_STYLE } from "#lib/utils/print-style.ts";
@@ -69,7 +70,7 @@
         </dl>
       </aside>
       <div class="print-sheet">
-        <PrintReport {report} />
+        <PrintReport report={sheetOfReport(report)} photoPath={iepAttachmentPath} />
       </div>
       <div class="side">
         <div class="actions" role="group" aria-label={IepPrintText.SHEET_ACTIONS}>

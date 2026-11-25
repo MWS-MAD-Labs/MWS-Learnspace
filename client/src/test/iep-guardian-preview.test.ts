@@ -6,7 +6,7 @@ import { GuardianPrintText, IepDeliveryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { REPORT_ID } from "./iep-report-fixtures.ts";
+import { REPORT_ID, reportSnapshot } from "./iep-report-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -23,12 +23,9 @@ const preview = {
   period_start: "2026-09-14",
   period_end: "2026-09-20",
   published_at: "2026-09-21T03:00:00.000Z",
-  goals: [{ goal_id: "7b3f0000-0000-4000-8000-000000000001", goal_text: "Greets a classmate by name", status: "ACTIVE", weeks_of_evidence: 1, progress: "Greeted two classmates" }],
-  strengths: "Warm and eager",
-  challenges: "A reminder at the door",
-  home_school_points: ["Practise names at dinner"],
-  weeks_expected: 1,
-  weeks_written: 1,
+  class_label: "Grade 1 Class a",
+  se_teachers: ["Bu Sari"],
+  snapshot: reportSnapshot(),
 };
 
 beforeEach(() => vi.useRealTimers());
@@ -44,7 +41,8 @@ describe("/iep/students/[id]/reports/[reportId]/guardian", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     render(Harness, { component: PreviewPage });
 
-    expect(await screen.findByText("Greeted two classmates")).toBeInTheDocument();
+    expect(await screen.findByText("Greeted two classmates with a prompt")).toBeInTheDocument();
+    expect(screen.getByText("Math was heavy this week")).toBeInTheDocument();
     expect(screen.getByText(IepDeliveryText.PREVIEW_NOTE)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: IepDeliveryText.BACK }).getAttribute("href")).toBe(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${REPORT_ID}`);
     expect(screen.queryByRole("button", { name: /Mark as Read/i })).toBeNull();
@@ -59,6 +57,6 @@ describe("/iep/students/[id]/reports/[reportId]/guardian", () => {
     render(Harness, { component: PreviewPage });
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
-    expect(screen.queryByText("Greeted two classmates")).toBeNull();
+    expect(screen.queryByText("Greeted two classmates with a prompt")).toBeNull();
   });
 });

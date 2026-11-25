@@ -2,17 +2,16 @@
   import "@fontsource/source-serif-4/400.css";
   import "@fontsource/source-serif-4/400-italic.css";
   import "@fontsource/source-serif-4/700.css";
-  import { iepAttachmentPath } from "#lib/constants/api.ts";
-  import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
+    import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
   import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekShortLabel } from "#lib/utils/iep-evidence.ts";
-  import { REPORT_TYPE_LABEL, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes } from "#lib/utils/iep-report.ts";
-  import type { IepReport } from "#lib/validation/iep-report.ts";
+  import { REPORT_TYPE_LABEL, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes, type ReportSheet } from "#lib/utils/iep-report.ts";
 
   // A report as the school keeps it on paper: a table for the facts, a table for each goal with its score marked, the scoring guide, then
   // the notes of the weeks under their letters.
-  let { report }: { report: IepReport } = $props();
+  // `photoPath` is where a photo of the report is read: the staff and the family have their own.
+  let { report, photoPath }: { report: ReportSheet; photoPath: (attachmentId: string) => string } = $props();
 
-  const snapshot = $derived(report.current.snapshot);
+  const snapshot = $derived(report.snapshot);
   const groups = $derived(reportGoalGroups(reportGoalSections(snapshot)));
   // The oldest week first, as the weeks were lived.
   const notes = $derived([...reportWeekNotes(snapshot)].reverse());
@@ -126,7 +125,7 @@
       <ul class="photos">
         {#each photos as photo (photo.attachment_id)}
           <li>
-            <img src={iepAttachmentPath(photo.attachment_id)} alt="{photo.name}" />
+            <img src={photoPath(photo.attachment_id)} alt="{photo.name}" />
             <span>{weekShortLabel(photo.week_starting)}</span>
           </li>
         {/each}

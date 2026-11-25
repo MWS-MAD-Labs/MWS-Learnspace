@@ -15,9 +15,14 @@ import { iepStudentReportsRoute } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewQueue, IepReviewStage } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
+import type { IepReport, IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
 import { splitPoints } from "./points.ts";
 import { formatSchoolDateTime, shortDateLabel, todayIn } from "./school-date.ts";
+
+// What the printed sheet of a report reads: the staff and the family get the same sheet, from the report or from the copy for the family.
+export type ReportSheet = Pick<IepReport, "class_label" | "se_teachers" | "report_type" | "period_start" | "period_end"> & { student: { full_name: string }; snapshot: IepReportSnapshot };
+
+export const sheetOfReport = (report: IepReport): ReportSheet => ({ ...report, snapshot: report.current.snapshot });
 
 export const REPORT_TYPE_LABEL: Record<IepReportType, IepReportTypeLabel> = {
   [IepReportType.WEEKLY]: IepReportTypeLabel.WEEKLY,

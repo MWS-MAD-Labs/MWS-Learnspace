@@ -44,7 +44,7 @@ export function splitReports<T extends { acknowledged_at: string | null }>(items
 
 // "Based on 3 of 4 weeks of notes" when the report was made before every week was written, nothing otherwise.
 // The copy made for the guardians, shaped as the report a guardian opens, for the staff to look at before it goes.
-export function guardianCopyOf(id: string, copy: GuardianReport["report"] & Pick<GuardianReport, "report_type" | "period_start" | "period_end" | "published_at">): GuardianReport {
+export function guardianCopyOf(id: string, copy: GuardianReport["report"]): GuardianReport {
   return { id, student: copy.student, report_type: copy.report_type, period_start: copy.period_start, period_end: copy.period_end, published_at: copy.published_at, acknowledged_at: null, is_current: true, report: copy };
 }
 

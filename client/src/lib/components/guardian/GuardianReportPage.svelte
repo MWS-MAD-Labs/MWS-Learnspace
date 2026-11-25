@@ -16,7 +16,7 @@
   // guardians will read, with nothing to mark as read. `pdfPath` is where the PDF of the same copy is.
   let { state, report, pdfPath, preview = false }: { state?: GuardianReportState; report: GuardianReport; pdfPath: string; preview?: boolean } = $props();
 
-  const note = $derived(incompleteNote(report.report));
+  const note = $derived(incompleteNote({ weeks_expected: report.report.snapshot.weeks_expected ?? null, weeks_written: report.report.snapshot.weeks_written ?? null }));
 </script>
 
 <svelte:head>
