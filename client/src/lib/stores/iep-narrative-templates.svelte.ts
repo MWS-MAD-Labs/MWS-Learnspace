@@ -1,102 +1,89 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { createNarrativeTemplate, fetchNarrativeTemplates, setNarrativeTemplateActive, updateNarrativeTemplate } from "#lib/api/iep-narrative-api.ts";
+import { clearNarrativeTemplate, fetchNarrativeTemplates, saveNarrativeTemplate } from "#lib/api/iep-narrative-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepNarrativeText, ToastMessage } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { narrativeTemplateFormSchema, type NarrativeTemplate } from "#lib/validation/iep-narrative.ts";
+import { narrativeTextSchema, type NarrativeTemplate } from "#lib/validation/iep-narrative.ts";
 import { toast } from "./toast.svelte.ts";
 
 export const NARRATIVE_SCORES = [1, 2, 3, 4, 5] as const;
 
-// State of the part of the page of the lists where the coordinator keeps the words for each score.
+// State of the page where an SE teacher keeps their own text for each score: the saved texts and what is being typed for each score.
 export class IepNarrativeTemplateState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   items = $state<NarrativeTemplate[]>([]);
-  saving = $state(false);
-  // The score being added to, or the text being changed, and what was typed.
-  adding = $state<number | null>(null);
-  editing = $state<string | null>(null);
-  title = $state("");
-  text = $state("");
+  drafts = $state<Record<number, string>>({});
+  // The score being saved or cleared, so only its own buttons wait.
+  saving = $state<number | null>(null);
 
-  readonly maxTitle = LIMITS.IEP_NARRATIVE_TITLE_MAX;
   readonly maxText = LIMITS.IEP_NARRATIVE_TEMPLATE_MAX;
 
   async load() {
     this.status = LoadStatus.LOADING;
-    const result = await fetchNarrativeTemplates({ includeInactive: true });
-    if (result.status === LoadStatus.OK) this.items = result.data;
+    const result = await fetchNarrativeTemplates();
+    if (result.status === LoadStatus.OK) {
+      this.items = result.data;
+      this.drafts = Object.fromEntries(result.data.map((item) => [item.score, item.text]));
+    }
     this.status = result.status;
   }
 
-  of(score: number) {
-    return this.items.filter((item) => item.score === score);
+  of(score: number): NarrativeTemplate | undefined {
+    return this.items.find((item) => item.score === score);
   }
 
-  startAdd(score: number) {
-    this.editing = null;
-    this.adding = score;
-    this.title = "";
-    this.text = "";
+  draft(score: number): string {
+    return this.drafts[score] ?? "";
   }
 
-  startEdit(item: NarrativeTemplate) {
-    this.adding = null;
-    this.editing = item.id;
-    this.title = item.title;
-    this.text = item.text;
+  setDraft(score: number, text: string) {
+    this.drafts[score] = text;
   }
 
-  cancel() {
-    this.adding = null;
-    this.editing = null;
-    this.title = "";
-    this.text = "";
+  // Save is on when the words are written within the limit and differ from the saved ones.
+  canSave(score: number): boolean {
+    const text = this.draft(score).trim();
+    return this.saving === null && narrativeTextSchema.safeParse(text).success && text !== this.of(score)?.text;
   }
 
-  // Save is on only when both are written within the limits, and, for a text being changed, when something changed.
-  get canSave(): boolean {
-    if (this.saving || !narrativeTemplateFormSchema.safeParse({ title: this.title, text: this.text }).success) return false;
-    const editing = this.items.find((item) => item.id === this.editing);
-    return editing ? editing.title !== this.title.trim() || editing.text !== this.text.trim() : this.adding !== null;
+  // Clear is on for a score that has a saved text.
+  canClear(score: number): boolean {
+    return this.saving === null && this.of(score) !== undefined;
   }
 
-  async save() {
-    if (!this.canSave) return;
-    this.saving = true;
-    const editing = this.items.find((item) => item.id === this.editing);
-    const result = editing
-      ? await updateNarrativeTemplate(editing.id, this.title.trim(), this.text.trim(), editing.version)
-      : await createNarrativeTemplate(this.adding!, this.title.trim(), this.text.trim());
-    this.saving = false;
-    if (await this.#settle(result)) this.cancel();
-  }
-
-  async toggle(item: NarrativeTemplate) {
-    this.saving = true;
-    const result = await setNarrativeTemplateActive(item.id, !item.is_active, item.version);
-    this.saving = false;
+  async save(score: number) {
+    if (!this.canSave(score)) return;
+    this.saving = score;
+    const result = await saveNarrativeTemplate(score, this.draft(score).trim(), this.of(score)?.version);
+    this.saving = null;
     await this.#settle(result);
   }
 
-  async #settle(result: ChangeResult<NarrativeTemplate>): Promise<boolean> {
+  async clear(score: number) {
+    if (!this.canClear(score)) return;
+    this.saving = score;
+    const result = await clearNarrativeTemplate(score);
+    this.saving = null;
+    await this.#settle(result);
+  }
+
+  async #settle<T>(result: ChangeResult<T>) {
     switch (result.status) {
       case LoadStatus.OK:
         toast.success(IepNarrativeText.SAVED);
         await this.load();
-        return true;
+        return;
       case LoadStatus.INVALID:
         toast.error(result.message);
-        return false;
+        return;
       case LoadStatus.CONFLICT:
         toast.error(result.message);
         await this.load();
-        return false;
+        return;
       case LoadStatus.REDIRECTING:
-        return false;
+        return;
       default:
         toast.error(ToastMessage.FAILED);
-        return false;
     }
   }
 }

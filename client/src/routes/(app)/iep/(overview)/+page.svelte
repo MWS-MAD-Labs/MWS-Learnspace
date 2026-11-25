@@ -5,7 +5,7 @@
   import IepStudentTable from "#lib/components/iep/IepStudentTable.svelte";
   import { Button, ErrorState, InlineLoader, Select, TabList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepCatalogText, IepListText, IepText } from "#lib/constants/copy.ts";
+  import { IepCatalogText, IepListText, IepNarrativeText, IepText } from "#lib/constants/copy.ts";
   import { ALL_PLAN_STATUSES, IepPlanStatus, IepQueue } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
@@ -20,6 +20,7 @@
   const reviewer = $derived(canReviewReports(session.user?.permissions ?? []));
   const stages = $derived(reviewStages(session.user?.permissions ?? []));
   const coordinator = $derived(session.user?.permissions.includes(Permission.IEP_MANAGE) ?? false);
+  const writer = $derived(session.user?.permissions.includes(Permission.IEP_WRITE) ?? false);
   const summary = $derived(list.data ? iepSummary(list.data.paging.total, list.counts).join(" · ") : "");
   const tabs = $derived(iepQueueTabs(session.user?.permissions ?? [], list.counts));
   type StatusFilter = IepPlanStatus | typeof ALL_PLAN_STATUSES;
@@ -53,6 +54,7 @@
         <div class="bar">
           <p class="summary">{summary}</p>
           <div class="tools">
+            {#if writer}<Button label={IepNarrativeText.OPEN} variant={ButtonVariant.OUTLINE} onclick={() => goto(Route.IEP_NARRATIVES)} />{/if}
             {#if coordinator}<Button label={IepCatalogText.OPEN} variant={ButtonVariant.OUTLINE} onclick={() => goto(Route.IEP_CATALOG)} />{/if}
             <div class="filter">
               <Select id="iep-status" label={IepListText.FILTER_STATUS} hideLabel options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />

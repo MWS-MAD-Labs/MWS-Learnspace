@@ -1,34 +1,37 @@
-import { cleanup, render, screen } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { iepNarrativeTemplateActivePath, iepNarrativeTemplatePath, iepNarrativeTemplatesPath } from "#lib/constants/api.ts";
+import { iepNarrativeTemplatePath, iepNarrativeTemplatesPath } from "#lib/constants/api.ts";
 import { IepNarrativeText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { Route } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { appendNarrative, suggestedScores } from "#lib/utils/iep-narrative.ts";
 import { mockApi, ok, type FakeReply } from "./academic-fixtures.ts";
+import { validMe } from "./auth-fixtures.ts";
 
+const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
+vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
+vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://app.test/iep/narratives") } }));
 
 const { default: Insert } = await import("#lib/components/iep/IepNarrativeInsert.svelte");
+const { default: NarrativesPage } = await import("../routes/(app)/iep/narratives/+page.svelte");
+const { session } = await import("#lib/stores/session.svelte.ts");
 
-const item = (id: string, score: number, title: string, text: string, over: Record<string, unknown> = {}) => ({ id, score, title, text, position: 1, is_active: true, version: 1, ...over });
-const A = "a1a10000-0000-4000-8000-000000000001";
-const B = "a1a10000-0000-4000-8000-000000000002";
-const LIST = iepNarrativeTemplatesPath({ includeInactive: true });
-const SNAPSHOT = { goals: [{ latest_score: 2 }] } as never;
-const open = async (list: FakeReply[], extra: Record<string, FakeReply[]> = {}, oninsert = vi.fn()) => {
-  const fetch = mockApi({ [LIST]: list, ...extra });
-  render(Insert, { snapshot: SNAPSHOT, oninsert });
-  await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.INSERT }));
-  return { fetch, oninsert };
-};
+const item = (score: number, text: string, version = 1) => ({ score, text, version });
+const LIST = iepNarrativeTemplatesPath();
+const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const body = (fetch: ReturnType<typeof vi.fn>, method: string) => JSON.parse(String((calls(fetch, method)[0]![1] as RequestInit).body));
+const card = (score: string) => within(screen.getByRole("heading", { name: new RegExp(`^${score} `) }).closest("form")!);
 
 afterEach(() => {
   toast.clear();
   cleanup();
+  goto.mockReset();
+  session.user = null;
   vi.restoreAllMocks();
 });
 
@@ -44,67 +47,106 @@ describe("the words for a narrative, put in and kept apart from what is written"
   });
 });
 
-describe("the words of the teacher for each score, in the dialog that inserts them", () => {
-  it("opens on the score the goals ended on, lists only the texts of that score, and inserts the chosen one", async () => {
-    const { oninsert } = await open([ok({ items: [item(A, 2, "Emerging", "Ananda mulai menunjukkan kemampuan."), item(B, 4, "Consistent", "Konsisten.")] })]);
+const open = async (list: FakeReply[], snapshot: unknown = { goals: [{ latest_score: 2 }] }, oninsert = vi.fn()) => {
+  const fetch = mockApi({ [LIST]: list });
+  render(Insert, { snapshot: snapshot as never, oninsert });
+  await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.INSERT }));
+  return { fetch, oninsert };
+};
 
-    expect(await screen.findByRole("radio", { name: /Emerging/ })).toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: /Consistent/ })).toBeNull();
-    expect(screen.getByRole("button", { name: IepNarrativeText.INSERT_CONFIRM })).toBeDisabled();
-    await userEvent.click(screen.getByRole("radio", { name: /Emerging/ }));
+describe("the page of the texts of the teacher", () => {
+  const show = (list: FakeReply[], extra: Record<string, FakeReply[]> = {}) => {
+    session.user = validMe({ permissions: WRITER });
+    const fetch = mockApi({ [LIST]: list, ...extra });
+    render(NarrativesPage);
+    return fetch;
+  };
+
+  it("shows a card for each of the five scores with the text written for it, and an empty one for the rest", async () => {
+    show([ok({ items: [item(2, "Ananda mulai menunjukkan kemampuan.")] })]);
+
+    await screen.findByRole("heading", { name: "2 (Emerging)" });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["1 (Not Yet Observed)", "2 (Emerging)", "3 (Developing)", "4 (Consistent)", "5 (Independent)"]);
+    expect(card("2").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue("Ananda mulai menunjukkan kemampuan.");
+    expect(card("3").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue("");
+    expect(card("3").getByText(`0/${LIMITS.IEP_NARRATIVE_TEMPLATE_MAX}`)).toBeInTheDocument();
+  });
+
+  it("writes a text for the first time with Save off until something is written, and without a version", async () => {
+    const fetch = show([ok({ items: [] }), ok({ items: [item(3, "More often.")] })], { [iepNarrativeTemplatePath(3)]: [ok(item(3, "More often."))] });
+    await screen.findByRole("heading", { name: "3 (Developing)" });
+
+    expect(card("3").getByRole("button", { name: IepNarrativeText.SAVE })).toBeDisabled();
+    expect(card("3").getByRole("button", { name: IepNarrativeText.CLEAR })).toBeDisabled();
+    await userEvent.type(card("3").getByLabelText(IepNarrativeText.TEXT_LABEL), "More often.");
+    await userEvent.click(card("3").getByRole("button", { name: IepNarrativeText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(body(fetch, "PUT")).toEqual({ text: "More often." });
+    await vi.waitFor(() => expect(card("3").getByRole("button", { name: IepNarrativeText.CLEAR })).toBeEnabled());
+  });
+
+  it("changes a text with the version that was read, and tells why the server refuses", async () => {
+    const fetch = show([ok({ items: [item(1, "Old words.", 4)] }), ok({ items: [item(1, "Old words.", 5)] })], { [iepNarrativeTemplatePath(1)]: [{ status: 409, body: { errors: "The data changed, reload and try again" } }] });
+    await screen.findByRole("heading", { name: "1 (Not Yet Observed)" });
+
+    expect(card("1").getByRole("button", { name: IepNarrativeText.SAVE })).toBeDisabled();
+    await userEvent.type(card("1").getByLabelText(IepNarrativeText.TEXT_LABEL), " More.");
+    await userEvent.click(card("1").getByRole("button", { name: IepNarrativeText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(body(fetch, "PUT")).toEqual({ text: "Old words. More.", expected_version: 4 });
+    await vi.waitFor(() => expect(toast.items.map((entry) => entry.message)).toContain("The data changed, reload and try again"));
+  });
+
+  it("clears a text that was written", async () => {
+    const fetch = show([ok({ items: [item(5, "Words.")] }), ok({ items: [] })], { [iepNarrativeTemplatePath(5)]: [ok(true)] });
+    await screen.findByRole("heading", { name: "5 (Independent)" });
+
+    await userEvent.click(card("5").getByRole("button", { name: IepNarrativeText.CLEAR }));
+
+    await vi.waitFor(() => expect(calls(fetch, "DELETE")).toHaveLength(1));
+    await vi.waitFor(() => expect(card("5").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue(""));
+  });
+
+  it("goes home for someone who does not write the IEP", async () => {
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    mockApi({ [LIST]: [ok({ items: [] })] });
+    render(NarrativesPage);
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    expect(screen.queryByRole("heading", { name: IepNarrativeText.TITLE })).toBeNull();
+  });
+});
+
+describe("the dialog that inserts the text of a score", () => {
+  it("chooses the score the goals ended on, shows the text of each score, and inserts the chosen one", async () => {
+    const { oninsert } = await open([ok({ items: [item(2, "Ananda mulai menunjukkan kemampuan."), item(4, "Konsisten.")] })]);
+
+    expect(await screen.findByRole("radio", { name: /\(Suggested\)/ })).toBeChecked();
+    expect(screen.getByText("Konsisten.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.INSERT_CONFIRM }));
 
     expect(oninsert).toHaveBeenCalledWith("Ananda mulai menunjukkan kemampuan.");
   });
 
-  it("says when the teacher has no text for the score yet", async () => {
+  it("cannot choose a score without a text, and says it is not written yet", async () => {
+    const { oninsert } = await open([ok({ items: [item(4, "Konsisten.")] })]);
+
+    expect(await screen.findByRole("radio", { name: /Consistent/ })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /Emerging/ })).toBeDisabled();
+    expect(screen.getAllByText(IepNarrativeText.NOT_WRITTEN)).toHaveLength(4);
+    expect(screen.getByRole("button", { name: IepNarrativeText.INSERT_CONFIRM })).toBeDisabled();
+    await userEvent.click(screen.getByRole("radio", { name: /Consistent/ }));
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.INSERT_CONFIRM }));
+    expect(oninsert).toHaveBeenCalledWith("Konsisten.");
+  });
+
+  it("goes to the page of the texts to write them", async () => {
     await open([ok({ items: [] })]);
 
-    expect(await screen.findByText(IepNarrativeText.NO_TEXT)).toBeInTheDocument();
-  });
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.EDIT_TEXTS }));
 
-  it("adds a text to the score with Save off until the title and the words are written, and counts them", async () => {
-    const created = item(A, 2, "Emerging", "More often.");
-    const { fetch } = await open([ok({ items: [] }), ok({ items: [created] })], { [iepNarrativeTemplatesPath()]: [{ status: 201, body: { data: created } }] });
-
-    await userEvent.click(await screen.findByRole("button", { name: IepNarrativeText.ADD }));
-    expect(screen.getByRole("button", { name: IepNarrativeText.SAVE })).toBeDisabled();
-    expect(screen.getByText(`0/${LIMITS.IEP_NARRATIVE_TITLE_MAX}`)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(IepNarrativeText.TITLE_LABEL), "Emerging");
-    await userEvent.type(screen.getByLabelText(IepNarrativeText.TEXT_LABEL), "More often.");
-    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.SAVE }));
-
-    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(body(fetch, "POST")).toEqual({ score: 2, title: "Emerging", text: "More often." });
-    expect(await screen.findByRole("radio", { name: /Emerging/ })).toBeInTheDocument();
-  });
-
-  it("edits the chosen text with the version that was read, with Save off until something changed, and tells why the server refuses", async () => {
-    const { fetch } = await open([ok({ items: [item(A, 2, "First", "Old words.")] }), ok({ items: [item(A, 2, "First", "Old words.")] })], { [iepNarrativeTemplatePath(A)]: [{ status: 409, body: { errors: "This score already has a text with this title" } }] });
-
-    await userEvent.click(await screen.findByRole("radio", { name: /First/ }));
-    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.EDIT }));
-    expect(screen.getByRole("button", { name: IepNarrativeText.SAVE })).toBeDisabled();
-    await userEvent.clear(screen.getByLabelText(IepNarrativeText.TEXT_LABEL));
-    await userEvent.type(screen.getByLabelText(IepNarrativeText.TEXT_LABEL), "New words.");
-    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.SAVE }));
-
-    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(body(fetch, "PUT")).toEqual({ title: "First", text: "New words.", expected_version: 1 });
-    await vi.waitFor(() => expect(toast.items.map((entry) => entry.message)).toContain("This score already has a text with this title"));
-  });
-
-  it("puts a text away and brings it back, and a text that is off cannot be inserted", async () => {
-    const off = item(B, 2, "Last", "Words.", { is_active: false, version: 2 });
-    const { fetch } = await open([ok({ items: [item(B, 2, "Last", "Words.")] }), ok({ items: [off] })], { [iepNarrativeTemplateActivePath(B)]: [ok(off)] });
-
-    await userEvent.click(await screen.findByRole("radio", { name: /Last/ }));
-    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.TURN_OFF }));
-
-    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(body(fetch, "PUT")).toEqual({ is_active: false, expected_version: 1 });
-    await userEvent.click(await screen.findByRole("radio", { name: /Last \(Off\)/ }));
-    expect(screen.getByRole("button", { name: IepNarrativeText.TURN_ON })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: IepNarrativeText.INSERT_CONFIRM })).toBeDisabled();
+    expect(goto).toHaveBeenCalledWith(Route.IEP_NARRATIVES);
   });
 });

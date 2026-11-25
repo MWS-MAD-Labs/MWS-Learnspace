@@ -11,6 +11,7 @@ export enum Route {
   OBSERVATION_AUDIT = "/observation-audit",
   IEP = "/iep",
   IEP_CATALOG = "/iep/catalog",
+  IEP_NARRATIVES = "/iep/narratives",
   IEP_REPORTS = "/iep/reports",
   DIRECTORY = "/directory",
   DIRECTORY_TEACHERS = "/directory/teachers",
