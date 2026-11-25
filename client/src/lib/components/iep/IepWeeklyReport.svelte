@@ -4,7 +4,7 @@
   import { fetchReport, submitReport } from "#lib/api/iep-report-api.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepRunningText, IepWeeklyText, ToastMessage } from "#lib/constants/copy.ts";
-  import { iepReportPrintRoute, iepReportRoute } from "#lib/constants/routes.ts";
+  import { iepReportRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonSize } from "#lib/constants/ui.ts";
   import IepReportTimeline from "./IepReportTimeline.svelte";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
@@ -12,7 +12,7 @@
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
   import type { IepReport } from "#lib/validation/iep-report.ts";
 
-  // The weekly report of the week looked at: its state, the way to it and to its PDF, and the SE teacher sends it to the coordinator from
+  // The weekly report of the week looked at: its state, the way to it, and the SE teacher sends it to the coordinator from
   // here once the week is submitted. A week with no report says why.
   // `given` is the report of another period, such as the month; left out, it is the report of the week looked at. `empty` is what a period with
   // no report says.
@@ -54,9 +54,8 @@
 {#if report}
   <div class="stack">
   <div class="line">
-    <Badge label={REPORT_STATUS_LABEL[report.status as keyof typeof REPORT_STATUS_LABEL] ?? report.status} tone={REPORT_STATUS_TONE[report.status as keyof typeof REPORT_STATUS_TONE] ?? BadgeTone.NEUTRAL} />
     <a class="link" href={iepReportRoute(studentId, report.id)}>{IepWeeklyText.OPEN}</a>
-    <a class="link" href={iepReportPrintRoute(studentId, report.id)}>{IepWeeklyText.OPEN_PDF}</a>
+    <Badge label={REPORT_STATUS_LABEL[report.status as keyof typeof REPORT_STATUS_LABEL] ?? report.status} tone={REPORT_STATUS_TONE[report.status as keyof typeof REPORT_STATUS_TONE] ?? BadgeTone.NEUTRAL} />
     {#if detail?.can_submit}
       <Button label={IepWeeklyText.SEND} size={ButtonSize.COMPACT} loading={sending} onclick={send} />
     {/if}

@@ -36,12 +36,14 @@ describe("the weekly report on the page of the week", () => {
     expect(screen.queryByRole("button", { name: IepWeeklyText.SEND })).toBeNull();
   });
 
-  it("has the report and its PDF one click away, and sends it to the coordinator with the versions it was read at", async () => {
+  it("has the way to the report first and alone, and sends it to the coordinator with the versions it was read at", async () => {
     const sent = report({ status: "COORDINATOR_REVIEW" as never, can_submit: false, version: 2 });
     const fetch = open({ id: REPORT_ID, status: "GENERATED" }, { [iepReportPath(REPORT_ID)]: [ok(report({ can_submit: true })), ok(sent)], [iepReportSubmitPath(REPORT_ID)]: [ok(sent)] });
 
     expect(screen.getByRole("link", { name: IepWeeklyText.OPEN })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}`);
-    expect(screen.getByRole("link", { name: IepWeeklyText.OPEN_PDF })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/print`);
+    // One way only: the sheet for print is opened from the page of the report, and the way to the report comes before the status.
+    expect(screen.queryByRole("link", { name: /PDF/ })).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
     await userEvent.click(await screen.findByRole("button", { name: IepWeeklyText.SEND }));
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));

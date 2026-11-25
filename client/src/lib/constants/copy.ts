@@ -1953,7 +1953,6 @@ export enum IepWeeklyText {
   REPORT = "Weekly Report",
   NO_REPORT = "The weekly report is made once the week is submitted.",
   OPEN = "Open Report",
-  OPEN_PDF = "Open PDF",
   SEND = "Send to Coordinator",
 }
 
@@ -1981,7 +1980,6 @@ export enum IepMonthSectionText {
   MONTHS = "Months",
   NO_PLAN = "No plan for this month",
   SEND = "Send to Coordinator",
-  OPEN_PDF = "Open PDF",
   FAILED = "The month could not be read.",
 }
 
