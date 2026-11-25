@@ -99,9 +99,7 @@
     </header>
     <div class="layout">
       <div class="sections">
-        <!-- The documents come first: whoever only wants to read, decide on or print them should not have to pass the nine sections. -->
         <IepProgramDocumentCard {program} studentId={page.params.id!} />
-        <IepSemesterReports studentId={page.params.id!} />
         <IdentitySection {state} />
         <TeamSection {state} />
         <PerformanceSection {state} />
@@ -111,6 +109,8 @@
         <MeasuresSection {state} />
         <HomeSection {state} />
         <ConsentSection {state} />
+        <!-- The reports of the semester come after the IEP, as the report of a week comes after its week. -->
+        <IepSemesterReports studentId={page.params.id!} />
         <ProgramSaveBar {state} />
       </div>
       <ProgramIndex {state} />

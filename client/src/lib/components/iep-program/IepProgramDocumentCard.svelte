@@ -17,6 +17,7 @@
       <span class="muted">{program.semester.start_date} {IepProgramText.DATE_TO} {program.semester.end_date}</span>
       <Badge label={PROGRAM_STATUS_LABEL[program.status]} tone={PROGRAM_STATUS_TONE[program.status]} />
       <a class="open" href="{iepProgramPrintRoute(studentId)}?program={program.id}">{IepProgramText.OPEN_SHEET}</a>
+      <a class="open" href="#semester-reports">{IepProgramText.SEMESTER_REPORTS}</a>
     </p>
   </section>
 </Card>

@@ -2789,6 +2789,7 @@ export enum IepProgramText {
   INCOMPLETE_HINT = "Fill in the sections with a border before sending.",
   DOCUMENT = "IEP Document",
   OPEN_SHEET = "Open IEP Sheet",
+  SEMESTER_REPORTS = "Semester Reports",
   DATE_TO = "to",
   WAITING_HINT = "The IEP is with the coordinator. It is written again only after it is sent back.",
   APPROVED_HINT = "The IEP is approved. The coordinator reopens it to change it.",

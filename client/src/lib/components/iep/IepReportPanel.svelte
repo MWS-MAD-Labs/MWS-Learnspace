@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FileText } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { Badge, Button } from "#lib/components/ui/index.ts";
@@ -53,7 +54,7 @@
       <div class="top">
         <Badge label={REPORT_STATUS_LABEL[shown.status]} tone={REPORT_STATUS_TONE[shown.status]} />
         <div class="actions">
-          <Button label={IepReportText.PREVIEW_PDF} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => goto(iepReportPrintRoute(studentId, shown.id))} />
+          <Button label={IepReportText.PREVIEW_PDF} icon={FileText} size={ButtonSize.COMPACT} onclick={() => goto(iepReportPrintRoute(studentId, shown.id))} />
           {#if shown.can_review}
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.openRevision()} />
             <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
@@ -74,12 +75,13 @@
         </section>
       {/if}
 
+      <IepReportPublication {state} />
+
+      <!-- The trail is the last of the panel, the same on every page where a report is told. -->
       <section class="part" aria-label={IepReportText.REVIEW_TRAIL}>
         <h3>{IepReportText.REVIEW_TRAIL}</h3>
         <IepReportTrail reviews={shown.reviews} titled={false} />
       </section>
-
-      <IepReportPublication {state} />
       <IepReportRevisionDialog {state} />
     </div>
   {/if}

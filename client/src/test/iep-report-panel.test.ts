@@ -150,4 +150,15 @@ describe("the report on the page of its period", () => {
     expect(await screen.findByText("Grew in greeting others.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Narrative" })).toBeNull();
   });
+
+  it("puts the delivery to the guardians before the review trail, which is the last of the panel", async () => {
+    const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_manage: false };
+    open({ id: REPORT_ID, status: "APPROVED" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.APPROVED, can_review: false, can_submit: false, delivery }))] });
+
+    const trail = await screen.findByRole("region", { name: IepReportText.REVIEW_TRAIL });
+    const deliveryCard = screen.getByRole("region", { name: /Delivery to Guardians/ });
+    expect(deliveryCard.compareDocumentPosition(trail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Nothing follows it but the dialog of the revision, which is closed.
+    expect([...trail.parentElement!.children].slice([...trail.parentElement!.children].indexOf(trail) + 1).every((next) => next.tagName === "DIALOG")).toBe(true);
+  });
 });

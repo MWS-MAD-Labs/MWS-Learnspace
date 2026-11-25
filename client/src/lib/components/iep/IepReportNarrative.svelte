@@ -33,7 +33,7 @@
   {/if}
   {#if report?.can_edit_narrative}
     <div class="actions">
-      <Button label={IepPrintText.NARRATIVE_EDIT} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => state.editNarrative()} />
+      <Button label={IepPrintText.NARRATIVE_EDIT} size={ButtonSize.COMPACT} onclick={() => state.editNarrative()} />
     </div>
   {/if}
 {/if}

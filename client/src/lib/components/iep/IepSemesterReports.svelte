@@ -19,7 +19,7 @@
 </script>
 
 {#if state.status === LoadStatus.OK}
-  <section class="reports" aria-label={IepTimelineText.SEMESTER_REPORTS}>
+  <section class="reports" id="semester-reports" aria-label={IepTimelineText.SEMESTER_REPORTS}>
     {#if state.items.length === 0}
       <Card><p class="muted">{IepTimelineText.NO_SEMESTER_REPORTS}</p></Card>
     {:else}

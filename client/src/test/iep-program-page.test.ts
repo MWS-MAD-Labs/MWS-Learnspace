@@ -158,6 +158,8 @@ describe("/iep/students/[id]/program", () => {
       const document = within(screen.getByRole("region", { name: IepProgramText.DOCUMENT }));
       expect(document.getByRole("link", { name: IepProgramText.OPEN_SHEET })).toHaveAttribute("href", `/iep/students/5d2c0000-0000-4000-8000-000000000001/program/print?program=${PROGRAM_ID}`);
       expect(screen.queryByRole("button", { name: IepPrintText.PRINT })).toBeNull();
+      // The reports of the semester come after the nine sections, and the card of the document has the way down to them.
+      expect(document.getByRole("link", { name: IepProgramText.SEMESTER_REPORTS })).toHaveAttribute("href", "#semester-reports");
       cleanup();
     }
   });
