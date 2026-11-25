@@ -87,13 +87,14 @@ describe("/iep/students/[id]/program/print", () => {
     expect(block.getAllByRole("term").map((term) => term.textContent)).toEqual(["Days", "Modification", "Accommodation", "Location", "Focus of the Session"]);
   });
 
-  it("reads Measuring Progress as a table with a column for each of the three, a dash for the empty one", async () => {
+  it("reads Measuring Progress as a table with the title of each of the three on the left and its words on the right, a dash for the empty one", async () => {
     open();
     await screen.findByRole("heading", { level: 1, name: "Alya Putri" });
 
-    const table = within(screen.getByRole("columnheader", { name: IepProgramFieldText.METHODS }).closest("table")!);
-    expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([IepProgramFieldText.METHODS, IepProgramFieldText.OTHER, IepProgramFieldText.COMMUNICATION]);
-    expect(table.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["-", "Portfolio", "-"]);
+    const table = within(screen.getByRole("rowheader", { name: IepProgramFieldText.METHODS }).closest("table")!);
+    expect(table.getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([IepProgramFieldText.METHODS, IepProgramFieldText.OTHER, IepProgramFieldText.COMMUNICATION]);
+    expect(table.queryAllByRole("columnheader")).toEqual([]);
+    expect(table.getAllByRole("row").map((row) => within(row).getByRole("cell").textContent)).toEqual(["-", "Portfolio", "-"]);
   });
 
   it("reads the home items with the heading in bold", async () => {

@@ -140,17 +140,17 @@
   <section>
     {@render heading(IepProgramSection.MEASURES)}
     <table class="grid">
-      <thead>
-        <tr>
-          <th scope="col">{IepProgramFieldText.METHODS}</th>
-          <th scope="col">{IepProgramFieldText.OTHER}</th>
-          <th scope="col">{IepProgramFieldText.COMMUNICATION}</th>
-        </tr>
-      </thead>
       <tbody>
         <tr>
+          <th scope="row">{IepProgramFieldText.METHODS}</th>
           <td>{#if content.MEASURES.methods.length > 0}<ul>{#each content.MEASURES.methods as method (method)}<li>{method}</li>{/each}</ul>{:else}{IepPrintText.NONE}{/if}</td>
+        </tr>
+        <tr>
+          <th scope="row">{IepProgramFieldText.OTHER}</th>
           <td>{content.MEASURES.other || IepPrintText.NONE}</td>
+        </tr>
+        <tr>
+          <th scope="row">{IepProgramFieldText.COMMUNICATION}</th>
           <td>{#if content.MEASURES.communication.length > 0}<ul>{#each content.MEASURES.communication as item (item)}<li>{item}</li>{/each}</ul>{:else}{IepPrintText.NONE}{/if}</td>
         </tr>
       </tbody>
@@ -343,8 +343,17 @@
     break-inside: avoid;
   }
 
+  // Measuring Progress: what is measured on the left, how on the right, so the words are not packed side by side.
   .grid {
     font-size: 10pt;
+
+    th {
+      width: 42mm;
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+      font-family: var(--font-body);
+      font-weight: 700;
+    }
   }
 
   .grid ul {

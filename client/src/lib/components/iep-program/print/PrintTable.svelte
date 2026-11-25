@@ -43,7 +43,8 @@
   }
 
   thead th {
-    background: var(--color-surface-sunken);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
     font-weight: 700;
   }
 
