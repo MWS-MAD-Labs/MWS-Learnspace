@@ -240,6 +240,8 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
     delivery: deliveryOf(report, published, guardianCount, has(principal, Permission.IEP_MANAGE)),
     // An approved report whose evidence did not change, not yet published in this version, with a guardian to show it to.
     can_resend: has(principal, Permission.IEP_MANAGE) && waiting > 0,
+    can_edit_narrative:
+      canWrite && report.plan_id === null && report.report_type !== IepReportType.WEEKLY && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
     can_publish:
       has(principal, Permission.IEP_MANAGE) &&
       report.status === IepReportStatus.APPROVED &&

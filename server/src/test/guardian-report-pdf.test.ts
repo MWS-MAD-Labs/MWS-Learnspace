@@ -31,7 +31,7 @@ const copy: GuardianCopy = {
 describe("guardian report PDF", () => {
   it("lays out the sheet the staff print: the facts, each goal with its score, strategy and outcome, the guide, the notes with the special note", () => {
     const text = JSON.stringify(guardianReportDocument(copy));
-    for (const word of ["MONTHLY IEP PROGRESS REPORT", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Earlier Weeks", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3, Nov", "Coordinator SE"]) expect(text).toContain(word);
+    for (const word of ["MONTHLY IEP PROGRESS REPORT", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Progress by Week", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3, Nov", "Coordinator SE", "November 2026"]) expect(text).toContain(word);
   });
 
   it("opens with the letterhead of the school, headings in a light ground of its colour with letters in it, and a footer on every page", () => {
@@ -44,7 +44,7 @@ describe("guardian report PDF", () => {
   });
 
   it("marks the score of the latest week in its own column", () => {
-    const goal = (guardianReportDocument(copy).content as { table?: { body: { text?: string }[][] } }[]).find((node) => node.table?.body[0]?.[0]?.text === "IEP Goal(s) addressed this week")!;
+    const goal = (guardianReportDocument(copy).content as { table?: { body: { text?: string }[][] } }[]).find((node) => node.table?.body[0]?.[0]?.text === "IEP Goal(s) addressed this period")!;
 
     expect(goal.table!.body[1]!.slice(1).map((cell) => cell.text)).toEqual(["", "", "X", "", ""]);
   });
@@ -61,5 +61,43 @@ describe("guardian report PDF", () => {
     expect(guardianReportFileName(copy)).toBe("Ana Putri - Monthly Report 2026-11-01 to 2026-11-30.pdf");
     expect(guardianReportFileName({ ...copy, student: { ...copy.student, full_name: 'A/na "Q"\n' } })).not.toMatch(/[/"\n]/);
     expect(guardianReportTitle(IepReportType.MID_SEMESTER)).toBe("Mid Semester Report");
+  });
+
+  it("words a month or a semester as a period, and a week as a week", () => {
+    expect(JSON.stringify(guardianReportDocument(copy))).toContain("IEP Goal(s) addressed this period");
+    expect(JSON.stringify(guardianReportDocument(copy))).toContain("Strengths Observed This Period");
+    const weekly = JSON.stringify(guardianReportDocument({ ...copy, report_type: IepReportType.WEEKLY, snapshot: { ...copy.snapshot, report_type: IepReportType.WEEKLY } }));
+    expect(weekly).toContain("IEP Goal(s) addressed this week");
+    expect(weekly).toContain("Earlier Weeks");
+    expect(weekly).not.toContain("this period");
+  });
+
+  it("puts the weeks of a semester under their months, the first month first, and the narrative of the teacher after the progress", () => {
+    const entry = (week: string, score: number) => ({ entry_id: `e${week}`, week_starting: week, goal_id: "g1", score, achievement_confirmed: false, strategy_support: "Cards", response_outcome: `Greeted in ${week}` });
+    const weeks = ["2026-09-14", "2026-07-13", "2026-08-10"];
+    const semester: GuardianCopy = {
+      ...copy,
+      report_type: IepReportType.SEMESTER,
+      snapshot: {
+        ...copy.snapshot,
+        report_type: IepReportType.SEMESTER,
+        period_start: "2026-07-01",
+        period_end: "2026-12-19",
+        narrative: "Grew in greeting others.\nAsks for breaks.",
+        entries: weeks.map((week, index) => entry(week, index + 1)),
+        week_notes: weeks.map((week) => ({ week_starting: week, strengths: `Warm ${week}`, challenges: "", special_note: null, home_school_points: [] })),
+      },
+    };
+    const text = JSON.stringify(guardianReportDocument(semester));
+
+    const at = (word: string) => text.indexOf(word);
+    expect(at("July 2026")).toBeGreaterThan(-1);
+    expect(at("July 2026")).toBeLessThan(at("August 2026"));
+    expect(at("August 2026")).toBeLessThan(at("September 2026"));
+    expect(text).toContain("Narrative Summary");
+    expect(text).toContain("Grew in greeting others.");
+    expect(at("Narrative Summary")).toBeGreaterThan(at("Progress by Week"));
+    expect(at("Narrative Summary")).toBeLessThan(at("Scoring Guide"));
+    expect(JSON.stringify(guardianReportDocument(copy))).not.toContain("Narrative Summary");
   });
 });

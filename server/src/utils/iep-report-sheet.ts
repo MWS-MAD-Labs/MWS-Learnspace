@@ -48,3 +48,13 @@ export function sheetWeekNotes(snapshot: IepReportSnapshot): IepReportWeekNotes[
 
 export const sheetPhotos = (snapshot: IepReportSnapshot): { week_starting: string; attachment_id: string; name: string }[] =>
   [...sheetWeekNotes(snapshot)].reverse().flatMap((week) => (week.photos ?? []).map((photo) => ({ week_starting: week.week_starting, ...photo })));
+
+// Weeks (or anything with the week it belongs to) in the order they were lived, grouped by the month the week starts in: the first month first.
+export function groupWeeksByMonth<T extends { week_starting: string }>(items: readonly T[]): { month: string; items: T[] }[] {
+  const months = new Map<string, T[]>();
+  for (const item of [...items].sort((a, b) => a.week_starting.localeCompare(b.week_starting))) {
+    const month = item.week_starting.slice(0, 7);
+    months.set(month, [...(months.get(month) ?? []), item]);
+  }
+  return [...months.entries()].map(([month, entries]) => ({ month, items: entries }));
+}

@@ -4,7 +4,8 @@ import { SCHOOL_COLOR, SCHOOL_COLOR_SOFT, SCHOOL_LETTERHEAD } from "../constants
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { IepReportType } from "../generated/prisma/client";
 import type { GuardianCopy } from "../model/iep-report-model";
-import { sheetGoals, sheetGroups, sheetPhotos, sheetWeekNotes } from "./iep-report-sheet";
+import { IEP_NARRATIVE_TITLE, IEP_REPORT_WORDS } from "../constants/iep";
+import { groupWeeksByMonth, sheetGoals, sheetGroups, sheetPhotos, sheetWeekNotes } from "./iep-report-sheet";
 import { splitPoints } from "./iep-points";
 
 // Nothing in the sheet reaches for a file or an address: it is made from the report and the photos given, in the standard serif of PDF.
@@ -44,6 +45,8 @@ const periodLabel = (start: string, end: string) => `${dayLabel(start)} to ${day
 const weekShort = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.slice(8, 10)) - 1) / 7) + 1)}, ${MONTHS[Number(week.slice(5, 7)) - 1]}`;
 const weekName = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.slice(8, 10)) - 1) / 7) + 1)}, ${MONTHS_LONG[Number(week.slice(5, 7)) - 1]} ${week.slice(0, 4)}`;
 const lines = (text: string) => splitPoints(text);
+// "July 2026", the month a group of weeks is under.
+const monthTitle = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 const label = (text: string, extra: Record<string, unknown> = {}): TableCell => ({ text, bold: true, fillColor: LABEL, color: SCHOOL_COLOR, ...extra });
 
@@ -63,15 +66,24 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
   const snapshot = copy.snapshot;
   const groups = sheetGroups(sheetGoals(snapshot));
   const notes = [...sheetWeekNotes(snapshot)].reverse();
-  const many = notes.length > 1;
-  const when = copy.report_type === IepReportType.WEEKLY ? weekName(copy.period_start) : periodLabel(copy.period_start, copy.period_end);
-  const weeks = (pick: (note: (typeof notes)[number]) => string[]): Content => ({
-    stack: notes.flatMap((week): Content[] => {
+  const words = IEP_REPORT_WORDS[copy.report_type];
+  const weekly = copy.report_type === IepReportType.WEEKLY;
+  const when = weekly ? weekName(copy.period_start) : periodLabel(copy.period_start, copy.period_end);
+  // The notes of a week under the name of its week, and for a month or a semester under the month, the first month first.
+  const weeks = (pick: (note: (typeof notes)[number]) => string[]): Content => {
+    const one = (week: (typeof notes)[number]): Content[] => {
       const items = pick(week);
-      const head: Content[] = many ? [{ text: weekShort(week.week_starting), bold: true, fontSize: 9 }] : [];
+      const head: Content[] = notes.length > 1 ? [{ text: weekShort(week.week_starting), bold: true, fontSize: 9 }] : [];
       return items.length === 0 ? [] : [{ stack: [...head, ...items.map((text): Content => ({ text, margin: [0, 0, 0, 2] }))], margin: [0, 0, 0, 4] }];
-    }),
-  });
+    };
+    if (weekly) return { stack: notes.flatMap(one) };
+    return {
+      stack: groupWeeksByMonth(notes).flatMap((group): Content[] => {
+        const body = group.items.flatMap(one);
+        return body.length === 0 ? [] : [{ text: monthTitle(group.month), bold: true, color: SCHOOL_COLOR, margin: [0, 2, 0, 2] }, ...body];
+      }),
+    };
+  };
   const goalTables: Content[] = groups.flatMap((group) =>
     group.sections.flatMap((section, position): Content[] => {
       const heading: Content[] =
@@ -82,7 +94,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
       const goalWords: Content[] = [...lines(section.goal.goal_text).map((text): Content => ({ text, margin: [0, 0, 0, 2] })), ...(section.goal.short_goal ? [{ text: `from ${section.goal.short_goal.number}`, italics: true, fontSize: 9 } as Content] : [])];
       const goal: Content = grid(
         [
-          [label("IEP Goal(s) addressed this week"), ...SCORES.map((score, index) => label(`${index + 1} (${score.name})`, { alignment: "center", fontSize: 7.5 }))],
+          [label(words.addressed), ...SCORES.map((score, index) => label(`${index + 1} (${score.name})`, { alignment: "center", fontSize: 7.5 }))],
           [{ stack: goalWords }, ...SCORES.map((_, index) => mark(index + 1))],
           [label("Support Provided/Strategy Used", { colSpan: 6 }), {}, {}, {}, {}, {}],
           [{ text: section.latest.strategy_support, colSpan: 6 }, {}, {}, {}, {}, {}],
@@ -91,12 +103,14 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         ],
         ["*", 48, 48, 48, 48, 48],
       );
+      const rowOf = (entry: (typeof section.earlier)[number]): TableCell[] => [{ text: weekShort(entry.week_starting), bold: true }, { text: String(entry.score), alignment: "center" }, entry.response_outcome];
+      // A week says its earlier weeks; a month or a semester says every week of it, month by month, the first month first.
+      const progress: TableCell[][] = weekly
+        ? section.earlier.map(rowOf)
+        : groupWeeksByMonth([section.latest, ...section.earlier]).flatMap((group): TableCell[][] => [[{ text: monthTitle(group.month), bold: true, color: SCHOOL_COLOR, colSpan: 3 }, {}, {}], ...group.items.map(rowOf)]);
       const earlier: Content[] =
         section.earlier.length > 0
-          ? [
-              { text: "Earlier Weeks", bold: true, margin: [0, 0, 0, 2] },
-              grid([[label("Period"), label("Score", { alignment: "center" }), label("Response/Outcome")], ...section.earlier.map((entry): TableCell[] => [{ text: weekShort(entry.week_starting), bold: true }, { text: String(entry.score), alignment: "center" }, entry.response_outcome])], [90, 36, "*"]),
-            ]
+          ? [{ text: words.earlier, bold: true, margin: [0, 0, 0, 2] }, grid([[label("Period"), label("Score", { alignment: "center" }), label("Response/Outcome")], ...progress], [90, 36, "*"])]
           : [];
       return [...heading, goal, ...earlier];
     }),
@@ -160,20 +174,21 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         [
           [label("Student's Name"), copy.student.full_name],
           [label("Grade/Class"), copy.class_label ?? ""],
-          [label("Week/Date"), when],
+          [label(words.when), when],
           [label("Special Ed. Teacher"), copy.se_teachers.join(", ")],
         ],
         [110, "*"],
       ),
       { text: "A. Progress Monitoring", bold: true, margin: [0, 4, 0, 4] },
       ...goalTables,
+      ...(snapshot.narrative?.trim() ? [grid([[label(IEP_NARRATIVE_TITLE)], [{ stack: lines(snapshot.narrative).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) }]], ["*"])] : []),
       { text: "Scoring Guide", bold: true, margin: [0, 2, 0, 2] },
       grid(SCORES.map((score, index): TableCell[] => [label(`${index + 1} = ${score.name}`), { text: score.meaning, fontSize: 8.5 }]), [110, "*"]),
       grid(
         [
-          [label("B. Strengths Observed This Week")],
+          [label(`B. ${words.strengths}`)],
           [weeks((week) => lines(week.strengths))],
-          [label("C. Challenges / Areas Needing Support")],
+          [label(`C. ${words.challenges}`)],
           [weeks((week) => lines(week.challenges))],
           [label("Special Note")],
           [weeks((week) => (week.special_note ? lines(week.special_note) : []))],

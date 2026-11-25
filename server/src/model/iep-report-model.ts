@@ -176,6 +176,8 @@ export type IepReportResponse = {
   publication: IepPublicationSummary | null;
   can_publish: boolean;
   can_resend: boolean;
+  // The SE teacher can write the narrative of a month or a semester while the report has not gone to review.
+  can_edit_narrative: boolean;
   // How the approved weekly report goes to the guardians; null for any other report.
   delivery: IepDeliveryResponse | null;
 };

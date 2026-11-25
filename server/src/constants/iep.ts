@@ -164,3 +164,12 @@ export enum IepCoverageStatus {
   EXCUSED = "EXCUSED",
   UPCOMING = "UPCOMING",
 }
+
+// How a sheet of a report words itself: a week says "this week", a month or a semester says "this period".
+export type IepReportWords = { when: string; addressed: string; earlier: string; strengths: string; challenges: string };
+
+const WEEK_WORDS: IepReportWords = { when: "Week/Date", addressed: "IEP Goal(s) addressed this week", earlier: "Earlier Weeks", strengths: "Strengths Observed This Week", challenges: "Challenges / Areas Needing Support" };
+const PERIOD_WORDS: IepReportWords = { when: "Period", addressed: "IEP Goal(s) addressed this period", earlier: "Progress by Week", strengths: "Strengths Observed This Period", challenges: "Challenges / Areas Needing Support" };
+
+export const IEP_REPORT_WORDS: Record<"WEEKLY" | "MONTHLY" | "MID_SEMESTER" | "SEMESTER", IepReportWords> = { WEEKLY: WEEK_WORDS, MONTHLY: PERIOD_WORDS, MID_SEMESTER: PERIOD_WORDS, SEMESTER: PERIOD_WORDS };
+export const IEP_NARRATIVE_TITLE = "Narrative Summary";

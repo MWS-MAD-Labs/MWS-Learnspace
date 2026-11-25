@@ -1307,7 +1307,7 @@ export enum IepEvidenceFormText {
   DOCUMENTATION_TITLE = "Documentation",
   STRENGTHS_LABEL = "Strengths",
   CHALLENGES_LABEL = "Challenges",
-  HOME_SCHOOL_LABEL = "Points for the family to practise at home",
+  HOME_SCHOOL_LABEL = "Points for the family to practise at home this week, such as a routine, a game, or a skill to repeat",
   SCORING_GUIDE_TITLE = "Scoring Guide",
   SCORE_REQUIRED = "Pick a score.",
   STRATEGY_REQUIRED = "Write the strategy and support.",

@@ -530,6 +530,11 @@ describe("the monthly, mid semester and semester reports", () => {
     const month = (await summarize(cookie, "ana")).body.data!;
     const put = (id: string, body: Record<string, unknown>, who = cookie) => call<IepReportResponse>("PUT", `/api/iep/reports/${id}/narrative`, who, body);
 
+    // Only the one who may write the student is offered the writing, and only while the report has not gone to review.
+    expect(month.can_edit_narrative).toBe(true);
+    const asReader = await call<IepReportResponse>("GET", `/api/iep/reports/${month.id}`, await signIn(coordinator, MANAGER));
+    expect(asReader.body.data!.can_edit_narrative).toBe(false);
+
     const written = await put(month.id, { expected_version: month.version, narrative: "  A steady month: greeting is now a habit.  " });
 
     expect(written.status).toBe(200);
@@ -551,6 +556,8 @@ describe("the monthly, mid semester and semester reports", () => {
     // Nobody writes it once the report is with the coordinator.
     await prismaClient.iepReport.update({ where: { id: month.id }, data: { status: IepReportStatus.COORDINATOR_REVIEW } });
     expect((await put(month.id, { expected_version: again.version, narrative: "Late" })).status).toBe(409);
+    expect((await call<IepReportResponse>("GET", `/api/iep/reports/${month.id}`, cookie)).body.data!.can_edit_narrative).toBe(false);
+    expect((await call<IepReportResponse>("GET", `/api/iep/reports/${weekly.id}`, cookie)).body.data!.can_edit_narrative).toBe(false);
   });
 
   it("names a week that had a plan and no approved report, and never makes one up", async () => {
