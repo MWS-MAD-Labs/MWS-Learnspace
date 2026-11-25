@@ -49,6 +49,8 @@ export type IepReportWeekNotes = {
   challenges: string;
   special_note: string | null;
   home_school_points: string[];
+  // The photos of the week (documentation), in the order they were added. Staff only: the copy for the family has none.
+  photos?: { attachment_id: string; name: string }[];
 };
 
 export type IepReportSnapshot = {
@@ -229,12 +231,14 @@ export type ReportRow = Prisma.IepReportGetPayload<{ include: typeof reportInclu
 // The entries come with their week only; the words of the goal and its status are read next, one query each, because a
 // transaction has one connection and relations read side by side would run on it at the same time.
 export const coverageEntryInclude = {
-  evidence: { select: { week_starting: true, strengths: true, challenges: true, special_note: true, home_school_points: true } },
+  evidence: { select: { id: true, week_starting: true, strengths: true, challenges: true, special_note: true, home_school_points: true } },
 } as const satisfies Prisma.IepEvidenceEntryInclude;
 
 export type CoverageEntry = Prisma.IepEvidenceEntryGetPayload<{ include: typeof coverageEntryInclude }> & {
   goal_version: { goal_text: string; strategy_support: string; short_goal_id: string | null };
   goal: { status: "ACTIVE" | "ACHIEVED"; origin_goal_id: string | null };
+  // The photos of the evidence of its week.
+  photos: { id: string; name: string }[];
 };
 
 export const coverageHash = (entries: readonly { id: string; updated_at: Date }[]) =>
@@ -305,7 +309,7 @@ function weekNotesOf(entries: readonly CoverageEntry[], period: { start: string;
     // A week that starts outside the days of the report belongs to another report.
     if (week < period.start || week > period.end || byWeek.has(week)) continue;
     const { strengths, challenges, special_note, home_school_points } = entry.evidence;
-    byWeek.set(week, { week_starting: week, strengths, challenges, special_note, home_school_points });
+    byWeek.set(week, { week_starting: week, strengths, challenges, special_note, home_school_points, photos: entry.photos.map((photo) => ({ attachment_id: photo.id, name: photo.name })) });
   }
   return [...byWeek.values()];
 }

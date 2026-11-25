@@ -39,9 +39,10 @@ export async function loadCoverage(db: Db, studentId: string, period: { start: D
   const entries = await db.iepEvidenceEntry.findMany({ where: submittedIn([studentId], period.start, period.end), include: coverageEntryInclude });
   const versions = await db.iepGoalVersion.findMany({ where: { id: { in: [...new Set(entries.map((entry) => entry.goal_version_id))] } }, select: { id: true, goal_text: true, strategy_support: true, short_goal_id: true } });
   const goals = await db.iepGoal.findMany({ where: { id: { in: [...new Set(entries.map((entry) => entry.goal_id))] } }, select: { id: true, status: true, origin_goal_id: true } });
+  const photos = await db.iepAttachment.findMany({ where: { evidence_id: { in: [...new Set(entries.map((entry) => entry.evidence.id))] } }, orderBy: { created_at: "asc" }, select: { id: true, evidence_id: true, original_name: true } });
   const versionById = new Map(versions.map((version) => [version.id, version]));
   const goalById = new Map(goals.map((goal) => [goal.id, goal]));
-  return entries.map((entry) => ({ ...entry, goal_version: versionById.get(entry.goal_version_id)!, goal: goalById.get(entry.goal_id)! }));
+  return entries.map((entry) => ({ ...entry, goal_version: versionById.get(entry.goal_version_id)!, goal: goalById.get(entry.goal_id)!, photos: photos.filter((photo) => photo.evidence_id === entry.evidence.id).map((photo) => ({ id: photo.id, name: photo.original_name })) }));
 }
 
 // The latest version of each approved weekly report whose week starts in the days of a summary.

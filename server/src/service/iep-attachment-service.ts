@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { LIMITS } from "../constants/limits";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepAction, IepEvidenceStatus } from "../generated/prisma/client";
+import { IepAction, IepAttachmentType, IepEvidenceStatus } from "../generated/prisma/client";
 import { mediaStorage, newMediaKey } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepEvidenceResponse } from "../model/iep-evidence-model";
 import { parseIsoDate } from "../utils/date";
 import { MEDIA_TYPE, sniffAttachmentType } from "../utils/file-type";
+import { PhotoError, processEvidencePhoto } from "../utils/image-processing";
 import { serializable } from "../utils/iep-transaction";
 import type { IepAttachmentUploadRequest } from "../validation/iep-attachment-validation";
 import { IepAccessService } from "./iep-access-service";
@@ -26,6 +27,15 @@ export type IepAttachmentDownload = { bytes: Uint8Array; name: string; contentTy
 // Private files of the weekly evidence: added by the teacher of the student while the week is a draft, read by the staff who may read
 // the student, and taken away while it is a draft. Families have no way to them, and the place of a file is never told to anyone.
 export class IepAttachmentService {
+  private static async normalize(bytes: Uint8Array): Promise<Uint8Array> {
+    try {
+      return await processEvidencePhoto(bytes);
+    } catch (error) {
+      if (!(error instanceof PhotoError)) throw error;
+      throw new ResponseError(400, error.reason === "TOO_SMALL" ? IepErrorMessage.ATTACHMENT_IMAGE_TOO_SMALL : IepErrorMessage.ATTACHMENT_IMAGE_UNREADABLE);
+    }
+  }
+
   static async upload(planId: string, request: IepAttachmentUploadRequest, file: File, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true } });
     if (!found) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
@@ -35,9 +45,11 @@ export class IepAttachmentService {
     await assertSchoolWeek(found, request.week_starting);
     if (file.size === 0) throw new ResponseError(400, IepErrorMessage.ATTACHMENT_NO_FILE);
     if (file.size > LIMITS.IEP_ATTACHMENT_BYTES_MAX) throw new ResponseError(413, IepErrorMessage.ATTACHMENT_TOO_BIG);
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const type = sniffAttachmentType(bytes);
-    if (!type) throw new ResponseError(400, IepErrorMessage.ATTACHMENT_TYPE);
+    const original = new Uint8Array(await file.arrayBuffer());
+    if (!sniffAttachmentType(original)) throw new ResponseError(400, IepErrorMessage.ATTACHMENT_TYPE);
+    // Kept as a photo of the same size as every other, whatever came in.
+    const bytes = await IepAttachmentService.normalize(original);
+    const type = IepAttachmentType.WEBP;
     const key = newMediaKey(found.student_id);
     await mediaStorage.put(key, bytes);
     try {
@@ -62,6 +74,8 @@ export class IepAttachmentService {
             storage_key: key,
           },
         });
+        // A photo is part of the report of the week: the entries are touched so a report built before it is stale.
+        await tx.iepEvidenceEntry.updateMany({ where: { evidence_id: evidence.id }, data: { updated_at: new Date() } });
         await log(tx, plan.id, evidence.id, null, IepAction.ATTACHMENT_ADDED, principal, name);
       });
     } catch (error) {
@@ -92,6 +106,7 @@ export class IepAttachmentService {
       const current = await tx.iepWeeklyEvidence.findUnique({ where: { id: row.evidence.id }, select: { status: true } });
       if (current?.status !== IepEvidenceStatus.DRAFT) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       await tx.iepAttachment.delete({ where: { id: row.id } });
+      await tx.iepEvidenceEntry.updateMany({ where: { evidence_id: row.evidence.id }, data: { updated_at: new Date() } });
       await log(tx, row.evidence.plan_id, row.evidence.id, null, IepAction.ATTACHMENT_REMOVED, principal, row.original_name);
     });
     await mediaStorage.delete(row.storage_key);

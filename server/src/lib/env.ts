@@ -21,6 +21,13 @@ const envSchema = z.object({
   SMTP_FROM: z.string().min(1).max(255).default("Learnspace <no-reply@millennia21.id>"),
   // Where private files are kept: a folder nobody serves. Left out, a folder in the working directory (a folder of the system in tests).
   PRIVATE_MEDIA_ROOT: z.string().min(1).max(255).optional(),
+  // An object store (MinIO) for the same files. With MINIO_ENDPOINT the files go there, without it to the folder above.
+  MINIO_ENDPOINT: z.string().min(1).max(255).optional(),
+  MINIO_PORT: z.coerce.number().int().min(1).max(65535).default(9000),
+  MINIO_USE_SSL: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  MINIO_ACCESS_KEY: z.string().max(255).default(""),
+  MINIO_SECRET_KEY: z.string().max(255).default(""),
+  MINIO_BUCKET: z.string().min(3).max(63).default("mws-learnspace"),
   CENTRAL_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(30),
 });
 

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LocalMediaStorage, newMediaKey } from "../lib/media-storage";
+import { LocalMediaStorage, MinioMediaStorage, newMediaKey, type ObjectClient } from "../lib/media-storage";
 
 const roots: string[] = [];
 const storage = async () => {
@@ -51,5 +51,53 @@ describe("private file storage", () => {
 
     await expect(files.put(key, new Uint8Array([2]))).rejects.toThrow();
     expect(await files.get(key)).toEqual(new Uint8Array([1]));
+  });
+});
+
+// A store of objects in memory, as the part of the MinIO client the storage uses.
+const fakeClient = () => {
+  const objects = new Map<string, Buffer>();
+  const buckets = new Set<string>();
+  const client: ObjectClient = {
+    putObject: async (bucket, key, bytes) => void objects.set(`${bucket}/${key}`, bytes),
+    getObject: async (bucket, key) => {
+      const found = objects.get(`${bucket}/${key}`);
+      if (!found) throw Object.assign(new Error("missing"), { code: "NoSuchKey" });
+      return (async function* () {
+        yield found.subarray(0, 1);
+        yield found.subarray(1);
+      })();
+    },
+    removeObject: async (bucket, key) => void objects.delete(`${bucket}/${key}`),
+    bucketExists: async (bucket) => buckets.has(bucket),
+    makeBucket: async (bucket) => void buckets.add(bucket),
+  };
+  return { client, objects, buckets };
+};
+
+describe("private file storage in an object store", () => {
+  it("keeps a file in the bucket under its key, hands it back whole, and takes it away", async () => {
+    const { client, objects } = fakeClient();
+    const files = new MinioMediaStorage(client, "photos");
+    const key = newMediaKey(OWNER);
+
+    await files.put(key, new Uint8Array([1, 2, 3]));
+    expect(objects.has(`photos/${key}`)).toBe(true);
+    expect(await files.get(key)).toEqual(new Uint8Array([1, 2, 3]));
+    await files.delete(key);
+    expect(await files.get(key)).toBeNull();
+  });
+
+  it("makes the bucket once, and refuses a key that is not one of ours", async () => {
+    const { client, buckets } = fakeClient();
+    const files = new MinioMediaStorage(client, "photos");
+
+    await files.ensureBucket();
+    await files.ensureBucket();
+    expect([...buckets]).toEqual(["photos"]);
+    for (const key of ["../outside", "plain-name", `${OWNER}/../x`]) {
+      await expect(files.put(key, new Uint8Array([1]))).rejects.toThrow("Not a storage key");
+      await expect(files.get(key)).rejects.toThrow("Not a storage key");
+    }
   });
 });
