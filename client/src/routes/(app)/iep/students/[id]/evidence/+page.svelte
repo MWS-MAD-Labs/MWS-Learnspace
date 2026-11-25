@@ -18,7 +18,7 @@
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabel, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
+  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabelParts, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
   import { goalsWritten, notesWritten, weeklySectionItems } from "#lib/utils/iep-sections.ts";
   import { firstPoint, restPoints } from "#lib/utils/points.ts";
   import { canWriteReports } from "#lib/utils/iep-report.ts";
@@ -110,7 +110,7 @@
           <h1>{IepWeeklySectionText.TITLE}</h1>
           <p class="meta">
             <Badge label={EVIDENCE_STATE_LABEL[evidence.state]} tone={EVIDENCE_STATE_TONE[evidence.state]} />
-            <span class="item">{weekLabel(ws.week)}</span>
+            {#each weekLabelParts(ws.week) as part (part)}<span class="item">{part}</span>{/each}
             {#if summary && summary.total > 0}
               <span class="item">{IepEvidenceText.GOALS_WRITTEN} <strong>{summary.written} / {summary.total}</strong></span>
               <span class="item">{IepEvidenceText.GOALS_ACHIEVED} <strong>{summary.achieved}</strong></span>

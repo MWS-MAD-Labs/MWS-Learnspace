@@ -2,18 +2,22 @@ import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportPath } from "#lib/constants/api.ts";
-import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
+import { IepPlanText, IepPrintText, IepReportText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { REPORT_ID, report, reportSnapshot } from "./iep-report-fixtures.ts";
+import { iepDesign, iepPlanInfo } from "./iep-fixtures.ts";
+import { IepEvidenceState, IepPlanStatus } from "#lib/constants/iep.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
-vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
+const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
+vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001", reportId: "c4d10000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/x") } }));
 
 const { default: PrintPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/print/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
+const { default: Harness } = await import("./harness/IepStudentReadyHarness.svelte");
 
 const open = async (data = report()) => {
   session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
@@ -128,5 +132,41 @@ describe("/iep/students/[id]/reports/[reportId]/print", () => {
     await open();
 
     expect(screen.queryByRole("heading", { name: `E. ${IepPrintText.DOCUMENTATION}` })).toBeNull();
+  });
+
+  it("has the report beside the sheet, with Print and Back to Report on the right together, and no weeks when there is no student around it", async () => {
+    await open();
+
+    const facts = within(screen.getByRole("complementary", { name: IepPrintText.SHEET_ABOUT }));
+    expect(facts.getByText("Weekly")).toBeInTheDocument();
+    expect(facts.getByText("Generated")).toBeInTheDocument();
+    const actions = within(screen.getByRole("group", { name: IepPrintText.SHEET_ACTIONS }));
+    expect(actions.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepPrintText.PRINT, IepPrintText.BACK]);
+    expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
+  });
+});
+
+describe("the weeks beside the sheet of a weekly report", () => {
+  const OTHER = "c4d10000-0000-4000-8000-0000000000b2";
+  const unit = (week_starting: string, week_number: number, id: string | null) => ({ week_starting, week_number, evidence_state: IepEvidenceState.SUBMITTED, report: id ? { id, status: "APPROVED" } : null });
+  const plan = {
+    ...iepPlanInfo({ period_start: "2026-09-01", period_end: "2026-09-30", month: "2026-09", weeks: 4 }),
+    plan_status: IepPlanStatus.READY,
+    goal_count: 1,
+    evidence_state: IepEvidenceState.SUBMITTED,
+    report: null,
+    units: [unit("2026-09-01", 1, null), unit("2026-09-14", 2, REPORT_ID), unit("2026-09-21", 3, OTHER)],
+  };
+
+  it("open the sheet of another week, and stand on the week of this one", async () => {
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
+    mockApi({ [iepReportPath(REPORT_ID)]: [ok(report())] });
+    render(Harness, { component: PrintPage, design: iepDesign({ plan: iepPlanInfo({ ...plan, units: undefined } as never), plan_status: IepPlanStatus.READY }), plans: [plan], today: "2026-09-16" });
+
+    const weeks = await screen.findByRole("complementary", { name: IepPlanText.SWITCH });
+    goto.mockClear();
+    await userEvent.click(within(weeks).getByRole("button", { name: /^Week 3, September 2026/ }));
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${OTHER}/print`));
   });
 });

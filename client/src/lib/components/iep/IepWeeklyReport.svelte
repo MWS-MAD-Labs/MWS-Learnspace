@@ -6,6 +6,7 @@
   import { IepRunningText, IepWeeklyText, ToastMessage } from "#lib/constants/copy.ts";
   import { iepReportPrintRoute, iepReportRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonSize } from "#lib/constants/ui.ts";
+  import IepReportTimeline from "./IepReportTimeline.svelte";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { toast } from "#lib/stores/toast.svelte.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
@@ -51,6 +52,7 @@
 </script>
 
 {#if report}
+  <div class="stack">
   <div class="line">
     <Badge label={REPORT_STATUS_LABEL[report.status as keyof typeof REPORT_STATUS_LABEL] ?? report.status} tone={REPORT_STATUS_TONE[report.status as keyof typeof REPORT_STATUS_TONE] ?? BadgeTone.NEUTRAL} />
     <a class="link" href={iepReportRoute(studentId, report.id)}>{IepWeeklyText.OPEN}</a>
@@ -59,11 +61,19 @@
       <Button label={IepWeeklyText.SEND} size={ButtonSize.COMPACT} loading={sending} onclick={send} />
     {/if}
   </div>
+  {#if detail}<IepReportTimeline report={detail} />{/if}
+  </div>
 {:else}
   <p class="line"><Badge label={IepRunningText.NO_REPORT} tone={BadgeTone.NEUTRAL} /> <span class="muted">{empty ?? IepWeeklyText.NO_REPORT}</span></p>
 {/if}
 
 <style lang="scss">
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
   .line {
     display: flex;
     flex-wrap: wrap;

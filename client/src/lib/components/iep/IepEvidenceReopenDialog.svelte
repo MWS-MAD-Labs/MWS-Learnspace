@@ -3,7 +3,7 @@
   import { IepEvidenceFormText, IepFormText } from "#lib/constants/copy.ts";
   import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import { weekLabel } from "#lib/utils/iep-evidence.ts";
+  import { weekLabelParts } from "#lib/utils/iep-evidence.ts";
 
   let { state }: { state: IepEvidenceWeekState } = $props();
 </script>
@@ -17,7 +17,7 @@
       state.confirmReopen();
     }}
   >
-    <p class="summary">{weekLabel(state.week)}</p>
+    <p class="summary">{weekLabelParts(state.week).join(", ")}</p>
     <Textarea id="iep-evidence-reopen-reason" label={IepEvidenceFormText.REASON_LABEL} maxlength={state.maxReason} value={state.reason} error={state.reasonError} oninput={(value) => state.setReason(value)} />
     {#if state.refusal}
       <p class="refusal" role="alert">{state.refusal}</p>

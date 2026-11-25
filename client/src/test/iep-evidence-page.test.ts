@@ -107,6 +107,14 @@ describe("/iep/students/[id]/evidence", () => {
     expect(screen.getByText("Not Started")).toBeInTheDocument();
   });
 
+  it("tells the week and its days as two items of one line, with no bar between them", async () => {
+    await open();
+
+    const items = document.querySelectorAll(".meta .item");
+    expect([...items].slice(0, 2).map((item) => item.textContent)).toEqual(["Week 1, November 2026", expect.stringMatching(/^\d+ – \d+$/)]);
+    expect(document.querySelector(".meta")!.textContent).not.toContain("|");
+  });
+
   it("holds back a week that has not started: a hint instead of buttons that fail after a click", async () => {
     const FUTURE = "2099-01-05";
     mockApi({ [iepEvidenceWeekPath(PLAN_ID, FUTURE)]: [ok(evidenceWeek({ week_starting: FUTURE }))], [WEEKS]: [ok(evidenceWeeks([planWeek(FUTURE)]))] });

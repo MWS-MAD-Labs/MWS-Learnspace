@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import IepSemesterReports from "#lib/components/iep/IepSemesterReports.svelte";
   import ConsentSection from "#lib/components/iep-program/ConsentSection.svelte";
   import GoalsSection from "#lib/components/iep-program/GoalsSection.svelte";
   import HomeSection from "#lib/components/iep-program/HomeSection.svelte";
@@ -110,6 +111,7 @@
         <MeasuresSection {state} />
         <HomeSection {state} />
         <ConsentSection {state} />
+        <IepSemesterReports studentId={page.params.id!} />
         <ProgramSaveBar {state} />
       </div>
       <ProgramIndex {state} />

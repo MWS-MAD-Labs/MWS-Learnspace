@@ -4,7 +4,7 @@ import { addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDes
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepFormText, IepGoalListText, IepNoteText, IepText, ToastMessage } from "#lib/constants/copy.ts";
-import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus } from "#lib/constants/iep.ts";
+import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
@@ -35,6 +35,8 @@ export class IepDesignState {
   calendar = $state<IepCalendarWeek[]>([]);
   // The sections of the document the tab shows, set by the page, for the card of sections beside it.
   sections = $state<SectionItem[]>([]);
+  // The type of the report the page shows, so the tab it belongs to is the one held; null on any other page.
+  reportType = $state<IepReportType | null>(null);
   // Weeks of evidence that were submitted; null while unknown, which locks and hints nothing.
   submittedWeeks = $state<number | null>(null);
   readonly noEvidenceYet = $derived(this.submittedWeeks === 0);
@@ -184,6 +186,12 @@ export class IepDesignState {
     }
     // This week is the plan of today, as the server names it.
     await this.selectPlan(day === null ? null : (plan?.id ?? null), day === null || !plan ? null : planWeekOf(plan, day));
+  }
+
+  // A report is the page: its type decides the tab held, and a weekly report puts the card of weeks on its week.
+  async showReport(type: IepReportType, periodStart: string) {
+    this.reportType = type;
+    if (type === IepReportType.WEEKLY && this.plans.length > 0 && this.weekLooked !== periodStart) await this.selectWeek(periodStart);
   }
 
   // Opens the plan of a month. False when the student has none for it.

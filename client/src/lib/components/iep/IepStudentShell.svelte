@@ -8,17 +8,17 @@
   import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
-  import IepWeekPanel from "#lib/components/iep/IepWeekPanel.svelte";
+  import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
-  import { IepPlanStatus } from "#lib/constants/iep.ts";
+  import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepMonthlyRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
+  import { iepMonthlyRoute, iepReportRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, leavesForPlan, onMonthPage, onWeekPage, planHasWeeks, planMonths, planPeriodLabel, planMonthName, weekOfSearch, weeksOfMonth, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planMonthName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -45,29 +45,34 @@
   const design = $derived(student.design);
   const status = $derived(design?.plan_status ?? IepPlanStatus.NOT_STARTED);
   const ready = $derived(planHasWeeks(status));
-  const months = $derived(planMonths(student.calendar, student.plans));
-  const shownMonth = $derived(student.weekMonth ?? design?.plan?.month ?? "");
   // The week looked at stays in the address, so a reload and a shared link come back to it. This week needs no mark.
   const week = $derived(student.addressWeek);
   const plainTabs = $derived(iepStudentTabs(studentId));
   const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
-  const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs, studentId) ?? "", week));
+  const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs, studentId, student.reportType) ?? "", week));
 
   // The semester and the months are not a week, so they have no weeks beside them; the weeks, and the pages of a week, have.
-  const monthPage = $derived(onMonthPage(page.url.pathname, studentId));
-  const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && (onWeekPage(page.url.pathname, studentId) || monthPage));
+  // A report has the weeks beside it when it is a weekly one and the months when it is a monthly one; its sheet for print has neither, and
+  // the semester has none.
+  const onReport = $derived(onReportPage(page.url.pathname, studentId));
+  const monthPage = $derived(onMonthPage(page.url.pathname, studentId) || (onReport && student.reportType === IepReportType.MONTHLY));
+  const weekPage = $derived(onReport ? student.reportType === IepReportType.WEEKLY : onWeekPage(page.url.pathname, studentId));
+  const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && (weekPage || monthPage));
   // The months of the school year with their reports, for the card beside the page of a month.
   const monthRows = $derived(monthRowsOf(student.calendar, student.plans, student.recentReports));
   const planOfMonth = (month: string) => student.plans.find((plan) => plan.month === month) ?? null;
   async function pickMonth(month: string) {
-    if (await student.selectMonth(month)) await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
+    if (!(await student.selectMonth(month))) return;
+    const report = monthRows.find((row) => row.month === month)?.item;
+    await goto(onReport && report ? iepReportRoute(studentId, report.id) : withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
   }
 
   // The address is set once, from the week that is now looked at; a week whose plan is not ready stays on its page, which says so.
   async function pick(day: string | null) {
     await student.selectWeek(day);
     if (!student.design) return;
-    await goto(withWeek(page.url.pathname, week), { replaceState: true });
+    // From a report the week leads to the report of that week; from any other page the page stays on the week.
+    await goto(onReport ? weekReportTarget(student.plans, studentId, student.weekLooked) : withWeek(page.url.pathname, week), { replaceState: true });
   }
   // The weeks, the months and the reports are for a ready plan; for any other they say so and where the plan stands, in place of the page.
   const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);
@@ -104,16 +109,7 @@
           {#if monthPage}
             <IepMonthPanel rows={monthRows} selected={design.plan?.month ?? ""} hasPlan={(month) => planOfMonth(month) !== null} onselect={(month) => pickMonth(month)} />
           {:else}
-          <IepWeekPanel
-            months={months}
-            month={shownMonth}
-            weeks={weeksOfMonth(student.calendar, student.plans, shownMonth)}
-            selected={student.weekLooked}
-            away={!student.isThisWeek}
-            onselect={(start) => pick(start)}
-            onmonth={(month) => student.setWeekMonth(month)}
-            onthisweek={() => pick(null)}
-          />
+          <IepStudentWeeks onpick={(day) => pick(day)} />
           {/if}
             {#if student.sections.length > 0}<IepSectionsIndex sections={student.sections} />{/if}
           </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Printer } from "@lucide/svelte";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import IepReportPublication from "#lib/components/iep/IepReportPublication.svelte";
@@ -15,12 +15,23 @@
   import { iepReportPrintRoute, Route } from "#lib/constants/routes.ts";
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
+  import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, reportPhotos, reportWeekNotes } from "#lib/utils/iep-report.ts";
 
   const state = new IepReportState(page.params.reportId ?? "");
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const report = $derived(state.report);
+  const student = useIepStudent();
+
+  // The tab this report belongs to follows its type, and the card of weeks stands on its week.
+  $effect(() => {
+    const shown = report;
+    if (shown && student) untrack(() => void student.showReport(shown.report_type, shown.period_start));
+  });
+  onDestroy(() => {
+    if (student) student.reportType = null;
+  });
 
   $effect(() => {
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });

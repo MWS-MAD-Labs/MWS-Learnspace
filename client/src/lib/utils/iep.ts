@@ -15,10 +15,10 @@ import {
   IepTabLabel,
   ClassText,
 } from "#lib/constants/copy.ts";
-import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepMonthlyRoute, iepProgramRoute, iepReportRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepMonthlyRoute, iepProgramRoute, iepReportPrintRoute, iepReportRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -263,22 +263,40 @@ export function iepStudentTabs(studentId: string): IepStudentTab[] {
   ];
 }
 
-// The pages that belong to a tab without being under its address: a report to the months, the evidence to the weeks.
-const tabOf = (pathname: string, studentId: string): string | undefined => {
+// The tab a report belongs to: the weekly report to the weeks, the monthly one to the months, the reports of the semester to the semester.
+// Until the report is read its type is not known, and no tab is held.
+const reportTab = (type: IepReportType | null, studentId: string): string | undefined =>
+  type === IepReportType.WEEKLY ? iepWeeklyRoute(studentId) : type === IepReportType.MONTHLY ? iepMonthlyRoute(studentId) : type === null ? undefined : iepProgramRoute(studentId);
+
+// The pages that belong to a tab without being under its address: a report to the tab of its type, the evidence to the weeks.
+const tabOf = (pathname: string, studentId: string, reportType: IepReportType | null): string | undefined => {
   const under = (route: string) => pathname === route || pathname.startsWith(`${route}/`);
-  if (under(iepStudentReportsRoute(studentId))) return iepMonthlyRoute(studentId);
+  if (under(iepStudentReportsRoute(studentId))) return reportTab(reportType, studentId);
   if (under(iepEvidenceRoute(studentId))) return iepWeeklyRoute(studentId);
   return undefined;
 };
 
 // The tab that holds a page: the tab it belongs to, else the longest tab address the path starts with. The address of the student is the
 // overview and also the start of every other address, so it holds only what no other tab does.
-export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[], studentId = ""): string | undefined {
-  const other = studentId ? tabOf(pathname, studentId) : undefined;
+export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[], studentId = "", reportType: IepReportType | null = null): string | undefined {
+  const other = studentId ? tabOf(pathname, studentId, reportType) : undefined;
   if (other && tabs.some((tab) => tab.href === other)) return other;
+  // A report whose type is not read yet holds no tab, not the overview that every address starts with.
+  if (studentId && pathname.startsWith(iepStudentReportsRoute(studentId))) return undefined;
   return tabs
     .filter((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}
+
+// A page of a report, and the sheet of it for print: the report is a page of its own, whatever its type.
+export const onReportPage = (pathname: string, studentId: string) => pathname === iepStudentReportsRoute(studentId) || pathname.startsWith(`${iepStudentReportsRoute(studentId)}/`);
+export const onPrintPage = (pathname: string, studentId: string) => onReportPage(pathname, studentId) && pathname.endsWith("/print");
+
+// Where a week of the card of weeks leads from a report: the weekly report of that week when it has one, else the page of the week.
+export function weekReportTarget(plans: readonly IepPlanItem[], studentId: string, start: string, sheet = false): string {
+  const unit = planHolding(plans, start)?.units.find((item) => item.week_starting === start);
+  if (!unit?.report) return withWeek(iepWeeklyRoute(studentId), start);
+  return sheet ? iepReportPrintRoute(studentId, unit.report.id) : iepReportRoute(studentId, unit.report.id);
 }
 
 // The pages of a week, with the weeks beside them: the overview, the plan, the weeks, the evidence of the week, and its report. Not the page

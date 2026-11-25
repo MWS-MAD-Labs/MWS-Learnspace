@@ -67,6 +67,12 @@ export const weekLabel = (week: string) => {
   return `${weekName(week)} | ${sameMonth ? `${Number(start.slice(8, 10))}` : shortDateLabel(start)} – ${sameMonth ? Number(end.slice(8, 10)) : shortDateLabel(end)}`;
 };
 
+// The same label in two parts, for a line that separates its items with a dot: "Week 2, November 2026" and "9 – 15".
+export const weekLabelParts = (week: string): [string, string] => {
+  const [name = "", range = ""] = weekLabel(week).split(" | ");
+  return [name, range];
+};
+
 // "Week 2, Nov", for a column or a list where the long name does not fit. The long name goes in a tooltip.
 export const weekShortLabel = (week: string) => `Week ${weekOfMonth(week)}, ${shortMonthLabel(monthStartOf(week))}`;
 

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepReportPath, iepReportSubmitPath } from "#lib/constants/api.ts";
@@ -55,5 +55,21 @@ describe("the weekly report on the page of the week", () => {
     expect(await screen.findByText("Coordinator Review")).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole("button", { name: IepWeeklyText.SEND })).toBeNull();
+  });
+
+  it("tells where the report stands: when it was made, sent and approved, and that the guardians have not got it yet", async () => {
+    const approved = report({
+      status: "APPROVED" as never,
+      can_submit: false,
+      publication: null,
+      reviews: [
+        { id: "d1d10000-0000-4000-8000-000000000001", report_version: 1, decision: "SUBMITTED" as never, comment: null, actor: "sari@millennia21.id", created_at: "2026-11-25T03:00:00.000Z" },
+        { id: "d1d10000-0000-4000-8000-000000000002", report_version: 1, decision: "COORDINATOR_APPROVED" as never, comment: null, actor: "budi@millennia21.id", created_at: "2026-11-25T05:00:00.000Z" },
+      ],
+    });
+    open({ id: REPORT_ID, status: "APPROVED" }, { [iepReportPath(REPORT_ID)]: [ok(approved)] });
+
+    const steps = within(await screen.findByRole("list", { name: "Steps of the report" }));
+    expect(steps.getAllByRole("listitem").map((row) => row.querySelector(".title")?.textContent)).toEqual(["Report made", "Sent for review", "Approved by the coordinator", "Not sent to guardians yet"]);
   });
 });

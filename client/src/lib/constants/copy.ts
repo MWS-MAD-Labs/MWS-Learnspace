@@ -1474,6 +1474,19 @@ export enum IepOverviewStep {
 }
 
 // The way through the IEP, told on the Overview and on a page that is not open yet.
+// The steps a report went through, told in the section of the report.
+export enum IepTimelineText {
+  MADE = "Report made",
+  GUARDIANS_SENT = "Sent to guardians",
+  GUARDIANS_NOT_YET = "Not sent to guardians yet",
+  GUARDIANS_READ = "read it",
+  BY = "by",
+  LABEL = "Steps of the report",
+  SEMESTER_REPORTS = "Semester Reports",
+  NO_SEMESTER_REPORTS = "The reports of the semester are made once the weekly reports are approved.",
+  OPEN = "Open Report",
+}
+
 export enum IepJourneyText {
   TITLE = "How This IEP Goes",
   PLAN = "Plan for",
@@ -2597,7 +2610,14 @@ export enum IepPrintText {
   COORDINATOR_SIGN = "Coordinator SE",
   TEACHER_SIGN = "SE Teacher",
   PRINT = "Print",
-  BACK = "Back",
+  BACK = "Back to Report",
+  SHEET_ABOUT = "Report",
+  SHEET_TYPE = "Type",
+  SHEET_PERIOD = "Period",
+  SHEET_STATUS = "Status",
+  SHEET_VERSION = "Version",
+  SHEET_PREPARED = "Prepared by",
+  SHEET_ACTIONS = "Sheet actions",
   TITLE = "Individualized Education Program",
   MARK = "\u2713",
   AS_STATED = "As stated in Services",

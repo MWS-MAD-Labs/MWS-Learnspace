@@ -61,6 +61,25 @@ describe("/iep/reports/[id]", () => {
     return fetch;
   };
 
+  it("tells the layout which type of report it shows, so the tab of that type is held, and lets go when it is left", async () => {
+    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
+    let student: { reportType: string | null } | undefined;
+    mockApi({ [REPORT]: [ok(report())] });
+    as(WRITER);
+    const view = render(Harness, { component: ReportPage, onstudent: (value: { reportType: string | null }) => (student = value) });
+    await screen.findByText(/^Prepared by/);
+
+    await vi.waitFor(() => expect(student!.reportType).toBe("WEEKLY"));
+    view.unmount();
+    expect(student!.reportType).toBeNull();
+  });
+
+  it("shows the steps the report went through with who and when, in the section of the review trail", async () => {
+    await open(report({ reviews: [{ id: "d1d10000-0000-4000-8000-000000000001", report_version: 1, decision: "SUBMITTED" as never, comment: null, actor: "sari@millennia21.id", created_at: "2026-11-25T03:00:00.000Z" }] }));
+
+    expect(screen.getByText("Sent for review, sari, 25 Nov")).toBeInTheDocument();
+  });
+
   it("titles the report briefly, and says who prepared it without a version while it is the first", async () => {
     await open();
 
