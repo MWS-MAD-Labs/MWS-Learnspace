@@ -61,7 +61,7 @@
             {/snippet}
           </GuardianReportPage>
         </div>
-        <aside class="side" aria-label={IepDeliveryText.TITLE}><IepReportPublication {state} preview /></aside>
+        <aside class="side" aria-label={IepDeliveryText.TITLE}><IepReportPublication {state} /></aside>
       </div>
     {:else if state.previewFailed}
       <IconLink href={iepWeeklyRoute(page.params.id ?? "")} label={IepDeliveryText.BACK} icon={ArrowLeft} />

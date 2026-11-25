@@ -1,10 +1,7 @@
 <script lang="ts">
-  import { Eye } from "@lucide/svelte";
-  import { goto } from "$app/navigation";
   import { Badge, Button, Card } from "#lib/components/ui/index.ts";
     import { IepDeliveryText, IepPublishText } from "#lib/constants/copy.ts";
   import { IepDeliveryState } from "#lib/constants/iep.ts";
-  import { iepReportGuardianRoute } from "#lib/constants/routes.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { deliveryBadge, deliveryTrack } from "#lib/utils/iep-report-timeline.ts";
@@ -13,8 +10,7 @@
 
   // How the report reaches the guardians, in one card: where it stands and what can be done, what they receive, who sent it, and for each
   // guardian what became of the email and whether they read the report.
-  // `preview` is the page where the staff look at what guardians read: the way to it is not offered again there.
-  let { state, preview = false }: { state: IepReportState; preview?: boolean } = $props();
+  let { state }: { state: IepReportState } = $props();
 
   const report = $derived(state.report);
   const publication = $derived(report?.publication ?? null);
@@ -42,7 +38,6 @@
           {:else if report.can_publish}
             <Button label={publication ? IepPublishText.PUBLISH_AGAIN : IepPublishText.PUBLISH} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.publish()} />
           {/if}
-          {#if !preview}<Button label={IepDeliveryText.PREVIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportGuardianRoute(report.student.id, report.id))} />{/if}
         </div>
       </header>
 

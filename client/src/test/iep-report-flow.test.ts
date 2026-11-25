@@ -220,7 +220,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
 
     const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
     expect(stop("Sent to Portal")).toBe("Sent to Portal Scheduled Goes out 20 Sept");
-    expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.SEND_NOW, IepDeliveryText.HOLD, IepDeliveryText.RESCHEDULE, IepDeliveryText.PREVIEW]);
+    expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.SEND_NOW, IepDeliveryText.HOLD, IepDeliveryText.RESCHEDULE]);
     expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
   });
 
@@ -272,12 +272,15 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
 
     const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
     expect(stop("Sent to Portal")).toBe("Sent to Portal Failed The student has no active guardian to send it to");
-    // Nothing to press but the look at what guardians would read.
-    expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.PREVIEW]);
+    expect(section.queryAllByRole("button")).toEqual([]);
   });
 
-  it("opens the preview as a page of its own from a burgundy button, not a dialog", async () => {
+  it("opens the preview as a page of its own from the top of the panel, beside Preview PDF and not in the delivery card, and not as a dialog", async () => {
     await open(approved({ delivery: delivery() }));
+
+    const buttons = screen.getAllByRole("button").map((button) => button.textContent?.trim());
+    expect(buttons.indexOf(IepDeliveryText.PREVIEW)).toBe(buttons.indexOf(IepReportText.PREVIEW_PDF) + 1);
+    expect(within(screen.getByRole("region", { name: IepDeliveryText.TITLE })).queryByRole("button", { name: IepDeliveryText.PREVIEW })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.PREVIEW }));
 

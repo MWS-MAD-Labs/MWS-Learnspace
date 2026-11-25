@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { FileText } from "@lucide/svelte";
+  import { Eye, FileText } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { Badge, Button } from "#lib/components/ui/index.ts";
-  import { IepReportText, IepRunningText, IepWeeklyText } from "#lib/constants/copy.ts";
+  import { IepDeliveryText, IepReportText, IepRunningText, IepWeeklyText } from "#lib/constants/copy.ts";
   import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-  import { iepReportPrintRoute } from "#lib/constants/routes.ts";
+  import { iepReportGuardianRoute, iepReportPrintRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
@@ -54,7 +54,9 @@
       <div class="top">
         <Badge label={REPORT_STATUS_LABEL[shown.status]} tone={REPORT_STATUS_TONE[shown.status]} />
         <div class="actions">
+          <!-- The two ways to look at the report, side by side: the sheet as it is printed, and as the guardians read it. -->
           <Button label={IepReportText.PREVIEW_PDF} icon={FileText} size={ButtonSize.COMPACT} onclick={() => goto(iepReportPrintRoute(studentId, shown.id))} />
+          <Button label={IepDeliveryText.PREVIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportGuardianRoute(studentId, shown.id))} />
           {#if shown.can_review}
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.openRevision()} />
             <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
