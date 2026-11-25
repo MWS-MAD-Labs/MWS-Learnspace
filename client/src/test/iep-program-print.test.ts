@@ -5,6 +5,7 @@ import { iepCatalogPath, iepProgramPath, iepStudentProgramsPath } from "#lib/con
 import { IepPrintText, IepProgramFieldText } from "#lib/constants/copy.ts";
 import { IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
+import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
 import { adaptationRows, scheduleLines } from "#lib/utils/iep-program-print.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -122,5 +123,14 @@ describe("/iep/students/[id]/program/print", () => {
     await userEvent.click(screen.getByRole("button", { name: IepPrintText.PRINT }));
 
     expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it("carries the letterhead of the school above and its footer below, like the sheets of the reports", async () => {
+    open();
+
+    expect(await screen.findByText(SCHOOL_LETTERHEAD.NAME.toUpperCase())).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: SCHOOL_LETTERHEAD.NAME }).getAttribute("src")).toBe(SCHOOL_LOGO_PATH);
+    expect(screen.getByText(`${SCHOOL_LETTERHEAD.NAME} | ${SCHOOL_LETTERHEAD.WEBSITE}`)).toBeInTheDocument();
+    expect(screen.getByText(IepPrintText.FOOTER_STAFF)).toBeInTheDocument();
   });
 });

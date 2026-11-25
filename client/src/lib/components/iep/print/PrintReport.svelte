@@ -3,7 +3,8 @@
   import "@fontsource/source-serif-4/400-italic.css";
   import "@fontsource/source-serif-4/700.css";
     import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
-  import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
+  import SchoolFooter from "./SchoolFooter.svelte";
+  import SchoolLetterhead from "./SchoolLetterhead.svelte";
   import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { REPORT_TYPE_LABEL, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes, type ReportSheet } from "#lib/utils/iep-report.ts";
 
@@ -40,15 +41,7 @@
 {/snippet}
 
 <article class="document">
-  <header class="letterhead">
-    <img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />
-    <address>
-      {#each SCHOOL_LETTERHEAD.ADDRESS_LINES as line (line)}<span>{line}</span>{/each}
-      <span>{SCHOOL_LETTERHEAD.PHONE}</span>
-      <span>{SCHOOL_LETTERHEAD.WEBSITE}</span>
-      <span>{SCHOOL_LETTERHEAD.EMAIL}</span>
-    </address>
-  </header>
+  <SchoolLetterhead />
 
   <h1>{REPORT_TYPE_LABEL[report.report_type].toUpperCase()} {IepPrintText.TITLE_WORDS}</h1>
 
@@ -154,10 +147,7 @@
       <tr><td class="sign-room"></td><td class="sign-room"></td></tr>
     </tbody>
   </table>
-  <footer class="footer">
-    <span>{SCHOOL_LETTERHEAD.NAME} | {SCHOOL_LETTERHEAD.WEBSITE}</span>
-    <span>{forFamily ? `${IepPrintText.FOOTER_FAMILY} ${report.student.full_name}.` : IepPrintText.FOOTER_STAFF}</span>
-  </footer>
+  <SchoolFooter note={forFamily ? `${IepPrintText.FOOTER_FAMILY} ${report.student.full_name}.` : IepPrintText.FOOTER_STAFF} />
 </article>
 
 <style lang="scss">
@@ -169,47 +159,6 @@
     background: var(--color-surface-card);
     font-size: 10pt;
     line-height: 1.45;
-  }
-
-  // The letterhead: the mark of the school on the left, where it is and how to reach it on the right, under a line of the colour of the school.
-  .letterhead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6mm;
-    margin-bottom: 5mm;
-    padding-bottom: 3mm;
-    border-bottom: 0.8mm solid var(--color-primary);
-
-    img {
-      display: block;
-      width: 20mm;
-      height: auto;
-    }
-
-    address {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      font-family: var(--font-body);
-      font-size: 8.5pt;
-      font-style: normal;
-      line-height: 1.35;
-      text-align: right;
-    }
-  }
-
-  .footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 2mm 6mm;
-    margin-top: 6mm;
-    padding-top: 2mm;
-    border-top: 0.3mm solid var(--color-text-muted);
-    color: var(--color-text-muted);
-    font-family: var(--font-body);
-    font-size: 8pt;
   }
 
   h1,
@@ -265,8 +214,8 @@
 
   .facts th {
     width: 40mm;
-    background: var(--color-primary);
-    color: var(--color-text-inverse);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
   }
 
   .unit {
@@ -292,8 +241,8 @@
   }
 
   .goal thead th {
-    background: var(--color-primary);
-    color: var(--color-text-inverse);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
     font-size: 8.5pt;
     line-height: 1.25;
     white-space: pre-line;
@@ -321,8 +270,8 @@
   }
 
   .label {
-    background: var(--color-primary);
-    color: var(--color-text-inverse);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
   }
 
   .earlier {
@@ -337,8 +286,8 @@
   }
 
   .earlier thead th {
-    background: var(--color-primary);
-    color: var(--color-text-inverse);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
   }
 
   .earlier th[scope="row"] {
@@ -388,13 +337,13 @@
 
   .guide th {
     width: 42mm;
-    background: var(--color-primary);
-    color: var(--color-text-inverse);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
   }
 
   .notes th {
-    background: var(--color-primary);
-    color: var(--color-text-inverse);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
     break-after: avoid;
   }
 
@@ -422,8 +371,8 @@
 
     th {
       width: 50%;
-      background: var(--color-primary);
-    color: var(--color-text-inverse);
+      background: var(--color-primary-soft);
+    color: var(--color-primary);
       text-align: center;
     }
   }

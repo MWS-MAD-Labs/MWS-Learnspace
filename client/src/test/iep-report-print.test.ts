@@ -44,11 +44,13 @@ describe("/iep/students/[id]/reports/[reportId]/print", () => {
     expect(cellOf(IepPrintText.SE_TEACHER)).toBe("Bu Sari");
   });
 
-  it("opens with the letterhead of the school: its mark on the left, and where it is and how to reach it", async () => {
+  it("opens with the letterhead of the school: its mark on the left, its name in the middle, and where it is and how to reach it", async () => {
     await open();
 
     expect(screen.getByRole("img", { name: SCHOOL_LETTERHEAD.NAME }).getAttribute("src")).toBe(SCHOOL_LOGO_PATH);
-    for (const line of [...SCHOOL_LETTERHEAD.ADDRESS_LINES, SCHOOL_LETTERHEAD.PHONE, SCHOOL_LETTERHEAD.WEBSITE, SCHOOL_LETTERHEAD.EMAIL]) expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.getByText(SCHOOL_LETTERHEAD.NAME.toUpperCase())).toBeInTheDocument();
+    for (const line of SCHOOL_LETTERHEAD.ADDRESS_LINES) expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.getByText(`${SCHOOL_LETTERHEAD.PHONE} | ${SCHOOL_LETTERHEAD.WEBSITE} | ${SCHOOL_LETTERHEAD.EMAIL}`)).toBeInTheDocument();
   });
 
   it("ends with a footer that names the school and says the sheet is confidential", async () => {

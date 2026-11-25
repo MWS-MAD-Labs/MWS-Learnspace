@@ -7,6 +7,8 @@
   import { CONSENT_LABEL, NEED_BASIS_LABEL, PROGRAM_STATUS_LABEL, SECTION_TITLE, TEAM_ROLE_LABEL, ageLabel, amountLabel, rateLabel, sectionNumber } from "#lib/utils/iep-program.ts";
   import { adaptationRows, scheduleLines } from "#lib/utils/iep-program-print.ts";
   import type { IepProgram } from "#lib/validation/iep-program.ts";
+  import SchoolFooter from "#lib/components/iep/print/SchoolFooter.svelte";
+  import SchoolLetterhead from "#lib/components/iep/print/SchoolLetterhead.svelte";
   import PrintTable from "./PrintTable.svelte";
 
   // The IEP of the semester as the school keeps it on paper: nine numbered sections one after the other, read only.
@@ -27,6 +29,7 @@
 {/snippet}
 
 <article class="document">
+  <SchoolLetterhead />
   <header class="cover">
     <p class="kind">{IepPrintText.TITLE}</p>
     <h1>{program.student.full_name}</h1>
@@ -177,11 +180,14 @@
       <div class="sign"><span class="line"></span><span>{IepPrintText.COORDINATOR}</span><span class="small">{IepPrintText.SIGNATURE}, {IepPrintText.DATE}</span></div>
     </div>
   </section>
+
+  <SchoolFooter note={IepPrintText.FOOTER_STAFF} />
 </article>
 
 <style lang="scss">
   // Dark on white, set for A4: sizes in millimetres and points, borders thin, no background but a light header row.
   .document {
+    print-color-adjust: exact;
     font-family: var(--font-document);
     color: var(--color-text);
     background: var(--color-surface-card);
@@ -328,7 +334,8 @@
   }
 
   thead th {
-    background: var(--color-surface-sunken);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
     font-weight: 700;
   }
 

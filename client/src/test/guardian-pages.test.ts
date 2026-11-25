@@ -404,7 +404,8 @@ describe("guardian report page", () => {
     render(ReportPage);
 
     expect(await screen.findByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toBeTruthy();
-    expect(screen.getByText(SCHOOL_LETTERHEAD.EMAIL)).toBeTruthy();
+    expect(screen.getByText(SCHOOL_LETTERHEAD.NAME.toUpperCase())).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Learnspace" })).toBeNull();
     expect(screen.getByText(`${IepPrintText.FOOTER_FAMILY} Ana.`)).toBeTruthy();
   });
 
