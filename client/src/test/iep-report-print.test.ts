@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportPath } from "#lib/constants/api.ts";
 import { IepPlanText, IepPrintText, IepReportText } from "#lib/constants/copy.ts";
+import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -41,6 +42,20 @@ describe("/iep/students/[id]/reports/[reportId]/print", () => {
     expect(cellOf(IepPrintText.CLASS)).toBe("Grade 1 Class a");
     expect(cellOf(IepPrintText.WEEK_DATE)).toBe("Week 2, September 2026");
     expect(cellOf(IepPrintText.SE_TEACHER)).toBe("Bu Sari");
+  });
+
+  it("opens with the letterhead of the school: its mark on the left, and where it is and how to reach it", async () => {
+    await open();
+
+    expect(screen.getByRole("img", { name: SCHOOL_LETTERHEAD.NAME }).getAttribute("src")).toBe(SCHOOL_LOGO_PATH);
+    for (const line of [...SCHOOL_LETTERHEAD.ADDRESS_LINES, SCHOOL_LETTERHEAD.PHONE, SCHOOL_LETTERHEAD.WEBSITE, SCHOOL_LETTERHEAD.EMAIL]) expect(screen.getByText(line)).toBeInTheDocument();
+  });
+
+  it("ends with a footer that names the school and says the sheet is confidential", async () => {
+    await open();
+
+    expect(screen.getByText(`${SCHOOL_LETTERHEAD.NAME} | ${SCHOOL_LETTERHEAD.WEBSITE}`)).toBeInTheDocument();
+    expect(screen.getByText(IepPrintText.FOOTER_STAFF)).toBeInTheDocument();
   });
 
   it("marks the score of a goal in its own column of a table with the five scores as its heading, and the strategy and the outcome under it", async () => {
@@ -125,7 +140,7 @@ describe("/iep/students/[id]/reports/[reportId]/print", () => {
     await open(report({ current: { ...report().current, snapshot } }));
 
     expect(screen.getByRole("heading", { level: 2, name: `E. ${IepPrintText.DOCUMENTATION}` })).toBeInTheDocument();
-    expect(screen.getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual([`/api/iep/attachments/${A}`, `/api/iep/attachments/${B}`]);
+    expect(screen.getAllByRole("img").map((img) => img.getAttribute("src")).filter((src) => src?.startsWith("/api/"))).toEqual([`/api/iep/attachments/${A}`, `/api/iep/attachments/${B}`]);
   });
 
   it("has no Documentation when the weeks have no photo", async () => {

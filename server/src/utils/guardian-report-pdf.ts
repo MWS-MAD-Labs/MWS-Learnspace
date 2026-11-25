@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import pdfmake from "pdfmake";
+import { SCHOOL_COLOR, SCHOOL_LETTERHEAD } from "../constants/school";
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { IepReportType } from "../generated/prisma/client";
 import type { GuardianCopy } from "../model/iep-report-model";
@@ -31,7 +33,8 @@ const SCORES = [
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MARGIN = 45.35; // 16 mm, as the sheet on screen
-const LABEL = "#f4f1ec";
+const LABEL = SCHOOL_COLOR;
+const LOGO = readFileSync(new URL("../assets/millennia-logo.svg", import.meta.url), "utf8");
 // The standard fonts of PDF have no check mark, so the score is marked with a cross.
 const MARK = "X";
 
@@ -42,7 +45,7 @@ const weekShort = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.
 const weekName = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.slice(8, 10)) - 1) / 7) + 1)}, ${MONTHS_LONG[Number(week.slice(5, 7)) - 1]} ${week.slice(0, 4)}`;
 const lines = (text: string) => splitPoints(text);
 
-const label = (text: string, extra: Record<string, unknown> = {}): TableCell => ({ text, bold: true, fillColor: LABEL, ...extra });
+const label = (text: string, extra: Record<string, unknown> = {}): TableCell => ({ text, bold: true, fillColor: LABEL, color: "#ffffff", ...extra });
 
 const GRID = { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => "#000000", vLineColor: () => "#000000", paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 3, paddingBottom: () => 3 };
 const grid = (body: TableCell[][], widths: (number | string)[], extra: Record<string, unknown> = {}): Content => ({ table: { widths, body, dontBreakRows: true, ...extra }, layout: GRID, margin: [0, 0, 0, 8] });
@@ -122,8 +125,26 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
     info: { title: `${guardianReportTitle(copy.report_type)}, ${copy.student.full_name}` },
     // A heading is not left alone at the foot of a page.
     pageBreakBefore: (current, queries) => current.headlineLevel === 1 && queries.getFollowingNodesOnPage().length === 0,
-    footer: (page: number, pages: number) => ({ text: `Page ${page} of ${pages}`, alignment: "right", fontSize: 8, margin: [0, 10, MARGIN, 0] }),
+    // On every page: the school and the site on the left, that it is confidential in the middle, and the page on the right.
+    footer: (page: number, pages: number) => ({
+      margin: [MARGIN, 8, MARGIN, 0],
+      fontSize: 8,
+      color: "#555555",
+      columns: [
+        { text: `${SCHOOL_LETTERHEAD.NAME} | ${SCHOOL_LETTERHEAD.WEBSITE}`, width: "*" },
+        { text: `Confidential: written for the family of ${copy.student.full_name}.`, width: "auto", alignment: "center" },
+        { text: `Page ${page} of ${pages}`, width: "*", alignment: "right" },
+      ],
+    }),
     content: [
+      {
+        columns: [
+          { svg: LOGO, width: 57, margin: [0, 0, 0, 0] },
+          { stack: [...SCHOOL_LETTERHEAD.ADDRESS_LINES, SCHOOL_LETTERHEAD.PHONE, SCHOOL_LETTERHEAD.WEBSITE, SCHOOL_LETTERHEAD.EMAIL].map((text): Content => ({ text })), alignment: "right", fontSize: 8.5, lineHeight: 1.15 },
+        ],
+        margin: [0, 0, 0, 4],
+      },
+      { canvas: [{ type: "line", x1: 0, y1: 0, x2: 595.28 - MARGIN * 2, y2: 0, lineWidth: 2, lineColor: SCHOOL_COLOR }], margin: [0, 0, 0, 12] },
       { text: `${TYPE_LABEL[copy.report_type].toUpperCase()} IEP PROGRESS REPORT`, bold: true, fontSize: 14, alignment: "center", margin: [0, 0, 0, 12] },
       grid(
         [

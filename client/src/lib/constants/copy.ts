@@ -2721,6 +2721,8 @@ export enum IepPrintText {
   PAGE = "Page",
   OF = "of",
   TITLE_WORDS = "IEP PROGRESS REPORT",
+  FOOTER_STAFF = "Confidential: for the school and the family of the student.",
+  FOOTER_FAMILY = "Confidential: written for the family of",
   STUDENT_NAME = "Student's Name",
   CLASS = "Grade/Class",
   WEEK_DATE = "Week/Date",

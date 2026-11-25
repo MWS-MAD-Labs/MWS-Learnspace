@@ -34,6 +34,15 @@ describe("guardian report PDF", () => {
     for (const word of ["MONTHLY IEP PROGRESS REPORT", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Earlier Weeks", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3, Nov", "Coordinator SE"]) expect(text).toContain(word);
   });
 
+  it("opens with the letterhead of the school, headings in its colour with white letters, and a footer on every page", () => {
+    const document = guardianReportDocument(copy);
+    const text = JSON.stringify(document);
+    for (const word of ["Jl. Merpati Raya 103A Sawah Lama", "Ciputat, Tangerang Selatan 15411", "0821 1150 7100", "www.millenniaws.sch.id", "information@millennia21.id", "<svg"]) expect(text).toContain(word);
+    expect(text).toContain('"fillColor":"#7e1518","color":"#ffffff"');
+    const footer = JSON.stringify((document.footer as (page: number, pages: number) => unknown)(2, 3));
+    for (const word of ["Millennia World School | www.millenniaws.sch.id", "Confidential: written for the family of Ana Putri.", "Page 2 of 3"]) expect(footer).toContain(word);
+  });
+
   it("marks the score of the latest week in its own column", () => {
     const goal = (guardianReportDocument(copy).content as { table?: { body: { text?: string }[][] } }[]).find((node) => node.table?.body[0]?.[0]?.text === "IEP Goal(s) addressed this week")!;
 

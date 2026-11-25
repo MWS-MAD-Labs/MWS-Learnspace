@@ -14,7 +14,7 @@
 <div class="stage">
   <div class="ribbon"><BrandLogo mark={BrandMark.LOGO} width={110} label={GuardianText.BRAND} /></div>
   <div class="print-sheet">
-    <PrintReport report={report.report} photoPath={(photoId) => guardianReportPhotoPath(report.id, photoId)} />
+    <PrintReport forFamily report={report.report} photoPath={(photoId) => guardianReportPhotoPath(report.id, photoId)} />
   </div>
 </div>
 

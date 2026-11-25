@@ -3,13 +3,15 @@
   import "@fontsource/source-serif-4/400-italic.css";
   import "@fontsource/source-serif-4/700.css";
     import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
+  import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
   import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { REPORT_TYPE_LABEL, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes, type ReportSheet } from "#lib/utils/iep-report.ts";
 
   // A report as the school keeps it on paper: a table for the facts, a table for each goal with its score marked, the scoring guide, then
   // the notes of the weeks under their letters.
   // `photoPath` is where a photo of the report is read: the staff and the family have their own.
-  let { report, photoPath }: { report: ReportSheet; photoPath: (attachmentId: string) => string } = $props();
+  // `forFamily` is the sheet the guardians keep: its footer says it was written for them.
+  let { report, photoPath, forFamily = false }: { report: ReportSheet; photoPath: (attachmentId: string) => string; forFamily?: boolean } = $props();
 
   const snapshot = $derived(report.snapshot);
   const groups = $derived(reportGoalGroups(reportGoalSections(snapshot)));
@@ -38,6 +40,16 @@
 {/snippet}
 
 <article class="document">
+  <header class="letterhead">
+    <img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />
+    <address>
+      {#each SCHOOL_LETTERHEAD.ADDRESS_LINES as line (line)}<span>{line}</span>{/each}
+      <span>{SCHOOL_LETTERHEAD.PHONE}</span>
+      <span>{SCHOOL_LETTERHEAD.WEBSITE}</span>
+      <span>{SCHOOL_LETTERHEAD.EMAIL}</span>
+    </address>
+  </header>
+
   <h1>{REPORT_TYPE_LABEL[report.report_type].toUpperCase()} {IepPrintText.TITLE_WORDS}</h1>
 
   <table class="facts">
@@ -142,16 +154,62 @@
       <tr><td class="sign-room"></td><td class="sign-room"></td></tr>
     </tbody>
   </table>
+  <footer class="footer">
+    <span>{SCHOOL_LETTERHEAD.NAME} | {SCHOOL_LETTERHEAD.WEBSITE}</span>
+    <span>{forFamily ? `${IepPrintText.FOOTER_FAMILY} ${report.student.full_name}.` : IepPrintText.FOOTER_STAFF}</span>
+  </footer>
 </article>
 
 <style lang="scss">
   // Dark on white, set for A4 like the sheets the school already uses: bordered tables, a shaded heading row, the serif for the words.
   .document {
+    print-color-adjust: exact;
     font-family: var(--font-document);
     color: var(--color-text);
     background: var(--color-surface-card);
     font-size: 10pt;
     line-height: 1.45;
+  }
+
+  // The letterhead: the mark of the school on the left, where it is and how to reach it on the right, under a line of the colour of the school.
+  .letterhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6mm;
+    margin-bottom: 5mm;
+    padding-bottom: 3mm;
+    border-bottom: 0.8mm solid var(--color-primary);
+
+    img {
+      display: block;
+      width: 20mm;
+      height: auto;
+    }
+
+    address {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      font-family: var(--font-body);
+      font-size: 8.5pt;
+      font-style: normal;
+      line-height: 1.35;
+      text-align: right;
+    }
+  }
+
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2mm 6mm;
+    margin-top: 6mm;
+    padding-top: 2mm;
+    border-top: 0.3mm solid var(--color-text-muted);
+    color: var(--color-text-muted);
+    font-family: var(--font-body);
+    font-size: 8pt;
   }
 
   h1,
@@ -207,7 +265,8 @@
 
   .facts th {
     width: 40mm;
-    background: var(--color-surface-sunken);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
   }
 
   .unit {
@@ -233,7 +292,8 @@
   }
 
   .goal thead th {
-    background: var(--color-surface-sunken);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
     font-size: 8.5pt;
     line-height: 1.25;
     white-space: pre-line;
@@ -261,7 +321,8 @@
   }
 
   .label {
-    background: var(--color-surface-sunken);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
   }
 
   .earlier {
@@ -276,7 +337,8 @@
   }
 
   .earlier thead th {
-    background: var(--color-surface-sunken);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
   }
 
   .earlier th[scope="row"] {
@@ -326,11 +388,13 @@
 
   .guide th {
     width: 42mm;
-    background: var(--color-surface-sunken);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
   }
 
   .notes th {
-    background: var(--color-surface-sunken);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
     break-after: avoid;
   }
 
@@ -358,7 +422,8 @@
 
     th {
       width: 50%;
-      background: var(--color-surface-sunken);
+      background: var(--color-primary);
+    color: var(--color-text-inverse);
       text-align: center;
     }
   }

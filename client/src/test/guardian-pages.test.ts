@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { guardianAcknowledgePath, guardianReportPath, guardianReportPdfPath, guardianReportPhotoPath, guardianReportsPath, GuardianApiPath } from "#lib/constants/api.ts";
-import { GuardianPrintText, GuardianText } from "#lib/constants/copy.ts";
+import { SCHOOL_LETTERHEAD } from "#lib/constants/school.ts";
+import { GuardianPrintText, GuardianText, IepPrintText } from "#lib/constants/copy.ts";
 import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
 import { GuardianRoute } from "#lib/constants/routes.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -396,6 +397,15 @@ describe("guardian report page", () => {
     expect((click.mock.contexts[0] as HTMLAnchorElement).getAttribute("href")).toBe(guardianReportPdfPath(PUB_1));
     expect(screen.getByRole("button", { name: GuardianPrintText.PRINT })).toBeTruthy();
     click.mockRestore();
+  });
+
+  it("carries the letterhead of the school and a footer that says it was written for the family of the student", async () => {
+    mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
+    render(ReportPage);
+
+    expect(await screen.findByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toBeTruthy();
+    expect(screen.getByText(SCHOOL_LETTERHEAD.EMAIL)).toBeTruthy();
+    expect(screen.getByText(`${IepPrintText.FOOTER_FAMILY} Ana.`)).toBeTruthy();
   });
 
   it("opens with the table of facts: the student, the grade and class, the week and the SE teacher", async () => {
