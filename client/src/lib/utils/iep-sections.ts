@@ -1,5 +1,5 @@
 import { WEEKLY_SECTION_TITLE, WeeklySection, weekNotesComplete, weekNotesOf, weeklySectionId, weeklySectionNumber } from "./iep-evidence.ts";
-import { IepMonthSectionText } from "#lib/constants/copy.ts";
+import { IepMonthSectionText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { Evidence } from "#lib/validation/iep-evidence.ts";
 
@@ -37,6 +37,20 @@ export function monthSectionItems({ goals, notes, narrative, weeksReported, repo
     [MONTH_SECTION.NARRATIVE, IepMonthSectionText.NARRATIVE, narrative],
     [MONTH_SECTION.WEEKS, IepMonthSectionText.WEEKS, weeksReported],
     [MONTH_SECTION.REPORT, IepMonthSectionText.REPORT, reported],
+  ];
+  return list.map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
+}
+
+// The addresses of the sections of the plan. The notes are a section only when the coordinator wrote some, so the numbers follow what is shown.
+export const PLAN_SECTION = { CONTEXT: "plan-context", NOTES: "plan-notes", GOALS: "plan-goals" } as const;
+
+type PlanState = { context: boolean; notes: number; goals: number };
+
+export function planSectionItems({ context, notes, goals }: PlanState): SectionItem[] {
+  const list: [string, string, boolean][] = [
+    [PLAN_SECTION.CONTEXT, IepText.LEARNING_CONTEXT, context],
+    ...(notes > 0 ? ([[PLAN_SECTION.NOTES, IepNoteText.PLAN_NOTES, true]] as [string, string, boolean][]) : []),
+    [PLAN_SECTION.GOALS, IepPlanText.GOALS_TITLE, goals > 0],
   ];
   return list.map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
 }

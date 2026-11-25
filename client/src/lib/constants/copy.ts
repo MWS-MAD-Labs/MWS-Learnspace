@@ -1001,6 +1001,7 @@ export enum IepPlanText {
   NO_PLAN = "No plan",
   EMPTY_TITLE = "The plan for this week is being prepared",
   EMPTY_MESSAGE = "Plans are prepared for every school week of the semester. It appears within the hour.",
+  GOALS_TITLE = "Goals",
 }
 
 export enum PointsText {

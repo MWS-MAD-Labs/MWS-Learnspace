@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
-import { monthLabelParts, monthSectionItems, weeklySectionItems } from "#lib/utils/iep-sections.ts";
+import { monthLabelParts, monthSectionItems, planSectionItems, weeklySectionItems } from "#lib/utils/iep-sections.ts";
 import { evidenceEntry, evidenceWeek } from "./iep-evidence-fixtures.ts";
 
 describe("the sections of a document beside its page", () => {
@@ -21,6 +21,11 @@ describe("the sections of a document beside its page", () => {
   it("numbers the seven sections of the month in order, with the narrative ticked only when it is written", () => {
     const items = monthSectionItems({ goals: 2, notes: 0, narrative: false, weeksReported: true, reported: true });
     expect(items.map((item) => [item.number, item.filled])).toEqual([[1, true], [2, true], [3, true], [4, false], [5, false], [6, true], [7, true]]);
+  });
+
+  it("numbers the sections of the plan by what is shown: the notes only when the coordinator wrote some", () => {
+    expect(planSectionItems({ context: true, notes: 0, goals: 0 }).map((item) => [item.number, item.label, item.filled])).toEqual([[1, "Learning Context", true], [2, "Goals", false]]);
+    expect(planSectionItems({ context: false, notes: 2, goals: 3 }).map((item) => [item.number, item.label, item.filled])).toEqual([[1, "Learning Context", false], [2, "Notes on the Plan", true], [3, "Goals", true]]);
   });
 
   it("splits a month label into the month and the year", () => {

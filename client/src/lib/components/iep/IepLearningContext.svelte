@@ -4,12 +4,13 @@
   import type { IepDesign } from "#lib/validation/iep.ts";
   import { SPECIAL_NEED_LABEL } from "#lib/utils/iep.ts";
 
-  let { student, hasSupportTeacher }: { student: IepDesign["student"]; hasSupportTeacher: boolean } = $props();
+  // `titled` is off inside a section that already names it.
+  let { student, hasSupportTeacher, titled = true }: { student: IepDesign["student"]; hasSupportTeacher: boolean; titled?: boolean } = $props();
   const needItems = $derived(student.special_need_types.map((type) => ({ label: SPECIAL_NEED_LABEL[type] })));
 </script>
 
-<section class="context" aria-labelledby="learning-context-title">
-  <h2 id="learning-context-title">{IepText.LEARNING_CONTEXT}</h2>
+<section class="context" aria-labelledby={titled ? "learning-context-title" : undefined} aria-label={titled ? undefined : IepText.LEARNING_CONTEXT}>
+  {#if titled}<h2 id="learning-context-title">{IepText.LEARNING_CONTEXT}</h2>{/if}
   {#if !hasSupportTeacher}<p class="notice">{IepText.ASSIGNMENT_REQUIRED}</p>{/if}
   <div class="field">
     <span class="label">{IepText.NEED_TYPES}</span>

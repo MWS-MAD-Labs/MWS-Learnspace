@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { goto } from "$app/navigation";
   import IepGoalCard from "#lib/components/iep/IepGoalCard.svelte";
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
@@ -9,7 +9,8 @@
   import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
   import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
-  import { Button, Card, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
+  import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import { Button, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
   import { IepGoalListText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
   import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus } from "#lib/constants/iep.ts";
@@ -17,6 +18,7 @@
   import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepRunningReportsState } from "#lib/stores/iep-running-reports.svelte.ts";
+  import { PLAN_SECTION, planSectionItems } from "#lib/utils/iep-sections.ts";
   import { CLOSING_TYPE } from "#lib/utils/iep-running.ts";
   import { hasBothGoalStatuses, iepNextStep, notesOf } from "#lib/utils/iep.ts";
 
@@ -42,6 +44,15 @@
     if (design?.plan && closing.length > 0) void loadClosing();
   });
 
+  // The sections of the plan, for the card beside the page: which hold something.
+  const planNotes = $derived(design ? notesOf(design.notes, null) : []);
+  $effect(() => {
+    state.sections = design ? planSectionItems({ context: design.student.special_need_types.length > 0 && design.supports.length > 0, notes: planNotes.length, goals: design.goals.length }) : [];
+  });
+  onDestroy(() => {
+    state.sections = [];
+  });
+
   // Coming back from another tab, the plan is read again in case a goal was achieved there.
   onMount(() => {
     void state.refreshIfStale();
@@ -59,40 +70,39 @@
     <IepEvidenceHint studentId={design.student.id} />
   {/if}
   <!-- Marking a plan ready and the notes of the coordinator are made on the page of the review, not among the tabs of the IEP. -->
-  {#if design.can_write}
-    <div class="actions">
-      <Button label={IepText.ADD_GOAL} onclick={() => goto(state.goalAddress(null))} />
-    </div>
+  <IepDocSection id={PLAN_SECTION.CONTEXT} number={1} title={IepText.LEARNING_CONTEXT}>
+    <IepLearningContext student={design.student} hasSupportTeacher={design.supports.length > 0} titled={false} />
+  </IepDocSection>
+  {#if planNotes.length > 0}
+    <IepDocSection id={PLAN_SECTION.NOTES} number={2} title={IepNoteText.PLAN_NOTES}>
+      <IepNoteList notes={planNotes} {state} canWrite={design.can_write} canManage={design.can_manage} />
+    </IepDocSection>
   {/if}
-  {#if notesOf(design.notes, null).length > 0}
-    <section class="plan-notes" aria-labelledby="plan-notes-title">
-      <h2 id="plan-notes-title">{IepNoteText.PLAN_NOTES}</h2>
-      <IepNoteList notes={notesOf(design.notes, null)} {state} canWrite={design.can_write} canManage={design.can_manage} />
-    </section>
-  {/if}
-  <Card>
-  <IepLearningContext student={design.student} hasSupportTeacher={design.supports.length > 0} />
-  </Card>
-  {#if design.plan === null}
-    <EmptyState title={IepPlanText.EMPTY_TITLE} message={IepPlanText.EMPTY_MESSAGE} />
-  {:else if design.goals.length === 0}
-    <EmptyState title={IepText.NO_PLAN} message={design.can_write ? IepText.NO_PLAN_MESSAGE : undefined} />
-  {:else}
-    <Card>
-    <!-- A plan has goals that are active or achieved; the filter is for a plan that has both. -->
-    {#if hasBothGoalStatuses(design.goals)}
-      <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
+  <IepDocSection id={PLAN_SECTION.GOALS} number={planNotes.length > 0 ? 3 : 2} title={IepPlanText.GOALS_TITLE}>
+    {#if design.can_write}
+      <div class="actions">
+        <Button label={IepText.ADD_GOAL} onclick={() => goto(state.goalAddress(null))} />
+      </div>
     {/if}
-    <div class="goals" aria-label={IepGoalListText.CAPTION}>
-      {#each state.goalRows.rows as goal (goal.id)}
-        <IepGoalCard {goal} {state} canWrite={design.can_write} canManage={design.can_manage} notes={notesOf(design.notes, goal.id)} />
-      {/each}
-    </div>
-    {#if state.goalRows.total > 0}
-      <Pagination id="iep-goals" slice={state.goalRows} pageSize={state.goalPageSize} onpage={(page) => state.setGoalPage(page)} onpagesize={(size) => state.setGoalPageSize(size)} />
+    {#if design.plan === null}
+      <EmptyState title={IepPlanText.EMPTY_TITLE} message={IepPlanText.EMPTY_MESSAGE} />
+    {:else if design.goals.length === 0}
+      <EmptyState title={IepText.NO_PLAN} message={design.can_write ? IepText.NO_PLAN_MESSAGE : undefined} />
+    {:else}
+      <!-- A plan has goals that are active or achieved; the filter is for a plan that has both. -->
+      {#if hasBothGoalStatuses(design.goals)}
+        <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
+      {/if}
+      <div class="goals" aria-label={IepGoalListText.CAPTION}>
+        {#each state.goalRows.rows as goal (goal.id)}
+          <IepGoalCard {goal} {state} canWrite={design.can_write} canManage={design.can_manage} notes={notesOf(design.notes, goal.id)} />
+        {/each}
+      </div>
+      {#if state.goalRows.total > 0}
+        <Pagination id="iep-goals" slice={state.goalRows} pageSize={state.goalPageSize} onpage={(page) => state.setGoalPage(page)} onpagesize={(size) => state.setGoalPageSize(size)} />
+      {/if}
     {/if}
-    </Card>
-  {/if}
+  </IepDocSection>
   <IepNoteDialog {state} />
   <IepReopenDialog {state} />
   <IepHistoryDialog {state} />
@@ -106,21 +116,10 @@
     gap: var(--space-2);
   }
 
-  .plan-notes {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  h2 {
-    font-size: var(--text-md);
-  }
-
   .goals {
     display: flex;
     flex-direction: column;
     gap: var(--space-5, var(--space-4));
-    margin-block: var(--space-4);
   }
 
   .goals > :global(.goal + .goal) {

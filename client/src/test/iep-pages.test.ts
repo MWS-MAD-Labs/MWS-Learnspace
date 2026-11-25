@@ -285,7 +285,8 @@ describe("/iep/students/[id]", () => {
     expect(within(goal).getByText(`${IepText.VERSION} 1`)).toBeInTheDocument();
     expect(within(goal).getByText(TEACHER.name)).toBeInTheDocument();
     expect(screen.getByText("Grade 1 Alpha")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: IepText.LEARNING_CONTEXT })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Learning Context$/ })).toBeInTheDocument();
+      expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(expect.arrayContaining(["1Learning Context", "2Goals"]));
     expect(screen.getByText("Uses visual prompts and short instructions.")).toBeInTheDocument();
     expect(screen.getByText("Additional processing time.")).toBeInTheDocument();
   });
@@ -539,7 +540,7 @@ describe("/iep/students/[id]", () => {
     it("shows the notes of the plan above the goals and the notes of a goal on its card, to everyone", async () => {
       await open(withNotes(), READER);
 
-      const plan = screen.getByRole("region", { name: IepNoteText.PLAN_NOTES });
+      const plan = screen.getByRole("region", { name: /Notes on the Plan$/ });
       expect(within(plan).getByText("Add a goal about turn taking")).toBeInTheDocument();
       const card = screen.getByRole("article");
       expect(within(card).getByText("Say how many greetings a day")).toBeInTheDocument();
