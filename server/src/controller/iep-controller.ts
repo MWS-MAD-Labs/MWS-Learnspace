@@ -21,7 +21,7 @@ import { Validation } from "../validation/validation";
 import { IepCoverageService } from "../service/iep-coverage-service";
 import { IepNoteService } from "../service/iep-note-service";
 import { IepProgressService } from "../service/iep-progress-service";
-import { guardianPdfResponse } from "../utils/guardian-report-pdf";
+import { guardianPdfResponse } from "../service/guardian-report-pdf-service";
 
 type Ctx = Context<{ Variables: AuthVariables }>;
 

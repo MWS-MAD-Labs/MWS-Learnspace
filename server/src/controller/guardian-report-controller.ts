@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { guardianPdfResponse } from "../utils/guardian-report-pdf";
+import { guardianPdfResponse } from "../service/guardian-report-pdf-service";
 import { GuardianReportService } from "../service/guardian-report-service";
 import type { GuardianVariables } from "../type/guardian-context";
 import { GuardianReportValidation } from "../validation/guardian-report-validation";
@@ -22,6 +22,12 @@ export class GuardianReportController {
     const params = Validation.validate(GuardianReportValidation.PARAMS, c.req.param());
     const file = await guardianPdfResponse(await GuardianReportService.copy(c.get("guardian"), params.id));
     return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200, file.headers);
+  }
+
+  static async photo(c: Ctx) {
+    const params = Validation.validate(GuardianReportValidation.PHOTO_PARAMS, c.req.param());
+    const photo = await GuardianReportService.photo(c.get("guardian"), params.id, params.photo_id);
+    return c.body(photo.bytes as Uint8Array<ArrayBuffer>, 200, { "Content-Type": photo.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
   }
 
   static async acknowledge(c: Ctx) {

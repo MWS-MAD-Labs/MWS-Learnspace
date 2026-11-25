@@ -3,11 +3,11 @@ import { ResponseError } from "../error/response-error";
 import { IepDeliveryState, IepNoticeState, IepPublicationStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import { personSelect, toParentSafeReport, toPerson, type IepPerson, type IepReportResponse, type IepReportSnapshot, type ParentSafeReport } from "../model/iep-report-model";
+import { personSelect, toGuardianCopy, toPerson, type GuardianCopy, type IepPerson, type IepReportResponse, type IepReportSnapshot } from "../model/iep-report-model";
 import { serializable } from "../utils/iep-transaction";
 import type { IepReportPublishRequest } from "../validation/iep-report-validation";
 import { GuardianNoticeService } from "./guardian-notice-service";
-import { loadReadableReport, loadReport, reportCore, staleIds, toResponse } from "./iep-report-query";
+import { loadReadableReport, loadReport, reportCore, reportSheetMeta, staleIds, toResponse } from "./iep-report-query";
 
 // What became of the email that told this guardian address a report was waiting.
 export type IepPublicationNotice = { state: IepNoticeState; at: string; error: string | null };
@@ -53,6 +53,7 @@ export class IepReportPublicationService {
         throw new ResponseError(409, IepErrorMessage.REPORT_NO_GUARDIAN);
       }
       const version = await tx.iepReportVersion.findUniqueOrThrow({ where: { id: current.id }, select: { snapshot: true } });
+      const meta = await reportSheetMeta(tx, report.student_id);
       await tx.iepReportPublication.updateMany({ where: { report_id: reportId, status: IepPublicationStatus.PUBLISHED }, data: { status: IepPublicationStatus.SUPERSEDED, superseded_at: now } });
       const last = await tx.iepReportPublication.aggregate({ where: { report_id: reportId }, _max: { number: true } });
       const created = await tx.iepReportPublication.create({
@@ -60,7 +61,7 @@ export class IepReportPublicationService {
           report_id: reportId,
           report_version_id: current.id,
           number: (last._max.number ?? 0) + 1,
-          snapshot: toParentSafeReport(version.snapshot as unknown as IepReportSnapshot, now) as unknown as Prisma.InputJsonValue,
+          snapshot: toGuardianCopy(version.snapshot as unknown as IepReportSnapshot, meta, now) as unknown as Prisma.InputJsonValue,
           published_by_id: userId,
           published_at: now,
         },
@@ -76,9 +77,9 @@ export class IepReportPublicationService {
 
   // What the guardians will read, from the version of the report as it is now: the same copy as the one made on publishing, shown to the staff
   // before it goes. Nothing is kept.
-  static async preview(reportId: string, principal: AuthPrincipal): Promise<ParentSafeReport> {
+  static async preview(reportId: string, principal: AuthPrincipal): Promise<GuardianCopy> {
     const report = await loadReadableReport(reportId, principal);
-    return toParentSafeReport(report.versions[0]!.snapshot as unknown as IepReportSnapshot, new Date());
+    return toGuardianCopy(report.versions[0]!.snapshot as unknown as IepReportSnapshot, await reportSheetMeta(prismaClient, report.student_id), new Date());
   }
 
   // The publications of a report, newest first, with each guardian and whether they have read it.

@@ -11,7 +11,7 @@ import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgressResponse, IepStudentListResponse } from "../model/iep-model";
 import type { IepProgramResponse } from "../model/iep-program-model";
-import { toParentSafeReport, type IepCoverageResponse, type ParentSafeReport, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
+import { type GuardianCopy, type IepCoverageResponse, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { addDays, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
@@ -800,17 +800,8 @@ describe("publishing to guardians", () => {
     expect(res.body.data!.publication).toMatchObject({ number: 1, report_version: 1, published_by: expect.objectContaining({ email: coordinator.email, name: expect.any(String) }), guardian_count: 2, acknowledged_count: 0 });
     const text = JSON.stringify((await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } })).snapshot);
     expect(text).toContain("Greeted two classmates");
-    for (const hidden of ["Picture cards", "score", "strategy_support", "activity", "author", teacher.email, coordinator.email]) expect(text).not.toContain(hidden);
-  });
-
-  it("hands the guardian only the count of weeks of a summary", async () => {
-    await approvedWeeks([W1, W2]);
-    const report = (await summarize(await signIn(teacher, WRITER), "ana")).body.data!;
-
-    const safe = toParentSafeReport(report.current.snapshot, new Date());
-
-    expect(safe).toMatchObject({ weeks_expected: 2, weeks_written: 2 });
-    expect(JSON.stringify(safe)).not.toContain("weeks_missing");
+    // The family gets the sheet as the school keeps it, and not the people behind it or what is kept in storage.
+    for (const hidden of ["storage_key", "checksum", teacher.email, coordinator.email]) expect(text).not.toContain(hidden);
   });
 
   it("mails each guardian address once, without saying what is in it, and sends nothing while the portal is closed or when the publish is refused", async () => {
@@ -885,14 +876,15 @@ describe("publishing to guardians", () => {
     const { report } = await approvedWeek("ana", teacher, W2);
     const manager = await signIn(coordinator, MANAGER);
 
-    const preview = await call<ParentSafeReport>("GET", `/api/iep/reports/${report.id}/guardian-preview`, manager);
+    const preview = await call<GuardianCopy>("GET", `/api/iep/reports/${report.id}/guardian-preview`, manager);
 
     expect(preview.status).toBe(200);
-    expect(preview.body.data!.goals[0]!.progress).toBe("Greeted two classmates");
+    expect(preview.body.data!.snapshot.entries[0]!.response_outcome).toBe("Greeted two classmates");
+    expect(preview.body.data).toMatchObject({ class_label: expect.anything(), se_teachers: expect.any(Array) });
     const text = JSON.stringify(preview.body.data);
-    for (const hidden of ["Picture cards", "score", "strategy_support", "photos", teacher.email, coordinator.email]) expect(text).not.toContain(hidden);
+    for (const hidden of ["storage_key", "checksum", teacher.email, coordinator.email]) expect(text).not.toContain(hidden);
     await publish(manager, report);
-    const published = (await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } })).snapshot as unknown as ParentSafeReport;
+    const published = (await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } })).snapshot as unknown as GuardianCopy;
     expect({ ...preview.body.data!, published_at: "" }).toEqual({ ...published, published_at: "" });
     const pdf = await web.request(`/api/iep/reports/${report.id}/guardian-preview/pdf`, { headers: { cookie: manager } });
     expect(pdf.status).toBe(200);

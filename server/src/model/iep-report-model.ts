@@ -76,75 +76,38 @@ export type IepReportSnapshot = {
   narrative?: string;
 };
 
-// What a guardian sees of a report: the goals and how they went in words. Scores, the strategy and support, the
-// activity, setting and frequency, who wrote what, and every review comment stay with the staff.
-export type ParentSafeGoal = {
-  goal_id: string;
-  goal_text: string;
-  status: "ACTIVE" | "ACHIEVED";
-  weeks_of_evidence: number;
-  progress: string;
-};
-
-export type ParentSafeReport = {
+// What a guardian gets of a report: the report as the school keeps it on paper, the same as the sheet that is printed for the staff. It
+// holds the scores, the strategy and support, the notes of each week with the special note, and the photos of the weeks. The review comments
+// and who wrote what are not in it.
+export type GuardianCopy = {
   student: { id: string; full_name: string };
   report_type: IepReportType;
   period_start: string;
   period_end: string;
   published_at: string;
-  goals: ParentSafeGoal[];
-  // The notes of the latest week, for the whole report. The special note stays with the staff.
-  strengths: string;
-  challenges: string;
-  home_school_points: string[];
-  weeks_expected: number | null;
-  weeks_written: number | null;
+  class_label: string | null;
+  se_teachers: string[];
+  snapshot: IepReportSnapshot;
 };
 
-// The notes of the latest week stand for the report. A snapshot of before the notes were written once for the week has them in the
-// entries, and the latest entry stands for them.
-function parentNotes(snapshot: IepReportSnapshot, latest: Map<string, IepReportSnapshotEntry>): { strengths: string; challenges: string; home_school_points: string[] } {
-  const week = [...(snapshot.week_notes ?? [])].sort((a, b) => a.week_starting.localeCompare(b.week_starting)).at(-1);
-  if (week) return { strengths: week.strengths, challenges: week.challenges, home_school_points: week.home_school_points };
-  const entry = [...latest.values()].sort((a, b) => a.week_starting.localeCompare(b.week_starting)).at(-1);
-  return {
-    strengths: entry?.strengths ?? "",
-    challenges: entry?.support_needs ?? "",
-    home_school_points: (entry?.home_school_connection ?? "").split("\n").map((line) => line.trim()).filter((line) => line !== ""),
-  };
-}
+export type GuardianCopyMeta = { class_label: string | null; se_teachers: string[] };
 
-// The words of the latest week of each goal stand for how it is going.
-export function toParentSafeReport(snapshot: IepReportSnapshot, publishedAt: Date): ParentSafeReport {
-  const latest = new Map<string, IepReportSnapshotEntry>();
-  for (const entry of snapshot.entries) {
-    const seen = latest.get(entry.goal_id);
-    if (!seen || entry.week_starting >= seen.week_starting) latest.set(entry.goal_id, entry);
-  }
+export function toGuardianCopy(snapshot: IepReportSnapshot, meta: GuardianCopyMeta, publishedAt: Date): GuardianCopy {
   return {
     student: snapshot.student,
     report_type: snapshot.report_type,
     period_start: snapshot.period_start,
     period_end: snapshot.period_end,
     published_at: publishedAt.toISOString(),
-    ...parentNotes(snapshot, latest),
-    weeks_expected: snapshot.weeks_expected ?? null,
-    weeks_written: snapshot.weeks_written ?? null,
-    goals: snapshot.goals.flatMap((goal) => {
-      const entry = latest.get(goal.goal_id);
-      return entry
-        ? [
-            {
-              goal_id: goal.goal_id,
-              goal_text: goal.goal_text,
-              status: goal.status,
-              weeks_of_evidence: goal.evidence_count,
-              progress: entry.response_outcome,
-            },
-          ]
-        : [];
-    }),
+    ...meta,
+    snapshot,
   };
+}
+
+// The copy kept with a publication. One kept before the copy held the whole report is made again from the version it was made from.
+export function readGuardianCopy(stored: unknown, version: IepReportSnapshot, publishedAt: Date): GuardianCopy {
+  const copy = stored as Partial<GuardianCopy> | null;
+  return copy && typeof copy === "object" && "snapshot" in copy ? (copy as GuardianCopy) : toGuardianCopy(version, { class_label: null, se_teachers: [] }, publishedAt);
 }
 
 export type IepDeliveryResponse = {

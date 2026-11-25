@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { IepReportType } from "../generated/prisma/client";
-import { buildSummarySnapshot, toParentSafeReport, type IepReportSnapshot, type IepReportSnapshotGoal } from "../model/iep-report-model";
+import { buildSummarySnapshot, readGuardianCopy, toGuardianCopy, type IepReportSnapshot, type IepReportSnapshotGoal } from "../model/iep-report-model";
 
 const STUDENT = { id: "5d2c0000-0000-4000-8000-000000000001", full_name: "Ana" };
 const CHAIN = "aaaa0000-0000-4000-8000-000000000001";
@@ -93,22 +93,21 @@ describe("the notes of the week in a report", () => {
     expect(summary.week_notes?.map((item) => item.week_starting)).toEqual(["2026-11-02"]);
   });
 
-  it("gives the guardian the notes of the latest week as points, and never the special note", () => {
+  it("gives the guardian the whole report as the sheet holds it, with the special note, and who the class and the teachers are", () => {
     const summary = sum([withNotes("2026-11-02"), withNotes("2026-11-09")]);
 
-    const safe = toParentSafeReport(summary, new Date("2026-12-01T00:00:00Z"));
+    const copy = toGuardianCopy(summary, { class_label: "Grade 1 Alpha", se_teachers: ["Bu Sari"] }, new Date("2026-12-01T00:00:00Z"));
 
-    expect(safe).toMatchObject({ strengths: "Strengths 2026-11-09", challenges: "Challenges 2026-11-09", home_school_points: ["Home 2026-11-09"] });
-    expect(JSON.stringify(safe)).not.toContain("Special");
+    expect(copy).toMatchObject({ student: STUDENT, class_label: "Grade 1 Alpha", se_teachers: ["Bu Sari"], published_at: "2026-12-01T00:00:00.000Z", snapshot: summary });
+    expect(JSON.stringify(copy)).toContain("Special");
   });
 
-  it("reads the notes of a snapshot made before they were written once for the week from its latest entry", () => {
-    const source = week("2026-11-02", [goal("g1", "Greets")]);
-    const old = { ...source.snapshot, entries: source.snapshot.entries.map((entry) => ({ ...entry, strengths: "Warm", support_needs: "A reminder", home_school_connection: "Practise\n\nRead together" })) };
+  it("reads the copy kept with a publication, and makes one again from the version for a publication kept before the copy held the whole report", () => {
+    const source = week("2026-11-02", [goal("g1", "Greets")]).snapshot;
+    const kept = toGuardianCopy(source, { class_label: "Grade 1", se_teachers: [] }, new Date("2026-12-01T00:00:00Z"));
 
-    const safe = toParentSafeReport(old, new Date("2026-12-01T00:00:00Z"));
-
-    expect(safe).toMatchObject({ strengths: "Warm", challenges: "A reminder", home_school_points: ["Practise", "Read together"] });
+    expect(readGuardianCopy(kept, source, new Date())).toBe(kept);
+    expect(readGuardianCopy({ student: STUDENT, goals: [] }, source, new Date("2026-12-02T00:00:00Z"))).toMatchObject({ student: STUDENT, class_label: null, se_teachers: [], snapshot: source, published_at: "2026-12-02T00:00:00.000Z" });
   });
 });
 

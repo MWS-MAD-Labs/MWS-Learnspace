@@ -1,40 +1,56 @@
 import { describe, expect, it } from "bun:test";
 import { IepReportType } from "../generated/prisma/client";
-import type { ParentSafeReport } from "../model/iep-report-model";
+import type { GuardianCopy } from "../model/iep-report-model";
 import { guardianReportDocument, guardianReportFileName, guardianReportTitle, renderGuardianPdf } from "../utils/guardian-report-pdf";
 
-const report: ParentSafeReport = {
+const entry = (week: string, score: number, outcome: string) => ({ entry_id: `e${week}`, week_starting: week, goal_id: "g1", score, achievement_confirmed: false, strategy_support: "Visual cards and modelling", response_outcome: outcome });
+
+const copy: GuardianCopy = {
   student: { id: "11111111-1111-4111-8111-111111111111", full_name: "Ana Putri" },
-  report_type: IepReportType.WEEKLY,
-  period_start: "2026-11-16",
-  period_end: "2026-11-22",
+  report_type: IepReportType.MONTHLY,
+  period_start: "2026-11-01",
+  period_end: "2026-11-30",
   published_at: "2026-11-25T03:00:00.000Z",
-  goals: [{ goal_id: "22222222-2222-4222-8222-222222222222", goal_text: "Greets classmates\nWaits for a turn", status: "ACTIVE", weeks_of_evidence: 1, progress: "Greeted two classmates" } as ParentSafeReport["goals"][number]],
-  strengths: "Warm and eager",
-  challenges: "A reminder at the door",
-  home_school_points: ["Practise names at dinner"],
-  weeks_expected: 1,
-  weeks_written: 1,
+  class_label: "Grade 1 Alpha",
+  se_teachers: ["Bu Sari"],
+  snapshot: {
+    student: { id: "11111111-1111-4111-8111-111111111111", full_name: "Ana Putri" },
+    report_type: IepReportType.MONTHLY,
+    period_start: "2026-11-01",
+    period_end: "2026-11-30",
+    generated_at: "2026-11-24T00:00:00.000Z",
+    goals: [{ goal_id: "g1", goal_number: 1, goal_version_id: "v1", goal_text: "Greets classmates\nWaits for a turn", strategy_support: "", status: "ACTIVE", latest_score: 3, evidence_count: 2 }],
+    entries: [entry("2026-11-09", 2, "Greeted one classmate"), entry("2026-11-16", 3, "Greeted two classmates")],
+    week_notes: [
+      { week_starting: "2026-11-16", strengths: "Warm and eager", challenges: "A reminder at the door", special_note: "Moves to a new seat", home_school_points: ["Practise names at dinner"], photos: [{ attachment_id: "p1", name: "work.png" }] },
+      { week_starting: "2026-11-09", strengths: "Calm", challenges: "", special_note: null, home_school_points: [] },
+    ],
+  },
 };
 
 describe("guardian report PDF", () => {
-  it("holds the words the family reads: the student, the days, each goal with how it went, and the notes", () => {
-    const text = JSON.stringify(guardianReportDocument(report));
-    for (const word of ["WEEKLY REPORT", "Ana Putri", "16 Nov to 22 Nov 2026", "25 Nov 2026", "Greets classmates", "Waits for a turn", "Greeted two classmates", "Warm and eager", "A reminder at the door", "Practise names at dinner"]) expect(text).toContain(word);
+  it("lays out the sheet the staff print: the facts, each goal with its score, strategy and outcome, the guide, the notes with the special note", () => {
+    const text = JSON.stringify(guardianReportDocument(copy));
+    for (const word of ["MONTHLY IEP PROGRESS REPORT", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Earlier Weeks", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3, Nov", "Coordinator SE"]) expect(text).toContain(word);
   });
 
-  it("leaves out a note the report does not have", () => {
-    const text = JSON.stringify(guardianReportDocument({ ...report, strengths: "", home_school_points: [] }));
-    expect(text).not.toContain("Strengths");
-    expect(text).not.toContain("Home and school");
-    expect(text).toContain("What helps");
+  it("marks the score of the latest week in its own column", () => {
+    const goal = (guardianReportDocument(copy).content as { table?: { body: { text?: string }[][] } }[]).find((node) => node.table?.body[0]?.[0]?.text === "IEP Goal(s) addressed this week")!;
+
+    expect(goal.table!.body[1]!.slice(1).map((cell) => cell.text)).toEqual(["", "", "X", "", ""]);
+  });
+
+  it("puts the photos under a heading of documentation only when there are photos to show", () => {
+    expect(JSON.stringify(guardianReportDocument(copy))).not.toContain("E. Documentation");
+    const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=", "base64");
+    expect(JSON.stringify(guardianReportDocument(copy, new Map([["p1", new Uint8Array(jpeg)]])))).toContain("E. Documentation");
   });
 
   it("makes a real PDF file with a plain name", async () => {
-    const bytes = await renderGuardianPdf(report);
+    const bytes = await renderGuardianPdf(copy);
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe("%PDF-");
-    expect(guardianReportFileName(report)).toBe("Ana Putri - Weekly Report 2026-11-16 to 2026-11-22.pdf");
-    expect(guardianReportFileName({ ...report, student: { ...report.student, full_name: 'A/na "Q"\n' } })).not.toMatch(/[/"\n]/);
+    expect(guardianReportFileName(copy)).toBe("Ana Putri - Monthly Report 2026-11-01 to 2026-11-30.pdf");
+    expect(guardianReportFileName({ ...copy, student: { ...copy.student, full_name: 'A/na "Q"\n' } })).not.toMatch(/[/"\n]/);
     expect(guardianReportTitle(IepReportType.MID_SEMESTER)).toBe("Mid Semester Report");
   });
 });

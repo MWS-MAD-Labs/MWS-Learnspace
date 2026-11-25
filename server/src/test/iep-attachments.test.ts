@@ -13,7 +13,7 @@ import type { IepEvidenceResponse } from "../model/iep-evidence-model";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
 import { cleanFileName } from "../service/iep-attachment-service";
 import { sniffAttachmentType } from "../utils/file-type";
-import { toParentSafeReport, type IepReportSnapshot } from "../model/iep-report-model";
+import { toGuardianCopy, type IepReportSnapshot } from "../model/iep-report-model";
 import { DIRECTOR, iepWorld, MANAGER, READER, SECONDARY, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
 
 const world = iepWorld("at");
@@ -241,7 +241,8 @@ describe("reading a file", () => {
     const snapshot = report.snapshot as unknown as IepReportSnapshot;
     expect(snapshot.week_notes![0]!.photos).toEqual([{ attachment_id: added.id, name: "work.png" }]);
     expect(JSON.stringify(snapshot)).not.toMatch(/storage|checksum/);
-    expect(JSON.stringify(toParentSafeReport(snapshot, new Date()))).not.toMatch(/work\.png|photos|attachment/);
+    // The family gets the photos with the report, and nothing that tells where they are kept.
+    expect(JSON.stringify(toGuardianCopy(snapshot, { class_label: null, se_teachers: [] }, new Date()))).not.toMatch(/storage|checksum/);
   });
 
   it("touches the entries of the week, so a report built before the photo is stale", async () => {

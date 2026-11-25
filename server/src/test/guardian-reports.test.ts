@@ -5,6 +5,7 @@ import { CacheKey, cacheKey } from "../constants/cache";
 import { IepPublicationStatus, IepReportStatus, IepReportType } from "../generated/prisma/client";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
+import { mediaStorage, newMediaKey } from "../lib/media-storage";
 import { redis } from "../lib/redis";
 import type { GuardianReportItem, GuardianReportResponse } from "../service/guardian-report-service";
 import { ClassSyncService } from "../service/class-sync-service";
@@ -63,7 +64,16 @@ async function publication(student: string, over: { status?: IepPublicationStatu
       report_version_id: version.id,
       number: 1,
       status: over.status ?? IepPublicationStatus.PUBLISHED,
-      snapshot: { student: { id: studentIds[student], full_name: `Student ${student}` }, report_type: IepReportType.WEEKLY, period_start: start, period_end: start, published_at: new Date().toISOString(), goals: [], strengths: "Warm", challenges: "", home_school_points: [], weeks_expected: 1, weeks_written: 1 },
+      snapshot: {
+        student: { id: studentIds[student], full_name: `Student ${student}` },
+        report_type: IepReportType.WEEKLY,
+        period_start: start,
+        period_end: start,
+        published_at: new Date().toISOString(),
+        class_label: "Grade 1 Alpha",
+        se_teachers: ["Bu Sari"],
+        snapshot: { student: { id: studentIds[student], full_name: `Student ${student}` }, report_type: IepReportType.WEEKLY, period_start: start, period_end: start, generated_at: new Date().toISOString(), goals: [], entries: [] },
+      },
       published_by_id: userId,
     },
   });
@@ -190,6 +200,37 @@ describe("guardian reports", () => {
     expect((await get<GuardianReportResponse>(`/reports/${mine.id}`, cookie)).body.data!.acknowledged_at).toBeNull();
     expect((await web.request(`/api/guardian/reports/${theirs.id}/pdf`, { headers: { cookie } })).status).toBe(404);
     expect((await web.request(`/api/guardian/reports/${mine.id}/pdf`)).status).toBe(401);
+  });
+
+  it("shows a photo of the report to the family it is for, inline, and nobody else, nor a photo the report does not hold", async () => {
+    const mine = await publication("ana");
+    const theirs = await publication("cici");
+    const plan = await prismaClient.iepPlan.create({ data: { student_id: studentIds.ana!, period_start: new Date("2026-11-02T00:00:00Z"), weeks: 4, period_end: new Date("2026-11-29T00:00:00Z") } });
+    const evidence = await prismaClient.iepWeeklyEvidence.create({ data: { student_id: studentIds.ana!, plan_id: plan.id, week_starting: new Date("2026-11-02T00:00:00Z"), author_id: userId } });
+    const key = newMediaKey(studentIds.ana!);
+    await mediaStorage.put(key, new Uint8Array([1, 2, 3]));
+    const photo = await prismaClient.iepAttachment.create({ data: { evidence_id: evidence.id, student_id: studentIds.ana!, uploaded_by_id: userId, original_name: "work.png", content_type: "PNG", size_bytes: 3, checksum_sha256: "a".repeat(64), storage_key: key } });
+    const copy = (mine.snapshot as { snapshot: Record<string, unknown> });
+    await prismaClient.iepReportPublication.update({ where: { id: mine.id }, data: { snapshot: { ...copy, snapshot: { ...copy.snapshot, week_notes: [{ week_starting: "2026-11-02", strengths: "", challenges: "", special_note: null, home_school_points: [], photos: [{ attachment_id: photo.id, name: "work.png" }] }] } } } });
+    const cookie = await signIn(MOM);
+    try {
+      const res = await web.request(`/api/guardian/reports/${mine.id}/photos/${photo.id}`, { headers: { cookie } });
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("image/png");
+      expect(res.headers.get("content-disposition")).toBe("inline");
+      expect(res.headers.get("cache-control")).toContain("no-store");
+      expect(Array.from(new Uint8Array(await res.arrayBuffer()))).toEqual([1, 2, 3]);
+      expect((await web.request(`/api/guardian/reports/${theirs.id}/photos/${photo.id}`, { headers: { cookie } })).status).toBe(404);
+      expect((await web.request(`/api/guardian/reports/${mine.id}/photos/${crypto.randomUUID()}`, { headers: { cookie } })).status).toBe(404);
+      expect((await web.request(`/api/guardian/reports/${mine.id}/photos/${photo.id}`)).status).toBe(401);
+      expect((await web.request(`/api/guardian/reports/${mine.id}/photos/${photo.id}`, { headers: { cookie: await signIn(OTHER) } })).status).toBe(404);
+    } finally {
+      await prismaClient.iepAttachment.deleteMany({ where: { evidence_id: evidence.id } });
+      await mediaStorage.delete(key);
+      await prismaClient.iepWeeklyEvidence.delete({ where: { id: evidence.id } });
+      await prismaClient.iepPlan.delete({ where: { id: plan.id } });
+    }
   });
 
   it("still opens a replaced report, marked as not current, but not in the list", async () => {

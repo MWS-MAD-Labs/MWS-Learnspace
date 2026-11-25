@@ -1,11 +1,13 @@
 import pdfmake from "pdfmake";
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { IepReportType } from "../generated/prisma/client";
-import type { ParentSafeReport } from "../model/iep-report-model";
+import type { GuardianCopy } from "../model/iep-report-model";
+import { sheetGoals, sheetGroups, sheetPhotos, sheetWeekNotes } from "./iep-report-sheet";
+import { splitPoints } from "./iep-points";
 
-// Nothing in the sheet reaches for a file or an address: it is made from the words of the report alone, in the standard serif of PDF.
-pdfmake.setUrlAccessPolicy(() => false);
+// Nothing in the sheet reaches for a file or an address: it is made from the report and the photos given, in the standard serif of PDF.
 const FONT = { normal: "Times-Roman", bold: "Times-Bold", italics: "Times-Italic", bolditalics: "Times-BoldItalic" };
+pdfmake.setUrlAccessPolicy(() => false);
 // Only the names of the four standard fonts may be asked for, which are inside the library.
 pdfmake.setLocalAccessPolicy((path) => Object.values(FONT).includes(path));
 pdfmake.setFonts({ Times: FONT });
@@ -17,75 +19,151 @@ const TYPE_LABEL: Record<IepReportType, string> = {
   [IepReportType.SEMESTER]: "Semester",
 };
 
+// The scoring guide of the sheet, as the school wrote it.
+const SCORES = [
+  { name: "Not Yet Observed", meaning: "Ananda belum menunjukkan kemampuan tersebut dalam konteks yang diamati. Perilaku atau skill belum muncul meskipun sudah diberikan kesempatan, dukungan, atau contoh. Ananda masih sangat membutuhkan penyesuaian lingkungan dan intervensi awal." },
+  { name: "Emerging", meaning: "Ananda mulai menunjukkan kemampuan, namun kemampuan ini muncul sesekali dan masih memerlukan bantuan yang cukup intens." },
+  { name: "Developing", meaning: "Ananda menunjukkan kemampuan lebih sering, namun masih membutuhkan dukungan atau pengingat pada situasi tertentu. Skill sudah mulai terbentuk, tetapi belum stabil di berbagai konteks atau ketika tuntutan meningkat." },
+  { name: "Consistent", meaning: "Ananda menunjukkan kemampuan secara konsisten dalam sebagian besar situasi. Dukungan masih dibutuhkan, namun bersifat minimal atau preventif. Anak mampu mempertahankan kemampuan tersebut." },
+  { name: "Independent", meaning: "Ananda menunjukkan kemampuan secara mandiri dan stabil di berbagai situasi tanpa bantuan langsung. Anak mampu menginisiasi, mempertahankan, dan menggeneralisasi skill tersebut secara fungsional dalam lingkungan sekolah." },
+] as const;
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MARGIN = 45.35; // 16 mm, as the sheet on screen
 const LABEL = "#f4f1ec";
+// The standard fonts of PDF have no check mark, so the score is marked with a cross.
+const MARK = "X";
 
-// "16 Nov", "16 Nov 2026".
-const dayLabel = (iso: string, withYear: boolean) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}${withYear ? ` ${iso.slice(0, 4)}` : ""}`;
-const periodLabel = (start: string, end: string) => `${dayLabel(start, false)} to ${dayLabel(end, true)}`;
-const lines = (text: string) => text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
-const paragraphs = (items: readonly string[]): Content => ({ stack: items.map((text) => ({ text, margin: [0, 0, 0, 2] })) });
+const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+const periodLabel = (start: string, end: string) => `${dayLabel(start)} to ${dayLabel(end)} ${end.slice(0, 4)}`;
+// "Week 2, Nov": the week of the month, four at most, as the sheet says it before the school calendar is known.
+const weekShort = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.slice(8, 10)) - 1) / 7) + 1)}, ${MONTHS[Number(week.slice(5, 7)) - 1]}`;
+const weekName = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.slice(8, 10)) - 1) / 7) + 1)}, ${MONTHS_LONG[Number(week.slice(5, 7)) - 1]} ${week.slice(0, 4)}`;
+const lines = (text: string) => splitPoints(text);
 
-const label = (text: string): TableCell => ({ text, bold: true, fillColor: LABEL });
+const label = (text: string, extra: Record<string, unknown> = {}): TableCell => ({ text, bold: true, fillColor: LABEL, ...extra });
 
-const grid = (body: TableCell[][], widths: (number | string)[]): Content => ({
-  table: { widths, body, dontBreakRows: true },
-  layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => "#000000", vLineColor: () => "#000000", paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 4, paddingBottom: () => 4 },
-  margin: [0, 0, 0, 10],
-});
+const GRID = { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => "#000000", vLineColor: () => "#000000", paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 3, paddingBottom: () => 3 };
+const grid = (body: TableCell[][], widths: (number | string)[], extra: Record<string, unknown> = {}): Content => ({ table: { widths, body, dontBreakRows: true, ...extra }, layout: GRID, margin: [0, 0, 0, 8] });
 
 export const guardianReportTitle = (type: IepReportType) => `${TYPE_LABEL[type]} Report`;
 
 // The name of the file, plain letters only so every system keeps it.
-export const guardianReportFileName = (report: Pick<ParentSafeReport, "student" | "report_type" | "period_start" | "period_end">) =>
+export const guardianReportFileName = (report: Pick<GuardianCopy, "student" | "report_type" | "period_start" | "period_end">) =>
   `${report.student.full_name} - ${guardianReportTitle(report.report_type)} ${report.period_start} to ${report.period_end}.pdf`.replace(/[^A-Za-z0-9 ._-]/g, "").replace(/\s+/g, " ").trim();
 
-// The sheet a guardian keeps, from the copy made for the family: the student and the days, each goal with how it went, and the notes. It holds no
-// score, strategy, comment, photo or name of who wrote, because the copy holds none.
-export function guardianReportDocument(report: ParentSafeReport): TDocumentDefinitions {
-  const notes = [
-    { title: "Strengths", items: lines(report.strengths) },
-    { title: "What helps", items: lines(report.challenges) },
-    { title: "Home and school", items: report.home_school_points },
-  ].filter((note) => note.items.length > 0);
+// The sheet a guardian keeps, laid out as the sheet that is printed for the staff: the facts, each goal with its score marked, the strategy
+// and the outcome, the scoring guide, the notes of the weeks, the photos, and the room for the signatures. `photos` holds the bytes (JPEG or
+// PNG) of the photos by attachment.
+export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<string, Uint8Array> = new Map()): TDocumentDefinitions {
+  const snapshot = copy.snapshot;
+  const groups = sheetGroups(sheetGoals(snapshot));
+  const notes = [...sheetWeekNotes(snapshot)].reverse();
+  const many = notes.length > 1;
+  const when = copy.report_type === IepReportType.WEEKLY ? weekName(copy.period_start) : periodLabel(copy.period_start, copy.period_end);
+  const weeks = (pick: (note: (typeof notes)[number]) => string[]): Content => ({
+    stack: notes.flatMap((week): Content[] => {
+      const items = pick(week);
+      const head: Content[] = many ? [{ text: weekShort(week.week_starting), bold: true, fontSize: 9 }] : [];
+      return items.length === 0 ? [] : [{ stack: [...head, ...items.map((text): Content => ({ text, margin: [0, 0, 0, 2] }))], margin: [0, 0, 0, 4] }];
+    }),
+  });
+  const goalTables: Content[] = groups.flatMap((group) =>
+    group.sections.flatMap((section, position): Content[] => {
+      const heading: Content[] =
+        position === 0 && (groups.length > 1 || group.long)
+          ? [{ stack: [{ text: group.long ? `Long Term Goal ${group.long.number}: ${group.long.area}` : "Other Goals", bold: true }, ...(group.long ? [{ text: group.long.statement, italics: true }] : [])], margin: [0, 4, 0, 4] }]
+          : [];
+      const mark = (score: number) => ({ text: section.latest.score === score ? MARK : "", bold: true, alignment: "center" as const });
+      const goalWords: Content[] = [...lines(section.goal.goal_text).map((text): Content => ({ text, margin: [0, 0, 0, 2] })), ...(section.goal.short_goal ? [{ text: `from ${section.goal.short_goal.number}`, italics: true, fontSize: 9 } as Content] : [])];
+      const goal: Content = grid(
+        [
+          [label("IEP Goal(s) addressed this week"), ...SCORES.map((score, index) => label(`${index + 1} (${score.name})`, { alignment: "center", fontSize: 7.5 }))],
+          [{ stack: goalWords }, ...SCORES.map((_, index) => mark(index + 1))],
+          [label("Support Provided/Strategy Used", { colSpan: 6 }), {}, {}, {}, {}, {}],
+          [{ text: section.latest.strategy_support, colSpan: 6 }, {}, {}, {}, {}, {}],
+          [label("Response/Outcome", { colSpan: 6 }), {}, {}, {}, {}, {}],
+          [{ text: section.latest.response_outcome, colSpan: 6 }, {}, {}, {}, {}, {}],
+        ],
+        ["*", 48, 48, 48, 48, 48],
+      );
+      const earlier: Content[] =
+        section.earlier.length > 0
+          ? [
+              { text: "Earlier Weeks", bold: true, margin: [0, 0, 0, 2] },
+              grid([[label("Period"), label("Score", { alignment: "center" }), label("Response/Outcome")], ...section.earlier.map((entry): TableCell[] => [{ text: weekShort(entry.week_starting), bold: true }, { text: String(entry.score), alignment: "center" }, entry.response_outcome])], [90, 36, "*"]),
+            ]
+          : [];
+      return [...heading, goal, ...earlier];
+    }),
+  );
+  const pictures = sheetPhotos(snapshot).flatMap((photo) => {
+    const bytes = photos.get(photo.attachment_id);
+    return bytes ? [{ photo, bytes }] : [];
+  });
+  const documentation: Content[] =
+    pictures.length > 0
+      ? [
+          { text: "E. Documentation", bold: true, margin: [0, 6, 0, 4], headlineLevel: 1 },
+          {
+            columns: [0, 1].map((column) => ({
+              width: "*",
+              stack: pictures.filter((_, index) => index % 2 === column).map(({ photo, bytes }) => ({ stack: [{ image: `data:image/jpeg;base64,${Buffer.from(bytes).toString("base64")}`, width: 230 }, { text: weekShort(photo.week_starting), fontSize: 9, margin: [0, 2, 0, 8] }], unbreakable: true })),
+            })),
+            columnGap: 12,
+          },
+        ]
+      : [];
   return {
     pageSize: "A4",
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
-    defaultStyle: { font: "Times", fontSize: 10.5, lineHeight: 1.25 },
-    info: { title: `${guardianReportTitle(report.report_type)}, ${report.student.full_name}` },
+    defaultStyle: { font: "Times", fontSize: 10, lineHeight: 1.2 },
+    info: { title: `${guardianReportTitle(copy.report_type)}, ${copy.student.full_name}` },
+    // A heading is not left alone at the foot of a page.
+    pageBreakBefore: (current, queries) => current.headlineLevel === 1 && queries.getFollowingNodesOnPage().length === 0,
+    footer: (page: number, pages: number) => ({ text: `Page ${page} of ${pages}`, alignment: "right", fontSize: 8, margin: [0, 10, MARGIN, 0] }),
     content: [
-      { text: guardianReportTitle(report.report_type).toUpperCase(), bold: true, fontSize: 14, alignment: "center", margin: [0, 0, 0, 16] },
+      { text: `${TYPE_LABEL[copy.report_type].toUpperCase()} IEP PROGRESS REPORT`, bold: true, fontSize: 14, alignment: "center", margin: [0, 0, 0, 12] },
       grid(
         [
-          [label("Student"), report.student.full_name],
-          [label("Period"), periodLabel(report.period_start, report.period_end)],
-          [label("Shared"), dayLabel(report.published_at.slice(0, 10), true)],
+          [label("Student's Name"), copy.student.full_name],
+          [label("Grade/Class"), copy.class_label ?? ""],
+          [label("Week/Date"), when],
+          [label("Special Ed. Teacher"), copy.se_teachers.join(", ")],
         ],
-        [90, "*"],
+        [110, "*"],
       ),
-      ...report.goals.map((goal) =>
-        grid([[label("Goal"), paragraphs(lines(goal.goal_text))], [label("How it went"), goal.progress]], [90, "*"]),
+      { text: "A. Progress Monitoring", bold: true, margin: [0, 4, 0, 4] },
+      ...goalTables,
+      { text: "Scoring Guide", bold: true, margin: [0, 2, 0, 2] },
+      grid(SCORES.map((score, index): TableCell[] => [label(`${index + 1} = ${score.name}`), { text: score.meaning, fontSize: 8.5 }]), [110, "*"]),
+      grid(
+        [
+          [label("B. Strengths Observed This Week")],
+          [weeks((week) => lines(week.strengths))],
+          [label("C. Challenges / Areas Needing Support")],
+          [weeks((week) => lines(week.challenges))],
+          [label("Special Note")],
+          [weeks((week) => (week.special_note ? lines(week.special_note) : []))],
+          [label("D. Home-School Connection")],
+          [weeks((week) => week.home_school_points)],
+        ],
+        ["*"],
       ),
-      ...(notes.length > 0 ? [grid(notes.flatMap((note) => [[label(note.title)], [paragraphs(note.items)]]), ["*"])] : []),
-      { text: "Written by the special education team for the family of the student.", italics: true, fontSize: 9, color: "#555555", margin: [0, 8, 0, 0] },
+      ...documentation,
+      grid(
+        [
+          [label("SE Teacher", { alignment: "center" }), label("Coordinator SE", { alignment: "center" })],
+          [{ text: "", margin: [0, 28, 0, 28] }, ""],
+        ],
+        ["*", "*"],
+        { unbreakable: true },
+      ),
     ],
   };
 }
 
-export async function renderGuardianPdf(report: ParentSafeReport): Promise<Uint8Array> {
-  return new Uint8Array(await pdfmake.createPdf(guardianReportDocument(report)).getBuffer());
-}
-
-// The download that goes out for a copy: only a file to keep, never shown in a page, and kept by no cache.
-export async function guardianPdfResponse(report: ParentSafeReport): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
-  return {
-    bytes: await renderGuardianPdf(report),
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${guardianReportFileName(report)}"; filename*=UTF-8''${encodeURIComponent(guardianReportFileName(report))}`,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, no-store",
-    },
-  };
+export async function renderGuardianPdf(copy: GuardianCopy, photos: ReadonlyMap<string, Uint8Array> = new Map()): Promise<Uint8Array> {
+  return new Uint8Array(await pdfmake.createPdf(guardianReportDocument(copy, photos)).getBuffer());
 }

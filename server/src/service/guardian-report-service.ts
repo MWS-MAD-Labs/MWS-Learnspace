@@ -5,7 +5,9 @@ import { IepPublicationStatus, type IepReportType } from "../generated/prisma/cl
 import { prismaClient } from "../lib/prisma";
 import { GuardianPortalService } from "./guardian-portal-service";
 import type { GuardianPrincipal } from "../model/guardian-auth-model";
-import type { ParentSafeReport } from "../model/iep-report-model";
+import { mediaStorage } from "../lib/media-storage";
+import { readGuardianCopy, type GuardianCopy, type IepReportSnapshot } from "../model/iep-report-model";
+import { MEDIA_TYPE } from "../utils/file-type";
 
 export type GuardianReportItem = {
   id: string;
@@ -17,7 +19,7 @@ export type GuardianReportItem = {
   acknowledged_at: string | null;
 };
 
-export type GuardianReportResponse = GuardianReportItem & { is_current: boolean; report: ParentSafeReport };
+export type GuardianReportResponse = GuardianReportItem & { is_current: boolean; report: GuardianCopy };
 
 const MS_PER_DAY = 86_400_000;
 const iso = (value: Date) => value.toISOString();
@@ -64,13 +66,28 @@ export class GuardianReportService {
       published_at: iso(row.published_at),
       acknowledged_at: row.acknowledgments[0] ? iso(row.acknowledgments[0].acknowledged_at) : null,
       is_current: row.status === IepPublicationStatus.PUBLISHED,
-      report: row.snapshot as unknown as ParentSafeReport,
+      report: GuardianReportService.copyOf(row),
     };
   }
 
   // The copy the guardian reads, to keep as a file. It does not count as read.
-  static async copy(guardian: GuardianPrincipal, publicationId: string): Promise<ParentSafeReport> {
-    return (await GuardianReportService.own(guardian, publicationId)).snapshot as unknown as ParentSafeReport;
+  static async copy(guardian: GuardianPrincipal, publicationId: string): Promise<GuardianCopy> {
+    return GuardianReportService.copyOf(await GuardianReportService.own(guardian, publicationId));
+  }
+
+  // A photo of the report, only one that is in the copy this guardian reads: any other one looks like it does not exist. It is shown in the
+  // sheet, so it goes out inline, and is kept by no cache.
+  static async photo(guardian: GuardianPrincipal, publicationId: string, attachmentId: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const copy = await GuardianReportService.copy(guardian, publicationId);
+    const listed = (copy.snapshot.week_notes ?? []).some((week) => (week.photos ?? []).some((photo) => photo.attachment_id === attachmentId));
+    const row = listed ? await prismaClient.iepAttachment.findUnique({ where: { id: attachmentId }, select: { content_type: true, storage_key: true } }) : null;
+    const bytes = row ? await mediaStorage.get(row.storage_key) : null;
+    if (!row || !bytes) throw new ResponseError(404, GuardianAuthMessage.REPORT_NOT_FOUND);
+    return { bytes, contentType: MEDIA_TYPE[row.content_type] };
+  }
+
+  private static copyOf(row: { snapshot: unknown; published_at: Date; report_version: { snapshot: unknown } }): GuardianCopy {
+    return readGuardianCopy(row.snapshot, row.report_version.snapshot as IepReportSnapshot, row.published_at);
   }
 
   // Saying "I have read this". Saying it again changes nothing.
@@ -95,6 +112,7 @@ export class GuardianReportService {
         status: true,
         snapshot: true,
         published_at: true,
+        report_version: { select: { snapshot: true } },
         report: { select: { report_type: true, period_start: true, period_end: true, student: { select: { id: true, full_name: true } } } },
         acknowledgments: { where: { guardian_id: { in: guardian.children.map((child) => child.guardian_id) } }, select: { acknowledged_at: true }, take: 1 },
       },

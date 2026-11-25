@@ -173,22 +173,31 @@ function deliveryOf(report: ReportRow, published: Published, guardianCount: numb
   };
 }
 
+// The class and the SE teachers of a student as the report names them. One query at a time.
+export async function reportSheetMeta(db: Db, studentId: string): Promise<{ class_label: string | null; se_teachers: string[] }> {
+  const classRow = await db.student.findUnique({ where: { id: studentId }, select: { class: { select: { name: true, grade: { select: { name: true } } } } } });
+  const supports = await db.studentSupport.findMany({ where: { student_id: studentId }, orderBy: { member_name: "asc" }, select: { member_name: true } });
+  return {
+    class_label: classRow?.class ? (classRow.class.name.startsWith(classRow.class.grade.name) ? classRow.class.name : `${classRow.class.grade.name} ${classRow.class.name}`) : null,
+    se_teachers: supports.map((support) => support.member_name),
+  };
+}
+
 export async function toResponse(report: ReportRow, principal: AuthPrincipal): Promise<IepReportResponse> {
   const stale = (await staleIds(prismaClient, [report])).has(report.id);
   const canWrite = await IepAccessService.canWrite(report.student_id, principal);
   const guardianCount = await prismaClient.guardian.count({ where: { student_id: report.student_id, is_active: true } });
   const published = report.publications[0] ?? null;
   const latest = report.versions[0]!;
-  const classRow = await prismaClient.student.findUnique({ where: { id: report.student_id }, select: { class: { select: { name: true, grade: { select: { name: true } } } } } });
-  const supports = await prismaClient.studentSupport.findMany({ where: { student_id: report.student_id }, orderBy: { member_name: "asc" }, select: { member_name: true } });
+  const meta = await reportSheetMeta(prismaClient, report.student_id);
   const ended = periodEnded(report.period_end);
   // Sent as soon as the weeks it stands on are written, not at the end of its days.
   const ready = await readyToSend(report);
   return {
     id: report.id,
     student: report.student,
-    class_label: classRow?.class ? (classRow.class.name.startsWith(classRow.class.grade.name) ? classRow.class.name : `${classRow.class.grade.name} ${classRow.class.name}`) : null,
-    se_teachers: supports.map((support) => support.member_name),
+    class_label: meta.class_label,
+    se_teachers: meta.se_teachers,
     plan_id: report.plan_id,
     report_type: report.report_type,
     period_start: formatIsoDate(report.period_start),
