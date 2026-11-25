@@ -1555,6 +1555,8 @@ export enum IepDeliveryText {
   TRACK_GOES_OUT = "Goes out",
   TRACK_COUNT_SENT = "sent",
   TRACK_PORTAL_CLOSED = "waiting for the portal to open",
+  RESEND = "Resend Email",
+  RESEND_DONE = "Email sent again.",
 }
 
 // The steps a report went through, told in the section of the report.

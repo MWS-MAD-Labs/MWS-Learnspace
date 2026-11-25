@@ -314,6 +314,7 @@ export const guardianReportPhotoPath = (id: string, photoId: string): GuardianUr
 export const guardianReportPdfPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/pdf`;
 export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;
 
+export const iepReportNoticesResendPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/notices/resend`;
 export const iepReportPublishPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publish`;
 export const iepReportPublicationsPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/publications`;
 

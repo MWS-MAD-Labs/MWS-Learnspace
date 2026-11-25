@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportCoveragePath, iepReportDecisionPath, iepReportDeliveryPath, iepReportGuardianPreviewPath, iepReportNarrativePath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { iepReportCoveragePath, iepReportDecisionPath, iepReportDeliveryPath, iepReportGuardianPreviewPath, iepReportNarrativePath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
 import { type IepDeliveryAction, IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, guardianPreviewResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type GuardianPreview, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
@@ -52,6 +52,11 @@ export async function decideReport(
 
 export async function publishReport(reportId: string, body: Reviewed): Promise<ChangeResult<IepReport>> {
   return change(await postJsonWithRefresh(iepReportPublishPath(reportId), body), [HttpStatus.OK], parseReport);
+}
+
+// The email again to the guardians who did not get it.
+export async function resendReportNotices(reportId: string): Promise<ChangeResult<IepReport>> {
+  return change(await postJsonWithRefresh(iepReportNoticesResendPath(reportId), {}), [HttpStatus.OK], parseReport);
 }
 
 export const fetchReportPublications = (reportId: string): Promise<ApiResult<IepPublicationList>> => read(iepReportPublicationsPath(reportId), publicationListResponseSchema);

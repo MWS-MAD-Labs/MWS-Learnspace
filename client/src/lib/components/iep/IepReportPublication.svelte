@@ -46,7 +46,7 @@
         </div>
       </header>
 
-      <IepDeliveryTrack steps={track} />
+      <IepDeliveryTrack steps={track} onresend={report.can_resend ? () => state.resendEmail() : undefined} resending={state.saving} />
 
       <p class="receive">{IepDeliveryText.RECEIVE_NOTE}</p>
 

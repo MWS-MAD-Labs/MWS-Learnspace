@@ -1,13 +1,14 @@
 <script lang="ts">
   import { Circle, CircleAlert, CircleCheck, Clock, TriangleAlert } from "@lucide/svelte";
   import type { Component } from "svelte";
-  import { Badge } from "#lib/components/ui/index.ts";
+  import { Badge, Button } from "#lib/components/ui/index.ts";
   import { IepDeliveryText } from "#lib/constants/copy.ts";
-  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { TrackStep } from "#lib/utils/iep-report-timeline.ts";
 
   // The stops of the report on its way to the guardians, each with one word of where it stands.
-  let { steps }: { steps: TrackStep[] } = $props();
+  // `onresend` is the way to mail again the guardians who did not get the email; it is on the stop of the email.
+  let { steps, onresend, resending = false }: { steps: TrackStep[]; onresend?: () => void; resending?: boolean } = $props();
 
   const ICON: Record<BadgeTone, Component> = {
     [BadgeTone.SUCCESS]: CircleCheck,
@@ -34,6 +35,9 @@
         <ul class="details">
           {#each step.details as line, index (index)}<li>{line}</li>{/each}
         </ul>
+      {/if}
+      {#if step.key === "email" && onresend}
+        <Button label={IepDeliveryText.RESEND} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} loading={resending} onclick={onresend} />
       {/if}
     </li>
   {/each}

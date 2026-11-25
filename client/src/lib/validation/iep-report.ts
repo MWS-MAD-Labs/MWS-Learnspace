@@ -113,6 +113,8 @@ export const reportSchema = z.object({
   can_submit: z.boolean(),
   can_review: z.boolean(),
   can_publish: z.boolean(),
+  // The coordinator can mail again the guardians who did not get the email.
+  can_resend: z.boolean(),
   // How the approved weekly report goes to the guardians; null for any other report.
   delivery: z
     .object({

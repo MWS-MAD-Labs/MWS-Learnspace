@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportDeliveryPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath } from "#lib/constants/api.ts";
+import { iepReportDecisionPath, iepReportDeliveryPath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath } from "#lib/constants/api.ts";
 import { ButtonLabel, IepDeliveryText, IepPrintText, IepPublishText, IepReportFormText, IepReportText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -530,5 +530,38 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     });
 
     await vi.waitFor(() => expect(stop("Email Notice")).toBe("Email Notice Not Recorded"));
+  });
+
+  describe("Resend Email", () => {
+    const failed = [{ id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: null, notice: { state: "FAILED", at: "2026-09-22T03:00:05.000Z", error: "smtp down" } }];
+    const out = (over: Record<string, unknown> = {}) => approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-22T03:00:00.000Z", can_manage: false }), publication: { number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardian_count: 1, acknowledged_count: 0 }, ...over });
+    const listing = { [iepReportPublicationsPath(REPORT_ID)]: [ok({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardians: failed }] })] };
+
+    it("is offered on the email stop to the coordinator when a guardian did not get it, and mails again", async () => {
+      const sentAgain = out({ can_resend: false });
+      const fetch = await open(out({ can_resend: true }), COORDINATOR, { ...listing, [iepReportNoticesResendPath(REPORT_ID)]: [ok(sentAgain)] });
+
+      await userEvent.click(await screen.findByRole("button", { name: IepDeliveryText.RESEND }));
+
+      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+      expect(toast.items.map((item) => item.message)).toContain(IepDeliveryText.RESEND_DONE);
+      await vi.waitFor(() => expect(screen.queryByRole("button", { name: IepDeliveryText.RESEND })).toBeNull());
+    });
+
+    it("is not offered to anyone the server does not allow, nor when every guardian got the email", async () => {
+      await open(out({ can_resend: false }), WRITER, listing);
+
+      await vi.waitFor(() => expect(stop("Email Notice")).toContain("Failed"));
+      expect(screen.queryByRole("button", { name: IepDeliveryText.RESEND })).toBeNull();
+    });
+
+    it("tells why when the server refuses, and keeps the button", async () => {
+      await open(out({ can_resend: true }), COORDINATOR, { ...listing, [iepReportNoticesResendPath(REPORT_ID)]: [{ status: 409, body: { errors: "The family portal is closed. The email goes when it opens" } }] });
+
+      await userEvent.click(await screen.findByRole("button", { name: IepDeliveryText.RESEND }));
+
+      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("The family portal is closed. The email goes when it opens"));
+      expect(screen.getByRole("button", { name: IepDeliveryText.RESEND })).toBeInTheDocument();
+    });
   });
 });

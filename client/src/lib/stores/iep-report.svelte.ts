@@ -1,5 +1,5 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { decideReport, fetchGuardianPreview, fetchReport, fetchReportPublications, publishReport, setReportDelivery, submitReport } from "#lib/api/iep-report-api.ts";
+import { decideReport, fetchGuardianPreview, resendReportNotices, fetchReport, fetchReportPublications, publishReport, setReportDelivery, submitReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepDeliveryAction, IepReviewCommand } from "#lib/constants/iep.ts";
@@ -99,6 +99,14 @@ export class IepReportState {
     const result = await publishReport(this.reportId, this.#reviewed());
     this.saving = false;
     if (await this.#settle(result, IepPublishText.DONE)) await this.#loadPublications();
+  }
+
+  async resendEmail() {
+    if (!this.report?.can_resend || this.saving) return;
+    this.saving = true;
+    const result = await resendReportNotices(this.reportId);
+    this.saving = false;
+    if (await this.#settle(result, IepDeliveryText.RESEND_DONE)) await this.#loadPublications();
   }
 
   // ---- Delivery to the guardians
