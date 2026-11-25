@@ -128,6 +128,7 @@ model User {
   iep_programs_approved       IepProgram[]                  @relation("IepProgramApprover")
   iep_program_changes         IepProgramChange[]
   iep_catalog_items           IepCatalogItem[]
+  iep_narrative_templates     IepNarrativeTemplate[]
   iep_notes_resolved          IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications            IepReportPublication[]
   iep_evidence_entries        IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
@@ -1717,4 +1718,27 @@ model IepCatalogItem {
   @@unique([kind, label_key])
   @@index([kind, is_active, position])
   @@map("iep_catalog_items")
+}
+
+// The words the coordinator keeps for a score, for the SE teachers to put into the narrative of a month or a semester of any student, and
+// then change for that student. The narrative of a report is a copy: it holds no link back here.
+model IepNarrativeTemplate {
+  id            String   @id @default(uuid()) @db.Uuid
+  // 1 (Not Yet Observed) to 5 (Independent).
+  score         Int
+  title         String   @db.VarChar(100)
+  // The title in lower case, unique within a score.
+  title_key     String   @db.VarChar(100)
+  text          String   @db.VarChar(1500)
+  position      Int
+  is_active     Boolean  @default(true)
+  version       Int      @default(1)
+  created_by_id String?  @db.Uuid
+  created_by    User?    @relation(fields: [created_by_id], references: [id], onDelete: SetNull)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@unique([score, title_key])
+  @@index([score, is_active, position])
+  @@map("iep_narrative_templates")
 }

@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { LIMITS } from "../constants/limits";
 import { IepController } from "../controller/iep-controller";
 import { IepProgramController } from "../controller/iep-program-controller";
+import { IepNarrativeController } from "../controller/iep-narrative-controller";
 import { authMiddleware } from "../middleware/auth-middleware";
 import {
   requireAnyPermission,
@@ -240,6 +241,10 @@ iepRouter.post("/students/:id/programs", writeLimiterMiddleware, ...canWrite, (c
 iepRouter.get("/programs/:id", readLimiterMiddleware, ...canRead, (c) => IepProgramController.get(c));
 iepRouter.put("/programs/:id/sections/:section", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.saveSection(c));
 iepRouter.post("/programs/:id/commands", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.command(c));
+iepRouter.get("/narrative-templates", readLimiterMiddleware, ...canRead, (c) => IepNarrativeController.list(c));
+iepRouter.post("/narrative-templates", writeLimiterMiddleware, ...canManage, (c) => IepNarrativeController.create(c));
+iepRouter.put("/narrative-templates/:id", writeLimiterMiddleware, ...canManage, (c) => IepNarrativeController.update(c));
+iepRouter.put("/narrative-templates/:id/active", writeLimiterMiddleware, ...canManage, (c) => IepNarrativeController.setActive(c));
 iepRouter.get("/catalog", readLimiterMiddleware, ...canRead, (c) => IepProgramController.catalog(c));
 iepRouter.post("/catalog", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.createCatalogItem(c));
 iepRouter.put("/catalog/:id", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.updateCatalogItem(c));
