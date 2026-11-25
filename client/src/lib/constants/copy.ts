@@ -1474,6 +1474,29 @@ export enum IepOverviewStep {
 }
 
 // The way through the IEP, told on the Overview and on a page that is not open yet.
+// The delivery of an approved weekly report to the guardians: when it goes, whether it went, and what the coordinator can do about it.
+export enum IepDeliveryText {
+  TITLE = "Delivery to Guardians",
+  SCHEDULED = "Scheduled for",
+  HELD = "Held, not sent to guardians",
+  FAILED = "Could not be sent to guardians",
+  SENT = "Sent to guardians",
+  NOT_SENT = "Not sent to guardians yet",
+  SEND_NOW = "Send Now",
+  HOLD = "Hold",
+  RESCHEDULE = "Reschedule",
+  DIALOG_TITLE = "Reschedule Delivery",
+  DATE_LABEL = "Send on",
+  DATE_RANGE = "A day from today to 60 days ahead.",
+  SAVE = "Save",
+  CANCEL = "Cancel",
+  SENT_DONE = "Report sent to guardians.",
+  HELD_DONE = "Delivery held.",
+  SCHEDULED_DONE = "Delivery scheduled.",
+  READ = "read it",
+  OF = "of",
+}
+
 // The steps a report went through, told in the section of the report.
 export enum IepTimelineText {
   MADE = "Report made",

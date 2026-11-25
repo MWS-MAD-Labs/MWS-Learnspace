@@ -1,7 +1,11 @@
 <script lang="ts">
   import { Button } from "#lib/components/ui/index.ts";
+  import { IepDeliveryState } from "#lib/constants/iep.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { deliveryLine } from "#lib/utils/iep-report-timeline.ts";
+  import IepDeliveryDialog from "./IepDeliveryDialog.svelte";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-  import { IepPublishText } from "#lib/constants/copy.ts";
+  import { IepDeliveryText, IepPublishText } from "#lib/constants/copy.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
 
@@ -13,11 +17,31 @@
   const newerWaiting = $derived(!!report && !!publication && publication.report_version < report.current.version_number);
 </script>
 
-{#if report && (publication || report.can_publish)}
+{#if report?.delivery}
+  <section class="shared" aria-labelledby="report-delivery">
+    <header class="head">
+      <h2 id="report-delivery">{IepDeliveryText.TITLE}</h2>
+      {#if report.delivery.can_manage}
+        <div class="tools">
+          <Button label={IepDeliveryText.SEND_NOW} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.sendNow()} />
+          {#if report.delivery.state !== IepDeliveryState.HELD}
+            <Button label={IepDeliveryText.HOLD} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.hold()} />
+          {/if}
+          <Button label={IepDeliveryText.RESCHEDULE} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.openSchedule()} />
+        </div>
+      {/if}
+    </header>
+    <p class="line">{deliveryLine(report.delivery)}</p>
+    {#if report.delivery.note}<p class="muted">{report.delivery.note}</p>{/if}
+  </section>
+  <IepDeliveryDialog {state} />
+{/if}
+
+{#if report && (publication || (report.can_publish && !report.delivery?.can_manage))}
   <section class="shared" aria-labelledby="report-shared">
     <header class="head">
       <h2 id="report-shared">{IepPublishText.TITLE}</h2>
-      {#if report.can_publish}
+      {#if report.can_publish && !report.delivery?.can_manage}
         <Button label={publication ? IepPublishText.PUBLISH_AGAIN : IepPublishText.PUBLISH} loading={state.saving} onclick={() => state.publish()} />
       {/if}
     </header>
@@ -75,6 +99,12 @@
 
   h2 {
     font-size: var(--text-md);
+  }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
   .line {

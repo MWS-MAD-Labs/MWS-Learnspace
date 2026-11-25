@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportCoveragePath, iepReportDecisionPath, iepReportNarrativePath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
-import { IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
+import { iepReportCoveragePath, iepReportDecisionPath, iepReportDeliveryPath, iepReportNarrativePath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { type IepDeliveryAction, IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
@@ -24,6 +24,11 @@ export const fetchStudentReports = (studentId: string, params: Partial<Record<Ie
 export const fetchReportQueue = (params: Partial<Record<IepReportQuery, string>>): Promise<ApiResult<IepReportList>> => read(iepReportQueuePath(params), reportListResponseSchema);
 
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
+
+// What the coordinator decides about the delivery of an approved weekly report: send it now, hold it, or choose the day.
+export async function setReportDelivery(reportId: string, body: { expected_version: number } & ({ action: IepDeliveryAction.SEND_NOW | IepDeliveryAction.HOLD } | { action: IepDeliveryAction.SCHEDULE; send_on: string })): Promise<ChangeResult<IepReport>> {
+  return change(await putJsonWithRefresh(iepReportDeliveryPath(reportId), body), [HttpStatus.OK], parseReport);
+}
 
 // What the SE teacher wrote about the month or the semester, against the version of the report it was read at.
 export async function setReportNarrative(reportId: string, body: { expected_version: number; narrative: string }): Promise<ChangeResult<IepReport>> {

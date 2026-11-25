@@ -33,4 +33,17 @@ describe("the steps of a report", () => {
     const steps = reportTimeline(report({ status: IepReportStatus.COORDINATOR_REVIEW, reviews: [review(IepReviewDecision.SUBMITTED)], publication: null }));
     expect(steps.map((step) => step.title)).not.toContain("Not sent to guardians yet");
   });
+
+  it("tells a delivery that is planned, held or failed, and a sent one with how many read it", () => {
+    const base = report({ status: IepReportStatus.APPROVED, reviews: [review(IepReviewDecision.COORDINATOR_APPROVED)], publication: null });
+    const last = (delivery: NonNullable<typeof base.delivery>) => reportTimeline(report({ ...base, delivery })).at(-1)!;
+    const plain = { send_on: "2026-11-27", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_manage: true };
+
+    expect(last({ ...plain, state: "SCHEDULED" as never })).toMatchObject({ title: "Scheduled for 27 Nov", done: false });
+    expect(last({ ...plain, state: "HELD" as never })).toMatchObject({ title: "Held, not sent to guardians", done: false });
+    expect(last({ ...plain, state: "FAILED" as never, note: "The student has no active guardian to send it to" })).toMatchObject({ title: "Could not be sent to guardians", detail: "The student has no active guardian to send it to", done: false });
+    const sent = last({ ...plain, state: "SENT" as never, sent_at: "2026-11-27T03:00:00.000Z", acknowledged_count: 1 });
+    expect(sent).toMatchObject({ title: "Sent to guardians", done: true });
+    expect(sent.detail).toContain("1 of 2 read it");
+  });
 });

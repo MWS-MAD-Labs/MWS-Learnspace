@@ -31,6 +31,20 @@ export enum IepEvidenceVersionAction {
   RESTORED = "RESTORED",
 }
 
+// How an approved weekly report goes to the guardians, and what the coordinator does about it.
+export enum IepDeliveryState {
+  SCHEDULED = "SCHEDULED",
+  HELD = "HELD",
+  SENT = "SENT",
+  FAILED = "FAILED",
+}
+
+export enum IepDeliveryAction {
+  SEND_NOW = "SEND_NOW",
+  HOLD = "HOLD",
+  SCHEDULE = "SCHEDULE",
+}
+
 export enum IepGoalStatus {
   ACTIVE = "ACTIVE",
   ACHIEVED = "ACHIEVED",

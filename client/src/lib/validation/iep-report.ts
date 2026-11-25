@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepCoverageStatus, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { IepCoverageStatus, IepDeliveryState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md, "Laporan".
@@ -102,6 +102,18 @@ export const reportSchema = z.object({
   can_submit: z.boolean(),
   can_review: z.boolean(),
   can_publish: z.boolean(),
+  // How the approved weekly report goes to the guardians; null for any other report.
+  delivery: z
+    .object({
+      state: z.enum(IepDeliveryState).nullable(),
+      send_on: date.nullable(),
+      sent_at: z.string().nullable(),
+      guardian_count: z.number().int().min(0),
+      acknowledged_count: z.number().int().min(0),
+      note: z.string().max(LIMITS.IEP_REASON_MAX).nullable(),
+      can_manage: z.boolean(),
+    })
+    .nullable(),
   publication: z
     .object({
       number: z.number().int().positive(),

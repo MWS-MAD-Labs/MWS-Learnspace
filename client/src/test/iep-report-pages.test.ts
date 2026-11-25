@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPrintText, IepPublishText, IepReportFormText, IepReportText } from "#lib/constants/copy.ts";
+import { iepReportDecisionPath, iepReportDeliveryPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath, iepReportSubmitPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepDeliveryText, IepPrintText, IepPublishText, IepReportFormText, IepReportText } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
@@ -405,5 +405,80 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     await open(report(), WRITER);
 
     expect(screen.queryByText(IepPublishText.TITLE)).toBeNull();
+  });
+});
+
+describe("/iep/reports/[id] (delivery to the guardians)", () => {
+  const DELIVERY = iepReportDeliveryPath(REPORT_ID);
+  const delivery = (over: Record<string, unknown> = {}) => ({ state: "SCHEDULED", send_on: "2026-09-20", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_manage: true, ...over });
+  const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_submit: false, can_review: false, can_publish: true, ...over });
+  const open = async (data: ReturnType<typeof approved>, permissions: string[] = COORDINATOR, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
+    pageState.params = { id: IEP_STUDENT_ID, reportId: REPORT_ID };
+    const fetch = mockApi({ [REPORT]: [ok(data)], ...routes });
+    as(permissions);
+    render(Harness, { component: ReportPage });
+    await screen.findByText(/^Prepared by/);
+    return fetch;
+  };
+
+  it("says when the weekly report goes to the guardians, and gives the coordinator Send Now, Hold and Reschedule instead of Publish", async () => {
+    await open(approved({ delivery: delivery() }));
+
+    const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
+    expect(section.getByText("Scheduled for 20 Sept")).toBeInTheDocument();
+    expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.SEND_NOW, IepDeliveryText.HOLD, IepDeliveryText.RESCHEDULE]);
+    expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
+  });
+
+  it("sends now after asking, with the version the page read, and shows it as sent", async () => {
+    vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    const fetch = await open(approved({ delivery: delivery() }), COORDINATOR, { [DELIVERY]: [ok(approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-21T03:00:00.000Z", can_manage: false }) }))] });
+
+    await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.SEND_NOW }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "SEND_NOW" });
+    expect(await screen.findByText(/^Sent to guardians, 21 Sept/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepDeliveryText.SEND_NOW })).toBeNull();
+  });
+
+  it("holds the delivery, and then offers no Hold", async () => {
+    const fetch = await open(approved({ delivery: delivery() }), COORDINATOR, { [DELIVERY]: [ok(approved({ delivery: delivery({ state: "HELD" }) }))] });
+
+    await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.HOLD }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "HOLD" });
+    expect(await screen.findByText(IepDeliveryText.HELD)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepDeliveryText.HOLD })).toBeNull();
+  });
+
+  it("schedules another day in a dialog that keeps Save off for a day out of the window", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-21T03:00:00Z"));
+    const fetch = await open(approved({ delivery: delivery() }), COORDINATOR, { [DELIVERY]: [ok(approved({ delivery: delivery({ send_on: "2026-09-25" }) }))] });
+
+    await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.RESCHEDULE }));
+    const dialog = within(await screen.findByRole("dialog", { name: IepDeliveryText.DIALOG_TITLE }));
+    const day = dialog.getByLabelText(new RegExp(`^${IepDeliveryText.DATE_LABEL}`));
+    await fireEvent.input(day, { target: { value: "2026-09-01" } });
+    expect(dialog.getByRole("button", { name: IepDeliveryText.SAVE })).toBeDisabled();
+    await fireEvent.input(day, { target: { value: "2026-12-31" } });
+    expect(dialog.getByRole("button", { name: IepDeliveryText.SAVE })).toBeDisabled();
+    await fireEvent.input(day, { target: { value: "2026-09-25" } });
+    await userEvent.click(dialog.getByRole("button", { name: IepDeliveryText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "SCHEDULE", send_on: "2026-09-25" });
+    expect(await screen.findByText("Scheduled for 25 Sept")).toBeInTheDocument();
+  });
+
+  it("tells a teacher where it stands, and why it failed, with nothing to press", async () => {
+    await open(approved({ can_publish: false, delivery: delivery({ state: "FAILED", can_manage: false, note: "The student has no active guardian to send it to" }) }), WRITER);
+
+    const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
+    expect(section.getByText(IepDeliveryText.FAILED)).toBeInTheDocument();
+    expect(section.getByText("The student has no active guardian to send it to")).toBeInTheDocument();
+    expect(section.queryAllByRole("button")).toEqual([]);
   });
 });
