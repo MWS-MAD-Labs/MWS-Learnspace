@@ -157,12 +157,22 @@ export type IepDeliveryResponse = {
   can_manage: boolean;
 };
 
+// A person who acted on a report, with the role they have, so a reader can tell the teacher from the coordinator from anyone else.
+export type IepPerson = { name: string; email: string; role: string; permissions: string[] };
+export const personSelect = { email: true, full_name: true, role: true, permissions: true } as const;
+export const toPerson = (user: { email: string; full_name: string | null; role: string; permissions: string[] }): IepPerson => ({
+  name: user.full_name ?? user.email.split("@")[0]!,
+  email: user.email,
+  role: user.role,
+  permissions: user.permissions,
+});
+
 export type IepPublicationSummary = {
   id: string;
   number: number;
   report_version: number;
   published_at: string;
-  published_by: string;
+  published_by: IepPerson;
   guardian_count: number;
   acknowledged_count: number;
 };
@@ -172,7 +182,7 @@ export type IepReportReviewResponse = {
   report_version: number;
   decision: IepReviewDecision;
   comment: string | null;
-  actor: string;
+  actor: IepPerson;
   created_at: string;
 };
 
@@ -192,7 +202,7 @@ export type IepReportResponse = {
   version: number;
   // The evidence of the period changed after the report was built.
   is_stale: boolean;
-  current: { id: string; version_number: number; generated_at: string; generated_by: string; snapshot: IepReportSnapshot };
+  current: { id: string; version_number: number; generated_at: string; generated_by: IepPerson; snapshot: IepReportSnapshot };
   reviews: IepReportReviewResponse[];
   // The days of the report are over: only then it can be sent for review.
   period_ended: boolean;
@@ -232,9 +242,9 @@ export type IepReportListResponse = {
 
 export const reportInclude = {
   student: { select: { id: true, nis: true, full_name: true } },
-  versions: { orderBy: { version_number: "desc" }, take: 1, include: { generated_by: { select: { email: true } } } },
-  reviews: { orderBy: { created_at: "asc" }, include: { report_version: { select: { version_number: true } }, actor: { select: { email: true } } } },
-  publications: { where: { status: IepPublicationStatus.PUBLISHED }, orderBy: { number: "desc" }, take: 1, include: { published_by: { select: { email: true } }, report_version: { select: { version_number: true } }, _count: { select: { acknowledgments: true } } } },
+  versions: { orderBy: { version_number: "desc" }, take: 1, include: { generated_by: { select: personSelect } } },
+  reviews: { orderBy: { created_at: "asc" }, include: { report_version: { select: { version_number: true } }, actor: { select: personSelect } } },
+  publications: { where: { status: IepPublicationStatus.PUBLISHED }, orderBy: { number: "desc" }, take: 1, include: { published_by: { select: personSelect }, report_version: { select: { version_number: true } }, _count: { select: { acknowledgments: true } } } },
 } as const satisfies Prisma.IepReportInclude;
 
 export type ReportRow = Prisma.IepReportGetPayload<{ include: typeof reportInclude }>;

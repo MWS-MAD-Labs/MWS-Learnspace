@@ -10,7 +10,7 @@ import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgressResponse, IepStudentListResponse } from "../model/iep-model";
 import type { IepProgramResponse } from "../model/iep-program-model";
-import { toParentSafeReport, type IepCoverageResponse, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
+import { toParentSafeReport, type IepCoverageResponse, type ParentSafeReport, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { addDays, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
@@ -92,7 +92,7 @@ const queue = (cookie: string, query: string) => call<IepReportListResponse>("GE
 const publish = (cookie: string, report: IepReportResponse, over: Record<string, unknown> = {}) =>
   call<IepReportResponse>("POST", `/api/iep/reports/${report.id}/publish`, cookie, { expected_version: report.version, expected_report_version_id: report.current.id, ...over });
 const publications = (cookie: string, reportId: string) =>
-  call<{ items: { id: string; number: number; status: string; report_version: number; guardians: { id: string; full_name: string; acknowledged_at: string | null }[] }[] }>("GET", `/api/iep/reports/${reportId}/publications`, cookie);
+  call<{ items: { id: string; number: number; status: string; report_version: number; guardians: { id: string; full_name: string; acknowledged_at: string | null; notice: { state: string; at: string; error: string | null } | null }[] }[] }>("GET", `/api/iep/reports/${reportId}/publications`, cookie);
 
 // A weekly report built, sent and approved by the coordinator, which ends the review.
 async function approvedWeek(student: string, who: TestPerson, start: string) {
@@ -380,7 +380,7 @@ describe("review of the weekly report", () => {
     expect((await submit(cookie, report, { expected_version: 9 })).body.errors).toBe(IepErrorMessage.VERSION_CONFLICT);
     expect((await submit(cookie, report, { expected_report_version_id: crypto.randomUUID() })).body.errors).toBe(IepErrorMessage.REPORT_VERSION_MISMATCH);
     const sent = await submit(cookie, report);
-    expect(sent.body.data!.reviews.map((review) => [review.decision, review.actor])).toEqual([[IepReviewDecision.SUBMITTED, teacher.email]]);
+    expect(sent.body.data!.reviews.map((review) => [review.decision, review.actor])).toEqual([[IepReviewDecision.SUBMITTED, expect.objectContaining({ email: teacher.email, role: expect.any(String), permissions: expect.any(Array) })]]);
     expect((await submit(cookie, sent.body.data!)).body.errors).toBe(IepErrorMessage.REPORT_NOT_SUBMITTABLE);
 
     const done = await decide(await signIn(coordinator, MANAGER), "coordinator", sent.body.data!);
@@ -796,7 +796,7 @@ describe("publishing to guardians", () => {
     const res = await publish(await signIn(coordinator, MANAGER), report);
 
     expect(res.body.data).toMatchObject({ status: IepReportStatus.APPROVED, can_publish: false });
-    expect(res.body.data!.publication).toMatchObject({ number: 1, report_version: 1, published_by: coordinator.email, guardian_count: 2, acknowledged_count: 0 });
+    expect(res.body.data!.publication).toMatchObject({ number: 1, report_version: 1, published_by: expect.objectContaining({ email: coordinator.email, name: expect.any(String) }), guardian_count: 2, acknowledged_count: 0 });
     const text = JSON.stringify((await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } })).snapshot);
     expect(text).toContain("Greeted two classmates");
     for (const hidden of ["Picture cards", "score", "strategy_support", "activity", "author", teacher.email, coordinator.email]) expect(text).not.toContain(hidden);
@@ -840,17 +840,61 @@ describe("publishing to guardians", () => {
     expect(testOutbox).toHaveLength(0);
   });
 
-  it("still publishes when the mail cannot be sent", async () => {
+  it("still publishes when the mail cannot be sent, and keeps that the mail failed with the reason", async () => {
     await openPortalToday();
     await addGuardian("Siti Ibu");
     const { report } = await approvedWeek("ana", teacher, W2);
     const failing = spyOn(mailer, "sendMail").mockRejectedValue(new Error("smtp down"));
+    const manager = await signIn(coordinator, MANAGER);
 
-    const res = await publish(await signIn(coordinator, MANAGER), report);
+    const res = await publish(manager, report);
     failing.mockRestore();
 
     expect(res.status).toBe(200);
     expect(res.body.data!.publication).toMatchObject({ number: 1 });
+    const [guardian] = (await publications(manager, report.id)).body.data!.items[0]!.guardians;
+    expect(guardian!.notice).toMatchObject({ state: "FAILED" });
+    expect(guardian!.notice!.error).toContain("smtp down");
+  });
+
+  it("keeps for each guardian whether the mail went, was left for the day the portal opens, or failed, and shows nothing for a publication made before", async () => {
+    await openPortalToday();
+    await addGuardian("Siti Ibu");
+    const { report } = await approvedWeek("ana", teacher, W2);
+    const manager = await signIn(coordinator, MANAGER);
+
+    await publish(manager, report);
+    const sent = (await publications(manager, report.id)).body.data!.items[0]!.guardians[0]!;
+    expect(sent.notice).toMatchObject({ state: "SENT", error: null });
+    expect(sent.notice!.at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    await world.reset();
+    await closePortalFixture();
+    await addGuardian("Budi Wali");
+    const second = await approvedWeek("ana", teacher, W2);
+    await publish(manager, second.report);
+    expect((await publications(manager, second.report.id)).body.data!.items[0]!.guardians.map((item) => item.notice?.state)).toEqual(expect.arrayContaining(["SKIPPED"]));
+
+    await prismaClient.iepReportNotice.deleteMany({});
+    expect((await publications(manager, second.report.id)).body.data!.items[0]!.guardians.every((item) => item.notice === null)).toBe(true);
+  });
+
+  it("shows the staff what the guardians will read before it is sent, the same as what is published, without the scores, strategies or the people", async () => {
+    await addGuardian("Siti Ibu");
+    const { report } = await approvedWeek("ana", teacher, W2);
+    const manager = await signIn(coordinator, MANAGER);
+
+    const preview = await call<ParentSafeReport>("GET", `/api/iep/reports/${report.id}/guardian-preview`, manager);
+
+    expect(preview.status).toBe(200);
+    expect(preview.body.data!.goals[0]!.progress).toBe("Greeted two classmates");
+    const text = JSON.stringify(preview.body.data);
+    for (const hidden of ["Picture cards", "score", "strategy_support", "photos", teacher.email, coordinator.email]) expect(text).not.toContain(hidden);
+    await publish(manager, report);
+    const published = (await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } })).snapshot as unknown as ParentSafeReport;
+    expect({ ...preview.body.data!, published_at: "" }).toEqual({ ...published, published_at: "" });
+    expect((await call("GET", `/api/iep/reports/${report.id}/guardian-preview`, await signIn(other, WRITER))).status).toBe(403);
+    expect((await call("GET", `/api/iep/reports/${crypto.randomUUID()}/guardian-preview`, manager)).status).toBe(404);
   });
 
   it("tells the coordinator a report can be published, and nobody else, and refuses what is not approved or is stale", async () => {

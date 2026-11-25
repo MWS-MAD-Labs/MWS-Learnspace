@@ -1,15 +1,17 @@
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepDeliveryState, IepPublicationStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepDeliveryState, IepNoticeState, IepPublicationStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import { toParentSafeReport, type IepReportResponse, type IepReportSnapshot } from "../model/iep-report-model";
+import { personSelect, toParentSafeReport, toPerson, type IepPerson, type IepReportResponse, type IepReportSnapshot, type ParentSafeReport } from "../model/iep-report-model";
 import { serializable } from "../utils/iep-transaction";
 import type { IepReportPublishRequest } from "../validation/iep-report-validation";
 import { GuardianNoticeService } from "./guardian-notice-service";
 import { loadReadableReport, loadReport, reportCore, staleIds, toResponse } from "./iep-report-query";
 
-export type IepPublicationGuardian = { id: string; full_name: string; relationship: string; acknowledged_at: string | null };
+// What became of the email that told this guardian address a report was waiting.
+export type IepPublicationNotice = { state: IepNoticeState; at: string; error: string | null };
+export type IepPublicationGuardian = { id: string; full_name: string; relationship: string; acknowledged_at: string | null; notice: IepPublicationNotice | null };
 
 export type IepPublicationResponse = {
   id: string;
@@ -17,7 +19,7 @@ export type IepPublicationResponse = {
   status: IepPublicationStatus;
   report_version: number;
   published_at: string;
-  published_by: string;
+  published_by: IepPerson;
   guardians: IepPublicationGuardian[];
 };
 
@@ -35,6 +37,7 @@ export class IepReportPublicationService {
   static async issue(reportId: string, expected: { version: number; versionId: string } | null, userId: string): Promise<void> {
     const now = new Date();
     let studentId = "";
+    let publicationId = "";
     await serializable(async (tx) => {
       const report = await reportCore(tx, reportId);
       const current = report.versions[0]!;
@@ -52,7 +55,7 @@ export class IepReportPublicationService {
       const version = await tx.iepReportVersion.findUniqueOrThrow({ where: { id: current.id }, select: { snapshot: true } });
       await tx.iepReportPublication.updateMany({ where: { report_id: reportId, status: IepPublicationStatus.PUBLISHED }, data: { status: IepPublicationStatus.SUPERSEDED, superseded_at: now } });
       const last = await tx.iepReportPublication.aggregate({ where: { report_id: reportId }, _max: { number: true } });
-      await tx.iepReportPublication.create({
+      const created = await tx.iepReportPublication.create({
         data: {
           report_id: reportId,
           report_version_id: current.id,
@@ -61,12 +64,21 @@ export class IepReportPublicationService {
           published_by_id: userId,
           published_at: now,
         },
+        select: { id: true },
       });
+      publicationId = created.id;
       // A weekly report that went out is sent, whoever sent it and whatever was planned for it.
       if (report.report_type === IepReportType.WEEKLY) await tx.iepReport.update({ where: { id: reportId }, data: { delivery_state: IepDeliveryState.SENT, delivery_note: null } });
     });
     // The report is out whether or not the mail goes, so a mail that fails never fails the publish.
-    await GuardianNoticeService.reportPublished(studentId);
+    await GuardianNoticeService.reportPublished(studentId, publicationId);
+  }
+
+  // What the guardians will read, from the version of the report as it is now: the same copy as the one made on publishing, shown to the staff
+  // before it goes. Nothing is kept.
+  static async preview(reportId: string, principal: AuthPrincipal): Promise<ParentSafeReport> {
+    const report = await loadReadableReport(reportId, principal);
+    return toParentSafeReport(report.versions[0]!.snapshot as unknown as IepReportSnapshot, new Date());
   }
 
   // The publications of a report, newest first, with each guardian and whether they have read it.
@@ -76,9 +88,9 @@ export class IepReportPublicationService {
       prismaClient.iepReportPublication.findMany({
         where: { report_id: reportId },
         orderBy: { number: "desc" },
-        include: { published_by: { select: { email: true } }, report_version: { select: { version_number: true } }, acknowledgments: { select: { guardian_id: true, acknowledged_at: true } } },
+        include: { published_by: { select: personSelect }, report_version: { select: { version_number: true } }, acknowledgments: { select: { guardian_id: true, acknowledged_at: true } }, notices: { select: { email: true, state: true, error: true, created_at: true } } },
       }),
-      prismaClient.guardian.findMany({ where: { student_id: report.student_id }, select: { id: true, full_name: true, relationship: true, is_active: true }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] }),
+      prismaClient.guardian.findMany({ where: { student_id: report.student_id }, select: { id: true, full_name: true, relationship: true, is_active: true, email: true }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] }),
     ]);
     return {
       items: publications.map((publication) => {
@@ -89,11 +101,20 @@ export class IepReportPublicationService {
           status: publication.status,
           report_version: publication.report_version.version_number,
           published_at: publication.published_at.toISOString(),
-          published_by: publication.published_by.email,
+          published_by: toPerson(publication.published_by),
           // Those who can read it now, and those who read it before they were deactivated.
           guardians: guardians
             .filter((guardian) => guardian.is_active || read.has(guardian.id))
-            .map((guardian) => ({ id: guardian.id, full_name: guardian.full_name, relationship: guardian.relationship, acknowledged_at: read.get(guardian.id)?.toISOString() ?? null })),
+            .map((guardian) => {
+              const notice = publication.notices.find((item) => item.email === guardian.email);
+              return {
+                id: guardian.id,
+                full_name: guardian.full_name,
+                relationship: guardian.relationship,
+                acknowledged_at: read.get(guardian.id)?.toISOString() ?? null,
+                notice: notice ? { state: notice.state, at: notice.created_at.toISOString(), error: notice.error } : null,
+              };
+            }),
         };
       }),
     };

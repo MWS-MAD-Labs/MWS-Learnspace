@@ -873,10 +873,31 @@ model IepReportPublication {
   published_at      DateTime                  @default(now())
   superseded_at     DateTime?
   acknowledgments   IepReportAcknowledgment[]
+  notices           IepReportNotice[]
 
   @@unique([report_id, number])
   @@index([report_id, status])
   @@map("iep_report_publications")
+}
+
+// The email that tells a guardian address a report is waiting: sent, failed, or left for the day the portal opens.
+model IepReportNotice {
+  id             String               @id @default(uuid()) @db.Uuid
+  publication_id String               @db.Uuid
+  publication    IepReportPublication @relation(fields: [publication_id], references: [id], onDelete: Cascade)
+  email          String               @db.VarChar(100)
+  state          IepNoticeState
+  error          String?
+  created_at     DateTime             @default(now())
+
+  @@unique([publication_id, email])
+  @@map("iep_report_notices")
+}
+
+enum IepNoticeState {
+  SENT
+  FAILED
+  SKIPPED
 }
 
 // A guardian saying they have read a publication.

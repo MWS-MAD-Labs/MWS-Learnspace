@@ -252,6 +252,11 @@ export class IepController {
     return c.json({ data: await IepReportDeliveryService.set(params.id, request, c.get("principal")) });
   }
 
+  static async guardianPreview(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepReportPublicationService.preview(params.id, c.get("principal")) });
+  }
+
   static async publishReport(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepReportValidation.PUBLISH, await body(c));
