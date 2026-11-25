@@ -1,7 +1,7 @@
 import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
@@ -12,6 +12,8 @@ import { logger } from "../lib/logger";
 import { IepAccessService } from "./iep-access-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
+import { LIMITS } from "../constants/limits";
+import { log } from "./iep-evidence-service";
 import { loadReadableReport, loadReport, reportCore, staleIds, toItem, toResponse } from "./iep-report-query";
 
 const PERMISSION: Record<IepReviewStage, Permission> = {
@@ -75,6 +77,10 @@ export class IepReportReviewService {
           actor_id: principal.user.id,
         },
       });
+      // A revision asked on a weekly report opens its week again, so the teacher can write it right away.
+      if (request.command === IepReviewCommand.REQUEST_REVISION && report.report_type === IepReportType.WEEKLY && report.plan_id) {
+        await IepReportReviewService.reopenWeek(tx, report.plan_id, report.period_start, request.comment, principal);
+      }
     });
     // An approved weekly report counts toward the monthly, mid semester and semester ones, which follow it.
     if (request.command === IepReviewCommand.APPROVE && found.report_type === IepReportType.WEEKLY) {
@@ -85,6 +91,17 @@ export class IepReportReviewService {
       }
     }
     return toResponse(await loadReport(prismaClient, reportId), principal);
+  }
+
+  // The week of the report goes back to a draft with the words of the coordinator as the reason, unless a goal was achieved by it: an
+  // achievement is final, so that week stays as it was and the comment alone says what to change.
+  private static async reopenWeek(tx: Prisma.TransactionClient, planId: string, week: Date, comment: string, principal: AuthPrincipal) {
+    const evidence = await tx.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: week } }, select: { id: true, status: true } });
+    if (!evidence || evidence.status !== IepEvidenceStatus.SUBMITTED) return;
+    const confirmed = (await tx.iepEvidenceEntry.findMany({ where: { evidence_id: evidence.id, achievement_confirmed: true }, select: { goal_id: true } })).map((entry) => entry.goal_id);
+    if (confirmed.length > 0 && (await tx.iepGoal.count({ where: { id: { in: confirmed }, status: IepGoalStatus.ACHIEVED } })) > 0) return;
+    await tx.iepWeeklyEvidence.update({ where: { id: evidence.id }, data: { status: IepEvidenceStatus.DRAFT, submitted_at: null, version: { increment: 1 } } });
+    await log(tx, planId, evidence.id, null, IepAction.EVIDENCE_REOPENED, principal, `${IepErrorMessage.REVISION_REASON_PREFIX} ${comment}`.slice(0, LIMITS.IEP_REASON_MAX));
   }
 
   // The reports a reviewer is to look at, the students of their unit only. The director never sees weekly reports.

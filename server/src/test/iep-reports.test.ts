@@ -128,6 +128,15 @@ const rewrite = async (planId: string, goalId: string, start: string, score: num
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: body.expected_version + 1 })).status).toBe(200);
 };
+// The week is a draft already (a revision opened it): the teacher writes it again and sends it.
+const rewriteDraft = async (planId: string, goalId: string, start: string, score: number) => {
+  const cookie = await signIn(teacher, WRITER);
+  const current = await call<{ version: number }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${start}`, cookie);
+  const body = { week_starting: start, expected_version: current.body.data!.version, entries: [entry(goalId, score)], ...WEEK_NOTES };
+  expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
+  expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: body.expected_version + 1 })).status).toBe(200);
+};
+const evidenceOf = (planId: string, start: string) => prismaClient.iepWeeklyEvidence.findUniqueOrThrow({ where: { plan_id_week_starting: { plan_id: planId, week_starting: new Date(`${start}T00:00:00Z`) } }, select: { status: true, submitted_at: true, version: true } });
 const addGuardian = (name: string, over: Record<string, unknown> = {}) =>
   prismaClient.guardian.create({ data: { central_id: centralId(`pub-${name}`), student_id: world.id("ana"), full_name: name, email: `${name.toLowerCase().replace(" ", ".")}@parents.example.com`, relationship: "MOTHER", is_primary: false, synced_at: new Date(), ...over } });
 const farDirector = () => signIn(world.noIep, DIRECTOR, SECONDARY);
@@ -386,9 +395,11 @@ describe("review of the weekly report", () => {
 
     const noComment = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION });
     const asked = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Add the home connection" });
-    expect((await getReport(cookie, sent.id)).body.data).toMatchObject({ can_submit: true });
-    await reopenWeek(planId, W2);
-    await rewrite(planId, goalId, W2, 4);
+    // The week opened by itself, so the report waits for it to be sent again: it cannot be sent as it is.
+    expect((await getReport(cookie, sent.id)).body.data).toMatchObject({ can_submit: false });
+    // Nobody reopens the week: it opened when the revision was asked.
+    expect((await reopenWeek(planId, W2)).status).toBe(409);
+    await rewriteDraft(planId, goalId, W2, 4);
     const rebuilt = await generate(planId, cookie);
     const resent = await submit(cookie, rebuilt.body.data!);
 
@@ -396,6 +407,36 @@ describe("review of the weekly report", () => {
     expect(asked.body.data).toMatchObject({ status: IepReportStatus.REVISION_REQUESTED, can_submit: false });
     expect(asked.body.data!.reviews.at(-1)).toMatchObject({ decision: IepReviewDecision.COORDINATOR_REVISION_REQUESTED, comment: "Add the home connection" });
     expect(resent.body.data!.reviews.map((review) => review.report_version)).toEqual([1, 1, 2]);
+  });
+
+  it("opens the week of a weekly report again when a revision is asked, with the words of the coordinator in the trail, and not when it is approved", async () => {
+    const { planId } = await weekPlan("ana", teacher, W2);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;
+    const manager = await signIn(coordinator, MANAGER);
+    const before = await evidenceOf(planId, W2);
+    expect(before.status).toBe("SUBMITTED");
+
+    await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Add the home connection" });
+
+    const after = await evidenceOf(planId, W2);
+    expect(after).toMatchObject({ status: "DRAFT", submitted_at: null, version: before.version + 1 });
+    const change = await prismaClient.iepChange.findFirstOrThrow({ where: { plan_id: planId, action: "EVIDENCE_REOPENED" } });
+    expect(change.reason).toBe(`${IepErrorMessage.REVISION_REASON_PREFIX} Add the home connection`);
+  });
+
+  it("keeps the week as it was when a revision is asked and a goal was achieved by it, and when the report is approved", async () => {
+    const { planId, goalId } = await weekPlan("ana", teacher, W2);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;
+    const manager = await signIn(coordinator, MANAGER);
+
+    await prismaClient.iepGoal.update({ where: { id: goalId }, data: { status: "ACHIEVED" } });
+    await prismaClient.iepEvidenceEntry.updateMany({ where: { evidence: { plan_id: planId } }, data: { achievement_confirmed: true } });
+    await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Look again" });
+
+    expect((await evidenceOf(planId, W2)).status).toBe("SUBMITTED");
+    expect(await prismaClient.iepChange.count({ where: { plan_id: planId, action: "EVIDENCE_REOPENED" } })).toBe(0);
   });
 
   it("refuses an approval when the evidence changed, but still lets a revision be asked", async () => {
@@ -686,6 +727,8 @@ describe("deleting a report", () => {
     const sent = (await submit(cookie, first)).body.data!;
     const asked = (await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "More" })).body.data!;
     expect((await remove(cookie, asked.id)).body.errors).toBe(IepErrorMessage.REPORT_NOT_DELETABLE);
+    // The week the revision opened is sent again, so the report is not stale when it is published below.
+    await prismaClient.iepWeeklyEvidence.updateMany({ where: { plan_id: planId }, data: { status: "SUBMITTED", submitted_at: new Date() } });
     await prismaClient.iepReport.update({ where: { id: asked.id }, data: { status: IepReportStatus.GENERATED } });
     expect((await remove(cookie, asked.id)).body.errors).toBe(IepErrorMessage.REPORT_NOT_DELETABLE);
     await prismaClient.iepReportReview.deleteMany({ where: { report_id: asked.id } });
