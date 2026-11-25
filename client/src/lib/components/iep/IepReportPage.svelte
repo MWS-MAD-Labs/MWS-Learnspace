@@ -5,10 +5,13 @@
   import IepReportPublication from "#lib/components/iep/IepReportPublication.svelte";
   import IepReportRevisionDialog from "#lib/components/iep/IepReportRevisionDialog.svelte";
   import IepReportDocument from "#lib/components/iep/IepReportDocument.svelte";
+  import IepReportMonths from "#lib/components/iep/IepReportMonths.svelte";
+  import IepReportNarrative from "#lib/components/iep/IepReportNarrative.svelte";
   import IepReportSection from "#lib/components/iep/IepReportSection.svelte";
   import IepReportTrail from "#lib/components/iep/IepReportTrail.svelte";
   import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
+  import { IepReportType } from "#lib/constants/iep.ts";
   import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { iepReportPrintRoute, Route } from "#lib/constants/routes.ts";
@@ -16,7 +19,7 @@
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, reportPhotos, reportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, preparedLine, reportPeriodLabel, reportSubtitle, reportTitle, groupWeeksByMonth, reportSectionNumbers, reportWeekNotes } from "#lib/utils/iep-report.ts";
 
   // The report is fixed for the page: another report is another page (the route keys it by the report).
   let { studentId, reportId }: { studentId: string; reportId: string } = $props();
@@ -25,6 +28,11 @@
   const state = new IepReportState(reportId);
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const report = $derived(state.report);
+  // The narrative of a month or a semester is a section once it is written or the SE teacher may write it.
+  const withNarrative = $derived(!!report && report.report_type !== IepReportType.WEEKLY && (report.current.snapshot.narrative?.trim() ? true : report.can_edit_narrative));
+  const sectionNumbers = $derived(report ? reportSectionNumbers(report.current.snapshot, withNarrative) : { next: 1 });
+  // The months of a report of a month or a semester, for the way to each; a week has one and needs none.
+  const months = $derived(report && report.report_type !== IepReportType.WEEKLY ? groupWeeksByMonth(reportWeekNotes(report.current.snapshot)).map(({ month, title }) => ({ month, title })) : []);
   const student = useIepStudent();
 
   // The tab this report belongs to follows its type, and the card of weeks stands on its week.
@@ -73,8 +81,11 @@
           </div>
         {/if}
       </header>
-      <IepReportDocument snapshot={report.current.snapshot} />
-      <IepReportSection number={(reportWeekNotes(report.current.snapshot).length > 0 ? 4 : 3) + (reportPhotos(report.current.snapshot).length > 0 ? 1 : 0)} title={IepReportText.REVIEW_TRAIL} id="report-trail-section">
+      {#if months.length > 1}<IepReportMonths {months} />{/if}
+      <IepReportDocument snapshot={report.current.snapshot} {withNarrative}>
+        {#snippet narrative()}<IepReportNarrative {state} />{/snippet}
+      </IepReportDocument>
+      <IepReportSection number={sectionNumbers.next} title={IepReportText.REVIEW_TRAIL} id="report-trail-section">
         <IepReportTrail reviews={report.reviews} titled={false} />
       </IepReportSection>
       <IepReportPublication {state} />

@@ -6,7 +6,7 @@
   import SchoolFooter from "./SchoolFooter.svelte";
   import SchoolLetterhead from "./SchoolLetterhead.svelte";
   import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekShortLabel } from "#lib/utils/iep-evidence.ts";
-  import { REPORT_TYPE_LABEL, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes, type ReportSheet } from "#lib/utils/iep-report.ts";
+  import { REPORT_TYPE_LABEL, groupWeeksByMonth, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes, reportWords, type ReportSheet } from "#lib/utils/iep-report.ts";
 
   // A report as the school keeps it on paper: a table for the facts, a table for each goal with its score marked, the scoring guide, then
   // the notes of the weeks under their letters.
@@ -19,6 +19,12 @@
   // The oldest week first, as the weeks were lived.
   const notes = $derived([...reportWeekNotes(snapshot)].reverse());
   const manyWeeks = $derived(notes.length > 1);
+  const words = $derived(reportWords(report.report_type));
+  const weekly = $derived(report.report_type === "WEEKLY");
+  // The notes of a week stand under its name; those of a month or a semester under the months, the first month first.
+  const noteGroups = $derived(weekly ? [{ month: "", title: "", items: notes }] : groupWeeksByMonth(notes));
+  // The weeks before the latest one of a goal, and for a month or a semester every week of it under its month.
+  const progressOf = (section: ReturnType<typeof reportGoalSections>[number]) => (weekly ? [{ month: "", title: "", items: section.earlier }] : groupWeeksByMonth([section.latest, ...section.earlier]));
   const photos = $derived(reportPhotos(snapshot));
   const when = $derived(report.report_type === "WEEKLY" ? weekName(report.period_start) : reportPeriodLabel(report.period_start, report.period_end));
   const points = (text: string) =>
@@ -29,14 +35,17 @@
 </script>
 
 {#snippet weeks(pick: (note: (typeof notes)[number]) => string[])}
-  {#each notes as week (week.week_starting)}
-    {@const paragraphs = pick(week)}
-    {#if paragraphs.length > 0}
-      <div class="week">
-        {#if manyWeeks}<p class="when">{weekShortLabel(week.week_starting)}</p>{/if}
-        {#each paragraphs as paragraph, index (index)}<p>{paragraph}</p>{/each}
-      </div>
-    {/if}
+  {#each noteGroups as group (group.month)}
+    {#if group.title && group.items.some((week) => pick(week).length > 0)}<p class="month">{group.title}</p>{/if}
+    {#each group.items as week (week.week_starting)}
+      {@const paragraphs = pick(week)}
+      {#if paragraphs.length > 0}
+        <div class="week">
+          {#if manyWeeks}<p class="when">{weekShortLabel(week.week_starting)}</p>{/if}
+          {#each paragraphs as paragraph, index (index)}<p>{paragraph}</p>{/each}
+        </div>
+      {/if}
+    {/each}
   {/each}
 {/snippet}
 
@@ -49,7 +58,7 @@
     <tbody>
       <tr><th scope="row">{IepPrintText.STUDENT_NAME}</th><td>{report.student.full_name}</td></tr>
       <tr><th scope="row">{IepPrintText.CLASS}</th><td>{report.class_label ?? ""}</td></tr>
-      <tr><th scope="row">{IepPrintText.WEEK_DATE}</th><td>{when}</td></tr>
+      <tr><th scope="row">{words.when}</th><td>{when}</td></tr>
       <tr><th scope="row">{IepPrintText.SE_TEACHER}</th><td>{report.se_teachers.join(", ")}</td></tr>
     </tbody>
   </table>
@@ -69,7 +78,7 @@
         <table class="goal">
           <thead>
             <tr>
-              <th scope="col" class="goal-col">{IepPrintText.GOALS_ADDRESSED}</th>
+              <th scope="col" class="goal-col">{words.addressed}</th>
               {#each SCORES as score (score)}<th scope="col" class="score-col">{scoreChoiceLabel(score).replace(" (", "\n(")}</th>{/each}
             </tr>
           </thead>
@@ -90,17 +99,29 @@
       </div>
       {#if section.earlier.length > 0}
         <table class="earlier">
-          <caption>{IepPrintText.EARLIER}</caption>
+          <caption>{words.earlier}</caption>
           <thead><tr><th scope="col">{IepPrintText.PERIOD}</th><th scope="col" class="narrow">{IepPrintText.SCORE}</th><th scope="col">{IepPrintText.RESPONSE_OUTCOME}</th></tr></thead>
           <tbody>
-            {#each section.earlier as entry (entry.entry_id)}
-              <tr><th scope="row">{weekShortLabel(entry.week_starting)}</th><td class="narrow">{entry.score}</td><td>{entry.response_outcome}</td></tr>
+            {#each progressOf(section) as group (group.month)}
+              {#if group.title}<tr><th scope="rowgroup" colspan="3" class="month-row">{group.title}</th></tr>{/if}
+              {#each group.items as entry (entry.entry_id)}
+                <tr><th scope="row">{weekShortLabel(entry.week_starting)}</th><td class="narrow">{entry.score}</td><td>{entry.response_outcome}</td></tr>
+              {/each}
             {/each}
           </tbody>
         </table>
       {/if}
     {/each}
   {/each}
+
+  {#if snapshot.narrative?.trim()}
+    <table class="notes">
+      <tbody>
+        <tr><th scope="row">{IepPrintText.NARRATIVE}</th></tr>
+        <tr><td>{#each points(snapshot.narrative) as paragraph, index (index)}<p>{paragraph}</p>{/each}</td></tr>
+      </tbody>
+    </table>
+  {/if}
 
   <table class="guide">
     <caption>{IepPrintText.SCORING_GUIDE}</caption>
@@ -113,7 +134,7 @@
 
   <table class="notes">
     <tbody>
-      <tr><th scope="row">B. {IepPrintText.STRENGTHS}</th></tr>
+      <tr><th scope="row">B. {words.strengths}</th></tr>
       <tr><td>{@render weeks((week) => points(week.strengths))}</td></tr>
       <tr><th scope="row">C. {IepPrintText.CHALLENGES}</th></tr>
       <tr><td>{@render weeks((week) => points(week.challenges))}</td></tr>
@@ -349,6 +370,19 @@
 
   .notes td {
     padding: 2mm 2.5mm 3mm;
+  }
+
+  .month,
+  .month-row {
+    margin: 2mm 0 1mm;
+    font-family: var(--font-body);
+    font-weight: 700;
+    color: var(--color-primary);
+  }
+
+  .earlier .month-row {
+    margin: 0;
+    background: var(--color-surface-sunken);
   }
 
   .week + .week {

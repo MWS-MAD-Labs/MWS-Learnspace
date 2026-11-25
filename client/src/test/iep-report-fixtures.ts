@@ -62,6 +62,7 @@ export const report = (over: Partial<IepReport> = {}): IepReport => ({
   can_review: false,
   can_publish: false,
   can_resend: false,
+  can_edit_narrative: false,
   delivery: null,
   publication: null,
   ...over,

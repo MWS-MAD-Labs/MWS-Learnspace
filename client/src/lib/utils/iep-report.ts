@@ -1,5 +1,6 @@
 import {
   IepPeriodText,
+  IepPrintText,
   IepPublishText,
   IepReportColumnLabel,
   IepReportListText,
@@ -17,7 +18,37 @@ import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewQueue, IepR
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepReport, IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
 import { splitPoints } from "./points.ts";
-import { formatSchoolDateTime, shortDateLabel, todayIn } from "./school-date.ts";
+import { formatSchoolDateTime, monthYearLabel, shortDateLabel, todayIn } from "./school-date.ts";
+
+// How a sheet or a page of a report words itself: a week says "this week", a month or a semester says "this period".
+export type ReportWords = { when: IepPrintText; addressed: IepPrintText; earlier: IepPrintText; strengths: IepPrintText };
+
+export const reportWords = (type: IepReportType): ReportWords =>
+  type === IepReportType.WEEKLY
+    ? { when: IepPrintText.WEEK_DATE, addressed: IepPrintText.GOALS_ADDRESSED, earlier: IepPrintText.EARLIER, strengths: IepPrintText.STRENGTHS }
+    : { when: IepPrintText.PERIOD, addressed: IepPrintText.GOALS_ADDRESSED_PERIOD, earlier: IepPrintText.EARLIER_PERIOD, strengths: IepPrintText.STRENGTHS_PERIOD };
+
+// Weeks, or anything with the week it belongs to, in the order they were lived and under the month the week starts in: the first month first.
+export function groupWeeksByMonth<T extends { week_starting: string }>(items: readonly T[]): { month: string; title: string; items: T[] }[] {
+  const months = new Map<string, T[]>();
+  for (const item of [...items].sort((a, b) => a.week_starting.localeCompare(b.week_starting))) {
+    const month = item.week_starting.slice(0, 7);
+    months.set(month, [...(months.get(month) ?? []), item]);
+  }
+  return [...months.entries()].map(([month, entries]) => ({ month, title: monthYearLabel(`${month}-01`), items: entries }));
+}
+
+// The numbers of the sections of a report page, in the order they come: the progress, the narrative of a month or a semester when it is shown,
+// the notes of the weeks, the photos, and the scoring guide. `next` is the number of the one that follows them.
+export function reportSectionNumbers(snapshot: IepReportSnapshot, withNarrative: boolean) {
+  let next = 1;
+  const progress = next++;
+  const narrative = withNarrative ? next++ : null;
+  const notes = reportWeekNotes(snapshot).length > 0 ? next++ : null;
+  const photos = reportPhotos(snapshot).length > 0 ? next++ : null;
+  const guide = next++;
+  return { progress, narrative, notes, photos, guide, next };
+}
 
 // What the printed sheet of a report reads: the staff and the family get the same sheet, from the report or from the copy for the family.
 export type ReportSheet = Pick<IepReport, "class_label" | "se_teachers" | "report_type" | "period_start" | "period_end"> & { student: { full_name: string }; snapshot: IepReportSnapshot };

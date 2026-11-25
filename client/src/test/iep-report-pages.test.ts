@@ -180,21 +180,26 @@ describe("/iep/reports/[id]", () => {
 
     const goal = screen.getByRole("article", { name: "Greets a classmate by name" });
     expect(within(goal).getByRole("img", { name: /Scores by week: .*2 Emerging.*5 Independent/ })).toBeInTheDocument();
-    const more = within(goal).getByRole("button", { name: "Read more" });
+    // The latest answer is read in the headline and again in its week of the list of all the weeks.
+    const more = within(goal).getAllByRole("button", { name: "Read more" })[0]!;
     await userEvent.click(more);
-    expect(within(goal).getByRole("button", { name: "Show less" })).toBeInTheDocument();
+    expect(within(goal).getAllByRole("button", { name: "Show less" }).length).toBeGreaterThan(0);
   });
 
-  it("keeps the earlier weeks of a longer report apart, under the latest one", async () => {
+  it("lists every week of a longer report from the first month on, under the months, below the latest one", async () => {
     const entry = (week: string, score: number, outcome: string) => ({ ...reportSnapshot().entries[0]!, entry_id: `e7a10000-0000-4000-8000-0000000000${week.slice(8)}`, week_starting: week, score, response_outcome: outcome });
     const snapshot = reportSnapshot({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", entries: [entry("2026-09-07", 2, "Needed help to find the card"), entry("2026-09-21", 5, "Asked for a break every time")] });
     await open(report({ report_type: IepReportType.SEMESTER, period_start: "2026-09-01", period_end: "2026-09-30", current: { ...report().current, snapshot } }));
 
     const goal = screen.getByRole("article");
     expect(within(goal).getAllByRole("img", { name: "Score 5 of 5" }).length).toBeGreaterThan(0);
-    expect(within(goal).getByText("Asked for a break every time")).toBeInTheDocument();
-    await userEvent.click(within(goal).getByText("Earlier Weeks"));
-    expect(within(goal).getByText("Week 1, Sept")).toBeInTheDocument();
+    expect(within(goal).getAllByText("Asked for a break every time").length).toBeGreaterThan(0);
+    expect(within(goal).getByText("Progress by Week")).toBeInTheDocument();
+    // The months are named and the first week comes before the last one.
+    expect(within(goal).getByText("September 2026")).toBeInTheDocument();
+    const weeks = within(goal).getAllByText(/^Week \d, Sept$/).map((item) => item.textContent);
+    expect(weeks[0]).toBe("Week 1, Sept");
+    expect(weeks.length).toBe(2);
     expect(within(goal).getByRole("img", { name: "Score 2 of 5" })).toBeInTheDocument();
     expect(within(goal).getByText("Needed help to find the card")).toBeInTheDocument();
   });

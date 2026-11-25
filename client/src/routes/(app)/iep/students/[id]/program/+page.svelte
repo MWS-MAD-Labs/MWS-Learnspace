@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { Printer } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import IepProgramDocumentCard from "#lib/components/iep-program/IepProgramDocumentCard.svelte";
   import IepSemesterReports from "#lib/components/iep/IepSemesterReports.svelte";
   import ConsentSection from "#lib/components/iep-program/ConsentSection.svelte";
   import GoalsSection from "#lib/components/iep-program/GoalsSection.svelte";
@@ -16,12 +15,11 @@
   import ScheduleSection from "#lib/components/iep-program/ScheduleSection.svelte";
   import ServicesSection from "#lib/components/iep-program/ServicesSection.svelte";
   import TeamSection from "#lib/components/iep-program/TeamSection.svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepPrintText, IepProgramText } from "#lib/constants/copy.ts";
+  import { IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramCommand, IepProgramStatus } from "#lib/constants/iep-program.ts";
-  import { iepProgramPrintRoute } from "#lib/constants/routes.ts";
-  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, missingSections } from "#lib/utils/iep-program.ts";
 
@@ -72,7 +70,6 @@
       <div class="title">
         <div class="heading">
           <h1>{IepProgramText.TITLE}</h1>
-          <IconButton label={IepPrintText.PRINT} icon={Printer} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goto(`${iepProgramPrintRoute(page.params.id!)}?program=${program.id}`)} />
         </div>
         <p class="meta">
           <Badge label={PROGRAM_STATUS_LABEL[program.status]} tone={PROGRAM_STATUS_TONE[program.status]} />
@@ -102,8 +99,11 @@
     </header>
     <div class="layout">
       <div class="sections">
-        <!-- The way to the reports of the semester comes first: whoever only wants to read them should not have to pass the nine sections. -->
-        <IepSemesterReports studentId={page.params.id!} />
+        <!-- The ways to the documents come first, side by side: whoever only wants to read or print them should not have to pass the nine sections. -->
+        <div class="documents">
+          <IepProgramDocumentCard {program} studentId={page.params.id!} />
+          <IepSemesterReports studentId={page.params.id!} />
+        </div>
         <IdentitySection {state} />
         <TeamSection {state} />
         <PerformanceSection {state} />
@@ -122,6 +122,17 @@
 </section>
 
 <style lang="scss">
+  .documents {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: stretch;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .page {
     display: flex;
     flex-direction: column;

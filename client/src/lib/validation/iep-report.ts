@@ -115,6 +115,8 @@ export const reportSchema = z.object({
   can_publish: z.boolean(),
   // The coordinator can mail again the guardians who did not get the email.
   can_resend: z.boolean(),
+  // The SE teacher can write the narrative of a month or a semester while the report has not gone to review.
+  can_edit_narrative: z.boolean(),
   // How the approved weekly report goes to the guardians; null for any other report.
   delivery: z
     .object({

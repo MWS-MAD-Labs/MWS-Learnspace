@@ -1,5 +1,5 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { decideReport, fetchGuardianPreview, resendReportNotices, fetchReport, fetchReportPublications, publishReport, setReportDelivery, submitReport } from "#lib/api/iep-report-api.ts";
+import { decideReport, setReportNarrative, fetchGuardianPreview, resendReportNotices, fetchReport, fetchReportPublications, publishReport, setReportDelivery, submitReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepDeliveryAction, IepReviewCommand } from "#lib/constants/iep.ts";
@@ -7,6 +7,7 @@ import { schoolToday } from "./attendance-day.svelte.ts";
 import { addDays } from "#lib/utils/school-date.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { stageOfStatus } from "#lib/utils/iep-report.ts";
+import { reportNarrativeSchema } from "#lib/validation/iep-report.ts";
 import type { GuardianPreview, IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
@@ -99,6 +100,40 @@ export class IepReportState {
     const result = await publishReport(this.reportId, this.#reviewed());
     this.saving = false;
     if (await this.#settle(result, IepPublishText.DONE)) await this.#loadPublications();
+  }
+
+  // ---- The narrative of a month or a semester
+
+  narrative = $state("");
+  editingNarrative = $state(false);
+  readonly maxNarrative = LIMITS.IEP_NARRATIVE_MAX;
+
+  get savedNarrative(): string {
+    return this.report?.current.snapshot.narrative ?? "";
+  }
+
+  // Save is on only when the text differs from what was saved and the limits hold.
+  get canSaveNarrative(): boolean {
+    return this.editingNarrative && !this.saving && this.narrative.trim() !== this.savedNarrative.trim() && reportNarrativeSchema.safeParse(this.narrative).success;
+  }
+
+  editNarrative() {
+    if (!this.report?.can_edit_narrative) return;
+    this.narrative = this.savedNarrative;
+    this.editingNarrative = true;
+  }
+
+  cancelNarrative() {
+    this.editingNarrative = false;
+    this.narrative = this.savedNarrative;
+  }
+
+  async saveNarrative() {
+    if (!this.report || !this.canSaveNarrative) return;
+    this.saving = true;
+    const result = await setReportNarrative(this.reportId, { expected_version: this.report.version, narrative: this.narrative.trim() });
+    this.saving = false;
+    if (await this.#settle(result, IepReportText.NARRATIVE_SAVED)) this.editingNarrative = false;
   }
 
   async resendEmail() {

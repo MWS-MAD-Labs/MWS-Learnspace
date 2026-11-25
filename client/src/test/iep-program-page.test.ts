@@ -72,11 +72,12 @@ describe("/iep/students/[id]/program", () => {
     render(ProgramPage);
 
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.replace(/\s+/g, " ").trim()?.slice(0, 1))).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
-    expect(screen.getByText("Draft")).toBeInTheDocument();
+    // The cards of the documents come before the sections, which are the ones that carry a number.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.replace(/\s+/g, " ").trim()?.slice(0, 1)).filter((first) => /\d/.test(first ?? ""))).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+    expect(screen.getAllByText("Draft").length).toBeGreaterThan(0);
     // The parts of the line are items of their own, with no comma or hyphen between them.
-    expect(screen.getByText("Semester 1")).toBeInTheDocument();
-    expect(screen.getByText("2026-07-01 to 2026-12-19")).toBeInTheDocument();
+    expect(screen.getAllByText("Semester 1").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2026-07-01 to 2026-12-19").length).toBeGreaterThan(0);
   });
 
   it("edits a section with Save off until something changed, and sends it with the version", async () => {
@@ -147,14 +148,16 @@ describe("/iep/students/[id]/program", () => {
     expect(await screen.findByText(IepProgramText.WAITING_HINT)).toBeInTheDocument();
   });
 
-  it("offers Print to a reader and to a writer, and it opens the sheet of the semester that is on the page", async () => {
+  it("puts the IEP document and the reports of the semester side by side, with a way to the sheet to each, and no Print icon in the title", async () => {
     for (const permissions of [[Permission.USE, Permission.IEP_READ], WRITER]) {
       as(permissions);
       mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ can_write: false }))] });
       render(ProgramPage);
       await screen.findByRole("heading", { name: IepProgramText.TITLE });
-      await userEvent.click(screen.getByRole("button", { name: IepPrintText.PRINT }));
-      expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/program/print?program=${PROGRAM_ID}`);
+
+      const document = within(screen.getByRole("region", { name: IepProgramText.DOCUMENT }));
+      expect(document.getByRole("link", { name: IepProgramText.OPEN_SHEET })).toHaveAttribute("href", `/iep/students/5d2c0000-0000-4000-8000-000000000001/program/print?program=${PROGRAM_ID}`);
+      expect(screen.queryByRole("button", { name: IepPrintText.PRINT })).toBeNull();
       cleanup();
     }
   });
