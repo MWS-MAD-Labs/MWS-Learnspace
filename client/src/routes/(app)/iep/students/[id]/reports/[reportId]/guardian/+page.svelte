@@ -45,19 +45,25 @@
 
 {#if allowed}
   <section class="page">
-    <div class="back"><IconLink href={iepReportRoute(page.params.id ?? "", state.reportId)} label={IepDeliveryText.BACK} icon={ArrowLeft} /></div>
     {#if copy}
-      <header class="head">
-        <h1>{reportTitle(copy.report.report_type)}</h1>
-        <span class="who">{copy.report.student.full_name}</span>
-        {#if badge}<Badge label={badge.label} tone={badge.tone} />{/if}
-      </header>
-      <p class="note" role="status">{IepDeliveryText.PREVIEW_NOTE}</p>
       <div class="layout">
-        <div class="sheet"><GuardianReportPage report={copy} pdfPath={iepReportGuardianPreviewPdfPath(state.reportId)} preview /></div>
+        <div class="sheet">
+          <GuardianReportPage report={copy} pdfPath={iepReportGuardianPreviewPdfPath(state.reportId)} preview>
+            {#snippet lead()}
+              <div class="head">
+                <IconLink href={iepReportRoute(page.params.id ?? "", state.reportId)} label={IepDeliveryText.BACK} icon={ArrowLeft} />
+                <h1>{reportTitle(copy.report.report_type)}</h1>
+                <span class="who">{copy.report.student.full_name}</span>
+                {#if badge}<Badge label={badge.label} tone={badge.tone} />{/if}
+                <p class="note" role="status">{IepDeliveryText.PREVIEW_NOTE}</p>
+              </div>
+            {/snippet}
+          </GuardianReportPage>
+        </div>
         <aside class="side" aria-label={IepDeliveryText.TITLE}><IepReportPublication {state} preview /></aside>
       </div>
     {:else if state.previewFailed}
+      <IconLink href={iepReportRoute(page.params.id ?? "", state.reportId)} label={IepDeliveryText.BACK} icon={ArrowLeft} />
       <ErrorState title={IepDeliveryText.PREVIEW_FAILED} onretry={() => state.loadPreview()} />
     {:else}
       <InlineLoader label={IepReportText.LOADING} />
@@ -70,10 +76,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .back {
-    align-self: flex-start;
   }
 
   .head {
@@ -120,11 +122,11 @@
     min-width: 0;
   }
 
+  // Said in a quiet voice under the title.
   .note {
+    flex-basis: 100%;
     margin: 0;
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
+    padding-inline-start: 2.25rem;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
