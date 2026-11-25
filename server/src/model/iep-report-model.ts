@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { IepCoverageStatus } from "../constants/iep";
-import { IepPublicationStatus, type IepReportStatus, type IepReportType, type IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepPublicationStatus, type IepDeliveryState, type IepReportStatus, type IepReportType, type IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { formatIsoDate } from "../utils/date";
 import type { ShortGoalLink } from "../service/iep-short-goal";
 
@@ -147,6 +147,16 @@ export function toParentSafeReport(snapshot: IepReportSnapshot, publishedAt: Dat
   };
 }
 
+export type IepDeliveryResponse = {
+  state: IepDeliveryState | null;
+  send_on: string | null;
+  sent_at: string | null;
+  guardian_count: number;
+  acknowledged_count: number;
+  note: string | null;
+  can_manage: boolean;
+};
+
 export type IepPublicationSummary = {
   id: string;
   number: number;
@@ -191,6 +201,8 @@ export type IepReportResponse = {
   // The publication guardians see now, if any.
   publication: IepPublicationSummary | null;
   can_publish: boolean;
+  // How the approved weekly report goes to the guardians; null for any other report.
+  delivery: IepDeliveryResponse | null;
 };
 
 export type IepReportItem = {

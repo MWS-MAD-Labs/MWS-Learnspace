@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepEvidenceStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepDeliveryState, IepEvidenceStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
@@ -9,6 +9,7 @@ import {
   coverageHash,
   type CoverageEntry,
   reportInclude,
+  type IepDeliveryResponse,
   type IepReportItem,
   type IepReportResponse,
   type IepReportSnapshot,
@@ -153,6 +154,24 @@ export async function loadReadableReport(reportId: string, principal: AuthPrinci
   return report;
 }
 
+type Published = ReportRow["publications"][number] | null;
+
+// How a weekly report goes to the guardians. A report that was published by hand before there was a schedule counts as sent.
+function deliveryOf(report: ReportRow, published: Published, guardianCount: number, mayManage: boolean): IepDeliveryResponse | null {
+  if (report.report_type !== IepReportType.WEEKLY || report.status !== IepReportStatus.APPROVED) return null;
+  const latest = report.versions[0]!;
+  const sentNow = published?.report_version.version_number === latest.version_number;
+  return {
+    state: report.delivery_state ?? (sentNow ? IepDeliveryState.SENT : null),
+    send_on: report.send_on ? formatIsoDate(report.send_on) : null,
+    sent_at: published ? published.published_at.toISOString() : null,
+    guardian_count: guardianCount,
+    acknowledged_count: published?._count.acknowledgments ?? 0,
+    note: report.delivery_note,
+    can_manage: mayManage && !sentNow,
+  };
+}
+
 export async function toResponse(report: ReportRow, principal: AuthPrincipal): Promise<IepReportResponse> {
   const stale = (await staleIds(prismaClient, [report])).has(report.id);
   const canWrite = await IepAccessService.canWrite(report.student_id, principal);
@@ -207,6 +226,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
           acknowledged_count: published._count.acknowledgments,
         }
       : null,
+    delivery: deliveryOf(report, published, guardianCount, has(principal, Permission.IEP_MANAGE)),
     // An approved report whose evidence did not change, not yet published in this version, with a guardian to show it to.
     can_publish:
       has(principal, Permission.IEP_MANAGE) &&

@@ -14,6 +14,7 @@ import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { LIMITS } from "../constants/limits";
 import { log } from "./iep-evidence-service";
+import { IepReportDeliveryService } from "./iep-report-delivery-service";
 import { loadReadableReport, loadReport, reportCore, staleIds, toItem, toResponse } from "./iep-report-query";
 
 const PERMISSION: Record<IepReviewStage, Permission> = {
@@ -67,7 +68,9 @@ export class IepReportReviewService {
       // A report whose evidence changed cannot be approved, but a revision can still be asked.
       if (approving && (await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
       const next = !approving ? IepReportStatus.REVISION_REQUESTED : stage === IepReviewStage.COORDINATOR ? afterCoordinator(report) : IepReportStatus.APPROVED;
-      await tx.iepReport.update({ where: { id: reportId }, data: { status: next, version: { increment: 1 } } });
+      // An approved weekly report is scheduled for the guardians; a revision takes the schedule away.
+      const delivery = report.report_type !== IepReportType.WEEKLY || stage !== IepReviewStage.COORDINATOR ? {} : approving ? IepReportDeliveryService.scheduled(report.period_end) : IepReportDeliveryService.cleared();
+      await tx.iepReport.update({ where: { id: reportId }, data: { status: next, version: { increment: 1 }, ...delivery } });
       await tx.iepReportReview.create({
         data: {
           report_id: reportId,

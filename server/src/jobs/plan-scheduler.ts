@@ -2,6 +2,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { isTestEnvironment } from "../constants/environment";
 import { logger } from "../lib/logger";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
+import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { todayIn } from "../utils/date";
 
@@ -17,6 +18,8 @@ async function runPlanJobs() {
     if (created > 0) logger.info("Weekly plans drafted", { created });
     const written = await IepReportAutomationService.run();
     if (written > 0) logger.info("Summary reports built", { written });
+    const sent = await IepReportDeliveryService.run(todayIn(SCHOOL_TIME_ZONE));
+    if (sent > 0) logger.info("Weekly reports sent to guardians", { sent });
   } catch (error) {
     logger.error("Weekly plans failed", { error: String(error) });
   }

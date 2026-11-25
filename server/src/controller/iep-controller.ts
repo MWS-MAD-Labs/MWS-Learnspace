@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportPublicationService } from "../service/iep-report-publication-service";
+import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
 import { IepWeekService } from "../service/iep-week-service";
@@ -243,6 +244,12 @@ export class IepController {
   static async reportQueue(c: Ctx) {
     const query = Validation.validate(IepReportValidation.QUEUE_QUERY, c.req.query());
     return c.json({ data: await IepReportReviewService.queue(query, c.get("principal")) });
+  }
+
+  static async setReportDelivery(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepReportValidation.DELIVERY, await body(c));
+    return c.json({ data: await IepReportDeliveryService.set(params.id, request, c.get("principal")) });
   }
 
   static async publishReport(c: Ctx) {

@@ -675,29 +675,29 @@ model Guardian {
 // What happened for a student in one week (the Monday it starts). Entries are per goal and are written while it is
 // a draft; once submitted the week is locked until a manager reopens it. version rises on every save.
 model IepWeeklyEvidence {
-  id                 String             @id @default(uuid()) @db.Uuid
-  student_id         String             @db.Uuid
-  student            Student            @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  plan_id            String             @db.Uuid
-  plan               IepPlan            @relation(fields: [plan_id], references: [id], onDelete: Restrict)
-  week_starting      DateTime           @db.Date
-  status             IepEvidenceStatus  @default(DRAFT)
-  version            Int                @default(1)
-  author_id          String             @db.Uuid
-  author             User               @relation(fields: [author_id], references: [id], onDelete: Restrict)
+  id                 String               @id @default(uuid()) @db.Uuid
+  student_id         String               @db.Uuid
+  student            Student              @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  plan_id            String               @db.Uuid
+  plan               IepPlan              @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  week_starting      DateTime             @db.Date
+  status             IepEvidenceStatus    @default(DRAFT)
+  version            Int                  @default(1)
+  author_id          String               @db.Uuid
+  author             User                 @relation(fields: [author_id], references: [id], onDelete: Restrict)
   submitted_at       DateTime?
   // What was seen of the whole week, written once for it and not for each goal: the strengths, the challenges with an optional special
   // note, and the points to share with the home. They may be empty in a draft and are all asked for when the week is submitted.
-  strengths          String             @default("") @db.VarChar(2000)
-  challenges         String             @default("") @db.VarChar(2000)
-  special_note       String?            @db.VarChar(2000)
+  strengths          String               @default("") @db.VarChar(2000)
+  challenges         String               @default("") @db.VarChar(2000)
+  special_note       String?              @db.VarChar(2000)
   home_school_points String[]
   entries            IepEvidenceEntry[]
   versions           IepEvidenceVersion[]
   attachments        IepAttachment[]
   changes            IepChange[]
-  created_at         DateTime           @default(now())
-  updated_at         DateTime           @updatedAt
+  created_at         DateTime             @default(now())
+  updated_at         DateTime             @updatedAt
 
   @@unique([plan_id, week_starting])
   @@index([student_id, week_starting])
@@ -729,6 +729,13 @@ model IepEvidenceVersion {
 }
 
 // What a file can be: found by its content, never by its name.
+enum IepDeliveryState {
+  SCHEDULED
+  HELD
+  SENT
+  FAILED
+}
+
 enum IepAttachmentType {
   JPEG
   PNG
@@ -804,25 +811,30 @@ model IepPlanNote {
 // the semester reports have none. Every build is a new version with its own snapshot; version on the report rises with each
 // change so a stale action is refused.
 model IepReport {
-  id           String                 @id @default(uuid()) @db.Uuid
-  student_id   String                 @db.Uuid
-  student      Student                @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  id             String                 @id @default(uuid()) @db.Uuid
+  student_id     String                 @db.Uuid
+  student        Student                @relation(fields: [student_id], references: [id], onDelete: Restrict)
   // The plan a weekly report belongs to: a plan holds the weeks of a month, and each week has its own weekly report.
-  plan_id      String?                @db.Uuid
-  plan         IepPlan?               @relation(fields: [plan_id], references: [id], onDelete: Restrict)
-  report_type  IepReportType
-  period_start DateTime               @db.Date
-  period_end   DateTime               @db.Date
-  status       IepReportStatus        @default(GENERATED)
-  version      Int                    @default(1)
-  versions     IepReportVersion[]
-  reviews      IepReportReview[]
-  publications IepReportPublication[]
-  created_at   DateTime               @default(now())
-  updated_at   DateTime               @updatedAt
+  // The delivery of an approved weekly report to the guardians: scheduled for the last day of its week, held, sent, or failed.
+  delivery_state IepDeliveryState?
+  send_on        DateTime?              @db.Date
+  delivery_note  String?
+  plan_id        String?                @db.Uuid
+  plan           IepPlan?               @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  report_type    IepReportType
+  period_start   DateTime               @db.Date
+  period_end     DateTime               @db.Date
+  status         IepReportStatus        @default(GENERATED)
+  version        Int                    @default(1)
+  versions       IepReportVersion[]
+  reviews        IepReportReview[]
+  publications   IepReportPublication[]
+  created_at     DateTime               @default(now())
+  updated_at     DateTime               @updatedAt
 
   @@unique([student_id, report_type, period_start])
   @@index([plan_id])
+  @@index([delivery_state, send_on])
   @@index([status, report_type])
   @@map("iep_reports")
 }

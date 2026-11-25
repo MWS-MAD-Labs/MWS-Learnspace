@@ -218,6 +218,9 @@ iepRouter.post(
   ...canManage,
   (c) => IepController.publishReport(c),
 );
+iepRouter.put("/reports/:id/delivery", writeLimiterMiddleware, ...canManage, (c) =>
+  IepController.setReportDelivery(c),
+);
 iepRouter.get("/reports/:id/publications", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportPublications(c),
 );

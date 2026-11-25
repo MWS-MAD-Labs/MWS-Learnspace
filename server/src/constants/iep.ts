@@ -36,6 +36,13 @@ export enum IepReviewStage {
 }
 
 // What a reviewer does with a report. The decision stored in the trail says which stage it was.
+// What the coordinator does with the delivery of an approved weekly report to the guardians.
+export enum IepDeliveryAction {
+  SEND_NOW = "SEND_NOW",
+  HOLD = "HOLD",
+  SCHEDULE = "SCHEDULE",
+}
+
 export enum IepReviewCommand {
   APPROVE = "APPROVE",
   REQUEST_REVISION = "REQUEST_REVISION",
@@ -130,6 +137,11 @@ export enum IepErrorMessage {
   REPORT_NOT_APPROVED = "Only an approved report can be published",
   REPORT_ALREADY_PUBLISHED = "This version of the report is already published",
   REPORT_NO_GUARDIAN = "This student has no guardian with an email in Central",
+  DELIVERY_NOT_ALLOWED = "Only an approved weekly report can be sent to the guardians on a schedule",
+  DELIVERY_DATE_INVALID = "Choose a day from today to 60 days ahead",
+  DELIVERY_NOTE_NO_GUARDIAN = "The student has no active guardian to send it to",
+  DELIVERY_NOTE_STALE = "The report changed after it was approved",
+  DELIVERY_NOTE_FAILED = "The report could not be sent",
   REVISION_REASON_PREFIX = "Revision requested:",
   REPORT_NARRATIVE_NOT_ALLOWED = "Only a monthly, mid semester or semester report that was not sent for review can have a narrative",
   REPORT_NARRATIVE_REQUIRED = "The narrative is required",

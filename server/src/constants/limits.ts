@@ -69,6 +69,8 @@ export const LIMITS = {
   STUDENT_PHONE_MAX: 50,
   CLASSROOM_ACCOMMODATIONS_MAX: 1000,
   IEP_REASON_MAX: 500,
+  // How far ahead a weekly report may be scheduled for the guardians, in days.
+  IEP_DELIVERY_DAYS_MAX: 60,
   // What the SE teacher writes in words about a month or a semester, over the weekly reports it sums up.
   IEP_NARRATIVE_MAX: 4000,
   // The IEP of a semester: long texts, one line, a label chosen from a list, a name, and how many of each a document holds.

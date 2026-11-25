@@ -1,6 +1,6 @@
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepPublicationStatus, IepReportStatus, type Prisma } from "../generated/prisma/client";
+import { IepDeliveryState, IepPublicationStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { toParentSafeReport, type IepReportResponse, type IepReportSnapshot } from "../model/iep-report-model";
@@ -25,13 +25,22 @@ export type IepPublicationResponse = {
 // and approved again, supersedes the earlier publication; the earlier one and its read receipts stay.
 export class IepReportPublicationService {
   static async publish(reportId: string, request: IepReportPublishRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
-    const readable = await loadReadableReport(reportId, principal);
+    await loadReadableReport(reportId, principal);
+    await IepReportPublicationService.issue(reportId, { version: request.expected_version, versionId: request.expected_report_version_id }, principal.user.id);
+    return toResponse(await loadReport(prismaClient, reportId), principal);
+  }
+
+  // The one rule for showing a report to the guardians, whoever starts it: the coordinator by hand, by Send Now, or the job on the day it was
+  // scheduled for. `expected` is what the person saw; the job has none and takes the report as it is. Returns the student the notice is for.
+  static async issue(reportId: string, expected: { version: number; versionId: string } | null, userId: string): Promise<void> {
     const now = new Date();
+    let studentId = "";
     await serializable(async (tx) => {
       const report = await reportCore(tx, reportId);
       const current = report.versions[0]!;
-      if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-      if (current.id !== request.expected_report_version_id) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
+      studentId = report.student_id;
+      if (expected && report.version !== expected.version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (expected && current.id !== expected.versionId) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
       if (report.status !== IepReportStatus.APPROVED) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_APPROVED);
       if ((await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
       if (await tx.iepReportPublication.findUnique({ where: { report_version_id: current.id }, select: { id: true } })) {
@@ -49,14 +58,15 @@ export class IepReportPublicationService {
           report_version_id: current.id,
           number: (last._max.number ?? 0) + 1,
           snapshot: toParentSafeReport(version.snapshot as unknown as IepReportSnapshot, now) as unknown as Prisma.InputJsonValue,
-          published_by_id: principal.user.id,
+          published_by_id: userId,
           published_at: now,
         },
       });
+      // A weekly report that went out is sent, whoever sent it and whatever was planned for it.
+      if (report.report_type === IepReportType.WEEKLY) await tx.iepReport.update({ where: { id: reportId }, data: { delivery_state: IepDeliveryState.SENT, delivery_note: null } });
     });
     // The report is out whether or not the mail goes, so a mail that fails never fails the publish.
-    await GuardianNoticeService.reportPublished(readable.student_id);
-    return toResponse(await loadReport(prismaClient, reportId), principal);
+    await GuardianNoticeService.reportPublished(studentId);
   }
 
   // The publications of a report, newest first, with each guardian and whether they have read it.

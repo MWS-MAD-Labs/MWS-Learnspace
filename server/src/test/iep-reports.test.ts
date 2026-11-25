@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { GUARDIAN_NOTICE_SUBJECT, GUARDIAN_SIGN_IN_PATH } from "../constants/guardian-auth";
-import { IepCoverageStatus, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { IepCoverageStatus, IepDeliveryAction, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "../generated/prisma/client";
 import { env } from "../lib/env";
@@ -15,6 +15,7 @@ import { addDays, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
+import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
 import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WEEK_NOTES, WRITER } from "./iep-world";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { TEST_RUN_ID, type TestPerson } from "./test-utils";
@@ -993,5 +994,110 @@ describe("the review queue", () => {
     expect((await queue(await signIn(coordinator, MANAGER), `stage=${IepReviewStage.DIRECTOR}`)).status).toBe(403);
     expect((await queue(await signIn(director, DIRECTOR), `stage=${IepReviewStage.COORDINATOR}`)).status).toBe(403);
     expect((await queue(await farDirector(), `stage=${IepReviewStage.DIRECTOR}&queue=${IepReportQueue.ALL}`)).body.data!.items).toEqual([]);
+  });
+});
+
+describe("delivery of a weekly report to the guardians", () => {
+  const today = () => todayIn(SCHOOL_TIME_ZONE);
+  const deliver = (cookie: string, report: IepReportResponse, body: Record<string, unknown>) => call<IepReportResponse>("PUT", `/api/iep/reports/${report.id}/delivery`, cookie, { expected_version: report.version, ...body });
+  const stored = (id: string) => prismaClient.iepReport.findUniqueOrThrow({ where: { id }, select: { delivery_state: true, send_on: true, delivery_note: true } });
+  const approved = async () => (await approvedWeek("ana", teacher, W2)).report;
+
+  it("is scheduled for the guardians when the coordinator approves the weekly report, for today when its week is over", async () => {
+    const report = await approved();
+
+    expect(report.delivery).toMatchObject({ state: "SCHEDULED", send_on: today(), sent_at: null, note: null, can_manage: true });
+    expect(await stored(report.id)).toMatchObject({ delivery_state: "SCHEDULED" });
+  });
+
+  it("is sent by the job on the day, on behalf of the coordinator who approved it, and not twice", async () => {
+    const report = await approved();
+    await addGuardian("Siti Ibu", { is_primary: true });
+
+    expect(await IepReportDeliveryService.run(today())).toBe(1);
+    expect(await IepReportDeliveryService.run(today())).toBe(0);
+
+    const after = (await getReport(await signIn(coordinator, MANAGER), report.id)).body.data!;
+    expect(after.delivery).toMatchObject({ state: "SENT", guardian_count: 1, acknowledged_count: 0, can_manage: false });
+    expect(after.delivery!.sent_at).not.toBeNull();
+    const publication = await prismaClient.iepReportPublication.findFirstOrThrow({ where: { report_id: report.id } });
+    expect(publication.published_by_id).toBe(await userId(coordinator));
+  });
+
+  it("waits for a day that is not here yet, and is held, or sent on another day, when the coordinator says so", async () => {
+    const report = await approved();
+    await addGuardian("Siti Ibu", { is_primary: true });
+    const manager = await signIn(coordinator, MANAGER);
+    const tomorrow = addDays(today(), 1);
+
+    const planned = await deliver(manager, report, { action: IepDeliveryAction.SCHEDULE, send_on: tomorrow });
+    expect(planned.body.data!.delivery).toMatchObject({ state: "SCHEDULED", send_on: tomorrow });
+    expect(await IepReportDeliveryService.run(today())).toBe(0);
+    const held = await deliver(manager, planned.body.data!, { action: IepDeliveryAction.HOLD });
+    expect(held.body.data!.delivery).toMatchObject({ state: "HELD" });
+    expect(await IepReportDeliveryService.run(addDays(today(), 5))).toBe(0);
+    expect(await IepReportDeliveryService.run(addDays(today(), 5))).toBe(0);
+    expect((await stored(report.id)).delivery_state).toBe("HELD");
+  });
+
+  it("is sent at once by Send Now, and is marked sent by a publish made by hand", async () => {
+    const first = await approved();
+    await addGuardian("Siti Ibu", { is_primary: true });
+    const manager = await signIn(coordinator, MANAGER);
+
+    const now = await deliver(manager, first, { action: IepDeliveryAction.SEND_NOW });
+
+    expect(now.status).toBe(200);
+    expect(now.body.data!.delivery).toMatchObject({ state: "SENT", can_manage: false });
+    expect((await deliver(manager, now.body.data!, { action: IepDeliveryAction.HOLD })).status).toBe(409);
+
+    await world.reset();
+    const second = await approved();
+    const manual = await publish(await signIn(coordinator, MANAGER), second);
+    expect(manual.body.data!.delivery).toMatchObject({ state: "SENT" });
+  });
+
+  it("fails with the reason when the student has no guardian, and does not try again every hour", async () => {
+    const report = await approved();
+
+    expect(await IepReportDeliveryService.run(today())).toBe(0);
+
+    expect(await stored(report.id)).toMatchObject({ delivery_state: "FAILED", delivery_note: IepErrorMessage.DELIVERY_NOTE_NO_GUARDIAN });
+    expect((await getReport(await signIn(coordinator, MANAGER), report.id)).body.data!.delivery).toMatchObject({ state: "FAILED", note: IepErrorMessage.DELIVERY_NOTE_NO_GUARDIAN });
+    await addGuardian("Siti Ibu", { is_primary: true });
+    expect(await IepReportDeliveryService.run(today())).toBe(0);
+  });
+
+  it("is refused for a date out of the window, for a teacher, for a stale version, and for a report that is not an approved weekly one", async () => {
+    const report = await approved();
+    const manager = await signIn(coordinator, MANAGER);
+
+    expect((await deliver(manager, report, { action: IepDeliveryAction.SCHEDULE, send_on: addDays(today(), -1) })).body.errors).toBe(IepErrorMessage.DELIVERY_DATE_INVALID);
+    expect((await deliver(manager, report, { action: IepDeliveryAction.SCHEDULE, send_on: addDays(today(), LIMITS.IEP_DELIVERY_DAYS_MAX + 1) })).status).toBe(400);
+    expect((await deliver(manager, report, { action: IepDeliveryAction.SCHEDULE, send_on: "tomorrow" })).status).toBe(400);
+    expect((await deliver(manager, report, { action: IepDeliveryAction.HOLD, extra: 1 })).status).toBe(400);
+    expect((await deliver(await signIn(teacher, WRITER), report, { action: IepDeliveryAction.HOLD })).status).toBe(403);
+    expect((await call("PUT", `/api/iep/reports/${report.id}/delivery`, manager, { action: IepDeliveryAction.HOLD, expected_version: report.version + 5 })).status).toBe(409);
+    await prismaClient.iepReport.update({ where: { id: report.id }, data: { status: IepReportStatus.GENERATED } });
+    expect((await deliver(manager, report, { action: IepDeliveryAction.HOLD })).body.errors).toBe(IepErrorMessage.DELIVERY_NOT_ALLOWED);
+  });
+
+  it("takes the schedule away when a revision is asked", async () => {
+    const { planId } = await weekPlan("ana", teacher, W2);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;
+
+    const asked = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Look again" })).body.data!;
+
+    expect(asked.delivery).toBeNull();
+    expect(await stored(asked.id)).toEqual({ delivery_state: null, send_on: null, delivery_note: null });
+  });
+
+  it("has no schedule for a report that is not weekly: it is published by hand after the director", async () => {
+    await approvedWeeks([W1, W2]);
+    const month = (await summarize(await signIn(teacher, WRITER), "ana")).body.data!;
+
+    expect(month.delivery).toBeNull();
+    expect(await stored(month.id)).toEqual({ delivery_state: null, send_on: null, delivery_note: null });
   });
 });
