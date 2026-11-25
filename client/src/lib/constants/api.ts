@@ -177,6 +177,9 @@ export type IepPath =
   | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`
   | `/api/iep/programs/${string}`
+  | `/api/iep/narrative-templates`
+  | `/api/iep/narrative-templates?${string}`
+  | `/api/iep/narrative-templates/${string}`
   | `/api/iep/catalog`
   | `/api/iep/catalog?${string}`
   | `/api/iep/catalog/${string}`;
@@ -191,6 +194,14 @@ export const iepCatalogPath = (params: { kind?: string; includeInactive?: boolea
   if (params.includeInactive) query.set("include_inactive", "true");
   return query.size === 0 ? "/api/iep/catalog" : `/api/iep/catalog?${query}`;
 };
+export const iepNarrativeTemplatesPath = (params: { score?: number; includeInactive?: boolean } = {}): IepPath => {
+  const query = new URLSearchParams();
+  if (params.score) query.set("score", String(params.score));
+  if (params.includeInactive) query.set("include_inactive", "true");
+  return query.size === 0 ? "/api/iep/narrative-templates" : `/api/iep/narrative-templates?${query}`;
+};
+export const iepNarrativeTemplatePath = (id: string): IepPath => `/api/iep/narrative-templates/${encodeURIComponent(id)}`;
+export const iepNarrativeTemplateActivePath = (id: string): IepPath => `${iepNarrativeTemplatePath(id)}/active`;
 export const iepCatalogItemPath = (id: string): IepPath => `/api/iep/catalog/${encodeURIComponent(id)}`;
 export const iepCatalogActivePath = (id: string): IepPath => `${iepCatalogItemPath(id)}/active`;
 

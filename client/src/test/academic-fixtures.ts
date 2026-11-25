@@ -75,7 +75,7 @@ export const validAcademicYear = (overrides: Partial<AcademicYear> = {}): Academ
   ...overrides,
 });
 
-type FakeReply = { status: number; body?: unknown };
+export type FakeReply = { status: number; body?: unknown };
 
 // Answers each API path (and the Hub refresh) from its own queue. The last reply repeats.
 // Paths without a reply never answer, like a request still in flight.

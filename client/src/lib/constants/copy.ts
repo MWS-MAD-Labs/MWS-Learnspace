@@ -2995,6 +2995,31 @@ export enum IepCatalogKindLabel {
   NON_ACADEMIC_SERVICE = "Non-academic Services",
 }
 
+// The words kept for each score, for the narrative of a month or a semester.
+export enum IepNarrativeText {
+  TITLE = "My Narrative Texts",
+  INTRO = "Your own words for each score. Insert one, then change it for the student before saving. Changing a text here does not change a report that was already written.",
+  ADD = "Add Text",
+  EDIT = "Edit",
+  SAVE = "Save",
+  CANCEL = "Cancel",
+  TURN_OFF = "Turn Off",
+  TURN_ON = "Turn On",
+  OFF = "Off",
+  EMPTY = "No text for this score yet.",
+  TITLE_LABEL = "Title",
+  TEXT_LABEL = "Words",
+  SAVED = "Saved",
+  INSERT = "Insert From Library",
+  INSERT_TITLE = "Insert From Library",
+  INSERT_CONFIRM = "Insert",
+  INSERT_HINT = "Choose a score and a text. It is added to the narrative of this student, and can be changed there before it is saved.",
+  SUGGESTED = "Suggested",
+  NO_TEXT = "You have no text for this score yet. Add one to use it again for any student.",
+  FAILED = "The texts could not be loaded.",
+  CLOSE = "Close",
+}
+
 export enum IepCatalogText {
   TITLE = "IEP Lists",
   LOADING = "Loading the lists...",

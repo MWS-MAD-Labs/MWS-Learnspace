@@ -19,7 +19,9 @@
   import GoalTag from "./GoalTag.svelte";
   import IepDocSection from "./IepDocSection.svelte";
   import IepMonthWeeks from "./IepMonthWeeks.svelte";
+  import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
+  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
   import ScoreStrip from "./ScoreStrip.svelte";
 
   // One month of the IEP as a document of numbered sections, the same card as the IEP of the semester: how each goal began, what was done,
@@ -135,6 +137,7 @@
       onsubmit={() => state.save()}
     >
       {#if state.editing}
+        <IepNarrativeInsert snapshot={snapshot ?? undefined} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} />
         <Textarea id="month-narrative" label={IepMonthSectionText.NARRATIVE_LABEL} required rows={8} maxlength={state.maxNarrative} bind:value={state.narrative} />
       {:else if narrativeFilled}
         <p class="text">{snapshot?.narrative}</p>
