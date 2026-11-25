@@ -147,13 +147,16 @@ describe("/iep/students/[id]/program", () => {
     expect(await screen.findByText(IepProgramText.WAITING_HINT)).toBeInTheDocument();
   });
 
-  it("has no Print: the report of the semester is the document to print, and it is opened from the reports below", async () => {
-    as(WRITER);
-    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ can_write: false }))] });
-    render(ProgramPage);
-    await screen.findByRole("heading", { name: IepProgramText.TITLE });
-
-    expect(screen.queryByRole("button", { name: IepPrintText.PRINT })).toBeNull();
+  it("offers Print to a reader and to a writer, and it opens the sheet of the semester that is on the page", async () => {
+    for (const permissions of [[Permission.USE, Permission.IEP_READ], WRITER]) {
+      as(permissions);
+      mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ can_write: false }))] });
+      render(ProgramPage);
+      await screen.findByRole("heading", { name: IepProgramText.TITLE });
+      await userEvent.click(screen.getByRole("button", { name: IepPrintText.PRINT }));
+      expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/program/print?program=${PROGRAM_ID}`);
+      cleanup();
+    }
   });
 
   it("lets the coordinator approve what waits, and asks the reason before sending it back", async () => {

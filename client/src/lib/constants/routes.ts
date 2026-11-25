@@ -29,6 +29,7 @@ export const iepReportGuardianRoute = (studentId: string, reportId: string) => `
 export const iepReportPrintRoute = (studentId: string, reportId: string) => `${iepReportRoute(studentId, reportId)}/print`;
 export const iepEvidenceRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/evidence`;
 export const iepProgramRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/program`;
+export const iepProgramPrintRoute = (studentId: string) => `${iepProgramRoute(studentId)}/print`;
 export const iepWeeklyRoute = (studentId: string) => `${iepStudentRoute(studentId)}/weekly`;
 export const iepMonthlyRoute = (studentId: string) => `${iepStudentRoute(studentId)}/monthly`;
 export const iepMonthRoute = (studentId: string, month: string) => `${iepMonthlyRoute(studentId)}/${encodeURIComponent(month)}`;
