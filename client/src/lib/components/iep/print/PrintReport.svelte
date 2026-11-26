@@ -26,6 +26,7 @@
   // The weeks before the latest one of a goal, and for a month or a semester every week of it under its month.
   const progressOf = (section: ReturnType<typeof reportGoalSections>[number]) => (weekly ? [{ month: "", title: "", items: section.earlier }] : groupWeeksByMonth([section.latest, ...section.earlier]));
   const photos = $derived(reportPhotos(snapshot));
+  const noteOf = (goalId: string) => snapshot.goal_notes?.find((item) => item.goal_id === goalId)?.text.trim() ?? "";
   const when = $derived(report.report_type === "WEEKLY" ? weekName(report.period_start) : reportPeriodLabel(report.period_start, report.period_end));
   const points = (text: string) =>
     text
@@ -108,6 +109,15 @@
                 <tr><th scope="row">{weekShortLabel(entry.week_starting)}</th><td class="narrow">{entry.score}</td><td>{entry.response_outcome}</td></tr>
               {/each}
             {/each}
+          </tbody>
+        </table>
+      {/if}
+      <!-- The middle of the semester says of each goal how it began, what was done and where it stands. -->
+      {#if report.report_type === "MID_SEMESTER" && noteOf(section.goal.goal_id)}
+        <table class="notes">
+          <tbody>
+            <tr><th scope="row">{IepPrintText.GOAL_ACHIEVEMENT}</th></tr>
+            <tr><td>{#each points(noteOf(section.goal.goal_id)) as paragraph, index (index)}<p>{paragraph}</p>{/each}</td></tr>
           </tbody>
         </table>
       {/if}

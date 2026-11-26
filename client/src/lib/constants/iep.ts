@@ -161,8 +161,8 @@ export enum IepViewMode {
 
 export const IEP_VIEW_PARAM = "as";
 
-// The reports that go to the guardians by themselves once approved, the weekly one, the monthly one and the one of the semester (the mid semester one is sent by hand).
-export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.MONTHLY, IepReportType.SEMESTER];
+// The reports that go to the guardians by themselves once approved, the weekly one, the monthly one, the one of the middle of the semester and the one of the semester.
+export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.MONTHLY, IepReportType.MID_SEMESTER, IepReportType.SEMESTER];
 
 // The fields of the week a revision of a weekly report can name. The ones that name a goal, a point or a photo say which with `ref`.
 export enum IepRevisionTarget {

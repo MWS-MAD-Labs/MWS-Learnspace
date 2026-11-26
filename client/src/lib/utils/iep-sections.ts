@@ -1,5 +1,5 @@
 import { WEEKLY_SECTION_TITLE, WeeklySection, weekNotesComplete, weekNotesOf, weeklySectionId, weeklySectionNumber } from "./iep-evidence.ts";
-import { IepMonthSectionText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
+import { IepMidText, IepMonthSectionText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { Evidence } from "#lib/validation/iep-evidence.ts";
 
@@ -36,6 +36,22 @@ export function monthSectionItems({ goals, notes, narrative, recommendations, we
     [MONTH_SECTION.RECOMMENDATIONS, IepMonthSectionText.RECOMMENDATIONS, recommendations],
     [MONTH_SECTION.WEEKS, IepMonthSectionText.WEEKS, weeksReported],
     [MONTH_SECTION.REPORT, IepMonthSectionText.REPORT, reported],
+  ];
+  return list.map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
+}
+
+// The sections of the mid semester document: the scores of its goals, what is said of each goal, what the parents are asked to do, its months and its report.
+export const MID_SECTION = { GOALS: "mid-goals", ACHIEVEMENT: "mid-achievement", RECOMMENDATIONS: "mid-recommendations", MONTHS: "mid-months", REPORT: "mid-report" } as const;
+
+type MidState = { goals: number; achievement: boolean; recommendations: boolean; monthsReported: boolean; reported: boolean };
+
+export function midSectionItems({ goals, achievement, recommendations, monthsReported, reported }: MidState): SectionItem[] {
+  const list: [string, string, boolean][] = [
+    [MID_SECTION.GOALS, IepMonthSectionText.GOALS_PROGRESS, goals > 0],
+    [MID_SECTION.ACHIEVEMENT, IepMidText.ACHIEVEMENT, achievement],
+    [MID_SECTION.RECOMMENDATIONS, IepMonthSectionText.RECOMMENDATIONS, recommendations],
+    [MID_SECTION.MONTHS, IepMidText.MONTHS, monthsReported],
+    [MID_SECTION.REPORT, IepMidText.REPORT, reported],
   ];
   return list.map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
 }

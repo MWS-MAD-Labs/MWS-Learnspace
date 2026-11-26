@@ -13,7 +13,11 @@
 
   // One goal of the month in one card: what it is and where it stands at the end of the month, how it went week by week, what was done for it, and
   // how it was in the first week and in the last.
-  let { goal, weeks }: { goal: MonthGoalRow; weeks: readonly string[] } = $props();
+  // `by` and `columnOf` are given by a period of months (the mid semester): its score in each month, and the short and long name of a month.
+  type Column = { short: string; title: string };
+  let { goal, weeks, by, columnOf }: { goal: MonthGoalRow; weeks: readonly string[]; by?: Record<string, number>; columnOf?: (key: string) => Column } = $props();
+  const scoreBy = $derived(by ?? goal.byWeek);
+  const columnFor = (key: string): Column => columnOf?.(key) ?? { short: `${IepMonthSectionText.WEEK_PREFIX}${weekOfMonth(key)}`, title: weekShortLabel(key) };
 </script>
 
 <article class="goal" aria-labelledby="month-goal-{goal.id}">
@@ -36,9 +40,10 @@
   <div class="trend">
     <ul class="weeks" aria-label={IepReportText.SCORES_BY_WEEK}>
       {#each weeks as week (week)}
-        {@const score = goal.byWeek[week]}
-        <li title={score === undefined ? weekShortLabel(week) : `${weekShortLabel(week)}: ${score} ${scoreName(score)}`}>
-          <span class="week">{IepMonthSectionText.WEEK_PREFIX}{weekOfMonth(week)}</span>
+        {@const score = scoreBy[week]}
+        {@const column = columnFor(week)}
+        <li title={score === undefined ? column.title : `${column.title}: ${score} ${scoreName(score)}`}>
+          <span class="week">{column.short}</span>
           <span class="score" class:none={score === undefined}>{score ?? IepMonthSectionText.NO_SCORE}</span>
         </li>
       {/each}

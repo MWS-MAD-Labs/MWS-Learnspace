@@ -2710,7 +2710,30 @@ export enum PlanStatusText {
 
 // The IEP of a semester (the program the weekly plans follow) and the lists it chooses from.
 // The printed IEP of the semester.
+export enum IepMidText {
+  TITLE = "Mid Semester Report",
+  ACHIEVEMENT = "Goal Achievement",
+  ACHIEVEMENT_EMPTY = "Not written yet.",
+  ACHIEVEMENT_LABEL = "How the goal began, what was done, and where it stands",
+  EDIT_ACHIEVEMENT = "Edit Goal Achievement",
+  DRAFT_FROM_MONTHS = "Draft From Months",
+  MONTHS = "Months",
+  MONTHS_CAPTION = "Months of the mid semester",
+  MONTH = "Month",
+  MONTHLY_REPORT = "Monthly Report",
+  MONTHS_APPROVED = "months approved",
+  OPEN_MONTH = "Open Month",
+  NO_MONTHLY = "No monthly report yet",
+  MONTH_PREFIX = "M",
+  NO_REPORT = "The mid semester report is made once the weekly reports of its months are approved.",
+  NEEDS_MONTHS = "Send to the coordinator once the monthly report of every month is approved.",
+  REPORT = "Mid Semester Report",
+  SAVED = "Saved.",
+  FAILED = "The mid semester report could not be loaded.",
+}
+
 export enum IepPrintText {
+  GOAL_ACHIEVEMENT = "Goal Achievement",
   GOAL = "Goal",
   STATUS = "Status",
   SCORE = "Score",

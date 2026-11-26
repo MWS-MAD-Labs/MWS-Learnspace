@@ -114,18 +114,12 @@ describe("the report on the page of its period", () => {
     await vi.waitFor(() => expect(screen.queryByRole("button", { name: IepWeeklyText.SEND })).toBeNull());
   });
 
-  it("holds the delivery to the guardians of an approved report, and nothing of it for a report that is not approved", async () => {
+  it("holds the delivery to the guardians of an approved report, and shows the way from the start for one that is still in review", async () => {
     open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false }))] });
     await screen.findByText(IepWeeklyText.WAITING);
     // A report that goes to the guardians by itself shows the way from the start, and its first stop is not reached yet.
     const track = within(screen.getByRole("list", { name: /on its way to the guardians/i }));
     expect(track.getByText(IepDeliveryText.TRACK_FOR_COORDINATOR)).toBeInTheDocument();
-    cleanup();
-
-    // One that is sent by hand has nothing of it until it is approved.
-    open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ report_type: IepReportType.MID_SEMESTER, status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false }))] });
-    await screen.findByText(IepWeeklyText.WAITING);
-    expect(screen.queryByRole("list", { name: /on its way to the guardians/i })).toBeNull();
     cleanup();
 
     const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_send: false };
