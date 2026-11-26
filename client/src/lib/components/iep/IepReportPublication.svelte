@@ -1,11 +1,10 @@
 <script lang="ts">
   import { Badge, Button, Card } from "#lib/components/ui/index.ts";
     import { IepDeliveryText, IepPublishText } from "#lib/constants/copy.ts";
-  import { DELIVERED_BY_SCHEDULE, IepDeliveryState } from "#lib/constants/iep.ts";
+  import { DELIVERED_BY_SCHEDULE } from "#lib/constants/iep.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
-  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize } from "#lib/constants/ui.ts";
   import { deliveryBadge, deliveryTrack } from "#lib/utils/iep-report-timeline.ts";
-  import IepDeliveryDialog from "./IepDeliveryDialog.svelte";
   import IepDeliveryTrack from "./IepDeliveryTrack.svelte";
 
   // How the report reaches the guardians, in one card: where it stands and what can be done, what they receive, who sent it, and for each
@@ -29,14 +28,11 @@
           <Badge label={badge.label} tone={badge.tone} />
         </div>
         <div class="tools">
-          {#if delivery?.can_manage}
+          <!-- The SE teacher of the student sends it, once it is approved; nobody else has a button here. -->
+          {#if delivery?.can_send}
             <Button label={IepDeliveryText.SEND_NOW} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.sendNow()} />
-            {#if delivery.state !== IepDeliveryState.HELD}
-              <Button label={IepDeliveryText.HOLD} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.hold()} />
-            {/if}
-            <Button label={IepDeliveryText.RESCHEDULE} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.openSchedule()} />
           {:else if report.can_publish}
-            <Button label={publication ? IepPublishText.PUBLISH_AGAIN : IepPublishText.PUBLISH} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.publish()} />
+            <Button label={publication ? IepPublishText.PUBLISH_AGAIN : IepDeliveryText.SEND_NOW} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.publish()} />
           {/if}
         </div>
       </header>
@@ -49,7 +45,6 @@
 
     </section>
   </Card>
-  <IepDeliveryDialog {state} />
 {/if}
 
 <style lang="scss">

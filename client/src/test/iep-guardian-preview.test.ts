@@ -52,7 +52,7 @@ describe("/iep/students/[id]/reports/[reportId]/view?as=guardian", () => {
     click.mockRestore();
   });
 
-  const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_manage: true };
+  const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true };
 
   it("holds beside the sheet where it stands on the way to the guardians and the way to send it, without the way back to the preview", async () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE] });
@@ -69,7 +69,7 @@ describe("/iep/students/[id]/reports/[reportId]/view?as=guardian", () => {
 
   it("offers a reader the sheet and the way it goes, with nothing to press to send it", async () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
-    mockApi({ [iepReportGuardianPreviewPath(REPORT_ID)]: [ok(preview)], [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.APPROVED, can_publish: false, delivery: { ...delivery, can_manage: false } }))] });
+    mockApi({ [iepReportGuardianPreviewPath(REPORT_ID)]: [ok(preview)], [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.APPROVED, can_publish: false, delivery: { ...delivery, can_send: false } }))] });
     render(Harness, { component: PreviewPage });
 
     const side = within(await screen.findByRole("complementary", { name: IepDeliveryText.TITLE }));

@@ -3,8 +3,6 @@ import { decideReport, setReportNarrative, fetchGuardianPreview, resendReportNot
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepDeliveryAction, IepReviewCommand } from "#lib/constants/iep.ts";
-import { schoolToday } from "./attendance-day.svelte.ts";
-import { addDays } from "#lib/utils/school-date.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { stageOfStatus } from "#lib/utils/iep-report.ts";
 import { reportNarrativeSchema } from "#lib/validation/iep-report.ts";
@@ -158,49 +156,14 @@ export class IepReportState {
     else this.previewFailed = true;
   }
 
-  scheduling = $state(false);
-  sendOn = $state("");
-
   async sendNow() {
-    if (!this.report?.delivery?.can_manage || this.saving) return;
+    if (!this.report?.delivery?.can_send || this.saving) return;
     const sure = await confirm.ask({ title: IepPublishText.CONFIRM_TITLE, message: IepPublishText.CONFIRM_MESSAGE, confirmLabel: IepDeliveryText.SEND_NOW });
     if (!sure) return;
     this.saving = true;
     const result = await setReportDelivery(this.reportId, { expected_version: this.report.version, action: IepDeliveryAction.SEND_NOW });
     this.saving = false;
     if (await this.#settle(result, IepDeliveryText.SENT_DONE)) await this.#loadPublications();
-  }
-
-  async hold() {
-    if (!this.report?.delivery?.can_manage || this.saving) return;
-    this.saving = true;
-    const result = await setReportDelivery(this.reportId, { expected_version: this.report.version, action: IepDeliveryAction.HOLD });
-    this.saving = false;
-    await this.#settle(result, IepDeliveryText.HELD_DONE);
-  }
-
-  openSchedule() {
-    this.sendOn = this.report?.delivery?.send_on ?? schoolToday();
-    this.refusal = null;
-    this.scheduling = true;
-  }
-
-  closeSchedule() {
-    this.scheduling = false;
-  }
-
-  // The day is today or later, and no later than the server holds.
-  readonly maxSendOn = $derived(addDays(schoolToday(), LIMITS.IEP_DELIVERY_DAYS_MAX));
-  get canSchedule(): boolean {
-    return this.sendOn >= schoolToday() && this.sendOn <= this.maxSendOn && !this.saving;
-  }
-
-  async schedule() {
-    if (!this.report?.delivery?.can_manage || !this.canSchedule) return;
-    this.saving = true;
-    const result = await setReportDelivery(this.reportId, { expected_version: this.report.version, action: IepDeliveryAction.SCHEDULE, send_on: this.sendOn });
-    this.saving = false;
-    if (await this.#settle(result, IepDeliveryText.SCHEDULED_DONE)) this.closeSchedule();
   }
 
   async approve() {

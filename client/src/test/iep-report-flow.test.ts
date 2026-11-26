@@ -158,7 +158,7 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     });
     expect(stop("Sent to Portal")).toContain("Not Sent");
 
-    await userEvent.click(screen.getByRole("button", { name: IepPublishText.PUBLISH }));
+    await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.SEND_NOW }));
 
     expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: IepPublishText.CONFIRM_TITLE }));
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
@@ -166,14 +166,14 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     await vi.waitFor(() => expect(stop("Email Notice")).toMatch(/^Email Notice Partly Sent.*1 of 2 sent.*smtp down/));
     expect(stop("Read by Guardians")).toContain("1 of 2 read it");
     expect(screen.queryByRole("table", { name: /email/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
+    expect(screen.queryByRole("button", { name: IepDeliveryText.SEND_NOW })).toBeNull();
   });
 
   it("does not publish when the coordinator says no", async () => {
     vi.spyOn(confirm, "ask").mockResolvedValue(false);
     const fetch = await open(approved({ can_publish: true }));
 
-    await userEvent.click(screen.getByRole("button", { name: IepPublishText.PUBLISH }));
+    await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.SEND_NOW }));
 
     expect(calls(fetch, "POST")).toHaveLength(0);
   });
@@ -189,7 +189,7 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     await open(approved({ publication: shared() }), READER, { [PUBLICATIONS]: [ok(publications())] });
 
     await vi.waitFor(() => expect(stop("Sent to Portal")).toContain("Sent"));
-    expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
+    expect(screen.queryByRole("button", { name: IepDeliveryText.SEND_NOW })).toBeNull();
     expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH_AGAIN })).toBeNull();
   });
 
@@ -209,24 +209,24 @@ const stop = (title: string) =>
 
 describe("/iep/reports/[id] (delivery to the guardians)", () => {
   const DELIVERY = iepReportDeliveryPath(REPORT_ID);
-  const delivery = (over: Record<string, unknown> = {}) => ({ state: "SCHEDULED", send_on: "2026-09-20", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_manage: true, ...over });
+  const delivery = (over: Record<string, unknown> = {}) => ({ state: "SCHEDULED", send_on: "2026-09-20", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true, ...over });
   const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_submit: false, can_review: false, can_publish: true, ...over });
   const open = async (data: ReturnType<typeof approved>, _permissions: string[] = COORDINATOR, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
     return show(data, routes);
   };
 
-  it("says when the weekly report goes to the guardians, and gives the coordinator Send Now, Hold and Reschedule instead of Publish", async () => {
+  it("says when the weekly report goes to the guardians, and gives the teacher Send Now instead of Publish", async () => {
     await open(approved({ delivery: delivery() }));
 
     const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
     expect(stop("Sent to Portal")).toBe("Sent to Portal Scheduled Goes out 20 Sept");
-    expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.SEND_NOW, IepDeliveryText.HOLD, IepDeliveryText.RESCHEDULE]);
-    expect(screen.queryByRole("button", { name: IepPublishText.PUBLISH })).toBeNull();
+    expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.SEND_NOW]);
+    expect(screen.getAllByRole("button", { name: IepDeliveryText.SEND_NOW })).toHaveLength(1);
   });
 
   it("sends now after asking, with the version the page read, and shows it as sent", async () => {
     vi.spyOn(confirm, "ask").mockResolvedValue(true);
-    const fetch = await open(approved({ delivery: delivery() }), COORDINATOR, { [DELIVERY]: [ok(approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-21T03:00:00.000Z", can_manage: false }) }))] });
+    const fetch = await open(approved({ delivery: delivery() }), COORDINATOR, { [DELIVERY]: [ok(approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-21T03:00:00.000Z", can_send: false }), can_publish: false }))] });
 
     await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.SEND_NOW }));
 
@@ -236,39 +236,17 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     expect(screen.queryByRole("button", { name: IepDeliveryText.SEND_NOW })).toBeNull();
   });
 
-  it("holds the delivery, and then offers no Hold", async () => {
-    const fetch = await open(approved({ delivery: delivery() }), COORDINATOR, { [DELIVERY]: [ok(approved({ delivery: delivery({ state: "HELD" }) }))] });
+  it("has no Hold and no Reschedule, and no sending at all for a person who cannot send it", async () => {
+    await open(approved({ can_publish: false, delivery: delivery({ can_send: false }) }));
 
-    await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.HOLD }));
-
-    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "HOLD" });
-    await vi.waitFor(() => expect(stop("Sent to Portal")).toBe("Sent to Portal Held"));
-    expect(screen.queryByRole("button", { name: IepDeliveryText.HOLD })).toBeNull();
-  });
-
-  it("schedules another day in a dialog that keeps Save off for a day out of the window", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-09-21T03:00:00Z"));
-    const fetch = await open(approved({ delivery: delivery() }), COORDINATOR, { [DELIVERY]: [ok(approved({ delivery: delivery({ send_on: "2026-09-25" }) }))] });
-
-    await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.RESCHEDULE }));
-    const dialog = within(await screen.findByRole("dialog", { name: IepDeliveryText.DIALOG_TITLE }));
-    const day = dialog.getByLabelText(new RegExp(`^${IepDeliveryText.DATE_LABEL}`));
-    await fireEvent.input(day, { target: { value: "2026-09-01" } });
-    expect(dialog.getByRole("button", { name: IepDeliveryText.SAVE })).toBeDisabled();
-    await fireEvent.input(day, { target: { value: "2026-12-31" } });
-    expect(dialog.getByRole("button", { name: IepDeliveryText.SAVE })).toBeDisabled();
-    await fireEvent.input(day, { target: { value: "2026-09-25" } });
-    await userEvent.click(dialog.getByRole("button", { name: IepDeliveryText.SAVE }));
-
-    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "SCHEDULE", send_on: "2026-09-25" });
-    await vi.waitFor(() => expect(stop("Sent to Portal")).toBe("Sent to Portal Scheduled Goes out 25 Sept"));
+    const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
+    expect(section.queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Hold" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reschedule" })).toBeNull();
   });
 
   it("tells a teacher where it stands, and why it failed, with nothing to press", async () => {
-    await open(approved({ can_publish: false, delivery: delivery({ state: "FAILED", can_manage: false, note: "The student has no active guardian to send it to" }) }), WRITER);
+    await open(approved({ can_publish: false, delivery: delivery({ state: "FAILED", can_send: false, note: "The student has no active guardian to send it to" }) }), WRITER);
 
     const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
     expect(stop("Sent to Portal")).toBe("Sent to Portal Failed The student has no active guardian to send it to");
@@ -292,7 +270,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     const guardians = [{ id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: "2026-09-23T03:00:00.000Z", notice: { state: "SENT", at: "2026-09-22T03:00:05.000Z", error: null } }];
     const by = person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator");
     await open(
-      approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-22T03:00:00.000Z", can_manage: false, guardian_count: 1, acknowledged_count: 1 }), publication: { id: "f2000000-0000-4000-8000-000000000001", number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: by, guardian_count: 1, acknowledged_count: 1 } }),
+      approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-22T03:00:00.000Z", can_send: false, guardian_count: 1, acknowledged_count: 1 }), publication: { id: "f2000000-0000-4000-8000-000000000001", number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: by, guardian_count: 1, acknowledged_count: 1 } }),
       COORDINATOR,
       { [iepReportPublicationsPath(REPORT_ID)]: [ok({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: by, guardians }] })] },
     );
@@ -308,7 +286,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
       { id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: null, notice: { state: "SKIPPED", at: "2026-09-22T03:00:05.000Z", error: null } },
       { id: "f1000000-0000-4000-8000-000000000002", full_name: "Old Record", relationship: "FATHER", acknowledged_at: null, notice: null },
     ];
-    await open(approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-22T03:00:00.000Z", can_manage: false }), publication: { number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardian_count: 2, acknowledged_count: 0 } }), COORDINATOR, {
+    await open(approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-22T03:00:00.000Z", can_send: false }), publication: { number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardian_count: 2, acknowledged_count: 0 } }), COORDINATOR, {
       [iepReportPublicationsPath(REPORT_ID)]: [ok({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardians }] })],
     });
 
@@ -317,7 +295,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
 
   describe("Resend Email", () => {
     const failed = [{ id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: null, notice: { state: "FAILED", at: "2026-09-22T03:00:05.000Z", error: "smtp down" } }];
-    const out = (over: Record<string, unknown> = {}) => approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-22T03:00:00.000Z", can_manage: false }), publication: { number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardian_count: 1, acknowledged_count: 0 }, ...over });
+    const out = (over: Record<string, unknown> = {}) => approved({ delivery: delivery({ state: "SENT", sent_at: "2026-09-22T03:00:00.000Z", can_send: false }), publication: { number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardian_count: 1, acknowledged_count: 0 }, ...over });
     const listing = { [iepReportPublicationsPath(REPORT_ID)]: [ok({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardians: failed }] })] };
 
     it("is offered on the email stop to the coordinator when a guardian did not get it, and mails again", async () => {

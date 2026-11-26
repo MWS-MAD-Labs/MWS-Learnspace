@@ -41,8 +41,6 @@ export enum IepDeliveryState {
 
 export enum IepDeliveryAction {
   SEND_NOW = "SEND_NOW",
-  HOLD = "HOLD",
-  SCHEDULE = "SCHEDULE",
 }
 
 // What became of the email that told a guardian address a report was waiting.

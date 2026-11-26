@@ -126,7 +126,7 @@ export const reportSchema = z.object({
       guardian_count: z.number().int().min(0),
       acknowledged_count: z.number().int().min(0),
       note: z.string().max(LIMITS.IEP_REASON_MAX).nullable(),
-      can_manage: z.boolean(),
+      can_send: z.boolean(),
     })
     .nullable(),
   publication: z

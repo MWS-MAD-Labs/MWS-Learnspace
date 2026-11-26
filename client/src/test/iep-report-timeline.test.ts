@@ -38,7 +38,7 @@ describe("the steps of a report", () => {
   it("tells a delivery that is planned, held or failed, and a sent one with how many read it", () => {
     const base = report({ status: IepReportStatus.APPROVED, reviews: [review(IepReviewDecision.COORDINATOR_APPROVED)], publication: null });
     const last = (delivery: NonNullable<typeof base.delivery>) => reportTimeline(report({ ...base, delivery })).at(-1)!;
-    const plain = { send_on: "2026-11-27", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_manage: true };
+    const plain = { send_on: "2026-11-27", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true };
 
     expect(last({ ...plain, state: "SCHEDULED" as never })).toMatchObject({ title: "Scheduled for 27 Nov", done: false });
     expect(last({ ...plain, state: "HELD" as never })).toMatchObject({ title: "Held, not sent to guardians", done: false });
@@ -52,7 +52,7 @@ describe("the steps of a report", () => {
 describe("the way of an approved report to the guardians", () => {
   const base = report({ status: IepReportStatus.APPROVED, reviews: [review(IepReviewDecision.SUBMITTED), review(IepReviewDecision.COORDINATOR_APPROVED)], publication: null, delivery: null });
   const by = person("budi@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator");
-  const sent = (count = 2, read = 0) => report({ ...base, delivery: { state: IepDeliveryState.SENT, send_on: null, sent_at: "2026-11-26T03:00:00.000Z", guardian_count: count, acknowledged_count: read, note: null, can_manage: false }, publication: { number: 1, report_version: 1, published_at: "2026-11-26T03:00:00.000Z", published_by: by, guardian_count: count, acknowledged_count: read } });
+  const sent = (count = 2, read = 0) => report({ ...base, delivery: { state: IepDeliveryState.SENT, send_on: null, sent_at: "2026-11-26T03:00:00.000Z", guardian_count: count, acknowledged_count: read, note: null, can_send: false }, publication: { number: 1, report_version: 1, published_at: "2026-11-26T03:00:00.000Z", published_by: by, guardian_count: count, acknowledged_count: read } });
   const guardian = (state: IepNoticeState | null, error: string | null = null) => ({ id: crypto.randomUUID(), full_name: "G", relationship: "MOTHER", acknowledged_at: null, notice: state ? { state, at: "2026-11-26T03:00:05.000Z", error } : null });
   const line = (steps: ReturnType<typeof deliveryTrack>, key: string) => steps.find((step) => step.key === key)!;
 
@@ -68,7 +68,7 @@ describe("the way of an approved report to the guardians", () => {
 
   it("tells a delivery planned, held or failed, in its own word and colour", () => {
     const stop = (delivery: NonNullable<typeof base.delivery>) => line(deliveryTrack(report({ ...base, delivery }), []), "portal");
-    const plan = { state: IepDeliveryState.SCHEDULED, send_on: "2026-11-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_manage: true } as const;
+    const plan = { state: IepDeliveryState.SCHEDULED, send_on: "2026-11-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_send: true } as const;
     expect(stop(plan)).toMatchObject({ status: "Scheduled", tone: "info", details: ["Goes out 30 Nov"] });
     expect(stop({ ...plan, state: IepDeliveryState.HELD })).toMatchObject({ status: "Held", tone: "warning" });
     expect(stop({ ...plan, state: IepDeliveryState.FAILED, note: "No guardian" })).toMatchObject({ status: "Failed", tone: "danger", details: ["No guardian"] });

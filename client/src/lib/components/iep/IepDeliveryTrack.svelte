@@ -29,15 +29,18 @@
         <span class="icon"><Icon size={18} aria-hidden="true" /></span>
         <span class="line" aria-hidden="true"></span>
       </div>
-      <p class="title">{step.title}</p>
+      <div class="head">
+        <p class="title">{step.title}</p>
+        <!-- The way to put right a stop is in its own corner, and is there only when that stop is the one that went wrong. -->
+        {#if step.key === "email" && onresend}
+          <Button label={IepDeliveryText.RESEND} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} loading={resending} onclick={onresend} />
+        {/if}
+      </div>
       <Badge label={step.status} tone={step.tone} />
       {#if step.details.length > 0}
         <ul class="details">
           {#each step.details as line, index (index)}<li>{line}</li>{/each}
         </ul>
-      {/if}
-      {#if step.key === "email" && onresend}
-        <Button label={IepDeliveryText.RESEND} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} loading={resending} onclick={onresend} />
       {/if}
     </li>
   {/each}
@@ -115,6 +118,14 @@
 
   p {
     margin: 0;
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    align-self: stretch;
   }
 
   .title {

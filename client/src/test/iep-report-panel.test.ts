@@ -128,7 +128,7 @@ describe("the report on the page of its period", () => {
     expect(screen.queryByRole("list", { name: /on its way to the guardians/i })).toBeNull();
     cleanup();
 
-    const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_manage: false };
+    const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_send: false };
     open({ id: REPORT_ID, status: "APPROVED" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.APPROVED, can_review: false, can_submit: false, delivery }))] });
 
     expect(await screen.findByRole("region", { name: /Delivery to Guardians/ })).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe("the report on the page of its period", () => {
   });
 
   it("puts the delivery to the guardians before the review trail, which is the last of the panel", async () => {
-    const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_manage: false };
+    const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_send: false };
     open({ id: REPORT_ID, status: "APPROVED" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.APPROVED, can_review: false, can_submit: false, delivery }))] });
 
     const trail = await screen.findByRole("region", { name: IepReportText.REVIEW_TRAIL });

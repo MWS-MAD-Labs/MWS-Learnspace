@@ -26,7 +26,7 @@ export const fetchReportQueue = (params: Partial<Record<IepReportQuery, string>>
 export const fetchReport = (reportId: string): Promise<ApiResult<IepReport>> => read(iepReportPath(reportId), reportResponseSchema);
 
 // What the coordinator decides about the delivery of an approved weekly report: send it now, hold it, or choose the day.
-export async function setReportDelivery(reportId: string, body: { expected_version: number } & ({ action: IepDeliveryAction.SEND_NOW | IepDeliveryAction.HOLD } | { action: IepDeliveryAction.SCHEDULE; send_on: string })): Promise<ChangeResult<IepReport>> {
+export async function setReportDelivery(reportId: string, body: { expected_version: number; action: IepDeliveryAction.SEND_NOW }): Promise<ChangeResult<IepReport>> {
   return change(await putJsonWithRefresh(iepReportDeliveryPath(reportId), body), [HttpStatus.OK], parseReport);
 }
 
