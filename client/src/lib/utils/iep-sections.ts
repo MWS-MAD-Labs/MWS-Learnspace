@@ -24,17 +24,14 @@ export function weeklySectionItems({ evidence, attachments, withReport, reportMa
 }
 
 // The addresses of the sections of the month, and the list for the card beside the page.
-export const MONTH_SECTION = { GOALS: "month-goals", PROGRESS: "month-progress", STRATEGY: "month-strategy", NOTES: "month-notes", HOME: "month-home", NARRATIVE: "month-narrative", WEEKS: "month-weeks", REPORT: "month-report" } as const;
+export const MONTH_SECTION = { GOALS: "month-goals", NOTES: "month-notes", NARRATIVE: "month-narrative", WEEKS: "month-weeks", REPORT: "month-report" } as const;
 
-type MonthState = { goals: number; notes: number; parents: number; narrative: boolean; weeksReported: boolean; reported: boolean };
+type MonthState = { goals: number; notes: number; narrative: boolean; weeksReported: boolean; reported: boolean };
 
-export function monthSectionItems({ goals, notes, parents, narrative, weeksReported, reported }: MonthState): SectionItem[] {
+export function monthSectionItems({ goals, notes, narrative, weeksReported, reported }: MonthState): SectionItem[] {
   const list: [string, string, boolean][] = [
-    [MONTH_SECTION.GOALS, IepMonthSectionText.GOALS, goals > 0],
-    [MONTH_SECTION.PROGRESS, IepMonthSectionText.PROGRESS, goals > 0],
-    [MONTH_SECTION.STRATEGY, IepMonthSectionText.STRATEGY_OUTCOME, goals > 0],
-    [MONTH_SECTION.NOTES, IepMonthSectionText.STRENGTHS_CHALLENGES, notes > 0],
-    [MONTH_SECTION.HOME, IepMonthSectionText.HOME_SCHOOL, parents > 0],
+    [MONTH_SECTION.GOALS, IepMonthSectionText.GOALS_PROGRESS, goals > 0],
+    [MONTH_SECTION.NOTES, IepMonthSectionText.NOTES, notes > 0],
     [MONTH_SECTION.NARRATIVE, IepMonthSectionText.NARRATIVE, narrative],
     [MONTH_SECTION.WEEKS, IepMonthSectionText.WEEKS, weeksReported],
     [MONTH_SECTION.REPORT, IepMonthSectionText.REPORT, reported],

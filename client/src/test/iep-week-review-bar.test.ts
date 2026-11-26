@@ -30,13 +30,15 @@ describe("the bar of the report at the top of the week", () => {
     show({ can_review: true });
 
     expect(screen.getByText("Coordinator Review")).toBeInTheDocument();
-    expect(screen.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual(["View", "Revision", "Approve"]);
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim())).toEqual(["View", "Revision", "Approve"]);
+    // View is an icon with its name as the tooltip, not a button with a box and a word.
+    expect(screen.getByRole("button", { name: "View" })).toHaveAttribute("title", "View");
   });
 
   it("gives everyone else only View, and nothing at all while there is no report", async () => {
     show({ can_review: false });
 
-    expect(screen.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual(["View"]);
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["View"]);
     await userEvent.click(screen.getByRole("button", { name: "View" }));
     expect(goto).toHaveBeenCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/view`);
     cleanup();

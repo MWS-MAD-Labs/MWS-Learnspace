@@ -2,17 +2,18 @@
   import { Eye } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, Button } from "#lib/components/ui/index.ts";
+  import { Badge, Button, IconButton } from "#lib/components/ui/index.ts";
   import { IepReportText, IepViewText, IepWeeklyText } from "#lib/constants/copy.ts";
   import { iepReportViewRoute } from "#lib/constants/routes.ts";
-  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { REVISE_PARAM } from "#lib/utils/iep-revision.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
 
   // What is done with the report of the week, at the top of the page of the week where the one who decides looks first: where it stands, the way
   // to look at it, and Approve or Revision for the one who may decide. Revision opens the week as a review, to say which fields to put right.
-  let { state, studentId }: { state: IepReportState | null; studentId: string } = $props();
+  // `onrevise` is what Revision does for a report that is revised in words (the month): the week opens as a review instead.
+  let { state, studentId, onrevise }: { state: IepReportState | null; studentId: string; onrevise?: () => void } = $props();
 
   const shown = $derived(state?.report ?? null);
 
@@ -26,9 +27,9 @@
 {#if state && shown}
   <div class="review" aria-label={IepReportText.REVIEW_BAR}>
     <Badge label={REPORT_STATUS_LABEL[shown.status]} tone={REPORT_STATUS_TONE[shown.status]} />
-    <Button label={IepViewText.VIEW} icon={Eye} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
+    <IconButton label={IepViewText.VIEW} icon={Eye} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
     {#if shown.can_review}
-      <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={revise} />
+      <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={onrevise ?? revise} />
       <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
     {/if}
     <!-- Sent with the week, so this is only its way out when that could not be done. -->

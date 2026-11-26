@@ -1,5 +1,7 @@
-import { IepGoalStatus } from "#lib/constants/iep.ts";
-import { goalScores, reportGoalSections, type GoalScore, type ReportEntry } from "./iep-report.ts";
+import { IepGoalStatus, IepReportStatus } from "#lib/constants/iep.ts";
+import { weekOfMonth } from "./iep-evidence.ts";
+import type { MonthWeekRow } from "./iep-running.ts";
+import { goalScores, reportGoalSections, type GoalScore, type ReportEntry, type ReportWeekNotes } from "./iep-report.ts";
 import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 
 // A goal of the monthly report as the document of the month reads it: where it began, what was done and where it stands.
@@ -35,6 +37,20 @@ export const monthWeeks = (rows: readonly MonthGoalRow[]): string[] => [...new S
 // The score of the goal for the month: the one of the last week it was written, which is where the goal stands at the end of it.
 export const monthScore = (row: MonthGoalRow): number => row.latest.score;
 
-// The points for the parents of the weeks of the month, the first week first, the weeks that have none left out.
-export const monthParentPoints = (notes: readonly { week_starting: string; home_school_points: string[] }[]) =>
-  [...notes].sort((a, b) => a.week_starting.localeCompare(b.week_starting)).filter((week) => week.home_school_points.some((point) => point.trim() !== ""));
+// The notes of the weeks of the month as tabs, the first week first: what the week saw, what was hard, what is for the parents.
+export type MonthWeekTab = { week: string; label: string; strengths: string; challenges: string; special_note: string | null; home: string[] };
+
+export const monthWeekTabs = (notes: readonly ReportWeekNotes[]): MonthWeekTab[] =>
+  [...notes]
+    .sort((a, b) => a.week_starting.localeCompare(b.week_starting))
+    .map((week) => ({ week: week.week_starting, label: `Week ${weekOfMonth(week.week_starting)}`, strengths: week.strengths, challenges: week.challenges, special_note: week.special_note, home: week.home_school_points.filter((point) => point.trim() !== "") }));
+
+// The line under the title of the month: how many of its weeks have their weekly report approved, and its goals.
+export type MonthSummary = { approved: number; total: number; goals: number; achieved: number };
+
+export const monthSummary = (goals: readonly MonthGoalRow[], weeks: readonly Pick<MonthWeekRow, "report">[]): MonthSummary => ({
+  approved: weeks.filter((row) => row.report?.status === IepReportStatus.APPROVED).length,
+  total: weeks.length,
+  goals: goals.length,
+  achieved: goals.filter((goal) => goal.achieved).length,
+});

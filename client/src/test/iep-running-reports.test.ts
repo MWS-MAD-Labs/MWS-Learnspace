@@ -114,17 +114,18 @@ describe("/iep/students/[id]/monthly", () => {
   const open = (detailBody: ReturnType<typeof ok> | null = ok(monthDetail()), listBody = page, routes: Parameters<typeof mockApi>[0] = {}) =>
     openMonthly({ [LIST]: [ok(listBody)], ...(detailBody ? { [PATH]: [detailBody] } : {}), ...routes }, MonthlyPage);
 
-  it("reads the month as numbered sections: the goals once, their scores, what was done, the notes, the points for the parents, the narrative, the weeks and the report", async () => {
+  it("reads the month as five numbered sections under a header that counts its weeks and goals, with the goals in one card each", async () => {
     await open();
 
-    await screen.findByRole("heading", { name: /Goals This Month/ });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Goals This Month", "2Progress Monitoring", "3Strategy and Outcome", "4Strengths and Challenges", "5Home-School Connection", "6Summary Narrative", "7Weeks", "8Monthly Report"]);
-    // A goal is told in the sections of the goals and of what was done, not three times.
-    expect(screen.getAllByText("Greets a classmate by name")).toHaveLength(2);
-    // The table of scores has a column for each week and one for the month, whose score is the one of the last week.
-    const scores = within(screen.getByRole("table", { name: "Progress Monitoring" }));
-    expect(scores.getAllByRole("columnheader").map((cell) => cell.textContent?.trim())).toEqual(["Goal", "W2", "Month"]);
-    expect(scores.getAllByRole("cell").map((cell) => cell.textContent?.trim())).toEqual(["4", "4/5 Consistent"]);
+    await screen.findByRole("heading", { name: /Goals and Progress/ });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Goals and Progress", "2Notes of the Month", "3Summary Narrative", "4Weeks", "5Monthly Report"]);
+    expect(screen.getByRole("heading", { level: 1, name: "IEP Monthly" })).toBeInTheDocument();
+    // A goal is told once, in a card with its score of the month, its weeks and what was done.
+    expect(screen.getAllByText("Greets a classmate by name")).toHaveLength(1);
+    const card = within(screen.getByRole("article"));
+    expect(card.getByText("Month Score")).toBeInTheDocument();
+    expect(card.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())).toEqual(["W2 4"]);
+    expect(card.getByText("4/5")).toBeInTheDocument();
     expect(screen.getByText("Warm and eager")).toBeInTheDocument();
     const weeks = within(screen.getByRole("table", { name: "Weeks of the month" }));
     expect(weeks.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))[0]).toEqual(["Week 1", "2 Nov to 8 Nov 2026", "Approved"]);
