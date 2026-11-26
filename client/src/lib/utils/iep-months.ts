@@ -1,4 +1,3 @@
-import { weekLabelParts } from "./iep-evidence.ts";
 import { monthLabelParts } from "./iep-sections.ts";
 import { planHasWeeks, planMonthName, withWeek } from "./iep.ts";
 import type { IepPlanItem } from "#lib/validation/iep.ts";
@@ -16,6 +15,6 @@ export function readyMonths(plans: readonly IepPlanItem[], route: string, except
     .map((plan) => {
       const first = plan.units[0]?.week_starting ?? plan.period_start;
       const { name, year } = monthLabelParts(planMonthName(plan));
-      return { id: plan.id, name, year, week: `${plan.units[0]?.week_number ?? 1} · ${weekLabelParts(first)[1]}`, href: withWeek(route, first) };
+      return { id: plan.id, name, year, week: String(plan.units[0]?.week_number ?? 1), href: withWeek(route, first) };
     });
 }

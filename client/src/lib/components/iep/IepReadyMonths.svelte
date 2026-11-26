@@ -80,6 +80,7 @@
     border-radius: var(--radius-lg);
     background: var(--color-primary-soft);
     color: var(--color-primary);
+    text-decoration: none;
     @include transition(border-color, background-color);
 
     &:hover {
