@@ -51,7 +51,7 @@ export const DEV_ACTORS: readonly DevActor[] = [
     id: "kepala-sekolah",
     name: "Kepala Sekolah",
     role: "Principal",
-    permissions: [Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_APPROVE, Permission.DIRECTORY_READ, Permission.MTSS_READ, Permission.MTSS_MANAGE],
+    permissions: [Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_APPROVE, Permission.DIRECTORY_READ, Permission.IEP_READ, Permission.IEP_APPROVE, Permission.MTSS_READ, Permission.MTSS_MANAGE],
     unit: UnitKey.ELEMENTARY,
     entitled: true,
     covers: "UAT-16 to 19, 26, 29, 12, 13",

@@ -180,7 +180,7 @@ const PERIOD_WORDS: IepReportWords = { when: "Period", addressed: "IEP Goal(s) a
 export const IEP_REPORT_WORDS: Record<"WEEKLY" | "MONTHLY" | "MID_SEMESTER" | "SEMESTER", IepReportWords> = { WEEKLY: WEEK_WORDS, MONTHLY: PERIOD_WORDS, MID_SEMESTER: PERIOD_WORDS, SEMESTER: PERIOD_WORDS };
 export const IEP_NARRATIVE_TITLE = "Narrative Summary";
 
-// The reports that go to the guardians on their own day: the weekly one when its week ends, and the one of the semester when the semester
-// ends. The monthly and the mid semester ones are shared by hand.
-export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.SEMESTER];
+// The reports that go to the guardians on their own day: the weekly one when its week ends, the monthly one when its month ends, and the one
+// of the semester when the semester ends. The mid semester one is shared by hand.
+export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.MONTHLY, IepReportType.SEMESTER];
 export const isDeliveredBySchedule = (type: IepReportType) => DELIVERED_BY_SCHEDULE.includes(type);

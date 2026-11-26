@@ -716,7 +716,7 @@ describe("the monthly, mid semester and semester reports", () => {
   });
 });
 
-describe("delivery of the report of the semester to the guardians", () => {
+describe("delivery of the reports of the semester and of the month to the guardians", () => {
   const today = () => todayIn(SCHOOL_TIME_ZONE);
   const approvedSemester = async () => {
     await approvedWeeks([W1]);
@@ -754,7 +754,7 @@ describe("delivery of the report of the semester to the guardians", () => {
     expect(await prismaClient.iepReportPublication.count({ where: { report_id: finished.id } })).toBe(1);
   });
 
-  it("is taken away by a revision asked by the director, and is not made for the monthly and the mid semester reports", async () => {
+  it("is taken away by a revision asked by the principal, and is made for the monthly report at the end of its month", async () => {
     await IepReportAutomationService.syncStudent(world.id("ana"));
     await approvedWeeks([W1]);
     const cookie = await signIn(teacher, WRITER);
@@ -767,9 +767,11 @@ describe("delivery of the report of the semester to the guardians", () => {
     const monthSent = (await submit(cookie, month)).body.data!;
     const monthDone = (await decide(await signIn(director, DIRECTOR), "director", (await decide(await signIn(coordinator, MANAGER), "coordinator", monthSent)).body.data!)).body.data!;
     expect(monthDone.status).toBe(IepReportStatus.APPROVED);
-    expect(monthDone.delivery).toBeNull();
+    // The monthly report is scheduled once the second stage approved it, for the end of the month or today when that day has passed.
+    expect(monthDone.delivery).toMatchObject({ state: "SCHEDULED", sent_at: null });
+    expect(monthDone.delivery!.send_on! >= monthDone.period_end || monthDone.delivery!.send_on === today()).toBe(true);
     const stored = await prismaClient.iepReport.findUniqueOrThrow({ where: { id: monthDone.id }, select: { delivery_state: true } });
-    expect(stored.delivery_state).toBeNull();
+    expect(stored.delivery_state).toBe("SCHEDULED");
   });
 });
 
