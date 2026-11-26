@@ -1,5 +1,5 @@
 import { IepReviewCommand, IepReviewStage } from "../constants/iep";
-import { IepReadiness } from "../generated/prisma/client";
+import { IepReadiness, IepReportStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepEvidenceService } from "../service/iep-evidence-service";
@@ -54,7 +54,8 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   // The weekly report was built when the week was submitted; it is sent and approved by the coordinator, which ends its review.
   const approve = async (week: string) => {
     const report = await IepReportService.get((await prismaClient.iepReport.findFirstOrThrow({ where: { plan_id: planId, period_start: parseIsoDate(week) }, select: { id: true } })).id, teacher);
-    const sent = await IepReportService.submit(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
+    // Submitting the week already sent it to the coordinator; one that was not is sent now.
+    const sent = report.status === IepReportStatus.COORDINATOR_REVIEW ? report : await IepReportService.submit(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
     await IepReportReviewService.decide(sent.id, IepReviewStage.COORDINATOR, { command: IepReviewCommand.APPROVE, expected_version: sent.version, expected_report_version_id: sent.current.id }, coordinator);
   };
 

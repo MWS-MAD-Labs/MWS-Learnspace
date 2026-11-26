@@ -45,7 +45,7 @@ const SAMPLE_INSTRUMENT = {
 type Principals = Map<string, AuthPrincipal>;
 
 // A person signed in as a UAT actor would be, built without a Hub cookie: the services only read the user and the person id.
-async function principalOf(actor: DevActor, unitCentralId: string): Promise<AuthPrincipal> {
+export async function principalOf(actor: DevActor, unitCentralId: string): Promise<AuthPrincipal> {
   const user = await UserService.upsertFromHub({
     personId: actor.personId,
     email: actor.email,
