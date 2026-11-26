@@ -86,7 +86,6 @@
       {IepEvidenceText.CROP_SAVED_AT}
       {outputLabel()}
       {#if rect}<span class="cut">{IepEvidenceText.CROP_CUT_FROM} {cutLabel(rect)}</span>{/if}
-      {#if !week.canZoomIn && week.cropView.zoom > 1}<span class="limit">{IepEvidenceText.CROP_LIMIT}</span>{/if}
     </p>
     {#if week.attachError}<p class="error" role="alert">{week.attachError}</p>{/if}
   </div>
@@ -114,7 +113,6 @@
     font-size: var(--text-sm);
   }
 
-  .limit,
   .cut {
     display: block;
     color: var(--color-text-muted);

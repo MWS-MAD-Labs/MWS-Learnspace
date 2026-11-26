@@ -123,12 +123,26 @@
 <Dialog id="iep-photo-crop" title={IepEvidenceText.CROP_TITLE} open={week.cropping} onclose={() => week.cancelCrop()}>
   <IepPhotoCropper state={week} />
   {#snippet footer()}
-    <Button label={IepEvidenceText.ATTACH_CANCEL} variant={ButtonVariant.GHOST} disabled={week.cropBusy || week.uploading} onclick={() => week.cancelCrop()} />
-    <Button label={IepEvidenceText.CROP_USE} loading={week.cropBusy || week.uploading} disabled={week.attachError === IepEvidenceText.ATTACH_SMALL_ERROR} onclick={() => week.applyCrop()} />
+    <div class="pair">
+      <Button label={IepEvidenceText.ATTACH_CANCEL} variant={ButtonVariant.OUTLINE} disabled={week.cropBusy || week.uploading} onclick={() => week.cancelCrop()} />
+      <Button label={IepEvidenceText.CROP_USE} loading={week.cropBusy || week.uploading} disabled={week.attachError === IepEvidenceText.ATTACH_SMALL_ERROR} onclick={() => week.applyCrop()} />
+    </div>
   {/snippet}
 </Dialog>
 
 <style lang="scss">
+  // Cancel on the left and Save on the right, the same size.
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, 7rem);
+    gap: var(--space-2);
+
+    :global(.button) {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
   .files {
     display: flex;
     flex-direction: column;

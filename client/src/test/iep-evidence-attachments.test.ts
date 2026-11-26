@@ -328,7 +328,7 @@ describe("choosing what part of a photo stays", () => {
     expect(Number(slider.value)).toBeCloseTo(1.75);
   });
 
-  it("stops zooming where the photo would lose the least size, and says so", async () => {
+  it("stops zooming where the photo would lose the least size", async () => {
     const dialog = await choose();
 
     await fireEvent.input(dialog.getByRole("slider", { name: IepEvidenceText.CROP_ZOOM }), { target: { value: "99" } });
@@ -336,7 +336,7 @@ describe("choosing what part of a photo stays", () => {
     expect(dialog.getByRole("button", { name: IepEvidenceText.CROP_ZOOM_IN })).toBeDisabled();
     expect(dialog.getByText(/Saved at 1600 x 1200 px/)).toBeInTheDocument();
     expect(dialog.getByText("Cut from 800 x 600 px")).toBeInTheDocument();
-    expect(dialog.getByText(IepEvidenceText.CROP_LIMIT)).toBeInTheDocument();
+    expect(dialog.queryByText(/as close as this photo goes/)).toBeNull();
   });
 
   it("moves the photo with the arrows", async () => {
