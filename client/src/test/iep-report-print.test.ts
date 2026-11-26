@@ -16,7 +16,7 @@ const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001", reportId: "c4d10000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/x") } }));
 
-const { default: PrintPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/print/+page.svelte");
+const { default: PrintPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/view/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 const { default: Harness } = await import("./harness/IepStudentReadyHarness.svelte");
 
@@ -34,7 +34,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe("/iep/students/[id]/reports/[reportId]/print", () => {
+describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
   it("opens with a table of the facts as the paper has them: the student, the grade and class, the week and the SE teacher", async () => {
     await open();
 
@@ -184,7 +184,7 @@ describe("the weeks beside the sheet of a weekly report", () => {
     goto.mockClear();
     await userEvent.click(within(weeks).getByRole("button", { name: /^Week 3, September 2026/ }));
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${OTHER}/print`));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${OTHER}/view`));
   });
 
   it("moves between the reports of the semester from a report of the semester, in place of the weeks", async () => {
@@ -201,7 +201,7 @@ describe("the weeks beside the sheet of a weekly report", () => {
     await switcher.findAllByRole("button");
     expect(switcher.getAllByRole("button").map((button) => button.textContent?.replace(/\s+/g, " ").trim())).toEqual([expect.stringMatching(/^Mid Semester/), expect.stringMatching(/^Semester/)]);
     await userEvent.click(switcher.getAllByRole("button")[0]!);
-    expect(goto).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/print`);
+    expect(goto).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/view`);
     expect(screen.queryByText("Weeks")).toBeNull();
   });
 });

@@ -190,7 +190,7 @@ describe("the tabs of a student", () => {
     expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID, IepReportType.WEEKLY)).toBe(`${base}/weekly`);
     expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID, IepReportType.MONTHLY)).toBe(`${base}/monthly`);
     expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID, IepReportType.MID_SEMESTER)).toBe(`${base}/program`);
-    expect(activeTabHref(`${base}/reports/abc/print`, tabs, IEP_STUDENT_ID, IepReportType.SEMESTER)).toBe(`${base}/program`);
+    expect(activeTabHref(`${base}/reports/abc/view`, tabs, IEP_STUDENT_ID, IepReportType.SEMESTER)).toBe(`${base}/program`);
     // Until the type is read no tab is held, not the overview every address starts with.
     expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID)).toBeUndefined();
     expect(activeTabHref(`${base}/plan/goal`, tabs, IEP_STUDENT_ID)).toBe(`${base}/plan`);
@@ -517,7 +517,7 @@ describe("where a week of the card of weeks leads from a report", () => {
 
   it("opens the page of the week, or the sheet of its report for print, and the page of the week when it has no report", () => {
     expect(weekReportTarget([plan], IEP_STUDENT_ID, "2026-11-01")).toBe(`${base}/weekly?week=2026-11-01`);
-    expect(weekReportTarget([plan], IEP_STUDENT_ID, "2026-11-01", true)).toBe(`${base}/reports/c4d10000-0000-4000-8000-0000000000a1/print`);
+    expect(weekReportTarget([plan], IEP_STUDENT_ID, "2026-11-01", true)).toBe(`${base}/reports/c4d10000-0000-4000-8000-0000000000a1/view`);
     expect(weekReportTarget([plan], IEP_STUDENT_ID, "2026-11-09")).toBe(`${base}/weekly?week=2026-11-09`);
   });
 
@@ -531,7 +531,7 @@ describe("where a week of the card of weeks leads from a report", () => {
 
   it("tells a report page and a sheet for print from the rest of the student", () => {
     expect(onReportPage(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(true);
-    expect(onPrintPage(`${base}/reports/abc/print`, IEP_STUDENT_ID)).toBe(true);
+    expect(onPrintPage(`${base}/reports/abc/view`, IEP_STUDENT_ID)).toBe(true);
     expect(onPrintPage(`${base}/reports/abc`, IEP_STUDENT_ID)).toBe(false);
     expect(onReportPage(`${base}/weekly`, IEP_STUDENT_ID)).toBe(false);
   });

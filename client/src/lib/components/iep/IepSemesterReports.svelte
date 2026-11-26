@@ -9,7 +9,7 @@
 
   // The Mid Semester and Semester reports of the student, each told where it stands, with its narrative, its review trail and its delivery to the
   // guardians: the one of the semester goes to them by itself at the end of the semester.
-  let { studentId }: { studentId: string } = $props();
+  let { studentId, sheetHref }: { studentId: string; sheetHref: string } = $props();
   // svelte-ignore state_referenced_locally
   const state = new IepSemesterReportsState(studentId);
 
@@ -30,7 +30,7 @@
               <h2>{REPORT_TYPE_LABEL[item.report_type]}</h2>
               <span class="muted">{reportPeriodShort(item.period_start, item.period_end)}</span>
             </header>
-            <IepReportPanel {studentId} report={{ id: item.id, status: item.status }} withNarrative />
+            <IepReportPanel {studentId} report={{ id: item.id, status: item.status }} withNarrative sheet={{ href: sheetHref }} />
           </article>
         </Card>
       {/each}

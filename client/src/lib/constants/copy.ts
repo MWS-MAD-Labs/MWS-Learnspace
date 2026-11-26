@@ -1136,7 +1136,6 @@ export enum IepReportText {
   APPROVED_DONE = "Report approved.",
   REVISION_DONE = "Revision requested.",
   NARRATIVE_SAVED = "Narrative saved.",
-  PREVIEW_PDF = "Preview PDF",
   MONTHS = "Months",
   NARRATIVE_TITLE = "Narrative Summary",
   OPEN_PLAN = "Open Plan",
@@ -1535,7 +1534,6 @@ export enum IepDeliveryText {
   READ = "read it",
   OF = "of",
   RECEIVE_NOTE = "Guardians get an email, then read this same sheet in the portal.",
-  PREVIEW = "Preview as Guardian",
   PREVIEW_NOTE = "This is what guardians read. Nothing here is marked as read.",
   PREVIEW_FAILED = "The preview could not be read.",
   BACK = "Back to Report",
@@ -1553,6 +1551,10 @@ export enum IepDeliveryText {
   STATUS = "Status",
   TRACK_CAPTION = "Where the report is on its way to the guardians",
   TRACK_APPROVED = "Approved",
+  TRACK_FOR_COORDINATOR = "Waiting for the SE Coordinator",
+  TRACK_FOR_DIRECTOR = "Waiting for the Director",
+  TRACK_REVISION = "Revision requested",
+  TRACK_NOT_SENT = "Not sent for review yet",
   TRACK_PORTAL = "Sent to Portal",
   TRACK_EMAIL = "Email Notice",
   TRACK_READ = "Read by Guardians",
@@ -2788,13 +2790,10 @@ export enum IepProgramText {
   RETURN_TITLE = "Send the IEP back",
   REOPEN_TITLE = "Reopen the IEP",
   INCOMPLETE_HINT = "Fill in the sections with a border before sending.",
-  DOCUMENT = "IEP Document",
-  OPEN_SHEET = "Open IEP Sheet",
-  SEMESTER_REPORTS = "Semester Reports",
   DATE_TO = "to",
+  CONSENT_LATER = "The consent is recorded once the IEP is with the coordinator.",
   WAITING_HINT = "The IEP is with the coordinator. It is written again only after it is sent back.",
   APPROVED_HINT = "The IEP is approved. The coordinator reopens it to change it.",
-  CONSENT_LATER = "The consent is recorded once the IEP is with the coordinator.",
   APPROVED_BY = "Approved by",
   SENT = "Sent",
   NOT_ASSIGNED = "Not assigned in Central",
@@ -2997,6 +2996,16 @@ export enum IepCatalogKindLabel {
 }
 
 // The words kept for each score, for the narrative of a month or a semester.
+// The page where a report is looked at, as the sheet or as the guardians read it.
+export enum IepViewText {
+  MODE_LABEL = "View As",
+  PDF = "PDF",
+  GUARDIAN = "Guardian",
+  VIEW = "View",
+  IEP_SEMESTER = "IEP Semester",
+  PROGRESS_REPORT = "Progress Report",
+}
+
 export enum IepNarrativeText {
   TITLE = "My Narrative Texts",
   INTRO = "Your own text for each score, used for all your students. Insert one into the narrative of a student, then change it there before saving. Changing a text here does not change a report that was already written.",

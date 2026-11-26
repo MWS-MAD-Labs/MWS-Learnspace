@@ -2,7 +2,6 @@
   import { ArrowLeft } from "@lucide/svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
   import IepReportPublication from "#lib/components/iep/IepReportPublication.svelte";
   import GuardianReportPage from "#lib/components/guardian/GuardianReportPage.svelte";
   import { Badge, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
@@ -19,7 +18,10 @@
   import { reportTitle } from "#lib/utils/iep-report.ts";
 
   // What the guardians will read, as the sheet they get, before it goes: the same words, the same PDF, nothing to mark as read.
-  const state = new IepReportState(page.params.reportId ?? "");
+  let { studentId, reportId }: { studentId: string; reportId: string } = $props();
+
+  // svelte-ignore state_referenced_locally
+  const state = new IepReportState(reportId);
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const student = useIepStudent();
   const copy = $derived(state.preview ? guardianCopyOf(state.reportId, state.preview) : null);
@@ -52,7 +54,7 @@
           <GuardianReportPage report={copy} pdfPath={iepReportGuardianPreviewPdfPath(state.reportId)} preview>
             {#snippet lead()}
               <div class="head">
-                <IconLink href={reportHomeRoute(page.params.id ?? "", { id: state.reportId, report_type: copy.report_type, period_start: copy.period_start })} label={IepDeliveryText.BACK} icon={ArrowLeft} />
+                <IconLink href={reportHomeRoute(studentId, { id: state.reportId, report_type: copy.report_type, period_start: copy.period_start })} label={IepDeliveryText.BACK} icon={ArrowLeft} />
                 <h1>{reportTitle(copy.report.report_type)}</h1>
                 <span class="who">{copy.report.student.full_name}</span>
                 {#if badge}<Badge label={badge.label} tone={badge.tone} />{/if}
@@ -64,7 +66,7 @@
         <aside class="side" aria-label={IepDeliveryText.TITLE}><IepReportPublication {state} /></aside>
       </div>
     {:else if state.previewFailed}
-      <IconLink href={iepWeeklyRoute(page.params.id ?? "")} label={IepDeliveryText.BACK} icon={ArrowLeft} />
+      <IconLink href={iepWeeklyRoute(studentId)} label={IepDeliveryText.BACK} icon={ArrowLeft} />
       <ErrorState title={IepDeliveryText.PREVIEW_FAILED} onretry={() => state.loadPreview()} />
     {:else}
       <InlineLoader label={IepReportText.LOADING} />

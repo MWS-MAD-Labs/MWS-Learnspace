@@ -1,3 +1,5 @@
+import { IEP_VIEW_PARAM, IepViewMode } from "./iep.ts";
+
 export enum Route {
   HOME = "/",
   AUTH_SSO = "/auth/sso",
@@ -26,11 +28,12 @@ export const observationRoute = (assignmentId: string) => `${Route.OBSERVATIONS}
 
 export const iepStudentReportsRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/reports`;
 export const iepReportRoute = (studentId: string, reportId: string) => `${iepStudentReportsRoute(studentId)}/${encodeURIComponent(reportId)}`;
-export const iepReportGuardianRoute = (studentId: string, reportId: string) => `${iepReportRoute(studentId, reportId)}/guardian`;
-export const iepReportPrintRoute = (studentId: string, reportId: string) => `${iepReportRoute(studentId, reportId)}/print`;
+// Where a report is looked at, as the sheet (the default) or as the guardians read it.
+export const iepReportViewRoute = (studentId: string, reportId: string, mode: IepViewMode = IepViewMode.PDF) =>
+  `${iepReportRoute(studentId, reportId)}/view${mode === IepViewMode.GUARDIAN ? `?${IEP_VIEW_PARAM}=${IepViewMode.GUARDIAN}` : ""}`;
 export const iepEvidenceRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/evidence`;
 export const iepProgramRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/program`;
-export const iepProgramPrintRoute = (studentId: string) => `${iepProgramRoute(studentId)}/print`;
+export const iepProgramViewRoute = (studentId: string) => `${iepProgramRoute(studentId)}/view`;
 export const iepWeeklyRoute = (studentId: string) => `${iepStudentRoute(studentId)}/weekly`;
 export const iepMonthlyRoute = (studentId: string) => `${iepStudentRoute(studentId)}/monthly`;
 export const iepMonthRoute = (studentId: string, month: string) => `${iepMonthlyRoute(studentId)}/${encodeURIComponent(month)}`;

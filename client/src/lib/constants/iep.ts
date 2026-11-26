@@ -154,3 +154,14 @@ export enum IepCoverageStatus {
   EXCUSED = "EXCUSED",
   UPCOMING = "UPCOMING",
 }
+
+// The two ways to look at a report on its page of view: the sheet as it is printed, and as the guardians read it. The address names it.
+export enum IepViewMode {
+  PDF = "pdf",
+  GUARDIAN = "guardian",
+}
+
+export const IEP_VIEW_PARAM = "as";
+
+// The reports that go to the guardians by themselves once approved, the weekly one and the one of the semester (the others are sent by hand).
+export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.SEMESTER];

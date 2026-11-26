@@ -18,7 +18,7 @@ import {
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepMonthlyRoute, iepProgramRoute, iepReportPrintRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -290,13 +290,13 @@ export function activeTabHref(pathname: string, tabs: readonly IepStudentTab[], 
 
 // A page of a report, and the sheet of it for print: the report is a page of its own, whatever its type.
 export const onReportPage = (pathname: string, studentId: string) => pathname === iepStudentReportsRoute(studentId) || pathname.startsWith(`${iepStudentReportsRoute(studentId)}/`);
-export const onPrintPage = (pathname: string, studentId: string) => onReportPage(pathname, studentId) && pathname.endsWith("/print");
+export const onPrintPage = (pathname: string, studentId: string) => onReportPage(pathname, studentId) && pathname.endsWith("/view");
 
 // Where a week of the card of weeks leads from a report: the weekly report of that week when it has one, else the page of the week.
 export function weekReportTarget(plans: readonly IepPlanItem[], studentId: string, start: string, sheet = false): string {
   const unit = planHolding(plans, start)?.units.find((item) => item.week_starting === start);
   if (!unit?.report) return withWeek(iepWeeklyRoute(studentId), start);
-  return sheet ? iepReportPrintRoute(studentId, unit.report.id) : withWeek(iepWeeklyRoute(studentId), start);
+  return sheet ? iepReportViewRoute(studentId, unit.report.id) : withWeek(iepWeeklyRoute(studentId), start);
 }
 
 // The page where a report is told, decided on and sent: there is no page of the report itself. A weekly report is on the page of its week, a

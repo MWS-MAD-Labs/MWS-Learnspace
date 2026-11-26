@@ -14,9 +14,9 @@ import { CATALOG, PROGRAM_ID, completeContent, iepProgram, programList } from ".
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
-vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep/students/x/program/print") } }));
+vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep/students/x/program/view") } }));
 
-const { default: PrintPage } = await import("../routes/(app)/iep/students/[id]/program/print/+page.svelte");
+const { default: PrintPage } = await import("../routes/(app)/iep/students/[id]/program/view/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const LIST = iepStudentProgramsPath(IEP_STUDENT_ID);
@@ -52,7 +52,7 @@ describe("the IEP of the semester laid out for paper", () => {
   });
 });
 
-describe("/iep/students/[id]/program/print", () => {
+describe("/iep/students/[id]/program/view", () => {
   it("holds the nine sections one after the other with their numbers, and the signatures at the end", async () => {
     open();
 
@@ -139,7 +139,7 @@ describe("/iep/students/[id]/program/print", () => {
     expect(switcher.getAllByRole("button").length).toBe(2);
     expect(switcher.getAllByRole("button").filter((button) => button.getAttribute("aria-current") === "true")).toHaveLength(1);
     await userEvent.click(switcher.getByRole("button", { name: /Semester 1 2025\/2026/ }));
-    expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/program/print?program=99999999-9999-4999-8999-999999999999`);
+    expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/program/view?program=99999999-9999-4999-8999-999999999999`);
     expect(screen.getByRole("button", { name: IepPrintText.PRINT })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: IepPrintText.BACK_PROGRAM })).toBeInTheDocument();
   });

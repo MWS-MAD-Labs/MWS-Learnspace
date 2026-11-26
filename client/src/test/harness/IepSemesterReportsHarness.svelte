@@ -3,4 +3,4 @@
   import { IEP_STUDENT_ID } from "../iep-fixtures.ts";
 </script>
 
-<IepSemesterReports studentId={IEP_STUDENT_ID} />
+<IepSemesterReports studentId={IEP_STUDENT_ID} sheetHref="/iep/students/x/program/view?program=p" />

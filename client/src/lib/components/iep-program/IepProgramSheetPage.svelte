@@ -9,7 +9,7 @@
   import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPrintText, IepProgramText } from "#lib/constants/copy.ts";
-  import { iepProgramPrintRoute, iepProgramRoute } from "#lib/constants/routes.ts";
+  import { iepProgramViewRoute, iepProgramRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE } from "#lib/utils/iep-program.ts";
@@ -66,7 +66,7 @@
           <Button label={IepPrintText.BACK_PROGRAM} variant={ButtonVariant.OUTLINE} onclick={() => goto(iepProgramRoute(studentId))} />
         </div>
         {#if semesters.length > 1}
-          <PrintSwitcher title={IepPrintText.SEMESTERS} entries={semesters} onpick={(id) => goto(`${iepProgramPrintRoute(studentId)}?program=${id}`)} />
+          <PrintSwitcher title={IepPrintText.SEMESTERS} entries={semesters} onpick={(id) => goto(`${iepProgramViewRoute(studentId)}?program=${id}`)} />
         {/if}
       {/snippet}
     </PrintSheetLayout>

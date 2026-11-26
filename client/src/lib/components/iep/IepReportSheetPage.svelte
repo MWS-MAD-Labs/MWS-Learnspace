@@ -11,7 +11,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
   import { IepReportType } from "#lib/constants/iep.ts";
-  import { iepReportPrintRoute } from "#lib/constants/routes.ts";
+  import { iepReportViewRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { IepSemesterReportsState } from "#lib/stores/iep-semester-reports.svelte.ts";
@@ -85,7 +85,7 @@
         {#if student && report.report_type === IepReportType.WEEKLY}
           <IepStudentWeeks onpick={(day) => pickWeek(day)} />
         {:else if report.report_type === IepReportType.MID_SEMESTER || report.report_type === IepReportType.SEMESTER}
-          <PrintSwitcher title={IepPrintText.SEMESTER_REPORTS} entries={semesterEntries} onpick={(id) => goto(iepReportPrintRoute(studentId, id))} />
+          <PrintSwitcher title={IepPrintText.SEMESTER_REPORTS} entries={semesterEntries} onpick={(id) => goto(iepReportViewRoute(studentId, id))} />
         {/if}
       {/snippet}
     </PrintSheetLayout>

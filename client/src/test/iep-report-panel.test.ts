@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepReportDecisionPath, iepReportPath, iepReportPublicationsPath, iepReportSubmitPath, iepReportNarrativePath } from "#lib/constants/api.ts";
-import { IepReportText, IepWeeklyText } from "#lib/constants/copy.ts";
+import { IepDeliveryText, IepReportText, IepViewText, IepWeeklyText } from "#lib/constants/copy.ts";
 import { IepDeliveryState, IepPlanStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -48,14 +48,14 @@ describe("the report on the page of its period", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("puts Preview PDF first for everyone, and it opens the sheet of the report", async () => {
+  it("puts View first for everyone, and it opens the page of view of the report", async () => {
     open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false }))] });
 
-    const preview = await screen.findByRole("button", { name: IepReportText.PREVIEW_PDF });
+    const preview = await screen.findByRole("button", { name: IepViewText.VIEW });
     expect(screen.getAllByRole("button")[0]).toBe(preview);
     await userEvent.click(preview);
 
-    expect(goto).toHaveBeenCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/print`);
+    expect(goto).toHaveBeenCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/view`);
   });
 
   it("tells the SE teacher that the report waits for the coordinator, with the trail and nothing to decide or send", async () => {
@@ -116,6 +116,14 @@ describe("the report on the page of its period", () => {
 
   it("holds the delivery to the guardians of an approved report, and nothing of it for a report that is not approved", async () => {
     open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false }))] });
+    await screen.findByText(IepWeeklyText.WAITING);
+    // A report that goes to the guardians by itself shows the way from the start, and its first stop is not reached yet.
+    const track = within(screen.getByRole("list", { name: /on its way to the guardians/i }));
+    expect(track.getByText(IepDeliveryText.TRACK_FOR_COORDINATOR)).toBeInTheDocument();
+    cleanup();
+
+    // One that is sent by hand has nothing of it until it is approved.
+    open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ report_type: IepReportType.MONTHLY, status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false }))] });
     await screen.findByText(IepWeeklyText.WAITING);
     expect(screen.queryByRole("list", { name: /on its way to the guardians/i })).toBeNull();
     cleanup();

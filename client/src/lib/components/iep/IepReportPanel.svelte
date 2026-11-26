@@ -3,9 +3,9 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { Badge, Button } from "#lib/components/ui/index.ts";
-  import { IepDeliveryText, IepReportText, IepRunningText, IepWeeklyText } from "#lib/constants/copy.ts";
+  import { IepReportText, IepRunningText, IepViewText, IepWeeklyText } from "#lib/constants/copy.ts";
   import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-  import { iepReportGuardianRoute, iepReportPrintRoute } from "#lib/constants/routes.ts";
+  import { iepReportViewRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
@@ -19,7 +19,7 @@
   // with the decision and the sending that the viewer may make, then the narrative of a semester, the review trail, and the delivery to the
   // guardians. What each viewer may press comes from the report itself, so the SE teacher, the coordinator and the director each see theirs.
   // `report` is the one of another period such as the month or the semester; left out, it is the report of the week looked at.
-  let { studentId, report: given, empty, withNarrative = false, onchanged }: { studentId: string; report?: { id: string; status: string } | null; empty?: string; withNarrative?: boolean; onchanged?: () => void } = $props();
+  let { studentId, report: given, empty, withNarrative = false, sheet, onchanged }: { studentId: string; report?: { id: string; status: string } | null; empty?: string; withNarrative?: boolean; sheet?: { href: string }; onchanged?: () => void } = $props();
 
   const student = useIepStudent();
   const plan = $derived(student.plans.find((item) => item.id === student.design?.plan?.id) ?? null);
@@ -54,9 +54,14 @@
       <div class="top">
         <Badge label={REPORT_STATUS_LABEL[shown.status]} tone={REPORT_STATUS_TONE[shown.status]} />
         <div class="actions">
-          <!-- The two ways to look at the report, side by side: the sheet as it is printed, and as the guardians read it. -->
-          <Button label={IepReportText.PREVIEW_PDF} icon={FileText} size={ButtonSize.COMPACT} onclick={() => goto(iepReportPrintRoute(studentId, shown.id))} />
-          <Button label={IepDeliveryText.PREVIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportGuardianRoute(studentId, shown.id))} />
+          <!-- One way to look at the report; there, a toggle moves between the sheet as it is printed and as the guardians read it. The report of a
+               semester also has the IEP of the semester beside it. -->
+          {#if sheet}
+            <Button label={IepViewText.IEP_SEMESTER} icon={FileText} size={ButtonSize.COMPACT} onclick={() => goto(sheet.href)} />
+            <Button label={IepViewText.PROGRESS_REPORT} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
+          {:else}
+            <Button label={IepViewText.VIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
+          {/if}
           {#if shown.can_review}
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.openRevision()} />
             <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />

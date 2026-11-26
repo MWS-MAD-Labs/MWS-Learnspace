@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { iepProgramViewRoute } from "#lib/constants/routes.ts";
   import { onMount } from "svelte";
   import { page } from "$app/state";
-  import IepProgramDocumentCard from "#lib/components/iep-program/IepProgramDocumentCard.svelte";
   import IepSemesterReports from "#lib/components/iep/IepSemesterReports.svelte";
   import ConsentSection from "#lib/components/iep-program/ConsentSection.svelte";
   import GoalsSection from "#lib/components/iep-program/GoalsSection.svelte";
@@ -99,7 +99,6 @@
     </header>
     <div class="layout">
       <div class="sections">
-        <IepProgramDocumentCard {program} studentId={page.params.id!} />
         <IdentitySection {state} />
         <TeamSection {state} />
         <PerformanceSection {state} />
@@ -110,7 +109,7 @@
         <HomeSection {state} />
         <ConsentSection {state} />
         <!-- The reports of the semester come after the IEP, as the report of a week comes after its week. -->
-        <IepSemesterReports studentId={page.params.id!} />
+        <IepSemesterReports studentId={page.params.id!} sheetHref="{iepProgramViewRoute(page.params.id!)}?program={program.id}" />
         <ProgramSaveBar {state} />
       </div>
       <ProgramIndex {state} />

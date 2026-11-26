@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepReportPath, iepReportPublicationsPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { IepPlanStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
@@ -8,7 +9,8 @@ import { report, reportItem } from "./iep-report-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
-vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
+const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
+vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 
 const { default: Harness } = await import("./harness/IepStudentReadyHarness.svelte");
@@ -37,11 +39,21 @@ describe("the reports of the semester on the page of the semester", () => {
 
     const midPanel = within(await screen.findByRole("article", { name: /^Mid Semester/ }));
     expect(screen.getAllByRole("article").map((article) => article.getAttribute("id"))).toEqual([`report-${mid.id}`, `report-${semester.id}`]);
-    expect(await midPanel.findByRole("button", { name: "Preview PDF" })).toBeInTheDocument();
+    // The report of a semester has two ways to look: the IEP of the semester and the progress report, in place of the one View of a week.
+    expect(await midPanel.findByRole("button", { name: "IEP Semester" })).toBeInTheDocument();
+    expect(midPanel.getByRole("button", { name: "Progress Report" })).toBeInTheDocument();
+    expect(midPanel.queryByRole("button", { name: "View" })).toBeNull();
     expect(await midPanel.findByRole("button", { name: "Approve" })).toBeInTheDocument();
     const semesterPanel = within(screen.getByRole("article", { name: /^Semester/ }));
-    expect(await semesterPanel.findByRole("button", { name: "Preview PDF" })).toBeInTheDocument();
+    expect(await semesterPanel.findByRole("button", { name: "IEP Semester" })).toBeInTheDocument();
+    expect(semesterPanel.getByRole("button", { name: "Progress Report" })).toBeInTheDocument();
     expect(semesterPanel.queryByRole("button", { name: "Approve" })).toBeNull();
+
+    // IEP Semester opens the sheet of the IEP, and Progress Report opens the page of view of that report.
+    await userEvent.click(semesterPanel.getByRole("button", { name: "IEP Semester" }));
+    expect(goto).toHaveBeenLastCalledWith("/iep/students/x/program/view?program=p");
+    await userEvent.click(semesterPanel.getByRole("button", { name: "Progress Report" }));
+    expect(goto).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${semester.id}/view`);
     expect(screen.queryByRole("link", { name: "Open Report" })).toBeNull();
   });
 

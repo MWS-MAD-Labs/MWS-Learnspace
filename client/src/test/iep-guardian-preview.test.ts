@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportGuardianPreviewPath, iepReportGuardianPreviewPdfPath, iepReportPath } from "#lib/constants/api.ts";
 import { IepDeliveryState, IepReportStatus } from "#lib/constants/iep.ts";
-import { GuardianPrintText, IepDeliveryText } from "#lib/constants/copy.ts";
+import { GuardianPrintText, IepDeliveryText, IepViewText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -12,9 +12,9 @@ import { REPORT_ID, report, reportSnapshot } from "./iep-report-fixtures.ts";
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
-vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001", reportId: "c4d10000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/x") } }));
+vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001", reportId: "c4d10000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/x?as=guardian") } }));
 
-const { default: PreviewPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/guardian/+page.svelte");
+const { default: PreviewPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/view/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 const { default: Harness } = await import("./harness/IepStudentContextHarness.svelte");
 
@@ -35,7 +35,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe("/iep/students/[id]/reports/[reportId]/guardian", () => {
+describe("/iep/students/[id]/reports/[reportId]/view?as=guardian", () => {
   it("shows the sheet guardians get, as a page, with Download PDF to the staff address and nothing to mark as read", async () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     mockApi({ [iepReportGuardianPreviewPath(REPORT_ID)]: [ok(preview)], [iepReportPath(REPORT_ID)]: [ok(report())] });
@@ -62,7 +62,7 @@ describe("/iep/students/[id]/reports/[reportId]/guardian", () => {
     const side = within(await screen.findByRole("complementary", { name: IepDeliveryText.TITLE }));
     expect(await side.findByRole("list", { name: IepDeliveryText.TRACK_CAPTION })).toBeInTheDocument();
     expect(side.getByRole("button", { name: IepDeliveryText.SEND_NOW })).toBeInTheDocument();
-    expect(side.queryByRole("button", { name: IepDeliveryText.PREVIEW })).toBeNull();
+    expect(side.queryByRole("button", { name: IepViewText.VIEW })).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Weekly Report" })).toBeInTheDocument();
     expect(screen.getAllByText("Alya Putri").length).toBeGreaterThan(0);
   });

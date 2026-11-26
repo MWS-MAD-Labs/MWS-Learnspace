@@ -148,18 +148,16 @@ describe("/iep/students/[id]/program", () => {
     expect(await screen.findByText(IepProgramText.WAITING_HINT)).toBeInTheDocument();
   });
 
-  it("puts the IEP document and the reports of the semester side by side, with a way to the sheet to each, and no Print icon in the title", async () => {
+  it("has no card of the IEP document any more, since the reports of the semester hold the way to its sheet, and no Print icon in the title", async () => {
     for (const permissions of [[Permission.USE, Permission.IEP_READ], WRITER]) {
       as(permissions);
       mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ can_write: false }))] });
       render(ProgramPage);
       await screen.findByRole("heading", { name: IepProgramText.TITLE });
 
-      const document = within(screen.getByRole("region", { name: IepProgramText.DOCUMENT }));
-      expect(document.getByRole("link", { name: IepProgramText.OPEN_SHEET })).toHaveAttribute("href", `/iep/students/5d2c0000-0000-4000-8000-000000000001/program/print?program=${PROGRAM_ID}`);
+      expect(screen.queryByRole("region", { name: "IEP Document" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Open IEP Sheet" })).toBeNull();
       expect(screen.queryByRole("button", { name: IepPrintText.PRINT })).toBeNull();
-      // The reports of the semester come after the nine sections, and the card of the document has the way down to them.
-      expect(document.getByRole("link", { name: IepProgramText.SEMESTER_REPORTS })).toHaveAttribute("href", "#semester-reports");
       cleanup();
     }
   });

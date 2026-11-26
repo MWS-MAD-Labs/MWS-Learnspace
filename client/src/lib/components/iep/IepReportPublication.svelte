@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Badge, Button, Card } from "#lib/components/ui/index.ts";
     import { IepDeliveryText, IepPublishText } from "#lib/constants/copy.ts";
-  import { IepDeliveryState } from "#lib/constants/iep.ts";
+  import { DELIVERED_BY_SCHEDULE, IepDeliveryState } from "#lib/constants/iep.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { deliveryBadge, deliveryTrack } from "#lib/utils/iep-report-timeline.ts";
@@ -20,7 +20,7 @@
   const newerWaiting = $derived(!!report && !!publication && publication.report_version < report.current.version_number);
 </script>
 
-{#if report && badge && (delivery || publication || report.can_publish)}
+{#if report && badge && (delivery || publication || report.can_publish || DELIVERED_BY_SCHEDULE.includes(report.report_type))}
   <Card>
     <section class="delivery" aria-labelledby="report-delivery">
       <header class="head">

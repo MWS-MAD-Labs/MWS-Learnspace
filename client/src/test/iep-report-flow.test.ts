@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/sve
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportDecisionPath, iepReportDeliveryPath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath } from "#lib/constants/api.ts";
-import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText } from "#lib/constants/copy.ts";
+import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, IepViewText } from "#lib/constants/copy.ts";
 import { IepPlanStatus, IepReportStatus, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -38,7 +38,7 @@ async function show(data: { status: string }, routes: Record<string, ReturnType<
   panelProps.given = { id: REPORT_ID, status: data.status };
   panelProps.withNarrative = false;
   render(Harness, { component: Panel as never, design: iepDesign({ plan: PLAN, plan_status: IepPlanStatus.READY }), plans: [] });
-  await screen.findByRole("button", { name: IepReportText.PREVIEW_PDF });
+  await screen.findByRole("button", { name: IepViewText.VIEW });
   return fetch;
 }
 
@@ -275,16 +275,16 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     expect(section.queryAllByRole("button")).toEqual([]);
   });
 
-  it("opens the preview as a page of its own from the top of the panel, beside Preview PDF and not in the delivery card, and not as a dialog", async () => {
+  it("has one View button at the top of the panel, not in the delivery card, which opens the page of view and not a dialog", async () => {
     await open(approved({ delivery: delivery() }));
 
-    const buttons = screen.getAllByRole("button").map((button) => button.textContent?.trim());
-    expect(buttons.indexOf(IepDeliveryText.PREVIEW)).toBe(buttons.indexOf(IepReportText.PREVIEW_PDF) + 1);
-    expect(within(screen.getByRole("region", { name: IepDeliveryText.TITLE })).queryByRole("button", { name: IepDeliveryText.PREVIEW })).toBeNull();
+    expect(within(screen.getByRole("region", { name: IepDeliveryText.TITLE })).queryByRole("button", { name: IepViewText.VIEW })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preview PDF" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preview as Guardian" })).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: IepDeliveryText.PREVIEW }));
+    await userEvent.click(screen.getByRole("button", { name: IepViewText.VIEW }));
 
-    expect(goto).toHaveBeenCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/guardian`);
+    expect(goto).toHaveBeenCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/view`);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

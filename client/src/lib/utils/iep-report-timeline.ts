@@ -105,7 +105,7 @@ function emailStep(guardians: Guardians, sent: boolean): Pick<TrackStep, "status
 
 // The four stops of an approved report on its way to the guardians, like the stops of a parcel: approved, sent to the portal, the email that
 // says so, and read. Each says where it stands in one word, so it is seen at once which stop did not go well.
-export function deliveryTrack(report: Pick<IepReport, "delivery" | "publication" | "reviews">, guardians: Guardians): TrackStep[] {
+export function deliveryTrack(report: Pick<IepReport, "delivery" | "publication" | "reviews"> & Partial<Pick<IepReport, "status">>, guardians: Guardians): TrackStep[] {
   const approval = [...report.reviews].reverse().find((review) => APPROVED_BY.includes(review.decision));
   const state = report.delivery?.state ?? (report.publication ? IepDeliveryState.SENT : null);
   const sentAt = report.delivery?.sent_at ?? report.publication?.published_at ?? null;
@@ -125,8 +125,14 @@ export function deliveryTrack(report: Pick<IepReport, "delivery" | "publication"
   const reading: Pick<TrackStep, "status" | "tone" | "details"> = !sent
     ? { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, details: [IepDeliveryText.TRACK_AFTER_SENT] }
     : { status: read === total && total > 0 ? IepDeliveryText.TRACK_DONE : IepDeliveryText.TRACK_WAITING, tone: read === total && total > 0 ? BadgeTone.SUCCESS : read > 0 ? BadgeTone.INFO : BadgeTone.NEUTRAL, details: [`${read} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.READ}`] };
+  // Before the last approval the first stop is not reached: it says who the report waits for.
+  const approved = state !== null || report.status === undefined || report.status === IepReportStatus.APPROVED;
+  const waiting: Record<string, IepDeliveryText> = { [IepReportStatus.COORDINATOR_REVIEW]: IepDeliveryText.TRACK_FOR_COORDINATOR, [IepReportStatus.DIRECTOR_REVIEW]: IepDeliveryText.TRACK_FOR_DIRECTOR, [IepReportStatus.REVISION_REQUESTED]: IepDeliveryText.TRACK_REVISION };
+  const first: Pick<TrackStep, "status" | "tone" | "details"> = approved
+    ? { status: IepDeliveryText.TRACK_DONE, tone: BadgeTone.SUCCESS, details: approval ? [when(approval.created_at), approval.actor.name] : [] }
+    : { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, details: [waiting[report.status ?? ""] ?? IepDeliveryText.TRACK_NOT_SENT] };
   return [
-    { key: "approved", title: IepDeliveryText.TRACK_APPROVED, status: IepDeliveryText.TRACK_DONE, tone: BadgeTone.SUCCESS, details: approval ? [when(approval.created_at), approval.actor.name] : [] },
+    { key: "approved", title: IepDeliveryText.TRACK_APPROVED, ...first },
     { key: "portal", title: IepDeliveryText.TRACK_PORTAL, ...portal },
     { key: "email", title: IepDeliveryText.TRACK_EMAIL, ...emailStep(guardians, sent) },
     { key: "read", title: IepDeliveryText.TRACK_READ, ...reading },
