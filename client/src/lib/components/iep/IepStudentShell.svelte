@@ -1,13 +1,15 @@
 <script lang="ts">
   import { ArrowLeft } from "@lucide/svelte";
-  import { onMount, type Snippet } from "svelte";
+  import { onDestroy, onMount, type Snippet } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
+  import IepWeekReviewBar from "#lib/components/iep/IepWeekReviewBar.svelte";
   import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
@@ -15,6 +17,7 @@
   import { iepMonthlyRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
+  import { monthPanelRows } from "#lib/utils/iep-month-panel.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
@@ -33,6 +36,9 @@
   const backHref = $derived(iepBackTarget(previous, page.url.pathname, studentId));
   const student = new IepDesignState(studentId, schoolToday, weekOfSearch(page.url.searchParams), canReviewReports(session.user?.permissions ?? []));
   provideIepStudent(student);
+  // Pages tell their report to the row of tabs while this layout is there.
+  student.barHosted = true;
+  onDestroy(() => (student.barHosted = false));
 
   // Someone with no part in the IEP has no business here: this address goes home.
   $effect(() => {
@@ -60,8 +66,7 @@
   const weekPage = $derived(onReport ? student.reportType === IepReportType.WEEKLY : onWeekPage(page.url.pathname, studentId));
   const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && (weekPage || monthPage));
   // The months of the school year with their reports, for the card beside the page of a month.
-  const monthRows = $derived(monthRowsOf(student.calendar, student.plans, student.recentReports));
-  const planOfMonth = (month: string) => student.plans.find((plan) => plan.month === month) ?? null;
+  const monthRows = $derived(monthPanelRows(monthRowsOf(student.calendar, student.plans, student.recentReports), student.calendar, student.plans, schoolToday()));
   async function pickMonth(month: string) {
     if (!(await student.selectMonth(month))) return;
     await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
@@ -93,8 +98,18 @@
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planMonthName(design.plan)}</span>{/if}
       </p>
-      {#if tabs.length > 1}
-        <Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />
+      {#if tabs.length > 1 || student.reportBar || student.barActions}
+        <div class="tabrow">
+          {#if tabs.length > 1}<Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />{/if}
+          {#if student.reportBar || student.barActions}
+            <div class="bar">
+              {#each student.barActions?.items ?? [] as action (action.key)}
+                <Button label={action.label} size={ButtonSize.COMPACT} variant={action.primary ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE} loading={action.loading} disabled={action.disabled} onclick={action.run} />
+              {/each}
+              {#if student.reportBar}<IepWeekReviewBar state={student.reportBar.state} {studentId} sheet={student.reportBar.sheet} onrevise={student.reportBar.onrevise} />{/if}
+            </div>
+          {/if}
+        </div>
       {/if}
       <div class="body" class:with-panel={showPanel}>
         <div class="content">
@@ -107,7 +122,7 @@
         {#if showPanel}
           <div class="side">
           {#if monthPage}
-            <IepMonthPanel rows={monthRows} selected={design.plan?.month ?? ""} hasPlan={(month) => planOfMonth(month) !== null} onselect={(month) => pickMonth(month)} />
+            <IepMonthPanel rows={monthRows} selected={design.plan?.month ?? ""} onselect={(month) => pickMonth(month)} />
           {:else}
           <IepStudentWeeks onpick={(day) => pick(day)} />
           {/if}
@@ -127,6 +142,29 @@
 {/if}
 
 <style lang="scss">
+  // The tabs and, at the right, what is done to the report of the page; under each other on a narrow screen.
+  .tabrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3);
+    border-bottom: 1px solid var(--color-border-subtle);
+
+    :global(.tabs) {
+      border-bottom: none;
+    }
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding-bottom: var(--space-2);
+    margin-inline-start: auto;
+  }
+
   .page {
     display: flex;
     flex-direction: column;

@@ -1,3 +1,4 @@
+import { untrack } from "svelte";
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
 import { addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
@@ -14,6 +15,7 @@ import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
 import type { IepCalendarWeek, IepDesign, IepGoal, IepNote, IepPlanItem, IepProgress } from "#lib/validation/iep.ts";
+import type { IepReportState } from "./iep-report.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -25,7 +27,18 @@ const RECENT_REPORTS = 20;
 // A section of the document a tab shows, for the card of sections beside it.
 export type SectionItem = { id: string; number: number; label: string; filled: boolean };
 
+// The decision and the sending of the report a page tells, shown by the layout at the right of the row of tabs. `owner` names the page that
+// holds it; `sheet` is given by a report of a semester, whose View asks between the IEP of the semester and the progress report.
+export type ReportBar = { owner: string; state: IepReportState; onrevise?: () => void; sheet?: { href: string } };
+
+// A button the layout shows in the row of tabs for a page that is not a report: the commands of the IEP of the semester.
+export type BarAction = { key: string; label: string; primary: boolean; disabled: boolean; loading: boolean; run: () => void };
+
 export class IepDesignState {
+  barActions = $state.raw<{ owner: string; items: BarAction[] } | null>(null);
+  // True while the layout shows the bar of the report in the row of tabs; a page that is shown without the layout draws the bar itself.
+  barHosted = $state(false);
+  reportBar = $state.raw<ReportBar | null>(null);
   status = $state<LoadStatus>(LoadStatus.LOADING);
   design = $state<IepDesign | null>(null);
   // The plan being looked at; null until the plan of today is read. The plans of the student, newest period first.
@@ -35,6 +48,39 @@ export class IepDesignState {
   calendar = $state<IepCalendarWeek[]>([]);
   // The sections of the document the tab shows, set by the page, for the card of sections beside it.
   sections = $state<SectionItem[]>([]);
+
+  // A page asks for the place of the bar in the row of tabs; a second page that asks while it is held is refused, and draws its own.
+  claimBar(bar: ReportBar) {
+    untrack(() => {
+      if (!this.reportBar || this.reportBar.owner === bar.owner) this.reportBar = bar;
+    });
+  }
+
+  claimActions(owner: string, items: BarAction[]) {
+    untrack(() => {
+      if (!this.barActions || this.barActions.owner === owner) this.barActions = { owner, items };
+    });
+  }
+
+  releaseActions(owner: string) {
+    untrack(() => {
+      if (this.barActions?.owner === owner) this.barActions = null;
+    });
+  }
+
+  holdsActions(owner: string): boolean {
+    return this.barHosted && this.barActions?.owner === owner;
+  }
+
+  releaseBar(owner: string) {
+    untrack(() => {
+      if (this.reportBar?.owner === owner) this.reportBar = null;
+    });
+  }
+
+  holdsBar(owner: string): boolean {
+    return this.barHosted && this.reportBar?.owner === owner;
+  }
   // The type of the report the page shows, so the tab it belongs to is the one held; null on any other page.
   reportType = $state<IepReportType | null>(null);
   // Weeks of evidence that were submitted; null while unknown, which locks and hints nothing.

@@ -36,6 +36,14 @@
     if (!reviewing) untrack(() => draft.reset());
   });
 
+  // The decision and the sending of the report of the week are at the right of the row of tabs.
+  $effect(() => {
+    const current = reportState;
+    if (!student.barHosted || !current) return;
+    student.claimBar({ owner: "weekly", state: current });
+    return () => student.releaseBar("weekly");
+  });
+
   async function leaveReview() {
     const params = new URLSearchParams(page.url.search);
     params.delete(REVISE_PARAM);
@@ -56,7 +64,7 @@
 {/snippet}
 
 {#snippet review()}
-  <IepWeekReviewBar state={reportState} {studentId} />
+  {#if !student.barHosted}<IepWeekReviewBar state={reportState} {studentId} />{/if}
 {/snippet}
 
 {#if design}

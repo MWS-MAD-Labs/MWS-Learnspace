@@ -1,13 +1,13 @@
 <script lang="ts">
   import { IepMonthSectionText } from "#lib/constants/copy.ts";
-  import type { MonthRow } from "#lib/utils/iep-running.ts";
-  import { monthStateWord } from "#lib/utils/iep-month-panel.ts";
+  import { StageLevel } from "#lib/utils/iep-week-panel.ts";
+  import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
   import { monthLabelParts } from "#lib/utils/iep-sections.ts";
 
   // The months of the school year in a card beside the page of the month, as the card of weeks is beside the page of a week: the month
   // looked at is marked, and each says where its report stands.
-  type Props = { rows: readonly MonthRow[]; selected: string; hasPlan: (month: string) => boolean; onselect: (month: string) => void };
-  let { rows, selected, hasPlan, onselect }: Props = $props();
+  type Props = { rows: readonly MonthPanelRow[]; selected: string; onselect: (month: string) => void };
+  let { rows, selected, onselect }: Props = $props();
 </script>
 
 <aside class="rail" aria-label={IepMonthSectionText.MONTHS}>
@@ -15,9 +15,14 @@
   <ul>
     {#each rows as row (row.month)}
       <li>
-        <button type="button" class="month" class:selected={row.month === selected} aria-current={row.month === selected ? "true" : undefined} disabled={!hasPlan(row.month)} title={hasPlan(row.month) ? row.label : `${row.label}. ${IepMonthSectionText.NO_PLAN}`} onclick={() => onselect(row.month)}>
+        <button type="button" class="month" class:selected={row.month === selected} aria-current={row.month === selected ? "true" : undefined} disabled={!row.hasPlan} title={row.title} aria-label={row.title} onclick={() => onselect(row.month)}>
           <span class="name">{monthLabelParts(row.label).name}<span class="year">{monthLabelParts(row.label).year}</span></span>
-          <span class="word">{monthStateWord(row.item)}</span>
+          <span class="word">{row.word}</span>
+          <span class="bar" aria-hidden="true" style="--n: {row.stages.length}">
+            {#each row.stages as level, index (index)}
+              <span class="stage" class:half={level === StageLevel.HALF} class:full={level === StageLevel.FULL}></span>
+            {/each}
+          </span>
         </button>
       </li>
     {/each}
@@ -100,5 +105,31 @@
   .word {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: repeat(var(--n), 1fr);
+    gap: 3px;
+    margin-top: 2px;
+  }
+
+  .stage {
+    height: 0.4rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, currentColor 22%, transparent);
+    color: var(--color-primary);
+
+    &.half {
+      background: linear-gradient(90deg, currentColor 50%, color-mix(in srgb, currentColor 22%, transparent) 50%);
+    }
+
+    &.full {
+      background: currentColor;
+    }
+  }
+
+  .month:disabled .stage {
+    display: none;
   }
 </style>

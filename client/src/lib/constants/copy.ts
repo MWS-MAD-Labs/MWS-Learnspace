@@ -2032,6 +2032,10 @@ export enum IepMonthlyText {
 }
 
 export enum IepRunningText {
+  READY_TO_SEND = "Ready to Send",
+  MONTH_SENT = "Sent",
+  NO_PLAN_MONTH = "No Plan",
+  NOT_STARTED = "Not Started",
   LABEL = "Running reports",
   THIS_WEEK = "This Week",
   THIS_MONTH = "This Month",

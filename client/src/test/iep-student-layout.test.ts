@@ -590,7 +590,7 @@ describe("the months beside the page of a month", () => {
     const months = within(await screen.findByRole("complementary", { name: "Months" }));
 
     expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
-    expect(months.getAllByRole("button").map((button) => button.textContent?.replace(/\s+/g, " ").trim())).toEqual(["October2026", "November2026"]);
+    expect(months.getAllByRole("button").map((button) => button.textContent?.replace(/\s+/g, " ").trim())).toEqual(["October2026 Not Started", "November2026 Not Started"]);
     expect(months.getByRole("button", { name: /November/ })).toHaveAttribute("aria-current", "true");
 
     await userEvent.click(months.getByRole("button", { name: /October/ }));

@@ -59,6 +59,14 @@
     if (current) untrack(() => void current.load());
   });
 
+  // The decision and the sending of the report of the month are at the right of the row of tabs.
+  $effect(() => {
+    const current = reportState;
+    if (!student.barHosted || !current) return;
+    student.claimBar({ owner: "monthly", state: current, onrevise: () => current.openRevision() });
+    return () => student.releaseBar("monthly");
+  });
+
   $effect(() => {
     void monthState.load(month);
   });
@@ -88,7 +96,7 @@
           <span class="item"><strong>{summary.achieved}</strong> {IepMonthSectionText.ACHIEVED_COUNT}</span>
         </p>
       </div>
-      <IepWeekReviewBar state={reportState} {studentId} onrevise={() => reportState?.openRevision()} />
+      {#if !student.barHosted}<IepWeekReviewBar state={reportState} {studentId} onrevise={() => reportState?.openRevision()} />{/if}
     </header>
 
     <IepDocSection id={SECTION.GOALS} number={1} title={IepMonthSectionText.GOALS_PROGRESS}>

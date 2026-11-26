@@ -20,6 +20,7 @@
   import { IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramCommand, IepProgramStatus } from "#lib/constants/iep-program.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, missingSections } from "#lib/utils/iep-program.ts";
 
@@ -48,6 +49,23 @@
             ? IepProgramText.APPROVED_HINT
             : "",
   );
+
+  // The commands of the IEP are at the right of the row of tabs, where the decision on a report is too.
+  // Shown on its own, without the layout of the student, the commands stay in the header.
+  const student = useIepStudent() as ReturnType<typeof useIepStudent> | undefined;
+  $effect(() => {
+    const items = state.commands.map((offer) => ({
+      key: offer.command,
+      label: COMMAND_LABEL[offer.command],
+      primary: offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT,
+      loading: state.saving && state.asking === null,
+      disabled: !offered(offer.command) || state.editing !== null,
+      run: () => void state.run(offer.command),
+    }));
+    if (!student?.barHosted || items.length === 0) return;
+    student.claimActions("program", items);
+    return () => student.releaseActions("program");
+  });
 
   onMount(() => {
     state.load();
@@ -82,7 +100,7 @@
       {#if semesters.length > 1}
         <div class="semester"><Select id="program-semester" label={IepProgramText.SEMESTER} options={semesters} value={program.id} onchange={(value) => state.load(value)} /></div>
       {/if}
-      {#if state.commands.length > 0}
+      {#if state.commands.length > 0 && !student?.holdsActions("program")}
         <div class="actions" style="--n: {state.commands.length}">
           {#each state.commands as offer (offer.command)}
             <Button

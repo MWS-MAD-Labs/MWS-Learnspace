@@ -5,6 +5,7 @@
   import { REPORT_TYPE_LABEL, reportPeriodShort } from "#lib/utils/iep-report.ts";
   import type { IepReportItem } from "#lib/validation/iep-report.ts";
   import IepReportPanel from "./IepReportPanel.svelte";
+  import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import IepWeekReviewBar from "./IepWeekReviewBar.svelte";
 
   // One report of the semester as the weekly one is told: its name and period with what is done to it in the corner (View, Revision, Approve),
@@ -12,6 +13,15 @@
   let { studentId, item, sheetHref }: { studentId: string; item: IepReportItem; sheetHref: string } = $props();
   // svelte-ignore state_referenced_locally
   const state = new IepReportState(item.id);
+
+  const student = useIepStudent();
+  // The one report of the page that has something to decide or send takes the place at the right of the row of tabs; the others show their own bar.
+  const acts = $derived(!!state.report && (state.report.can_review || state.report.can_submit));
+  $effect(() => {
+    if (!student.barHosted || !acts) return;
+    student.claimBar({ owner: item.id, state, sheet: { href: sheetHref }, onrevise: () => state.openRevision() });
+    return () => student.releaseBar(item.id);
+  });
 
   onMount(() => {
     void state.load();
@@ -25,7 +35,7 @@
         <h2>{REPORT_TYPE_LABEL[item.report_type]}</h2>
         <span class="muted">{reportPeriodShort(item.period_start, item.period_end)}</span>
       </div>
-      <IepWeekReviewBar {state} {studentId} sheet={{ href: sheetHref }} onrevise={() => state.openRevision()} />
+      {#if !student.holdsBar(item.id)}<IepWeekReviewBar {state} {studentId} sheet={{ href: sheetHref }} onrevise={() => state.openRevision()} />{/if}
     </header>
     <IepReportPanel {studentId} {state} withNarrative />
   </article>
