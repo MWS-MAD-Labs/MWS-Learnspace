@@ -50,11 +50,12 @@
             : "",
   );
 
-  // The commands of the IEP are at the right of the row of tabs, where the decision on a report is too.
+  // Send to Coordinator of the IEP is at the right of the row of tabs; the other commands stay in the header.
   // Shown on its own, without the layout of the student, the commands stay in the header.
   const student = useIepStudent() as ReturnType<typeof useIepStudent> | undefined;
+  const headerCommands = $derived(state.commands.filter((offer) => !(student?.holdsActions("program") && offer.command === IepProgramCommand.SUBMIT)));
   $effect(() => {
-    const items = state.commands.map((offer) => ({
+    const items = state.commands.filter((offer) => offer.command === IepProgramCommand.SUBMIT).map((offer) => ({
       key: offer.command,
       label: COMMAND_LABEL[offer.command],
       primary: offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT,
@@ -100,9 +101,9 @@
       {#if semesters.length > 1}
         <div class="semester"><Select id="program-semester" label={IepProgramText.SEMESTER} options={semesters} value={program.id} onchange={(value) => state.load(value)} /></div>
       {/if}
-      {#if state.commands.length > 0 && !student?.holdsActions("program")}
-        <div class="actions" style="--n: {state.commands.length}">
-          {#each state.commands as offer (offer.command)}
+      {#if headerCommands.length > 0}
+        <div class="actions" style="--n: {headerCommands.length}">
+          {#each headerCommands as offer (offer.command)}
             <Button
               label={COMMAND_LABEL[offer.command]}
               size={ButtonSize.COMPACT}

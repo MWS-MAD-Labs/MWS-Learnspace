@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { Card } from "#lib/components/ui/index.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
+  import { IepWeeklyText } from "#lib/constants/copy.ts";
   import { REPORT_TYPE_LABEL, reportPeriodShort } from "#lib/utils/iep-report.ts";
   import type { IepReportItem } from "#lib/validation/iep-report.ts";
   import IepReportPanel from "./IepReportPanel.svelte";
@@ -15,12 +16,12 @@
   const state = new IepReportState(item.id);
 
   const student = useIepStudent();
-  // The one report of the page that has something to decide or send takes the place at the right of the row of tabs; the others show their own bar.
-  const acts = $derived(!!state.report && (state.report.can_review || state.report.can_submit));
+  // Send to Coordinator of a report that is to be sent is at the right of the row of tabs.
+  const sendable = $derived(state.report?.can_submit ?? false);
   $effect(() => {
-    if (!student.barHosted || !acts) return;
-    student.claimBar({ owner: item.id, state, sheet: { href: sheetHref }, onrevise: () => state.openRevision() });
-    return () => student.releaseBar(item.id);
+    if (!student.barHosted || !sendable) return;
+    student.claimActions(item.id, [{ key: `send-${item.id}`, label: `${IepWeeklyText.SEND}: ${REPORT_TYPE_LABEL[item.report_type]}`, primary: true, loading: state.saving, disabled: false, run: () => void state.submit() }]);
+    return () => student.releaseActions(item.id);
   });
 
   onMount(() => {
@@ -35,7 +36,7 @@
         <h2>{REPORT_TYPE_LABEL[item.report_type]}</h2>
         <span class="muted">{reportPeriodShort(item.period_start, item.period_end)}</span>
       </div>
-      {#if !student.holdsBar(item.id)}<IepWeekReviewBar {state} {studentId} sheet={{ href: sheetHref }} onrevise={() => state.openRevision()} />{/if}
+      <IepWeekReviewBar {state} {studentId} sheet={{ href: sheetHref }} onrevise={() => state.openRevision()} sendHosted={student.holdsActions(item.id)} />
     </header>
     <IepReportPanel {studentId} {state} withNarrative />
   </article>

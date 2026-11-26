@@ -1,52 +1,36 @@
 import { describe, expect, it, vi } from "vitest";
-import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { IepDesignState } = await import("#lib/stores/iep-design.svelte.ts");
 
-const bar = (owner: string) => ({ owner, state: {} as IepReportState });
+const action = (key: string) => ({ key, label: "Send to Coordinator", primary: true, disabled: false, loading: false, run: () => undefined });
 
-describe("the place of the bar of the report in the row of tabs", () => {
+describe("what the pages put at the right of the row of tabs", () => {
   const student = () => {
     const state = new IepDesignState("", () => "");
     state.barHosted = true;
     return state;
   };
 
-  it("is held by the first page that asks, refuses a second until it is let go, and lets the same page ask again", () => {
+  it("keeps the buttons of each page, in the order they came, and takes them out when the page lets them go", () => {
     const state = student();
 
-    state.claimBar(bar("a"));
-    state.claimBar(bar("b"));
-    expect(state.holdsBar("a")).toBe(true);
-    expect(state.holdsBar("b")).toBe(false);
-    state.claimBar({ ...bar("a"), onrevise: () => undefined });
-    expect(state.reportBar?.onrevise).toBeDefined();
-    state.releaseBar("b");
-    expect(state.holdsBar("a")).toBe(true);
-    state.releaseBar("a");
-    state.claimBar(bar("b"));
-    expect(state.holdsBar("b")).toBe(true);
+    state.claimActions("a", [action("one")]);
+    state.claimActions("b", [action("two")]);
+    state.claimActions("a", [action("three")]);
+
+    expect(state.barActions.flatMap((entry) => entry.items.map((item) => item.key))).toEqual(["two", "three"]);
+    expect(state.holdsActions("a")).toBe(true);
+    state.releaseActions("a");
+    expect(state.holdsActions("a")).toBe(false);
+    expect(state.barActions.map((entry) => entry.owner)).toEqual(["b"]);
   });
 
-  it("is held by no page when the layout does not show it, so each page draws its own", () => {
+  it("is held by no page when the layout does not show it, so each page draws its own button", () => {
     const state = new IepDesignState("", () => "");
 
-    state.claimBar(bar("a"));
+    state.claimActions("a", [action("one")]);
 
-    expect(state.holdsBar("a")).toBe(false);
-  });
-
-  it("keeps the commands of the IEP in the same way", () => {
-    const state = student();
-    const action = { key: "SUBMIT", label: "Send to Coordinator", primary: true, disabled: false, loading: false, run: () => undefined };
-
-    state.claimActions("program", [action]);
-    state.claimActions("other", []);
-
-    expect(state.holdsActions("program")).toBe(true);
-    expect(state.barActions?.items).toEqual([action]);
-    state.releaseActions("program");
-    expect(state.barActions).toBeNull();
+    expect(state.holdsActions("a")).toBe(false);
   });
 });

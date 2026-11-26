@@ -4,7 +4,7 @@
   import { ActionBar, Button, ErrorState, InlineLoader, SegmentedControl, Textarea, PointList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ButtonSize } from "#lib/constants/ui.ts";
-  import { IepEvidenceText, IepMonthSectionText, IepWeeklySectionText } from "#lib/constants/copy.ts";
+  import { IepEvidenceText, IepMonthSectionText, IepWeeklySectionText, IepWeeklyText } from "#lib/constants/copy.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepMonthState } from "#lib/stores/iep-month.svelte.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
@@ -59,12 +59,12 @@
     if (current) untrack(() => void current.load());
   });
 
-  // The decision and the sending of the report of the month are at the right of the row of tabs.
+  // Send to Coordinator of the report of the month is at the right of the row of tabs.
   $effect(() => {
     const current = reportState;
-    if (!student.barHosted || !current) return;
-    student.claimBar({ owner: "monthly", state: current, onrevise: () => current.openRevision() });
-    return () => student.releaseBar("monthly");
+    if (!student.barHosted || !current?.report?.can_submit) return;
+    student.claimActions("monthly", [{ key: "send", label: IepWeeklyText.SEND, primary: true, loading: current.saving, disabled: false, run: () => void current.submit() }]);
+    return () => student.releaseActions("monthly");
   });
 
   $effect(() => {
@@ -96,7 +96,7 @@
           <span class="item"><strong>{summary.achieved}</strong> {IepMonthSectionText.ACHIEVED_COUNT}</span>
         </p>
       </div>
-      {#if !student.barHosted}<IepWeekReviewBar state={reportState} {studentId} onrevise={() => reportState?.openRevision()} />{/if}
+      <IepWeekReviewBar state={reportState} {studentId} onrevise={() => reportState?.openRevision()} sendHosted={student.holdsActions("monthly")} />
     </header>
 
     <IepDocSection id={SECTION.GOALS} number={1} title={IepMonthSectionText.GOALS_PROGRESS}>

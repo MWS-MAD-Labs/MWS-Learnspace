@@ -5,7 +5,7 @@
   import IepReportPanel from "#lib/components/iep/IepReportPanel.svelte";
   import IepWeekReviewBar from "#lib/components/iep/IepWeekReviewBar.svelte";
   import { ActionBar, Card, Textarea } from "#lib/components/ui/index.ts";
-  import { IepRevisionText } from "#lib/constants/copy.ts";
+  import { IepRevisionText, IepWeeklyText } from "#lib/constants/copy.ts";
   import EvidencePage from "../evidence/+page.svelte";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { IepRevisionDraftState } from "#lib/stores/iep-revision-draft.svelte.ts";
@@ -36,12 +36,12 @@
     if (!reviewing) untrack(() => draft.reset());
   });
 
-  // The decision and the sending of the report of the week are at the right of the row of tabs.
+  // Send to Coordinator of the report of the week is at the right of the row of tabs.
   $effect(() => {
     const current = reportState;
-    if (!student.barHosted || !current) return;
-    student.claimBar({ owner: "weekly", state: current });
-    return () => student.releaseBar("weekly");
+    if (!student.barHosted || !current?.report?.can_submit) return;
+    student.claimActions("weekly", [{ key: "send", label: IepWeeklyText.SEND, primary: true, loading: current.saving, disabled: false, run: () => void current.submit() }]);
+    return () => student.releaseActions("weekly");
   });
 
   async function leaveReview() {
@@ -64,7 +64,7 @@
 {/snippet}
 
 {#snippet review()}
-  {#if !student.barHosted}<IepWeekReviewBar state={reportState} {studentId} />{/if}
+  <IepWeekReviewBar state={reportState} {studentId} sendHosted={student.holdsActions("weekly")} />
 {/snippet}
 
 {#if design}

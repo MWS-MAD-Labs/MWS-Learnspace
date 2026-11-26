@@ -9,7 +9,6 @@
   import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
-  import IepWeekReviewBar from "#lib/components/iep/IepWeekReviewBar.svelte";
   import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
@@ -65,6 +64,8 @@
   const monthPage = $derived(onMonthPage(page.url.pathname, studentId) || (onReport && student.reportType === IepReportType.MONTHLY));
   const weekPage = $derived(onReport ? student.reportType === IepReportType.WEEKLY : onWeekPage(page.url.pathname, studentId));
   const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && (weekPage || monthPage));
+  // What the page puts at the right of the row of tabs, such as Send to Coordinator.
+  const barItems = $derived(student.barActions.flatMap((entry) => entry.items));
   // The months of the school year with their reports, for the card beside the page of a month.
   const monthRows = $derived(monthPanelRows(monthRowsOf(student.calendar, student.plans, student.recentReports), student.calendar, student.plans, schoolToday()));
   async function pickMonth(month: string) {
@@ -98,15 +99,14 @@
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planMonthName(design.plan)}</span>{/if}
       </p>
-      {#if tabs.length > 1 || student.reportBar || student.barActions}
+      {#if tabs.length > 1 || barItems.length > 0}
         <div class="tabrow">
           {#if tabs.length > 1}<Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />{/if}
-          {#if student.reportBar || student.barActions}
+          {#if barItems.length > 0}
             <div class="bar">
-              {#each student.barActions?.items ?? [] as action (action.key)}
+              {#each barItems as action (action.key)}
                 <Button label={action.label} size={ButtonSize.COMPACT} variant={action.primary ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE} loading={action.loading} disabled={action.disabled} onclick={action.run} />
               {/each}
-              {#if student.reportBar}<IepWeekReviewBar state={student.reportBar.state} {studentId} sheet={student.reportBar.sheet} onrevise={student.reportBar.onrevise} />{/if}
             </div>
           {/if}
         </div>

@@ -14,7 +14,8 @@
   // to look at it, and Approve or Revision for the one who may decide. Revision opens the week as a review, to say which fields to put right.
   // `onrevise` is what Revision does for a report that is revised in words (the month): the week opens as a review instead.
   // `sheet` is given by the report of a semester, which has the IEP of the semester beside its progress report: View then asks which of the two.
-  let { state, studentId, onrevise, sheet }: { state: IepReportState | null; studentId: string; onrevise?: () => void; sheet?: { href: string } } = $props();
+  // `sendHosted` is true while Send to Coordinator is shown at the right of the row of tabs, so it is not drawn twice.
+  let { state, studentId, onrevise, sheet, sendHosted = false }: { state: IepReportState | null; studentId: string; onrevise?: () => void; sheet?: { href: string }; sendHosted?: boolean } = $props();
 
   const shown = $derived(state?.report ?? null);
 
@@ -46,7 +47,7 @@
       <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
     {/if}
     <!-- Sent with the week, so this is only its way out when that could not be done. -->
-    {#if shown.can_submit}
+    {#if shown.can_submit && !sendHosted}
       <Button label={IepWeeklyText.SEND} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.submit()} />
     {/if}
   </div>
