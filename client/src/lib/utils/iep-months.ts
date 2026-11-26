@@ -15,6 +15,6 @@ export function readyMonths(plans: readonly IepPlanItem[], route: string, except
     .map((plan) => {
       const first = plan.units[0]?.week_starting ?? plan.period_start;
       const { name, year } = monthLabelParts(planMonthName(plan));
-      return { id: plan.id, name, year, week: String(plan.units[0]?.week_number ?? 1), href: withWeek(route, first) };
+      return { id: plan.id, name, year, week: first, href: withWeek(route, first) };
     });
 }

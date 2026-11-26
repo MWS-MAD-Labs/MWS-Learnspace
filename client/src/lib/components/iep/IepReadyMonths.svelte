@@ -7,7 +7,8 @@
 
   // The months whose plan is ready, as cards that lead to the first week of the month on the page the person was on: the newest first, a few at
   // a time with the rest behind Show All, so many months do not crowd the page.
-  let { plans, route, exceptId }: { plans: readonly IepPlanItem[]; route: string; exceptId?: string } = $props();
+  // Moving to a month reads its plan again, so it is asked of the page (`onpick`) and the address follows it; the link is kept for the ones who open it in a tab.
+  let { plans, route, exceptId, onpick }: { plans: readonly IepPlanItem[]; route: string; exceptId?: string; onpick?: (week: string) => void } = $props();
 
   let all = $state(false);
   const months = $derived(readyMonths(plans, route, exceptId));
@@ -20,9 +21,16 @@
     <ul id="iep-ready-months">
       {#each shown as month (month.id)}
         <li>
-          <a class="month" href={month.href}>
+          <a
+            class="month"
+            href={month.href}
+            onclick={(event) => {
+              if (!onpick || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              onpick(month.week);
+            }}
+          >
             <span class="name">{month.name} <span class="year">{month.year}</span></span>
-            <span class="week">{IepJourneyText.WEEK} {month.week}</span>
           </a>
         </li>
       {/each}
@@ -96,8 +104,7 @@
     font-weight: 600;
   }
 
-  .year,
-  .week {
+  .year {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-weight: 400;

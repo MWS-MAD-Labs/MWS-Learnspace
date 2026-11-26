@@ -99,7 +99,7 @@
       <div class="body" class:with-panel={showPanel}>
         <div class="content">
           {#if waiting && !student.switching}
-            <IepLockedPage {design} name={lockedName} {week} plans={student.plans} route={page.url.pathname} />
+            <IepLockedPage {design} name={lockedName} {week} plans={student.plans} route={page.url.pathname} onpick={(day) => pick(day)} />
           {:else if !waiting}
             {@render children()}
           {/if}

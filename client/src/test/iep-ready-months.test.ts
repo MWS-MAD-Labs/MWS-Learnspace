@@ -1,6 +1,6 @@
-import { cleanup, render, screen, within } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import IepReadyMonths from "#lib/components/iep/IepReadyMonths.svelte";
 import { IepJourneyText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
@@ -25,14 +25,25 @@ describe("the months with a ready plan", () => {
     expect([list[0]!.name, list[0]!.year]).toEqual(["November", "2026"]);
   });
 
-  it("shows a card for each month with the name, the year and the first week, as a link", () => {
+  it("shows a card for each month with the name and the year only, as a link", () => {
     render(IepReadyMonths, { plans: [plan("b", "2026-11", "2026-11-03")], route: ROUTE });
 
     const nav = within(screen.getByRole("navigation", { name: IepJourneyText.OTHER_MONTHS }));
-    const card = nav.getByRole("link", { name: /^November 2026/ });
+    const card = nav.getByRole("link", { name: "November 2026" });
     expect(card).toHaveAttribute("href", `${ROUTE}?week=2026-11-03`);
-    expect(card).toHaveTextContent("Week 1");
     expect(nav.queryByRole("button")).toBeNull();
+  });
+
+  it("asks the page to move to the first week of the month when a card is pressed, and leaves a link that is opened in a tab alone", async () => {
+    const onpick = vi.fn();
+    render(IepReadyMonths, { plans: [plan("b", "2026-11", "2026-11-03")], route: ROUTE, onpick });
+    const card = screen.getByRole("link", { name: "November 2026" });
+
+    await userEvent.click(card);
+    expect(onpick).toHaveBeenCalledWith("2026-11-03");
+    onpick.mockClear();
+    await fireEvent.click(card, { ctrlKey: true });
+    expect(onpick).not.toHaveBeenCalled();
   });
 
   it("shows six months and keeps the rest behind Show All, which Show Fewer closes again", async () => {

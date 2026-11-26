@@ -1609,7 +1609,6 @@ export enum IepJourneyText {
   OPEN_PLAN = "Open Plan",
   SHOW_ALL = "Show All",
   SHOW_FEWER = "Show Fewer",
-  WEEK = "Week",
 }
 
 export enum IepStepText {
