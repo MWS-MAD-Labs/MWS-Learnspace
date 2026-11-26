@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn
 import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { GUARDIAN_NOTICE_SUBJECT, GUARDIAN_SIGN_IN_PATH } from "../constants/guardian-auth";
-import { IepCoverageStatus, IepDeliveryAction, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { IepCoverageStatus, IepDeliveryAction, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage, IepRevisionMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepReportStatus, IepReportType, IepReviewDecision } from "../generated/prisma/client";
 import { env } from "../lib/env";
@@ -713,6 +713,85 @@ describe("the monthly, mid semester and semester reports", () => {
 
     expect(finished.status).toBe(IepReportStatus.APPROVED);
     expect(published.body.data!.publication).toMatchObject({ number: 1, guardian_count: 1 });
+  });
+});
+
+describe("asking for a revision point by point", () => {
+  const revise = async (items: Record<string, unknown>[], over: Record<string, unknown> = {}) => {
+    const { planId, goalId } = await weekPlan("ana", teacher, W2);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;
+    const manager = await signIn(coordinator, MANAGER);
+    const asked = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, items: items.map((item) => ({ ...item, ref: item.ref === "GOAL" ? goalId : item.ref })), ...over });
+    return { planId, goalId, cookie, sent, manager, asked };
+  };
+  const evidenceRead = (planId: string, cookie: string) => call<{ version: number; revision: { review_id: string; note: string | null; requested_by: string; items: { id: string; target: string; ref: string | null; comment: string; resolved: boolean }[] } | null }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${W2}`, cookie);
+
+  it("keeps each field the coordinator named, with its words, shows them to the teacher on the week and in the trail, and opens the week", async () => {
+    const { planId, cookie, asked } = await revise([{ target: "SCORE", ref: "GOAL", comment: "Is it a 4?" }, { target: "STRENGTHS", comment: "Say more" }, { target: "HOME_POINT", ref: "0", comment: "Too short" }]);
+
+    expect(asked.status).toBe(200);
+    expect(asked.body.data).toMatchObject({ status: IepReportStatus.REVISION_REQUESTED });
+    expect(asked.body.data!.reviews.at(-1)!.items.map((item) => [item.target, item.comment, item.resolved])).toEqual([["SCORE", "Is it a 4?", false], ["STRENGTHS", "Say more", false], ["HOME_POINT", "Too short", false]]);
+    expect(await evidenceOf(planId, W2)).toMatchObject({ status: "DRAFT" });
+    const read = (await evidenceRead(planId, cookie)).body.data!;
+    expect(read.revision).toMatchObject({ note: null });
+    expect(read.revision!.items.map((item) => item.target)).toEqual(["SCORE", "STRENGTHS", "HOME_POINT"]);
+  });
+
+  it("refuses to submit the week again until the teacher marked every point fixed, and only the teacher can mark one", async () => {
+    const { planId, goalId, cookie, manager } = await revise([{ target: "STRENGTHS", comment: "Say more" }, { target: "CHALLENGES", comment: "Name one" }]);
+    const items = (await evidenceRead(planId, cookie)).body.data!.revision!.items;
+    const body = async () => ({ week_starting: W2, expected_version: (await evidenceRead(planId, cookie)).body.data!.version, entries: [entry(goalId, 4)], ...WEEK_NOTES });
+    const attempt = async () => call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, await body());
+
+    const refused = await attempt();
+    expect(refused.status).toBe(400);
+    expect(refused.body.errors).toBe(IepErrorMessage.EVIDENCE_REVISIONS_OPEN);
+    expect((await call("PUT", `/api/iep/revision-items/${items[0]!.id}/resolved`, manager, { resolved: true })).status).toBe(403);
+    expect((await call("PUT", `/api/iep/revision-items/${items[0]!.id}/resolved`, cookie, { resolved: true })).status).toBe(200);
+    expect((await call("PUT", `/api/iep/revision-items/${items[1]!.id}/resolved`, cookie, { resolved: true })).status).toBe(200);
+    // Marked open again, it holds the week once more.
+    expect((await call("PUT", `/api/iep/revision-items/${items[1]!.id}/resolved`, cookie, { resolved: false })).status).toBe(200);
+    expect((await attempt()).status).toBe(400);
+    expect((await call("PUT", `/api/iep/revision-items/${items[1]!.id}/resolved`, cookie, { resolved: true })).status).toBe(200);
+    expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, await body())).status).toBe(200);
+    expect((await attempt()).status).toBe(200);
+  });
+
+  it("refuses a point that is not in the week, a point named twice, a field with a ref it does not take, and a revision that says nothing", async () => {
+    const { planId, goalId, sent, manager } = await revise([{ target: "STRENGTHS", comment: "Say more" }]);
+    expect((await getReport(manager, sent.id)).body.data!.status).toBe(IepReportStatus.REVISION_REQUESTED);
+    // The week is a draft and the report waits for it: send it again for the checks below.
+    const cookie = await signIn(teacher, WRITER);
+    const items = (await evidenceRead(planId, cookie)).body.data!.revision!.items;
+    expect((await call("PUT", `/api/iep/revision-items/${items[0]!.id}/resolved`, cookie, { resolved: true })).status).toBe(200);
+    await rewriteDraft(planId, goalId, W2, 4);
+    const resent = await submit(cookie, (await generate(planId, cookie)).body.data!);
+    const check = (list: Record<string, unknown>[], over: Record<string, unknown> = {}) => decide(manager, "coordinator", resent.body.data!, { command: IepReviewCommand.REQUEST_REVISION, items: list, ...over });
+
+    expect((await check([{ target: "SCORE", ref: crypto.randomUUID(), comment: "x" }])).status).toBe(400);
+    expect((await check([{ target: "STRENGTHS", comment: "x" }, { target: "STRENGTHS", comment: "y" }])).status).toBe(400);
+    expect((await check([{ target: "STRENGTHS", ref: goalId, comment: "x" }])).status).toBe(400);
+    expect((await check([{ target: "SCORE", comment: "x" }])).status).toBe(400);
+    expect((await check([{ target: "HOME_POINT", ref: "9", comment: "x" }])).status).toBe(400);
+    expect((await check([{ target: "SPECIAL_NOTE", comment: "x" }])).status).toBe(400);
+    expect((await check([{ target: "STRENGTHS", comment: "x".repeat(LIMITS.IEP_REVISION_ITEM_MAX + 1) }])).status).toBe(400);
+    expect((await check([], {})).body.errors).toContain(IepErrorMessage.COMMENT_REQUIRED);
+    // Words alone are still a revision.
+    expect((await check([], { comment: "Look again" })).status).toBe(200);
+  });
+
+  it("is for a weekly report: a monthly report is revised in words only", async () => {
+    await approvedWeeks([W1]);
+    const cookie = await signIn(teacher, WRITER);
+    const sent = (await submit(cookie, (await summarize(cookie, "ana")).body.data!)).body.data!;
+    const manager = await signIn(coordinator, MANAGER);
+
+    const refused = await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, items: [{ target: "STRENGTHS", comment: "x" }] });
+    expect(refused.status).toBe(400);
+    expect(refused.body.errors).toBe(IepRevisionMessage.WEEKLY_ONLY);
+    expect((await decide(manager, "coordinator", sent, { command: IepReviewCommand.REQUEST_REVISION, comment: "Narrative is thin" })).status).toBe(200);
   });
 });
 

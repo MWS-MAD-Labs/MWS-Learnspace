@@ -94,6 +94,8 @@ export const LIMITS = {
   IEP_CATALOG_LABEL_MAX: 200,
   IEP_CATALOG_ITEMS_MAX: 200,
   IEP_NARRATIVE_TEMPLATE_MAX: 1500,
+  IEP_REVISION_ITEM_MAX: 500,
+  IEP_REVISION_ITEMS_MAX: 50,
   // A note of the coordinator on a plan or one of its goals.
   IEP_NOTE_MAX: 500,
   IEP_EVIDENCE_TEXT_MAX: 2000,

@@ -7,6 +7,7 @@ import { IepAction, IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, 
 import { mediaStorage } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
+import type { IepRevisionResponse } from "../model/iep-evidence-model";
 import {
   evidenceInclude,
   evidenceStateOf,
@@ -39,6 +40,7 @@ import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepReportService } from "./iep-report-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
+import { IepRevisionService } from "./iep-revision-service";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 
 type Tx = Prisma.TransactionClient;
@@ -200,10 +202,10 @@ export const log = (tx: Tx, planId: string, evidenceId: string, goalId: string |
 export async function respond(planId: string, week: string, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
   const [plan, evidence] = await Promise.all([loadPlan(prismaClient, planId), findEvidence(prismaClient, planId, week)]);
   const holidayNames = await IepCoverageService.holidayNamesOf(unitsOf(plan).find((unit) => unit.start === week)!);
-  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id));
+  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), await IepRevisionService.forWeek(prismaClient, planId, week));
 }
 
-function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>): IepEvidenceResponse {
+function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, revision: IepRevisionResponse | null): IepEvidenceResponse {
   const goals = plan.goals;
   const state = evidenceStateOf(evidence);
   const writable = goals.some((goal) => canWriteGoal(goal, principal));
@@ -237,6 +239,7 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
     holiday_names: holidayNames,
     can_write: writable && open && state !== "SUBMITTED" && plan.readiness === IepReadiness.READY && holidayNames.length === 0,
     can_manage: has(principal, Permission.IEP_MANAGE),
+    revision,
   };
 }
 
@@ -309,6 +312,8 @@ export class IepEvidenceService {
       if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
       if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
+      // A week asked to be revised is submitted again only once the teacher marked every point of the revision as fixed.
+      if ((await IepRevisionService.openCount(tx, planId, request.week_starting)) > 0) throw new ResponseError(400, IepErrorMessage.EVIDENCE_REVISIONS_OPEN);
       await writeEntries(tx, existing.id, request.entries, goals, principal);
       await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), status: IepEvidenceStatus.SUBMITTED, submitted_at: now, version: { increment: 1 } } });
       await recordVersion(tx, existing.id, IepEvidenceVersionAction.SUBMITTED, principal);

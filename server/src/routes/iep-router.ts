@@ -105,6 +105,9 @@ iepRouter.get("/queue-counts", readLimiterMiddleware, ...canReview, (c) =>
 iepRouter.post("/plans/:id/notes", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.addNote(c),
 );
+iepRouter.put("/revision-items/:id/resolved", writeLimiterMiddleware, ...canWrite, (c) =>
+  IepController.resolveRevisionItem(c),
+);
 iepRouter.put("/notes/:id/resolve", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.resolveNote(c),
 );

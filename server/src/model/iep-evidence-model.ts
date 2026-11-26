@@ -54,6 +54,15 @@ export type IepEvidenceVersionItem = { version_number: number; action: "SAVED" |
 
 export type IepEvidenceVersionResponse = IepEvidenceVersionItem & { snapshot: IepEvidenceVersionSnapshot };
 
+// What the coordinator asked to be put right in the week, field by field, while the report of the week waits for the teacher.
+export type IepRevisionResponse = {
+  review_id: string;
+  requested_at: string;
+  requested_by: string;
+  note: string | null;
+  items: { id: string; target: string; ref: string | null; comment: string; resolved: boolean }[];
+};
+
 export type IepEvidenceResponse = {
   plan_id: string;
   student: { id: string; nis: string | null; full_name: string };
@@ -77,6 +86,8 @@ export type IepEvidenceResponse = {
   // Open for writing: the caller may write at least one goal and the week is not submitted.
   can_write: boolean;
   can_manage: boolean;
+  // Null when the week is not asked to be revised.
+  revision: IepRevisionResponse | null;
 };
 
 export type IepEvidenceWeekItem = {

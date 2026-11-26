@@ -220,6 +220,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
       comment: review.comment,
       actor: toPerson(review.actor),
       created_at: review.created_at.toISOString(),
+      items: review.items.map((item) => ({ id: item.id, target: item.target, ref: item.ref, comment: item.comment, resolved: item.resolved_at !== null })),
     })),
     period_ended: ended,
     can_submit: canWrite && !stale && ready && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),

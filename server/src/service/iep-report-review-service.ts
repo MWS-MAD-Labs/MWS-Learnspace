@@ -1,5 +1,5 @@
 import { AuthErrorMessage } from "../constants/auth";
-import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage, isDeliveredBySchedule } from "../constants/iep";
+import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage, IepRevisionMessage, isDeliveredBySchedule } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -10,6 +10,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepReportDecisionRequest, IepReportQueueQuery } from "../validation/iep-report-validation";
 import { logger } from "../lib/logger";
 import { IepAccessService } from "./iep-access-service";
+import { IepRevisionService } from "./iep-revision-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { LIMITS } from "../constants/limits";
@@ -59,6 +60,9 @@ export class IepReportReviewService {
     assertMay(stage, principal);
     const found = await loadReadableReport(reportId, principal);
     if (request.command === IepReviewCommand.APPROVE) await IepCoverageService.assertReportReady(found);
+    // A revision point by point is for the weekly report, whose week the teacher writes again; the others are told in words.
+    const items = request.command === IepReviewCommand.REQUEST_REVISION ? (request.items ?? []) : [];
+    if (items.length > 0 && found.report_type !== IepReportType.WEEKLY) throw new ResponseError(400, IepRevisionMessage.WEEKLY_ONLY);
     await serializable(async (tx) => {
       const report = await reportCore(tx, reportId);
       if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
@@ -72,18 +76,21 @@ export class IepReportReviewService {
       // director for the one of the semester); a revision at any stage takes the schedule away.
       const delivery = !isDeliveredBySchedule(report.report_type) ? {} : next === IepReportStatus.APPROVED ? IepReportDeliveryService.scheduled(report.period_end) : !approving ? IepReportDeliveryService.cleared() : {};
       await tx.iepReport.update({ where: { id: reportId }, data: { status: next, version: { increment: 1 }, ...delivery } });
-      await tx.iepReportReview.create({
+      if (items.length > 0) await IepRevisionService.assertTargets(tx, report.plan_id!, report.period_start, items);
+      const comment = request.command === IepReviewCommand.REQUEST_REVISION ? ((request.comment ?? "") === "" ? null : request.comment!) : null;
+      const review = await tx.iepReportReview.create({
         data: {
           report_id: reportId,
           report_version_id: report.versions[0]!.id,
           decision: DECIDED[stage][request.command],
-          comment: request.command === IepReviewCommand.REQUEST_REVISION ? request.comment : null,
+          comment,
           actor_id: principal.user.id,
         },
       });
+      if (items.length > 0) await IepRevisionService.create(tx, review.id, reportId, items);
       // A revision asked on a weekly report opens its week again, so the teacher can write it right away.
       if (request.command === IepReviewCommand.REQUEST_REVISION && report.report_type === IepReportType.WEEKLY && report.plan_id) {
-        await IepReportReviewService.reopenWeek(tx, report.plan_id, report.period_start, request.comment, principal);
+        await IepReportReviewService.reopenWeek(tx, report.plan_id, report.period_start, comment ?? `${items.length} ${IepRevisionMessage.POINTS_WORD}`, principal);
       }
     });
     // An approved weekly report counts toward the monthly, mid semester and semester ones, which follow it.

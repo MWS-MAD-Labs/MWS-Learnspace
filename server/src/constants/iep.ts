@@ -62,6 +62,19 @@ export enum IepNarrativeMessage {
   INVALID_SCORE = "Score must be a whole number from 1 to 5",
 }
 
+export enum IepRevisionMessage {
+  TARGET_UNKNOWN = "A point of the revision is not in this week",
+  DUPLICATE = "A point can be named only once in a revision",
+  WEEKLY_ONLY = "Only a weekly report can be revised point by point",
+  NOT_FOUND = "Revision point not found",
+  NOT_OPEN = "This revision is not waiting for the teacher",
+  REF_REQUIRED = "This point must say which one it is",
+  REF_NOT_ALLOWED = "This point is the whole of the field and has nothing to say which",
+  INVALID_REF = "The point is not one of the week",
+  INVALID_RESOLVED = "Resolved must be true or false",
+  POINTS_WORD = "points to put right",
+}
+
 export enum IepErrorMessage {
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a positive whole number",
@@ -152,6 +165,7 @@ export enum IepErrorMessage {
   DELIVERY_NOTE_STALE = "The report changed after it was approved",
   DELIVERY_NOTE_FAILED = "The report could not be sent",
   REVISION_REASON_PREFIX = "Revision requested:",
+  EVIDENCE_REVISIONS_OPEN = "Mark every point of the revision as fixed before submitting the week",
   REPORT_NARRATIVE_NOT_ALLOWED = "Only a monthly, mid semester or semester report that was not sent for review can have a narrative",
   REPORT_NARRATIVE_REQUIRED = "The narrative is required",
   REPORT_NOT_SUBMITTABLE = "Only a generated report, or one that needs a revision, can be sent for review",

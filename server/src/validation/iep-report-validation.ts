@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { IepDeliveryAction, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage } from "../constants/iep";
+import { IepDeliveryAction, IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage, IepRevisionMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
-import { IepReportStatus, IepReportType } from "../generated/prisma/client";
+import { IepReportStatus, IepReportType, IepRevisionTarget } from "../generated/prisma/client";
 
 const id = () => z.uuid(IepErrorMessage.INVALID_ID);
 const type = () => z.enum(IepReportType, { error: IepErrorMessage.INVALID_REPORT_TYPE });
@@ -18,12 +18,40 @@ const paging = {
 
 const reviewed = { expected_version: z.number().int().positive(), expected_report_version_id: id() };
 
-const decision = z.discriminatedUnion("command", [
-  z.object({ command: z.literal(IepReviewCommand.APPROVE), ...reviewed }).strict(),
-  z
-    .object({ command: z.literal(IepReviewCommand.REQUEST_REVISION), ...reviewed, comment: z.string({ error: IepErrorMessage.COMMENT_REQUIRED }).trim().min(1, IepErrorMessage.COMMENT_REQUIRED).max(LIMITS.IEP_REPORT_COMMENT_MAX) })
-    .strict(),
-]);
+// One field of the week the coordinator asks to be put right. Which one is said by `ref`: the goal for a score, a strategy or a response, the number of the
+// point for a home-school point, the file for a photo; the strengths, the challenges and the special note are the whole field and say none.
+const GOAL_LIKE = new Set<IepRevisionTarget>([IepRevisionTarget.SCORE, IepRevisionTarget.STRATEGY, IepRevisionTarget.RESPONSE, IepRevisionTarget.PHOTO]);
+const revisionItem = z
+  .object({
+    target: z.enum(IepRevisionTarget, { error: IepRevisionMessage.TARGET_UNKNOWN }),
+    ref: z.string().trim().max(64).optional(),
+    comment: z.string({ error: IepErrorMessage.COMMENT_REQUIRED }).trim().min(1, IepErrorMessage.COMMENT_REQUIRED).max(LIMITS.IEP_REVISION_ITEM_MAX),
+  })
+  .strict()
+  .superRefine((item, context) => {
+    const needsRef = item.target === IepRevisionTarget.HOME_POINT || GOAL_LIKE.has(item.target);
+    if (needsRef && !item.ref) context.addIssue({ code: "custom", path: ["ref"], message: IepRevisionMessage.REF_REQUIRED });
+    else if (!needsRef && item.ref) context.addIssue({ code: "custom", path: ["ref"], message: IepRevisionMessage.REF_NOT_ALLOWED });
+    else if (item.ref && item.target === IepRevisionTarget.HOME_POINT && !/^\d{1,2}$/.test(item.ref)) context.addIssue({ code: "custom", path: ["ref"], message: IepRevisionMessage.INVALID_REF });
+    else if (item.ref && GOAL_LIKE.has(item.target) && !z.uuid().safeParse(item.ref).success) context.addIssue({ code: "custom", path: ["ref"], message: IepRevisionMessage.INVALID_REF });
+  });
+
+// A revision says what to put right in words, or point by point, or both.
+const revision = z
+  .object({
+    command: z.literal(IepReviewCommand.REQUEST_REVISION),
+    ...reviewed,
+    comment: z.string({ error: IepErrorMessage.COMMENT_REQUIRED }).trim().max(LIMITS.IEP_REPORT_COMMENT_MAX).optional(),
+    items: z.array(revisionItem).max(LIMITS.IEP_REVISION_ITEMS_MAX).optional(),
+  })
+  .strict()
+  .refine((value) => (value.comment ?? "") !== "" || (value.items?.length ?? 0) > 0, { path: ["comment"], message: IepErrorMessage.COMMENT_REQUIRED });
+
+const decision = z.discriminatedUnion("command", [z.object({ command: z.literal(IepReviewCommand.APPROVE), ...reviewed }).strict(), revision]);
+
+export class IepRevisionValidation {
+  static readonly RESOLVE = z.object({ resolved: z.boolean({ error: IepRevisionMessage.INVALID_RESOLVED }) }).strict();
+}
 
 export class IepReportValidation {
   static readonly LIST_QUERY = z

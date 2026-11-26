@@ -129,6 +129,7 @@ model User {
   iep_program_changes         IepProgramChange[]
   iep_catalog_items           IepCatalogItem[]
   iep_narrative_templates     IepNarrativeTemplate[]
+  iep_revision_resolved       IepRevisionItem[]
   iep_notes_resolved          IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications            IepReportPublication[]
   iep_evidence_entries        IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
@@ -916,6 +917,7 @@ model IepReportAcknowledgment {
 
 // The review trail of a report: who sent it, approved it or asked for a revision, and why. Never changed.
 model IepReportReview {
+  items             IepRevisionItem[]
   id                String            @id @default(uuid()) @db.Uuid
   report_id         String            @db.Uuid
   report            IepReport         @relation(fields: [report_id], references: [id], onDelete: Cascade)
@@ -1735,4 +1737,36 @@ model IepNarrativeTemplate {
 
   @@unique([owner_id, score])
   @@map("iep_narrative_templates")
+}
+
+// What the coordinator asks to be put right in the week of a weekly report: one field, with the words about it. The SE teacher marks each
+// one fixed, and the week cannot be submitted again while one is open.
+enum IepRevisionTarget {
+  SCORE
+  STRATEGY
+  RESPONSE
+  STRENGTHS
+  CHALLENGES
+  SPECIAL_NOTE
+  HOME_POINT
+  PHOTO
+}
+
+model IepRevisionItem {
+  id             String            @id @default(uuid()) @db.Uuid
+  review_id      String            @db.Uuid
+  review         IepReportReview   @relation(fields: [review_id], references: [id], onDelete: Cascade)
+  report_id      String            @db.Uuid
+  target         IepRevisionTarget
+  // The goal for a score, a strategy or a response; the number of the point for a home-school point; the file for a photo; none for the rest.
+  ref            String?           @db.VarChar(64)
+  comment        String            @db.VarChar(500)
+  resolved_at    DateTime?
+  resolved_by_id String?           @db.Uuid
+  resolved_by    User?             @relation(fields: [resolved_by_id], references: [id], onDelete: SetNull)
+  created_at     DateTime          @default(now())
+
+  @@unique([review_id, target, ref])
+  @@index([report_id])
+  @@map("iep_revision_items")
 }

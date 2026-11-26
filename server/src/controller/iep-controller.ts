@@ -14,7 +14,8 @@ import { ResponseError } from "../error/response-error";
 import { IepWeekValidation } from "../validation/iep-week-validation";
 import type { AuthVariables } from "../type/hono-context";
 import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
-import { IepReportValidation } from "../validation/iep-report-validation";
+import { IepReportValidation, IepRevisionValidation } from "../validation/iep-report-validation";
+import { IepRevisionService } from "../service/iep-revision-service";
 import { IepReviewStage } from "../constants/iep";
 import { IepValidation } from "../validation/iep-validation";
 import { Validation } from "../validation/validation";
@@ -117,6 +118,12 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.NOTE, await body(c));
     return c.json({ data: await IepNoteService.add(params.id, request, c.get("principal")) }, 201);
+  }
+
+  static async resolveRevisionItem(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepRevisionValidation.RESOLVE, await body(c));
+    return c.json({ data: await IepRevisionService.resolve(params.id, request.resolved, c.get("principal")) });
   }
 
   static async resolveNote(c: Ctx) {

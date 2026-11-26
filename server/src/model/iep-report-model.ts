@@ -147,6 +147,8 @@ export type IepReportReviewResponse = {
   comment: string | null;
   actor: IepPerson;
   created_at: string;
+  // The fields a revision of a weekly report asked to be put right, and whether the teacher marked each one fixed.
+  items: { id: string; target: string; ref: string | null; comment: string; resolved: boolean }[];
 };
 
 // `can_resend`: the coordinator can mail again the guardians who did not get the email of the report that is out.
@@ -210,7 +212,7 @@ export type IepReportListResponse = {
 export const reportInclude = {
   student: { select: { id: true, nis: true, full_name: true } },
   versions: { orderBy: { version_number: "desc" }, take: 1, include: { generated_by: { select: personSelect } } },
-  reviews: { orderBy: { created_at: "asc" }, include: { report_version: { select: { version_number: true } }, actor: { select: personSelect } } },
+  reviews: { orderBy: { created_at: "asc" }, include: { report_version: { select: { version_number: true } }, actor: { select: personSelect }, items: { orderBy: { created_at: "asc" } } } },
   publications: { where: { status: IepPublicationStatus.PUBLISHED }, orderBy: { number: "desc" }, take: 1, include: { published_by: { select: personSelect }, report_version: { select: { version_number: true } }, _count: { select: { acknowledgments: true } } } },
 } as const satisfies Prisma.IepReportInclude;
 
