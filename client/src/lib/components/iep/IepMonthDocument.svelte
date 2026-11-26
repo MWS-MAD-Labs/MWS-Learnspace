@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { FileText } from "@lucide/svelte";
-  import { ActionBar, Button, ErrorState, InlineLoader, SegmentedControl, Textarea, PointList } from "#lib/components/ui/index.ts";
+  import { ListPlus, WandSparkles } from "@lucide/svelte";
+  import { ActionBar, IconButton, ErrorState, InlineLoader, SegmentedControl, Textarea, PointList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepEvidenceText, IepMonthSectionText, IepWeeklySectionText, IepWeeklyText } from "#lib/constants/copy.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepMonthState } from "#lib/stores/iep-month.svelte.ts";
@@ -140,7 +140,7 @@
         <div class="helpers">
           <IepNarrativeInsert snapshot={snapshot ?? undefined} {values} oninsert={(words) => (monthState.narrative = appendNarrative(monthState.narrative, words))} />
           <IepNarrativeNames {facts} oninsert={(name) => (monthState.narrative = appendInline(monthState.narrative, name))} />
-          <Button label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void monthState.draftObservation()} />
+          <IconButton label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={WandSparkles} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void monthState.draftObservation()} />
         </div>
         <Textarea id="month-narrative" label={IepMonthSectionText.NARRATIVE_LABEL} required rows={8} maxlength={monthState.maxNarrative} bind:value={monthState.narrative} />
       {:else if narrativeFilled}
@@ -163,7 +163,7 @@
     >
       {#if monthState.editing && monthState.part === "recommendations"}
         <div class="helpers">
-          <Button label={IepMonthSectionText.FILL_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void monthState.fillRecommendations()} />
+          <IconButton label={IepMonthSectionText.FILL_FROM_WEEKS} icon={ListPlus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void monthState.fillRecommendations()} />
         </div>
         <LongPointsInput id="month-recommendations" label={IepMonthSectionText.RECOMMENDATIONS_LABEL} points={monthState.recommendations} pointMax={monthState.maxRecommendation} showTotal={false} plain onchange={(points) => (monthState.recommendations = points)} />
       {:else if recommendations.length > 0}
@@ -246,7 +246,8 @@
   .helpers {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    justify-content: flex-end;
+    gap: var(--space-1);
   }
 
   .text {

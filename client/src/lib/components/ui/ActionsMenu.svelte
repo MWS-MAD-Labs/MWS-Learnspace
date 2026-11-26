@@ -101,6 +101,9 @@
 
   .menu {
     z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    width: max-content;
     min-width: 10rem;
     overflow-y: auto;
     pointer-events: auto;
@@ -113,12 +116,16 @@
 
   .menu button {
     width: 100%;
+    max-width: 15rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
     padding: var(--space-2) var(--space-3);
     border: none;
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--color-text);
     font: inherit;
+    font-size: var(--text-sm);
     text-align: left;
     cursor: pointer;
 

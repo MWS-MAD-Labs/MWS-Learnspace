@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { FileText } from "@lucide/svelte";
-  import { Button, Dialog, RadioGroup } from "#lib/components/ui/index.ts";
+  import { BookText } from "@lucide/svelte";
+  import { Button, Dialog, IconButton, RadioGroup } from "#lib/components/ui/index.ts";
   import { fetchNarrativeTemplates } from "#lib/api/iep-narrative-api.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepNarrativeText } from "#lib/constants/copy.ts";
-  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { NARRATIVE_SCORES } from "#lib/stores/iep-narrative-templates.svelte.ts";
   import { scoreChoiceLabel } from "#lib/utils/iep-evidence.ts";
   import { suggestedScores } from "#lib/utils/iep-narrative.ts";
@@ -46,7 +46,7 @@
   }
 </script>
 
-<Button label={IepNarrativeText.INSERT} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void show()} />
+<IconButton label={IepNarrativeText.INSERT} icon={BookText} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void show()} />
 
 <Dialog id="iep-narrative-insert" title={IepNarrativeText.INSERT_TITLE} {open} onclose={() => (open = false)}>
   <div class="body">

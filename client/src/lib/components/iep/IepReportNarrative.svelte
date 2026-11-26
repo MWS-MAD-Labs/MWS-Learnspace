@@ -4,7 +4,7 @@
   import { studentFacts, narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
-  import { FileText, Pencil } from "@lucide/svelte";
+  import { ListPlus, Pencil, WandSparkles } from "@lucide/svelte";
   import LongPointsInput from "./LongPointsInput.svelte";
   import { Button, IconButton, PointList, Textarea } from "#lib/components/ui/index.ts";
   import { IepMonthSectionText, IepPrintText, IepReportText, IepWeeklySectionText } from "#lib/constants/copy.ts";
@@ -31,10 +31,10 @@
     <div class="insert">
       <IepNarrativeInsert snapshot={report?.current.snapshot} {values} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} />
       <IepNarrativeNames {facts} oninsert={(name) => (state.narrative = appendInline(state.narrative, name))} />
-      <Button label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void state.draftObservation()} />
+      <IconButton label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={WandSparkles} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void state.draftObservation()} />
     </div>
     <Textarea id="report-narrative-text" label={IepReportText.NARRATIVE_LABEL} required rows={8} maxlength={state.maxNarrative} bind:value={state.narrative} />
-    <div class="insert"><Button label={IepMonthSectionText.FILL_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void state.fillRecommendations()} /></div>
+    <div class="insert"><IconButton label={IepMonthSectionText.FILL_FROM_WEEKS} icon={ListPlus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void state.fillRecommendations()} /></div>
     <LongPointsInput id="report-recommendations" label={IepMonthSectionText.RECOMMENDATIONS_LABEL} points={state.recommendations} pointMax={state.maxRecommendation} showTotal={false} plain onchange={(points) => (state.recommendations = points)} />
     <div class="actions">
       <Button label={IepWeeklySectionText.CANCEL} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.cancelNarrative()} />
@@ -68,8 +68,9 @@
   .insert {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
-    align-self: flex-start;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    align-self: flex-end;
   }
 
   h4 {
