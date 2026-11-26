@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IepCoverageStatus, IepDeliveryState, IepNoticeState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { revisionItemSchema } from "./iep-revision.ts";
 
 // Shapes from docs/server/api-iep.md, "Laporan".
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -106,6 +107,8 @@ export const reportSchema = z.object({
       comment: z.string().max(LIMITS.IEP_REPORT_COMMENT_MAX).nullable(),
       actor: iepPersonSchema,
       created_at: z.string(),
+      // The fields a revision of a weekly report asked to be put right.
+      items: z.array(revisionItemSchema).max(LIMITS.IEP_REVISION_ITEMS_MAX),
     }),
   ),
   // The days of the report are over: only then it can be sent for review.

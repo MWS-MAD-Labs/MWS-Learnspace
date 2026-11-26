@@ -3,9 +3,11 @@
   import { onDestroy } from "svelte";
   import { Badge, Button, Dialog, IconButton } from "#lib/components/ui/index.ts";
   import IepPhotoCropper from "./IepPhotoCropper.svelte";
+  import RevisionMark from "./RevisionMark.svelte";
   import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-  import { IepEvidenceText } from "#lib/constants/copy.ts";
+  import { IepEvidenceText, IepRevisionText } from "#lib/constants/copy.ts";
+  import { IepRevisionTarget } from "#lib/constants/iep.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
     import { ATTACHMENT_ACCEPT, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
@@ -61,6 +63,7 @@
                 <IconButton label="{IepEvidenceText.ATTACH_REMOVE}: {file.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading || week.saving} onclick={() => week.removeAttachment(file)} />
               {/if}
             </div>
+            <div class="revision"><RevisionMark target={IepRevisionTarget.PHOTO} refId={file.id} label="{IepRevisionText.FIELD_PHOTO}: {file.name}" /></div>
           </li>
         {/each}
       </ul>
@@ -196,6 +199,7 @@
   // One photo to a row: a small picture, the name and what is known of it, and the way to take it away.
   .file {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-3);
@@ -212,6 +216,16 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
+  }
+
+  // What is said about the photo in a revision takes the row under it.
+  .revision {
+    flex: 1 1 100%;
+    min-width: 0;
+
+    &:empty {
+      display: none;
+    }
   }
 
   .info {

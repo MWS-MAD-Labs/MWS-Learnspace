@@ -2,7 +2,7 @@ import type { ChangeResult } from "#lib/api/change-result.ts";
 import { decideReport, setReportNarrative, fetchGuardianPreview, resendReportNotices, fetchReport, fetchReportPublications, publishReport, setReportDelivery, submitReport } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepDeliveryAction, IepReviewCommand } from "#lib/constants/iep.ts";
+import { IepDeliveryAction, IepReviewCommand, type IepRevisionTarget } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { stageOfStatus } from "#lib/utils/iep-report.ts";
 import { reportNarrativeSchema } from "#lib/validation/iep-report.ts";
@@ -195,6 +195,16 @@ export class IepReportState {
     this.comment = value.slice(0, LIMITS.IEP_REPORT_COMMENT_MAX);
     this.commentTouched = true;
     this.refusal = null;
+  }
+
+  // A revision of a weekly report field by field: what to put right in each, and a general note that may stay empty.
+  async requestItems(items: { target: IepRevisionTarget; ref?: string; comment: string }[], note: string): Promise<boolean> {
+    const stage = this.stage;
+    if (!this.report?.can_review || !stage || this.saving) return false;
+    this.saving = true;
+    const result = await decideReport(this.reportId, stage, { command: IepReviewCommand.REQUEST_REVISION, ...(note === "" ? {} : { comment: note }), items, ...this.#reviewed() });
+    this.saving = false;
+    return this.#settle(result, IepReportText.REVISION_DONE);
   }
 
   async requestRevision() {

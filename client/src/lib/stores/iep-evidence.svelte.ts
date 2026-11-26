@@ -1,8 +1,9 @@
+import { resolveRevisionItem } from "#lib/api/iep-report-api.ts";
 import { deleteAttachment, discardEvidence, fetchAttachmentBlob, fetchEvidence, fetchEvidenceWeeks, saveEvidence, submitEvidence, uploadAttachment } from "#lib/api/iep-evidence-api.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepEvidenceFormText, IepEvidenceText, IepGoalListText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepEvidenceState } from "#lib/constants/iep.ts";
+import { IepEvidenceState, type IepRevisionTarget } from "#lib/constants/iep.ts";
 import {
   FIELD_LIMIT,
   WEEK_NOTES_LIMIT,
@@ -31,6 +32,7 @@ import {
 import { attachmentIssue, imageSize, isImageFile, isImageType, photoTooSmall } from "#lib/utils/iep-attachments.ts";
 import { type CropView, type PhotoSize, clampView, cropRect, initialView, maxZoom, panView, renderCrop, ZOOM_STEP, zoomView } from "#lib/utils/iep-photo-crop.ts";
 import type { Evidence, EvidenceAttachment } from "#lib/validation/iep-evidence.ts";
+import type { RevisionItem } from "#lib/validation/iep-revision.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
@@ -68,7 +70,9 @@ export class IepEvidenceWeekState {
   readonly hasErrors = $derived(formsHaveErrors(this.forms));
   readonly canSave = $derived(this.open && !this.hasErrors && !this.saving && this.dirty && !this.notStarted);
   readonly notesErrors = $derived<WeekNotesErrors>(weekNotesErrors(this.notes));
-  readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && weekNotesComplete(this.notes) && !this.saving && !this.notStarted);
+  // A week asked to be revised is sent again once the teacher marked every point of the revision as fixed.
+  readonly openRevisionCount = $derived((this.evidence?.revision?.items ?? []).filter((item) => !item.resolved).length);
+  readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && weekNotesComplete(this.notes) && !this.saving && !this.notStarted && this.openRevisionCount === 0);
 
   constructor(
     readonly planId: string,
@@ -512,6 +516,29 @@ export class IepEvidenceWeekState {
     } else if (result.status !== LoadStatus.REDIRECTING) {
       toast.error(ToastMessage.FAILED);
       await this.load();
+    }
+  }
+
+  // ---- The revision the coordinator asked for
+
+  // The point of the revision about a field, if the coordinator flagged it.
+  revisionOf(target: IepRevisionTarget, ref: string | null): RevisionItem | null {
+    return this.evidence?.revision?.items.find((item) => item.target === target && item.ref === ref) ?? null;
+  }
+
+  // The teacher marks the point fixed, or open again, while the week is a draft. Only the revision is read again: what is typed stays.
+  async markFixed(item: RevisionItem, resolved: boolean) {
+    if (!this.open || this.saving) return;
+    this.saving = true;
+    const result = await resolveRevisionItem(item.id, resolved);
+    this.saving = false;
+    if (result.status === LoadStatus.OK) {
+      const fresh = await fetchEvidence(this.planId, this.week);
+      if (fresh.status === LoadStatus.OK && this.evidence) this.evidence = { ...this.evidence, revision: fresh.data.revision };
+    } else if (result.status === LoadStatus.INVALID || result.status === LoadStatus.CONFLICT) {
+      toast.error(result.message);
+    } else if (result.status !== LoadStatus.REDIRECTING) {
+      toast.error(ToastMessage.FAILED);
     }
   }
 }

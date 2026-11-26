@@ -99,6 +99,7 @@ export const reviewed = (decision: IepReviewDecision, over = {}) => ({
   comment: null,
   actor: person("ratih@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"),
   created_at: "2026-09-22T03:00:00.000Z",
+  items: [],
   ...over,
 });
 

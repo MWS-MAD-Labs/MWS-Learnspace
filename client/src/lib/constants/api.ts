@@ -178,6 +178,7 @@ export type IepPath =
   | `/api/iep/reports/${string}`
   | `/api/iep/programs/${string}`
   | `/api/iep/narrative-templates`
+  | `/api/iep/revision-items/${string}`
   | `/api/iep/narrative-templates?${string}`
   | `/api/iep/narrative-templates/${string}`
   | `/api/iep/catalog`
@@ -327,6 +328,7 @@ export const iepProgressPath = (planId: string): IepPath => `${iepPlanReadPath(p
 export const iepReportCoveragePath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/coverage`;
 
 export const iepGoalPath = (goalId: string, lifecycleVersion: number): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}?expected_lifecycle_version=${lifecycleVersion}`;
+export const iepRevisionItemPath = (id: string): IepPath => `/api/iep/revision-items/${encodeURIComponent(id)}/resolved`;
 export const iepEvidenceDiscardPath = (planId: string, week: string, version: number): IepPath =>
   `${iepEvidencePath(planId)}?${new URLSearchParams({ week_starting: week, expected_version: String(version) })}`;
 

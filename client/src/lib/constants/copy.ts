@@ -3002,6 +3002,38 @@ export enum IepViewText {
   PROGRESS_REPORT = "Progress Report",
 }
 
+// A revision of the week field by field: what the coordinator flags, and what the SE teacher sees and marks fixed.
+export enum IepRevisionText {
+  TITLE = "Revision",
+  INTRO = "Flag each field that needs to be put right and say what to change. The teacher sees every one of them on the field itself.",
+  FLAG = "Flag",
+  UNFLAG = "Remove Flag",
+  COMMENT_LABEL = "What to put right",
+  NOTE_LABEL = "General Note (optional)",
+  POINTS = "points",
+  SEND = "Send Revision",
+  CANCEL = "Cancel",
+  BAR = "Revision of the week",
+  BANNER_TITLE = "Revision Requested",
+  BANNER_BY = "by",
+  FIXED_COUNT = "fixed",
+  MARK_FIXED = "Mark Fixed",
+  UNDO = "Undo",
+  FIXED = "Fixed",
+  OPEN = "Open",
+  CALLOUT = "Revision",
+  SUBMIT_BLOCKED = "Mark every point of the revision as fixed to submit the week.",
+  FIELD_SCORE = "Score",
+  FIELD_STRATEGY = "Strategy and Support",
+  FIELD_RESPONSE = "Response and Outcome",
+  FIELD_STRENGTHS = "Strengths",
+  FIELD_CHALLENGES = "Challenges",
+  FIELD_SPECIAL_NOTE = "Special Note",
+  FIELD_HOME_POINT = "Home-School Point",
+  FIELD_PHOTO = "Photo",
+  SAVED_ERROR = "The point could not be saved.",
+}
+
 export enum IepNarrativeText {
   TITLE = "My Narrative Texts",
   INTRO = "Your own text for each score, used for all your students. Insert one into the narrative of a student, then change it there before saving. Changing a text here does not change a report that was already written.",

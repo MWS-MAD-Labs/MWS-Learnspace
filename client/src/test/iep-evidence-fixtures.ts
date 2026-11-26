@@ -51,6 +51,7 @@ export const evidenceWeek = (over: Partial<Evidence> = {}): Evidence => ({
   holiday_names: [],
   can_write: true,
   can_manage: false,
+  revision: null,
   ...over,
 });
 

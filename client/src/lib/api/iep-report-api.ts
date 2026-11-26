@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepReportCoveragePath, iepReportDecisionPath, iepReportDeliveryPath, iepReportGuardianPreviewPath, iepReportNarrativePath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
-import { type IepDeliveryAction, IepReviewStage, type IepReviewCommand } from "#lib/constants/iep.ts";
+import { iepReportCoveragePath, iepReportDecisionPath, iepReportDeliveryPath, iepReportGuardianPreviewPath, iepReportNarrativePath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportQueuePath, iepReportPublishPath, iepReportSubmitPath, iepRevisionItemPath, iepStudentReportsPath, type ApiUrl, type IepReportQuery } from "#lib/constants/api.ts";
+import { type IepDeliveryAction, IepReviewStage, type IepReviewCommand, type IepRevisionTarget } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { coverageResponseSchema, guardianPreviewResponseSchema, publicationListResponseSchema, reportListResponseSchema, reportResponseSchema, type GuardianPreview, type IepCoverage, type IepPublicationList, type IepReport, type IepReportList } from "#lib/validation/iep-report.ts";
 import type { ApiResult } from "./academic-api.ts";
@@ -44,7 +44,7 @@ export async function submitReport(reportId: string, body: Reviewed): Promise<Ch
 export async function decideReport(
   reportId: string,
   stage: IepReviewStage,
-  body: Reviewed & ({ command: IepReviewCommand.APPROVE } | { command: IepReviewCommand.REQUEST_REVISION; comment: string }),
+  body: Reviewed & ({ command: IepReviewCommand.APPROVE } | { command: IepReviewCommand.REQUEST_REVISION; comment?: string; items?: { target: IepRevisionTarget; ref?: string; comment: string }[] }),
 ): Promise<ChangeResult<IepReport>> {
   const path = iepReportDecisionPath(reportId, stage === IepReviewStage.COORDINATOR ? "coordinator" : "director");
   return change(await postJsonWithRefresh(path, body), [HttpStatus.OK], parseReport);
@@ -66,3 +66,8 @@ export const fetchGuardianPreview = (reportId: string): Promise<ApiResult<Guardi
 
 export const fetchReportCoverage = (planId: string): Promise<ApiResult<IepCoverage>> => read(iepReportCoveragePath(planId), coverageResponseSchema);
 
+
+// The SE teacher marks a point of a revision fixed, or open again.
+export async function resolveRevisionItem(id: string, resolved: boolean): Promise<ChangeResult<{ resolved: boolean }>> {
+  return change(await putJsonWithRefresh(iepRevisionItemPath(id), { resolved }), [HttpStatus.OK], (body) => (typeof (body as { data?: { resolved?: unknown } })?.data?.resolved === "boolean" ? { resolved: (body as { data: { resolved: boolean } }).data.resolved } : null));
+}

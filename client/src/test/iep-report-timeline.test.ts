@@ -3,7 +3,7 @@ import { IepDeliveryState, IepNoticeState, IepReportStatus, IepReviewDecision } 
 import { deliveryTrack, reportTimeline } from "#lib/utils/iep-report-timeline.ts";
 import { person, report } from "./iep-report-fixtures.ts";
 
-const review = (decision: IepReviewDecision, comment: string | null = null) => ({ id: crypto.randomUUID(), report_version: 1, decision, comment, actor: person("budi@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), created_at: "2026-11-25T03:00:00.000Z" });
+const review = (decision: IepReviewDecision, comment: string | null = null) => ({ id: crypto.randomUUID(), report_version: 1, decision, comment, actor: person("budi@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), created_at: "2026-11-25T03:00:00.000Z", items: [] });
 
 describe("the steps of a report", () => {
   it("starts with the report made, by whom and when", () => {

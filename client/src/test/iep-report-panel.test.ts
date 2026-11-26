@@ -59,7 +59,7 @@ describe("the report on the page of its period", () => {
   });
 
   it("tells the SE teacher that the report waits for the coordinator, with the trail and nothing to decide or send", async () => {
-    open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false, reviews: [{ id: "f6a30000-0000-4000-8000-000000000001", report_version: 1, decision: "SUBMITTED" as never, comment: null, actor: person(), created_at: "2026-09-21T03:00:00.000Z" }] }))] });
+    open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false, reviews: [{ id: "f6a30000-0000-4000-8000-000000000001", report_version: 1, decision: "SUBMITTED" as never, comment: null, actor: person(), created_at: "2026-09-21T03:00:00.000Z", items: [] }] }))] });
 
     expect(await screen.findByText(IepWeeklyText.WAITING)).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: IepReportText.REVIEW_TRAIL })).getByText("Sent for review")).toBeInTheDocument();

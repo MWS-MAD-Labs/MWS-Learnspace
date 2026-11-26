@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IepAttachmentType, IepEvidenceState, IepEvidenceVersionAction } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { revisionItemSchema } from "./iep-revision.ts";
 
 // Shapes from docs/server/api-iep.md, "Bukti mingguan".
 const person = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX), email: z.string().max(LIMITS.EMAIL_MAX) });
@@ -59,6 +60,10 @@ export const evidenceSchema = z.object({
   holiday_names: z.array(z.string().max(LIMITS.HOLIDAY_NAME_MAX)).max(LIMITS.IEP_COVERAGE_HOLIDAYS_MAX),
   can_write: z.boolean(),
   can_manage: z.boolean(),
+  // What the coordinator asked to be put right in the week, while its report waits for the teacher.
+  revision: z
+    .object({ review_id: z.uuid(), requested_at: z.string(), requested_by: z.string(), note: z.string().max(LIMITS.IEP_REPORT_COMMENT_MAX).nullable(), items: z.array(revisionItemSchema).max(LIMITS.IEP_REVISION_ITEMS_MAX) })
+    .nullable(),
 });
 
 export const evidenceWeeksSchema = z.object({

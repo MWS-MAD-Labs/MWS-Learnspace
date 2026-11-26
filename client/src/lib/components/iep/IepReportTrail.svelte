@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { IepReportText } from "#lib/constants/copy.ts";
+  import { Badge } from "#lib/components/ui/index.ts";
+  import { IepReportText, IepRevisionText } from "#lib/constants/copy.ts";
+  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { revisionFieldLabel } from "#lib/utils/iep-revision.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { DECISION_LABEL, trailMoment } from "#lib/utils/iep-report.ts";
   import IepPersonTag from "./IepPersonTag.svelte";
@@ -24,6 +27,17 @@
             <span class="when">{trailMoment(review.created_at, review.report_version)}</span>
           </p>
           {#if review.comment}<p class="comment">{review.comment}</p>{/if}
+          {#if review.items.length > 0}
+            <ul class="items" aria-label={IepRevisionText.CALLOUT}>
+              {#each review.items as item (item.id)}
+                <li>
+                  <span class="field">{revisionFieldLabel(item)}</span>
+                  <span class="words">{item.comment}</span>
+                  <Badge label={item.resolved ? IepRevisionText.FIXED : IepRevisionText.OPEN} tone={item.resolved ? BadgeTone.SUCCESS : BadgeTone.WARNING} dot={false} />
+                </li>
+              {/each}
+            </ul>
+          {/if}
         </li>
       {/each}
     </ol>
@@ -31,6 +45,33 @@
 </section>
 
 <style lang="scss">
+  .items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-2);
+    }
+
+    .field {
+      font-weight: 600;
+    }
+
+    .words {
+      flex: 1 1 12rem;
+      color: var(--color-text-muted);
+      overflow-wrap: anywhere;
+    }
+  }
+
   .trail {
     display: flex;
     flex-direction: column;

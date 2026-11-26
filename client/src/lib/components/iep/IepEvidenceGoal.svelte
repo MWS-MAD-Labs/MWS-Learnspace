@@ -1,12 +1,14 @@
 <script lang="ts">
   import { Plus, Trash2 } from "@lucide/svelte";
   import { Badge, IconButton, PointList, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
-  import { IepEvidenceFormText, IepEvidenceText } from "#lib/constants/copy.ts";
+  import { IepEvidenceFormText, IepEvidenceText, IepRevisionText } from "#lib/constants/copy.ts";
+  import { IepRevisionTarget } from "#lib/constants/iep.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
   import { FIELD_LIMIT, GoalAfterWeek, SCORES, WeeklySection, canAchieve, entryErrors, scoreChoiceLabel, scoreName, type EntryForm } from "#lib/utils/iep-evidence.ts";
   import type { EvidenceEntry } from "#lib/validation/iep-evidence.ts";
   import GoalTag from "./GoalTag.svelte";
+  import RevisionMark from "./RevisionMark.svelte";
 
   type Props = {
     goalId: string;
@@ -33,8 +35,8 @@
   const shown = $derived(
     entry
       ? [
-          { label: IepEvidenceFormText.STRATEGY_LABEL, value: entry.strategy_support },
-          { label: IepEvidenceFormText.RESPONSE_LABEL, value: entry.response_outcome },
+          { label: IepEvidenceFormText.STRATEGY_LABEL, value: entry.strategy_support, target: IepRevisionTarget.STRATEGY },
+          { label: IepEvidenceFormText.RESPONSE_LABEL, value: entry.response_outcome, target: IepRevisionTarget.RESPONSE },
         ]
       : [],
   );
@@ -72,6 +74,7 @@
         <div class="fields">
           <div class="score">
             <SegmentedControl id="evidence-score-{goalId}" legend={IepEvidenceFormText.SCORE_LABEL} hideLegend={false} required options={scoreOptions} value={form.score === "" ? undefined : form.score} error={errors.score} onchange={(value) => state.setField(goalId, "score", value)} />
+            <RevisionMark target={IepRevisionTarget.SCORE} refId={goalId} label={IepRevisionText.FIELD_SCORE} />
           </div>
           <div class="status">
             <SegmentedControl
@@ -88,15 +91,21 @@
             <p class="hint">{IepEvidenceFormText.STATUS_HINT}</p>
           </div>
           <Textarea id="evidence-strategy-{goalId}" rows={5} label={IepEvidenceFormText.STRATEGY_LABEL} maxlength={FIELD_LIMIT.strategy_support} value={form.strategy_support} error={errors.strategy_support} oninput={(value) => state.setField(goalId, "strategy_support", value)} />
+          <RevisionMark target={IepRevisionTarget.STRATEGY} refId={goalId} label={IepRevisionText.FIELD_STRATEGY} />
           <Textarea id="evidence-response-{goalId}" rows={5} label={IepEvidenceFormText.RESPONSE_LABEL} maxlength={FIELD_LIMIT.response_outcome} value={form.response_outcome} error={errors.response_outcome} oninput={(value) => state.setField(goalId, "response_outcome", value)} />
+          <RevisionMark target={IepRevisionTarget.RESPONSE} refId={goalId} label={IepRevisionText.FIELD_RESPONSE} />
         </div>
       {:else if entry}
         <div class="read">
+          <RevisionMark target={IepRevisionTarget.SCORE} refId={goalId} label={IepRevisionText.FIELD_SCORE} />
           <dl>
             {#each shown as item (item.label)}
               <div>
                 <dt>{item.label}</dt>
-                <dd>{item.value}</dd>
+                <dd>
+                  {item.value}
+                  <RevisionMark target={item.target} refId={goalId} label={item.label} />
+                </dd>
               </div>
             {/each}
           </dl>
