@@ -129,7 +129,7 @@
     </IepDocSection>
 
     <IepDocSection id={SECTION.NOTES} number={4} title={IepMonthSectionText.STRENGTHS_CHALLENGES}>
-      {#each notes as week (week.week_starting)}
+      {#each [...notes].reverse() as week (week.week_starting)}
         <dl class="read">
           <div><dt>{weekShortLabel(week.week_starting)}</dt><dd></dd></div>
           {#if week.strengths.trim() !== ""}<div><dt>{IepMonthSectionText.STRENGTHS}</dt><dd><ClampedText text={week.strengths} /></dd></div>{/if}
