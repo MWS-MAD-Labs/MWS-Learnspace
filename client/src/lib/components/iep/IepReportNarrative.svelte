@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { appendNarrative, narrativeValues } from "#lib/utils/iep-narrative.ts";
+  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
+  import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import { FileText, Pencil } from "@lucide/svelte";
@@ -14,7 +15,7 @@
   let { state }: { state: IepReportState } = $props();
 
   const report = $derived(state.report);
-  const values = $derived(report ? narrativeValues({ full_name: report.student.full_name, class_label: report.class_label, se_teachers: report.se_teachers }, reportPeriodLabel(report.period_start, report.period_end)) : undefined);
+  const values = $derived(report ? narrativeValues(report, reportPeriodLabel(report.period_start, report.period_end)) : undefined);
 </script>
 
 {#if state.editingNarrative}

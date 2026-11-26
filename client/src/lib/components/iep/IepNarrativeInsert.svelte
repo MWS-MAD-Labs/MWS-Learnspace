@@ -7,7 +7,8 @@
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { NARRATIVE_SCORES } from "#lib/stores/iep-narrative-templates.svelte.ts";
   import { scoreChoiceLabel } from "#lib/utils/iep-evidence.ts";
-  import { fillTokens, suggestedScores, type NarrativeValues } from "#lib/utils/iep-narrative.ts";
+  import { suggestedScores } from "#lib/utils/iep-narrative.ts";
+  import { fillTokens, type NarrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import type { NarrativeTemplate } from "#lib/validation/iep-narrative.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 

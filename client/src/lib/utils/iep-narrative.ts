@@ -42,30 +42,3 @@ export function draftRecommendations(notes: readonly ReportWeekNotes[]): string[
   }
   return out;
 }
-
-// What a text of the teacher may say about the student, written as a word between braces and put in when the text is used.
-export enum NarrativeToken {
-  STUDENT_NAME = "{student_name}",
-  FIRST_NAME = "{first_name}",
-  CLASS = "{class}",
-  PERIOD = "{period}",
-  TEACHER = "{teacher}",
-}
-
-export type NarrativeValues = Record<NarrativeToken, string>;
-
-// The words of the student in the order of the tokens: the whole name, the first of it, the class, the period of the report and the SE teachers.
-export function narrativeValues(student: { full_name: string; class_label: string | null; se_teachers: readonly string[] }, period: string): NarrativeValues {
-  return {
-    [NarrativeToken.STUDENT_NAME]: student.full_name,
-    [NarrativeToken.FIRST_NAME]: student.full_name.trim().split(/\s+/)[0] ?? "",
-    [NarrativeToken.CLASS]: student.class_label ?? "",
-    [NarrativeToken.PERIOD]: period,
-    [NarrativeToken.TEACHER]: student.se_teachers.join(", "),
-  };
-}
-
-// Puts the words of the student in place of the tokens; a token with nothing to put stays, so the teacher sees what is missing.
-export function fillTokens(text: string, values: Partial<NarrativeValues>): string {
-  return Object.values(NarrativeToken).reduce((out, token) => (values[token] ? out.replaceAll(token, values[token]) : out), text);
-}

@@ -89,12 +89,27 @@ export const reportSnapshotSchema = z.object({
     .optional(),
 });
 
+// The people around a student that a text may name; an older server sends none.
+export const studentWordsSchema = z
+  .object({
+    nick_name: z.string(),
+    homeroom_teachers: z.array(z.string()),
+    supporting_homeroom_teachers: z.array(z.string()),
+    subject_teachers: z.array(z.object({ subject: z.string(), name: z.string() })),
+    principal: z.string().nullable(),
+    se_head: z.string().nullable(),
+    guardians: z.array(z.object({ name: z.string(), relationship: z.enum(["FATHER", "MOTHER", "GUARDIAN"]) })),
+  })
+  .default({ nick_name: "", homeroom_teachers: [], supporting_homeroom_teachers: [], subject_teachers: [], principal: null, se_head: null, guardians: [] });
+export type StudentWords = z.infer<typeof studentWordsSchema>;
+
 export const reportSchema = z.object({
   id: z.uuid(),
   student: z.object({ id: z.uuid(), nis: z.string().max(LIMITS.NIS_MAX).nullable(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
   // "9 Monte Rosa" and the SE teachers of the student, for the head of the printed report.
   class_label: z.string().nullable(),
   se_teachers: z.array(z.string()),
+  student_words: studentWordsSchema,
   plan_id: z.uuid().nullable(),
   report_type: z.enum(IepReportType),
   period_start: date,

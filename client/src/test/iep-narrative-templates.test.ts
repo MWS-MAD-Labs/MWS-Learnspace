@@ -7,7 +7,8 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { appendNarrative, fillTokens, narrativeValues, NarrativeToken, suggestedScores } from "#lib/utils/iep-narrative.ts";
+import { appendNarrative, suggestedScores } from "#lib/utils/iep-narrative.ts";
+import { fillTokens, narrativeValues, NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
 import { mockApi, ok, type FakeReply } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
@@ -47,6 +48,21 @@ describe("the words for a narrative, put in and kept apart from what is written"
   });
 });
 
+const REPORT = {
+  student: { full_name: "Seira Putri" },
+  class_label: "Grade 1 D",
+  se_teachers: ["Bu Sari", "Pak Dani"],
+  student_words: {
+    nick_name: "Seira",
+    homeroom_teachers: ["Bu Wali Kelas"],
+    supporting_homeroom_teachers: [],
+    subject_teachers: [{ subject: "Math", name: "Pak Math" }, { subject: "Art", name: "Bu Art" }],
+    principal: "Pak Kepala",
+    se_head: "Bu Koordinator",
+    guardians: [{ name: "Sari", relationship: "MOTHER" as const }, { name: "Dani", relationship: "FATHER" as const }, { name: "Rina", relationship: "GUARDIAN" as const }],
+  },
+};
+
 const open = async (list: FakeReply[], snapshot: unknown = { goals: [{ latest_score: 2 }] }, oninsert = vi.fn()) => {
   const fetch = mockApi({ [LIST]: list });
   render(Insert, { snapshot: snapshot as never, oninsert });
@@ -66,7 +82,10 @@ describe("the page of the texts of the teacher", () => {
     show([ok({ items: [item(2, "Ananda mulai menunjukkan kemampuan.")] })]);
 
     await screen.findByRole("heading", { name: "2 (Emerging)" });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["1 (Not Yet Observed)", "2 (Emerging)", "3 (Developing)", "4 (Consistent)", "5 (Independent)"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Words About the Student", "1 (Not Yet Observed)", "2 (Emerging)", "3 (Developing)", "4 (Consistent)", "5 (Independent)"]);
+    // The words that may be put in a text are told once above the cards, with what each becomes.
+    expect(screen.getByText("{homeroom_teacher}")).toBeInTheDocument();
+    expect(screen.getByText("The mother, as Ibu and the name")).toBeInTheDocument();
     expect(card("2").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue("Ananda mulai menunjukkan kemampuan.");
     expect(card("3").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue("");
     expect(card("3").getByText(`0/${LIMITS.IEP_NARRATIVE_TEMPLATE_MAX}`)).toBeInTheDocument();
@@ -143,28 +162,45 @@ describe("the dialog that inserts the text of a score", () => {
   });
 
   it("puts the words of the student in place of the tokens of the text it inserts, and has no way to the page of the texts", async () => {
-    const fetch = mockApi({ [LIST]: [ok({ items: [item(2, "{first_name} is kind to the friends of {class}, {student_name}.")] })] });
+    const fetch = mockApi({ [LIST]: [ok({ items: [item(2, "{nick_name} is kind to the friends of {class}, {student_name}. {mother} is proud.")] })] });
     const oninsert = vi.fn();
-    render(Insert, { snapshot: { goals: [{ latest_score: 2 }] } as never, values: narrativeValues({ full_name: "Seira Putri", class_label: "Grade 1 D", se_teachers: ["Bu Sari"] }, "October 2026"), oninsert });
+    render(Insert, { snapshot: { goals: [{ latest_score: 2 }] } as never, values: narrativeValues(REPORT, "October 2026"), oninsert });
     await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.INSERT }));
 
     expect(fetch).toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /Edit My Texts/ })).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: IepNarrativeText.INSERT_CONFIRM }));
-    expect(oninsert).toHaveBeenCalledWith("Seira is kind to the friends of Grade 1 D, Seira Putri.");
+    expect(oninsert).toHaveBeenCalledWith("Seira is kind to the friends of Grade 1 D, Seira Putri. Ibu Sari is proud.");
   });
 });
 
 describe("the tokens of a text", () => {
-  const values = narrativeValues({ full_name: "Seira Putri", class_label: "Grade 1 D", se_teachers: ["Bu Sari", "Pak Dani"] }, "October 2026");
+  const values = narrativeValues(REPORT, "October 2026");
+  const none = narrativeValues({ ...REPORT, class_label: null, student_words: { ...REPORT.student_words, guardians: [], homeroom_teachers: [], principal: null } }, "October 2026");
 
-  it("takes the first name, the class, the period and the teachers of the student", () => {
-    expect(values[NarrativeToken.FIRST_NAME]).toBe("Seira");
-    expect(values[NarrativeToken.TEACHER]).toBe("Bu Sari, Pak Dani");
+  it("takes the nickname, the class, the teachers, the heads and the family of the student, with their greeting", () => {
+    expect(values[NarrativeToken.NICK_NAME]).toBe("Seira");
+    expect(values[NarrativeToken.SE_TEACHER]).toBe("Bu Sari, Pak Dani");
+    expect(values[NarrativeToken.HOMEROOM]).toBe("Bu Wali Kelas");
+    expect(values[NarrativeToken.SUBJECT_TEACHERS]).toBe("Pak Math (Math), Bu Art (Art)");
+    expect(values[NarrativeToken.PRINCIPAL]).toBe("Pak Kepala");
+    expect([values[NarrativeToken.MOTHER], values[NarrativeToken.FATHER], values[NarrativeToken.GUARDIAN]]).toEqual(["Ibu Sari", "Bapak Dani", "Wali Rina"]);
+    expect(values[NarrativeToken.PARENTS]).toBe("Ibu Sari, Bapak Dani dan Wali Rina");
   });
 
-  it("replaces every one of a token, leaves a token without a word and one it does not know", () => {
-    expect(fillTokens("{first_name} and {first_name} in {class}", values)).toBe("Seira and Seira in Grade 1 D");
-    expect(fillTokens("In {class} with {nickname}", { [NarrativeToken.CLASS]: "" })).toBe("In {class} with {nickname}");
+  it("does not say the greeting twice when the name already has it", () => {
+    const named = narrativeValues({ ...REPORT, student_words: { ...REPORT.student_words, guardians: [{ name: "Ibu Rina", relationship: "MOTHER" }] } }, "October 2026");
+
+    expect(named[NarrativeToken.MOTHER]).toBe("Ibu Rina");
+  });
+
+  it("replaces every one of a token, and the teacher of a subject whatever the case of the subject", () => {
+    expect(fillTokens("{nick_name} and {nick_name} in {class}", values)).toBe("Seira and Seira in Grade 1 D");
+    expect(fillTokens("{subject_teacher:math} and {subject_teacher: ART }", values)).toBe("Pak Math and Bu Art");
+  });
+
+  it("leaves a token with nothing to put, a subject the class has not and a token it does not know", () => {
+    expect(fillTokens("{class} {mother} {homeroom_teacher} {principal}", none)).toBe("{class} {mother} {homeroom_teacher} {principal}");
+    expect(fillTokens("{subject_teacher:Music} {nickname}", values)).toBe("{subject_teacher:Music} {nickname}");
   });
 });
