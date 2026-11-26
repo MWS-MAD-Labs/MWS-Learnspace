@@ -31,7 +31,7 @@ export async function setReportDelivery(reportId: string, body: { expected_versi
 }
 
 // What the SE teacher wrote about the month or the semester, against the version of the report it was read at.
-export async function setReportNarrative(reportId: string, body: { expected_version: number; narrative: string }): Promise<ChangeResult<IepReport>> {
+export async function setReportNarrative(reportId: string, body: { expected_version: number; narrative: string; recommendations: string[] }): Promise<ChangeResult<IepReport>> {
   return change(await putJsonWithRefresh(iepReportNarrativePath(reportId), body), [HttpStatus.OK], parseReport);
 }
 

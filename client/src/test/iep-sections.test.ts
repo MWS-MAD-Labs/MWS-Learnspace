@@ -19,10 +19,10 @@ describe("the sections of a document beside its page", () => {
     expect(weeklySectionItems({ evidence: null, attachments: 0, withReport: true, reportMade: true })).toEqual([]);
   });
 
-  it("numbers the five sections of the month in order, with the notes and the narrative ticked only when written", () => {
-    const items = monthSectionItems({ goals: 2, notes: 0, narrative: false, weeksReported: true, reported: true });
-    expect(items.map((item) => [item.number, item.filled])).toEqual([[1, true], [2, false], [3, false], [4, true], [5, true]]);
-    expect(items.map((item) => item.label)).toEqual(["Goals and Progress", "Notes of the Month", "Summary Narrative", "Weeks", "Monthly Report"]);
+  it("numbers the six sections of the month in order, with the notes and the narrative ticked only when written", () => {
+    const items = monthSectionItems({ goals: 2, notes: 0, narrative: false, recommendations: false, weeksReported: true, reported: true });
+    expect(items.map((item) => [item.number, item.filled])).toEqual([[1, true], [2, false], [3, false], [4, false], [5, true], [6, true]]);
+    expect(items.map((item) => item.label)).toEqual(["Quantitative Progress Monitoring", "Notes of the Month", "Descriptive Observation", "Recommendations for Parents", "Weeks", "Monthly Report"]);
   });
 
   it("numbers the sections of the plan by what is shown: the notes only when the coordinator wrote some", () => {

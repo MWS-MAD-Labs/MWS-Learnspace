@@ -114,11 +114,11 @@ describe("/iep/students/[id]/monthly", () => {
   const open = (detailBody: ReturnType<typeof ok> | null = ok(monthDetail()), listBody = page, routes: Parameters<typeof mockApi>[0] = {}) =>
     openMonthly({ [LIST]: [ok(listBody)], ...(detailBody ? { [PATH]: [detailBody] } : {}), ...routes }, MonthlyPage);
 
-  it("reads the month as five numbered sections under a header that counts its weeks and goals, with the goals in one card each", async () => {
+  it("reads the month as six numbered sections under a header that counts its weeks and goals, with the goals in one card each", async () => {
     await open();
 
-    await screen.findByRole("heading", { name: /Goals and Progress/ });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Goals and Progress", "2Notes of the Month", "3Summary Narrative", "4Weeks", "5Monthly Report"]);
+    await screen.findByRole("heading", { name: /Quantitative Progress Monitoring/ });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Quantitative Progress Monitoring", "2Notes of the Month", "3Descriptive Observation", "4Recommendations for Parents", "5Weeks", "6Monthly Report"]);
     expect(screen.getByRole("heading", { level: 1, name: "IEP Monthly" })).toBeInTheDocument();
     // A goal is told once, in a card with its score of the month, its weeks and what was done.
     expect(screen.getAllByText("Greets a classmate by name")).toHaveLength(1);
@@ -137,7 +137,7 @@ describe("/iep/students/[id]/monthly", () => {
   it("lets the SE teacher write the narrative, with Save off until it differs, and keeps what the server returns", async () => {
     const saved = monthDetail({ version: 4, current: { ...monthDetail().current, snapshot: reportSnapshot({ report_type: IepReportType.MONTHLY, narrative: "A steady month." }) } });
     const fetch = (await open(ok(monthDetail()), page, { [iepReportNarrativePath(MONTH_ID)]: [ok(saved)] })) as unknown as ReturnType<typeof vi.fn>;
-    await screen.findByRole("heading", { name: /Summary Narrative/ });
+    await screen.findByRole("heading", { name: /Descriptive Observation/ });
     expect(screen.getByText(IepMonthSectionText.NARRATIVE_EMPTY)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE }));
@@ -148,19 +148,19 @@ describe("/iep/students/[id]/monthly", () => {
 
     await vi.waitFor(() => expect(fetch.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PUT")).toBe(true));
     const put = fetch.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT")!;
-    expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ expected_version: 3, narrative: "A steady month." });
+    expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ expected_version: 3, narrative: "A steady month.", recommendations: [] });
     expect(await screen.findByText("A steady month.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("marks the narrative as still to write, and offers no pencil to a reader or once the report is with the coordinator", async () => {
     await open();
-    await screen.findByRole("heading", { name: /Summary Narrative/ });
+    await screen.findByRole("heading", { name: /Descriptive Observation/ });
     expect(document.getElementById("month-narrative")!.classList.contains("needed")).toBe(true);
     cleanup();
 
     await open(ok(monthDetail({ status: "COORDINATOR_REVIEW" })));
-    await screen.findByRole("heading", { name: /Summary Narrative/ });
+    await screen.findByRole("heading", { name: /Descriptive Observation/ });
     expect(screen.queryByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE })).toBeNull();
     expect(document.getElementById("month-narrative")!.classList.contains("needed")).toBe(false);
   });
@@ -168,7 +168,7 @@ describe("/iep/students/[id]/monthly", () => {
   it("says the report is not made yet when the month has none", async () => {
     await open(null, { items: [], paging: { page: 1, size: 100, total: 0, total_pages: 0 } });
 
-    await screen.findByRole("heading", { name: /Summary Narrative/ });
+    await screen.findByRole("heading", { name: /Descriptive Observation/ });
     expect(screen.getAllByText(IepMonthSectionText.NO_REPORT).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE })).toBeNull();
   });

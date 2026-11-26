@@ -4,8 +4,10 @@ import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepDeliveryAction, IepReviewCommand, type IepRevisionTarget } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { stageOfStatus } from "#lib/utils/iep-report.ts";
-import { reportNarrativeSchema } from "#lib/validation/iep-report.ts";
+import { reportWeekNotes, stageOfStatus } from "#lib/utils/iep-report.ts";
+import { reportNarrativeSchema, reportRecommendationsSchema } from "#lib/validation/iep-report.ts";
+import { cleanPoints, draftObservation, draftRecommendations, samePoints } from "#lib/utils/iep-narrative.ts";
+import { mayReplace } from "./iep-draft-confirm.ts";
 import type { GuardianPreview, IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
@@ -103,33 +105,56 @@ export class IepReportState {
   // ---- The narrative of a month or a semester
 
   narrative = $state("");
+  recommendations = $state<string[]>([]);
   editingNarrative = $state(false);
   readonly maxNarrative = LIMITS.IEP_NARRATIVE_MAX;
+  readonly maxRecommendation = LIMITS.IEP_RECOMMENDATION_MAX;
+  readonly maxRecommendations = LIMITS.IEP_RECOMMENDATIONS_MAX;
 
   get savedNarrative(): string {
     return this.report?.current.snapshot.narrative ?? "";
   }
 
-  // Save is on only when the text differs from what was saved and the limits hold.
+  get savedRecommendations(): string[] {
+    return this.report?.current.snapshot.recommendations ?? [];
+  }
+
+  // Save is on only when the words or the points differ from what was saved and the limits hold.
   get canSaveNarrative(): boolean {
-    return this.editingNarrative && !this.saving && this.narrative.trim() !== this.savedNarrative.trim() && reportNarrativeSchema.safeParse(this.narrative).success;
+    const changed = this.narrative.trim() !== this.savedNarrative.trim() || !samePoints(this.recommendations, this.savedRecommendations);
+    return this.editingNarrative && !this.saving && changed && reportNarrativeSchema.safeParse(this.narrative).success && reportRecommendationsSchema.safeParse(cleanPoints(this.recommendations)).success;
   }
 
   editNarrative() {
     if (!this.report?.can_edit_narrative) return;
     this.narrative = this.savedNarrative;
+    this.recommendations = [...this.savedRecommendations];
     this.editingNarrative = true;
   }
 
   cancelNarrative() {
     this.editingNarrative = false;
     this.narrative = this.savedNarrative;
+    this.recommendations = [...this.savedRecommendations];
+  }
+
+  // A first draft of the words and of the points for the parents, made from the notes of the weeks of the report.
+  async draftObservation() {
+    const snapshot = this.report?.current.snapshot;
+    if (!snapshot || !(await mayReplace(this.narrative.trim() !== ""))) return;
+    this.narrative = draftObservation(reportWeekNotes(snapshot));
+  }
+
+  async fillRecommendations() {
+    const snapshot = this.report?.current.snapshot;
+    if (!snapshot || !(await mayReplace(cleanPoints(this.recommendations).length > 0))) return;
+    this.recommendations = draftRecommendations(reportWeekNotes(snapshot));
   }
 
   async saveNarrative() {
     if (!this.report || !this.canSaveNarrative) return;
     this.saving = true;
-    const result = await setReportNarrative(this.reportId, { expected_version: this.report.version, narrative: this.narrative.trim() });
+    const result = await setReportNarrative(this.reportId, { expected_version: this.report.version, narrative: this.narrative.trim(), recommendations: cleanPoints(this.recommendations) });
     this.saving = false;
     if (await this.#settle(result, IepReportText.NARRATIVE_SAVED)) this.editingNarrative = false;
   }

@@ -63,7 +63,7 @@
     </tbody>
   </table>
 
-  <h2>A. {IepPrintText.PROGRESS}</h2>
+  <h2>A. {words.progress}</h2>
 
   {#each groups as group (group.long?.id ?? "other")}
     {#each group.sections as section, position (section.goal.goal_id)}
@@ -114,15 +114,6 @@
     {/each}
   {/each}
 
-  {#if snapshot.narrative?.trim()}
-    <table class="notes">
-      <tbody>
-        <tr><th scope="row">{IepPrintText.NARRATIVE}</th></tr>
-        <tr><td>{#each points(snapshot.narrative) as paragraph, index (index)}<p>{paragraph}</p>{/each}</td></tr>
-      </tbody>
-    </table>
-  {/if}
-
   <table class="guide">
     <caption>{IepPrintText.SCORING_GUIDE}</caption>
     <tbody>
@@ -131,6 +122,24 @@
       {/each}
     </tbody>
   </table>
+
+  <!-- After the scores they stand on: what the teacher made of the period, and what the parents are asked to do. -->
+  {#if snapshot.narrative?.trim()}
+    <table class="notes">
+      <tbody>
+        <tr><th scope="row">{words.observation}</th></tr>
+        <tr><td>{#each points(snapshot.narrative) as paragraph, index (index)}<p>{paragraph}</p>{/each}</td></tr>
+      </tbody>
+    </table>
+  {/if}
+  {#if snapshot.recommendations && snapshot.recommendations.length > 0}
+    <table class="notes">
+      <tbody>
+        <tr><th scope="row">{IepPrintText.RECOMMENDATIONS}</th></tr>
+        <tr><td><ul class="points">{#each snapshot.recommendations as point, index (index)}<li>{point}</li>{/each}</ul></td></tr>
+      </tbody>
+    </table>
+  {/if}
 
   <table class="notes">
     <tbody>
@@ -322,6 +331,11 @@
   }
 
   // Every photo is 4:3, two to a row, and none is split across a page.
+  .points {
+    margin: 0;
+    padding-inline-start: 1.3em;
+  }
+
   .photos {
     display: grid;
     grid-template-columns: repeat(2, 1fr);

@@ -21,6 +21,9 @@ const context = z.string().max(LIMITS.IEP_EVIDENCE_CONTEXT_MAX).nullable();
 // What the SE teacher writes about a month or a semester: trimmed, within the limit the server holds too.
 export const reportNarrativeSchema = z.string().trim().max(LIMITS.IEP_NARRATIVE_MAX);
 
+// What the parents are asked to do, one point each: every point says something and is within the limit, and there are no more than the server holds.
+export const reportRecommendationsSchema = z.array(z.string().trim().min(1).max(LIMITS.IEP_RECOMMENDATION_MAX)).max(LIMITS.IEP_RECOMMENDATIONS_MAX);
+
 export const reportSnapshotSchema = z.object({
   student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
   report_type: z.enum(IepReportType),
@@ -32,6 +35,7 @@ export const reportSnapshotSchema = z.object({
   weeks_written: z.number().int().min(0).optional(),
   // What the SE teacher wrote about a month or a semester.
   narrative: z.string().max(LIMITS.IEP_NARRATIVE_MAX).optional(),
+  recommendations: z.array(z.string().max(LIMITS.IEP_RECOMMENDATION_MAX)).max(LIMITS.IEP_RECOMMENDATIONS_MAX).optional(),
   goals: z
     .array(
       z.object({

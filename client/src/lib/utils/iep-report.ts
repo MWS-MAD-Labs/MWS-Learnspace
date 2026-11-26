@@ -21,12 +21,13 @@ import { splitPoints } from "./points.ts";
 import { formatSchoolDateTime, monthYearLabel, shortDateLabel, todayIn } from "./school-date.ts";
 
 // How a sheet or a page of a report words itself: a week says "this week", a month or a semester says "this period".
-export type ReportWords = { when: IepPrintText; addressed: IepPrintText; earlier: IepPrintText; strengths: IepPrintText };
+export type ReportWords = { when: IepPrintText; progress: IepPrintText; observation: IepPrintText; addressed: IepPrintText; earlier: IepPrintText; strengths: IepPrintText };
 
+// The words of the teacher about a month are its descriptive observation; those about a mid semester or a semester are its narrative summary.
 export const reportWords = (type: IepReportType): ReportWords =>
   type === IepReportType.WEEKLY
-    ? { when: IepPrintText.WEEK_DATE, addressed: IepPrintText.GOALS_ADDRESSED, earlier: IepPrintText.EARLIER, strengths: IepPrintText.STRENGTHS }
-    : { when: IepPrintText.PERIOD, addressed: IepPrintText.GOALS_ADDRESSED_PERIOD, earlier: IepPrintText.EARLIER_PERIOD, strengths: IepPrintText.STRENGTHS_PERIOD };
+    ? { when: IepPrintText.WEEK_DATE, progress: IepPrintText.PROGRESS, observation: IepPrintText.NARRATIVE, addressed: IepPrintText.GOALS_ADDRESSED, earlier: IepPrintText.EARLIER, strengths: IepPrintText.STRENGTHS }
+    : { when: IepPrintText.PERIOD, progress: IepPrintText.PROGRESS_QUANTITATIVE, observation: type === IepReportType.MONTHLY ? IepPrintText.OBSERVATION : IepPrintText.NARRATIVE, addressed: IepPrintText.GOALS_ADDRESSED_PERIOD, earlier: IepPrintText.EARLIER_PERIOD, strengths: IepPrintText.STRENGTHS_PERIOD };
 
 // Weeks, or anything with the week it belongs to, in the order they were lived and under the month the week starts in: the first month first.
 export function groupWeeksByMonth<T extends { week_starting: string }>(items: readonly T[]): { month: string; title: string; items: T[] }[] {

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { appendNarrative } from "#lib/utils/iep-narrative.ts";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
-  import { Button, Textarea } from "#lib/components/ui/index.ts";
-  import { IepPrintText, IepReportText, IepWeeklySectionText } from "#lib/constants/copy.ts";
+  import { FileText } from "@lucide/svelte";
+  import LongPointsInput from "./LongPointsInput.svelte";
+  import { Button, PointList, Textarea } from "#lib/components/ui/index.ts";
+  import { IepMonthSectionText, IepPrintText, IepReportText, IepWeeklySectionText } from "#lib/constants/copy.ts";
   import { ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
 
@@ -21,8 +23,13 @@
       void state.saveNarrative();
     }}
   >
-    <div class="insert"><IepNarrativeInsert snapshot={report?.current.snapshot} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} /></div>
+    <div class="insert">
+      <IepNarrativeInsert snapshot={report?.current.snapshot} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} />
+      <Button label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void state.draftObservation()} />
+    </div>
     <Textarea id="report-narrative-text" label={IepReportText.NARRATIVE_LABEL} required rows={8} maxlength={state.maxNarrative} bind:value={state.narrative} />
+    <div class="insert"><Button label={IepMonthSectionText.FILL_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void state.fillRecommendations()} /></div>
+    <LongPointsInput id="report-recommendations" label={IepMonthSectionText.RECOMMENDATIONS_LABEL} points={state.recommendations} pointMax={state.maxRecommendation} showTotal={false} plain onchange={(points) => (state.recommendations = points)} />
     <div class="actions">
       <Button label={IepWeeklySectionText.CANCEL} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.cancelNarrative()} />
       <Button label={IepWeeklySectionText.SAVE} type={ButtonType.SUBMIT} size={ButtonSize.COMPACT} loading={state.saving} disabled={!state.canSaveNarrative} />
@@ -33,6 +40,10 @@
     <p class="text">{state.savedNarrative}</p>
   {:else}
     <p class="muted">{IepReportText.NARRATIVE_EMPTY}</p>
+  {/if}
+  {#if state.savedRecommendations.length > 0}
+    <h4>{IepMonthSectionText.RECOMMENDATIONS}</h4>
+    <PointList points={state.savedRecommendations} />
   {/if}
   {#if report?.can_edit_narrative}
     <div class="actions">
@@ -49,7 +60,15 @@
   }
 
   .insert {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
     align-self: flex-start;
+  }
+
+  h4 {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
   }
 
   .actions {

@@ -148,7 +148,7 @@ describe("the report on the page of its period", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(body(fetch, "PUT")).toEqual({ expected_version: semester.version, narrative: "Grew a lot." });
+    expect(body(fetch, "PUT")).toEqual({ expected_version: semester.version, narrative: "Grew a lot.", recommendations: [] });
   });
 
   it("shows the narrative of a semester to a reader without a way to write it", async () => {

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { ActionBar, ErrorState, InlineLoader, SegmentedControl, Textarea, PointList } from "#lib/components/ui/index.ts";
+  import { FileText } from "@lucide/svelte";
+  import { ActionBar, Button, ErrorState, InlineLoader, SegmentedControl, Textarea, PointList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
+  import { ButtonSize } from "#lib/constants/ui.ts";
   import { IepEvidenceText, IepMonthSectionText, IepWeeklySectionText } from "#lib/constants/copy.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepMonthState } from "#lib/stores/iep-month.svelte.ts";
@@ -16,6 +18,7 @@
   import ClampedText from "./ClampedText.svelte";
   import IepDocSection from "./IepDocSection.svelte";
   import IepMonthGoalCard from "./IepMonthGoalCard.svelte";
+  import LongPointsInput from "./LongPointsInput.svelte";
   import IepMonthWeeks from "./IepMonthWeeks.svelte";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
@@ -39,6 +42,7 @@
   const summary = $derived(monthSummary(goals, weeks));
   const SECTION = MONTH_SECTION;
   const narrativeFilled = $derived((snapshot?.narrative ?? "").trim() !== "");
+  const recommendations = $derived(snapshot?.recommendations ?? []);
 
   // The week whose notes are read: the last one until another is chosen, and the first again when the weeks change under it.
   let picked = $state<string | null>(null);
@@ -57,7 +61,7 @@
 
   // The card of sections beside the page.
   $effect(() => {
-    student.sections = monthSectionItems({ goals: goals.length, notes: notes.length, narrative: narrativeFilled, weeksReported: weeks.some((row) => row.report !== null), reported: monthState.report !== null });
+    student.sections = monthSectionItems({ goals: goals.length, notes: notes.length, narrative: narrativeFilled, recommendations: recommendations.length > 0, weeksReported: weeks.some((row) => row.report !== null), reported: monthState.report !== null });
   });
   onDestroy(() => {
     student.sections = [];
@@ -113,15 +117,18 @@
       number={3}
       title={IepMonthSectionText.NARRATIVE}
       needed={monthState.canEdit && !narrativeFilled}
-      editing={monthState.editing}
+      editing={monthState.editing && monthState.part === "narrative"}
       canEdit={monthState.canEdit && !monthState.editing}
       formId="month-narrative-form"
       refusal={monthState.refusal}
-      onedit={() => monthState.edit()}
+      onedit={() => monthState.edit("narrative")}
       onsubmit={() => monthState.save()}
     >
-      {#if monthState.editing}
-        <IepNarrativeInsert snapshot={snapshot ?? undefined} oninsert={(words) => (monthState.narrative = appendNarrative(monthState.narrative, words))} />
+      {#if monthState.editing && monthState.part === "narrative"}
+        <div class="helpers">
+          <IepNarrativeInsert snapshot={snapshot ?? undefined} oninsert={(words) => (monthState.narrative = appendNarrative(monthState.narrative, words))} />
+          <Button label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void monthState.draftObservation()} />
+        </div>
         <Textarea id="month-narrative" label={IepMonthSectionText.NARRATIVE_LABEL} required rows={8} maxlength={monthState.maxNarrative} bind:value={monthState.narrative} />
       {:else if narrativeFilled}
         <p class="text">{snapshot?.narrative}</p>
@@ -130,17 +137,40 @@
       {/if}
     </IepDocSection>
 
-    <IepDocSection id={SECTION.WEEKS} number={4} title={IepMonthSectionText.WEEKS}>
+    <IepDocSection
+      id={SECTION.RECOMMENDATIONS}
+      number={4}
+      title={IepMonthSectionText.RECOMMENDATIONS}
+      editing={monthState.editing && monthState.part === "recommendations"}
+      canEdit={monthState.canEdit && !monthState.editing}
+      formId="month-recommendations-form"
+      refusal={monthState.refusal}
+      onedit={() => monthState.edit("recommendations")}
+      onsubmit={() => monthState.save()}
+    >
+      {#if monthState.editing && monthState.part === "recommendations"}
+        <div class="helpers">
+          <Button label={IepMonthSectionText.FILL_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void monthState.fillRecommendations()} />
+        </div>
+        <LongPointsInput id="month-recommendations" label={IepMonthSectionText.RECOMMENDATIONS_LABEL} points={monthState.recommendations} pointMax={monthState.maxRecommendation} showTotal={false} plain onchange={(points) => (monthState.recommendations = points)} />
+      {:else if recommendations.length > 0}
+        <PointList points={recommendations} />
+      {:else}
+        <p class="muted">{monthState.report ? IepMonthSectionText.RECOMMENDATIONS_EMPTY : IepMonthSectionText.NO_REPORT}</p>
+      {/if}
+    </IepDocSection>
+
+    <IepDocSection id={SECTION.WEEKS} number={5} title={IepMonthSectionText.WEEKS}>
       <IepMonthWeeks {studentId} rows={weeks} />
     </IepDocSection>
 
-    <IepDocSection id={SECTION.REPORT} number={5} title={IepMonthSectionText.REPORT}>
+    <IepDocSection id={SECTION.REPORT} number={6} title={IepMonthSectionText.REPORT}>
       <IepReportPanel {studentId} state={reportState} empty={IepMonthSectionText.NO_REPORT} onchanged={() => monthState.load(month)} />
     </IepDocSection>
 
     {#if monthState.editing}
-      <ActionBar label={IepMonthSectionText.NARRATIVE} cancelLabel={IepWeeklySectionText.CANCEL} saveLabel={IepWeeklySectionText.SAVE} form="month-narrative-form" saving={monthState.saving} disabled={!monthState.canSave} oncancel={() => monthState.cancel()}>
-        {IepMonthSectionText.NARRATIVE}
+      <ActionBar label={IepMonthSectionText.NARRATIVE} cancelLabel={IepWeeklySectionText.CANCEL} saveLabel={IepWeeklySectionText.SAVE} form={monthState.part === "narrative" ? "month-narrative-form" : "month-recommendations-form"} saving={monthState.saving} disabled={!monthState.canSave} oncancel={() => monthState.cancel()}>
+        {monthState.part === "narrative" ? IepMonthSectionText.NARRATIVE : IepMonthSectionText.RECOMMENDATIONS}
       </ActionBar>
     {/if}
   </section>
@@ -198,6 +228,12 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .helpers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
   .text {
