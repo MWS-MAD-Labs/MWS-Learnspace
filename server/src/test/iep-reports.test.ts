@@ -572,10 +572,15 @@ describe("the monthly, mid semester and semester reports", () => {
     const asReader = await call<IepReportResponse>("GET", `/api/iep/reports/${month.id}`, await signIn(coordinator, MANAGER));
     expect(asReader.body.data!.can_edit_narrative).toBe(false);
 
-    const written = await put(month.id, { expected_version: month.version, narrative: "  A steady month: greeting is now a habit.  " });
+    const written = await put(month.id, { expected_version: month.version, narrative: "  A steady month: greeting is now a habit.  ", recommendations: ["  Practise names at dinner.  ", "Read together."] });
 
     expect(written.status).toBe(200);
     expect(written.body.data!.current.snapshot.narrative).toBe("A steady month: greeting is now a habit.");
+    expect(written.body.data!.current.snapshot.recommendations).toEqual(["Practise names at dinner.", "Read together."]);
+    // Too many points, a point that says nothing, and a point over the limit are refused; words alone leave the recommendations empty.
+    expect((await put(month.id, { expected_version: written.body.data!.version, narrative: "x", recommendations: Array(LIMITS.IEP_RECOMMENDATIONS_MAX + 1).fill("A point") })).status).toBe(400);
+    expect((await put(month.id, { expected_version: written.body.data!.version, narrative: "x", recommendations: [" "] })).status).toBe(400);
+    expect((await put(month.id, { expected_version: written.body.data!.version, narrative: "x", recommendations: ["x".repeat(LIMITS.IEP_RECOMMENDATION_MAX + 1)] })).status).toBe(400);
     expect(written.body.data!.version).toBe(month.version + 1);
     // A stale version, a text over the limit, a field that is not allowed, and the weekly report itself are refused.
     expect((await put(month.id, { expected_version: month.version, narrative: "x" })).status).toBe(409);
@@ -589,6 +594,7 @@ describe("the monthly, mid semester and semester reports", () => {
     const again = (await summarize(cookie, "ana")).body.data!;
     expect(again.current.snapshot.entries.map((item) => item.week_starting)).toEqual([W1, W2, W3]);
     expect(again.current.snapshot.narrative).toBe("A steady month: greeting is now a habit.");
+    expect(again.current.snapshot.recommendations).toEqual(["Practise names at dinner.", "Read together."]);
 
     // Nobody writes it once the report is with the coordinator.
     await prismaClient.iepReport.update({ where: { id: month.id }, data: { status: IepReportStatus.COORDINATOR_REVIEW } });

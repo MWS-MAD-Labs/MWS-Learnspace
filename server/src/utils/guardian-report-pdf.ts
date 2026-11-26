@@ -4,7 +4,7 @@ import { SCHOOL_COLOR, SCHOOL_COLOR_SOFT, SCHOOL_LETTERHEAD } from "../constants
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { IepReportType } from "../generated/prisma/client";
 import type { GuardianCopy } from "../model/iep-report-model";
-import { IEP_NARRATIVE_TITLE, IEP_REPORT_WORDS } from "../constants/iep";
+import { IEP_REPORT_WORDS } from "../constants/iep";
 import { groupWeeksByMonth, sheetGoals, sheetGroups, sheetPhotos, sheetWeekNotes } from "./iep-report-sheet";
 import { splitPoints } from "./iep-points";
 
@@ -179,11 +179,13 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         ],
         [110, "*"],
       ),
-      { text: "A. Progress Monitoring", bold: true, margin: [0, 4, 0, 4] },
+      { text: `A. ${words.progress}`, bold: true, margin: [0, 4, 0, 4] },
       ...goalTables,
-      ...(snapshot.narrative?.trim() ? [grid([[label(IEP_NARRATIVE_TITLE)], [{ stack: lines(snapshot.narrative).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) }]], ["*"])] : []),
       { text: "Scoring Guide", bold: true, margin: [0, 2, 0, 2] },
       grid(SCORES.map((score, index): TableCell[] => [label(`${index + 1} = ${score.name}`), { text: score.meaning, fontSize: 8.5 }]), [110, "*"]),
+      // What the teacher made of the period and what the parents are asked to do, after the scores they stand on.
+      ...(snapshot.narrative?.trim() ? [grid([[label(words.observation)], [{ stack: lines(snapshot.narrative).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) }]], ["*"])] : []),
+      ...(snapshot.recommendations?.length ? [grid([[label(words.recommendations)], [{ ul: snapshot.recommendations, margin: [0, 0, 0, 2] }]], ["*"])] : []),
       grid(
         [
           [label(`B. ${words.strengths}`)],

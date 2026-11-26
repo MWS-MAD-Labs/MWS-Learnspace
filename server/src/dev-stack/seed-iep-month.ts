@@ -64,6 +64,13 @@ const NARRATIVE = [
   "Pada aspek bahasa dan literasi, Ananda menunjukkan inisiatif dan rasa ingin tahu yang bertumbuh: ia aktif menanyakan arti kata baru dan mulai membuka kamus cetak secara mandiri. Area yang masih memerlukan penguatan adalah pengelolaan beban kerja kognitif, pengaturan ritme pengerjaan tugas agar tidak tergesa-gesa, dan ketelitian saat menyunting tulisan sendiri.",
 ].join("\n\n");
 
+const RECOMMENDATIONS = [
+  "Akan sangat baik apabila Bapak/Ibu memberikan apresiasi penuh atas ketangguhan mental dan kematangan advokasi diri Ananda, seperti keberaniannya meminta waktu jeda dan mengklarifikasi informasi kepada guru secara santun.",
+  "Akan sangat baik apabila Bapak/Ibu mendampingi Ananda mengelola ritme kerja saat menulis di rumah dengan panduan pemeriksaan ulang COPS (Capitalization, Overall appearance, Punctuation, Spelling) setelah draf selesai ditulis.",
+  "Akan sangat baik apabila Bapak/Ibu melibatkan Ananda dalam kegiatan membaca cerita berbahasa Indonesia bersama dan mengarahkannya mencatat kata-kata baru ke dalam kamus pribadinya.",
+  "Akan sangat baik apabila Bapak/Ibu membantu menyeimbangkan beban kerja otak Ananda dengan memantau waktu istirahat dan menata rutinitas pagi agar Ananda dapat mengikuti sesi pagi di sekolah dengan kondisi segar.",
+];
+
 // A flat picture of the work of a week, big enough to be kept as a photo of the evidence.
 const picture = (index: number) =>
   sharp({ create: { width: 1600, height: 1200, channels: 3, background: ["#e8d5d7", "#d9e4ec", "#e4ead5"][index % 3]! } })
@@ -120,7 +127,17 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
   const monthly = await prismaClient.iepReport.findFirst({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate(period.start) }, period_end: { lte: parseIsoDate(period.end) } }, select: { id: true } });
   if (monthly) {
     const report = await IepReportService.get(monthly.id, teacher);
-    await IepReportService.setNarrative(monthly.id, { expected_version: report.version, narrative: NARRATIVE }, teacher);
+    await IepReportService.setNarrative(monthly.id, { expected_version: report.version, narrative: NARRATIVE, recommendations: RECOMMENDATIONS }, teacher);
   }
   return { weeks: weeks.length, goals: goals.length, photos, reportId: monthly?.id ?? null };
+}
+
+// Writes the descriptive observation and the recommendations of the monthly report of a month that was already filled, as the seed does when it
+// makes the month. The teacher is the one who writes them, so the report must not have gone to review.
+export async function refreshIepMonthText({ month, studentId, teacher }: { month: string; studentId: string; teacher: AuthPrincipal }): Promise<string | null> {
+  const found = await prismaClient.iepReport.findFirst({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate(`${month}-01`) }, period_end: { lte: parseIsoDate(`${month}-31`) } }, select: { id: true } });
+  if (!found) return null;
+  const report = await IepReportService.get(found.id, teacher);
+  await IepReportService.setNarrative(found.id, { expected_version: report.version, narrative: NARRATIVE, recommendations: RECOMMENDATIONS }, teacher);
+  return found.id;
 }

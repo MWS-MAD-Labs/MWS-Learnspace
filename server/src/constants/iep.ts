@@ -184,13 +184,15 @@ export enum IepCoverageStatus {
 }
 
 // How a sheet of a report words itself: a week says "this week", a month or a semester says "this period".
-export type IepReportWords = { when: string; addressed: string; earlier: string; strengths: string; challenges: string };
+export type IepReportWords = { when: string; progress: string; observation: string; recommendations: string; addressed: string; earlier: string; strengths: string; challenges: string };
 
-const WEEK_WORDS: IepReportWords = { when: "Week/Date", addressed: "IEP Goal(s) addressed this week", earlier: "Earlier Weeks", strengths: "Strengths Observed This Week", challenges: "Challenges / Areas Needing Support" };
-const PERIOD_WORDS: IepReportWords = { when: "Period", addressed: "IEP Goal(s) addressed this period", earlier: "Progress by Week", strengths: "Strengths Observed This Period", challenges: "Challenges / Areas Needing Support" };
+const WEEK_WORDS: IepReportWords = { when: "Week/Date", progress: "Progress Monitoring", observation: "Narrative Summary", recommendations: "Recommendations for Parents", addressed: "IEP Goal(s) addressed this week", earlier: "Earlier Weeks", strengths: "Strengths Observed This Week", challenges: "Challenges / Areas Needing Support" };
+const PERIOD_WORDS: IepReportWords = { when: "Period", progress: "Quantitative Progress Monitoring", observation: "Narrative Summary", recommendations: "Recommendations for Parents", addressed: "IEP Goal(s) addressed this period", earlier: "Progress by Week", strengths: "Strengths Observed This Period", challenges: "Challenges / Areas Needing Support" };
 
-export const IEP_REPORT_WORDS: Record<"WEEKLY" | "MONTHLY" | "MID_SEMESTER" | "SEMESTER", IepReportWords> = { WEEKLY: WEEK_WORDS, MONTHLY: PERIOD_WORDS, MID_SEMESTER: PERIOD_WORDS, SEMESTER: PERIOD_WORDS };
-export const IEP_NARRATIVE_TITLE = "Narrative Summary";
+// The month is told as the school writes it: what the teacher saw of the month is its descriptive observation.
+const MONTH_WORDS: IepReportWords = { ...PERIOD_WORDS, observation: "Descriptive Observation" };
+
+export const IEP_REPORT_WORDS: Record<"WEEKLY" | "MONTHLY" | "MID_SEMESTER" | "SEMESTER", IepReportWords> = { WEEKLY: WEEK_WORDS, MONTHLY: MONTH_WORDS, MID_SEMESTER: PERIOD_WORDS, SEMESTER: PERIOD_WORDS };
 
 // The reports that go to the guardians on their own day: the weekly one when its week ends, the monthly one when its month ends, and the one
 // of the semester when the semester ends. The mid semester one is shared by hand.

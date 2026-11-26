@@ -84,6 +84,7 @@ describe("guardian report PDF", () => {
         period_start: "2026-07-01",
         period_end: "2026-12-19",
         narrative: "Grew in greeting others.\nAsks for breaks.",
+        recommendations: ["Practise names at dinner", "Read a story together"],
         entries: weeks.map((week, index) => entry(week, index + 1)),
         week_notes: weeks.map((week) => ({ week_starting: week, strengths: `Warm ${week}`, challenges: "", special_note: null, home_school_points: [] })),
       },
@@ -94,10 +95,27 @@ describe("guardian report PDF", () => {
     expect(at("July 2026")).toBeGreaterThan(-1);
     expect(at("July 2026")).toBeLessThan(at("August 2026"));
     expect(at("August 2026")).toBeLessThan(at("September 2026"));
+    // The semester keeps the Narrative Summary; after the scores come the words of the teacher and what the parents are asked to do.
+    expect(text).toContain("Quantitative Progress Monitoring");
     expect(text).toContain("Narrative Summary");
     expect(text).toContain("Grew in greeting others.");
-    expect(at("Narrative Summary")).toBeGreaterThan(at("Progress by Week"));
-    expect(at("Narrative Summary")).toBeLessThan(at("Scoring Guide"));
+    expect(at("Narrative Summary")).toBeGreaterThan(at("Scoring Guide"));
+    expect(at("Recommendations for Parents")).toBeGreaterThan(at("Narrative Summary"));
+    expect(at("Practise names at dinner")).toBeGreaterThan(at("Recommendations for Parents"));
     expect(JSON.stringify(guardianReportDocument(copy))).not.toContain("Narrative Summary");
+    expect(JSON.stringify(guardianReportDocument(copy))).not.toContain("Recommendations for Parents");
+  });
+
+  it("calls the words of the teacher about a month its descriptive observation, and about a week has no such section", () => {
+    const month: GuardianCopy = { ...copy, snapshot: { ...copy.snapshot, narrative: "A steady month.", recommendations: ["Read together"] } };
+
+    const text = JSON.stringify(guardianReportDocument(month));
+
+    expect(text).toContain("Descriptive Observation");
+    expect(text).not.toContain("Narrative Summary");
+    expect(text).toContain("Recommendations for Parents");
+    expect(text).toContain("A. Quantitative Progress Monitoring");
+    const weekly = JSON.stringify(guardianReportDocument({ ...month, report_type: IepReportType.WEEKLY, snapshot: { ...month.snapshot, report_type: IepReportType.WEEKLY } }));
+    expect(weekly).toContain("A. Progress Monitoring");
   });
 });

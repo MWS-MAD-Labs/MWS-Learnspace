@@ -70,6 +70,8 @@ export class IepReportValidation {
     .object({
       expected_version: z.number().int().positive(),
       narrative: z.string({ error: IepErrorMessage.REPORT_NARRATIVE_REQUIRED }).trim().max(LIMITS.IEP_NARRATIVE_MAX),
+      // What the parents are asked to do, one point each; may stay empty.
+      recommendations: z.array(z.string().trim().min(1).max(LIMITS.IEP_RECOMMENDATION_MAX)).max(LIMITS.IEP_RECOMMENDATIONS_MAX).default([]),
     })
     .strict();
 

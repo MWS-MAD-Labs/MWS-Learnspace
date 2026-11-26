@@ -58,7 +58,7 @@ export class IepReportService {
       if (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED) throw new ResponseError(409, IepErrorMessage.REPORT_NARRATIVE_NOT_ALLOWED);
       if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       const latest = await tx.iepReportVersion.findUniqueOrThrow({ where: { id: report.versions[0]!.id }, select: { snapshot: true } });
-      const snapshot = { ...(latest.snapshot as object), narrative: request.narrative };
+      const snapshot = { ...(latest.snapshot as object), narrative: request.narrative, recommendations: request.recommendations };
       await tx.iepReportVersion.update({ where: { id: report.versions[0]!.id }, data: { snapshot: snapshot as Prisma.InputJsonValue } });
       await tx.iepReport.update({ where: { id: reportId }, data: { version: { increment: 1 } } });
     });

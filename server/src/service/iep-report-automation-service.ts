@@ -123,8 +123,8 @@ export class IepReportAutomationService {
       const built = buildSummarySnapshot({ id: student.id, full_name: student.full_name }, type, { start: window.start, end: window.end }, sources, weeksOfPlans.length, now, missing);
       // What the SE teacher wrote about the period stays when the summary is built again.
       const earlier = existing ? await tx.iepReportVersion.findUnique({ where: { id: existing.versions[0]!.id }, select: { snapshot: true } }) : null;
-      const narrative = (earlier?.snapshot as { narrative?: string } | null | undefined)?.narrative;
-      const snapshot = narrative ? { ...built, narrative } : built;
+      const written = earlier?.snapshot as { narrative?: string; recommendations?: string[] } | null | undefined;
+      const snapshot = { ...built, ...(written?.narrative ? { narrative: written.narrative } : {}), ...(written?.recommendations?.length ? { recommendations: written.recommendations } : {}) };
       const hash = summaryHash(await approvedPlanVersionIds(tx, studentId, start, end));
       const version = { snapshot: snapshot as unknown as Prisma.InputJsonValue, coverage_hash: hash, generated_by_id: reports[0]!.versions[0]!.generated_by_id, generated_at: now };
       await store(tx, existing, { student_id: studentId, plan_id: null, report_type: type, period_start: start, period_end: end }, version);

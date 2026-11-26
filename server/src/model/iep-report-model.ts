@@ -72,8 +72,9 @@ export type IepReportSnapshot = {
   goals: IepReportSnapshotGoal[];
   entries: IepReportSnapshotEntry[];
   week_notes?: IepReportWeekNotes[];
-  // A summary only: what the SE teacher wrote about the period, kept when the summary is built again.
+  // A summary only: what the SE teacher wrote about the period, and what the parents are asked to do, kept when the summary is built again.
   narrative?: string;
+  recommendations?: string[];
 };
 
 // What a guardian gets of a report: the report as the school keeps it on paper, the same as the sheet that is printed for the staff. It
