@@ -994,7 +994,6 @@ describe("publishing to guardians", () => {
     await addGuardian("Gone Away", { is_active: false });
     const { report } = await approvedWeek("ana", teacher, W2);
     testOutbox.length = 0;
-    const manager = await signIn(coordinator, MANAGER);
 
     await publish(await signIn(teacher, WRITER), report, { expected_version: 99 });
     expect(testOutbox).toHaveLength(0);
