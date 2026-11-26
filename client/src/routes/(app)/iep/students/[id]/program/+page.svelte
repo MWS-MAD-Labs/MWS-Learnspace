@@ -107,39 +107,39 @@
       {/snippet}
     </EmptyState>
   {:else}
-    <header class="bar">
-      <div class="title">
-        <div class="heading">
-          <h1>{IepProgramText.TITLE}</h1>
-        </div>
-        <p class="meta">
-          <Badge label={PROGRAM_STATUS_LABEL[program.status]} tone={PROGRAM_STATUS_TONE[program.status]} />
-          <span class="item">{program.semester.name}</span>
-          <span class="item">{program.semester.start_date} {IepProgramText.DATE_TO} {program.semester.end_date}</span>
-          {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
-        </p>
-        {#if hint}<p class="hint">{hint}</p>{/if}
-      </div>
-      <div class="report-bar">
-        <IepWeekReviewBar state={reportState} {studentId} sheet={{ href: `${iepProgramViewRoute(studentId)}?program=${program.id}` }} onrevise={() => reportState?.openRevision()} sendHosted={student?.holdsActions("semester-report") ?? false} />
-      </div>
-      {#if headerCommands.length > 0}
-        <div class="actions" style="--n: {headerCommands.length}">
-          {#each headerCommands as offer (offer.command)}
-            <Button
-              label={COMMAND_LABEL[offer.command]}
-              size={ButtonSize.COMPACT}
-              variant={offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
-              loading={state.saving && state.asking === null}
-              disabled={!offered(offer.command) || state.editing !== null}
-              onclick={() => state.run(offer.command)}
-            />
-          {/each}
-        </div>
-      {/if}
-    </header>
     <div class="layout">
       <div class="sections">
+      <header class="bar">
+        <div class="title">
+          <div class="heading">
+            <h1>{IepProgramText.TITLE}</h1>
+          </div>
+          <p class="meta">
+            <Badge label={PROGRAM_STATUS_LABEL[program.status]} tone={PROGRAM_STATUS_TONE[program.status]} />
+            <span class="item">{program.semester.name}</span>
+            <span class="item">{program.semester.start_date} {IepProgramText.DATE_TO} {program.semester.end_date}</span>
+            {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
+          </p>
+          {#if hint}<p class="hint">{hint}</p>{/if}
+        </div>
+        <div class="report-bar">
+          <IepWeekReviewBar state={reportState} {studentId} sheet={{ href: `${iepProgramViewRoute(studentId)}?program=${program.id}` }} onrevise={() => reportState?.openRevision()} sendHosted={student?.holdsActions("semester-report") ?? false} />
+        </div>
+        {#if headerCommands.length > 0}
+          <div class="actions" style="--n: {headerCommands.length}">
+            {#each headerCommands as offer (offer.command)}
+              <Button
+                label={COMMAND_LABEL[offer.command]}
+                size={ButtonSize.COMPACT}
+                variant={offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
+                loading={state.saving && state.asking === null}
+                disabled={!offered(offer.command) || state.editing !== null}
+                onclick={() => state.run(offer.command)}
+              />
+            {/each}
+          </div>
+        {/if}
+      </header>
         <IdentitySection {state} />
         <TeamSection {state} />
         <PerformanceSection {state} />
