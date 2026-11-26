@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Download, FileText, Pencil, Trash2, Upload, X } from "@lucide/svelte";
+  import { Download, FileText, Trash2, Upload, X } from "@lucide/svelte";
   import { onDestroy } from "svelte";
   import { Badge, Button, Dialog, IconButton } from "#lib/components/ui/index.ts";
   import IepPhotoCropper from "./IepPhotoCropper.svelte";
@@ -94,9 +94,6 @@
           {:else}
             <div class="chosen" aria-label={IepEvidenceText.ATTACH_CHOSEN}>
               <div class="tools">
-                {#if week.cropSource}
-                  <IconButton label={IepEvidenceText.CROP_ADJUST} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.adjustCrop()} />
-                {/if}
                 <IconButton label={IepEvidenceText.ATTACH_CANCEL} icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.choose(null)} />
               </div>
               <div class="thumb" aria-hidden={week.chosenPreview ? undefined : "true"}>
@@ -112,7 +109,7 @@
               </div>
             </div>
           {/if}
-          {#if week.attachError}<p class="error" role="alert">{week.attachError}</p>{/if}
+          {#if week.attachError && !week.cropping}<p class="error" role="alert">{week.attachError}</p>{/if}
           {#if week.chosen !== null}
             <div class="confirm">
               <Button label={IepEvidenceText.ATTACH_ADD} loading={week.uploading} disabled={!week.canUpload} onclick={() => week.addAttachment()} />
@@ -126,8 +123,8 @@
 <Dialog id="iep-photo-crop" title={IepEvidenceText.CROP_TITLE} open={week.cropping} onclose={() => week.cancelCrop()}>
   <IepPhotoCropper state={week} />
   {#snippet footer()}
-    <Button label={IepEvidenceText.ATTACH_CANCEL} variant={ButtonVariant.GHOST} onclick={() => week.cancelCrop()} />
-    <Button label={IepEvidenceText.CROP_USE} onclick={() => week.applyCrop()} />
+    <Button label={IepEvidenceText.ATTACH_CANCEL} variant={ButtonVariant.GHOST} disabled={week.cropBusy || week.uploading} onclick={() => week.cancelCrop()} />
+    <Button label={IepEvidenceText.CROP_USE} loading={week.cropBusy || week.uploading} disabled={week.attachError === IepEvidenceText.ATTACH_SMALL_ERROR} onclick={() => week.applyCrop()} />
   {/snippet}
 </Dialog>
 
@@ -174,22 +171,19 @@
   }
 
   .list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .file {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // One photo to a row: a small picture, the name and what is known of it, and the way to take it away.
+  .file {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
     padding: var(--space-3);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
@@ -208,8 +202,10 @@
 
   .info {
     display: flex;
+    flex: 1 1 auto;
     align-items: center;
     gap: var(--space-2);
+    min-width: 0;
   }
 
   // Every photo is kept 4:3, so they sit alike.
@@ -263,7 +259,7 @@
   }
 
   .file .thumb {
-    width: 100%;
+    width: 7rem;
   }
 
   .what {

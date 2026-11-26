@@ -422,28 +422,27 @@ export class IepEvidenceWeekState {
     if (this.cropNatural) this.cropView = initialView(this.cropNatural);
   }
 
-  // The photo that was chosen is looked at again to change what stays.
-  adjustCrop() {
-    if (this.cropSource && this.cropNatural && this.cropUrl) this.cropping = true;
-  }
+  // The part chosen is drawn at the one size every photo is saved at, the whole of it too, and saved at once: the dialog stays open while that
+  // is done, and holds the reason if the photo is refused. Only where the browser cannot draw is the photo sent as it is.
+  cropBusy = $state(false);
 
-  // Keeps the part chosen: drawn to the shape and the size it is saved at, and shown as it will be. The whole photo in the middle is not drawn
-  // again: the server keeps the same part of it, and the photo is not made worse.
   async applyCrop() {
     const file = this.cropSource;
-    if (!file || !this.cropNatural || !this.cropView) return;
+    if (!file || !this.cropNatural || !this.cropView || this.cropBusy || this.uploading) return;
     const view = clampView(this.cropNatural, this.cropView);
-    // Every photo is drawn at the one size, the whole of it too; only where the browser cannot draw is the photo sent as it is.
+    this.cropBusy = true;
+    this.attachError = null;
     const cut = await renderCrop(file, cropRect(this.cropNatural, view));
-    this.cropping = false;
-    if (!cut) return;
     this.#forget(this.chosenPreview);
-    this.chosen = cut;
-    this.chosenPreview = this.#objectUrl(cut);
+    this.chosen = cut ?? file;
+    this.chosenPreview = this.#objectUrl(this.chosen);
+    this.cropBusy = false;
+    await this.addAttachment();
   }
 
-  // Leaves without a photo.
+  // Leaves without a photo, unless it is being saved.
   cancelCrop() {
+    if (this.cropBusy || this.uploading) return;
     this.choose(null);
   }
 

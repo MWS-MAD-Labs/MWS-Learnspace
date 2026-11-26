@@ -296,10 +296,10 @@ describe("a photo that is too small", () => {
 
 describe("choosing what part of a photo stays", () => {
   const bitmap = (width: number, height: number) => vi.stubGlobal("createImageBitmap", async () => ({ width, height, close: () => undefined }));
-  const choose = async (name = "photo.png") => {
+  const choose = async (name = "photo.png", reply: { status: number; body?: unknown } = created(week([file({ name })]))) => {
     bitmap(2000, 1500);
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:photo"), revokeObjectURL: vi.fn() }));
-    await open(week([]), WRITER, { [iepAttachmentsPath(PLAN_ID)]: [created(week([file({ name })]))] });
+    await open(week([]), WRITER, { [iepAttachmentsPath(PLAN_ID)]: [reply] });
     await userEvent.upload(screen.getByLabelText(IepEvidenceText.ATTACH_CHOOSE), png(name));
     return within(await screen.findByRole("dialog", { name: IepEvidenceText.CROP_TITLE }));
   };
@@ -355,18 +355,20 @@ describe("choosing what part of a photo stays", () => {
     delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
   });
 
-  it("draws the whole photo at the one size too when nothing was moved, so every photo is alike", async () => {
+  it("draws the whole photo at the one size too when nothing was moved, and Save Photo saves it at once, with no step between", async () => {
     cut.mockClear();
     const dialog = await choose();
 
     await userEvent.click(dialog.getByRole("button", { name: IepEvidenceText.CROP_USE }));
 
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: IepEvidenceText.CROP_TITLE })).toBeNull());
     expect(cut).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("dialog", { name: IepEvidenceText.CROP_TITLE })).toBeNull();
-    expect(screen.getByRole("img", { name: IepEvidenceText.ATTACH_PREVIEW })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepEvidenceText.ATTACH_ADD })).toBeNull();
+    expect(screen.queryByRole("img", { name: IepEvidenceText.ATTACH_PREVIEW })).toBeNull();
+    expect(toast.items.map((item) => item.message)).toContain(IepEvidenceText.ATTACH_ADDED);
   });
 
-  it("sends the part that was chosen, named like the photo, and can be adjusted again before it is added", async () => {
+  it("saves the part that was chosen, drawn from the part asked for", async () => {
     cut.mockClear();
     const dialog = await choose("class.png");
     await fireEvent.input(dialog.getByRole("slider", { name: IepEvidenceText.CROP_ZOOM }), { target: { value: "2" } });
@@ -374,11 +376,19 @@ describe("choosing what part of a photo stays", () => {
     await userEvent.click(dialog.getByRole("button", { name: IepEvidenceText.CROP_USE }));
 
     expect(cut).toHaveBeenCalledWith(expect.objectContaining({ width: 1000, height: 750 }));
-    await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.CROP_ADJUST }));
-    const again = within(await screen.findByRole("dialog", { name: IepEvidenceText.CROP_TITLE }));
-    expect((again.getByRole("slider", { name: IepEvidenceText.CROP_ZOOM }) as HTMLInputElement).value).toBe("2");
-    await userEvent.click(again.getByRole("button", { name: IepEvidenceText.CROP_USE }));
-    expect(screen.getByRole("button", { name: IepEvidenceText.ATTACH_ADD })).toBeEnabled();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: IepEvidenceText.CROP_TITLE })).toBeNull());
+  });
+
+  it("keeps the dialog open with the reason when the photo is refused, so it can be tried again or left", async () => {
+    const dialog = await choose("photo.png", { status: 409, body: { errors: "This week already has the most photos it can hold" } });
+
+    await userEvent.click(dialog.getByRole("button", { name: IepEvidenceText.CROP_USE }));
+
+    expect(await dialog.findByRole("alert")).toHaveTextContent("This week already has the most photos it can hold");
+    expect(screen.getByRole("dialog", { name: IepEvidenceText.CROP_TITLE })).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: IepEvidenceText.CROP_USE })).toBeEnabled();
+    await userEvent.click(dialog.getByRole("button", { name: IepEvidenceText.ATTACH_CANCEL }));
+    expect(screen.queryByRole("dialog", { name: IepEvidenceText.CROP_TITLE })).toBeNull();
   });
 
   it("leaves without a photo when the crop is cancelled", async () => {
