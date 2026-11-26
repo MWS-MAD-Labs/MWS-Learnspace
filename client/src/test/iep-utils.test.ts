@@ -169,12 +169,13 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has the overview, the plan, the weeks, the months and the semester, whether or not the plan is ready", () => {
+  it("has the overview, the plan, the weeks, the months, the mid semester and the semester at the right, whether or not the plan is ready", () => {
     expect(iepStudentTabs(IEP_STUDENT_ID).map((tab) => [tab.label, tab.href])).toEqual([
       [IepTabLabel.OVERVIEW, base],
       [IepTabLabel.PLAN, `${base}/plan`],
       [IepTabLabel.WEEKLY, `${base}/weekly`],
       [IepTabLabel.MONTHLY, `${base}/monthly`],
+      [IepTabLabel.MID_SEMESTER, `${base}/mid-semester`],
       [IepTabLabel.PROGRAM, `${base}/program`],
     ]);
   });
@@ -189,7 +190,7 @@ describe("the tabs of a student", () => {
     // A report belongs to the months and the evidence to the weeks; the plan and the page of a goal are the plan.
     expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID, IepReportType.WEEKLY)).toBe(`${base}/weekly`);
     expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID, IepReportType.MONTHLY)).toBe(`${base}/monthly`);
-    expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID, IepReportType.MID_SEMESTER)).toBe(`${base}/program`);
+    expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID, IepReportType.MID_SEMESTER)).toBe(`${base}/mid-semester`);
     expect(activeTabHref(`${base}/reports/abc/view`, tabs, IEP_STUDENT_ID, IepReportType.SEMESTER)).toBe(`${base}/program`);
     // Until the type is read no tab is held, not the overview every address starts with.
     expect(activeTabHref(`${base}/reports/abc`, tabs, IEP_STUDENT_ID)).toBeUndefined();
@@ -526,7 +527,7 @@ describe("where a week of the card of weeks leads from a report", () => {
     expect(at(IepReportType.WEEKLY, "2026-11-09")).toBe(`${base}/weekly?week=2026-11-09`);
     expect(at(IepReportType.MONTHLY, "2026-11-01")).toBe(`${base}/monthly?week=2026-11-01`);
     expect(at(IepReportType.SEMESTER, "2026-07-13")).toBe(`${base}/program#report-abc`);
-    expect(at(IepReportType.MID_SEMESTER, "2026-07-13")).toBe(`${base}/program#report-abc`);
+    expect(at(IepReportType.MID_SEMESTER, "2026-07-13")).toBe(`${base}/mid-semester`);
   });
 
   it("tells a report page and a sheet for print from the rest of the student", () => {

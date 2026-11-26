@@ -18,7 +18,7 @@ import {
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepMidSemesterRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -259,14 +259,15 @@ export function iepStudentTabs(studentId: string): IepStudentTab[] {
     { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) },
     { label: IepTabLabel.WEEKLY, href: iepWeeklyRoute(studentId) },
     { label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) },
+    { label: IepTabLabel.MID_SEMESTER, href: iepMidSemesterRoute(studentId) },
     { label: IepTabLabel.PROGRAM, href: iepProgramRoute(studentId) },
   ];
 }
 
-// The tab a report belongs to: the weekly report to the weeks, the monthly one to the months, the reports of the semester to the semester.
+// The tab a report belongs to: the weekly report to the weeks, the monthly one to the months, the mid semester report to its own tab and the semester report to the semester.
 // Until the report is read its type is not known, and no tab is held.
 const reportTab = (type: IepReportType | null, studentId: string): string | undefined =>
-  type === IepReportType.WEEKLY ? iepWeeklyRoute(studentId) : type === IepReportType.MONTHLY ? iepMonthlyRoute(studentId) : type === null ? undefined : iepProgramRoute(studentId);
+  type === IepReportType.WEEKLY ? iepWeeklyRoute(studentId) : type === IepReportType.MONTHLY ? iepMonthlyRoute(studentId) : type === null ? undefined : type === IepReportType.MID_SEMESTER ? iepMidSemesterRoute(studentId) : iepProgramRoute(studentId);
 
 // The pages that belong to a tab without being under its address: a report to the tab of its type, the evidence to the weeks.
 const tabOf = (pathname: string, studentId: string, reportType: IepReportType | null): string | undefined => {
@@ -300,11 +301,11 @@ export function weekReportTarget(plans: readonly IepPlanItem[], studentId: strin
 }
 
 // The page where a report is told, decided on and sent: there is no page of the report itself. A weekly report is on the page of its week, a
-// monthly one on the page of its month, and the ones of the semester under the IEP of the semester.
+// monthly one on the page of its month, and the mid semester report on its own tab and the semester report under the IEP of the semester.
 export function reportHomeRoute(studentId: string, report: { id: string; report_type: IepReportType; period_start: string }): string {
   if (report.report_type === IepReportType.WEEKLY) return withWeek(iepWeeklyRoute(studentId), report.period_start);
   if (report.report_type === IepReportType.MONTHLY) return withWeek(iepMonthlyRoute(studentId), report.period_start);
-  return `${iepProgramRoute(studentId)}#report-${report.id}`;
+  return report.report_type === IepReportType.MID_SEMESTER ? iepMidSemesterRoute(studentId) : `${iepProgramRoute(studentId)}#report-${report.id}`;
 }
 
 // The pages of a week, with the weeks beside them: the overview, the plan, the weeks, the evidence of the week, and its report. Not the page

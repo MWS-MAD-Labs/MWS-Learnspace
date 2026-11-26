@@ -1071,6 +1071,7 @@ export enum IepText {
 export enum IepTabLabel {
   NAVIGATION = "Student IEP sections",
   PROGRAM = "IEP Semester",
+  MID_SEMESTER = "IEP Mid Semester",
   MONTHLY = "IEP Monthly",
   WEEKLY = "IEP Weekly",
   OVERVIEW = "Overview",
@@ -2778,6 +2779,8 @@ export enum IepPrintText {
 }
 
 export enum IepProgramText {
+  SEMESTER_REPORT = "Semester Report",
+  SEMESTERS = "Semesters",
   TAB = "IEP",
   TITLE = "IEP of the Semester",
   LOADING = "Loading the IEP...",

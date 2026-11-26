@@ -29,18 +29,18 @@
   });
 </script>
 
-<Card>
-  <article class="report" id="report-{item.id}" aria-label="{REPORT_TYPE_LABEL[item.report_type]} {reportPeriodShort(item.period_start, item.period_end)}">
-    <header class="head">
-      <div class="title">
-        <h2>{REPORT_TYPE_LABEL[item.report_type]}</h2>
-        <span class="muted">{reportPeriodShort(item.period_start, item.period_end)}</span>
-      </div>
-      <IepWeekReviewBar {state} {studentId} sheet={{ href: sheetHref }} onrevise={() => state.openRevision()} sendHosted={student.holdsActions(item.id)} />
-    </header>
+<article class="report" id="report-{item.id}" aria-label="{REPORT_TYPE_LABEL[item.report_type]} {reportPeriodShort(item.period_start, item.period_end)}">
+  <header class="bar">
+    <div class="title">
+      <h1>{REPORT_TYPE_LABEL[item.report_type]}</h1>
+      <p class="meta">{reportPeriodShort(item.period_start, item.period_end)}</p>
+    </div>
+    <IepWeekReviewBar {state} {studentId} sheet={{ href: sheetHref }} onrevise={() => state.openRevision()} sendHosted={student.holdsActions(item.id)} />
+  </header>
+  <Card>
     <IepReportPanel {studentId} {state} withNarrative />
-  </article>
-</Card>
+  </Card>
+</article>
 
 <style lang="scss">
   .report {
@@ -50,27 +50,28 @@
     scroll-margin-top: var(--space-4);
   }
 
-  .head {
+  .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-4);
   }
 
   .title {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-3);
+    flex: 1 1 20rem;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+
+    h1 {
+      margin: 0;
+      font-size: var(--text-lg);
+    }
   }
 
-  h2 {
-    margin: 0;
-    font-size: var(--text-md);
-  }
-
-  .muted {
+  .meta {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);

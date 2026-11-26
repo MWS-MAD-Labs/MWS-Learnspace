@@ -33,6 +33,7 @@ export const iepReportViewRoute = (studentId: string, reportId: string, mode: Ie
   `${iepReportRoute(studentId, reportId)}/view${mode === IepViewMode.GUARDIAN ? `?${IEP_VIEW_PARAM}=${IepViewMode.GUARDIAN}` : ""}`;
 export const iepEvidenceRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/evidence`;
 export const iepProgramRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/program`;
+export const iepMidSemesterRoute = (studentId: string) => `${iepStudentRoute(studentId)}/mid-semester`;
 export const iepProgramViewRoute = (studentId: string) => `${iepProgramRoute(studentId)}/view`;
 export const iepWeeklyRoute = (studentId: string) => `${iepStudentRoute(studentId)}/weekly`;
 export const iepMonthlyRoute = (studentId: string) => `${iepStudentRoute(studentId)}/monthly`;

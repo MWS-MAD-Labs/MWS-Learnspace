@@ -95,6 +95,7 @@ describe("the layout of a student", () => {
       [IepTabLabel.PLAN, iepPlanRoute(IEP_STUDENT_ID)],
       [IepTabLabel.WEEKLY, iepWeeklyRoute(IEP_STUDENT_ID)],
       [IepTabLabel.MONTHLY, iepMonthlyRoute(IEP_STUDENT_ID)],
+      [IepTabLabel.MID_SEMESTER, `${iepStudentRoute(IEP_STUDENT_ID)}/mid-semester`],
       [IepTabLabel.PROGRAM, iepProgramRoute(IEP_STUDENT_ID)],
     ]);
   });
