@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { IepCoverageStatus } from "../constants/iep";
-import { IepPublicationStatus, type IepDeliveryState, type IepReportStatus, type IepReportType, type IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepPublicationStatus, type IepDeliveryState, type IepReportStatus, type IepReportType, type GuardianRelationship, type IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { formatIsoDate } from "../utils/date";
 import type { ShortGoalLink } from "../service/iep-short-goal";
 
@@ -153,6 +153,17 @@ export type IepReportReviewResponse = {
   items: { id: string; target: string; ref: string | null; comment: string; resolved: boolean }[];
 };
 
+// The people and words around a student that a text of the teacher may name; read on the page of the report, never kept in the snapshot.
+export type IepStudentWords = {
+  nick_name: string;
+  homeroom_teachers: string[];
+  supporting_homeroom_teachers: string[];
+  subject_teachers: { subject: string; name: string }[];
+  principal: string | null;
+  se_head: string | null;
+  guardians: { name: string; relationship: GuardianRelationship }[];
+};
+
 // `can_resend`: the coordinator can mail again the guardians who did not get the email of the report that is out.
 export type IepReportResponse = {
   id: string;
@@ -160,6 +171,7 @@ export type IepReportResponse = {
   // "9 Monte Rosa": the grade and the class of the student, and the SE teachers of the student, as the paper names them.
   class_label: string | null;
   se_teachers: string[];
+  student_words: IepStudentWords;
   // The plan the report closes; null for a semester summary.
   plan_id: string | null;
   report_type: IepReportType;

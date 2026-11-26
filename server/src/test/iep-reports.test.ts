@@ -236,6 +236,29 @@ describe("the weekly report of a plan", () => {
     });
   });
 
+  it("names around the student what a text may call: the nickname, the teachers of the class, the heads of the IEP and the active guardians", async () => {
+    const ana = await prismaClient.student.findUniqueOrThrow({ where: { id: world.id("ana") }, select: { class_id: true, nick_name: true } });
+    await prismaClient.student.update({ where: { id: world.id("ana") }, data: { iep_principal_name: "Pak Kepala", iep_se_head_name: "Bu Koordinator" } });
+    await addGuardian("Siti Ibu", { is_primary: true });
+    await addGuardian("Rina Wali", { relationship: "GUARDIAN", central_id: centralId("pub-rina-wali") });
+    await addGuardian("Lama Ayah", { relationship: "FATHER", is_active: false, central_id: centralId("pub-lama-ayah") });
+    const subject = await prismaClient.subject.create({ data: { name_key: `${TEST_RUN_ID}-math`, name: "Math", synced_at: new Date() } });
+    const assignment = (role: "HOMEROOM" | "SUBJECT_TEACHER", name: string, subjectId: string | null) =>
+      prismaClient.teachingAssignment.create({ data: { class_id: ana.class_id!, role, subject_id: subjectId, member_type: "EMPLOYEE", member_central_id: centralId(`ta-${name}`), member_person_id: `ta-${name}`, member_email: `${name}@school.test`, member_name: name, synced_at: new Date() } });
+    const rows = [await assignment("HOMEROOM", "Bu Wali Kelas", null), await assignment("SUBJECT_TEACHER", "Pak Math", subject.id)];
+    try {
+      const { planId } = await weekPlan("ana", teacher, W2);
+
+      const words = (await generate(planId, await signIn(teacher, WRITER))).body.data!.student_words;
+
+      expect(words).toMatchObject({ nick_name: ana.nick_name, principal: "Pak Kepala", se_head: "Bu Koordinator", homeroom_teachers: ["Bu Wali Kelas"], supporting_homeroom_teachers: [], subject_teachers: [{ subject: "Math", name: "Pak Math" }] });
+      expect(words.guardians).toEqual([{ name: "Siti Ibu", relationship: "MOTHER" }, { name: "Rina Wali", relationship: "GUARDIAN" }]);
+    } finally {
+      await prismaClient.teachingAssignment.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
+      await prismaClient.subject.delete({ where: { id: subject.id } });
+    }
+  });
+
   it("has no place in the IEP for a goal that follows no short term goal", async () => {
     const { planId } = await weekPlan("ana", teacher, W2);
 

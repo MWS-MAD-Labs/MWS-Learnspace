@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage, isDeliveredBySchedule } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepDeliveryState, IepEvidenceStatus, IepNoticeState, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepDeliveryState, IepEvidenceStatus, IepNoticeState, IepReportStatus, IepReportType, TeacherRole, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import {
@@ -14,6 +14,7 @@ import {
   type IepReportItem,
   type IepReportResponse,
   type IepReportSnapshot,
+  type IepStudentWords,
   summaryHash,
   type ReportRow,
 } from "../model/iep-report-model";
@@ -183,6 +184,24 @@ export async function reportSheetMeta(db: Db, studentId: string): Promise<{ clas
   };
 }
 
+// The people around the student that a text may name: the nickname, the teachers of the class, the heads the IEP names, and the active guardians.
+// One query at a time.
+export async function reportPeople(db: Db, studentId: string): Promise<IepStudentWords> {
+  const student = await db.student.findUnique({ where: { id: studentId }, select: { nick_name: true, class_id: true, iep_principal_name: true, iep_se_head_name: true } });
+  const teaching = student?.class_id ? await db.teachingAssignment.findMany({ where: { class_id: student.class_id }, orderBy: { member_name: "asc" }, select: { role: true, member_name: true, subject: { select: { name: true } } } }) : [];
+  const guardians = await db.guardian.findMany({ where: { student_id: studentId, is_active: true }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }], select: { full_name: true, relationship: true } });
+  const named = (role: TeacherRole) => teaching.filter((row) => row.role === role).map((row) => row.member_name);
+  return {
+    nick_name: student?.nick_name ?? "",
+    homeroom_teachers: named(TeacherRole.HOMEROOM),
+    supporting_homeroom_teachers: named(TeacherRole.SUPPORTING_HOMEROOM),
+    subject_teachers: teaching.filter((row) => row.role === TeacherRole.SUBJECT_TEACHER && row.subject).map((row) => ({ subject: row.subject!.name, name: row.member_name })),
+    principal: student?.iep_principal_name ?? null,
+    se_head: student?.iep_se_head_name ?? null,
+    guardians: guardians.map((guardian) => ({ name: guardian.full_name, relationship: guardian.relationship })),
+  };
+}
+
 export async function toResponse(report: ReportRow, principal: AuthPrincipal): Promise<IepReportResponse> {
   const stale = (await staleIds(prismaClient, [report])).has(report.id);
   const canWrite = await IepAccessService.canWrite(report.student_id, principal);
@@ -190,6 +209,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
   const published = report.publications[0] ?? null;
   const latest = report.versions[0]!;
   const meta = await reportSheetMeta(prismaClient, report.student_id);
+  const people = await reportPeople(prismaClient, report.student_id);
   const waiting = published ? await prismaClient.iepReportNotice.count({ where: { publication_id: published.id, state: { not: IepNoticeState.SENT } } }) : 0;
   const ended = periodEnded(report.period_end);
   // Sent as soon as the weeks it stands on are written, not at the end of its days.
@@ -199,6 +219,7 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
     student: report.student,
     class_label: meta.class_label,
     se_teachers: meta.se_teachers,
+    student_words: people,
     plan_id: report.plan_id,
     report_type: report.report_type,
     period_start: formatIsoDate(report.period_start),
