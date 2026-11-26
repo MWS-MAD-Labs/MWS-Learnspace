@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
-  import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
+  import { appendInline, appendNarrative } from "#lib/utils/iep-narrative.ts";
+  import IepNarrativeNames from "./IepNarrativeNames.svelte";
+  import { studentFacts, narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import { FileText, Pencil } from "@lucide/svelte";
@@ -15,6 +16,7 @@
   let { state }: { state: IepReportState } = $props();
 
   const report = $derived(state.report);
+  const facts = $derived(report ? studentFacts(report, reportPeriodLabel(report.period_start, report.period_end)) : []);
   const values = $derived(report ? narrativeValues(report, reportPeriodLabel(report.period_start, report.period_end)) : undefined);
 </script>
 
@@ -28,6 +30,7 @@
   >
     <div class="insert">
       <IepNarrativeInsert snapshot={report?.current.snapshot} {values} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} />
+      <IepNarrativeNames {facts} oninsert={(name) => (state.narrative = appendInline(state.narrative, name))} />
       <Button label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void state.draftObservation()} />
     </div>
     <Textarea id="report-narrative-text" label={IepReportText.NARRATIVE_LABEL} required rows={8} maxlength={state.maxNarrative} bind:value={state.narrative} />

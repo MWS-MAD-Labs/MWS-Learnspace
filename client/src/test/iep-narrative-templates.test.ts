@@ -7,8 +7,8 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { appendNarrative, suggestedScores } from "#lib/utils/iep-narrative.ts";
-import { fillTokens, narrativeValues, NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
+import { appendInline, appendNarrative, suggestedScores } from "#lib/utils/iep-narrative.ts";
+import { fillTokens, studentFacts, narrativeValues, NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
 import { mockApi, ok, type FakeReply } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
@@ -85,7 +85,7 @@ describe("the page of the texts of the teacher", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Words About the Student", "1 (Not Yet Observed)", "2 (Emerging)", "3 (Developing)", "4 (Consistent)", "5 (Independent)"]);
     // The words that may be put in a text are told once above the cards, with what each becomes.
     expect(screen.getByText("{homeroom_teacher}")).toBeInTheDocument();
-    expect(screen.getByText("The mother, as Ibu and the name")).toBeInTheDocument();
+    expect(screen.getByText("Full Name")).toBeInTheDocument();
     expect(card("2").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue("Ananda mulai menunjukkan kemampuan.");
     expect(card("3").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue("");
     expect(card("3").getByText(`0/${LIMITS.IEP_NARRATIVE_TEMPLATE_MAX}`)).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe("the tokens of a text", () => {
     expect(values[NarrativeToken.NICK_NAME]).toBe("Seira");
     expect(values[NarrativeToken.SE_TEACHER]).toBe("Bu Sari, Pak Dani");
     expect(values[NarrativeToken.HOMEROOM]).toBe("Bu Wali Kelas");
-    expect(values[NarrativeToken.SUBJECT_TEACHERS]).toBe("Pak Math (Math), Bu Art (Art)");
+    expect(values[NarrativeToken.SUBJECT_TEACHERS]).toBe("Pak Math (Math)\nBu Art (Art)");
     expect(values[NarrativeToken.PRINCIPAL]).toBe("Pak Kepala");
     expect([values[NarrativeToken.MOTHER], values[NarrativeToken.FATHER], values[NarrativeToken.GUARDIAN]]).toEqual(["Ibu Sari", "Bapak Dani", "Wali Rina"]);
     expect(values[NarrativeToken.PARENTS]).toBe("Ibu Sari, Bapak Dani dan Wali Rina");
@@ -202,5 +202,34 @@ describe("the tokens of a text", () => {
   it("leaves a token with nothing to put, a subject the class has not and a token it does not know", () => {
     expect(fillTokens("{class} {mother} {homeroom_teacher} {principal}", none)).toBe("{class} {mother} {homeroom_teacher} {principal}");
     expect(fillTokens("{subject_teacher:Music} {nickname}", values)).toBe("{subject_teacher:Music} {nickname}");
+  });
+});
+
+describe("what is known of the student, one by one", () => {
+  it("lists the words as written with what each is, so one of several subject teachers can be chosen, and leaves out what is not known", () => {
+    const two = { ...REPORT, student_words: { ...REPORT.student_words, se_head: null, subject_teachers: [{ subject: "Math", name: "Pak Math" }, { subject: "Math", name: "Bu Math Dua" }] } };
+
+    const facts = studentFacts(two, "October 2026");
+
+    expect(facts.map((fact) => fact.label)).toEqual([
+      "Seira Putri (Full Name)",
+      "Seira (Nickname)",
+      "Grade 1 D (Class)",
+      "October 2026 (Period)",
+      "Bu Wali Kelas (Homeroom Teacher)",
+      "Pak Math (Math)",
+      "Bu Math Dua (Math)",
+      "Pak Kepala (Principal)",
+      "Ibu Sari (Mother)",
+      "Bapak Dani (Father)",
+      "Wali Rina (Guardian)",
+    ]);
+    expect(facts[6]!.value).toBe("Bu Math Dua");
+  });
+
+  it("puts a name at the end of what is written with a space between", () => {
+    expect(appendInline("", "Pak Math")).toBe("Pak Math");
+    expect(appendInline("Thanks to", "Pak Math")).toBe("Thanks to Pak Math");
+    expect(appendInline("Thanks to ", "Pak Math")).toBe("Thanks to Pak Math");
   });
 });

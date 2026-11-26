@@ -2,7 +2,6 @@ import {
   IepNarrativeText,
   IepTokenGroupText,
   IepTokenLabel,
-  IepTokenMeaning,
 } from "#lib/constants/copy.ts";
 import type { StudentWords } from "#lib/validation/iep-report.ts";
 
@@ -37,7 +36,6 @@ export const NARRATIVE_TOKEN_GROUPS: {
   tokens: {
     token: NarrativeToken;
     label: IepTokenLabel;
-    meaning: IepTokenMeaning;
   }[];
 }[] = [
   {
@@ -46,22 +44,18 @@ export const NARRATIVE_TOKEN_GROUPS: {
       {
         token: NarrativeToken.STUDENT_NAME,
         label: IepTokenLabel.STUDENT_NAME,
-        meaning: IepTokenMeaning.STUDENT_NAME,
       },
       {
         token: NarrativeToken.NICK_NAME,
         label: IepTokenLabel.NICK_NAME,
-        meaning: IepTokenMeaning.NICK_NAME,
       },
       {
         token: NarrativeToken.CLASS,
         label: IepTokenLabel.CLASS,
-        meaning: IepTokenMeaning.CLASS,
       },
       {
         token: NarrativeToken.PERIOD,
         label: IepTokenLabel.PERIOD,
-        meaning: IepTokenMeaning.PERIOD,
       },
     ],
   },
@@ -71,32 +65,26 @@ export const NARRATIVE_TOKEN_GROUPS: {
       {
         token: NarrativeToken.HOMEROOM,
         label: IepTokenLabel.HOMEROOM,
-        meaning: IepTokenMeaning.HOMEROOM,
       },
       {
         token: NarrativeToken.SUPPORTING_HOMEROOM,
         label: IepTokenLabel.SUPPORTING_HOMEROOM,
-        meaning: IepTokenMeaning.SUPPORTING_HOMEROOM,
       },
       {
         token: NarrativeToken.SUBJECT_TEACHERS,
         label: IepTokenLabel.SUBJECT_TEACHERS,
-        meaning: IepTokenMeaning.SUBJECT_TEACHERS,
       },
       {
         token: NarrativeToken.SE_TEACHER,
         label: IepTokenLabel.SE_TEACHER,
-        meaning: IepTokenMeaning.SE_TEACHER,
       },
       {
         token: NarrativeToken.PRINCIPAL,
         label: IepTokenLabel.PRINCIPAL,
-        meaning: IepTokenMeaning.PRINCIPAL,
       },
       {
         token: NarrativeToken.SE_HEAD,
         label: IepTokenLabel.SE_HEAD,
-        meaning: IepTokenMeaning.SE_HEAD,
       },
     ],
   },
@@ -106,22 +94,18 @@ export const NARRATIVE_TOKEN_GROUPS: {
       {
         token: NarrativeToken.MOTHER,
         label: IepTokenLabel.MOTHER,
-        meaning: IepTokenMeaning.MOTHER,
       },
       {
         token: NarrativeToken.FATHER,
         label: IepTokenLabel.FATHER,
-        meaning: IepTokenMeaning.FATHER,
       },
       {
         token: NarrativeToken.GUARDIAN,
         label: IepTokenLabel.GUARDIAN,
-        meaning: IepTokenMeaning.GUARDIAN,
       },
       {
         token: NarrativeToken.PARENTS,
         label: IepTokenLabel.PARENTS,
-        meaning: IepTokenMeaning.PARENTS,
       },
     ],
   },
@@ -138,6 +122,12 @@ const greet = (relationship: keyof typeof GREETING, name: string): string =>
   name.toLowerCase().startsWith(`${GREETING[relationship].toLowerCase()} `)
     ? name
     : `${GREETING[relationship]} ${name}`;
+
+const ROLE_OF = {
+  FATHER: IepTokenLabel.FATHER,
+  MOTHER: IepTokenLabel.MOTHER,
+  GUARDIAN: IepTokenLabel.GUARDIAN,
+} as const;
 
 // "Ibu A, Ibu B dan Bapak C": the names told one after the other, the last joined with the word for and.
 const joinNames = (names: readonly string[]): string =>
@@ -174,7 +164,7 @@ export function narrativeValues(
     ),
     [NarrativeToken.SUBJECT_TEACHERS]: words.subject_teachers
       .map((item) => `${item.name} (${item.subject})`)
-      .join(", "),
+      .join("\n"),
     [NarrativeToken.PRINCIPAL]: words.principal ?? "",
     [NarrativeToken.SE_HEAD]: words.se_head ?? "",
     [NarrativeToken.MOTHER]: first("MOTHER"),
@@ -205,4 +195,48 @@ export function fillTokens(
     (whole, subject: string) =>
       values.subjects?.[subject.trim().toLowerCase()] ?? whole,
   );
+}
+
+// What is known of this student one by one, each with the words as they are written and what they are, so the teacher can choose the one to put
+// in: the nickname, one of several subject teachers, the principal, a parent. Only what the system knows is listed.
+export function studentFacts(
+  report: {
+    student: { full_name: string };
+    class_label: string | null;
+    student_words: StudentWords;
+  },
+  period: string,
+): { label: string; value: string }[] {
+  const words = report.student_words;
+  const facts = [
+    { value: report.student.full_name, kind: IepTokenLabel.STUDENT_NAME },
+    { value: words.nick_name, kind: IepTokenLabel.NICK_NAME },
+    { value: report.class_label ?? "", kind: IepTokenLabel.CLASS },
+    { value: period, kind: IepTokenLabel.PERIOD },
+    ...words.homeroom_teachers.map((value) => ({
+      value,
+      kind: IepTokenLabel.HOMEROOM,
+    })),
+    ...words.supporting_homeroom_teachers.map((value) => ({
+      value,
+      kind: IepTokenLabel.SUPPORTING_HOMEROOM,
+    })),
+    ...words.subject_teachers.map((item) => ({
+      value: item.name,
+      kind: item.subject,
+    })),
+    { value: words.principal ?? "", kind: IepTokenLabel.PRINCIPAL },
+    { value: words.se_head ?? "", kind: IepTokenLabel.SE_HEAD },
+    ...words.guardians.map((guardian) => ({
+      value: greet(guardian.relationship, guardian.name),
+      kind: ROLE_OF[guardian.relationship],
+    })),
+  ];
+  const seen = new Set<string>();
+  return facts.flatMap((fact) => {
+    const label = `${fact.value} (${fact.kind})`;
+    if (fact.value.trim() === "" || seen.has(label)) return [];
+    seen.add(label);
+    return [{ label, value: fact.value }];
+  });
 }

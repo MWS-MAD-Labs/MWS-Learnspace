@@ -44,7 +44,7 @@
             {#each NARRATIVE_TOKEN_GROUPS as group (group.title)}
               <tr class="group"><th scope="rowgroup" colspan="2">{group.title}</th></tr>
               {#each group.tokens as item (item.token)}
-                <tr><td><code>{item.token}</code></td><td>{item.meaning}</td></tr>
+                <tr><td><code>{item.token}</code></td><td>{item.label}</td></tr>
               {/each}
             {/each}
           </tbody>

@@ -3071,7 +3071,8 @@ export enum IepNarrativeText {
   TOKENS_INFO = "Write one of these in a text and it is replaced with the word of the student when you insert the text into a narrative. A word the system does not know for the student stays as written, so you can fill it in.",
   SUBJECT_INFO = "To name the teacher of one subject, write the subject after the colon, for example {subject_teacher:Math}.",
   TOKEN_COLUMN = "Write",
-  MEANING_COLUMN = "Becomes",
+  MEANING_COLUMN = "For",
+  INSERT_NAME = "Insert From This Student",
   GREETING_MOTHER = "Ibu",
   GREETING_FATHER = "Bapak",
   GREETING_GUARDIAN = "Wali",
@@ -3101,23 +3102,6 @@ export enum IepTokenLabel {
   FATHER = "Father",
   GUARDIAN = "Guardian",
   PARENTS = "Parents",
-}
-
-export enum IepTokenMeaning {
-  STUDENT_NAME = "The whole name of the student",
-  NICK_NAME = "What the student is called",
-  CLASS = "The grade and class, such as Grade 1 D",
-  PERIOD = "The period of the report, such as October 2026",
-  HOMEROOM = "The homeroom teacher of the class",
-  SUPPORTING_HOMEROOM = "The supporting homeroom teacher of the class",
-  SUBJECT_TEACHERS = "Every subject teacher of the class with the subject",
-  SE_TEACHER = "The SE teachers of the student",
-  PRINCIPAL = "The principal named in the IEP",
-  SE_HEAD = "The SE coordinator named in the IEP",
-  MOTHER = "The mother, as Ibu and the name",
-  FATHER = "The father, as Bapak and the name",
-  GUARDIAN = "The guardian, as Wali and the name",
-  PARENTS = "Every parent and guardian, such as Ibu A dan Bapak B",
 }
 
 export enum IepCatalogText {
