@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { ActionBar, ErrorState, InlineLoader, SegmentedControl, Textarea, Badge, PointList } from "#lib/components/ui/index.ts";
+  import { ActionBar, ErrorState, InlineLoader, SegmentedControl, Textarea, PointList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText, IepMonthSectionText, IepWeeklySectionText } from "#lib/constants/copy.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -10,7 +10,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { monthGoalRows, monthSummary, monthWeekTabs, monthWeeks } from "#lib/utils/iep-month.ts";
   import { MONTH_SECTION, monthSectionItems } from "#lib/utils/iep-sections.ts";
-  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, canWriteReports, reportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { canWriteReports, reportWeekNotes } from "#lib/utils/iep-report.ts";
   import { monthWeekRows } from "#lib/utils/iep-running.ts";
   import { monthYearLabel } from "#lib/utils/school-date.ts";
   import ClampedText from "./ClampedText.svelte";
@@ -74,7 +74,6 @@
       <div class="title">
         <h1>{IepMonthSectionText.TITLE}</h1>
         <p class="meta">
-          {#if monthState.report}<Badge label={REPORT_STATUS_LABEL[monthState.report.status]} tone={REPORT_STATUS_TONE[monthState.report.status]} />{/if}
           <span class="item">{monthYearLabel(`${month}-01`)}</span>
           <span class="item"><strong>{summary.approved} / {summary.total}</strong> {IepMonthSectionText.WEEKS_APPROVED}</span>
           <span class="item"><strong>{summary.goals}</strong> {IepMonthSectionText.GOALS_COUNT}</span>
@@ -164,6 +163,7 @@
 
   .title {
     display: flex;
+    flex: 1 1 20rem;
     flex-direction: column;
     gap: var(--space-2);
     min-width: 0;
