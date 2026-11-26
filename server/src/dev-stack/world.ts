@@ -132,7 +132,7 @@ type Data = {
 // The students that a special education teacher supports, by position in Grade 1 Alpha and Grade 1 Beta.
 // The last student of Grade 1 Alpha has no support teacher on purpose.
 const SUPPORT_PLAN: readonly { teacher: string; class: string; positions: number[] }[] = [
-  { teacher: "guru-se", class: "g1-alpha", positions: [0, 1] },
+  { teacher: "guru-se", class: "g1-alpha", positions: [0, 1, 2] },
   { teacher: "guru-se-dua", class: "g1-beta", positions: [0] },
 ];
 

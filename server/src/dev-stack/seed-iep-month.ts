@@ -13,11 +13,15 @@ import { parseIsoDate } from "../utils/date";
 import { planUnits } from "../utils/iep-plan-period";
 import type { IepEvidenceEntryRequest } from "../validation/iep-evidence-validation";
 
-type Args = { today: string; month: string; studentId: string; teacher: AuthPrincipal; coordinator: AuthPrincipal };
+type GoalSpec = { text: string; strategy: string[]; scores: number[]; outcomes: string[]; shortGoalId?: string | null };
+type NoteSpec = { strengths: string; challenges: string; special_note: string | null; home: string[] };
+// What is written for the month: its goals with the score and the words of each week, the notes of the weeks, and what the teacher writes over the month.
+export type MonthScript = { goals: GoalSpec[]; notes: NoteSpec[]; narrative: string; recommendations: string[]; photoWeeks: number[] };
+type Args = { today: string; month: string; studentId: string; teacher: AuthPrincipal; coordinator: AuthPrincipal; script?: MonthScript };
 
 // The goals of the sample, written as a school writes them, each with the way the teacher helps and how it went in each of up to five weeks:
 // a score of 0 after the goal was reached means nothing more was written for it.
-const GOALS: { text: string; strategy: string[]; scores: number[]; outcomes: string[] }[] = [
+const GOALS: GoalSpec[] = [
   {
     text: "Ananda mampu menjalankan 2 hingga 3 langkah instruksi secara berurutan (step by step) dalam dinamika kelompok kecil dengan tingkat konsistensi 80% dalam jangka waktu 2 bulan.",
     strategy: ["Explicit Instruction dengan penjelasan tugas yang terstruktur dan diulang", "Peran dan tanggung jawab yang jelas dalam kelompok"],
@@ -81,7 +85,8 @@ const picture = (index: number) =>
 // One whole month for a student: five goals written about in every week of the plan, each week with its own notes, a special note, two photos, every
 // weekly report approved by the coordinator, and the monthly report built with the narrative written. It adds this month for this student and
 // touches nothing else, so it can be put beside the data of the UAT that is already there.
-export async function seedIepMonth({ today, month, studentId, teacher, coordinator }: Args): Promise<{ weeks: number; goals: number; photos: number; reportId: string | null }> {
+export async function seedIepMonth({ today, month, studentId, teacher, coordinator, script }: Args): Promise<{ weeks: number; goals: number; photos: number; reportId: string | null }> {
+  const written: MonthScript = script ?? { goals: GOALS, notes: WEEK_NOTES, narrative: NARRATIVE, recommendations: RECOMMENDATIONS, photoWeeks: [1, 2] };
   const periods = await IepPlanAutomationService.schoolPeriods(today);
   const probe = `${month}-15`;
   const period = periods.find((item) => item.start <= probe && probe <= item.end);
@@ -92,7 +97,7 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
   if ((await prismaClient.iepWeeklyEvidence.count({ where: { plan_id: planId } })) > 0) throw new Error(`The plan of ${month} already has evidence; choose another month or student.`);
 
   const weeks = planUnits(period.start, period.end, period.weeks ?? 1).map((unit) => unit.start).filter((start) => start <= today).slice(0, 5);
-  for (const goal of GOALS) await IepService.addGoal(planId, { goal_points: [goal.text], strategy_points: goal.strategy, short_goal_id: null }, teacher);
+  for (const goal of written.goals) await IepService.addGoal(planId, { goal_points: [goal.text], strategy_points: goal.strategy, short_goal_id: goal.shortGoalId ?? null }, teacher);
   const design = await IepService.getPlan(planId, teacher);
   const ready = await IepService.setReadiness(planId, { expected_version: design.version, readiness: IepReadiness.READY }, coordinator);
   const goals = ready.goals;
@@ -100,17 +105,17 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
   let photos = 0;
   for (const [index, week] of weeks.entries()) {
     const entries: IepEvidenceEntryRequest[] = goals.flatMap((goal, position) => {
-      const source = GOALS[position]!;
+      const source = written.goals[position]!;
       const score = source.scores[index] ?? 0;
       if (score === 0) return [];
       const reached = source.scores[index + 1] === 0 && score === 5;
       return [{ goal_id: goal.id, expected_goal_lifecycle_version: goal.lifecycle_version, score, achievement_confirmed: reached, strategy_support: source.strategy.join("\n"), response_outcome: source.outcomes[index]! }];
     });
-    const notes = WEEK_NOTES[index % WEEK_NOTES.length]!;
+    const notes = written.notes[index % written.notes.length]!;
     const body = { week_starting: week, entries, strengths: notes.strengths, challenges: notes.challenges, special_note: notes.special_note, home_school_points: notes.home };
     await IepEvidenceService.save(planId, { ...body, expected_version: 0 }, teacher);
     // Two weeks have a photo of the work.
-    if (index === 1 || index === 2) {
+    if (written.photoWeeks.includes(index)) {
       await IepAttachmentService.upload(planId, { week_starting: week }, new File([new Uint8Array(await picture(index))], `work-week-${index + 1}.png`, { type: "image/png" }), teacher);
       photos += 1;
     }
@@ -127,7 +132,7 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
   const monthly = await prismaClient.iepReport.findFirst({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate(period.start) }, period_end: { lte: parseIsoDate(period.end) } }, select: { id: true } });
   if (monthly) {
     const report = await IepReportService.get(monthly.id, teacher);
-    await IepReportService.setNarrative(monthly.id, { expected_version: report.version, narrative: NARRATIVE, recommendations: RECOMMENDATIONS }, teacher);
+    await IepReportService.setNarrative(monthly.id, { expected_version: report.version, narrative: written.narrative, recommendations: written.recommendations }, teacher);
   }
   return { weeks: weeks.length, goals: goals.length, photos, reportId: monthly?.id ?? null };
 }

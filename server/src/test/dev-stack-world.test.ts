@@ -89,7 +89,7 @@ describe("what the fake Central holds", () => {
     const data = stack.data;
     const bySupporter = (email: string) => data.supports.filter((support) => support.workforce_member.email === email).map((support) => support.student_id);
 
-    expect(bySupporter("guru-se@dev.local")).toHaveLength(2);
+    expect(bySupporter("guru-se@dev.local")).toHaveLength(3);
     expect(bySupporter("guru-se-dua@dev.local")).toHaveLength(1);
     expect(new Set(data.supports.map((support) => support.student_id)).size).toBe(data.supports.length);
     const alpha = data.students.filter((student) => student.current_class_id === "dev-class-g1-alpha");
@@ -214,12 +214,13 @@ describe("the scenarios", () => {
     runScenario(data, Scenario.MOVE_SUPPORT);
 
     const count = (email: string) => data.supports().filter((support) => support.workforce_member.email === email).length;
-    expect([count("guru-se@dev.local"), count("guru-se-dua@dev.local")]).toEqual([1, 2]);
+    expect([count("guru-se@dev.local"), count("guru-se-dua@dev.local")]).toEqual([2, 2]);
   });
 
   it("tell it when there is no support student left to hand over", () => {
     const data = world();
 
+    runScenario(data, Scenario.MOVE_SUPPORT);
     runScenario(data, Scenario.MOVE_SUPPORT);
     runScenario(data, Scenario.MOVE_SUPPORT);
 
