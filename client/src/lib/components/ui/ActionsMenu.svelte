@@ -1,13 +1,14 @@
 <script lang="ts">
   import { MoreHorizontal } from "@lucide/svelte";
-  import { onMount } from "svelte";
+  import { onMount, type Component } from "svelte";
   import { ButtonVariant, IconButtonSize, KeyboardKey } from "#lib/constants/ui.ts";
   import { FloatingAlign, floating } from "#lib/utils/floating.ts";
   import IconButton from "./IconButton.svelte";
 
   export type ActionMenuItem = { label: string; disabled?: boolean; action: () => void };
 
-  let { id, label, items }: { id: string; label: string; items: readonly ActionMenuItem[] } = $props();
+  // `icon` is what the button shows; the three dots by default.
+  let { id, label, items, icon = MoreHorizontal }: { id: string; label: string; items: readonly ActionMenuItem[]; icon?: Component } = $props();
   let open = $state(false);
   let trigger = $state<HTMLButtonElement>();
   let menu = $state<HTMLDivElement>();
@@ -52,7 +53,7 @@
   <IconButton
     bind:element={trigger}
     {label}
-    icon={MoreHorizontal}
+    {icon}
     variant={ButtonVariant.GHOST}
     size={IconButtonSize.COMPACT}
     haspopup="menu"

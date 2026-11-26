@@ -3,7 +3,7 @@
     import { IepDeliveryText, IepPublishText } from "#lib/constants/copy.ts";
   import { DELIVERED_BY_SCHEDULE } from "#lib/constants/iep.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
-  import { ButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { deliveryBadge, deliveryTrack } from "#lib/utils/iep-report-timeline.ts";
   import IepDeliveryTrack from "./IepDeliveryTrack.svelte";
 
@@ -30,9 +30,9 @@
         <div class="tools">
           <!-- The SE teacher of the student sends it, once it is approved; nobody else has a button here. -->
           {#if delivery?.can_send}
-            <Button label={IepDeliveryText.SEND_NOW} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.sendNow()} />
+            <Button label={IepDeliveryText.SEND_NOW} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.sendNow()} />
           {:else if report.can_publish}
-            <Button label={publication ? IepPublishText.PUBLISH_AGAIN : IepDeliveryText.SEND_NOW} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.publish()} />
+            <Button label={publication ? IepPublishText.PUBLISH_AGAIN : IepDeliveryText.SEND_NOW} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.publish()} />
           {/if}
         </div>
       </header>

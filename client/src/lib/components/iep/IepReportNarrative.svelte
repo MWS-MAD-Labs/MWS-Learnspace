@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
+  import { appendNarrative, narrativeValues } from "#lib/utils/iep-narrative.ts";
+  import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
-  import { FileText } from "@lucide/svelte";
+  import { FileText, Pencil } from "@lucide/svelte";
   import LongPointsInput from "./LongPointsInput.svelte";
-  import { Button, PointList, Textarea } from "#lib/components/ui/index.ts";
+  import { Button, IconButton, PointList, Textarea } from "#lib/components/ui/index.ts";
   import { IepMonthSectionText, IepPrintText, IepReportText, IepWeeklySectionText } from "#lib/constants/copy.ts";
-  import { ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonType, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
 
   // What the SE teacher makes of the month or the semester over the weekly reports it sums up: read by everyone, written by the one who may,
@@ -13,6 +14,7 @@
   let { state }: { state: IepReportState } = $props();
 
   const report = $derived(state.report);
+  const values = $derived(report ? narrativeValues({ full_name: report.student.full_name, class_label: report.class_label, se_teachers: report.se_teachers }, reportPeriodLabel(report.period_start, report.period_end)) : undefined);
 </script>
 
 {#if state.editingNarrative}
@@ -24,7 +26,7 @@
     }}
   >
     <div class="insert">
-      <IepNarrativeInsert snapshot={report?.current.snapshot} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} />
+      <IepNarrativeInsert snapshot={report?.current.snapshot} {values} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} />
       <Button label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void state.draftObservation()} />
     </div>
     <Textarea id="report-narrative-text" label={IepReportText.NARRATIVE_LABEL} required rows={8} maxlength={state.maxNarrative} bind:value={state.narrative} />
@@ -47,7 +49,7 @@
   {/if}
   {#if report?.can_edit_narrative}
     <div class="actions">
-      <Button label={IepPrintText.NARRATIVE_EDIT} size={ButtonSize.COMPACT} onclick={() => state.editNarrative()} />
+      <IconButton label={IepPrintText.NARRATIVE_EDIT} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.editNarrative()} />
     </div>
   {/if}
 {/if}

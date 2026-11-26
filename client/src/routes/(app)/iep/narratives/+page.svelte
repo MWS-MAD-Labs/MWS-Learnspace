@@ -10,6 +10,15 @@
   import { IepNarrativeTemplateState, NARRATIVE_SCORES } from "#lib/stores/iep-narrative-templates.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { scoreChoiceLabel } from "#lib/utils/iep-evidence.ts";
+  import { NarrativeToken } from "#lib/utils/iep-narrative.ts";
+
+  const TOKEN_BUTTONS = [
+    { token: NarrativeToken.STUDENT_NAME, label: IepNarrativeText.TOKEN_NAME },
+    { token: NarrativeToken.FIRST_NAME, label: IepNarrativeText.TOKEN_FIRST_NAME },
+    { token: NarrativeToken.CLASS, label: IepNarrativeText.TOKEN_CLASS },
+    { token: NarrativeToken.PERIOD, label: IepNarrativeText.TOKEN_PERIOD },
+    { token: NarrativeToken.TEACHER, label: IepNarrativeText.TOKEN_TEACHER },
+  ];
 
   // The text an SE teacher keeps for each score, used for all their students. Only a teacher who writes the IEP has them.
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_WRITE) ?? false);
@@ -45,6 +54,11 @@
           >
             <h2 id="narrative-score-{score}">{scoreChoiceLabel(String(score))}</h2>
             <Textarea id="narrative-text-{score}" label={IepNarrativeText.TEXT_LABEL} rows={5} maxlength={state.maxText} value={state.draft(score)} oninput={(value) => state.setDraft(score, value)} />
+            <div class="tokens" role="group" aria-label={IepNarrativeText.TOKENS}>
+              {#each TOKEN_BUTTONS as token (token.token)}
+                <Button label={token.label} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => state.setDraft(score, `${state.draft(score)}${token.token}`)} />
+              {/each}
+            </div>
             <div class="actions">
               <Button label={IepNarrativeText.CLEAR} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={!state.canClear(score)} onclick={() => state.clear(score)} />
               <Button label={IepNarrativeText.SAVE} type={ButtonType.SUBMIT} size={ButtonSize.COMPACT} loading={state.saving === score} disabled={!state.canSave(score)} />
@@ -82,6 +96,12 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .tokens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
 
   .actions {

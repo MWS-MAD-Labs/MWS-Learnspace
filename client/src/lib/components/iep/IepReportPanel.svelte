@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Eye, FileText } from "@lucide/svelte";
+  import { Eye } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { Badge, Button } from "#lib/components/ui/index.ts";
@@ -21,7 +21,7 @@
   // `report` is the one of another period such as the month or the semester; left out, it is the report of the week looked at.
   // `state` is given by a page that owns the report and shows its decision and sending elsewhere (the bar at the top of the week), so the two stay
   // the same report; then the row of buttons is not drawn here.
-  let { studentId, report: given, empty, withNarrative = false, sheet, state: shared, onchanged }: { studentId: string; report?: { id: string; status: string } | null; empty?: string; withNarrative?: boolean; sheet?: { href: string }; state?: IepReportState | null; onchanged?: () => void } = $props();
+  let { studentId, report: given, empty, withNarrative = false, state: shared, onchanged }: { studentId: string; report?: { id: string; status: string } | null; empty?: string; withNarrative?: boolean; state?: IepReportState | null; onchanged?: () => void } = $props();
 
   const student = useIepStudent();
   const plan = $derived(student.plans.find((item) => item.id === student.design?.plan?.id) ?? null);
@@ -54,17 +54,12 @@
 {#if state}
   {#if shown}
     <div class="panel">
-      <div class="top" class:hidden={shared !== undefined}>
+      {#if shared === undefined}
+      <div class="top">
         <Badge label={REPORT_STATUS_LABEL[shown.status]} tone={REPORT_STATUS_TONE[shown.status]} />
         <div class="actions">
-          <!-- One way to look at the report; there, a toggle moves between the sheet as it is printed and as the guardians read it. The report of a
-               semester also has the IEP of the semester beside it. -->
-          {#if sheet}
-            <Button label={IepViewText.IEP_SEMESTER} icon={FileText} size={ButtonSize.COMPACT} onclick={() => goto(sheet.href)} />
-            <Button label={IepViewText.PROGRESS_REPORT} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
-          {:else}
-            <Button label={IepViewText.VIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
-          {/if}
+          <!-- One way to look at the report; there, a toggle moves between the sheet as it is printed and as the guardians read it. -->
+          <Button label={IepViewText.VIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
           {#if shown.can_review}
             <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.openRevision()} />
             <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
@@ -75,6 +70,7 @@
           {/if}
         </div>
       </div>
+      {/if}
       {#if shown.is_stale}<p class="warning" role="status">{IepReportText.STALE_REPORT}</p>{/if}
       {#if waitingFor}<p class="muted" role="status">{waitingFor}</p>{/if}
 
@@ -104,10 +100,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .top.hidden {
-    display: none;
   }
 
   .top {

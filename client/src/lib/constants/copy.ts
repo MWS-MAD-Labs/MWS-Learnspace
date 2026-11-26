@@ -3053,7 +3053,7 @@ export enum IepRevisionText {
 
 export enum IepNarrativeText {
   TITLE = "My Narrative Texts",
-  INTRO = "Your own text for each score, used for all your students. Insert one into the narrative of a student, then change it there before saving. Changing a text here does not change a report that was already written.",
+  INTRO = "Your own text for each score, used for all your students. Insert one into the narrative of a student, then change it there before saving. The name, class, period and teacher of the student can be written as tokens, which are replaced when you insert the text. Changing a text here does not change a report that was already written.",
   SAVE = "Save",
   CLEAR = "Clear",
   TEXT_LABEL = "Text",
@@ -3066,7 +3066,12 @@ export enum IepNarrativeText {
   INSERT_HINT = "Choose a score. Your text for it is added to the narrative of this student, and can be changed there before it is saved.",
   SUGGESTED = "Suggested",
   NOT_WRITTEN = "Not written yet",
-  EDIT_TEXTS = "Edit My Texts",
+  TOKENS = "Put in the name of the student",
+  TOKEN_NAME = "Name",
+  TOKEN_FIRST_NAME = "First Name",
+  TOKEN_CLASS = "Class",
+  TOKEN_PERIOD = "Period",
+  TOKEN_TEACHER = "Teacher",
   CLOSE = "Close",
   OPEN = "My Narrative Texts",
 }

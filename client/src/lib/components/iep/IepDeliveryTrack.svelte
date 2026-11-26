@@ -33,7 +33,7 @@
         <p class="title">{step.title}</p>
         <!-- The way to put right a stop is in its own corner, and is there only when that stop is the one that went wrong. -->
         {#if step.key === "email" && onresend}
-          <Button label={IepDeliveryText.RESEND} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} loading={resending} onclick={onresend} />
+          <Button label={IepDeliveryText.RESEND} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={resending} onclick={onresend} />
         {/if}
       </div>
       <Badge label={step.status} tone={step.tone} />

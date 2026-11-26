@@ -12,7 +12,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { monthGoalRows, monthSummary, monthWeekTabs, monthWeeks } from "#lib/utils/iep-month.ts";
   import { MONTH_SECTION, monthSectionItems } from "#lib/utils/iep-sections.ts";
-  import { canWriteReports, reportWeekNotes } from "#lib/utils/iep-report.ts";
+  import { canWriteReports, reportPeriodLabel, reportWeekNotes } from "#lib/utils/iep-report.ts";
   import { monthWeekRows } from "#lib/utils/iep-running.ts";
   import { monthYearLabel } from "#lib/utils/school-date.ts";
   import ClampedText from "./ClampedText.svelte";
@@ -23,7 +23,7 @@
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
   import IepWeekReviewBar from "./IepWeekReviewBar.svelte";
-  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
+  import { appendNarrative, narrativeValues } from "#lib/utils/iep-narrative.ts";
 
   // One month of the IEP as a document of numbered sections, the same card as the week and the semester: the goals of the month gathered from its
   // weeks, each in a card with its score, its weeks and what was done; the notes of the weeks, a week at a time; what the SE teacher makes of the
@@ -43,6 +43,7 @@
   const SECTION = MONTH_SECTION;
   const narrativeFilled = $derived((snapshot?.narrative ?? "").trim() !== "");
   const recommendations = $derived(snapshot?.recommendations ?? []);
+  const values = $derived(monthState.report ? narrativeValues({ full_name: monthState.report.student.full_name, class_label: monthState.report.class_label, se_teachers: monthState.report.se_teachers }, reportPeriodLabel(monthState.report.period_start, monthState.report.period_end)) : undefined);
 
   // The week whose notes are read: the last one until another is chosen, and the first again when the weeks change under it.
   let picked = $state<string | null>(null);
@@ -126,7 +127,7 @@
     >
       {#if monthState.editing && monthState.part === "narrative"}
         <div class="helpers">
-          <IepNarrativeInsert snapshot={snapshot ?? undefined} oninsert={(words) => (monthState.narrative = appendNarrative(monthState.narrative, words))} />
+          <IepNarrativeInsert snapshot={snapshot ?? undefined} {values} oninsert={(words) => (monthState.narrative = appendNarrative(monthState.narrative, words))} />
           <Button label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={FileText} size={ButtonSize.COMPACT} onclick={() => void monthState.draftObservation()} />
         </div>
         <Textarea id="month-narrative" label={IepMonthSectionText.NARRATIVE_LABEL} required rows={8} maxlength={monthState.maxNarrative} bind:value={monthState.narrative} />

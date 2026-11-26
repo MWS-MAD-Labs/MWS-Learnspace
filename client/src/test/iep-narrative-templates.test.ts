@@ -7,7 +7,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { appendNarrative, suggestedScores } from "#lib/utils/iep-narrative.ts";
+import { appendNarrative, fillTokens, narrativeValues, NarrativeToken, suggestedScores } from "#lib/utils/iep-narrative.ts";
 import { mockApi, ok, type FakeReply } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
@@ -142,11 +142,29 @@ describe("the dialog that inserts the text of a score", () => {
     expect(oninsert).toHaveBeenCalledWith("Konsisten.");
   });
 
-  it("goes to the page of the texts to write them", async () => {
-    await open([ok({ items: [] })]);
+  it("puts the words of the student in place of the tokens of the text it inserts, and has no way to the page of the texts", async () => {
+    const fetch = mockApi({ [LIST]: [ok({ items: [item(2, "{first_name} is kind to the friends of {class}, {student_name}.")] })] });
+    const oninsert = vi.fn();
+    render(Insert, { snapshot: { goals: [{ latest_score: 2 }] } as never, values: narrativeValues({ full_name: "Seira Putri", class_label: "Grade 1 D", se_teachers: ["Bu Sari"] }, "October 2026"), oninsert });
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.INSERT }));
 
-    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.EDIT_TEXTS }));
+    expect(fetch).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Edit My Texts/ })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: IepNarrativeText.INSERT_CONFIRM }));
+    expect(oninsert).toHaveBeenCalledWith("Seira is kind to the friends of Grade 1 D, Seira Putri.");
+  });
+});
 
-    expect(goto).toHaveBeenCalledWith(Route.IEP_NARRATIVES);
+describe("the tokens of a text", () => {
+  const values = narrativeValues({ full_name: "Seira Putri", class_label: "Grade 1 D", se_teachers: ["Bu Sari", "Pak Dani"] }, "October 2026");
+
+  it("takes the first name, the class, the period and the teachers of the student", () => {
+    expect(values[NarrativeToken.FIRST_NAME]).toBe("Seira");
+    expect(values[NarrativeToken.TEACHER]).toBe("Bu Sari, Pak Dani");
+  });
+
+  it("replaces every one of a token, leaves a token without a word and one it does not know", () => {
+    expect(fillTokens("{first_name} and {first_name} in {class}", values)).toBe("Seira and Seira in Grade 1 D");
+    expect(fillTokens("In {class} with {nickname}", { [NarrativeToken.CLASS]: "" })).toBe("In {class} with {nickname}");
   });
 });

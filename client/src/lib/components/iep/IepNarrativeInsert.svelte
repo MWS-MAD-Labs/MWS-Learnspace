@@ -1,21 +1,20 @@
 <script lang="ts">
   import { FileText } from "@lucide/svelte";
-  import { goto } from "$app/navigation";
   import { Button, Dialog, RadioGroup } from "#lib/components/ui/index.ts";
   import { fetchNarrativeTemplates } from "#lib/api/iep-narrative-api.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepNarrativeText } from "#lib/constants/copy.ts";
-  import { Route } from "#lib/constants/routes.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { NARRATIVE_SCORES } from "#lib/stores/iep-narrative-templates.svelte.ts";
   import { scoreChoiceLabel } from "#lib/utils/iep-evidence.ts";
-  import { suggestedScores } from "#lib/utils/iep-narrative.ts";
+  import { fillTokens, suggestedScores, type NarrativeValues } from "#lib/utils/iep-narrative.ts";
   import type { NarrativeTemplate } from "#lib/validation/iep-narrative.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 
   // The text of the teacher for each score, put into the narrative of this student: a score is chosen, its text is copied below what is written,
   // and the teacher changes it in the narrative before it is saved. The texts are written on their own page. The score the goals ended on is named as suggested.
-  let { snapshot, oninsert }: { snapshot?: Pick<IepReportSnapshot, "goals">; oninsert: (words: string) => void } = $props();
+  // `values` are the words of the student that the tokens of a text are replaced with.
+  let { snapshot, values, oninsert }: { snapshot?: Pick<IepReportSnapshot, "goals">; values?: Partial<NarrativeValues>; oninsert: (words: string) => void } = $props();
 
   let open = $state(false);
   let items = $state<NarrativeTemplate[]>([]);
@@ -41,7 +40,7 @@
 
   function insert() {
     if (!picked) return;
-    oninsert(picked.text);
+    oninsert(fillTokens(picked.text, values ?? {}));
     open = false;
   }
 </script>
@@ -54,7 +53,6 @@
     <RadioGroup id="iep-narrative-choice" legend={IepNarrativeText.INSERT_TITLE} {options} value={chosen} stacked showLegend={false} onchange={(value) => (chosen = value)} />
   </div>
   {#snippet footer()}
-    <Button label={IepNarrativeText.EDIT_TEXTS} variant={ButtonVariant.GHOST} onclick={() => goto(Route.IEP_NARRATIVES)} />
     <Button label={IepNarrativeText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => (open = false)} />
     <Button label={IepNarrativeText.INSERT_CONFIRM} disabled={!picked} onclick={insert} />
   {/snippet}
