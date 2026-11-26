@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepEvidenceRestorePath, iepEvidenceVersionsPath, iepAttachmentPath, iepAttachmentsPath, iepEvidenceDiscardPath, iepEvidenceReopenPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
+import { iepEvidenceRestorePath, iepEvidenceVersionsPath, iepAttachmentPath, iepAttachmentsPath, iepEvidenceDiscardPath, iepEvidencePath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { evidenceResponseSchema, evidenceVersionsResponseSchema, evidenceWeeksResponseSchema, type Evidence, type EvidenceVersion, type EvidenceEntryBody, type EvidenceWeekNotesBody, type EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
 import type { ApiResult } from "./academic-api.ts";
@@ -39,10 +39,6 @@ export async function saveEvidence(planId: string, body: WeekBody): Promise<Chan
 
 export async function submitEvidence(planId: string, body: WeekBody): Promise<ChangeResult<Evidence>> {
   return change(await postJsonWithRefresh(iepEvidenceSubmitPath(planId), body), [HttpStatus.OK], parseEvidence);
-}
-
-export async function reopenEvidence(planId: string, body: { week_starting: string; expected_version: number; reason: string; confirmed: true }): Promise<ChangeResult<Evidence>> {
-  return change(await postJsonWithRefresh(iepEvidenceReopenPath(planId), body), [HttpStatus.OK], parseEvidence);
 }
 
 // Adds a private file to the evidence of a week; the answer is the week, with its files.

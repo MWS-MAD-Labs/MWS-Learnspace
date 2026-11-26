@@ -19,15 +19,18 @@
   // with the decision and the sending that the viewer may make, then the narrative of a semester, the review trail, and the delivery to the
   // guardians. What each viewer may press comes from the report itself, so the SE teacher, the coordinator and the director each see theirs.
   // `report` is the one of another period such as the month or the semester; left out, it is the report of the week looked at.
-  let { studentId, report: given, empty, withNarrative = false, sheet, onchanged }: { studentId: string; report?: { id: string; status: string } | null; empty?: string; withNarrative?: boolean; sheet?: { href: string }; onchanged?: () => void } = $props();
+  // `state` is given by a page that owns the report and shows its decision and sending elsewhere (the bar at the top of the week), so the two stay
+  // the same report; then the row of buttons is not drawn here.
+  let { studentId, report: given, empty, withNarrative = false, sheet, state: shared, onchanged }: { studentId: string; report?: { id: string; status: string } | null; empty?: string; withNarrative?: boolean; sheet?: { href: string }; state?: IepReportState | null; onchanged?: () => void } = $props();
 
   const student = useIepStudent();
   const plan = $derived(student.plans.find((item) => item.id === student.design?.plan?.id) ?? null);
   const found = $derived(given !== undefined ? given : (plan?.units.find((unit) => unit.week_starting === student.weekLooked)?.report ?? null));
-  const state = $derived(found ? new IepReportState(found.id) : null);
+  const own = $derived(shared === undefined && found ? new IepReportState(found.id) : null);
+  const state = $derived(shared !== undefined ? shared : own);
 
   $effect(() => {
-    const current = state;
+    const current = own;
     if (current) untrack(() => void current.load());
   });
 
@@ -48,10 +51,10 @@
   const waitingFor = $derived(!shown || shown.can_review ? null : shown.status === IepReportStatus.COORDINATOR_REVIEW ? IepWeeklyText.WAITING : shown.status === IepReportStatus.DIRECTOR_REVIEW ? IepWeeklyText.WAITING_DIRECTOR : null);
 </script>
 
-{#if found && state}
+{#if state}
   {#if shown}
     <div class="panel">
-      <div class="top">
+      <div class="top" class:hidden={shared !== undefined}>
         <Badge label={REPORT_STATUS_LABEL[shown.status]} tone={REPORT_STATUS_TONE[shown.status]} />
         <div class="actions">
           <!-- One way to look at the report; there, a toggle moves between the sheet as it is printed and as the guardians read it. The report of a
@@ -101,6 +104,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  .top.hidden {
+    display: none;
   }
 
   .top {

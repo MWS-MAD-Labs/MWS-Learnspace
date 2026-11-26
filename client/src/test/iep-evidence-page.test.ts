@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepEvidenceDiscardPath, iepEvidencePath, iepEvidenceRestorePath, iepEvidenceVersionsPath, iepEvidenceReopenPath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepEvidenceFormText, IepEvidenceVersionText, IepGoalListText, IepEvidenceText, IepFormText, IepPeriodText } from "#lib/constants/copy.ts";
+import { iepEvidenceDiscardPath, iepEvidencePath, iepEvidenceRestorePath, iepEvidenceVersionsPath, iepEvidenceSubmitPath, iepEvidenceWeekPath, iepEvidenceWeeksPath } from "#lib/constants/api.ts";
+import { ButtonLabel, IepEvidenceFormText, IepEvidenceVersionText, IepGoalListText, IepEvidenceText, IepPeriodText } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -31,7 +31,6 @@ const WEEK = iepEvidenceWeekPath(PLAN_ID, THIS_WEEK);
 const WEEKS = iepEvidenceWeeksPath(PLAN_ID);
 const WRITE = iepEvidencePath(PLAN_ID);
 const SUBMIT = iepEvidenceSubmitPath(PLAN_ID);
-const REOPEN = iepEvidenceReopenPath(PLAN_ID);
 
 const as = (permissions: string[]) => {
   session.user = validMe({ permissions });
@@ -560,7 +559,7 @@ describe("/iep/students/[id]/evidence", () => {
     it("shows a reader the week without any button or form", async () => {
       await open(evidenceWeek({ can_write: false, goals: [evidenceGoal({ can_write: false })] }), READER);
 
-      for (const name of [IepEvidenceText.SAVE, IepEvidenceText.SUBMIT, IepEvidenceText.REOPEN]) expect(screen.queryByRole("button", { name })).toBeNull();
+      for (const name of [IepEvidenceText.SAVE, IepEvidenceText.SUBMIT]) expect(screen.queryByRole("button", { name })).toBeNull();
       expect(screen.queryByRole("button", { name: IepEvidenceText.ADD_ENTRY })).toBeNull();
       expect(screen.queryByText(IepEvidenceText.NOT_YOURS)).toBeNull();
     });
@@ -617,35 +616,9 @@ describe("/iep/students/[id]/evidence", () => {
       expect(screen.queryByText(IepEvidenceText.NO_GOALS)).toBeNull();
     });
 
-    it("lets a manager reopen it with a reason", async () => {
-      const reopened = evidenceWeek({ state: IepEvidenceState.DRAFT, version: 3, entries: [evidenceEntry()], can_manage: true });
-      const fetch = await open(submitted({ can_manage: true }), MANAGER, { [REOPEN]: [ok(reopened)] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.REOPEN }));
-      const dialog = screen.getByRole("dialog", { name: IepEvidenceFormText.REOPEN_TITLE });
-      expect(within(dialog).getByRole("button", { name: IepEvidenceFormText.REOPEN_CONFIRM })).toBeDisabled();
-      expect(within(dialog).queryByRole("checkbox")).toBeNull();
-      expect(calls(fetch, "POST")).toHaveLength(0);
-
-      await fireEvent.input(within(dialog).getByLabelText(IepEvidenceFormText.REASON_LABEL), { target: { value: "A score was wrong" } });
-      await userEvent.click(within(dialog).getByRole("button", { name: IepEvidenceFormText.REOPEN_CONFIRM }));
-
-      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-      expect(sent(fetch, "POST")).toEqual({ week_starting: THIS_WEEK, expected_version: 2, reason: "A score was wrong", confirmed: true });
-      expect(await screen.findByRole("button", { name: /^Edit Section: Goals and Evidence/ })).toBeInTheDocument();
-      expect(toast.items.map((item) => item.message)).toContain(IepEvidenceText.REOPENED);
-    });
-
-    it("limits the reason and offers no reopen to a teacher", async () => {
+    it("has no Reopen Week for anyone: a week is put right by a revision of its report", async () => {
       await open(submitted({ can_manage: true }), MANAGER);
-      await userEvent.click(screen.getByRole("button", { name: IepEvidenceText.REOPEN }));
-      expect(within(screen.getByRole("dialog")).getByLabelText(IepEvidenceFormText.REASON_LABEL)).toHaveAttribute("maxlength", String(LIMITS.IEP_REASON_MAX));
-      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: IepFormText.CLOSE }));
-    });
-
-    it("does not offer Reopen Week to someone who may not manage", async () => {
-      await open(submitted(), WRITER);
-      expect(screen.queryByRole("button", { name: IepEvidenceText.REOPEN })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Reopen/ })).toBeNull();
     });
   });
 

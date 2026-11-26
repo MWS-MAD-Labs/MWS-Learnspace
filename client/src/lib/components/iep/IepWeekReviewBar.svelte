@@ -1,0 +1,49 @@
+<script lang="ts">
+  import { Eye } from "@lucide/svelte";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { Badge, Button } from "#lib/components/ui/index.ts";
+  import { IepReportText, IepViewText, IepWeeklyText } from "#lib/constants/copy.ts";
+  import { iepReportViewRoute } from "#lib/constants/routes.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
+  import { REVISE_PARAM } from "#lib/utils/iep-revision.ts";
+  import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
+
+  // What is done with the report of the week, at the top of the page of the week where the one who decides looks first: where it stands, the way
+  // to look at it, and Approve or Revision for the one who may decide. Revision opens the week as a review, to say which fields to put right.
+  let { state, studentId }: { state: IepReportState | null; studentId: string } = $props();
+
+  const shown = $derived(state?.report ?? null);
+
+  function revise() {
+    const params = new URLSearchParams(page.url.search);
+    params.set(REVISE_PARAM, "1");
+    void goto(`${page.url.pathname}?${params}`);
+  }
+</script>
+
+{#if state && shown}
+  <div class="review" aria-label={IepReportText.REVIEW_BAR}>
+    <Badge label={REPORT_STATUS_LABEL[shown.status]} tone={REPORT_STATUS_TONE[shown.status]} />
+    <Button label={IepViewText.VIEW} icon={Eye} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
+    {#if shown.can_review}
+      <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={revise} />
+      <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
+    {/if}
+    <!-- Sent with the week, so this is only its way out when that could not be done. -->
+    {#if shown.can_submit}
+      <Button label={IepWeeklyText.SEND} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.submit()} />
+    {/if}
+  </div>
+{/if}
+
+<style lang="scss">
+  .review {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+</style>

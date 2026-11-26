@@ -5,7 +5,6 @@
   import IepEvidenceAttachments from "#lib/components/iep/IepEvidenceAttachments.svelte";
   import IepEvidenceGoal from "#lib/components/iep/IepEvidenceGoal.svelte";
   import IepEvidenceNotes from "#lib/components/iep/IepEvidenceNotes.svelte";
-  import IepEvidenceReopenDialog from "#lib/components/iep/IepEvidenceReopenDialog.svelte";
   import IepEvidenceVersions from "#lib/components/iep/IepEvidenceVersions.svelte";
   import { ActionBar, Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -24,7 +23,7 @@
   import { canWriteReports } from "#lib/utils/iep-report.ts";
 
   // The weekly report, which the page of the week adds as its last section.
-  let { report }: { report?: Snippet } = $props();
+  let { report, review }: { report?: Snippet; review?: Snippet } = $props();
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
 
@@ -117,18 +116,16 @@
             {/if}
           </p>
           {#if ws.notStarted}<p class="hint">{IepEvidenceText.NOT_STARTED}</p>{/if}
-          {#if locked}<p class="hint">{evidence.can_manage ? IepEvidenceText.LOCKED_MANAGER_NOTE : IepEvidenceText.LOCKED_NOTE}</p>{/if}
+          {#if locked}<p class="hint">{IepEvidenceText.LOCKED_NOTE}</p>{/if}
         </div>
         <!-- Inside a student the weeks are chosen in the card beside the page; the picker is for a page that stands alone. -->
         {#if ws.options.length > 1 && !student.plan}
           <div class="week"><Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={ws.options} value={ws.week} onchange={(week) => pickWeek(week)} /></div>
         {/if}
         <div class="actions">
+          {#if review}{@render review()}{/if}
           {#if ws.open}
             <Button label={IepEvidenceText.SUBMIT} size={ButtonSize.COMPACT} disabled={!ws.canSubmit} loading={ws.saving} onclick={() => ws.submit()} />
-          {/if}
-          {#if ws.canManage}
-            <Button label={IepEvidenceText.REOPEN} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => ws.openReopen()} />
           {/if}
           {#if ws.canDiscard}
             <Button label={IepGoalListText.DISCARD} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => ws.discard()} />
@@ -213,7 +210,6 @@
           {IepWeeklySectionText.EDITING}
         </ActionBar>
       {/if}
-      <IepEvidenceReopenDialog state={ws} />
     {:else if ws.status === LoadStatus.FORBIDDEN || ws.status === LoadStatus.NOT_FOUND}
       <EmptyState title={IepEvidenceText.FAILED_TITLE} />
     {:else if ws.status === LoadStatus.UNAVAILABLE}

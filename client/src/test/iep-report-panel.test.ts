@@ -63,7 +63,7 @@ describe("the report on the page of its period", () => {
 
     expect(await screen.findByText(IepWeeklyText.WAITING)).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: IepReportText.REVIEW_TRAIL })).getByText("Sent for review")).toBeInTheDocument();
-    for (const name of ["Approve", "Request Revision", IepWeeklyText.SEND]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of ["Approve", "Revision", IepWeeklyText.SEND]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("tells who a report waits for at the stage of the director, to the ones who cannot decide it", async () => {
@@ -72,14 +72,14 @@ describe("the report on the page of its period", () => {
     expect(await screen.findByText(IepWeeklyText.WAITING_DIRECTOR)).toBeInTheDocument();
   });
 
-  it("gives the coordinator Approve and Request Revision, and approves with the version the report was read at", async () => {
+  it("gives the coordinator Approve and Revision, and approves with the version the report was read at", async () => {
     vi.spyOn(confirm, "ask").mockResolvedValue(true);
     const waiting = report({ status: IepReportStatus.COORDINATOR_REVIEW, can_review: true, can_submit: false });
     const approved = report({ status: IepReportStatus.APPROVED, can_review: false, can_submit: false, version: 3 });
     const fetch = open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(waiting)], [iepReportDecisionPath(REPORT_ID, "coordinator")]: [ok(approved)] });
 
     const approve = await screen.findByRole("button", { name: "Approve" });
-    expect(screen.getByRole("button", { name: "Request Revision" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Revision" })).toBeInTheDocument();
     await userEvent.click(approve);
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
@@ -92,11 +92,11 @@ describe("the report on the page of its period", () => {
     const sent = report({ status: IepReportStatus.REVISION_REQUESTED, can_review: false, can_submit: false, version: 3 });
     const fetch = open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(waiting)], [iepReportDecisionPath(REPORT_ID, "coordinator")]: [ok(sent)] });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Request Revision" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Revision" }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByRole("button", { name: /Request Revision|Send Back/i })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: /Send Revision/i })).toBeDisabled();
     await userEvent.type(dialog.getByRole("textbox"), "Add a score");
-    await userEvent.click(dialog.getByRole("button", { name: /Request Revision|Send Back/i }));
+    await userEvent.click(dialog.getByRole("button", { name: /Send Revision/i }));
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     expect(body(fetch, "POST")).toMatchObject({ command: "REQUEST_REVISION", comment: "Add a score" });

@@ -1,9 +1,8 @@
-import { deleteAttachment, discardEvidence, fetchAttachmentBlob, fetchEvidence, fetchEvidenceWeeks, reopenEvidence, saveEvidence, submitEvidence, uploadAttachment } from "#lib/api/iep-evidence-api.ts";
+import { deleteAttachment, discardEvidence, fetchAttachmentBlob, fetchEvidence, fetchEvidenceWeeks, saveEvidence, submitEvidence, uploadAttachment } from "#lib/api/iep-evidence-api.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepEvidenceFormText, IepEvidenceText, IepGoalListText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
-import { LIMITS } from "#lib/constants/limits.ts";
 import {
   FIELD_LIMIT,
   WEEK_NOTES_LIMIT,
@@ -57,9 +56,6 @@ export class IepEvidenceWeekState {
   touched = $state(false);
   saving = $state(false);
   refusal = $state<string | null>(null);
-  reopening = $state(false);
-  reason = $state("");
-  reasonTouched = $state(false);
 
   readonly dirty = $derived(this.#baseline.dirty);
   // A week that starts later cannot be written yet: its buttons wait instead of failing after a click.
@@ -73,10 +69,6 @@ export class IepEvidenceWeekState {
   readonly canSave = $derived(this.open && !this.hasErrors && !this.saving && this.dirty && !this.notStarted);
   readonly notesErrors = $derived<WeekNotesErrors>(weekNotesErrors(this.notes));
   readonly canSubmit = $derived(this.open && this.writableCount > 0 && !this.hasErrors && weekNotesComplete(this.notes) && !this.saving && !this.notStarted);
-  readonly canManage = $derived(this.evidence?.can_manage === true && this.evidence.state === IepEvidenceState.SUBMITTED);
-  readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepEvidenceFormText.REASON_REQUIRED : undefined);
-  readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
-  readonly maxReason = LIMITS.IEP_REASON_MAX;
 
   constructor(
     readonly planId: string,
@@ -521,33 +513,5 @@ export class IepEvidenceWeekState {
       toast.error(ToastMessage.FAILED);
       await this.load();
     }
-  }
-
-  // ---- Reopen
-
-  openReopen() {
-    this.reopening = true;
-    this.reason = "";
-    this.reasonTouched = false;
-    this.refusal = null;
-  }
-
-  closeReopen() {
-    this.reopening = false;
-  }
-
-  setReason(value: string) {
-    this.reason = value.slice(0, LIMITS.IEP_REASON_MAX);
-    this.reasonTouched = true;
-    this.refusal = null;
-  }
-
-  async confirmReopen() {
-    this.reasonTouched = true;
-    if (!this.evidence || this.reason.trim() === "") return;
-    this.saving = true;
-    const result = await reopenEvidence(this.planId, { week_starting: this.week, expected_version: this.evidence.version, reason: this.reason.trim(), confirmed: true });
-    this.saving = false;
-    if (await this.#settle(result, IepEvidenceText.REOPENED)) this.closeReopen();
   }
 }
