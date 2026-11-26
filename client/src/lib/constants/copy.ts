@@ -1607,6 +1607,9 @@ export enum IepJourneyText {
   LOCKED_MESSAGE = "It opens once the plan for this month is marked ready. A month whose plan is ready can be opened below.",
   OTHER_MONTHS = "Months With a Ready Plan",
   OPEN_PLAN = "Open Plan",
+  SHOW_ALL = "Show All",
+  SHOW_FEWER = "Show Fewer",
+  WEEK = "Week",
 }
 
 export enum IepStepText {

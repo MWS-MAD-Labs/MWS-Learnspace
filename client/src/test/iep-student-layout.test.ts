@@ -625,6 +625,6 @@ describe("where a student opens when the address names no week", () => {
     expect(await screen.findByText(/Is Not Open Yet/)).toBeInTheDocument();
     // The months whose plan is ready can be opened from the page that waits.
     const months = within(screen.getByRole("navigation", { name: "Months With a Ready Plan" }));
-    expect(months.getByRole("link", { name: "July 2026" }).getAttribute("href")).toBe(`${iepWeeklyRoute(IEP_STUDENT_ID)}?week=2026-07-01`);
+    expect(months.getByRole("link", { name: /^July 2026/ }).getAttribute("href")).toBe(`${iepWeeklyRoute(IEP_STUDENT_ID)}?week=2026-07-01`);
   });
 });
