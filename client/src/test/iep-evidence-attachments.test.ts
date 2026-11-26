@@ -313,16 +313,17 @@ describe("choosing what part of a photo stays", () => {
     expect(dialog.getByRole("button", { name: IepEvidenceText.CROP_ZOOM_IN })).toBeEnabled();
   });
 
-  it("zooms in and out in steps, with the slider following, and shrinks what is saved", async () => {
+  it("zooms in and out in steps, with the slider following, and tells how much of the photo is cut, while what is saved stays one size", async () => {
     const dialog = await choose();
     const slider = dialog.getByRole("slider", { name: IepEvidenceText.CROP_ZOOM }) as HTMLInputElement;
 
     await userEvent.click(dialog.getByRole("button", { name: IepEvidenceText.CROP_ZOOM_IN }));
     expect(Number(slider.value)).toBeCloseTo(1.25);
     expect(dialog.getByRole("button", { name: IepEvidenceText.CROP_ZOOM_OUT })).toBeEnabled();
-    expect(dialog.getByText("Saved at 1600 x 1200 px")).toBeInTheDocument();
+    expect(dialog.getByText(/Saved at 1600 x 1200 px/)).toBeInTheDocument();
     await fireEvent.input(slider, { target: { value: "2" } });
-    expect(dialog.getByText("Saved at 1000 x 750 px")).toBeInTheDocument();
+    expect(dialog.getByText(/Saved at 1600 x 1200 px/)).toBeInTheDocument();
+    expect(dialog.getByText("Cut from 1000 x 750 px")).toBeInTheDocument();
     await userEvent.click(dialog.getByRole("button", { name: IepEvidenceText.CROP_ZOOM_OUT }));
     expect(Number(slider.value)).toBeCloseTo(1.75);
   });
@@ -333,7 +334,8 @@ describe("choosing what part of a photo stays", () => {
     await fireEvent.input(dialog.getByRole("slider", { name: IepEvidenceText.CROP_ZOOM }), { target: { value: "99" } });
 
     expect(dialog.getByRole("button", { name: IepEvidenceText.CROP_ZOOM_IN })).toBeDisabled();
-    expect(dialog.getByText("Saved at 800 x 600 px")).toBeInTheDocument();
+    expect(dialog.getByText(/Saved at 1600 x 1200 px/)).toBeInTheDocument();
+    expect(dialog.getByText("Cut from 800 x 600 px")).toBeInTheDocument();
     expect(dialog.getByText(IepEvidenceText.CROP_LIMIT)).toBeInTheDocument();
   });
 
@@ -353,12 +355,13 @@ describe("choosing what part of a photo stays", () => {
     delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
   });
 
-  it("keeps the whole photo as it is when nothing was moved, and sends it as it is", async () => {
+  it("draws the whole photo at the one size too when nothing was moved, so every photo is alike", async () => {
+    cut.mockClear();
     const dialog = await choose();
 
     await userEvent.click(dialog.getByRole("button", { name: IepEvidenceText.CROP_USE }));
 
-    expect(cut).not.toHaveBeenCalled();
+    expect(cut).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog", { name: IepEvidenceText.CROP_TITLE })).toBeNull();
     expect(screen.getByRole("img", { name: IepEvidenceText.ATTACH_PREVIEW })).toBeInTheDocument();
   });

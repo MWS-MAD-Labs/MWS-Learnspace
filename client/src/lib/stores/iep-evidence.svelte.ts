@@ -30,7 +30,7 @@ import {
   WeeklySection,
 } from "#lib/utils/iep-evidence.ts";
 import { attachmentIssue, imageSize, isImageFile, isImageType, photoTooSmall } from "#lib/utils/iep-attachments.ts";
-import { type CropView, type PhotoSize, clampView, cropRect, initialView, isInitialView, maxZoom, panView, renderCrop, ZOOM_STEP, zoomView } from "#lib/utils/iep-photo-crop.ts";
+import { type CropView, type PhotoSize, clampView, cropRect, initialView, maxZoom, panView, renderCrop, ZOOM_STEP, zoomView } from "#lib/utils/iep-photo-crop.ts";
 import type { Evidence, EvidenceAttachment } from "#lib/validation/iep-evidence.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -433,7 +433,8 @@ export class IepEvidenceWeekState {
     const file = this.cropSource;
     if (!file || !this.cropNatural || !this.cropView) return;
     const view = clampView(this.cropNatural, this.cropView);
-    const cut = isInitialView(this.cropNatural, view) ? null : await renderCrop(file, cropRect(this.cropNatural, view));
+    // Every photo is drawn at the one size, the whole of it too; only where the browser cannot draw is the photo sent as it is.
+    const cut = await renderCrop(file, cropRect(this.cropNatural, view));
     this.cropping = false;
     if (!cut) return;
     this.#forget(this.chosenPreview);

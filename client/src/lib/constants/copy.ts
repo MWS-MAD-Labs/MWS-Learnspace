@@ -1232,6 +1232,7 @@ export enum IepEvidenceText {
   CROP_ADJUST = "Adjust Crop",
   CROP_FRAME = "Photo as it will be saved",
   CROP_SAVED_AT = "Saved at",
+  CROP_CUT_FROM = "Cut from",
   CROP_LIMIT = "That is as close as this photo goes without losing its sharpness.",
   ATTACH_DROP = "Drag a photo here, or",
   ATTACH_DROP_ACTIVE = "Drop the photo here",

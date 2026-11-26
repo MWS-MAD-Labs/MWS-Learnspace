@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { Download, FileText, Trash2, Upload, X } from "@lucide/svelte";
+  import { Download, FileText, Pencil, Trash2, Upload, X } from "@lucide/svelte";
   import { onDestroy } from "svelte";
   import { Badge, Button, Dialog, IconButton } from "#lib/components/ui/index.ts";
   import IepPhotoCropper from "./IepPhotoCropper.svelte";
   import { iepAttachmentPath } from "#lib/constants/api.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { IepEvidenceText } from "#lib/constants/copy.ts";
-  import { BadgeTone, ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
     import { ATTACHMENT_ACCEPT, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
   import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
@@ -93,6 +93,12 @@
             {/key}
           {:else}
             <div class="chosen" aria-label={IepEvidenceText.ATTACH_CHOSEN}>
+              <div class="tools">
+                {#if week.cropSource}
+                  <IconButton label={IepEvidenceText.CROP_ADJUST} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.adjustCrop()} />
+                {/if}
+                <IconButton label={IepEvidenceText.ATTACH_CANCEL} icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.choose(null)} />
+              </div>
               <div class="thumb" aria-hidden={week.chosenPreview ? undefined : "true"}>
                 {#if week.chosenPreview}
                   <img src={week.chosenPreview} alt={IepEvidenceText.ATTACH_PREVIEW} />
@@ -104,10 +110,6 @@
                 <span class="name" title={week.chosen.name}>{week.chosen.name}</span>
                 <span class="muted">{formatFileSize(week.chosen.size)}</span>
               </div>
-              {#if week.cropSource}
-                <Button label={IepEvidenceText.CROP_ADJUST} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.adjustCrop()} />
-              {/if}
-              <IconButton label={IepEvidenceText.ATTACH_CANCEL} icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading} onclick={() => week.choose(null)} />
             </div>
           {/if}
           {#if week.attachError}<p class="error" role="alert">{week.attachError}</p>{/if}
@@ -229,13 +231,34 @@
     }
   }
 
-  // What was chosen is shown as large as it will be seen, in the shape it is saved at.
+  // What was chosen sits in the middle in the shape it is saved at, small, with the pencil and the cross in its corner.
   .chosen {
-    flex-wrap: wrap;
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    max-width: 20rem;
+    margin-inline: auto;
+    text-align: center;
 
     .thumb {
       width: 100%;
-      max-width: 22rem;
+      max-width: 16rem;
+    }
+
+    .what {
+      align-items: center;
+      max-width: 100%;
+    }
+
+    .tools {
+      position: absolute;
+      top: var(--space-2);
+      right: var(--space-2);
+      z-index: 1;
+      display: flex;
+      gap: var(--space-1);
+      border-radius: var(--radius-md);
+      background: var(--color-surface-card);
     }
   }
 
@@ -323,7 +346,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
     gap: var(--space-3);
   }
 </style>

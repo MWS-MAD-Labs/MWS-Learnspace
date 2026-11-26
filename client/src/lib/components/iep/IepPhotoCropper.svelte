@@ -4,7 +4,7 @@
   import { IepEvidenceText } from "#lib/constants/copy.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import { frameStyle, outputLabel, ZOOM_STEP } from "#lib/utils/iep-photo-crop.ts";
+  import { cutLabel, frameStyle, outputLabel, ZOOM_STEP } from "#lib/utils/iep-photo-crop.ts";
 
   // The photo under a frame of the shape it is saved at: dragged to choose what stays, zoomed to come closer, never past what keeps it sharp.
   let { state: week }: { state: IepEvidenceWeekState } = $props();
@@ -84,7 +84,8 @@
     </div>
     <p class="result">
       {IepEvidenceText.CROP_SAVED_AT}
-      {rect ? outputLabel(rect) : ""}
+      {outputLabel()}
+      {#if rect}<span class="cut">{IepEvidenceText.CROP_CUT_FROM} {cutLabel(rect)}</span>{/if}
       {#if !week.canZoomIn && week.cropView.zoom > 1}<span class="limit">{IepEvidenceText.CROP_LIMIT}</span>{/if}
     </p>
   </div>
@@ -107,8 +108,10 @@
     font-size: var(--text-sm);
   }
 
-  .limit {
+  .limit,
+  .cut {
     display: block;
+    color: var(--color-text-muted);
   }
 
   // The frame is the shape every photo is saved at, so what is seen in it is what stays.

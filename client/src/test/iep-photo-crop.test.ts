@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseRect, clampView, cropOutputSize, cropRect, frameStyle, initialView, isInitialView, maxZoom, outputLabel, panView, zoomView } from "#lib/utils/iep-photo-crop.ts";
+import { baseRect, clampView, cropOutputSize, cropRect, cutLabel, frameStyle, initialView, isInitialView, maxZoom, outputLabel, panView, zoomView } from "#lib/utils/iep-photo-crop.ts";
 
 const WIDE = { width: 3000, height: 1500 };
 const TALL = { width: 1200, height: 1800 };
@@ -37,10 +37,11 @@ describe("the part of a photo that stays", () => {
     expect(wide.height).toBeGreaterThanOrEqual(600);
   });
 
-  it("is saved as it is, and no bigger than every photo is kept", () => {
-    expect(cropOutputSize({ x: 0, y: 0, width: 1000, height: 750 })).toEqual({ width: 1000, height: 750 });
-    expect(cropOutputSize({ x: 0, y: 0, width: 3000, height: 2250 })).toEqual({ width: 1600, height: 1200 });
-    expect(outputLabel({ x: 0, y: 0, width: 3000, height: 2250 })).toBe("1600 x 1200 px");
+  it("is saved at one size for every photo, whatever part of it stays, and tells how much it is cut from", () => {
+    expect(cropOutputSize()).toEqual({ width: 1600, height: 1200 });
+    expect(outputLabel()).toBe("1600 x 1200 px");
+    expect(cutLabel({ x: 0, y: 0, width: 964.6, height: 723.4 })).toBe("965 x 723 px");
+    expect(cutLabel({ x: 0, y: 0, width: 3000, height: 2250 })).toBe("3000 x 2250 px");
   });
 
   it("follows the pointer when moved on the frame, and not at all while the frame has no width", () => {

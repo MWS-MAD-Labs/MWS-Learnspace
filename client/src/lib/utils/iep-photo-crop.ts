@@ -48,11 +48,8 @@ export function cropRect(natural: PhotoSize, view: CropView): PhotoRect {
   return { x: fixed.cx - width / 2, y: fixed.cy - height / 2, width, height };
 }
 
-// The size the part is saved at: as it is, and no more than the size every photo is kept at.
-export function cropOutputSize(rect: PhotoRect): PhotoSize {
-  const width = Math.min(LIMITS.IEP_PHOTO_WIDTH, Math.round(rect.width));
-  return { width, height: Math.round(width / RATIO) };
-}
+// The size every photo is saved at, whatever part of it stays: a part that is smaller is drawn up to it.
+export const cropOutputSize = (): PhotoSize => ({ width: LIMITS.IEP_PHOTO_WIDTH, height: LIMITS.IEP_PHOTO_HEIGHT });
 
 // A move of the view by pixels of the frame on screen, which is `frameWidth` wide: the photo follows the pointer.
 export function panView(natural: PhotoSize, view: CropView, move: { dx: number; dy: number }, frameWidth: number): CropView {
@@ -71,17 +68,20 @@ export function frameStyle(natural: PhotoSize, view: CropView): { left: number; 
   return { left: 0 - (rect.x / rect.width) * 100, top: 0 - (rect.y / rect.height) * 100, width: (natural.width / rect.width) * 100, height: (natural.height / rect.height) * 100 };
 }
 
-// "1600 x 1200 px", what is saved.
-export const outputLabel = (rect: PhotoRect): string => {
-  const size = cropOutputSize(rect);
+// "1600 x 1200 px", what is saved: the same for every photo.
+export const outputLabel = (): string => {
+  const size = cropOutputSize();
   return `${size.width} x ${size.height} px`;
 };
 
-// The part that stays, drawn at the size it is saved at, as a JPEG file named like the photo. Null where the browser cannot draw it (the photo
+// "965 x 724 px", how much of the photo the part that stays is cut from.
+export const cutLabel = (rect: PhotoRect): string => `${Math.round(rect.width)} x ${Math.round(rect.height)} px`;
+
+// The part that stays, drawn at the size every photo is saved at, as a JPEG file named like the photo. Null where the browser cannot draw it (the photo
 // is then sent as it is, and the server keeps the middle of it).
 export async function renderCrop(file: File, rect: PhotoRect): Promise<File | null> {
   if (typeof createImageBitmap !== "function" || typeof document === "undefined") return null;
-  const size = cropOutputSize(rect);
+  const size = cropOutputSize();
   try {
     const bitmap = await createImageBitmap(file);
     const canvas = document.createElement("canvas");
@@ -95,7 +95,7 @@ export async function renderCrop(file: File, rect: PhotoRect): Promise<File | nu
     context.imageSmoothingQuality = "high";
     context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height, 0, 0, size.width, size.height);
     bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.95));
     return blob ? new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.jpg`, { type: "image/jpeg" }) : null;
   } catch {
     return null;
