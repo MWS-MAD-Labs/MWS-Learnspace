@@ -37,11 +37,9 @@ export enum IepReviewStage {
 }
 
 // What a reviewer does with a report. The decision stored in the trail says which stage it was.
-// What the coordinator does with the delivery of an approved weekly report to the guardians.
+// What the SE teacher does with the delivery of an approved report to the guardians.
 export enum IepDeliveryAction {
   SEND_NOW = "SEND_NOW",
-  HOLD = "HOLD",
-  SCHEDULE = "SCHEDULE",
 }
 
 export enum IepReviewCommand {

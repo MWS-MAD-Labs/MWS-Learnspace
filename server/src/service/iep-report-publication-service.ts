@@ -1,3 +1,4 @@
+import { IepAccessService } from "./iep-access-service";
 import { IepErrorMessage, isDeliveredBySchedule } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
 import { IepDeliveryState, IepNoticeState, IepPublicationStatus, IepReportStatus, type Prisma } from "../generated/prisma/client";
@@ -27,7 +28,8 @@ export type IepPublicationResponse = {
 // and approved again, supersedes the earlier publication; the earlier one and its read receipts stay.
 export class IepReportPublicationService {
   static async publish(reportId: string, request: IepReportPublishRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
-    await loadReadableReport(reportId, principal);
+    const found = await loadReadableReport(reportId, principal);
+    await IepAccessService.assertCanWrite(found.student_id, principal);
     await IepReportPublicationService.issue(reportId, { version: request.expected_version, versionId: request.expected_report_version_id }, principal.user.id);
     return toResponse(await loadReport(prismaClient, reportId), principal);
   }
@@ -78,6 +80,7 @@ export class IepReportPublicationService {
   // The email again to the guardians who did not get it, for the publication that is out now.
   static async resendNotices(reportId: string, principal: AuthPrincipal): Promise<IepReportResponse> {
     const report = await loadReadableReport(reportId, principal);
+    await IepAccessService.assertCanWrite(report.student_id, principal);
     const published = report.publications[0];
     if (!published) throw new ResponseError(409, IepErrorMessage.NOTICE_NOT_PUBLISHED);
     await GuardianNoticeService.resend(report.student_id, published.id);

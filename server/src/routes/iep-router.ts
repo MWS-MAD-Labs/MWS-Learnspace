@@ -219,13 +219,13 @@ iepRouter.post(
 iepRouter.post(
   "/reports/:id/publish",
   writeLimiterMiddleware,
-  ...canManage,
+  ...canWrite,
   (c) => IepController.publishReport(c),
 );
-iepRouter.post("/reports/:id/notices/resend", writeLimiterMiddleware, ...canManage, (c) =>
+iepRouter.post("/reports/:id/notices/resend", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.resendNotices(c),
 );
-iepRouter.put("/reports/:id/delivery", writeLimiterMiddleware, ...canManage, (c) =>
+iepRouter.put("/reports/:id/delivery", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.setReportDelivery(c),
 );
 iepRouter.get("/reports/:id/guardian-preview", readLimiterMiddleware, ...canRead, (c) =>

@@ -117,7 +117,8 @@ export type IepDeliveryResponse = {
   guardian_count: number;
   acknowledged_count: number;
   note: string | null;
-  can_manage: boolean;
+  // The SE teacher of the student can send it now: it is approved and not sent yet.
+  can_send: boolean;
 };
 
 // A person who acted on a report, with the role they have, so a reader can tell the teacher from the coordinator from anyone else.

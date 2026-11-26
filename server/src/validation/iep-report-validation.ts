@@ -75,11 +75,7 @@ export class IepReportValidation {
 
   static readonly DECISION = decision;
 
-  static readonly DELIVERY = z.discriminatedUnion("action", [
-    z.object({ action: z.literal(IepDeliveryAction.SEND_NOW), expected_version: z.number().int().positive() }).strict(),
-    z.object({ action: z.literal(IepDeliveryAction.HOLD), expected_version: z.number().int().positive() }).strict(),
-    z.object({ action: z.literal(IepDeliveryAction.SCHEDULE), expected_version: z.number().int().positive(), send_on: z.string({ error: IepErrorMessage.DELIVERY_DATE_INVALID }).regex(/^\d{4}-\d{2}-\d{2}$/, IepErrorMessage.DELIVERY_DATE_INVALID) }).strict(),
-  ]);
+  static readonly DELIVERY = z.object({ action: z.literal(IepDeliveryAction.SEND_NOW), expected_version: z.number().int().positive() }).strict();
 
   static readonly QUEUE_QUERY = z
     .object({

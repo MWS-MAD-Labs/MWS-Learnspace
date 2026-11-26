@@ -158,7 +158,7 @@ export async function loadReadableReport(reportId: string, principal: AuthPrinci
 type Published = ReportRow["publications"][number] | null;
 
 // How a weekly report goes to the guardians. A report that was published by hand before there was a schedule counts as sent.
-function deliveryOf(report: ReportRow, published: Published, guardianCount: number, mayManage: boolean): IepDeliveryResponse | null {
+function deliveryOf(report: ReportRow, published: Published, guardianCount: number, maySend: boolean): IepDeliveryResponse | null {
   if (!isDeliveredBySchedule(report.report_type) || report.status !== IepReportStatus.APPROVED) return null;
   const latest = report.versions[0]!;
   const sentNow = published?.report_version.version_number === latest.version_number;
@@ -169,7 +169,7 @@ function deliveryOf(report: ReportRow, published: Published, guardianCount: numb
     guardian_count: guardianCount,
     acknowledged_count: published?._count.acknowledgments ?? 0,
     note: report.delivery_note,
-    can_manage: mayManage && !sentNow,
+    can_send: maySend && !sentNow,
   };
 }
 
@@ -238,13 +238,13 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
           acknowledged_count: published._count.acknowledgments,
         }
       : null,
-    delivery: deliveryOf(report, published, guardianCount, has(principal, Permission.IEP_MANAGE)),
+    delivery: deliveryOf(report, published, guardianCount, canWrite),
     // An approved report whose evidence did not change, not yet published in this version, with a guardian to show it to.
-    can_resend: has(principal, Permission.IEP_MANAGE) && waiting > 0,
+    can_resend: canWrite && waiting > 0,
     can_edit_narrative:
       canWrite && report.plan_id === null && report.report_type !== IepReportType.WEEKLY && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
     can_publish:
-      has(principal, Permission.IEP_MANAGE) &&
+      canWrite &&
       report.status === IepReportStatus.APPROVED &&
       !stale &&
       guardianCount > 0 &&
