@@ -6,7 +6,7 @@
   import { BadgeTone, ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { useRevision } from "#lib/utils/iep-revision-context.ts";
 
-  // What is said about one field in a revision. For the coordinator looking at the week as a review: a flag to ask for the field to be put right,
+  // What is said about one field in a revision (not a div: the sections of the week style the divs under their reads). For the coordinator looking at the week as a review: a flag to ask for the field to be put right,
   // and the box for what to change. For the teacher of a week that was asked to be revised: the words of the coordinator under the field, and
   // the way to mark it fixed. Nothing for anyone else, or for a field nobody flagged.
   let { target, refId = null, label }: { target: IepRevisionTarget; refId?: string | null; label: string } = $props();
@@ -20,35 +20,38 @@
 </script>
 
 {#if draft}
-  <div class="mark">
+  <aside class="mark">
     {#if flagged}
-      <div class="flagged">
+      <section class="flagged">
         <Textarea id={fieldId} label="{IepRevisionText.COMMENT_LABEL}: {label}" rows={3} maxlength={draft.maxComment} value={draft.commentOf(target, refId)} oninput={(value) => draft.setComment(target, refId, value)} />
         <Button label={IepRevisionText.UNFLAG} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} onclick={() => draft.unflag(target, refId)} />
-      </div>
+      </section>
     {:else}
       <IconButton label="{IepRevisionText.FLAG}: {label}" icon={Flag} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.flag(target, refId)} />
     {/if}
-  </div>
+  </aside>
 {:else if item}
-  <div class="callout" class:fixed={item.resolved} role="note" aria-label="{IepRevisionText.CALLOUT}: {label}">
+  <aside class="callout" class:fixed={item.resolved} role="note" aria-label="{IepRevisionText.CALLOUT}: {label}">
     <p class="head"><Flag size={14} aria-hidden="true" /> <span>{IepRevisionText.CALLOUT}</span> {#if item.resolved}<Badge label={IepRevisionText.FIXED} tone={BadgeTone.SUCCESS} dot={false} />{/if}</p>
     <p class="text">{item.comment}</p>
     {#if ws?.open}
       <span class="act"><Button label={item.resolved ? IepRevisionText.UNDO : IepRevisionText.MARK_FIXED} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={ws.saving} onclick={() => ws.markFixed(item, !item.resolved)} /></span>
     {/if}
-  </div>
+  </aside>
 {/if}
 
 <style lang="scss">
   .mark {
     display: flex;
     justify-content: flex-end;
+    width: 100%;
   }
 
   .flagged {
     display: flex;
     flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
     flex-direction: column;
     gap: var(--space-2);
     padding: var(--space-3);

@@ -1323,7 +1323,7 @@ export enum IepEvidenceFormText {
   CHALLENGES_REQUIRED = "Write the challenges of the week.",
   HOME_SCHOOL_REQUIRED = "Write at least one point for the home.",
   SUBMIT_TITLE = "Submit Week",
-  SUBMIT_MESSAGE = "Submitting locks this week and sends its report to the SE Coordinator. Only a manager can reopen it.",
+  SUBMIT_MESSAGE = "Submitting locks this week and sends its report to the SE Coordinator.",
   SUBMIT_CONFIRM = "Submit Week",
   ACHIEVED_WARNING = "A goal marked achieved becomes achieved when the week is submitted.",
   REASON_LABEL = "Reason",
