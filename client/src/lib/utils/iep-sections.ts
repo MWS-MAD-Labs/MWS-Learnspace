@@ -41,12 +41,13 @@ export function monthSectionItems({ goals, notes, narrative, recommendations, we
 }
 
 // The sections of the mid semester document: the scores of its goals, what is said of each goal, what the parents are asked to do, its months and its report.
-export const MID_SECTION = { GOALS: "mid-goals", ACHIEVEMENT: "mid-achievement", RECOMMENDATIONS: "mid-recommendations", MONTHS: "mid-months", REPORT: "mid-report" } as const;
+export const MID_SECTION = { TARGETS: "mid-targets", GOALS: "mid-goals", ACHIEVEMENT: "mid-achievement", RECOMMENDATIONS: "mid-recommendations", MONTHS: "mid-months", REPORT: "mid-report" } as const;
 
 type MidState = { goals: number; achievement: boolean; recommendations: boolean; monthsReported: boolean; reported: boolean };
 
 export function midSectionItems({ goals, achievement, recommendations, monthsReported, reported }: MidState): SectionItem[] {
   const list: [string, string, boolean][] = [
+    [MID_SECTION.TARGETS, IepMidText.GOALS, goals > 0],
     [MID_SECTION.GOALS, IepMonthSectionText.GOALS_PROGRESS, goals > 0],
     [MID_SECTION.ACHIEVEMENT, IepMidText.ACHIEVEMENT, achievement],
     [MID_SECTION.RECOMMENDATIONS, IepMonthSectionText.RECOMMENDATIONS, recommendations],

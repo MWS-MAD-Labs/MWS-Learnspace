@@ -114,18 +114,20 @@ describe("/iep/students/[id]/monthly", () => {
   const open = (detailBody: ReturnType<typeof ok> | null = ok(monthDetail()), listBody = page, routes: Parameters<typeof mockApi>[0] = {}) =>
     openMonthly({ [LIST]: [ok(listBody)], ...(detailBody ? { [PATH]: [detailBody] } : {}), ...routes }, MonthlyPage);
 
-  it("reads the month as six numbered sections under a header that counts its weeks and goals, with the goals in one card each", async () => {
+  it("reads the month as six numbered sections under a header that counts its weeks and goals, with the goals as a table of scores and a plain list", async () => {
     await open();
 
     await screen.findByRole("heading", { name: /Quantitative Progress Monitoring/ });
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Quantitative Progress Monitoring", "2Notes of the Month", "3Descriptive Observation", "4Recommendations for Parents", "5Weeks", "6Monthly Report"]);
     expect(screen.getByRole("heading", { level: 1, name: "IEP Monthly" })).toBeInTheDocument();
-    // A goal is told once, in a card with its score of the month, its weeks and what was done.
-    expect(screen.getAllByText("Greets a classmate by name")).toHaveLength(1);
-    const card = within(screen.getByRole("article"));
-    expect(card.getByText("Month Score")).toBeInTheDocument();
-    expect(card.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())).toEqual(["W2 4"]);
-    expect(card.getByText("4/5")).toBeInTheDocument();
+    // The goals are read as a plain table of scores, a column for each week, and then the goal told with what was done and how it went.
+    const scores = within(screen.getByRole("table", { name: "Quantitative Progress Monitoring" }));
+    expect(scores.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))).toEqual([["Goal 1 Greets a classmate by name", "4", "4/5 Consistent"]]);
+    expect(scores.getByRole("columnheader", { name: "W2" })).toBeInTheDocument();
+    const goal = within(screen.getByRole("article", { name: "Goal 1" }));
+    expect(goal.getByText("Greets a classmate by name")).toBeInTheDocument();
+    expect(goal.getAllByText("Greeted two classmates with a prompt")).toHaveLength(2);
+    expect(screen.queryByText("Month Score", { selector: ".label" })).toBeNull();
     expect(screen.getByText("Warm and eager")).toBeInTheDocument();
     const weeks = within(screen.getByRole("table", { name: "Weeks of the month" }));
     expect(weeks.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))[0]).toEqual(["Week 1", "2 Nov to 8 Nov 2026", "Approved"]);

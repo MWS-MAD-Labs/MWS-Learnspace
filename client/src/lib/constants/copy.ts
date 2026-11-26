@@ -1966,6 +1966,7 @@ export enum IepMonthSectionText {
   TITLE = "IEP Monthly",
   GOALS_PROGRESS = "Quantitative Progress Monitoring",
   NOTES = "Notes of the Month",
+  GOAL = "Goal",
   MONTH_SCORE = "Month Score",
   WEEK_PREFIX = "W",
   NO_SCORE = "-",
@@ -2712,6 +2713,7 @@ export enum PlanStatusText {
 // The printed IEP of the semester.
 export enum IepMidText {
   TITLE = "Mid Semester Report",
+  GOALS = "Goals",
   ACHIEVEMENT = "Goal Achievement",
   ACHIEVEMENT_EMPTY = "Not written yet.",
   ACHIEVEMENT_LABEL = "How the goal began, what was done, and where it stands",

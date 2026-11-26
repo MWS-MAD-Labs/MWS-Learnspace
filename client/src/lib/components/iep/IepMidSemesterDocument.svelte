@@ -18,7 +18,8 @@
   import GoalTag from "./GoalTag.svelte";
   import IepDocSection from "./IepDocSection.svelte";
   import IepMidMonths from "./IepMidMonths.svelte";
-  import IepMonthGoalCard from "./IepMonthGoalCard.svelte";
+  import IepGoalReadList from "./IepGoalReadList.svelte";
+  import IepGoalScoreTable from "./IepGoalScoreTable.svelte";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import IepNarrativeNames from "./IepNarrativeNames.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
@@ -44,7 +45,8 @@
   const facts = $derived(mid.report ? studentFacts(mid.report, period) : []);
   const values = $derived(mid.report ? narrativeValues(mid.report, period) : undefined);
   const writingGoal = $derived(mid.part?.kind === "goal");
-  const column = (key: string) => ({ short: `${shortMonthLabel(`${key}-01`)}`, title: monthYearLabel(`${key}-01`) });
+  const scoreRows = $derived(goals.map((goal) => ({ id: goal.id, number: goal.number, text: goal.text, scores: goal.byMonth, final: goal.latest.score })));
+  const monthColumns = $derived(columns.map((key) => ({ key, label: shortMonthLabel(`${key}-01`), title: monthYearLabel(`${key}-01`) })));
 
   // The report is read once here, for the bar at the top and for the panel at the end to tell the same.
   const reportState = $derived(mid.report ? new IepReportState(mid.report.id) : null);
@@ -94,17 +96,23 @@
     </header>
     {#if mid.report.can_submit === false && mid.report.status === "GENERATED" && summary.approved < summary.total}<p class="muted">{IepMidText.NEEDS_MONTHS}</p>{/if}
 
-    <IepDocSection id={SECTION.GOALS} number={1} title={IepMonthSectionText.GOALS_PROGRESS}>
-      <div class="goals">
-        {#each goals as goal (goal.id)}
-          <IepMonthGoalCard {goal} weeks={columns} by={goal.byMonth} columnOf={column} />
-        {:else}
-          <p class="muted">{IepMonthSectionText.NO_GOALS}</p>
-        {/each}
-      </div>
+    <IepDocSection id={SECTION.TARGETS} number={1} title={IepMidText.GOALS}>
+      {#if goals.length > 0}
+        <IepGoalReadList {goals} details={false} />
+      {:else}
+        <p class="muted">{IepMonthSectionText.NO_GOALS}</p>
+      {/if}
     </IepDocSection>
 
-    <IepDocSection id={SECTION.ACHIEVEMENT} number={2} title={IepMidText.ACHIEVEMENT} needed={mid.canEdit && said < goals.length} editing={writingGoal} formId="mid-achievement-form" refusal={mid.refusal} onsubmit={() => mid.save()}>
+    <IepDocSection id={SECTION.GOALS} number={2} title={IepMonthSectionText.GOALS_PROGRESS}>
+      {#if goals.length > 0}
+        <IepGoalScoreTable rows={scoreRows} columns={monthColumns} caption={IepMonthSectionText.GOALS_PROGRESS} />
+      {:else}
+        <p class="muted">{IepMonthSectionText.NO_GOALS}</p>
+      {/if}
+    </IepDocSection>
+
+    <IepDocSection id={SECTION.ACHIEVEMENT} number={3} title={IepMidText.ACHIEVEMENT} needed={mid.canEdit && said < goals.length} editing={writingGoal} formId="mid-achievement-form" refusal={mid.refusal} onsubmit={() => mid.save()}>
       {#each goals as goal (goal.id)}
         <div class="achievement">
           <div class="head">
@@ -131,7 +139,7 @@
 
     <IepDocSection
       id={SECTION.RECOMMENDATIONS}
-      number={3}
+      number={4}
       title={IepMonthSectionText.RECOMMENDATIONS}
       editing={mid.part?.kind === "recommendations"}
       canEdit={mid.canEdit && !mid.editing}
@@ -152,11 +160,11 @@
       {/if}
     </IepDocSection>
 
-    <IepDocSection id={SECTION.MONTHS} number={4} title={IepMidText.MONTHS}>
+    <IepDocSection id={SECTION.MONTHS} number={5} title={IepMidText.MONTHS}>
       <IepMidMonths {studentId} rows={months} />
     </IepDocSection>
 
-    <IepDocSection id={SECTION.REPORT} number={5} title={IepMidText.REPORT}>
+    <IepDocSection id={SECTION.REPORT} number={6} title={IepMidText.REPORT}>
       <IepReportPanel {studentId} state={reportState} empty={IepMidText.NO_REPORT} onchanged={() => mid.load()} />
     </IepDocSection>
 
@@ -208,12 +216,6 @@
     strong {
       color: var(--color-primary);
     }
-  }
-
-  .goals {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
   }
 
   .achievement {

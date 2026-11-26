@@ -10,14 +10,16 @@
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { monthGoalRows, monthSummary, monthWeekTabs, monthWeeks } from "#lib/utils/iep-month.ts";
+  import { monthGoalRows, monthScore, monthSummary, monthWeekTabs, monthWeeks } from "#lib/utils/iep-month.ts";
+  import { weekOfMonth, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { MONTH_SECTION, monthSectionItems } from "#lib/utils/iep-sections.ts";
   import { canWriteReports, reportPeriodLabel, reportWeekNotes } from "#lib/utils/iep-report.ts";
   import { monthWeekRows } from "#lib/utils/iep-running.ts";
   import { monthYearLabel } from "#lib/utils/school-date.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepDocSection from "./IepDocSection.svelte";
-  import IepMonthGoalCard from "./IepMonthGoalCard.svelte";
+  import IepGoalReadList from "./IepGoalReadList.svelte";
+  import IepGoalScoreTable from "./IepGoalScoreTable.svelte";
   import LongPointsInput from "./LongPointsInput.svelte";
   import IepMonthWeeks from "./IepMonthWeeks.svelte";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
@@ -38,6 +40,8 @@
   const snapshot = $derived(monthState.report?.current.snapshot ?? null);
   const goals = $derived(snapshot ? monthGoalRows(snapshot) : []);
   const columns = $derived(monthWeeks(goals));
+  const scoreRows = $derived(goals.map((goal) => ({ id: goal.id, number: goal.number, text: goal.text, scores: goal.byWeek, final: monthScore(goal) })));
+  const weekColumns = $derived(columns.map((week) => ({ key: week, label: `${IepMonthSectionText.WEEK_PREFIX}${weekOfMonth(week)}`, title: weekShortLabel(week) })));
   const notes = $derived(snapshot ? reportWeekNotes(snapshot) : []);
   const tabs = $derived(monthWeekTabs(notes));
   const weeks = $derived(monthWeekRows(student.calendar, student.plans, month, schoolToday()));
@@ -100,14 +104,13 @@
     </header>
 
     <IepDocSection id={SECTION.GOALS} number={1} title={IepMonthSectionText.GOALS_PROGRESS}>
-      <div class="goals">
-        {#each goals as goal (goal.id)}
-          <IepMonthGoalCard {goal} weeks={columns} />
-        {:else}
-          <p class="muted">{IepMonthSectionText.NO_GOALS}</p>
-        {/each}
-      </div>
-      {#if goals.length > 0}<p class="muted">{IepMonthSectionText.SCORE_NOTE}</p>{/if}
+      {#if goals.length > 0}
+        <IepGoalScoreTable rows={scoreRows} columns={weekColumns} caption={IepMonthSectionText.GOALS_PROGRESS} />
+        <p class="muted">{IepMonthSectionText.SCORE_NOTE}</p>
+        <IepGoalReadList {goals} />
+      {:else}
+        <p class="muted">{IepMonthSectionText.NO_GOALS}</p>
+      {/if}
     </IepDocSection>
 
     <IepDocSection id={SECTION.NOTES} number={2} title={IepMonthSectionText.NOTES}>
@@ -229,12 +232,6 @@
     strong {
       color: var(--color-primary);
     }
-  }
-
-  .goals {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
   }
 
   .muted {
