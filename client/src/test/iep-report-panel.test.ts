@@ -123,7 +123,7 @@ describe("the report on the page of its period", () => {
     cleanup();
 
     // One that is sent by hand has nothing of it until it is approved.
-    open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ report_type: IepReportType.MONTHLY, status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false }))] });
+    open({ id: REPORT_ID, status: "COORDINATOR_REVIEW" }, { [iepReportPath(REPORT_ID)]: [ok(report({ report_type: IepReportType.MID_SEMESTER, status: IepReportStatus.COORDINATOR_REVIEW, can_review: false, can_submit: false }))] });
     await screen.findByText(IepWeeklyText.WAITING);
     expect(screen.queryByRole("list", { name: /on its way to the guardians/i })).toBeNull();
     cleanup();

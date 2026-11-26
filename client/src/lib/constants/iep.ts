@@ -163,5 +163,5 @@ export enum IepViewMode {
 
 export const IEP_VIEW_PARAM = "as";
 
-// The reports that go to the guardians by themselves once approved, the weekly one and the one of the semester (the others are sent by hand).
-export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.SEMESTER];
+// The reports that go to the guardians by themselves once approved, the weekly one, the monthly one and the one of the semester (the mid semester one is sent by hand).
+export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.MONTHLY, IepReportType.SEMESTER];

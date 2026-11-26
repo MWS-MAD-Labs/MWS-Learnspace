@@ -114,12 +114,17 @@ describe("/iep/students/[id]/monthly", () => {
   const open = (detailBody: ReturnType<typeof ok> | null = ok(monthDetail()), listBody = page, routes: Parameters<typeof mockApi>[0] = {}) =>
     openMonthly({ [LIST]: [ok(listBody)], ...(detailBody ? { [PATH]: [detailBody] } : {}), ...routes }, MonthlyPage);
 
-  it("reads the month as numbered sections: how each goal began, what was done, where it stands, the notes, the narrative, the weeks and the report", async () => {
+  it("reads the month as numbered sections: the goals once, their scores, what was done, the notes, the points for the parents, the narrative, the weeks and the report", async () => {
     await open();
 
-    await screen.findByRole("heading", { name: /Initial Condition/ });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Initial Condition", "2Intervention", "3Output", "4Strengths and Challenges", "5Summary Narrative", "6Weeks", "7Monthly Report"]);
-    expect(screen.getAllByText("Greets a classmate by name").length).toBeGreaterThanOrEqual(3);
+    await screen.findByRole("heading", { name: /Goals This Month/ });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Goals This Month", "2Progress Monitoring", "3Strategy and Outcome", "4Strengths and Challenges", "5Home-School Connection", "6Summary Narrative", "7Weeks", "8Monthly Report"]);
+    // A goal is told in the sections of the goals and of what was done, not three times.
+    expect(screen.getAllByText("Greets a classmate by name")).toHaveLength(2);
+    // The table of scores has a column for each week and one for the month, whose score is the one of the last week.
+    const scores = within(screen.getByRole("table", { name: "Progress Monitoring" }));
+    expect(scores.getAllByRole("columnheader").map((cell) => cell.textContent?.trim())).toEqual(["Goal", "W2", "Month"]);
+    expect(scores.getAllByRole("cell").map((cell) => cell.textContent?.trim())).toEqual(["4", "4/5 Consistent"]);
     expect(screen.getByText("Warm and eager")).toBeInTheDocument();
     const weeks = within(screen.getByRole("table", { name: "Weeks of the month" }));
     expect(weeks.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))[0]).toEqual(["Week 1", "2 Nov to 8 Nov 2026", "Approved"]);
