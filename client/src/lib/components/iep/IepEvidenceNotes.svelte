@@ -49,7 +49,7 @@
 <section class="part" aria-labelledby="evidence-home-title">
   <h3 id="evidence-home-title">{partTitle(EvidenceSection.HOME_SCHOOL)}</h3>
   {#if open}
-    <LongPointsInput id="evidence-home" label={IepEvidenceFormText.HOME_SCHOOL_LABEL} points={state.notes.home_school_points} error={errors.home_school_points} pointMax={LIMITS.IEP_HOME_POINT_MAX} showTotal={false} onchange={(points) => state.setHomePoints(points)} />
+    <LongPointsInput id="evidence-home" label={IepEvidenceFormText.HOME_SCHOOL_LABEL} points={state.notes.home_school_points} error={errors.home_school_points} pointMax={LIMITS.IEP_HOME_POINT_MAX} showTotal={false} plain onchange={(points) => state.setHomePoints(points)} />
   {:else if (evidence?.home_school_points.length ?? 0) > 0}
     <PointList points={evidence?.home_school_points ?? []} />
   {:else}

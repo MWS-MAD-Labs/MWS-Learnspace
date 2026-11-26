@@ -12,9 +12,11 @@
   // The points of a goal or its strategy, each a sentence or a short paragraph: a box that grows with what is written, its own count,
   // and under all of them how much of the column they use together.
   // Each can have its own most letters in a point, and a goal also shows how much of its column the points use together.
-  type Props = { id: string; label: string; points: readonly string[]; error?: string; pointMax?: number; showTotal?: boolean; onchange: (points: string[]) => void };
+  // `plain` makes the label and the boxes look like the other fields of a form (a small label, boxes as big as a text area), for points that sit
+  // among them.
+  type Props = { id: string; label: string; points: readonly string[]; error?: string; pointMax?: number; showTotal?: boolean; plain?: boolean; onchange: (points: string[]) => void };
 
-  let { id, label, points, error, pointMax = LIMITS.IEP_GOAL_POINT_MAX, showTotal = true, onchange }: Props = $props();
+  let { id, label, points, error, pointMax = LIMITS.IEP_GOAL_POINT_MAX, showTotal = true, plain = false, onchange }: Props = $props();
 
   const grow = (element: HTMLTextAreaElement) => {
     element.style.height = "auto";
@@ -34,10 +36,10 @@
   }
 </script>
 
-<fieldset class="points" aria-describedby={error ? `${id}-error` : undefined}>
+<fieldset class="points" class:plain aria-describedby={error ? `${id}-error` : undefined}>
   <legend>{label} <span class="limit">{points.length}/{LIMITS.IEP_POINTS_MAX} {IepGoalPageText.POINTS}</span></legend>
   {#each points as point, index (index)}
-    <div class="row">
+    <div class="point-row">
       <div class="box">
         <textarea
           id="{id}-{index}"
@@ -92,7 +94,27 @@
     font-weight: 400;
   }
 
-  .row {
+  // The label and the boxes of a text area, so the points read as one of the fields around them.
+  .plain {
+    legend {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      line-height: 1.3;
+    }
+
+    .limit {
+      font-size: var(--text-xs);
+    }
+
+    textarea {
+      min-height: 7.7rem;
+      padding: var(--space-2) var(--space-3);
+      line-height: normal;
+    }
+  }
+
+  // Not named `row`: the sections of the weekly page style a `.row` of their own below them.
+  .point-row {
     display: flex;
     align-items: flex-start;
     gap: var(--space-2);
