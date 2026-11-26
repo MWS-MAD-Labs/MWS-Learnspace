@@ -75,6 +75,8 @@ export type IepReportSnapshot = {
   // A summary only: what the SE teacher wrote about the period, and what the parents are asked to do, kept when the summary is built again.
   narrative?: string;
   recommendations?: string[];
+  // A mid semester report: what the teacher says of each goal, by the goal of the report.
+  goal_notes?: { goal_id: string; text: string }[];
 };
 
 // What a guardian gets of a report: the report as the school keeps it on paper, the same as the sheet that is printed for the staff. It

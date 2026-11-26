@@ -118,4 +118,15 @@ describe("guardian report PDF", () => {
     const weekly = JSON.stringify(guardianReportDocument({ ...month, report_type: IepReportType.WEEKLY, snapshot: { ...month.snapshot, report_type: IepReportType.WEEKLY } }));
     expect(weekly).toContain("A. Progress Monitoring");
   });
+
+  it("says under each goal of a mid semester report what the teacher wrote of it, and does it for no other report", () => {
+    const goalId = copy.snapshot.goals[0]!.goal_id;
+    const mid: GuardianCopy = { ...copy, report_type: IepReportType.MID_SEMESTER, snapshot: { ...copy.snapshot, report_type: IepReportType.MID_SEMESTER, goal_notes: [{ goal_id: goalId, text: "Kondisi awal baik.\nPerkembangan positif." }] } };
+
+    const text = JSON.stringify(guardianReportDocument(mid));
+
+    expect(text).toContain("Goal Achievement");
+    expect(text).toContain("Perkembangan positif.");
+    expect(JSON.stringify(guardianReportDocument({ ...mid, report_type: IepReportType.MONTHLY }))).not.toContain("Goal Achievement");
+  });
 });

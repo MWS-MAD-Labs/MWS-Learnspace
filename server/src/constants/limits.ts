@@ -74,6 +74,8 @@ export const LIMITS = {
   // What the SE teacher writes in words about a month or a semester, over the weekly reports it sums up.
   IEP_NARRATIVE_MAX: 4000,
   IEP_RECOMMENDATION_MAX: 1000,
+  IEP_GOAL_NOTE_MAX: 3000,
+  IEP_GOAL_NOTES_MAX: 20,
   IEP_RECOMMENDATIONS_MAX: 8,
   // The IEP of a semester: long texts, one line, a label chosen from a list, a name, and how many of each a document holds.
   IEP_PROGRAM_TEXT_MAX: 4000,

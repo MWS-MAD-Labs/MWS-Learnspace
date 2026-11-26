@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../src/constants/attendance";
 import { actorById } from "../src/dev-stack/actors";
 import { principalOf } from "../src/dev-stack/seed-app";
-import { seedIepFull } from "../src/dev-stack/seed-iep-full";
+import { refreshIepMidNotes, seedIepFull } from "../src/dev-stack/seed-iep-full";
 import { UNITS } from "../src/dev-stack/world";
 import { prismaClient } from "../src/lib/prisma";
 import { todayIn } from "../src/utils/date";
@@ -11,6 +11,7 @@ import { todayIn } from "../src/utils/date";
 // semester report sent, and the semester report written. It adds only to a student with nothing yet, and refuses any database that is not for UAT.
 //   bun run uat:iep-full                  the third student of guru-se (place 2)
 //   bun run uat:iep-full --student 2      another place in the list of guru-se
+//   bun run uat:iep-full --refresh-mid    writes the note of each goal into the mid semester report that is there
 const NAME_PATTERN = /^[a-z0-9_]*uat[a-z0-9_]*$/;
 const name = new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname.slice(1);
 if (!NAME_PATTERN.test(name)) throw new Error(`Refusing to write to database "${name}": its name must contain "uat".`);
@@ -33,6 +34,10 @@ try {
   const supported = await prismaClient.studentSupport.findMany({ where: { member_email: "guru-se@dev.local" }, include: { student: true }, orderBy: [{ member_email: "asc" }, { student: { central_id: "asc" } }] });
   const student = supported[Number(option("--student", "2"))]?.student;
   if (!student) throw new Error("guru-se has no student at that place.");
+  if (process.argv.includes("--refresh-mid")) {
+    console.log(JSON.stringify({ student: student.full_name, ...(await refreshIepMidNotes({ studentId: student.id })) }, null, 2));
+    process.exit(0);
+  }
   const result = await seedIepFull({ today: todayIn(SCHOOL_TIME_ZONE), studentId: student.id, teacher, coordinator, director });
   console.log(JSON.stringify({ student: student.full_name, studentId: student.id, ...result }, null, 2));
 } catch (error) {

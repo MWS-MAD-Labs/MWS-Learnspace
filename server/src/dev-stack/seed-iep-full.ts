@@ -5,7 +5,6 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepProgramService } from "../service/iep-program-service";
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
-import { IepReportPublicationService } from "../service/iep-report-publication-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportService } from "../service/iep-report-service";
 import { parseIsoDate } from "../utils/date";
@@ -207,8 +206,19 @@ const MONTHS = [
   },
 ];
 
-const MID_NARRATIVE =
-  "Selama tiga bulan pertama, Kirana menunjukkan perkembangan yang konsisten. Pada area membaca, Kirana bergerak dari mengenali bunyi huruf dengan bantuan gambar menuju membaca kata dasar dan kalimat pendek dengan sedikit petunjuk. Tujuan membaca kata dasar telah tercapai.\n\nPada area fokus dan interaksi sosial, Kirana semakin mampu bertahan pada tugas meja dan mulai menyapa teman dengan skrip sosial. Pada area menulis, kekuatan genggaman dan bentuk huruf membaik berkat latihan motorik halus. Tiga bulan ke depan kami akan memfokuskan pada kalimat sederhana, bergabung bermain, dan menulis dengan kerangka kalimat.";
+// What the teacher says of each goal at the middle of the semester: how it began, what was done, where it stands and what is still to grow.
+const GOAL_NOTES: Record<"read" | "focus" | "write", string> = {
+  read: "Pada awal semester Kirana baru mengenali bunyi huruf dengan bantuan gambar dan belum dapat merangkai suku kata, sehingga membaca instruksi tugas masih bergantung pada guru.\nKirana dibimbing melalui pendekatan fonik multisensori dan kartu kata bergambar dalam sesi pendek setiap hari, dengan pengulangan yang menyenangkan.\nPerkembangan saat ini menunjukkan arah yang positif: Kirana membaca kata dasar dari kartu dengan benar dan mulai membaca kalimat pendek dengan sedikit petunjuk. Area yang masih perlu dikuatkan adalah ketepatan pada huruf yang bentuknya mirip (b dan d) serta kelancaran pada kata baru.",
+  focus: "Di awal semester Kirana mudah teralih saat kelas ramai dan menunggu diajak sebelum bergabung bermain, sehingga tugas meja sering belum selesai pada waktunya.\nGuru memakai timer visual, jadwal bergambar, dan skrip sosial yang dilatih lewat bermain peran, serta menunjuk satu teman sebaya sebagai pendamping.\nSaat ini Kirana mampu bertahan pada tugas meja sekitar sepuluh menit dengan satu pengingat dan mulai menyapa teman tanpa diingatkan. Area yang masih menjadi tantangan adalah menjaga fokus saat suasana sangat ramai dan berpindah dari satu aktivitas ke aktivitas lain.",
+  write: "Pada awal semester genggaman pensil Kirana belum stabil, bentuk dan ukuran hurufnya belum konsisten, dan ia cepat lelah ketika harus menulis lebih dari satu baris.\nKirana berlatih motorik halus sebelum menulis, memakai buku bergaris tiga warna, dan menceritakan idenya secara lisan lebih dulu sebelum menuliskannya dengan kerangka kalimat.\nPerkembangan terkini menunjukkan Kirana dapat menulis kata dasar dengan bentuk huruf yang cukup benar dan satu kalimat pendek yang terbaca. Area yang masih perlu dikembangkan adalah konsistensi ukuran huruf pada baris kedua dan ejaan kata baru.",
+};
+
+// The note of a goal of the mid semester report, by what the goal is about.
+const noteOf = (goalText: string): string => {
+  const skill = (Object.keys(STATEMENT) as (keyof typeof STATEMENT)[]).find((key) => STATEMENT[key].some((text) => goalText.startsWith(text.slice(0, 40)))) ?? "read";
+  return GOAL_NOTES[skill];
+};
+
 const MID_RECOMMENDATIONS = [
   "Akan sangat baik apabila Bapak/Ibu melanjutkan kebiasaan membaca bersama sepuluh menit setiap malam dan membiarkan Kirana menunjuk kata yang ia kenal.",
   "Akan sangat baik apabila Bapak/Ibu memberi satu tugas rumah dua langkah dan memuji setiap langkah yang selesai.",
@@ -302,10 +312,10 @@ export async function seedIepFull({ today, studentId, teacher, coordinator, dire
       const mid = await reportOf(studentId, IepReportType.MID_SEMESTER, "2026-07-01", "2026-09-30");
       if (mid) {
         const found = await IepReportService.get(mid.id, teacher);
-        await IepReportService.setNarrative(mid.id, { expected_version: found.version, narrative: MID_NARRATIVE, recommendations: MID_RECOMMENDATIONS }, teacher);
+        await IepReportService.setNarrative(mid.id, { expected_version: found.version, narrative: "", recommendations: MID_RECOMMENDATIONS, goal_notes: found.current.snapshot.goals.map((goal) => ({ goal_id: goal.goal_id, text: noteOf(goal.goal_text) })) }, teacher);
         await approveReport(mid.id, teacher, coordinator, director);
         const approved = await IepReportService.get(mid.id, teacher);
-        await IepReportPublicationService.publish(mid.id, { expected_version: approved.version, expected_report_version_id: approved.current.id } as never, teacher).catch(() => undefined);
+        await IepReportDeliveryService.set(mid.id, { expected_version: approved.version, action: "SEND_NOW" } as never, teacher).catch(() => undefined);
         reports.MID_SEMESTER = mid.id;
       }
     }
@@ -315,8 +325,30 @@ export async function seedIepFull({ today, studentId, teacher, coordinator, dire
   const whole = await reportOf(studentId, IepReportType.SEMESTER, "2026-07-01", "2026-12-31");
   if (whole) {
     const found = await IepReportService.get(whole.id, teacher);
-    await IepReportService.setNarrative(whole.id, { expected_version: found.version, narrative: SEMESTER_NARRATIVE, recommendations: SEMESTER_RECOMMENDATIONS }, teacher);
+    await IepReportService.setNarrative(whole.id, { expected_version: found.version, narrative: SEMESTER_NARRATIVE, recommendations: SEMESTER_RECOMMENDATIONS, goal_notes: [] }, teacher);
     reports.SEMESTER = whole.id;
   }
   return { months: MONTHS.length, program: program.id, reports };
+}
+
+// Writes the note of each goal into a mid semester report that was made before the notes existed, in the report and in the copy the guardians
+// were given, since a report that is approved is not written any more. For the UAT only.
+export async function refreshIepMidNotes({ studentId }: { studentId: string }): Promise<{ reportId: string; goals: number } | null> {
+  const mid = await reportOf(studentId, IepReportType.MID_SEMESTER, "2026-07-01", "2026-09-30");
+  if (!mid) return null;
+  const versions = await prismaClient.iepReportVersion.findMany({ where: { report_id: mid.id }, select: { id: true, snapshot: true } });
+  let goals = 0;
+  for (const version of versions) {
+    const snapshot = version.snapshot as unknown as { goals: { goal_id: string; goal_text: string }[]; narrative?: string };
+    const goal_notes = snapshot.goals.map((goal) => ({ goal_id: goal.goal_id, text: noteOf(goal.goal_text) }));
+    goals = goal_notes.length;
+    await prismaClient.iepReportVersion.update({ where: { id: version.id }, data: { snapshot: { ...snapshot, narrative: "", goal_notes } as never } });
+  }
+  const copies = await prismaClient.iepReportPublication.findMany({ where: { report_id: mid.id }, select: { id: true, snapshot: true } });
+  for (const copy of copies) {
+    const held = copy.snapshot as unknown as { snapshot: { goals: { goal_id: string; goal_text: string }[] } };
+    const goal_notes = held.snapshot.goals.map((goal) => ({ goal_id: goal.goal_id, text: noteOf(goal.goal_text) }));
+    await prismaClient.iepReportPublication.update({ where: { id: copy.id }, data: { snapshot: { ...held, snapshot: { ...held.snapshot, narrative: "", goal_notes } } as never } });
+  }
+  return { reportId: mid.id, goals };
 }

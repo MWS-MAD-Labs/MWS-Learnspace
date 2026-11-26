@@ -166,6 +166,9 @@ export enum IepErrorMessage {
   EVIDENCE_REVISIONS_OPEN = "Mark every point of the revision as fixed before submitting the week",
   REPORT_NARRATIVE_NOT_ALLOWED = "Only a monthly, mid semester or semester report that was not sent for review can have a narrative",
   REPORT_NARRATIVE_REQUIRED = "The narrative is required",
+  REPORT_GOAL_NOTES_NOT_ALLOWED = "Only a mid semester report can have a note for each goal",
+  REPORT_GOAL_NOTE_UNKNOWN = "A note is for a goal that is not in the report",
+  REPORT_MID_NEEDS_MONTHS = "The monthly reports of these months are not approved yet:",
   REPORT_NOT_SUBMITTABLE = "Only a generated report, or one that needs a revision, can be sent for review",
   REPORT_NOT_IN_REVIEW = "This report is not waiting for this review",
   REPORT_VERSION_MISMATCH = "The report was generated again. Reload and try again.",
@@ -194,7 +197,10 @@ const MONTH_WORDS: IepReportWords = { ...PERIOD_WORDS, observation: "Descriptive
 
 export const IEP_REPORT_WORDS: Record<"WEEKLY" | "MONTHLY" | "MID_SEMESTER" | "SEMESTER", IepReportWords> = { WEEKLY: WEEK_WORDS, MONTHLY: MONTH_WORDS, MID_SEMESTER: PERIOD_WORDS, SEMESTER: PERIOD_WORDS };
 
-// The reports that go to the guardians on their own day: the weekly one when its week ends, the monthly one when its month ends, and the one
-// of the semester when the semester ends. The mid semester one is shared by hand.
-export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.MONTHLY, IepReportType.SEMESTER];
+// The reports that go to the guardians on their own day: the weekly one when its week ends, the monthly one when its month ends, the one of
+// the middle of the semester when it ends, and the one of the semester when the semester ends.
+export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WEEKLY, IepReportType.MONTHLY, IepReportType.MID_SEMESTER, IepReportType.SEMESTER];
+
+// What is said under each goal of the mid semester report: how it began, what was done, where it stands.
+export const IEP_GOAL_ACHIEVEMENT_TITLE = "Goal Achievement";
 export const isDeliveredBySchedule = (type: IepReportType) => DELIVERED_BY_SCHEDULE.includes(type);

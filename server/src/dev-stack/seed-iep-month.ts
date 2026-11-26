@@ -132,7 +132,7 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
   const monthly = await prismaClient.iepReport.findFirst({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate(period.start) }, period_end: { lte: parseIsoDate(period.end) } }, select: { id: true } });
   if (monthly) {
     const report = await IepReportService.get(monthly.id, teacher);
-    await IepReportService.setNarrative(monthly.id, { expected_version: report.version, narrative: written.narrative, recommendations: written.recommendations }, teacher);
+    await IepReportService.setNarrative(monthly.id, { expected_version: report.version, narrative: written.narrative, recommendations: written.recommendations, goal_notes: [] }, teacher);
   }
   return { weeks: weeks.length, goals: goals.length, photos, reportId: monthly?.id ?? null };
 }
@@ -143,6 +143,6 @@ export async function refreshIepMonthText({ month, studentId, teacher }: { month
   const found = await prismaClient.iepReport.findFirst({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate(`${month}-01`) }, period_end: { lte: parseIsoDate(`${month}-31`) } }, select: { id: true } });
   if (!found) return null;
   const report = await IepReportService.get(found.id, teacher);
-  await IepReportService.setNarrative(found.id, { expected_version: report.version, narrative: NARRATIVE, recommendations: RECOMMENDATIONS }, teacher);
+  await IepReportService.setNarrative(found.id, { expected_version: report.version, narrative: NARRATIVE, recommendations: RECOMMENDATIONS, goal_notes: [] }, teacher);
   return found.id;
 }

@@ -4,7 +4,7 @@ import { SCHOOL_COLOR, SCHOOL_COLOR_SOFT, SCHOOL_LETTERHEAD } from "../constants
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { IepReportType } from "../generated/prisma/client";
 import type { GuardianCopy } from "../model/iep-report-model";
-import { IEP_REPORT_WORDS } from "../constants/iep";
+import { IEP_GOAL_ACHIEVEMENT_TITLE, IEP_REPORT_WORDS } from "../constants/iep";
 import { groupWeeksByMonth, sheetGoals, sheetGroups, sheetPhotos, sheetWeekNotes } from "./iep-report-sheet";
 import { splitPoints } from "./iep-points";
 
@@ -112,7 +112,10 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         section.earlier.length > 0
           ? [{ text: words.earlier, bold: true, margin: [0, 0, 0, 2] }, grid([[label("Period"), label("Score", { alignment: "center" }), label("Response/Outcome")], ...progress], [90, 36, "*"])]
           : [];
-      return [...heading, goal, ...earlier];
+      // The middle of the semester says of each goal how it began, what was done and where it stands.
+      const said = copy.report_type === IepReportType.MID_SEMESTER ? snapshot.goal_notes?.find((note) => note.goal_id === section.goal.goal_id)?.text.trim() : undefined;
+      const achievement: Content[] = said ? [grid([[label(IEP_GOAL_ACHIEVEMENT_TITLE)], [{ stack: lines(said).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) }]], ["*"])] : [];
+      return [...heading, goal, ...earlier, ...achievement];
     }),
   );
   const pictures = sheetPhotos(snapshot).flatMap((photo) => {

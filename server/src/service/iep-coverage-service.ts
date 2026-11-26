@@ -51,13 +51,33 @@ export class IepCoverageService {
 
   // The same, for a report that exists. A summary stands on the weekly reports of its days: it is ready once every plan of its days that
   // asks for evidence has its weekly report approved, with no wait for its last day. A plan of weeks of no school, or with no goal, asks for none.
-  static async assertReportReady(report: { plan_id: string | null; student_id: string; period_start: Date; period_end: Date }) {
+  static async assertReportReady(report: { plan_id: string | null; student_id: string; period_start: Date; period_end: Date; report_type?: IepReportType }) {
     if (report.plan_id !== null) {
       await IepCoverageService.assertReady(report.plan_id, formatIsoDate(report.period_start));
       return;
     }
     const waiting = await IepCoverageService.weeksWaitedFor(report.student_id, report.period_start, report.period_end);
     if (waiting.length > 0) throw new ResponseError(409, `${IepErrorMessage.REPORT_SUMMARY_NOT_READY} ${waiting.join(", ")}`);
+    // The middle of the semester sums up its months: each must have its monthly report approved.
+    if (report.report_type === IepReportType.MID_SEMESTER) {
+      const months = await IepCoverageService.monthsWaitedFor(report.student_id, report.period_start, report.period_end);
+      if (months.length > 0) throw new ResponseError(409, `${IepErrorMessage.REPORT_MID_NEEDS_MONTHS} ${months.join(", ")}`);
+    }
+  }
+
+  // The months of a student in some days that have a plan with an approved weekly report and no approved monthly report over its days yet.
+  static async monthsWaitedFor(studentId: string, from: Date, to: Date): Promise<string[]> {
+    const plans = await prismaClient.iepPlan.findMany({
+      where: { student_id: studentId, period_start: { gte: from, lte: to }, reports: { some: { report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED } } },
+      select: { period_start: true, period_end: true },
+      orderBy: { period_start: "asc" },
+    });
+    const waiting: string[] = [];
+    for (const plan of plans) {
+      const approved = await prismaClient.iepReport.count({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, status: IepReportStatus.APPROVED, period_start: { lte: plan.period_end }, period_end: { gte: plan.period_start } } });
+      if (approved === 0) waiting.push(formatIsoDate(plan.period_start).slice(0, 7));
+    }
+    return waiting;
   }
 
   // The first days of the weeks of a student in some days that a summary still waits for: a plan that asks for evidence and has no approved

@@ -72,6 +72,12 @@ export class IepReportValidation {
       narrative: z.string({ error: IepErrorMessage.REPORT_NARRATIVE_REQUIRED }).trim().max(LIMITS.IEP_NARRATIVE_MAX),
       // What the parents are asked to do, one point each; may stay empty.
       recommendations: z.array(z.string().trim().min(1).max(LIMITS.IEP_RECOMMENDATION_MAX)).max(LIMITS.IEP_RECOMMENDATIONS_MAX).default([]),
+      // What is said of each goal (mid semester only), one note for a goal.
+      goal_notes: z
+        .array(z.object({ goal_id: z.uuid(IepErrorMessage.INVALID_ID), text: z.string().trim().min(1).max(LIMITS.IEP_GOAL_NOTE_MAX) }).strict())
+        .max(LIMITS.IEP_GOAL_NOTES_MAX)
+        .refine((notes) => new Set(notes.map((note) => note.goal_id)).size === notes.length, IepErrorMessage.REPORT_GOAL_NOTE_UNKNOWN)
+        .default([]),
     })
     .strict();
 

@@ -663,6 +663,56 @@ describe("the monthly, mid semester and semester reports", () => {
     expect(res.body.data!.current.snapshot.entries.map((item) => item.week_starting)).toEqual([W1, W2]);
   });
 
+  it("lets the SE teacher say something of each goal in the mid semester report, keeps it when it is built again, and refuses it in any other report", async () => {
+    await approvedWeeks([W1]);
+    const cookie = await signIn(teacher, WRITER);
+    const mid = (await summarize(cookie, "ana", MID)).body.data!;
+    const goalId = mid.current.snapshot.goals[0]!.goal_id;
+    const put = (id: string, body: Record<string, unknown>) => call<IepReportResponse>("PUT", `/api/iep/reports/${id}/narrative`, cookie, body);
+
+    const written = await put(mid.id, { expected_version: mid.version, narrative: "", recommendations: [], goal_notes: [{ goal_id: goalId, text: "  Kondisi awal, strategi, dan perkembangan.  " }] });
+
+    expect(written.status).toBe(200);
+    expect(written.body.data!.current.snapshot.goal_notes).toEqual([{ goal_id: goalId, text: "Kondisi awal, strategi, dan perkembangan." }]);
+    // A goal that is not in the report, two notes for one goal, and a text over the limit are refused.
+    const version = written.body.data!.version;
+    expect((await put(mid.id, { expected_version: version, narrative: "", goal_notes: [{ goal_id: "c4d10000-0000-4000-8000-0000000000ff", text: "x" }] })).status).toBe(400);
+    expect((await put(mid.id, { expected_version: version, narrative: "", goal_notes: [{ goal_id: goalId, text: "x" }, { goal_id: goalId, text: "y" }] })).status).toBe(400);
+    expect((await put(mid.id, { expected_version: version, narrative: "", goal_notes: [{ goal_id: goalId, text: "x".repeat(LIMITS.IEP_GOAL_NOTE_MAX + 1) }] })).status).toBe(400);
+    // The month has no note for a goal.
+    const month = (await summarize(cookie, "ana")).body.data!;
+    expect((await put(month.id, { expected_version: month.version, narrative: "x", goal_notes: [{ goal_id: goalId, text: "x" }] })).status).toBe(409);
+
+    // Another weekly report approved builds the report again and the note stays.
+    await approvedWeeks([W2]);
+    const again = (await summarize(cookie, "ana", MID)).body.data!;
+    expect(again.current.snapshot.goal_notes).toEqual([{ goal_id: goalId, text: "Kondisi awal, strategi, dan perkembangan." }]);
+  });
+
+  it("asks the monthly reports of its months to be approved before the mid semester report goes to review, and is scheduled for the guardians once approved", async () => {
+    await approvedWeeks([W1]);
+    const cookie = await signIn(teacher, WRITER);
+    const mid = (await summarize(cookie, "ana", MID)).body.data!;
+
+    const refused = await submit(cookie, mid);
+
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.body)).toContain("monthly reports");
+    const month = (await summarize(cookie, "ana")).body.data!;
+    const monthSent = (await submit(cookie, month)).body.data!;
+    const monthCoordinated = (await decide(await signIn(coordinator, MANAGER), "coordinator", monthSent)).body.data!;
+    await decide(await signIn(director, DIRECTOR), "director", monthCoordinated);
+    const fresh = (await summarize(cookie, "ana", MID)).body.data!;
+    const sent = (await submit(cookie, fresh)).body.data!;
+    expect(sent.status).toBe(IepReportStatus.COORDINATOR_REVIEW);
+    const coordinated = (await decide(await signIn(coordinator, MANAGER), "coordinator", sent)).body.data!;
+    const approved = (await decide(await signIn(director, DIRECTOR), "director", coordinated)).body.data!;
+
+    expect(approved.status).toBe(IepReportStatus.APPROVED);
+    expect(approved.delivery).toMatchObject({ state: "SCHEDULED" });
+    expect((await getReport(cookie, approved.id)).body.data!.delivery).toMatchObject({ can_send: true });
+  });
+
   it("is made by the system once a weekly report is approved, and grows with every weekly report approved after it", async () => {
     const cookie = await signIn(teacher, WRITER);
     expect((await summaryOf(cookie, "ana")).status).toBe(404);
