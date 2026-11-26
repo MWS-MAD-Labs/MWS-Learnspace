@@ -19,7 +19,6 @@
   import IepDocSection from "./IepDocSection.svelte";
   import IepMidMonths from "./IepMidMonths.svelte";
   import IepGoalReadList from "./IepGoalReadList.svelte";
-  import IepGoalScoreTable from "./IepGoalScoreTable.svelte";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import IepNarrativeNames from "./IepNarrativeNames.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
@@ -45,7 +44,6 @@
   const facts = $derived(mid.report ? studentFacts(mid.report, period) : []);
   const values = $derived(mid.report ? narrativeValues(mid.report, period) : undefined);
   const writingGoal = $derived(mid.part?.kind === "goal");
-  const scoreRows = $derived(goals.map((goal) => ({ id: goal.id, number: goal.number, text: goal.text, scores: goal.byMonth, final: goal.latest.score })));
   const monthColumns = $derived(columns.map((key) => ({ key, label: shortMonthLabel(`${key}-01`), title: monthYearLabel(`${key}-01`) })));
 
   // The report is read once here, for the bar at the top and for the panel at the end to tell the same.
@@ -96,7 +94,7 @@
     </header>
     {#if mid.report.can_submit === false && mid.report.status === "GENERATED" && summary.approved < summary.total}<p class="muted">{IepMidText.NEEDS_MONTHS}</p>{/if}
 
-    <IepDocSection id={SECTION.TARGETS} number={1} title={IepMidText.GOALS}>
+    <IepDocSection plain id={SECTION.TARGETS} number={1} title={IepMidText.GOALS}>
       {#if goals.length > 0}
         <IepGoalReadList {goals} details={false} />
       {:else}
@@ -104,15 +102,15 @@
       {/if}
     </IepDocSection>
 
-    <IepDocSection id={SECTION.GOALS} number={2} title={IepMonthSectionText.GOALS_PROGRESS}>
+    <IepDocSection plain id={SECTION.GOALS} number={2} title={IepMonthSectionText.GOALS_PROGRESS}>
       {#if goals.length > 0}
-        <IepGoalScoreTable rows={scoreRows} columns={monthColumns} caption={IepMonthSectionText.GOALS_PROGRESS} />
+        <IepGoalReadList {goals} columns={monthColumns} scoreOf={(goal) => goal.byMonth} scoresLabel={IepMidText.SCORES_BY_MONTH} final={IepMidText.SCORE} />
       {:else}
         <p class="muted">{IepMonthSectionText.NO_GOALS}</p>
       {/if}
     </IepDocSection>
 
-    <IepDocSection id={SECTION.ACHIEVEMENT} number={3} title={IepMidText.ACHIEVEMENT} needed={mid.canEdit && said < goals.length} editing={writingGoal} formId="mid-achievement-form" refusal={mid.refusal} onsubmit={() => mid.save()}>
+    <IepDocSection plain id={SECTION.ACHIEVEMENT} number={3} title={IepMidText.ACHIEVEMENT} needed={mid.canEdit && said < goals.length} editing={writingGoal} formId="mid-achievement-form" refusal={mid.refusal} onsubmit={() => mid.save()}>
       {#each goals as goal (goal.id)}
         <div class="achievement">
           <div class="head">
@@ -138,6 +136,7 @@
     </IepDocSection>
 
     <IepDocSection
+      plain
       id={SECTION.RECOMMENDATIONS}
       number={4}
       title={IepMonthSectionText.RECOMMENDATIONS}
@@ -160,11 +159,11 @@
       {/if}
     </IepDocSection>
 
-    <IepDocSection id={SECTION.MONTHS} number={5} title={IepMidText.MONTHS}>
+    <IepDocSection plain id={SECTION.MONTHS} number={5} title={IepMidText.MONTHS}>
       <IepMidMonths {studentId} rows={months} />
     </IepDocSection>
 
-    <IepDocSection id={SECTION.REPORT} number={6} title={IepMidText.REPORT}>
+    <IepDocSection plain id={SECTION.REPORT} number={6} title={IepMidText.REPORT}>
       <IepReportPanel {studentId} state={reportState} empty={IepMidText.NO_REPORT} onchanged={() => mid.load()} />
     </IepDocSection>
 
@@ -258,8 +257,22 @@
 
   .text {
     margin: 0;
-    color: var(--color-primary);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  // A dot between the parts of the line, not a comma.
+  .item + .item::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-inline-end: var(--space-3);
+    vertical-align: middle;
+    background: var(--color-border-strong);
+    border-radius: 50%;
   }
 </style>

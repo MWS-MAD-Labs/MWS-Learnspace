@@ -10,7 +10,7 @@
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { monthGoalRows, monthScore, monthSummary, monthWeekTabs, monthWeeks } from "#lib/utils/iep-month.ts";
+  import { monthGoalRows, monthSummary, monthWeekTabs, monthWeeks } from "#lib/utils/iep-month.ts";
   import { weekOfMonth, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { MONTH_SECTION, monthSectionItems } from "#lib/utils/iep-sections.ts";
   import { canWriteReports, reportPeriodLabel, reportWeekNotes } from "#lib/utils/iep-report.ts";
@@ -19,7 +19,6 @@
   import ClampedText from "./ClampedText.svelte";
   import IepDocSection from "./IepDocSection.svelte";
   import IepGoalReadList from "./IepGoalReadList.svelte";
-  import IepGoalScoreTable from "./IepGoalScoreTable.svelte";
   import LongPointsInput from "./LongPointsInput.svelte";
   import IepMonthWeeks from "./IepMonthWeeks.svelte";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
@@ -40,7 +39,6 @@
   const snapshot = $derived(monthState.report?.current.snapshot ?? null);
   const goals = $derived(snapshot ? monthGoalRows(snapshot) : []);
   const columns = $derived(monthWeeks(goals));
-  const scoreRows = $derived(goals.map((goal) => ({ id: goal.id, number: goal.number, text: goal.text, scores: goal.byWeek, final: monthScore(goal) })));
   const weekColumns = $derived(columns.map((week) => ({ key: week, label: `${IepMonthSectionText.WEEK_PREFIX}${weekOfMonth(week)}`, title: weekShortLabel(week) })));
   const notes = $derived(snapshot ? reportWeekNotes(snapshot) : []);
   const tabs = $derived(monthWeekTabs(notes));
@@ -103,17 +101,16 @@
       <IepWeekReviewBar state={reportState} {studentId} onrevise={() => reportState?.openRevision()} sendHosted={student.holdsActions("monthly")} />
     </header>
 
-    <IepDocSection id={SECTION.GOALS} number={1} title={IepMonthSectionText.GOALS_PROGRESS}>
+    <IepDocSection plain id={SECTION.GOALS} number={1} title={IepMonthSectionText.GOALS_PROGRESS}>
       {#if goals.length > 0}
-        <IepGoalScoreTable rows={scoreRows} columns={weekColumns} caption={IepMonthSectionText.GOALS_PROGRESS} />
+        <IepGoalReadList {goals} columns={weekColumns} scoreOf={(goal) => goal.byWeek} scoresLabel={IepMonthSectionText.SCORES} final={IepMonthSectionText.MONTH_SCORE} details />
         <p class="muted">{IepMonthSectionText.SCORE_NOTE}</p>
-        <IepGoalReadList {goals} />
       {:else}
         <p class="muted">{IepMonthSectionText.NO_GOALS}</p>
       {/if}
     </IepDocSection>
 
-    <IepDocSection id={SECTION.NOTES} number={2} title={IepMonthSectionText.NOTES}>
+    <IepDocSection plain id={SECTION.NOTES} number={2} title={IepMonthSectionText.NOTES}>
       {#if tab}
         <SegmentedControl id="month-week" legend={IepMonthSectionText.WEEK_TABS} options={tabs.map((item) => ({ value: item.week, label: item.label }))} value={tab.week} onchange={(value) => (picked = value)} />
         <dl class="read">
@@ -128,6 +125,7 @@
     </IepDocSection>
 
     <IepDocSection
+      plain
       id={SECTION.NARRATIVE}
       number={3}
       title={IepMonthSectionText.NARRATIVE}
@@ -154,6 +152,7 @@
     </IepDocSection>
 
     <IepDocSection
+      plain
       id={SECTION.RECOMMENDATIONS}
       number={4}
       title={IepMonthSectionText.RECOMMENDATIONS}
@@ -176,11 +175,11 @@
       {/if}
     </IepDocSection>
 
-    <IepDocSection id={SECTION.WEEKS} number={5} title={IepMonthSectionText.WEEKS}>
+    <IepDocSection plain id={SECTION.WEEKS} number={5} title={IepMonthSectionText.WEEKS}>
       <IepMonthWeeks {studentId} rows={weeks} />
     </IepDocSection>
 
-    <IepDocSection id={SECTION.REPORT} number={6} title={IepMonthSectionText.REPORT}>
+    <IepDocSection plain id={SECTION.REPORT} number={6} title={IepMonthSectionText.REPORT}>
       <IepReportPanel {studentId} state={reportState} empty={IepMonthSectionText.NO_REPORT} onchanged={() => monthState.load(month)} />
     </IepDocSection>
 
@@ -249,37 +248,22 @@
 
   .text {
     margin: 0;
-    color: var(--color-primary);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
-  .read {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    margin: var(--space-3) 0 0;
-    font-size: var(--text-sm);
-
-    > div {
-      display: grid;
-      grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
-      gap: var(--space-4);
-
-      @include mobile {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-1);
-      }
-    }
-
-    dt {
-      color: var(--color-text-muted);
-      font-weight: 600;
-    }
-
-    dd {
-      margin: 0;
-      color: var(--color-primary);
-    }
+  // A dot between the parts of the line, not a comma.
+  .item + .item::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-inline-end: var(--space-3);
+    vertical-align: middle;
+    background: var(--color-border-strong);
+    border-radius: 50%;
   }
 </style>

@@ -2714,6 +2714,8 @@ export enum PlanStatusText {
 export enum IepMidText {
   TITLE = "Mid Semester Report",
   GOALS = "Goals",
+  SCORES_BY_MONTH = "Scores by Month",
+  SCORE = "Score",
   ACHIEVEMENT = "Goal Achievement",
   ACHIEVEMENT_EMPTY = "Not written yet.",
   ACHIEVEMENT_LABEL = "How the goal began, what was done, and where it stands",

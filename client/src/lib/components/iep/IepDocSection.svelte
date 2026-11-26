@@ -21,10 +21,12 @@
     refusal?: string | null;
     onedit?: () => void;
     onsubmit?: () => void;
+    // The content is laid out as the sections of the IEP of the semester are: rows of a label and its words, plain text in the colour of the text.
+    plain?: boolean;
     children: Snippet;
   };
 
-  let { id, number, title, needed = false, editing = false, canEdit = false, formId = "weekly-form", refusal = null, onedit, onsubmit, children }: Props = $props();
+  let { id, number, title, needed = false, editing = false, canEdit = false, formId = "weekly-form", refusal = null, onedit, onsubmit, plain = false, children }: Props = $props();
 </script>
 
 <div class="card" class:editing class:needed id={id}>
@@ -40,6 +42,7 @@
         <form
           id={formId}
           class="body"
+          class:plain
           onsubmit={(event) => {
             event.preventDefault();
             onsubmit?.();
@@ -49,7 +52,7 @@
           {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
         </form>
       {:else}
-        <div class="body">{@render children()}</div>
+        <div class="body" class:plain>{@render children()}</div>
       {/if}
     </section>
   </Card>
@@ -101,6 +104,10 @@
     flex-direction: column;
     gap: var(--space-4);
     min-width: 0;
+  }
+
+  .body.plain :global {
+    @include program-form;
   }
 
   .refusal {
