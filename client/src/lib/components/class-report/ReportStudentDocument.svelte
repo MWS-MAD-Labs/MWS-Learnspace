@@ -2,16 +2,19 @@
   import { Check, Plus, Trash2 } from "@lucide/svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import { ActionBar, Button, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
-  import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+  import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, ReportReviewText, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import { HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportSectionId } from "#lib/utils/class-report.ts";
-  import type { ReportObjective } from "#lib/validation/class-report.ts";
+  import type { ReportObjective, ReportReviewEntry } from "#lib/validation/class-report.ts";
+  import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
+  import { reportTrail } from "#lib/utils/class-report-review.ts";
+  import { REPORT_TRAIL_ID } from "#lib/utils/class-report.ts";
 
   // One student for one month as a document of numbered sections, the same card as the month of the IEP: a section for each subject, read as it was
   // saved and written in place with the pencil, then the parts the homeroom teacher writes.
-  let { document }: { document: ReportDocumentState } = $props();
+  let { document, reviews = [] }: { document: ReportDocumentState; reviews?: readonly ReportReviewEntry[] } = $props();
 
   const student = $derived(document.student!);
   const fields = Object.values(ReportHomeroomField);
@@ -118,6 +121,10 @@
     </IepDocSection>
     </div>
   {/each}
+
+  <IepDocSection plain id={REPORT_TRAIL_ID} number={numberOf(fields.length)} title={ReportReviewText.TRAIL}>
+    <ReviewTrail steps={reportTrail(reviews)} empty={ReportReviewText.TRAIL_NONE} />
+  </IepDocSection>
 
   {#if document.editing}
     <ActionBar label={ClassReportText.EDITING} cancelLabel={ClassReportText.CANCEL} saveLabel={ClassReportText.SAVE} form="report-form" saving={document.saving} disabled={!document.canSave} oncancel={() => document.cancel()}>

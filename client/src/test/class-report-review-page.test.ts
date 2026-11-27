@@ -1,13 +1,11 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classReportDecisionPath, classReportPath, classReportSubmitPath } from "#lib/constants/api.ts";
+import { classReportDecisionPath, classReportOverviewPath, classReportPath, classReportSubmitPath } from "#lib/constants/api.ts";
 import { canReviewReports, reportTrail, reviewerStages } from "#lib/utils/class-report-review.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { ClassReportDecision } from "#lib/constants/class-report.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
-import { notReadyText } from "#lib/utils/class-report.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
@@ -25,10 +23,10 @@ vi.mock("$app/state", () => ({
   },
 }));
 
-const { default: Layout } = await import("../routes/(app)/classes/[id]/monthly-report/+layout.svelte");
+const { default: Harness } = await import("./harness/ReportBarHarness.svelte");
 
 const MONTH = "2026-11";
-const children = createRawSnippet(() => ({ render: () => "<p>Page</p>" }));
+const overview = { month: MONTH, status: "DRAFT", subjects: [], students: [] };
 const base = { id: "d0000000-0000-4000-8000-000000000001", month: MONTH, version: 3, subjects: [], not_ready_students: 0, reviews: [] };
 const report = (overrides: Record<string, unknown>) => ({ ...base, status: "DRAFT", can_send: false, can_submit: false, can_review: false, ...overrides });
 const posted = (fetchMock: ReturnType<typeof mockApi>) => {
@@ -39,33 +37,34 @@ const posted = (fetchMock: ReturnType<typeof mockApi>) => {
 describe("the review of the monthly report in the row of tabs", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/monthly?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report?month=${MONTH}`);
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows where the report stands and nothing to do to someone with no part in it", async () => {
-    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ status: "COORDINATOR_REVIEW" }))] });
-    render(Layout, { children });
+  it("shows where the report stands in the bar and nothing to do to someone with no part in it", async () => {
+    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ status: "COORDINATOR_REVIEW" }))], [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)] });
+    render(Harness);
 
     expect(await screen.findByText("Coordinator Review")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send to Coordinator" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
-  it("offers the homeroom teacher Send, off with how many students are not done while the report is not ready", async () => {
-    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 3 }))] });
-    render(Layout, { children });
+  it("offers the homeroom teacher Send, off while the report is not ready, with no sentence about why: the table says it", async () => {
+    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 3 }))], [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)] });
+    render(Harness);
 
     expect(await screen.findByRole("button", { name: "Send to Coordinator" })).toBeDisabled();
-    expect(screen.getByText("3 students are not done yet")).toBeInTheDocument();
+    expect(screen.queryByText(/not done yet/)).toBeNull();
   });
 
   it("sends the report after the homeroom teacher confirms, and the status follows", async () => {
     const fetchMock = mockApi({
+      [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)],
       [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, can_submit: true }))],
       [classReportSubmitPath(CLASS_ID, MONTH)]: [ok(report({ status: "COORDINATOR_REVIEW", version: 4 }))],
     });
-    render(Layout, { children });
+    render(Harness);
     const send = await screen.findByRole("button", { name: "Send to Coordinator" });
     expect(send).toBeEnabled();
 
@@ -80,10 +79,11 @@ describe("the review of the monthly report in the row of tabs", () => {
 
   it("gives the reviewer Approve and Request Revision at their stage, and approving asks first", async () => {
     const fetchMock = mockApi({
+      [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)],
       [classReportPath(CLASS_ID, MONTH)]: [ok(report({ status: "COORDINATOR_REVIEW", can_review: true }))],
       [classReportDecisionPath(CLASS_ID, MONTH, "coordinator")]: [ok(report({ status: "DIRECTOR_REVIEW", version: 4 }))],
     });
-    render(Layout, { children });
+    render(Harness);
     expect(await screen.findByRole("button", { name: "Request Revision" })).toBeInTheDocument();
 
     const clicked = userEvent.click(screen.getByRole("button", { name: "Approve" }));
@@ -97,10 +97,11 @@ describe("the review of the monthly report in the row of tabs", () => {
 
   it("sends the report back only with a reason, asked for in a dialog", async () => {
     const fetchMock = mockApi({
+      [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)],
       [classReportPath(CLASS_ID, MONTH)]: [ok(report({ status: "DIRECTOR_REVIEW", can_review: true }))],
       [classReportDecisionPath(CLASS_ID, MONTH, "director")]: [ok(report({ status: "REVISION_REQUESTED", version: 4 }))],
     });
-    render(Layout, { children });
+    render(Harness);
     await userEvent.click(await screen.findByRole("button", { name: "Request Revision" }));
     const send = await screen.findByRole("button", { name: "Send Back" });
     expect(send).toBeDisabled();
@@ -131,10 +132,5 @@ describe("who reviews and how the trail reads", () => {
       ["Sent to the coordinator", "Wali Kelas", ""],
     ]);
     expect(steps[0]!.when).toContain("2026");
-  });
-
-  it("says in words how many students are not done", () => {
-    expect(notReadyText(1)).toBe("1 student is not done yet");
-    expect(notReadyText(4)).toBe("4 students are not done yet");
   });
 });

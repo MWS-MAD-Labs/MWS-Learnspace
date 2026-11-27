@@ -125,6 +125,7 @@ export enum ClassTableText {
 }
 
 export enum ClassTabLabel {
+  OVERVIEW = "Overview",
   STUDENTS = "Students",
   ATTENDANCE = "Attendance",
   RECAP = "Recap",

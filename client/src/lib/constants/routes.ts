@@ -46,6 +46,7 @@ export const studentObservationsRoute = (studentId: string) => `${Route.OBSERVAT
 export const classRoute = (classId: string) => `${Route.CLASSES}/${encodeURIComponent(classId)}`;
 
 export enum ClassTab {
+  OVERVIEW = "overview",
   TEACHERS = "teachers",
   INTERVENTIONS = "interventions",
   ATTENDANCE = "attendance",
@@ -70,11 +71,11 @@ export const classInterventionRoute = (classId: string, interventionId: string) 
 export const MTSS_CATALOG_GOALS_ROUTE = `${Route.MTSS_CATALOG}/goals`;
 export const MTSS_CATALOG_STRATEGIES_ROUTE = `${Route.MTSS_CATALOG}/strategies`;
 
-// The Overview of the monthly report of a class, a sub tab of its own; the month is for the distribution and the students it looks at.
-export const classMonthlyReportRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.MONTHLY_REPORT}${month ? `?${new URLSearchParams({ month })}` : ""}`;
+// The Overview of a class: how its monthly reports stand. The month is for the distribution and the students it looks at.
+export const classOverviewRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.OVERVIEW}${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
-// The Monthly sub tab: the month with its students and subjects.
-export const classMonthlyReportMonthlyRoute = (classId: string, month?: string) => `${classMonthlyReportRoute(classId)}/monthly${month ? `?${new URLSearchParams({ month })}` : ""}`;
+// The monthly report of a class: the month with its students and subjects.
+export const classMonthlyReportRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.MONTHLY_REPORT}${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
 // One student of the monthly report of a class: the document of the month.
 export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string) =>

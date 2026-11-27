@@ -2,12 +2,14 @@
   import { ArrowLeft } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { AttendanceQuery } from "#lib/constants/api.ts";
   import { ClassTabLabel, ClassText } from "#lib/constants/copy.ts";
   import { Route, classAttendanceRoute } from "#lib/constants/routes.ts";
   import { ClassHeaderState } from "#lib/stores/class-header.svelte.ts";
+  import { provideTabBar } from "#lib/stores/tab-bar-context.ts";
+  import { TabBarState } from "#lib/stores/tab-bar.svelte.ts";
   import { defaultAttendanceDate } from "#lib/stores/attendance-day.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { classMeta } from "#lib/utils/academic.ts";
@@ -17,6 +19,10 @@
   let { children }: { children: Snippet } = $props();
 
   const classId = $derived(page.params.id ?? "");
+  // What a page puts at the right of the row of tabs (Send to Coordinator for the monthly report) is shown here, as in the IEP of a student.
+  const bar = new TabBarState();
+  bar.hosted = true;
+  provideTabBar(bar);
   // A new state per class, so moving between classes never shows the old header.
   const header = $derived(new ClassHeaderState(classId));
   const tabs = $derived(visibleClassTabs(session.user?.permissions ?? [], classId));
@@ -40,7 +46,7 @@
   {#if header.status === LoadStatus.OK && header.klass}
     <PageHeader title={header.klass.name} subtitle={classMeta(header.klass)} action={back} />
     <div class="tab-row">
-      <Tabs label={ClassTabLabel.NAVIGATION} {tabs} current={page.url.pathname} />
+      <div class="tabs-grow"><TabRow label={ClassTabLabel.NAVIGATION} {tabs} current={page.url.pathname} actions={bar.items} /></div>
       {#if attendanceWeekday}
         <p class="weekday">{attendanceWeekday}</p>
       {/if}
@@ -68,6 +74,11 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-4);
+  }
+
+  .tabs-grow {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .weekday {

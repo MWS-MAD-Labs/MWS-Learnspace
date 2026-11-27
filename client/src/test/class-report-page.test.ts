@@ -21,8 +21,8 @@ vi.mock("$app/state", () => ({
   },
 }));
 
-const { default: ReportPage } = await import("../routes/(app)/classes/[id]/monthly-report/monthly/+page.svelte");
-const { default: OverviewPage } = await import("../routes/(app)/classes/[id]/monthly-report/+page.svelte");
+const { default: ReportPage } = await import("../routes/(app)/classes/[id]/monthly-report/+page.svelte");
+const { default: OverviewPage } = await import("../routes/(app)/classes/[id]/overview/+page.svelte");
 const { default: StudentPage } = await import("../routes/(app)/classes/[id]/monthly-report/students/[studentId]/+page.svelte");
 
 const MONTH = "2026-11";
@@ -60,7 +60,7 @@ const routes = (canWrite: boolean) => ({
 describe("the monthly report tab of a class", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/monthly?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report?month=${MONTH}`);
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -81,26 +81,7 @@ describe("the monthly report tab of a class", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "October 2026: Open" }));
 
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/monthly?month=2026-10`, { replaceState: true });
-  });
-
-  it("reads the review trail of the month, newest first, or says the report was not sent", async () => {
-    mockApi({
-      ...routes(true),
-      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "REVISION_REQUESTED", reviews: [{ decision: "COORDINATOR_REVISION_REQUESTED", comment: "Add more.", actor_name: "Koordinator SE", created_at: "2026-11-27T04:00:00.000Z" }, { decision: "SUBMITTED", comment: "", actor_name: "Wali Kelas", created_at: "2026-11-26T04:00:00.000Z" }] }))],
-    });
-    render(ReportPage);
-
-    expect(await screen.findByRole("heading", { name: /Review Trail/ })).toBeInTheDocument();
-    expect(await screen.findByText("Sent back by the coordinator")).toBeInTheDocument();
-    expect(screen.getByText("Add more.")).toBeInTheDocument();
-    expect(screen.getByText("Sent to the coordinator")).toBeInTheDocument();
-  });
-
-  it("says the report has not been sent when the trail is empty", async () => {
-    mockApi(routes(true));
-    render(ReportPage);
-    expect(await screen.findByText("The report has not been sent yet.")).toBeInTheDocument();
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=2026-10`, { replaceState: true });
   });
 
   it("lists the subjects of the report with who writes each and whether its focus and objectives are written", async () => {
@@ -130,7 +111,7 @@ const progress = {
 describe("the overview of the monthly report of a class", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/overview`);
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -221,6 +202,26 @@ describe("the document of a student for the month", () => {
     expect(screen.queryByRole("complementary", { name: "Students" })).toBeNull();
   });
 
+  it("ends with the review trail of the month, newest first, or says the report was not sent", async () => {
+    mockApi({
+      ...routes(true),
+      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "REVISION_REQUESTED", reviews: [{ decision: "COORDINATOR_REVISION_REQUESTED", comment: "Add more.", actor_name: "Koordinator SE", created_at: "2026-11-27T04:00:00.000Z" }, { decision: "SUBMITTED", comment: "", actor_name: "Wali Kelas", created_at: "2026-11-26T04:00:00.000Z" }] }))],
+    });
+    const { unmount } = render(StudentPage);
+
+    expect(await screen.findByRole("heading", { name: /Review Trail/ })).toBeInTheDocument();
+    expect(await screen.findByText("Sent back by the coordinator")).toBeInTheDocument();
+    expect(screen.getByText("Add more.")).toBeInTheDocument();
+    expect(screen.getByText("Sent to the coordinator")).toBeInTheDocument();
+    unmount();
+  });
+
+  it("says the report has not been sent when the trail is empty", async () => {
+    mockApi(routes(true));
+    render(StudentPage);
+    expect(await screen.findByText("The report has not been sent yet.")).toBeInTheDocument();
+  });
+
   it("says the report is with the reviewers when it cannot be changed, and offers no pencil", async () => {
     mockApi({ ...routes(false), [classReportPath(CLASS_ID, MONTH)]: [ok(report(false, { status: "COORDINATOR_REVIEW" }))] });
     render(StudentPage);
@@ -229,10 +230,14 @@ describe("the document of a student for the month", () => {
     expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
   });
 
-  it("leads to the sheet of the student for the month", async () => {
+  it("leads to the sheet of the student for the month by the eye, the same eye as the report of the IEP, with no second way back", async () => {
     mockApi(routes(true));
     render(StudentPage);
-    expect(await screen.findByRole("link", { name: "View Sheet" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}/sheet?month=${MONTH}`);
+    await userEvent.click(await screen.findByRole("button", { name: "View" }));
+
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}/sheet?month=${MONTH}`);
+    expect(screen.queryByRole("link", { name: "View Sheet" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Back to Overview" })).toBeNull();
   });
 
   it("has one header for the student and does not repeat the class page's", async () => {

@@ -5,6 +5,7 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { stageOfStatus } from "#lib/utils/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import type { BarAction } from "#lib/stores/tab-bar.svelte.ts";
 import type { ClassReport } from "#lib/validation/class-report.ts";
 
 // The review of the monthly report of one class and month: what the person may do with it now, and doing it. The pages that show what the report says
@@ -37,6 +38,13 @@ export class ClassReportReviewState {
     this.status = LoadStatus.LOADING;
     this.asking = false;
     await this.load();
+  }
+
+  // Send to Coordinator for the row of tabs: shown to the one who sends, off until every student is done; none for anyone else.
+  get sendAction(): BarAction[] {
+    const report = this.report;
+    if (!report?.can_send) return [];
+    return [{ key: "send-report", label: ReportReviewText.SEND, primary: true, disabled: !report.can_submit || this.saving, loading: this.saving, run: () => void this.submit() }];
   }
 
   async load() {
