@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
-import { draftObjectives, levelName, levelsBody, monthLabel, objectivesBody, progressTone, readMonth, shiftMonth } from "#lib/utils/class-report.ts";
+import { draftObjectives, levelName, levelsBody, monthLabel, monthRailRows, objectivesBody, progressTone, readMonth, shiftMonth } from "#lib/utils/class-report.ts";
+import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import type { StudentReportSubject } from "#lib/validation/class-report.ts";
 
 describe("class report months", () => {
@@ -38,5 +39,19 @@ describe("class report levels and objectives", () => {
   it("keeps a level only for an objective the subject has", () => {
     const subject = { objectives: [{ id: "a", text: "One" }, { id: "b", text: "Two" }] } as StudentReportSubject;
     expect(levelsBody(subject, { a: 3, gone: 1 })).toEqual({ a: 3 });
+  });
+});
+
+describe("the card of months of a class report", () => {
+  it("says where each month with a report stands, and that the others are open", () => {
+    const statuses = new Map([["2026-09", ClassReportStatus.APPROVED], ["2026-10", ClassReportStatus.DIRECTOR_REVIEW], ["2026-08", ClassReportStatus.DRAFT]]);
+    const rows = monthRailRows("2026-11", null, statuses, new Date(2026, 10, 15));
+    const by = (month: string) => rows.find((row) => row.month === month)!;
+
+    expect(rows).toHaveLength(12);
+    expect([by("2026-09").word, by("2026-09").stages]).toEqual(["Approved", [StageLevel.FULL]]);
+    expect(by("2026-10").stages).toEqual([StageLevel.HALF]);
+    expect([by("2026-08").word, by("2026-08").stages]).toEqual(["Draft", [StageLevel.NONE]]);
+    expect([by("2026-07").word, by("2026-07").stages]).toEqual(["Open", [StageLevel.NONE]]);
   });
 });

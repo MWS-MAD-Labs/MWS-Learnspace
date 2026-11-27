@@ -12,6 +12,7 @@
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportRoute } from "#lib/constants/routes.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
+  import { ClassReportProgressState } from "#lib/stores/class-report-progress.svelte.ts";
   import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
@@ -23,6 +24,7 @@
   // The review of the month: its bar is at the top. Send to Coordinator is not here: it is in the row of tabs on the page of a student, where the report is opened.
   const review = new ClassReportReviewState();
   const report = $derived(new ClassReportState(classId, month));
+  const months = $derived(new ClassReportProgressState(classId));
 
   $effect(() => {
     const current = report;
@@ -33,14 +35,20 @@
   $effect(() => {
     void review.point(classId, month);
   });
+  // Where each month stands, reloaded when this report is sent or sent back.
+  $effect(() => {
+    const current = months;
+    void review.changes;
+    untrack(() => void current.load());
+  });
 </script>
 
-{#snippet months()}
-  <IepMonthPanel rows={monthRailRows(month, report.overview)} selected={month} onselect={(next) => goto(classMonthlyReportRoute(classId, next), { replaceState: true })} />
+{#snippet side()}
+  <IepMonthPanel rows={monthRailRows(month, report.overview, months.statuses)} selected={month} onselect={(next) => goto(classMonthlyReportRoute(classId, next), { replaceState: true })} />
 {/snippet}
 
 {#if report.status === LoadStatus.OK && report.overview && report.report}
-  <ReportShell side={months}>
+  <ReportShell {side}>
     <ClassReportReviewBar {review} />
     <IepDocSection plain id="report-overview" number={1} title={ClassReportText.OVERVIEW_TITLE}>
       <ReportOverview {classId} overview={report.overview} />

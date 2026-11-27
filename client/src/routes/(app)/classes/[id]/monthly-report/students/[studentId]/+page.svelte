@@ -11,6 +11,7 @@
   import { ClassReportText, ReportReviewText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportSheetRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
+  import { ClassReportProgressState } from "#lib/stores/class-report-progress.svelte.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
@@ -25,6 +26,7 @@
   const review = new ClassReportReviewState();
   const tabBar = useTabBar();
   const document = $derived(new ReportDocumentState(classId, month, studentId));
+  const months = $derived(new ClassReportProgressState(classId));
 
   $effect(() => {
     void review.point(classId, month);
@@ -35,6 +37,11 @@
   });
 
   $effect(() => {
+    const current = months;
+    void review.changes;
+    untrack(() => void current.load());
+  });
+  $effect(() => {
     const current = document;
     void review.changes;
     untrack(() => void current.load());
@@ -42,7 +49,7 @@
 </script>
 
 {#snippet side()}
-  <IepMonthPanel rows={monthRailRows(month, document.overview)} selected={month} onselect={(next) => goto(classMonthlyReportStudentRoute(classId, studentId, next), { replaceState: true })} />
+  <IepMonthPanel rows={monthRailRows(month, document.overview, months.statuses)} selected={month} onselect={(next) => goto(classMonthlyReportStudentRoute(classId, studentId, next), { replaceState: true })} />
   {#if document.student}<IepSectionsIndex sections={reportSectionItems(document.student, review.report?.reviews.length ?? 0, review.report?.delivery?.state === "SENT")} />{/if}
 {/snippet}
 

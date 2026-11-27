@@ -71,13 +71,18 @@ const NONE = StageLevel.NONE;
 export const progressLevel = (progress: ReportProgress) => (progress === ReportProgress.DONE ? StageLevel.FULL : progress === ReportProgress.PARTIAL ? StageLevel.HALF : NONE);
 
 // The twelve months up to this one or the one looked at, each marked with where the report of the month looked at stands.
-export function monthRailRows(selected: string, overview: ReportOverview | null, now: Date = new Date()): MonthPanelRow[] {
+// How far a report has come by its status alone, for the months that are not the one looked at: approved is whole, one with the reviewers or sent back is half.
+export const statusLevel = (status: ClassReportStatus) => (status === ClassReportStatus.APPROVED ? StageLevel.FULL : status === ClassReportStatus.DRAFT ? NONE : StageLevel.HALF);
+
+// `statuses` has the months that have a report, from the progress of the class; a month with none is open.
+export function monthRailRows(selected: string, overview: ReportOverview | null, statuses: ReadonlyMap<string, ClassReportStatus> = new Map(), now: Date = new Date()): MonthPanelRow[] {
   const last = [monthOf(now), selected].sort().at(-1)!;
   return Array.from({ length: 12 }, (_, index) => shiftMonth(last, index - 11)).map((month) => {
     const here = month === selected && overview !== null;
     const everyone = overview?.students.map((row) => studentProgress(row)) ?? [];
-    const word = here ? STATUS_LABEL[overview.status] : ClassReportText.OPEN;
-    const level = !here || everyone.length === 0 ? NONE : everyone.every((value) => value === ReportProgress.DONE) ? StageLevel.FULL : everyone.every((value) => value === ReportProgress.EMPTY) ? NONE : StageLevel.HALF;
+    const known = statuses.get(month);
+    const word = here ? STATUS_LABEL[overview.status] : known ? STATUS_LABEL[known] : ClassReportText.OPEN;
+    const level = !here ? (known ? statusLevel(known) : NONE) : everyone.length === 0 ? NONE : everyone.every((value) => value === ReportProgress.DONE) ? StageLevel.FULL : everyone.every((value) => value === ReportProgress.EMPTY) ? NONE : StageLevel.HALF;
     return { month, label: monthLabel(month), item: null, word, stages: [level], title: `${monthLabel(month)}: ${word}`, hasPlan: true };
   });
 }
