@@ -114,8 +114,9 @@ describe("the sheet and the PDF of a student for the month", () => {
     expect(document.header).toBeUndefined();
     expect(JSON.stringify((document.content as unknown[]).slice(0, 2))).toContain("MILLENNIA WORLD SCHOOL");
     expect(JSON.stringify(document.content).match(/MILLENNIA WORLD SCHOOL/g)).toHaveLength(1);
-    // A subject opens its paragraph in bold and the words run on from it.
-    expect(text).toContain('"text":"Math  ","bold":true'.replace("Math", testSubject("Math")));
+    // The name of a subject stands alone, bold, and its words are the paragraph after it.
+    expect(text).toContain(`"text":"${testSubject("Math")}","bold":true`);
+    expect(text).not.toContain(`"text":"${testSubject("Math")}  "`);
     const tables = JSON.stringify(document.content).match(/"headerRows":1/g) ?? [];
     expect(tables).toHaveLength(2);
     // The names of the levels of both scales head their tables, and the level reached is marked with a cross.

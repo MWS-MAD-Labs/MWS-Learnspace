@@ -15,12 +15,8 @@ export const classReportFileName = (sheet: Pick<ClassReportSheetResponse, "stude
   `${sheet.student.full_name} - Monthly Report ${sheet.month}.pdf`.replace(/[^A-Za-z0-9 ._-]/g, "").replace(/\s+/g, " ").trim();
 
 const paragraph = (text: string): Content => (text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777", margin: [0, 0, 0, 6] } : { text, alignment: "justify", margin: [0, 0, 0, 6] });
-// A paragraph of a subject: the name of the subject opens it in bold and the words run on from it.
-const subjectParagraph = (name: string, text: string): Content => ({
-  text: [{ text: `${name}  `, bold: true }, text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777" } : { text }],
-  alignment: "justify",
-  margin: [0, 0, 0, 6],
-});
+// A subject is a small heading of its own and its words are the paragraph below it.
+const subjectParagraph = (name: string, text: string): Content[] => [{ text: name, bold: true, margin: [0, 4, 0, 1], headlineLevel: 2 }, paragraph(text)];
 const heading = (text: string): Content => ({ text: text.toUpperCase(), bold: true, fontSize: 10.5, color: SCHOOL_COLOR, characterSpacing: 0.8, margin: [0, 8, 0, 3], headlineLevel: 1 });
 
 // The tables of objectives, one for each scale: a heading row with the names of its three levels, then each subject in a row of its own and under it
@@ -72,9 +68,9 @@ export function classReportDocument(sheet: ClassReportSheetResponse, photos: Rea
       { text: sheet.student.full_name, bold: true, fontSize: 16, alignment: "center", margin: [0, 0, 0, 2] },
       { text: `${sheet.class.name} | ${monthName(sheet.month)}${draft ? " | Draft" : ""}`, alignment: "center", color: "#555555", margin: [0, 0, 0, 8] },
       heading("Learning Focus"),
-      ...sheet.subjects.map((entry) => subjectParagraph(entry.subject.name, entry.focus)),
+      ...sheet.subjects.flatMap((entry) => subjectParagraph(entry.subject.name, entry.focus)),
       heading("Highlights"),
-      ...sheet.subjects.map((entry) => subjectParagraph(entry.subject.name, entry.highlight)),
+      ...sheet.subjects.flatMap((entry) => subjectParagraph(entry.subject.name, entry.highlight)),
       heading("Areas of Growth"),
       paragraph(sheet.areas_of_growth),
       heading("Goals for Next Month"),

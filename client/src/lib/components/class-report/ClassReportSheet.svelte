@@ -29,9 +29,10 @@
   {#if text.trim() !== ""}<p class="words">{text}</p>{:else}<p class="words empty">{ClassReportText.NOT_WRITTEN}</p>{/if}
 {/snippet}
 
-<!-- A subject opens its paragraph in bold and the words run on from it. -->
+<!-- A subject is a small heading of its own and its words are the paragraph below it. -->
 {#snippet byline(name: string, text: string)}
-  <p class="words"><strong class="lead">{name}</strong> {#if text.trim() !== ""}{text}{:else}<span class="empty">{ClassReportText.NOT_WRITTEN}</span>{/if}</p>
+  <h3>{name}</h3>
+  {@render words(text)}
 {/snippet}
 
 <article class="document">
@@ -141,10 +142,13 @@
     break-after: avoid;
   }
 
-  .lead {
+  h3 {
+    margin: 2.5mm 0 0.5mm;
     font-family: var(--font-body);
+    font-size: 10pt;
+    font-weight: 700;
+    break-after: avoid;
   }
-
 
   .words {
     margin: 0 0 2mm;

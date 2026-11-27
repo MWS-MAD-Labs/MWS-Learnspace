@@ -66,9 +66,11 @@ describe("the sheet of a student for the month", () => {
     // One Kop, at the top of the first page.
     expect(screen.getAllByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toHaveLength(1);
     expect(screen.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
-    // A subject opens its paragraph; the subjects have no headings of their own under Learning Focus and Highlights.
-    expect(screen.queryByRole("heading", { name: "Mathematics" })).toBeNull();
-    expect(screen.getAllByText("Mathematics")).toHaveLength(3);
+    // Under Learning Focus and under Highlights a subject is a heading of its own, and its words are the paragraph below it, not run on from the name.
+    const math = screen.getAllByRole("heading", { name: "Mathematics", level: 3 });
+    expect(math).toHaveLength(2);
+    expect(math[0]!.nextElementSibling).toHaveTextContent("Circles and volume.");
+    expect(math[1]!.nextElementSibling).toHaveTextContent("Good with circles.");
     expect(screen.getByText("Your progress is clear, Ana!")).toBeInTheDocument();
     // Art has no focus, no highlight, and the goals are empty: each says so.
     expect(screen.getAllByText("Not written yet.").length).toBe(3);
