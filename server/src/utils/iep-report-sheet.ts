@@ -58,3 +58,9 @@ export function groupWeeksByMonth<T extends { week_starting: string }>(items: re
   }
   return [...months.entries()].map(([month, entries]) => ({ month, items: entries }));
 }
+
+// The score of a goal in a month: the one of the last week it was written in that month, or none when it was not written then.
+export function sheetMonthScore(snapshot: IepReportSnapshot, goalId: string, month: string): number | null {
+  const entries = snapshot.entries.filter((entry) => entry.goal_id === goalId && entry.week_starting.startsWith(month)).sort((a, b) => a.week_starting.localeCompare(b.week_starting));
+  return entries.at(-1)?.score ?? null;
+}

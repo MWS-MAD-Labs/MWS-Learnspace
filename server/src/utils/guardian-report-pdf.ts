@@ -5,7 +5,7 @@ import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interface
 import { IepReportType } from "../generated/prisma/client";
 import type { GuardianCopy } from "../model/iep-report-model";
 import { IEP_GOAL_ACHIEVEMENT_TITLE, IEP_REPORT_WORDS } from "../constants/iep";
-import { groupWeeksByMonth, sheetGoals, sheetGroups, sheetPhotos, sheetWeekNotes } from "./iep-report-sheet";
+import { groupWeeksByMonth, sheetGoals, sheetGroups, sheetMonthScore, sheetPhotos, sheetWeekNotes } from "./iep-report-sheet";
 import { splitPoints } from "./iep-points";
 
 // Nothing in the sheet reaches for a file or an address: it is made from the report and the photos given, in the standard serif of PDF.
@@ -68,6 +68,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
   const notes = [...sheetWeekNotes(snapshot)].reverse();
   const words = IEP_REPORT_WORDS[copy.report_type];
   const weekly = copy.report_type === IepReportType.WEEKLY;
+  const mid = copy.report_type === IepReportType.MID_SEMESTER;
   const when = weekly ? weekName(copy.period_start) : periodLabel(copy.period_start, copy.period_end);
   // The notes of a week under the name of its week, and for a month or a semester under the month, the first month first.
   const weeks = (pick: (note: (typeof notes)[number]) => string[]): Content => {
@@ -135,6 +136,63 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
           },
         ]
       : [];
+  const generalBody: Content[] = [
+      { text: `A. ${words.progress}`, bold: true, margin: [0, 4, 0, 4] },
+      ...goalTables,
+      { text: "Scoring Guide", bold: true, margin: [0, 2, 0, 2] },
+      grid(SCORES.map((score, index): TableCell[] => [label(`${index + 1} = ${score.name}`), { text: score.meaning, fontSize: 8.5 }]), [110, "*"]),
+      // What the teacher made of the period and what the parents are asked to do, after the scores they stand on.
+      ...(snapshot.narrative?.trim() ? [grid([[label(words.observation)], [{ stack: lines(snapshot.narrative).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) }]], ["*"])] : []),
+      ...(snapshot.recommendations?.length ? [grid([[label(words.recommendations)], [{ ul: snapshot.recommendations, margin: [0, 0, 0, 2] }]], ["*"])] : []),
+      grid(
+        [
+          [label(`B. ${words.strengths}`)],
+          [weeks((week) => lines(week.strengths))],
+          [label(`C. ${words.challenges}`)],
+          [weeks((week) => lines(week.challenges))],
+          [label("Special Note")],
+          [weeks((week) => (week.special_note ? lines(week.special_note) : []))],
+          [label("D. Home-School Connection")],
+          [weeks((week) => week.home_school_points)],
+        ],
+        ["*"],
+      ),
+      ...documentation,
+  ];
+  // The middle of the semester as the school writes it: the goals, a table of scores with the score marked, what was said of each goal, and what the
+  // parents are asked to do. The weeks and the photos are in the monthly reports.
+  const sections = sheetGoals(snapshot);
+  const markedAt = (score: number, at: number) => ({ text: score === at ? MARK : "", bold: true, alignment: "center" as const });
+  const monthTitles = [...new Set(snapshot.entries.map((entry) => entry.week_starting.slice(0, 7)))].sort();
+  const midBody: Content[] = [
+    { text: "A. Goals", bold: true, margin: [0, 4, 0, 4] },
+    grid(sections.map((section): TableCell[] => [{ text: `Goal ${section.number}`, bold: true }, { stack: lines(section.goal.goal_text).map((text): Content => ({ text })) }]), [52, "*"]),
+    { text: `B. ${words.progress}`, bold: true, margin: [0, 4, 0, 4] },
+    grid(
+      [[label("Goal"), ...SCORES.map((score, index) => label(`${index + 1} (${score.name})`, { alignment: "center", fontSize: 7.5 }))], ...sections.map((section): TableCell[] => [{ text: `Goal ${section.number}: ${lines(section.goal.goal_text)[0] ?? ""}` }, ...SCORES.map((_, index) => markedAt(section.latest.score, index + 1))])],
+      ["*", 48, 48, 48, 48, 48],
+    ),
+    ...(monthTitles.length > 0
+      ? [
+          { text: "Scores by Month", bold: true, margin: [0, 2, 0, 2] } as Content,
+          grid(
+            [[label("Goal"), ...monthTitles.map((month) => label(monthTitle(month), { alignment: "center", fontSize: 8 }))], ...sections.map((section): TableCell[] => [{ text: `Goal ${section.number}` }, ...monthTitles.map((month) => ({ text: String(sheetMonthScore(snapshot, section.goal.goal_id, month) ?? "-"), alignment: "center" as const }))])],
+            ["*", ...monthTitles.map(() => 62)],
+          ),
+        ]
+      : []),
+    { text: `C. ${IEP_GOAL_ACHIEVEMENT_TITLE}`, bold: true, margin: [0, 4, 0, 4], headlineLevel: 1 },
+    ...sections.map((section): Content => {
+      const said = snapshot.goal_notes?.find((note) => note.goal_id === section.goal.goal_id)?.text.trim();
+      return {
+        stack: [{ text: `Goal ${section.number}: ${lines(section.goal.goal_text)[0] ?? ""}`, bold: true, margin: [0, 0, 0, 2] }, ...(said ? lines(said).map((text): Content => ({ text, margin: [0, 0, 0, 3] })) : [{ text: "-" } as Content])],
+        margin: [0, 0, 0, 8],
+      };
+    }),
+    ...(snapshot.recommendations?.length ? [{ text: `D. ${words.recommendations}`, bold: true, margin: [0, 4, 0, 4], headlineLevel: 1 } as Content, { ul: snapshot.recommendations, margin: [0, 0, 0, 8] } as Content] : []),
+    { text: "Scoring Guide", bold: true, margin: [0, 2, 0, 2] },
+    grid(SCORES.map((score, index): TableCell[] => [label(`${index + 1} = ${score.name}`), { text: score.meaning, fontSize: 8.5 }]), [110, "*"]),
+  ];
   return {
     pageSize: "A4",
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
@@ -182,27 +240,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         ],
         [110, "*"],
       ),
-      { text: `A. ${words.progress}`, bold: true, margin: [0, 4, 0, 4] },
-      ...goalTables,
-      { text: "Scoring Guide", bold: true, margin: [0, 2, 0, 2] },
-      grid(SCORES.map((score, index): TableCell[] => [label(`${index + 1} = ${score.name}`), { text: score.meaning, fontSize: 8.5 }]), [110, "*"]),
-      // What the teacher made of the period and what the parents are asked to do, after the scores they stand on.
-      ...(snapshot.narrative?.trim() ? [grid([[label(words.observation)], [{ stack: lines(snapshot.narrative).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) }]], ["*"])] : []),
-      ...(snapshot.recommendations?.length ? [grid([[label(words.recommendations)], [{ ul: snapshot.recommendations, margin: [0, 0, 0, 2] }]], ["*"])] : []),
-      grid(
-        [
-          [label(`B. ${words.strengths}`)],
-          [weeks((week) => lines(week.strengths))],
-          [label(`C. ${words.challenges}`)],
-          [weeks((week) => lines(week.challenges))],
-          [label("Special Note")],
-          [weeks((week) => (week.special_note ? lines(week.special_note) : []))],
-          [label("D. Home-School Connection")],
-          [weeks((week) => week.home_school_points)],
-        ],
-        ["*"],
-      ),
-      ...documentation,
+      ...(mid ? midBody : generalBody),
       grid(
         [
           [label("SE Teacher", { alignment: "center" }), label("Coordinator SE", { alignment: "center" })],
