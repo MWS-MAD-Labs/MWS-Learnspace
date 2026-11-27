@@ -6,8 +6,6 @@ import { MARGIN, MARK, grid, label, pdfmake, schoolFooter, schoolKop } from "./p
 
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
-// The Kop is at the head of every page, so the page starts below it.
-const TOP = 122;
 const NOT_WRITTEN = "Not written yet.";
 
 export const classReportTitle = (sheet: Pick<ClassReportSheetResponse, "student" | "month">) => `Monthly Report, ${sheet.student.full_name}, ${monthName(sheet.month)}`;
@@ -17,7 +15,13 @@ export const classReportFileName = (sheet: Pick<ClassReportSheetResponse, "stude
   `${sheet.student.full_name} - Monthly Report ${sheet.month}.pdf`.replace(/[^A-Za-z0-9 ._-]/g, "").replace(/\s+/g, " ").trim();
 
 const paragraph = (text: string): Content => (text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777", margin: [0, 0, 0, 6] } : { text, alignment: "justify", margin: [0, 0, 0, 6] });
-const heading = (text: string): Content => ({ text, bold: true, fontSize: 11, color: SCHOOL_COLOR, margin: [0, 6, 0, 3], headlineLevel: 1 });
+// A paragraph of a subject: the name of the subject opens it in bold and the words run on from it.
+const subjectParagraph = (name: string, text: string): Content => ({
+  text: [{ text: `${name}  `, bold: true }, text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777" } : { text }],
+  alignment: "justify",
+  margin: [0, 0, 0, 6],
+});
+const heading = (text: string): Content => ({ text: text.toUpperCase(), bold: true, fontSize: 10.5, color: SCHOOL_COLOR, characterSpacing: 0.8, margin: [0, 8, 0, 3], headlineLevel: 1 });
 
 // The tables of objectives, one for each scale: a heading row with the names of its three levels, then each subject in a row of its own and under it
 // its objectives with the level of the student marked. The scale of the first levels comes first, as the school has it.
@@ -41,20 +45,21 @@ export function classReportDocument(sheet: ClassReportSheetResponse): TDocumentD
   const draft = sheet.status !== ClassReportStatus.APPROVED;
   return {
     pageSize: "A4",
-    pageMargins: [MARGIN, TOP, MARGIN, MARGIN],
+    pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
     defaultStyle: { font: "Times", fontSize: 10, lineHeight: 1.2 },
     info: { title: classReportTitle(sheet) },
     // A heading is not left alone at the foot of a page.
     pageBreakBefore: (current, queries) => current.headlineLevel === 1 && queries.getFollowingNodesOnPage().length === 0,
-    header: () => ({ margin: [MARGIN, 28, MARGIN, 0], stack: schoolKop() }),
     footer: schoolFooter(`Confidential: written for the family of ${sheet.student.full_name}.`),
     content: [
+      // The Kop is at the head of the first page only.
+      ...schoolKop(),
       { text: sheet.student.full_name, bold: true, fontSize: 16, alignment: "center", margin: [0, 0, 0, 2] },
       { text: `${sheet.class.name} | ${monthName(sheet.month)}${draft ? " | Draft" : ""}`, alignment: "center", color: "#555555", margin: [0, 0, 0, 8] },
       heading("Learning Focus"),
-      ...sheet.subjects.flatMap((entry): Content[] => [{ text: entry.subject.name, bold: true, margin: [0, 2, 0, 1] }, paragraph(entry.focus)]),
+      ...sheet.subjects.map((entry) => subjectParagraph(entry.subject.name, entry.focus)),
       heading("Highlights"),
-      ...sheet.subjects.flatMap((entry): Content[] => [{ text: entry.subject.name, bold: true, margin: [0, 2, 0, 1] }, paragraph(entry.highlight)]),
+      ...sheet.subjects.map((entry) => subjectParagraph(entry.subject.name, entry.highlight)),
       heading("Areas of Growth"),
       paragraph(sheet.areas_of_growth),
       heading("Goals for Next Month"),

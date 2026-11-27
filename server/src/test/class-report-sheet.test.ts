@@ -100,7 +100,7 @@ describe("the sheet and the PDF of a student for the month", () => {
     expect((await call("GET", sheetUrl(ana), await signIn(people.create("sheet-no-permission"), []))).status).toBe(403);
   });
 
-  it("has the Kop at the head of every page, the words of the teachers, and a table for each scale with the level marked", async () => {
+  it("has the Kop at the head of the first page, the words of the teachers, and a table for each scale with the level marked", async () => {
     const sheet = (await call<ClassReportSheetResponse>("GET", sheetUrl(ana), await signIn(homeroom))).body.data!;
 
     const document = classReportDocument(sheet);
@@ -110,7 +110,12 @@ describe("the sheet and the PDF of a student for the month", () => {
     expect(text).toContain("Circles and volume.");
     expect(text).toContain("Ana did well in Art.");
     expect(text).toContain("Draft");
-    expect(JSON.stringify((document.header as () => unknown)())).toContain("MILLENNIA WORLD SCHOOL");
+    // The Kop is at the head of the first page only: in the content, and no header repeats it.
+    expect(document.header).toBeUndefined();
+    expect(JSON.stringify((document.content as unknown[]).slice(0, 2))).toContain("MILLENNIA WORLD SCHOOL");
+    expect(JSON.stringify(document.content).match(/MILLENNIA WORLD SCHOOL/g)).toHaveLength(1);
+    // A subject opens its paragraph in bold and the words run on from it.
+    expect(text).toContain('"text":"Math  ","bold":true'.replace("Math", testSubject("Math")));
     const tables = JSON.stringify(document.content).match(/"headerRows":1/g) ?? [];
     expect(tables).toHaveLength(2);
     // The names of the levels of both scales head their tables, and the level reached is marked with a cross.
