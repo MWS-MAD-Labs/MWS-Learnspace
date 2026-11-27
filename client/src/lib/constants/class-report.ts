@@ -12,8 +12,29 @@ export enum ReportProgress {
 
 export enum ClassReportStatus {
   DRAFT = "DRAFT",
-  IN_REVIEW = "IN_REVIEW",
+  COORDINATOR_REVIEW = "COORDINATOR_REVIEW",
+  REVISION_REQUESTED = "REVISION_REQUESTED",
+  DIRECTOR_REVIEW = "DIRECTOR_REVIEW",
   APPROVED = "APPROVED",
+}
+
+// What a review decided; the stage is in the name, as the server keeps it.
+export enum ClassReportDecision {
+  SUBMITTED = "SUBMITTED",
+  COORDINATOR_APPROVED = "COORDINATOR_APPROVED",
+  COORDINATOR_REVISION_REQUESTED = "COORDINATOR_REVISION_REQUESTED",
+  DIRECTOR_APPROVED = "DIRECTOR_APPROVED",
+  DIRECTOR_REVISION_REQUESTED = "DIRECTOR_REVISION_REQUESTED",
+}
+
+export enum ClassReportStage {
+  COORDINATOR = "coordinator",
+  DIRECTOR = "director",
+}
+
+export enum ClassReportCommand {
+  APPROVE = "APPROVE",
+  REQUEST_REVISION = "REQUEST_REVISION",
 }
 
 export enum ReportHomeroomField {
@@ -39,7 +60,9 @@ export const PROGRESS_LABEL: Record<ReportProgress, string> = {
 
 export const STATUS_LABEL: Record<ClassReportStatus, string> = {
   [ClassReportStatus.DRAFT]: "Draft",
-  [ClassReportStatus.IN_REVIEW]: "In Review",
+  [ClassReportStatus.COORDINATOR_REVIEW]: "Coordinator Review",
+  [ClassReportStatus.REVISION_REQUESTED]: "Revision Requested",
+  [ClassReportStatus.DIRECTOR_REVIEW]: "Principal Review",
   [ClassReportStatus.APPROVED]: "Approved",
 };
 
@@ -85,6 +108,35 @@ export enum ReportSheetText {
   FAILED = "The sheet could not be loaded.",
   FOOTER = "Confidential: written for the family of",
   DRAFT = "Draft",
+}
+
+export const DECISION_LABEL: Record<ClassReportDecision, string> = {
+  [ClassReportDecision.SUBMITTED]: "Sent to the coordinator",
+  [ClassReportDecision.COORDINATOR_APPROVED]: "Approved by the coordinator",
+  [ClassReportDecision.COORDINATOR_REVISION_REQUESTED]: "Sent back by the coordinator",
+  [ClassReportDecision.DIRECTOR_APPROVED]: "Approved by the principal",
+  [ClassReportDecision.DIRECTOR_REVISION_REQUESTED]: "Sent back by the principal",
+};
+
+export enum ReportReviewText {
+  SEND = "Send to Coordinator",
+  APPROVE = "Approve",
+  REQUEST_REVISION = "Request Revision",
+  NOT_READY = "students are not done yet",
+  NOT_READY_ONE = "student is not done yet",
+  APPROVE_TITLE = "Approve This Report",
+  APPROVE_MESSAGE = "The report of the whole class for this month goes on, and its words cannot be changed until it is sent back.",
+  SEND_TITLE = "Send to the Coordinator",
+  SEND_MESSAGE = "The report of the whole class for this month is locked while it is reviewed.",
+  REVISION_TITLE = "Send the Report Back",
+  COMMENT_LABEL = "What should change",
+  CONFIRM_REVISION = "Send Back",
+  CLOSE = "Close",
+  TRAIL = "Review Trail",
+  TRAIL_NONE = "The report has not been sent yet.",
+  LOCKED = "This report is with the reviewers, so it cannot be changed now.",
+  REFUSED = "It could not be done.",
+  CONFLICT = "The report changed. It has been loaded again.",
 }
 
 export enum ReportSubTabLabel {

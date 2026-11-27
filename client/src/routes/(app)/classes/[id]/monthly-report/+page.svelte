@@ -13,16 +13,19 @@
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportRoute } from "#lib/constants/routes.ts";
   import { ClassReportProgressState } from "#lib/stores/class-report-progress.svelte.ts";
+  import { useReportReview } from "#lib/stores/class-report-review-context.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
   import { SUBJECT_COLORS, monthOptions, monthRow, trendSeries } from "#lib/utils/class-report-progress.ts";
 
   const classId = $derived(page.params.id ?? "");
   const asked = $derived(page.url.searchParams.get("month") ?? undefined);
+  const review = useReportReview();
   const overview = $derived(new ClassReportProgressState(classId));
 
   $effect(() => {
     const current = overview;
     const month = asked;
+    void review?.changes;
     untrack(() => void current.load(month));
   });
 

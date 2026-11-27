@@ -344,6 +344,8 @@ export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiP
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
 export const classReportSheetPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/sheet`;
 export const classReportSheetPdfPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportSheetPath(classId, month, studentId)}/pdf`;
+export const classReportSubmitPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/submit`;
+export const classReportDecisionPath = (classId: string, month: string, stage: string): ClassReportPath => `${reportPath(classId, month)}/${stage}-decision`;
 export type ClassReportProgressPath = `${ApiPath.CLASSES}/${string}/report-progress${string}`;
 export const classReportProgressPath = (classId: string, month?: string): ClassReportProgressPath =>
   `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/report-progress${month ? `?${new URLSearchParams({ month })}` : ""}`;

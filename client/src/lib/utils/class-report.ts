@@ -1,4 +1,4 @@
-import { ClassReportStatus, ClassReportText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
@@ -30,7 +30,23 @@ export const progressTone = (progress: ReportProgress) =>
   progress === ReportProgress.DONE ? BadgeTone.SUCCESS : progress === ReportProgress.PARTIAL ? BadgeTone.WARNING : BadgeTone.NEUTRAL;
 
 export const statusTone = (status: ClassReportStatus) =>
-  status === ClassReportStatus.APPROVED ? BadgeTone.SUCCESS : status === ClassReportStatus.IN_REVIEW ? BadgeTone.INFO : BadgeTone.NEUTRAL;
+  status === ClassReportStatus.APPROVED
+    ? BadgeTone.SUCCESS
+    : status === ClassReportStatus.REVISION_REQUESTED
+      ? BadgeTone.WARNING
+      : status === ClassReportStatus.COORDINATOR_REVIEW || status === ClassReportStatus.DIRECTOR_REVIEW
+        ? BadgeTone.INFO
+        : BadgeTone.NEUTRAL;
+
+// The stage a report waits at, which the reviewer of that stage decides; none while it is written or approved.
+export const stageOfStatus = (status: ClassReportStatus): ClassReportStage | null =>
+  status === ClassReportStatus.COORDINATOR_REVIEW ? ClassReportStage.COORDINATOR : status === ClassReportStatus.DIRECTOR_REVIEW ? ClassReportStage.DIRECTOR : null;
+
+// The report is with the reviewers or done, so what it says cannot be changed.
+export const isLocked = (status: ClassReportStatus) => status !== ClassReportStatus.DRAFT && status !== ClassReportStatus.REVISION_REQUESTED;
+
+// Why Send is off, in words: how many students are not done.
+export const notReadyText = (count: number) => `${count} ${count === 1 ? ReportReviewText.NOT_READY_ONE : ReportReviewText.NOT_READY}`;
 
 // What the teacher of a subject has written of the class for the month: the focus and at least one objective.
 export const sectionReady = (section: ReportSection) => section.focus.length > 0 && section.objectives.length > 0;

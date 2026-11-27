@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
@@ -19,7 +19,18 @@ export const reportSectionSchema = z.object({
 });
 
 export const classReportResponseSchema = z.object({
-  data: z.object({ id: z.uuid(), month: z.string(), status: z.enum(ClassReportStatus), version: z.number().int(), subjects: z.array(reportSectionSchema).max(LIMITS.REPORT_SUBJECTS_MAX) }),
+  data: z.object({
+    id: z.uuid(),
+    month: z.string(),
+    status: z.enum(ClassReportStatus),
+    version: z.number().int(),
+    subjects: z.array(reportSectionSchema).max(LIMITS.REPORT_SUBJECTS_MAX),
+    can_send: z.boolean(),
+    can_submit: z.boolean(),
+    can_review: z.boolean(),
+    not_ready_students: z.number().int().min(0),
+    reviews: z.array(z.object({ decision: z.enum(ClassReportDecision), comment: z.string().max(LIMITS.REPORT_COMMENT_MAX), actor_name: z.string().max(LIMITS.MEMBER_NAME_MAX), created_at: z.string() })).max(LIMITS.REPORT_REVIEWS_MAX),
+  }),
 });
 
 export const reportOverviewResponseSchema = z.object({
@@ -59,6 +70,7 @@ export const studentReportResponseSchema = z.object({
   }),
 });
 
+export type ReportReviewEntry = ClassReport["reviews"][number];
 export type ReportObjective = z.infer<typeof objective>;
 export type ClassReport = z.infer<typeof classReportResponseSchema>["data"];
 export type ReportSection = z.infer<typeof reportSectionSchema>;

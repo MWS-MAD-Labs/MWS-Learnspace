@@ -33,7 +33,8 @@ const section = (canWrite: boolean, overrides = {}) => ({
   subject: { id: MATH, name: "Mathematics" }, scale: "EXPLORING", focus: "Circles", objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }], version: 2,
   writers: [{ person_id: "p1", name: "Teacher Math" }], can_write: canWrite, ...overrides,
 });
-const report = (canWrite: boolean) => ({ id: "d0000000-0000-4000-8000-000000000001", month: MONTH, status: "DRAFT", version: 1, subjects: [section(canWrite)] });
+const review = { can_send: false, can_submit: false, can_review: false, not_ready_students: 0, reviews: [] };
+const report = (canWrite: boolean, overrides = {}) => ({ id: "d0000000-0000-4000-8000-000000000001", month: MONTH, status: "DRAFT", version: 1, subjects: [section(canWrite)], ...review, ...overrides });
 const overview = {
   month: MONTH, status: "DRAFT", subjects: [{ id: MATH, name: "Mathematics" }],
   students: [{ id: ANA, full_name: "Ana Lestari", nick_name: "Ana", homeroom: "EMPTY", subjects: { [MATH]: "PARTIAL" } }],
@@ -81,6 +82,25 @@ describe("the monthly report tab of a class", () => {
     await userEvent.click(screen.getByRole("button", { name: "October 2026: Open" }));
 
     expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/monthly?month=2026-10`, { replaceState: true });
+  });
+
+  it("reads the review trail of the month, newest first, or says the report was not sent", async () => {
+    mockApi({
+      ...routes(true),
+      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "REVISION_REQUESTED", reviews: [{ decision: "COORDINATOR_REVISION_REQUESTED", comment: "Add more.", actor_name: "Koordinator SE", created_at: "2026-11-27T04:00:00.000Z" }, { decision: "SUBMITTED", comment: "", actor_name: "Wali Kelas", created_at: "2026-11-26T04:00:00.000Z" }] }))],
+    });
+    render(ReportPage);
+
+    expect(await screen.findByRole("heading", { name: /Review Trail/ })).toBeInTheDocument();
+    expect(await screen.findByText("Sent back by the coordinator")).toBeInTheDocument();
+    expect(screen.getByText("Add more.")).toBeInTheDocument();
+    expect(screen.getByText("Sent to the coordinator")).toBeInTheDocument();
+  });
+
+  it("says the report has not been sent when the trail is empty", async () => {
+    mockApi(routes(true));
+    render(ReportPage);
+    expect(await screen.findByText("The report has not been sent yet.")).toBeInTheDocument();
   });
 
   it("lists the subjects of the report with who writes each and whether its focus and objectives are written", async () => {
@@ -199,6 +219,14 @@ describe("the document of a student for the month", () => {
     expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: "Months" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Students" })).toBeNull();
+  });
+
+  it("says the report is with the reviewers when it cannot be changed, and offers no pencil", async () => {
+    mockApi({ ...routes(false), [classReportPath(CLASS_ID, MONTH)]: [ok(report(false, { status: "COORDINATOR_REVIEW" }))] });
+    render(StudentPage);
+
+    expect(await screen.findByText("This report is with the reviewers, so it cannot be changed now.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
   });
 
   it("leads to the sheet of the student for the month", async () => {

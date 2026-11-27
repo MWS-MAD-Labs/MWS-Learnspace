@@ -8,19 +8,24 @@
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { Badge, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassReportText, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+  import { ClassReportText, ReportReviewText, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportMonthlyRoute } from "#lib/constants/routes.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
+  import { useReportReview } from "#lib/stores/class-report-review-context.ts";
+  import { reportTrail } from "#lib/utils/class-report-review.ts";
   import { monthRailRows, readMonth, sectionReady } from "#lib/utils/class-report.ts";
 
   const classId = $derived(page.params.id ?? "");
   const month = $derived(readMonth(page.url.searchParams.get("month")));
+  const review = useReportReview();
   const report = $derived(new ClassReportState(classId, month));
 
   $effect(() => {
     const current = report;
+    // What the report says changes when it is sent or sent back.
+    void review?.changes;
     untrack(() => void current.load());
   });
 </script>
@@ -58,6 +63,24 @@
         </dl>
       {/if}
     </IepDocSection>
+    <IepDocSection plain id="report-trail" number={3} title={ReportReviewText.TRAIL}>
+      {#if report.report.reviews.length === 0}
+        <p class="muted">{ReportReviewText.TRAIL_NONE}</p>
+      {:else}
+        <dl class="read">
+          {#each reportTrail(report.report.reviews) as step (step.key)}
+            <div>
+              <dt>{step.when}</dt>
+              <dd>
+                <span>{step.what}</span>
+                <span class="muted">{step.who}</span>
+                {#if step.comment}<span class="comment">{step.comment}</span>{/if}
+              </dd>
+            </div>
+          {/each}
+        </dl>
+      {/if}
+    </IepDocSection>
   </ReportShell>
 {:else if report.status === LoadStatus.FORBIDDEN}
   <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
@@ -79,6 +102,10 @@
     flex-direction: column;
     gap: var(--space-1);
     align-items: flex-start;
+  }
+
+  .comment {
+    white-space: pre-line;
   }
 
   .sub {

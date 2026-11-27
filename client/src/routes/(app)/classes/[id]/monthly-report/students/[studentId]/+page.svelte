@@ -9,19 +9,22 @@
   import ReportStudentDocument from "#lib/components/class-report/ReportStudentDocument.svelte";
   import { Badge, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassReportText, ReportSheetText, STATUS_LABEL } from "#lib/constants/class-report.ts";
+  import { ClassReportText, ReportReviewText, ReportSheetText, STATUS_LABEL } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportMonthlyRoute, classMonthlyReportSheetRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
-  import { monthLabel, monthRailRows, readMonth, reportSectionItems, statusTone } from "#lib/utils/class-report.ts";
+  import { useReportReview } from "#lib/stores/class-report-review-context.ts";
+  import { isLocked, monthLabel, monthRailRows, readMonth, reportSectionItems, statusTone } from "#lib/utils/class-report.ts";
 
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
   const month = $derived(readMonth(page.url.searchParams.get("month")));
+  const review = useReportReview();
   const document = $derived(new ReportDocumentState(classId, month, studentId));
 
   $effect(() => {
     const current = document;
+    void review?.changes;
     untrack(() => void current.load());
   });
 </script>
@@ -45,6 +48,7 @@
       {@render back()}
     </span>
   </header>
+  {#if isLocked(document.report.status)}<p class="locked" role="note">{ReportReviewText.LOCKED}</p>{/if}
   <ReportShell {side}>
     <ReportStudentDocument {document} />
   </ReportShell>
@@ -72,6 +76,12 @@
   }
 
   .state {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .locked {
+    margin: 0 0 var(--space-4);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }

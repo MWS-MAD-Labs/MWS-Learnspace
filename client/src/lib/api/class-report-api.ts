@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportProgressPath, classReportSheetPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportDecisionPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -18,7 +18,7 @@ import {
 } from "#lib/validation/class-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -63,3 +63,13 @@ export async function saveGradeSubjects(gradeId: string, body: GradeSubjectsBody
 export const fetchReportProgress = (classId: string, month?: string): Promise<ApiResult<ClassProgress>> => read(classReportProgressPath(classId, month), reportProgressResponseSchema);
 
 export const fetchReportSheet = (classId: string, month: string, studentId: string): Promise<ApiResult<ReportSheet>> => read(classReportSheetPath(classId, month, studentId), reportSheetResponseSchema);
+
+export async function submitClassReport(classId: string, month: string, version: number): Promise<ChangeResult<ClassReport>> {
+  return change(await postJsonWithRefresh(classReportSubmitPath(classId, month), { expected_version: version }), [HttpStatus.OK], parseReport);
+}
+
+export type DecideBody = { command: string; comment: string; expected_version: number };
+
+export async function decideClassReport(classId: string, month: string, stage: string, body: DecideBody): Promise<ChangeResult<ClassReport>> {
+  return change(await postJsonWithRefresh(classReportDecisionPath(classId, month, stage), body), [HttpStatus.OK], parseReport);
+}
