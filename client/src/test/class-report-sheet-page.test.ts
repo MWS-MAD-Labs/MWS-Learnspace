@@ -58,12 +58,16 @@ describe("the sheet of a student for the month", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("has the Kop of the IEP, the words of the teachers, and what is not written said so", async () => {
+  it("has the Kop of the IEP once, the words of the teachers, and what is not written said so", async () => {
     render(SheetPage);
 
     expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
-    expect(screen.getAllByRole("img", { name: SCHOOL_LETTERHEAD.NAME }).length).toBeGreaterThan(0);
-    expect(screen.getByText("Circles and volume.")).toBeInTheDocument();
+    // One Kop, at the top of the first page.
+    expect(screen.getAllByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toHaveLength(1);
+    expect(screen.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
+    // A subject opens its paragraph; the subjects have no headings of their own under Learning Focus and Highlights.
+    expect(screen.queryByRole("heading", { name: "Mathematics" })).toBeNull();
+    expect(screen.getAllByText("Mathematics")).toHaveLength(3);
     expect(screen.getByText("Your progress is clear, Ana!")).toBeInTheDocument();
     // Art has no focus, no highlight, and the goals are empty: each says so.
     expect(screen.getAllByText("Not written yet.").length).toBe(3);

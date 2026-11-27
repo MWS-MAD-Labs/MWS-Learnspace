@@ -25,6 +25,11 @@
   {#if text.trim() !== ""}<p class="words">{text}</p>{:else}<p class="words empty">{ClassReportText.NOT_WRITTEN}</p>{/if}
 {/snippet}
 
+<!-- A subject opens its paragraph in bold and the words run on from it. -->
+{#snippet byline(name: string, text: string)}
+  <p class="words"><strong class="lead">{name}</strong> {#if text.trim() !== ""}{text}{:else}<span class="empty">{ClassReportText.NOT_WRITTEN}</span>{/if}</p>
+{/snippet}
+
 <article class="document">
   <section class="page">
     <SchoolLetterhead />
@@ -33,14 +38,12 @@
 
     <h2>{ClassReportText.LEARNING_FOCUS}</h2>
     {#each sheet.subjects as entry (entry.subject.id)}
-      <h3>{entry.subject.name}</h3>
-      {@render words(entry.focus)}
+      {@render byline(entry.subject.name, entry.focus)}
     {/each}
 
     <h2>{ClassReportText.HIGHLIGHT}</h2>
     {#each sheet.subjects as entry (entry.subject.id)}
-      <h3>{entry.subject.name}</h3>
-      {@render words(entry.highlight)}
+      {@render byline(entry.subject.name, entry.highlight)}
     {/each}
 
     {#each home as part (part.title)}
@@ -52,7 +55,6 @@
 
   {#if tables.length > 0}
     <section class="page next">
-      <SchoolLetterhead />
       {#each tables as table (table.scale)}
         <table>
           <thead>
@@ -95,12 +97,11 @@
   // The objectives start on a page of their own, under the Kop again.
   .next {
     break-before: page;
-    padding-top: 4mm;
+    margin-top: 10mm;
   }
 
   h1,
   h2,
-  h3,
   th {
     font-family: var(--font-body);
   }
@@ -126,15 +127,13 @@
     break-after: avoid;
   }
 
-  h3 {
-    margin: 2mm 0 0.5mm;
-    font-size: 10pt;
-    font-weight: 700;
-    break-after: avoid;
+  .lead {
+    font-family: var(--font-body);
   }
 
+
   .words {
-    margin: 0 0 1.5mm;
+    margin: 0 0 2mm;
     text-align: justify;
     white-space: pre-line;
     overflow-wrap: anywhere;
