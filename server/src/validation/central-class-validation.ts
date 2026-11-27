@@ -29,6 +29,9 @@ export const centralAssignmentSchema = z.object({
   class_id: centralId(),
   role: z.enum(TeacherRole),
   subject: label(LIMITS.SUBJECT_NAME_MAX).nullable(),
+  // The subject in Central, which keeps its id when it is renamed. Left out by an older Central, then the subject is known by its name.
+  subject_id: z.string().trim().min(1).max(64).nullish().transform((value) => (value ? value : null)),
+  subject_name: label(LIMITS.SUBJECT_NAME_MAX).nullish().transform((value) => (value ? value : null)),
   workforce_member: z.object({
     type: z.enum(WorkforceMemberType),
     id: centralId(),

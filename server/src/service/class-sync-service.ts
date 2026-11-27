@@ -10,7 +10,7 @@ import { hasChanges, type ClassSyncResult, type ClassSyncSummary } from "../mode
 import { centralAssignmentSchema, centralClassSchema } from "../validation/central-class-validation";
 import { AcademicSyncValidationError, fetchAllPages } from "./central-sync-fetch";
 import { CLASSES_LIST_KEY } from "./class-service";
-import { buildClassCatalog, type ClassCatalog } from "./class-sync-catalog";
+import { assignmentKey, buildClassCatalog, type ClassCatalog } from "./class-sync-catalog";
 import {
   EXISTING_ASSIGNMENT_INCLUDE,
   EXISTING_CLASS_INCLUDE,
@@ -20,6 +20,7 @@ import {
   sameMember,
   type ExistingClassState,
 } from "./class-sync-plan";
+import { matchSubjects, rekeyAssignments, writeSubjectRows, type SubjectMatches } from "./class-sync-subjects";
 import { SUBJECTS_LIST_KEY } from "./subject-service";
 
 type Tx = Prisma.TransactionClient;
@@ -37,15 +38,15 @@ async function academicYearIds(catalog: ClassCatalog): Promise<IdMap> {
 
 async function loadExisting(catalog: ClassCatalog): Promise<ExistingClassState> {
   const classIds = catalog.classes.map((item) => item.class_id);
-  const [units, grades, classes, activeClassesElsewhere, subjects, assignments] = await Promise.all([
+  const [units, grades, classes, activeClassesElsewhere, subjectMatches, assignments] = await Promise.all([
     prismaClient.unit.findMany({ where: { central_id: { in: [...catalog.units.keys()] } } }),
     prismaClient.grade.findMany({ where: { central_id: { in: [...catalog.grades.keys()] } }, include: EXISTING_GRADE_INCLUDE }),
     prismaClient.class.findMany({ where: { central_id: { in: classIds } }, include: EXISTING_CLASS_INCLUDE }),
     prismaClient.class.count({ where: { is_active: true, central_id: { notIn: classIds } } }),
-    prismaClient.subject.findMany({ where: { name_key: { in: [...catalog.subjects.keys()] } }, select: { name_key: true } }),
+    matchSubjects(prismaClient, catalog.subjects),
     prismaClient.teachingAssignment.findMany({ include: EXISTING_ASSIGNMENT_INCLUDE }),
   ]);
-  return { units, grades, classes, activeClassesElsewhere, subjectKeys: subjects.map((subject) => subject.name_key), assignments };
+  return { units, grades, classes, activeClassesElsewhere, subjectMatches, assignments };
 }
 
 async function writeUnits(tx: Tx, catalog: ClassCatalog, syncedAt: Date): Promise<IdMap> {
@@ -107,29 +108,22 @@ async function writeClasses(tx: Tx, catalog: ClassCatalog, gradeIds: IdMap, year
   return ids;
 }
 
-async function writeSubjects(tx: Tx, catalog: ClassCatalog, syncedAt: Date): Promise<IdMap> {
-  const keys = [...catalog.subjects.keys()];
-  await tx.subject.createMany({
-    data: [...catalog.subjects].map(([nameKey, name]) => ({ name_key: nameKey, name, synced_at: syncedAt })),
-    skipDuplicates: true,
-  });
-  const saved = await tx.subject.findMany({ where: { name_key: { in: keys } }, select: { id: true, name_key: true } });
-  return new Map(saved.map((subject) => [subject.name_key, subject.id]));
-}
-
 async function writeAssignments(
   tx: Tx,
   catalog: ClassCatalog,
   existing: ExistingClassState,
   ids: { classes: IdMap; subjects: IdMap },
+  matches: SubjectMatches,
   syncedAt: Date,
 ) {
+  // The subjects are written first, so an assignment is keyed by the row of its subject, as a row there is.
+  const incomingByKey = rekeyAssignments(catalog, matches, (assignment, identity) => assignmentKey({ ...assignment, subjectIdentity: identity }));
   const existingKeys = new Set<string>();
   const removed: string[] = [];
   for (const row of existing.assignments) {
     const key = existingAssignmentKey(row);
     existingKeys.add(key);
-    const incoming = catalog.assignments.get(key);
+    const incoming = incomingByKey.get(key);
     if (!incoming) removed.push(row.id);
     else if (!sameMember(row, incoming)) {
       await tx.teachingAssignment.update({
@@ -146,12 +140,12 @@ async function writeAssignments(
   }
   await tx.teachingAssignment.deleteMany({ where: { id: { in: removed } } });
 
-  const added = [...catalog.assignments].filter(([key]) => !existingKeys.has(key));
+  const added = [...incomingByKey].filter(([key]) => !existingKeys.has(key));
   await tx.teachingAssignment.createMany({
     data: added.map(([, assignment]) => ({
       class_id: ids.classes.get(assignment.classCentralId)!,
       role: assignment.role,
-      subject_id: assignment.subjectKey === null ? null : ids.subjects.get(assignment.subjectKey)!,
+      subject_id: assignment.subjectToken === null ? null : ids.subjects.get(assignment.subjectToken)!,
       member_type: assignment.memberType,
       member_central_id: assignment.memberCentralId,
       member_person_id: assignment.memberPersonId,
@@ -179,8 +173,8 @@ async function run(dryRun: boolean): Promise<ClassSyncSummary> {
       const unitIds = await writeUnits(tx, catalog, syncedAt);
       const gradeIds = await writeGrades(tx, catalog, unitIds, syncedAt);
       const classIds = await writeClasses(tx, catalog, gradeIds, yearIds, syncedAt);
-      const subjectIds = await writeSubjects(tx, catalog, syncedAt);
-      await writeAssignments(tx, catalog, existing, { classes: classIds, subjects: subjectIds }, syncedAt);
+      const subjectIds = await writeSubjectRows(tx, catalog.subjects, existing.subjectMatches, syncedAt);
+      await writeAssignments(tx, catalog, existing, { classes: classIds, subjects: subjectIds }, existing.subjectMatches, syncedAt);
     },
     { timeout: SYNC_TRANSACTION_TIMEOUT_MS },
   );

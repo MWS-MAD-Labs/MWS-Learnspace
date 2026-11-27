@@ -1,7 +1,8 @@
 import type { Prisma } from "../generated/prisma/client";
 import type { ClassSyncSummary } from "../model/academic-sync-model";
+import { rekeyAssignments, subjectChanged, type SubjectMatches } from "./class-sync-subjects";
 import type { CentralClass } from "../validation/central-class-validation";
-import { assignmentKey, type ClassCatalog, type IncomingAssignment, type IncomingGrade } from "./class-sync-catalog";
+import { assignmentKey, subjectIdentity, type ClassCatalog, type IncomingAssignment, type IncomingGrade } from "./class-sync-catalog";
 
 export const EXISTING_GRADE_INCLUDE = { unit: { select: { central_id: true } } } as const;
 
@@ -27,7 +28,7 @@ export type ExistingClassState = {
   grades: ExistingGrade[];
   classes: ExistingClass[];
   activeClassesElsewhere: number;
-  subjectKeys: string[];
+  subjectMatches: SubjectMatches;
   assignments: ExistingAssignment[];
 };
 
@@ -35,7 +36,7 @@ export const existingAssignmentKey = (row: ExistingAssignment) =>
   assignmentKey({
     classCentralId: row.class.central_id,
     role: row.role,
-    subjectKey: row.subject?.name_key ?? null,
+    subjectIdentity: subjectIdentity(row.subject_id),
     memberType: row.member_type,
     memberCentralId: row.member_central_id,
   });
@@ -73,6 +74,7 @@ export function planClassSync(existing: ExistingClassState, catalog: ClassCatalo
     classes_updated: 0,
     classes_deactivated: existing.activeClassesElsewhere,
     subjects_created: 0,
+    subjects_updated: 0,
     assignments_created: 0,
     assignments_updated: 0,
     assignments_deleted: 0,
@@ -99,18 +101,22 @@ export function planClassSync(existing: ExistingClassState, catalog: ClassCatalo
     else if (!sameClass(local, item)) summary.classes_updated += 1;
   }
 
-  const subjectKeys = new Set(existing.subjectKeys);
-  summary.subjects_created = [...catalog.subjects.keys()].filter((key) => !subjectKeys.has(key)).length;
+  for (const [token, item] of catalog.subjects) {
+    const match = existing.subjectMatches.get(token) ?? null;
+    if (!match) summary.subjects_created += 1;
+    else if (subjectChanged(match, item)) summary.subjects_updated += 1;
+  }
 
+  const incomingByKey = rekeyAssignments(catalog, existing.subjectMatches, (assignment, identity) => assignmentKey({ ...assignment, subjectIdentity: identity }));
   const existingKeys = new Set<string>();
   for (const row of existing.assignments) {
     const key = existingAssignmentKey(row);
     existingKeys.add(key);
-    const incoming = catalog.assignments.get(key);
+    const incoming = incomingByKey.get(key);
     if (!incoming) summary.assignments_deleted += 1;
     else if (!sameMember(row, incoming)) summary.assignments_updated += 1;
   }
-  summary.assignments_created = [...catalog.assignments.keys()].filter((key) => !existingKeys.has(key)).length;
+  summary.assignments_created = [...incomingByKey.keys()].filter((key) => !existingKeys.has(key)).length;
 
   return summary;
 }

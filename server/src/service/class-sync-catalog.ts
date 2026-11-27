@@ -9,7 +9,8 @@ export type IncomingGrade = { name: string; hasUnit: boolean; unitCentralId: str
 export type IncomingAssignment = {
   classCentralId: string;
   role: TeacherRole;
-  subjectKey: string | null;
+  // The subject as Central sends it: its id, or its name key from a Central that sends no id. Null for no subject.
+  subjectToken: string | null;
   memberType: WorkforceMemberType;
   memberCentralId: string;
   memberPersonId: string;
@@ -18,12 +19,14 @@ export type IncomingAssignment = {
   memberJobPosition: string | null;
 };
 
+export type IncomingSubject = { centralId: string | null; name: string };
+
 // Everything one class sync writes, keyed by Central id or natural key.
 export type ClassCatalog = {
   units: Map<string, string>;
   grades: Map<string, IncomingGrade>;
   classes: CentralClass[];
-  subjects: Map<string, string>;
+  subjects: Map<string, IncomingSubject>;
   assignments: Map<string, IncomingAssignment>;
 };
 
@@ -31,12 +34,18 @@ const collapseSpaces = (value: string) => value.replace(/\s+/g, " ").trim();
 
 export const subjectKey = (name: string) => collapseSpaces(name).toLowerCase();
 
+export const subjectToken = (item: { subject: string | null; subject_id: string | null }): string | null =>
+  item.subject_id ? `c:${item.subject_id}` : item.subject === null ? null : `n:${subjectKey(item.subject)}`;
+
+// Which subject an assignment is for, by the row it lands on, so renaming a subject does not make its assignments new ones.
+export const subjectIdentity = (subjectId: string | null) => (subjectId === null ? null : `s:${subjectId}`);
+
 // Who the member is (person, email, name) is not part of the key, so those changes update the row.
-export const assignmentKey = (assignment: Omit<IncomingAssignment, "memberPersonId" | "memberEmail" | "memberName" | "memberJobPosition">) =>
+export const assignmentKey = (assignment: Omit<IncomingAssignment, "memberPersonId" | "memberEmail" | "memberName" | "memberJobPosition" | "subjectToken"> & { subjectIdentity: string | null }) =>
   JSON.stringify([
     assignment.classCentralId,
     assignment.role,
-    assignment.subjectKey,
+    assignment.subjectIdentity,
     assignment.memberType,
     assignment.memberCentralId,
   ]);
@@ -80,17 +89,21 @@ export function buildClassCatalog(classes: CentralClass[], assignments: CentralA
     }
     // Central refuses two active assignments with the same class, role, subject and
     // member, so a repeat means a row moved between pages and another may be missing.
-    const raw = JSON.stringify([item.class_id, item.role, item.subject, item.workforce_member.type, item.workforce_member.id]);
+    const raw = JSON.stringify([item.class_id, item.role, item.subject_id ?? item.subject, item.workforce_member.type, item.workforce_member.id]);
     if (seen.has(raw)) throw new AcademicSyncValidationError("Central class-teacher-assignments changed during sync");
     seen.add(raw);
 
-    const key = item.subject === null ? null : subjectKey(item.subject);
-    if (key !== null && !catalog.subjects.has(key)) catalog.subjects.set(key, collapseSpaces(item.subject!));
+    const token = subjectToken(item);
+    const subjectName = item.subject_name ?? item.subject;
+    if (token !== null && !catalog.subjects.has(token)) {
+      if (subjectName === null) throw new AcademicSyncValidationError(`Subject ${item.subject_id} has no name`);
+      catalog.subjects.set(token, { centralId: item.subject_id, name: collapseSpaces(subjectName) });
+    }
 
     const incoming: IncomingAssignment = {
       classCentralId: item.class_id,
       role: item.role,
-      subjectKey: key,
+      subjectToken: token,
       memberType: item.workforce_member.type,
       memberCentralId: item.workforce_member.id,
       memberPersonId: item.workforce_member.person_id,
@@ -98,7 +111,8 @@ export function buildClassCatalog(classes: CentralClass[], assignments: CentralA
       memberName: item.workforce_member.full_name,
       memberJobPosition: item.workforce_member.job_position,
     };
-    catalog.assignments.set(assignmentKey(incoming), incoming);
+    // Keyed by the subject as sent for now; rekeyed by the row it lands on once the subjects are matched.
+    catalog.assignments.set(assignmentKey({ ...incoming, subjectIdentity: token }), incoming);
   }
 
   return catalog;

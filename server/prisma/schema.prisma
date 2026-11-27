@@ -291,9 +291,12 @@ model ClassAdditionalGrade {
 
 model Subject {
   id                      String                 @id @default(uuid()) @db.Uuid
-  // Central sends subjects as free text; the key ignores case and extra spaces.
+  // The id of the subject in Central, which stays when Central renames it. Empty for a subject Central has not sent an id for.
+  central_id              String?                @unique @db.VarChar(64)
+  // The key ignores case and extra spaces. It follows the name when Central renames the subject.
   name_key                String                 @unique @db.VarChar(100)
   name                    String                 @db.VarChar(100)
+  aliases                 SubjectAlias[]
   teaching_assignments    TeachingAssignment[]
   grades                  GradeSubject[]
   report_sections         ClassReportSubject[]
@@ -303,6 +306,19 @@ model Subject {
   updated_at              DateTime               @updatedAt
 
   @@map("subjects")
+}
+
+// What a subject that was merged into another was known as, so a sync that still brings it lands on the subject it was merged into.
+model SubjectAlias {
+  id         String   @id @default(uuid()) @db.Uuid
+  subject_id String   @db.Uuid
+  subject    Subject  @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+  name_key   String?  @unique @db.VarChar(100)
+  central_id String?  @unique @db.VarChar(64)
+  created_at DateTime @default(now())
+
+  @@index([subject_id])
+  @@map("subject_aliases")
 }
 
 // The subjects a grade has for the class monthly reports, chosen in Learnspace; the subjects of the assignments of its classes count as well.

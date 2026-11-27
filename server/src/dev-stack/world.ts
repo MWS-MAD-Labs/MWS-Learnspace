@@ -23,7 +23,7 @@ export type CentralClassRow = {
   unit_name: string;
   academic_year_id: string;
 };
-export type CentralAssignmentRow = { class_id: string; role: "HOMEROOM" | "SUPPORTING_HOMEROOM" | "SUBJECT_TEACHER"; subject: string | null; workforce_member: CentralMember };
+export type CentralAssignmentRow = { class_id: string; role: "HOMEROOM" | "SUPPORTING_HOMEROOM" | "SUBJECT_TEACHER"; subject: string | null; subject_id: string | null; subject_name: string | null; workforce_member: CentralMember };
 export type CentralStudentRow = {
   id: string;
   person_id: string;
@@ -188,21 +188,25 @@ function build(today: string): Data {
   // A student Central has not put in a class yet.
   addStudent(null, GRADES.G1.id, 0);
 
+  // Central gives each subject an id that stays when it is renamed.
+  const subjectId = (name: string) => `subject-${name.toLowerCase()}`;
   const assignments: CentralAssignmentRow[] = classes.map((klass) => ({
     class_id: klass.class_id,
     role: "HOMEROOM",
     subject: null,
+    subject_id: null,
+    subject_name: null,
     workforce_member: member(actorById(klass.homeroomId)!),
   }));
   const alpha = classes.find((klass) => klass.key === "g1-alpha")!;
   assignments.push(
-    { class_id: alpha.class_id, role: "SUPPORTING_HOMEROOM", subject: null, workforce_member: member(actorById("guru-pendamping")!) },
-    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", workforce_member: member(actorById("guru-math")!) },
-    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "English", workforce_member: member(actorById("guru-english")!) },
-    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Science", workforce_member: member(actorById("guru-mapel")!) },
+    { class_id: alpha.class_id, role: "SUPPORTING_HOMEROOM", subject: null, subject_id: null, subject_name: null, workforce_member: member(actorById("guru-pendamping")!) },
+    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", subject_id: subjectId("Mathematics"), subject_name: "Mathematics", workforce_member: member(actorById("guru-math")!) },
+    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "English", subject_id: subjectId("English"), subject_name: "English", workforce_member: member(actorById("guru-english")!) },
+    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Science", subject_id: subjectId("Science"), subject_name: "Science", workforce_member: member(actorById("guru-mapel")!) },
   );
   const beta = classes.find((klass) => klass.key === "g1-beta")!;
-  assignments.push({ class_id: beta.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", workforce_member: member(actorById("guru-mapel")!) });
+  assignments.push({ class_id: beta.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", subject_id: subjectId("Mathematics"), subject_name: "Mathematics", workforce_member: member(actorById("guru-mapel")!) });
 
   const supports: CentralSupportRow[] = SUPPORT_PLAN.flatMap((plan) => {
     const klass = classes.find((item) => item.key === plan.class)!;

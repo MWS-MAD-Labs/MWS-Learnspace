@@ -89,4 +89,6 @@ export enum ClassReportErrorMessage {
   SUBJECT_REPEATED = "A subject is listed twice",
   SUBJECTS_REQUIRED = "The subjects are required",
   INVALID_SUBJECT_ID = "Invalid subject id",
+  MERGE_SAME_SUBJECT = "A subject cannot be merged into itself",
+  MERGE_INTO_REQUIRED = "The subject to merge into is required",
 }

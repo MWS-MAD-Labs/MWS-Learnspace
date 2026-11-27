@@ -16,6 +16,11 @@ export class ClassReportValidation {
     })
     .strict();
 
+  // The subject that stays; the one in the address is merged into it.
+  static readonly MERGE_SUBJECT = z.object({ into_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) }).strict();
+
+  static readonly MERGE_PARAMS = z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) }).strict();
+
   static readonly MONTH_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }).strict();
 
   // The month the progress is looked at, the latest one with a report when it is left out.
@@ -96,6 +101,7 @@ export class ClassReportValidation {
     .strict();
 }
 
+export type MergeSubjectRequest = z.infer<typeof ClassReportValidation.MERGE_SUBJECT>;
 export type SetGradeSubjectsRequest = z.infer<typeof ClassReportValidation.SET_SUBJECTS>;
 export type SaveStudentReportRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT>;
 export type SaveStudentSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT_SUBJECT>;

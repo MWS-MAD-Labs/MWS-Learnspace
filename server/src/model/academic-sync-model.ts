@@ -18,6 +18,7 @@ export type ClassSyncSummary = {
   classes_updated: number;
   classes_deactivated: number;
   subjects_created: number;
+  subjects_updated: number;
   assignments_created: number;
   assignments_updated: number;
   assignments_deleted: number;

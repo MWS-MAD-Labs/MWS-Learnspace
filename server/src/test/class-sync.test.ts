@@ -5,6 +5,7 @@ import { TeacherRole } from "../generated/prisma/client";
 import { Cache } from "../lib/cache";
 import { hasChanges } from "../model/academic-sync-model";
 import { CentralUnavailableError } from "../lib/central-http";
+import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { AcademicSyncValidationError } from "../service/central-sync-fetch";
 import { CLASSES_LIST_KEY } from "../service/class-service";
@@ -151,6 +152,45 @@ describe("ClassSyncService.syncClasses", () => {
 
     await expect(sync()).rejects.toBeInstanceOf(AcademicSyncValidationError);
     expect(await findTestClasses()).toEqual([]);
+  });
+
+  it("follows Central when it renames a subject that has an id: the subject and its assignments stay", async () => {
+    const id = centralId("subject-rename");
+    const named = (name: string) => ({ subject: name, subject_id: id, subject_name: name });
+    await syncWith([centralClass("ren")], [centralAssignment("ren", named(testSubject("Math")))]);
+    const [before] = await findTestAssignments();
+
+    const result = await syncWith([centralClass("ren")], [centralAssignment("ren", named(testSubject("Mathematics")))]);
+
+    expect(result).toMatchObject({ summary: { subjects_created: 0, subjects_updated: 1, assignments_created: 0, assignments_deleted: 0 } });
+    const [after] = await findTestAssignments();
+    expect(after!.id).toBe(before!.id);
+    expect(after!.subject).toMatchObject({ id: before!.subject_id, name: testSubject("Mathematics"), central_id: id });
+  });
+
+  it("gives an id to the subject of the same name that had none, instead of making it twice", async () => {
+    const name = testSubject("Geography");
+    await syncWith([centralClass("adopt")], [centralAssignment("adopt", { subject: name })]);
+    const [before] = await findTestAssignments();
+
+    const result = await syncWith([centralClass("adopt")], [centralAssignment("adopt", { subject: name, subject_id: centralId("subject-adopt"), subject_name: name })]);
+
+    expect(result).toMatchObject({ summary: { subjects_created: 0, subjects_updated: 1, assignments_created: 0 } });
+    expect(await findTestSubjects()).toHaveLength(1);
+    expect((await findTestAssignments())[0]!.subject_id).toBe(before!.subject_id);
+  });
+
+  it("merges the subject a rename lands on when another one without an id has that name", async () => {
+    const id = centralId("subject-clash");
+    const lone = await prismaClient.subject.create({ data: { name_key: testSubject("Science").toLowerCase(), name: testSubject("Science"), synced_at: new Date() } });
+    await syncWith([centralClass("clash")], [centralAssignment("clash", { subject: testSubject("Sci"), subject_id: id, subject_name: testSubject("Sci") })]);
+
+    await syncWith([centralClass("clash")], [centralAssignment("clash", { subject: testSubject("Science"), subject_id: id, subject_name: testSubject("Science") })]);
+
+    const subjects = await findTestSubjects();
+    expect(subjects.map((subject) => subject.name)).toEqual([testSubject("Science")]);
+    expect(subjects[0]!.id).not.toBe(lone.id);
+    expect(subjects[0]!.central_id).toBe(id);
   });
 
   it("keeps subjects that differ only in case as one assignment", async () => {
