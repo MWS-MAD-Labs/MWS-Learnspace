@@ -3,10 +3,9 @@
   import { onDestroy, onMount, type Snippet } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, Button, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
-  import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
+    import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
   import IepMidPanel from "#lib/components/iep/IepMidPanel.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
@@ -109,18 +108,7 @@
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planMonthName(design.plan)}</span>{/if}
       </p>
-      {#if tabs.length > 1 || barItems.length > 0}
-        <div class="tabrow">
-          {#if tabs.length > 1}<Tabs label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} />{/if}
-          {#if barItems.length > 0}
-            <div class="bar">
-              {#each barItems as action (action.key)}
-                <Button label={action.label} size={ButtonSize.COMPACT} variant={action.primary ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE} loading={action.loading} disabled={action.disabled} onclick={action.run} />
-              {/each}
-            </div>
-          {/if}
-        </div>
-      {/if}
+      <TabRow label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} actions={barItems} />
       <div class="body" class:with-panel={showSide}>
         <div class="content">
           {#if waiting && !student.switching}
@@ -154,29 +142,6 @@
 {/if}
 
 <style lang="scss">
-  // The tabs and, at the right, what is done to the report of the page; under each other on a narrow screen.
-  .tabrow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-3);
-    border-bottom: 1px solid var(--color-border-subtle);
-
-    :global(.tabs) {
-      border-bottom: none;
-    }
-  }
-
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    padding-bottom: var(--space-2);
-    margin-inline-start: auto;
-  }
-
   .page {
     display: flex;
     flex-direction: column;

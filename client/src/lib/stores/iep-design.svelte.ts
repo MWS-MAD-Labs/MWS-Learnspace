@@ -1,4 +1,4 @@
-import { untrack } from "svelte";
+import { TabBarState, type BarAction } from "./tab-bar.svelte.ts";
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
 import { addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
@@ -27,13 +27,21 @@ const RECENT_REPORTS = 20;
 export type SectionItem = { id: string; number: number; label: string; filled: boolean };
 
 // A button the layout shows at the right of the row of tabs for the page: Send to Coordinator, for the report of the page or the IEP of the semester.
-export type BarAction = { key: string; label: string; primary: boolean; disabled: boolean; loading: boolean; run: () => void };
+export type { BarAction };
 
 export class IepDesignState {
-  // What the pages below put in the row of tabs, by the page that put it.
-  barActions = $state.raw<{ owner: string; items: BarAction[] }[]>([]);
+  // What the pages below put in the row of tabs; the same bar as every row of tabs has.
+  readonly bar = new TabBarState();
+  get barActions() {
+    return this.bar.entries;
+  }
   // True while the layout shows the bar of the report in the row of tabs; a page that is shown without the layout draws the bar itself.
-  barHosted = $state(false);
+  get barHosted() {
+    return this.bar.hosted;
+  }
+  set barHosted(value: boolean) {
+    this.bar.hosted = value;
+  }
   status = $state<LoadStatus>(LoadStatus.LOADING);
   design = $state<IepDesign | null>(null);
   // The plan being looked at; null until the plan of today is read. The plans of the student, newest period first.
@@ -46,21 +54,16 @@ export class IepDesignState {
 
   // A page puts its buttons in the row of tabs, and takes them out when it goes; the layout shows what is there in the order it came.
   claimActions(owner: string, items: BarAction[]) {
-    untrack(() => {
-      this.barActions = [...this.barActions.filter((entry) => entry.owner !== owner), { owner, items }];
-    });
+    this.bar.claim(owner, items);
   }
 
   releaseActions(owner: string) {
-    untrack(() => {
-      this.barActions = this.barActions.filter((entry) => entry.owner !== owner);
-    });
+    this.bar.release(owner);
   }
 
   holdsActions(owner: string): boolean {
-    return this.barHosted && this.barActions.some((entry) => entry.owner === owner);
+    return this.bar.holds(owner);
   }
-
 
   // The type of the report the page shows, so the tab it belongs to is the one held; null on any other page.
   reportType = $state<IepReportType | null>(null);

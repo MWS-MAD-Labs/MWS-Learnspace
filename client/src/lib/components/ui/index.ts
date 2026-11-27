@@ -37,6 +37,7 @@ export { default as StatusScreen } from "./StatusScreen.svelte";
 export { default as Table } from "./Table.svelte";
 export { default as TabList } from "./TabList.svelte";
 export { default as Tabs } from "./Tabs.svelte";
+export { default as TabRow } from "./TabRow.svelte";
 export { default as Textarea } from "./Textarea.svelte";
 export { default as TextInput } from "./TextInput.svelte";
 export { default as Toaster } from "./Toaster.svelte";

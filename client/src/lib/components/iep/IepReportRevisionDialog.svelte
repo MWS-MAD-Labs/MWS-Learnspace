@@ -1,42 +1,26 @@
 <script lang="ts">
-  import { Button, Dialog, Textarea } from "#lib/components/ui/index.ts";
+  import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import { IepReportFormText } from "#lib/constants/copy.ts";
-  import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
 
+  // The reason an IEP report is sent back, in the dialog every reviewed report uses.
   let { state }: { state: IepReportState } = $props();
 </script>
 
-<Dialog id="iep-report-revision" title={IepReportFormText.REVISION_TITLE} open={state.asking} onclose={() => state.closeRevision()}>
-  <form
-    id="iep-report-revision-fields"
-    class="fields"
-    onsubmit={(event) => {
-      event.preventDefault();
-      state.requestRevision();
-    }}
-  >
-    <Textarea id="iep-report-comment" label={IepReportFormText.COMMENT_LABEL} maxlength={state.maxComment} value={state.comment} error={state.commentError} oninput={(value) => state.setComment(value)} />
-    {#if state.refusal}
-      <p class="refusal" role="alert">{state.refusal}</p>
-    {/if}
-  </form>
-  {#snippet footer()}
-    <Button label={IepReportFormText.CLOSE} variant={ButtonVariant.GHOST} onclick={() => state.closeRevision()} />
-    <Button label={IepReportFormText.REVISION_CONFIRM} type={ButtonType.SUBMIT} form="iep-report-revision-fields" loading={state.saving} disabled={!state.canRequestRevision} />
-  {/snippet}
-</Dialog>
-
-<style lang="scss">
-  .fields {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-
-  .refusal {
-    margin: 0;
-    color: var(--color-danger);
-    font-size: var(--text-sm);
-  }
-</style>
+<RevisionDialog
+  id="iep-report-revision"
+  title={IepReportFormText.REVISION_TITLE}
+  commentLabel={IepReportFormText.COMMENT_LABEL}
+  closeLabel={IepReportFormText.CLOSE}
+  confirmLabel={IepReportFormText.REVISION_CONFIRM}
+  open={state.asking}
+  comment={state.comment}
+  maxLength={state.maxComment}
+  error={state.commentError}
+  refusal={state.refusal}
+  saving={state.saving}
+  canSubmit={state.canRequestRevision}
+  oncomment={(value) => state.setComment(value)}
+  onsubmit={() => state.requestRevision()}
+  onclose={() => state.closeRevision()}
+/>

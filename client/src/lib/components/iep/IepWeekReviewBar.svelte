@@ -2,10 +2,10 @@
   import { Eye } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { ActionsMenu, Badge, Button, IconButton } from "#lib/components/ui/index.ts";
+  import ReviewBar from "#lib/components/review/ReviewBar.svelte";
+  import { ActionsMenu } from "#lib/components/ui/index.ts";
   import { IepReportText, IepViewText, IepWeeklyText } from "#lib/constants/copy.ts";
   import { iepReportViewRoute } from "#lib/constants/routes.ts";
-  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { REVISE_PARAM } from "#lib/utils/iep-revision.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
@@ -15,9 +15,11 @@
   // `onrevise` is what Revision does for a report that is revised in words (the month): the week opens as a review instead.
   // `sheet` is given by the report of a semester, which has the IEP of the semester beside its progress report: View then asks which of the two.
   // `sendHosted` is true while Send to Coordinator is shown at the right of the row of tabs, so it is not drawn twice.
+  // The bar itself is the one every reviewed report uses (components/review/ReviewBar.svelte); this puts the IEP's words and state in it.
   let { state, studentId, onrevise, sheet, sendHosted = false }: { state: IepReportState | null; studentId: string; onrevise?: () => void; sheet?: { href: string }; sendHosted?: boolean } = $props();
 
   const shown = $derived(state?.report ?? null);
+  const labels = { region: IepReportText.REVIEW_BAR, view: IepViewText.VIEW, revise: IepReportText.REQUEST_REVISION, approve: IepReportText.APPROVE, send: IepWeeklyText.SEND };
 
   function revise() {
     const params = new URLSearchParams(page.url.search);
@@ -26,39 +28,30 @@
   }
 </script>
 
-{#if state && shown}
-  <div class="review" aria-label={IepReportText.REVIEW_BAR}>
-    <Badge label={REPORT_STATUS_LABEL[shown.status]} tone={REPORT_STATUS_TONE[shown.status]} />
-    {#if sheet}
-      <ActionsMenu
-        id="view-{shown.id}"
-        label={IepViewText.VIEW}
-        icon={Eye}
-        items={[
-          { label: IepViewText.IEP_SEMESTER, action: () => void goto(sheet.href) },
-          { label: IepViewText.PROGRESS_REPORT, action: () => void goto(iepReportViewRoute(studentId, shown.id)) },
-        ]}
-      />
-    {:else}
-      <IconButton label={IepViewText.VIEW} icon={Eye} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
-    {/if}
-    {#if shown.can_review}
-      <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={onrevise ?? revise} />
-      <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
-    {/if}
-    <!-- Sent with the week, so this is only its way out when that could not be done. -->
-    {#if shown.can_submit && !sendHosted}
-      <Button label={IepWeeklyText.SEND} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.submit()} />
-    {/if}
-  </div>
-{/if}
+{#snippet sheetMenu(id: string, href: string)}
+  <ActionsMenu
+    id="view-{id}"
+    label={IepViewText.VIEW}
+    icon={Eye}
+    items={[
+      { label: IepViewText.IEP_SEMESTER, action: () => void goto(href) },
+      { label: IepViewText.PROGRESS_REPORT, action: () => void goto(iepReportViewRoute(studentId, id)) },
+    ]}
+  />
+{/snippet}
 
-<style lang="scss">
-  .review {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-  }
-</style>
+{#if state && shown}
+  <ReviewBar
+    {labels}
+    status={{ label: REPORT_STATUS_LABEL[shown.status], tone: REPORT_STATUS_TONE[shown.status] }}
+    onview={() => goto(iepReportViewRoute(studentId, shown.id))}
+    view={sheet ? () => sheetMenu(shown.id, sheet.href) : undefined}
+    canReview={shown.can_review}
+    canSubmit={shown.can_submit}
+    saving={state.saving}
+    onapprove={() => state.approve()}
+    onrevise={onrevise ?? revise}
+    onsend={() => state.submit()}
+    {sendHosted}
+  />
+{/if}
