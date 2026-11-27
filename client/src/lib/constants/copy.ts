@@ -41,6 +41,7 @@ export enum NavLabel {
   MTSS_CATALOG = "MTSS Catalog",
   REPORT_SUBJECTS = "Report Subjects",
   CLASS_REPORT_REVIEW = "Class Report Review",
+  CLASS_REPORT_TEXTS = "Level Texts",
 }
 
 export enum NavSectionLabel {

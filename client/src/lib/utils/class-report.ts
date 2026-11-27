@@ -62,6 +62,12 @@ export const canAddObjective = (drafts: readonly ObjectiveDraft[]) => drafts.len
 // The body to save: blank objectives are dropped, as the server wants every one to have a text.
 export const objectivesBody = (drafts: readonly ObjectiveDraft[]) => drafts.filter((draft) => draft.text.trim().length > 0).map((draft) => (draft.id ? { id: draft.id, text: draft.text } : { text: draft.text }));
 
+// The level the student was marked at on the whole, which the words to put in are first looked for under; none when nothing is marked.
+export function suggestedLevel(levels: Readonly<Record<string, number>>): number | null {
+  const marked = Object.values(levels);
+  return marked.length === 0 ? null : Math.min(3, Math.max(1, Math.round(marked.reduce((sum, level) => sum + level, 0) / marked.length)));
+}
+
 // A level is kept only for an objective the subject still has.
 export const levelsBody = (subject: StudentReportSubject, levels: Record<string, number>) =>
   Object.fromEntries(subject.objectives.filter((objective) => levels[objective.id] !== undefined).map((objective) => [objective.id, levels[objective.id]!]));

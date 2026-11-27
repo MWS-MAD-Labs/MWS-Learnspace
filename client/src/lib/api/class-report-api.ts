@@ -1,11 +1,14 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
   gradeSetupResponseSchema,
   classReportQueueResponseSchema,
+  classReportTextResponseSchema,
+  classReportTextsResponseSchema,
+  type ClassReportLevelText,
   reportProgressResponseSchema,
   reportSheetResponseSchema,
   studentPublicationsResponseSchema,
@@ -52,6 +55,23 @@ export async function saveStudentSubject(classId: string, month: string, student
 
 export async function saveStudentReport(classId: string, month: string, studentId: string, body: StudentSaveBody): Promise<ChangeResult<StudentReport>> {
   return change(await putJsonWithRefresh(classReportStudentPath(classId, month, studentId), body), [HttpStatus.OK], parseStudent);
+}
+
+// The texts of the teacher, one for each level they have written.
+export async function fetchLevelTexts(): Promise<ApiResult<ClassReportLevelText[]>> {
+  const response = await getJsonWithRefresh(classReportTextsPath());
+  if (response.status !== HttpStatus.OK) return otherStatus(response);
+  const parsed = classReportTextsResponseSchema.safeParse(response.body);
+  return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data.items } : { status: LoadStatus.UNAVAILABLE };
+}
+
+// The version is given when the text is changed, and left out the first time it is written.
+export async function saveLevelText(level: number, text: string, expectedVersion?: number): Promise<ChangeResult<ClassReportLevelText>> {
+  return change(await putJsonWithRefresh(classReportTextPath(level), { text, ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) }), [HttpStatus.OK], (body) => classReportTextResponseSchema.safeParse(body).data?.data ?? null);
+}
+
+export async function clearLevelText(level: number): Promise<ChangeResult<true>> {
+  return change(await deleteJsonWithRefresh(classReportTextPath(level)), [HttpStatus.OK], () => true as const);
 }
 
 export const fetchClassReportQueue = (params: Partial<Record<ClassReportQueueQuery, string>>) => read(classReportQueuePath(params), classReportQueueResponseSchema);

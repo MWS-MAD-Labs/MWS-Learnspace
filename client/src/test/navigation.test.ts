@@ -113,6 +113,15 @@ describe("visibleNavSections", () => {
     expect(has([Permission.USE, Permission.REPORT_APPROVE])).toBe(true);
   });
 
+  it("shows Level Texts only to whoever writes the class reports", () => {
+    const has = (permissions: Permission[]) =>
+      visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.CLASS_REPORT_TEXTS));
+
+    expect(has([Permission.USE, Permission.REPORT_READ])).toBe(false);
+    expect(has([Permission.USE, Permission.REPORT_MANAGE])).toBe(false);
+    expect(has([Permission.USE, Permission.REPORT_WRITE])).toBe(true);
+  });
+
   it("shows Observations to anyone who may read or record them, and not to a manager alone", () => {
     const has = (permissions: Permission[]) =>
       visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.OBSERVATIONS));

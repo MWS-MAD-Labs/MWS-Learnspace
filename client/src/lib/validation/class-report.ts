@@ -111,6 +111,14 @@ export const gradeSetupResponseSchema = z.object({
 export type GradeSetup = z.infer<typeof gradeSetupResponseSchema>["data"];
 export type SetupGrade = GradeSetup["grades"][number];
 
+// The words a teacher keeps for a level, one text each.
+export const classReportTextSchema = z.object({ level: z.number().int().min(1).max(3), text: z.string().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX), version: z.number().int().positive() });
+export const classReportTextsResponseSchema = z.object({ data: z.object({ items: z.array(classReportTextSchema).max(3) }) });
+export const classReportTextResponseSchema = z.object({ data: classReportTextSchema });
+export type ClassReportLevelText = z.infer<typeof classReportTextSchema>;
+// The form checks what the server checks, with the same limit.
+export const classReportTextInput = z.string().trim().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX);
+
 export const classReportQueueResponseSchema = z.object({
   data: z.object({
     items: z.array(z.object({ class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX), grade_name: z.string().max(LIMITS.GRADE_NAME_MAX) }), month: z.string(), status: z.enum(ClassReportStatus), updated_at: z.string() })).max(LIMITS.REPORT_QUEUE_PAGE_SIZE_MAX),

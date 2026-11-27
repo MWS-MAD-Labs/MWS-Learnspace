@@ -285,6 +285,7 @@ export type ApiUrl =
   | ClassReportProgressPath
   | GradeSubjectsPath
   | ClassReportQueuePath
+  | ClassReportTextPath
   | SubjectMergePath
   | MtssPath
   | ClassAttendancePath
@@ -365,6 +366,9 @@ export enum ClassReportQueueQuery {
 }
 export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
 export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
+export type ClassReportTextPath = `${ApiPath.CLASS_REPORTS}/texts` | `${ApiPath.CLASS_REPORTS}/texts/${string}`;
+export const classReportTextsPath = (): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts`;
+export const classReportTextPath = (level: number): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts/${String(level)}`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;

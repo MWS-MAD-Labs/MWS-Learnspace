@@ -70,6 +70,30 @@ export enum ClassReportQueueText {
   FAILED = "The reports could not be loaded.",
 }
 
+// The words a teacher keeps for each level, and putting one into what is written of a student.
+export enum LevelTextText {
+  TITLE = "My Level Texts",
+  INTRO = "Your own text for each level, used for all your students. Insert one into what you write of a student in a subject, then change it there before saving. Changing a text here does not change what was already written.",
+  LEVEL_ONE = "Level 1: Exploring or Beginner",
+  LEVEL_TWO = "Level 2: Emerging or Developing",
+  LEVEL_THREE = "Level 3: Thriving or Achieved",
+  TEXT_LABEL = "Text",
+  SAVE = "Save",
+  CLEAR = "Clear",
+  SAVED = "Saved",
+  LOADING = "Loading your texts...",
+  FAILED = "Your texts could not be loaded.",
+  INSERT = "Insert From My Texts",
+  INSERT_TITLE = "Insert From My Texts",
+  INSERT_CONFIRM = "Insert",
+  INSERT_HINT = "Choose a level. Your text for it is added below what is written, and can be changed before it is saved.",
+  SUGGESTED = "Suggested",
+  NOT_WRITTEN = "Not written yet",
+  CLOSE = "Close",
+}
+
+export const LEVEL_TEXT_TITLE: Record<number, LevelTextText> = { 1: LevelTextText.LEVEL_ONE, 2: LevelTextText.LEVEL_TWO, 3: LevelTextText.LEVEL_THREE };
+
 export enum ClassReportStage {
   COORDINATOR = "coordinator",
   DIRECTOR = "director",
