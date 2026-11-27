@@ -201,6 +201,12 @@ describe("the document of a student for the month", () => {
     expect(screen.queryByRole("complementary", { name: "Students" })).toBeNull();
   });
 
+  it("leads to the sheet of the student for the month", async () => {
+    mockApi(routes(true));
+    render(StudentPage);
+    expect(await screen.findByRole("link", { name: "View Sheet" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}/sheet?month=${MONTH}`);
+  });
+
   it("has one header for the student and does not repeat the class page's", async () => {
     mockApi(routes(true));
     render(StudentPage);

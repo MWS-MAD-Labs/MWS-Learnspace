@@ -1,11 +1,13 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportProgressPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportProgressPath, classReportSheetPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
   gradeSetupResponseSchema,
   reportProgressResponseSchema,
+  reportSheetResponseSchema,
+  type ReportSheet,
   type ClassProgress,
   type GradeSetup,
   reportOverviewResponseSchema,
@@ -59,3 +61,5 @@ export async function saveGradeSubjects(gradeId: string, body: GradeSubjectsBody
 
 // The month is left out for the latest one with a report.
 export const fetchReportProgress = (classId: string, month?: string): Promise<ApiResult<ClassProgress>> => read(classReportProgressPath(classId, month), reportProgressResponseSchema);
+
+export const fetchReportSheet = (classId: string, month: string, studentId: string): Promise<ApiResult<ReportSheet>> => read(classReportSheetPath(classId, month, studentId), reportSheetResponseSchema);

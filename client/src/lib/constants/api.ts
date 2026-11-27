@@ -342,6 +342,8 @@ export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
+export const classReportSheetPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/sheet`;
+export const classReportSheetPdfPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportSheetPath(classId, month, studentId)}/pdf`;
 export type ClassReportProgressPath = `${ApiPath.CLASSES}/${string}/report-progress${string}`;
 export const classReportProgressPath = (classId: string, month?: string): ClassReportProgressPath =>
   `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/report-progress${month ? `?${new URLSearchParams({ month })}` : ""}`;

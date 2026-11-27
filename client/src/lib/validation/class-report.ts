@@ -117,3 +117,31 @@ export const reportProgressResponseSchema = z.object({
 export type ClassProgress = z.infer<typeof reportProgressResponseSchema>["data"];
 export type ReportProgressMonth = ClassProgress["months"][number];
 export type ReportProgressSubject = ReportProgressMonth["subjects"][number];
+
+export const reportSheetResponseSchema = z.object({
+  data: z.object({
+    student: z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), gender: z.enum(Gender) }),
+    class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX) }),
+    month: z.string(),
+    status: z.enum(ClassReportStatus),
+    subjects: z
+      .array(
+        z.object({
+          subject,
+          scale: z.enum(ReportScale),
+          focus: z.string().max(LIMITS.REPORT_FOCUS_MAX),
+          objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
+          highlight: z.string().max(LIMITS.REPORT_TEXT_MAX),
+          levels: z.record(z.string(), z.number().int().min(1).max(3)),
+        }),
+      )
+      .max(LIMITS.REPORT_SUBJECTS_MAX),
+    areas_of_growth: z.string().max(LIMITS.REPORT_TEXT_MAX),
+    goals_next_month: z.string().max(LIMITS.REPORT_TEXT_MAX),
+    classroom_support: z.string().max(LIMITS.REPORT_TEXT_MAX),
+    parental_support: z.string().max(LIMITS.REPORT_TEXT_MAX),
+    closing: z.string().max(LIMITS.REPORT_CLOSING_MAX),
+  }),
+});
+
+export type ReportSheet = z.infer<typeof reportSheetResponseSchema>["data"];

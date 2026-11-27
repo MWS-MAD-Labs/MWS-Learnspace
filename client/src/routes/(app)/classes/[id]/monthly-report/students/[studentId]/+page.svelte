@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
+  import { ArrowLeft, FileText } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -9,9 +9,9 @@
   import ReportStudentDocument from "#lib/components/class-report/ReportStudentDocument.svelte";
   import { Badge, EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassReportText, STATUS_LABEL } from "#lib/constants/class-report.ts";
+  import { ClassReportText, ReportSheetText, STATUS_LABEL } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { classMonthlyReportMonthlyRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
+  import { classMonthlyReportMonthlyRoute, classMonthlyReportSheetRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import { monthLabel, monthRailRows, readMonth, reportSectionItems, statusTone } from "#lib/utils/class-report.ts";
 
@@ -40,7 +40,10 @@
     <h2>{document.student.student.full_name}</h2>
     <span class="state">{monthLabel(month)}</span>
     <Badge label={STATUS_LABEL[document.report.status]} tone={statusTone(document.report.status)} />
-    <span class="back">{@render back()}</span>
+    <span class="back">
+      <IconLink href={classMonthlyReportSheetRoute(classId, studentId, month)} label={ReportSheetText.VIEW} icon={FileText} />
+      {@render back()}
+    </span>
   </header>
   <ReportShell {side}>
     <ReportStudentDocument {document} />
@@ -74,6 +77,8 @@
   }
 
   .back {
+    display: inline-flex;
+    gap: var(--space-2);
     margin-inline-start: auto;
   }
 </style>

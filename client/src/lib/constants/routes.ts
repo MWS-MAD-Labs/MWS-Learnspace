@@ -80,6 +80,10 @@ export const classMonthlyReportMonthlyRoute = (classId: string, month?: string) 
 export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string) =>
   `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month })}`;
 
+// The sheet of one student for the month, laid out for A4 to print.
+export const classMonthlyReportSheetRoute = (classId: string, studentId: string, month: string) =>
+  `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}/sheet?${new URLSearchParams({ month })}`;
+
 export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 
 export enum GuardianRoute {

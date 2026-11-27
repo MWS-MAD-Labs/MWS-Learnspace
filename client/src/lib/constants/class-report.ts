@@ -69,6 +69,24 @@ export const SCALE_LABEL: Record<ReportScale, string> = {
   [ReportScale.BEGINNER]: "Beginner Scale",
 };
 
+export enum ReportSheetText {
+  TITLE = "Monthly Report",
+  ABOUT = "About this report",
+  ACTIONS = "Actions on the sheet",
+  PRINT = "Print",
+  DOWNLOAD = "Download PDF",
+  BACK = "Back to Report",
+  VIEW = "View Sheet",
+  STUDENT = "Student",
+  CLASS = "Class",
+  MONTH = "Month",
+  STATUS = "Status",
+  LOADING = "Loading the sheet...",
+  FAILED = "The sheet could not be loaded.",
+  FOOTER = "Confidential: written for the family of",
+  DRAFT = "Draft",
+}
+
 export enum ReportSubTabLabel {
   OVERVIEW = "Overview",
   MONTHLY = "Monthly",
