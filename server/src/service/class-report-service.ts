@@ -1,4 +1,4 @@
-import { ClassReportErrorMessage, ClassReportStatus, ReportSubjectSource } from "../constants/class-report";
+import { ClassReportErrorMessage, EDITABLE_STATUSES, ReportSubjectSource } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -8,6 +8,7 @@ import { formatIsoDate, parseIsoDate } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import type { SaveReportSubjectRequest } from "../validation/class-report-validation";
 import { ClassAccessService } from "./class-access-service";
+import { ClassReportReviewService } from "./class-report-review-service";
 import { ClassSubjectService } from "./class-subject-service";
 
 const monthStart = (month: string) => parseIsoDate(`${month}-01`);
@@ -41,7 +42,7 @@ export class ClassReportService {
     await serializable(async (tx) => {
       const report = await tx.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
       if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
-      if (report.status !== ClassReportStatus.DRAFT) throw new ResponseError(409, ClassReportErrorMessage.NOT_DRAFT);
+      if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
       const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: report.id, subject_id: subjectId } }, select: { id: true, version: true, objectives: true } });
       if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       if (section.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
@@ -60,7 +61,7 @@ export class ClassReportService {
     });
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true } });
     const live = new Map((await ClassSubjectService.forClass(classId, principal)).map((row) => [row.subject.id, row]));
-    const writes = principal.user.permissions.includes(Permission.REPORT_WRITE) && report.status === ClassReportStatus.DRAFT;
+    const writes = principal.user.permissions.includes(Permission.REPORT_WRITE) && EDITABLE_STATUSES.includes(report.status);
     const subjects = sections
       .map((section): ClassReportSectionResponse => {
         const row = live.get(section.subject_id);
@@ -77,6 +78,22 @@ export class ClassReportService {
         };
       })
       .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
-    return { id: report.id, class: report.class, month: formatIsoDate(report.month).slice(0, 7), status: report.status, version: report.version, subjects };
+    const permissions = principal.user.permissions;
+    const editable = EDITABLE_STATUSES.includes(report.status);
+    // Only a report still being written has anything left to finish; the others are with the reviewers or done.
+    const readiness = editable ? await ClassReportReviewService.readiness(classId, month, principal) : { ready: false, notReady: 0 };
+    const homeroom = editable && permissions.includes(Permission.REPORT_WRITE) && (await ClassReportReviewService.isHomeroom(classId, principal));
+    return {
+      id: report.id,
+      class: report.class,
+      month: formatIsoDate(report.month).slice(0, 7),
+      status: report.status,
+      version: report.version,
+      subjects,
+      can_submit: homeroom && readiness.ready,
+      can_review: ClassReportReviewService.canReview(report.status, permissions),
+      not_ready_students: readiness.notReady,
+      reviews: await ClassReportReviewService.reviews(report.id),
+    };
   }
 }

@@ -6,7 +6,8 @@ export enum ReportSubjectSource {
 
 // The scale a subject is marked on: three levels, named one way or the other. A student is marked at a level from 1 to 3.
 import type { ReportScale as PrismaReportScale } from "../generated/prisma/client";
-export { ClassReportStatus, ReportScale } from "../generated/prisma/client";
+export { ClassReportDecision, ClassReportStatus, ReportScale } from "../generated/prisma/client";
+import type { ClassReportStatus } from "../generated/prisma/client";
 
 export enum ReportLevel {
   FIRST = 1,
@@ -23,6 +24,20 @@ export const SCALE_LEVEL_NAMES: Record<PrismaReportScale, readonly [string, stri
   BEGINNER: ["Beginner", "Developing", "Achieved"],
 };
 
+// The statuses in which the content of a report may be written: before it is sent, and after it was sent back.
+export const EDITABLE_STATUSES: readonly ClassReportStatus[] = ["DRAFT", "REVISION_REQUESTED"];
+
+// The stages of the review, and what a reviewer may do at one.
+export enum ClassReportStage {
+  COORDINATOR = "COORDINATOR",
+  DIRECTOR = "DIRECTOR",
+}
+
+export enum ClassReportCommand {
+  APPROVE = "APPROVE",
+  REQUEST_REVISION = "REQUEST_REVISION",
+}
+
 export const REPORT_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 // How much of a student is written for a subject, or for the whole student.
@@ -38,7 +53,10 @@ export enum ClassReportErrorMessage {
   OBJECTIVE_UNKNOWN = "An objective is not one of this subject",
   SECTION_NOT_FOUND = "The subject is not in this report",
   NOT_WRITER = "Only the teacher of this subject, or the homeroom teacher when it has none, writes it",
-  NOT_DRAFT = "The report is no longer a draft",
+  NOT_EDITABLE = "The report is with the reviewers and cannot be changed",
+  NOT_READY = "Every student must be done in every subject and the homeroom parts before the report is sent",
+  NOT_WAITING = "The report is not waiting for this review",
+  COMMENT_REQUIRED = "A reason is required to send the report back",
   VERSION_CONFLICT = "The data changed, reload and try again",
   STUDENT_NOT_IN_CLASS = "The student is not in this class",
   NOT_HOMEROOM = "Only the homeroom teacher of the class writes this",

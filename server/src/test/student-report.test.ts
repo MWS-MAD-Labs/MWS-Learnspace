@@ -128,7 +128,7 @@ describe("what is said of each student in the monthly report of a class", () => 
     expect((await student(crypto.randomUUID(), cookie)).status).toBe(404);
     expect((await saveHomeroom(crypto.randomUUID(), cookie, { expected_version: 0, ...texts })).status).toBe(404);
     expect((await overview(await signIn(people.create("kid-outsider")))).status).toBe(403);
-    await prismaClient.classReport.update({ where: { class_id_month: { class_id: classId, month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status: ClassReportStatus.IN_REVIEW } });
+    await prismaClient.classReport.update({ where: { class_id_month: { class_id: classId, month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status: ClassReportStatus.COORDINATOR_REVIEW } });
 
     expect((await saveHomeroom(budi, cookie, { expected_version: 0, ...texts })).status).toBe(409);
     expect((await saveMath(budi, await signIn(mathTeacher), { expected_version: 0, highlight: "x", levels: {} })).status).toBe(409);

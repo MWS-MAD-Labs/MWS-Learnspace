@@ -1,4 +1,4 @@
-import type { ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
+import type { ClassReportDecision, ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
 
 export type ReportWriterResponse = { person_id: string; name: string };
 
@@ -28,6 +28,8 @@ export type ClassReportSectionResponse = {
   can_write: boolean;
 };
 
+export type ClassReportReviewResponse = { decision: ClassReportDecision; comment: string; actor_name: string; created_at: string };
+
 export type ClassReportResponse = {
   id: string;
   class: { id: string; name: string };
@@ -35,6 +37,14 @@ export type ClassReportResponse = {
   status: ClassReportStatus;
   version: number;
   subjects: ClassReportSectionResponse[];
+  // The person may send the report to the coordinator now: they are the homeroom teacher, it is written, and it is every student done.
+  can_submit: boolean;
+  // The person may approve it or send it back at the stage it waits at.
+  can_review: boolean;
+  // Students not yet done in every subject and the homeroom parts; the report cannot be sent while there is one.
+  not_ready_students: number;
+  // Newest first.
+  reviews: ClassReportReviewResponse[];
 };
 
 export type StudentReportSubjectResponse = {

@@ -1,3 +1,4 @@
+import { ClassReportStage } from "../constants/class-report";
 import { Hono } from "hono";
 import { AttendanceController } from "../controller/attendance-controller";
 import { ClassController } from "../controller/class-controller";
@@ -24,6 +25,12 @@ classRouter.get("/:id/report-progress", readLimiterMiddleware, authMiddleware, r
 classRouter.get("/:id/monthly-reports/:month", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.report(c));
 
 classRouter.put("/:id/monthly-reports/:month/subjects/:subject_id", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.saveSubject(c));
+
+classRouter.post("/:id/monthly-reports/:month/submit", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.submit(c));
+
+classRouter.post("/:id/monthly-reports/:month/coordinator-decision", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), ClassReportController.decide(ClassReportStage.COORDINATOR));
+
+classRouter.post("/:id/monthly-reports/:month/director-decision", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_APPROVE), ClassReportController.decide(ClassReportStage.DIRECTOR));
 
 classRouter.get("/:id/monthly-reports/:month/overview", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.overview(c));
 

@@ -1,14 +1,15 @@
-import { ReportScale } from "../src/constants/class-report";
+import { ClassReportCommand, ClassReportStage, ReportScale } from "../src/constants/class-report";
 import { actorById } from "../src/dev-stack/actors";
 import { principalOf } from "../src/dev-stack/seed-app";
 import { UNITS } from "../src/dev-stack/world";
 import { prismaClient } from "../src/lib/prisma";
+import { ClassReportReviewService } from "../src/service/class-report-review-service";
 import { ClassReportService } from "../src/service/class-report-service";
 import { ClassSubjectService } from "../src/service/class-subject-service";
 import { StudentReportService } from "../src/service/student-report-service";
 
 // Fills the monthly report of Grade 1 Alpha in the UAT for September, October and November: the subjects of Grade 1 with their scale, what each
-// subject teacher says of the month, and the levels, highlights and homeroom parts of each student. November is left unfinished in places, and two
+// subject teacher says of the month, September and October sent and approved by the coordinator and the principal, and the levels, highlights and homeroom parts of each student. November is left unfinished in places, and two
 // students stand at the first level in several subjects, so the overview has something to show. It refuses any database that is not for UAT.
 //   bun run uat:class-report            writes the three months of a class that has no report yet
 //   bun run uat:class-report --reset    takes the reports of the class away and writes them again
@@ -52,6 +53,8 @@ try {
 
   const coordinator = await principal("koordinator-se");
   const homeroom = await principal("wali-kelas");
+  const coordinator2 = await principal("koordinator-se");
+  const director = await principal("kepala-sekolah");
   const teachers = new Map<string, Awaited<ReturnType<typeof principal>>>();
   for (const subject of SUBJECTS) teachers.set(subject.writer, await principal(subject.writer));
 
@@ -100,6 +103,13 @@ try {
         homeroom,
       );
     }
+  }
+  // The first two months are complete: they go to the coordinator and the principal and are approved. November stays a draft.
+  for (const month of MONTHS.slice(0, 2)) {
+    const sent = (await ClassReportService.get(klass.id, month, homeroom)).version;
+    await ClassReportReviewService.submit(klass.id, month, { expected_version: sent }, homeroom);
+    await ClassReportReviewService.decide(klass.id, month, ClassReportStage.COORDINATOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: sent + 1 }, coordinator2);
+    await ClassReportReviewService.decide(klass.id, month, ClassReportStage.DIRECTOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: sent + 2 }, director);
   }
   console.log(JSON.stringify({ class: klass.id, months: MONTHS, students: students.length, studentSubjectRows: written }, null, 2));
 } catch (error) {

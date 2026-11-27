@@ -119,6 +119,7 @@ model User {
   observation_cancellations      ObservationAssignment[]       @relation("CancelledBy")
   iep_goal_versions              IepGoalVersion[]
   class_reports_created          ClassReport[]                 @relation("ClassReportCreatedBy")
+  class_report_reviews           ClassReportReview[]           @relation("ClassReportReviewedBy")
   class_report_sections_edited   ClassReportSubject[]          @relation("ClassReportSubjectEditedBy")
   student_reports_edited         StudentReport[]               @relation("StudentReportEditedBy")
   student_report_subjects_edited StudentReportSubject[]        @relation("StudentReportSubjectEditedBy")
@@ -324,8 +325,19 @@ enum ReportScale {
 
 enum ClassReportStatus {
   DRAFT
-  IN_REVIEW
+  COORDINATOR_REVIEW
+  REVISION_REQUESTED
+  DIRECTOR_REVIEW
   APPROVED
+}
+
+// What a review of the monthly report of a class decided; the stage is in the name, as for the reports of the IEP.
+enum ClassReportDecision {
+  SUBMITTED
+  COORDINATOR_APPROVED
+  COORDINATOR_REVISION_REQUESTED
+  DIRECTOR_APPROVED
+  DIRECTOR_REVISION_REQUESTED
 }
 
 // The monthly report of a class: what each subject taught and aimed at in the month, and the report of each student.
@@ -341,11 +353,29 @@ model ClassReport {
   created_by    User                 @relation("ClassReportCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
   subjects      ClassReportSubject[]
   students      StudentReport[]
+  reviews       ClassReportReview[]
   created_at    DateTime             @default(now())
   updated_at    DateTime             @updatedAt
 
   @@unique([class_id, month])
   @@map("class_reports")
+}
+
+// The trail of the review of a monthly report of a class: sent, approved or sent back at each stage, never changed once written.
+model ClassReportReview {
+  id             String              @id @default(uuid()) @db.Uuid
+  report_id      String              @db.Uuid
+  report         ClassReport         @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  decision       ClassReportDecision
+  comment        String              @default("") @db.VarChar(2000)
+  // The version of the report the decision was made on.
+  report_version Int
+  actor_id       String              @db.Uuid
+  actor          User                @relation("ClassReportReviewedBy", fields: [actor_id], references: [id], onDelete: Restrict)
+  created_at     DateTime            @default(now())
+
+  @@index([report_id, created_at])
+  @@map("class_report_reviews")
 }
 
 // One subject in the monthly report of a class: its learning focus and the learning objectives of the month, the same for every student of the class.

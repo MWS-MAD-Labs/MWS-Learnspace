@@ -1,4 +1,4 @@
-import { ClassReportErrorMessage, ClassReportStatus, ReportProgress } from "../constants/class-report";
+import { ClassReportErrorMessage, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -28,7 +28,7 @@ export class StudentReportService {
     if (!writers || !StudentReportService.mayWrite(principal) || !writers.includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
     await serializable(async (tx) => {
       const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true } });
-      if (report.status !== ClassReportStatus.DRAFT) throw new ResponseError(409, ClassReportErrorMessage.NOT_DRAFT);
+      if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
       const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: context.reportId, subject_id: subjectId } }, select: { objectives: true } });
       if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       const known = new Set((section.objectives as unknown as ReportObjective[]).map((objective) => objective.id));
@@ -52,7 +52,7 @@ export class StudentReportService {
     const { expected_version: expected, ...texts } = request;
     await serializable(async (tx) => {
       const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true } });
-      if (report.status !== ClassReportStatus.DRAFT) throw new ResponseError(409, ClassReportErrorMessage.NOT_DRAFT);
+      if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
       const current = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } }, select: { id: true, version: true } });
       if ((current?.version ?? 0) !== expected) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (current) await tx.studentReport.update({ where: { id: current.id }, data: { ...texts, version: { increment: 1 }, updated_by_id: principal.user.id } });
@@ -112,7 +112,7 @@ export class StudentReportService {
   }
 
   private static async read(context: Awaited<ReturnType<typeof StudentReportService.open>>, student: { id: string; full_name: string; nick_name: string; gender: string }, principal: AuthPrincipal): Promise<StudentReportResponse> {
-    const draft = context.status === ClassReportStatus.DRAFT && StudentReportService.mayWrite(principal);
+    const draft = EDITABLE_STATUSES.includes(context.status) && StudentReportService.mayWrite(principal);
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, objectives: true } });
     const row = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } },
