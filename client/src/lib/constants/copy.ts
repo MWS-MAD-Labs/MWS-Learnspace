@@ -2763,6 +2763,8 @@ export enum IepMidText {
 
 export enum IepPrintText {
   GOAL_ACHIEVEMENT = "Goal Achievement",
+  GOALS = "Goals",
+  SCORES_BY_MONTH = "Scores by Month",
   GOAL = "Goal",
   STATUS = "Status",
   SCORE = "Score",

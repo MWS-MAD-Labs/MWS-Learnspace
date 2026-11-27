@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { iepReportPath, iepReportNarrativePath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-import { draftGoalNote, midApproved, midGoalRows, midMonths } from "#lib/utils/iep-mid.ts";
+import { sheetOfReport } from "#lib/utils/iep-report.ts";
+import { draftGoalNote, midApproved, midGoalRows, midMonths, midSheetRows } from "#lib/utils/iep-mid.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { GOAL_ID, IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { report, reportItem, reportSnapshot } from "./iep-report-fixtures.ts";
@@ -89,5 +90,26 @@ describe("the reports of the middle of the semester beside the page", () => {
     expect(buttons[1]).toHaveAttribute("aria-current", "true");
     await userEvent.click(buttons[0]!);
     expect(picked).toHaveBeenCalledWith(second.id);
+  });
+});
+
+describe("the sheet of the mid semester", () => {
+  it("reads each goal as its number, its sentence, the score it stands at and its score in each month", () => {
+    const [row] = midSheetRows(snapshot);
+
+    expect(row).toMatchObject({ number: 1, title: "Greets a classmate by name", score: 5, byMonth: { "2026-07": 3, "2026-08": 4, "2026-09": 5 } });
+  });
+
+  it("is laid out as the school writes it, with the goals, the score marked, what is said of each goal and the parents asked, and no weeks", async () => {
+    const { default: Sheet } = await import("#lib/components/iep/print/PrintReport.svelte");
+    const base = report({ id: MID_ID, plan_id: null, report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", period_end: "2026-09-30" });
+    const full = { ...base, class_label: "Grade 1 Alpha", se_teachers: ["Bu Sari"], current: { ...base.current, snapshot: { ...snapshot, goal_notes: [{ goal_id: GOAL_ID, text: "Kondisi awal.\nPerkembangan positif." }], recommendations: ["Baca bersama"] } } };
+    render(Sheet, { report: sheetOfReport(full), photoPath: () => "" });
+
+    for (const heading of ["A. Goals", "B. Quantitative Progress Monitoring", "C. Goal Achievement", "D. Recommendations for Parents"]) expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(screen.getByText("Perkembangan positif.")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Scores by Month" })).toBeInTheDocument();
+    expect(screen.queryByText("Progress by Week")).toBeNull();
+    expect(screen.queryByText(/Documentation/)).toBeNull();
   });
 });

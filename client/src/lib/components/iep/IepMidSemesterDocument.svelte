@@ -5,7 +5,6 @@
   import { ActionBar, ErrorState, IconButton, InlineLoader, PointList, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepMidText, IepMonthSectionText, IepWeeklySectionText, IepWeeklyText } from "#lib/constants/copy.ts";
-  import { iepProgramViewRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepMidSemesterState } from "#lib/stores/iep-mid-semester.svelte.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
@@ -92,7 +91,7 @@
           <span class="item"><strong>{goals.length}</strong> {IepMonthSectionText.GOALS_COUNT}</span>
         </p>
       </div>
-      <IepWeekReviewBar state={reportState} {studentId} sheet={{ href: iepProgramViewRoute(studentId) }} onrevise={() => reportState?.openRevision()} sendHosted={student.holdsActions("mid-semester")} />
+      <IepWeekReviewBar state={reportState} {studentId} onrevise={() => reportState?.openRevision()} sendHosted={student.holdsActions("mid-semester")} />
     </header>
     {#if mid.report.can_submit === false && mid.report.status === "GENERATED" && summary.approved < summary.total}<p class="muted">{IepMidText.NEEDS_MONTHS}</p>{/if}
 

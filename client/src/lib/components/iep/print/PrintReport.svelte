@@ -3,6 +3,9 @@
   import "@fontsource/source-serif-4/400-italic.css";
   import "@fontsource/source-serif-4/700.css";
     import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
+  import { goalTagLabel } from "#lib/utils/iep.ts";
+  import { midSheetRows } from "#lib/utils/iep-mid.ts";
+  import { monthYearLabel } from "#lib/utils/school-date.ts";
   import SchoolFooter from "./SchoolFooter.svelte";
   import SchoolLetterhead from "./SchoolLetterhead.svelte";
   import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekShortLabel } from "#lib/utils/iep-evidence.ts";
@@ -26,6 +29,9 @@
   // The weeks before the latest one of a goal, and for a month or a semester every week of it under its month.
   const progressOf = (section: ReturnType<typeof reportGoalSections>[number]) => (weekly ? [{ month: "", title: "", items: section.earlier }] : groupWeeksByMonth([section.latest, ...section.earlier]));
   const photos = $derived(reportPhotos(snapshot));
+  const mid = $derived(report.report_type === "MID_SEMESTER");
+  const midRows = $derived(midSheetRows(snapshot));
+  const midMonths = $derived([...new Set(midRows.flatMap((row) => Object.keys(row.byMonth)))].sort());
   const noteOf = (goalId: string) => snapshot.goal_notes?.find((item) => item.goal_id === goalId)?.text.trim() ?? "";
   const when = $derived(report.report_type === "WEEKLY" ? weekName(report.period_start) : reportPeriodLabel(report.period_start, report.period_end));
   const points = (text: string) =>
@@ -64,6 +70,76 @@
     </tbody>
   </table>
 
+  {#if mid}
+    <!-- The middle of the semester as the school writes it: the goals, the scores marked, each goal said, and the parents asked; the weeks and the photos are in the monthly reports. -->
+    <h2>A. {IepPrintText.GOALS}</h2>
+    <table class="goal-list">
+      <tbody>
+        {#each midRows as row (row.id)}
+          <tr><th scope="row" class="goal-no">{goalTagLabel(row.number)}</th><td>{#each points(row.text) as point, index (index)}<p>{point}</p>{/each}</td></tr>
+        {/each}
+      </tbody>
+    </table>
+
+    <h2>B. {words.progress}</h2>
+    <table class="goal marks">
+      <thead>
+        <tr>
+          <th scope="col" class="goal-col">{IepPrintText.GOAL}</th>
+          {#each SCORES as score (score)}<th scope="col" class="score-col">{scoreChoiceLabel(score).replace(" (", "\n(")}</th>{/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each midRows as row (row.id)}
+          <tr>
+            <td class="goal-col"><strong>{goalTagLabel(row.number)}</strong> {row.title}</td>
+            {#each SCORES as score (score)}<td class="score-col">{row.score === Number(score) ? IepPrintText.MARK : ""}</td>{/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if midMonths.length > 0}
+      <table class="months">
+        <caption>{IepPrintText.SCORES_BY_MONTH}</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="goal-col">{IepPrintText.GOAL}</th>
+            {#each midMonths as month (month)}<th scope="col" class="score-col">{monthYearLabel(`${month}-01`)}</th>{/each}
+          </tr>
+        </thead>
+        <tbody>
+          {#each midRows as row (row.id)}
+            <tr>
+              <td class="goal-col">{goalTagLabel(row.number)}</td>
+              {#each midMonths as month (month)}<td class="score-col">{row.byMonth[month] ?? "-"}</td>{/each}
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+
+    <h2>C. {IepPrintText.GOAL_ACHIEVEMENT}</h2>
+    {#each midRows as row (row.id)}
+      <div class="said">
+        <p class="said-goal"><strong>{goalTagLabel(row.number)}</strong> {row.title}</p>
+        {#each points(noteOf(row.id)) as paragraph, index (index)}<p>{paragraph}</p>{:else}<p>-</p>{/each}
+      </div>
+    {/each}
+
+    {#if snapshot.recommendations && snapshot.recommendations.length > 0}
+      <h2>D. {IepPrintText.RECOMMENDATIONS}</h2>
+      <ul class="points">{#each snapshot.recommendations as point, index (index)}<li>{point}</li>{/each}</ul>
+    {/if}
+
+    <table class="guide">
+      <caption>{IepPrintText.SCORING_GUIDE}</caption>
+      <tbody>
+        {#each SCORING_GUIDE as row (row.score)}
+          <tr><th scope="row">{row.score} = {row.name}</th><td>{row.meaning}</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  {:else}
   <h2>A. {words.progress}</h2>
 
   {#each groups as group (group.long?.id ?? "other")}
@@ -176,6 +252,8 @@
         {/each}
       </ul>
     </section>
+  {/if}
+
   {/if}
 
   <table class="signatures">
@@ -437,5 +515,45 @@
 
   .sign-room {
     height: 22mm;
+  }
+
+  // The middle of the semester: the list of goals with the number beside each, and the table of scores by month in the width of its columns.
+  .goal-no {
+    width: 20mm;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+
+  .months thead th {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: 8.5pt;
+    text-align: center;
+  }
+
+  .months thead .goal-col {
+    text-align: left;
+  }
+
+  .months td.score-col {
+    vertical-align: middle;
+  }
+
+  .said {
+    margin-bottom: 3mm;
+    break-inside: avoid;
+  }
+
+  .said p {
+    margin: 0 0 1.5mm;
+  }
+
+  .said-goal {
+    font-family: var(--font-body);
+  }
+
+  .points {
+    margin: 0 0 4mm;
+    padding-inline-start: 5mm;
   }
 </style>

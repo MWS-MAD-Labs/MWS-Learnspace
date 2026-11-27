@@ -33,3 +33,8 @@ export function midMonthRows(calendar: readonly { month: string }[], reports: re
 export const midApproved = (rows: readonly MonthRow[]): { approved: number; total: number } => ({ approved: rows.filter((row) => row.item?.status === IepReportStatus.APPROVED).length, total: rows.length });
 
 export const goalTitle = (row: MonthGoalRow): string => firstPoint(row.text);
+
+// The goals of the mid semester as its sheet reads them: the number, the sentence, the score it stands at, and its score in each month.
+export type MidSheetRow = { id: string; number: number; text: string; title: string; score: number; byMonth: Record<string, number> };
+
+export const midSheetRows = (snapshot: IepReportSnapshot): MidSheetRow[] => midGoalRows(snapshot).map((row) => ({ id: row.id, number: row.number, text: row.text, title: firstPoint(row.text), score: row.latest.score, byMonth: row.byMonth }));
