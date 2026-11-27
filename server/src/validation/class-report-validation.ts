@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportScale } from "../constants/class-report";
+import { ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
 import { AcademicErrorMessage } from "../constants/academic";
 import { LIMITS } from "../constants/limits";
 
@@ -22,6 +22,42 @@ export class ClassReportValidation {
     .object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH), subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) })
     .strict();
 
+  static readonly STUDENT_PARAMS = z
+    .object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID) })
+    .strict();
+
+  static readonly STUDENT_SUBJECT_PARAMS = z
+    .object({
+      id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID),
+      month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH),
+      student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID),
+      subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID),
+    })
+    .strict();
+
+  // What the homeroom teacher says of a student. The version is 0 until something is written.
+  static readonly SAVE_STUDENT = z
+    .object({
+      expected_version: z.number().int().min(0),
+      areas_of_growth: z.string().trim().max(LIMITS.REPORT_TEXT_MAX),
+      goals_next_month: z.string().trim().max(LIMITS.REPORT_TEXT_MAX),
+      classroom_support: z.string().trim().max(LIMITS.REPORT_TEXT_MAX),
+      parental_support: z.string().trim().max(LIMITS.REPORT_TEXT_MAX),
+      closing: z.string().trim().max(LIMITS.REPORT_CLOSING_MAX),
+    })
+    .strict();
+
+  // What the teacher of a subject says of a student: the highlight and the level at each objective of the month.
+  static readonly SAVE_STUDENT_SUBJECT = z
+    .object({
+      expected_version: z.number().int().min(0),
+      highlight: z.string().trim().max(LIMITS.REPORT_TEXT_MAX),
+      levels: z
+        .record(z.uuid(ClassReportErrorMessage.INVALID_OBJECTIVE_ID), z.number({ error: ClassReportErrorMessage.INVALID_LEVEL }).int().min(ReportLevel.FIRST, ClassReportErrorMessage.INVALID_LEVEL).max(ReportLevel.THIRD, ClassReportErrorMessage.INVALID_LEVEL))
+        .refine((levels) => Object.keys(levels).length <= LIMITS.REPORT_OBJECTIVES_MAX),
+    })
+    .strict();
+
   // What a subject said of the month for the class: its learning focus and the objectives, each with its id once it has one.
   static readonly SAVE_SUBJECT = z
     .object({
@@ -35,4 +71,6 @@ export class ClassReportValidation {
 }
 
 export type SetGradeSubjectsRequest = z.infer<typeof ClassReportValidation.SET_SUBJECTS>;
+export type SaveStudentReportRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT>;
+export type SaveStudentSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT_SUBJECT>;
 export type SaveReportSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_SUBJECT>;

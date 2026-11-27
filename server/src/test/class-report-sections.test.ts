@@ -52,7 +52,6 @@ describe("the sections of the monthly report of a class", () => {
 
   afterAll(async () => {
     FakeCentral.resetClasses();
-    await prismaClient.classReport.deleteMany({ where: { class: { name: "Class 1a" } } });
     await deleteAllTestData();
     await people.cleanup();
   });

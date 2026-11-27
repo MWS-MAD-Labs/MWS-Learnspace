@@ -1,0 +1,137 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { web } from "../application/web";
+import { ClassReportStatus, ReportProgress } from "../constants/class-report";
+import { LIMITS } from "../constants/limits";
+import { TeacherRole } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { ClassReportResponse, ReportOverviewResponse, StudentReportResponse } from "../model/class-report-model";
+import { Permission } from "../permissions";
+import { centralId } from "./academic-fixtures";
+import { ClassSyncService } from "../service/class-sync-service";
+import { StudentSyncService } from "../service/student-sync-service";
+import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
+import { FakeCentral, hubCookie } from "./fake-hub";
+import { centralStudent, findTestStudents } from "./student-fixtures";
+import { createPersonTracker, type TestPerson } from "./test-utils";
+
+const people = createPersonTracker();
+const homeroom = people.create("kid-homeroom");
+const mathTeacher = people.create("kid-math");
+const MONTH = "2026-11";
+const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
+
+async function call<T>(method: "GET" | "PUT", url: string, cookie: string, body?: unknown) {
+  const res = await web.request(url, { method, headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
+}
+
+const signIn = (person: TestPerson, permissions: Permission[] = WRITER) => {
+  FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });
+  return hubCookie(person);
+};
+
+let classId = "";
+let ana = "";
+let budi = "";
+const base = () => `/api/classes/${classId}/monthly-reports/${MONTH}`;
+const subjectId = async (name: string) => (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject(name) } })).id;
+const student = (id: string, cookie: string) => call<StudentReportResponse>("GET", `${base()}/students/${id}`, cookie);
+const overview = (cookie: string) => call<ReportOverviewResponse>("GET", `${base()}/overview`, cookie);
+const saveMath = async (id: string, cookie: string, body: unknown) => call<StudentReportResponse>("PUT", `${base()}/students/${id}/subjects/${await subjectId("Math")}`, cookie, body);
+const saveHomeroom = (id: string, cookie: string, body: unknown) => call<StudentReportResponse>("PUT", `${base()}/students/${id}`, cookie, body);
+const texts = { areas_of_growth: "Grows", goals_next_month: "Goals", classroom_support: "Class", parental_support: "Home", closing: "Well done" };
+let objectives: string[] = [];
+
+describe("what is said of each student in the monthly report of a class", () => {
+  beforeAll(async () => {
+    await deleteAllTestData();
+    await syncTestYear();
+    FakeCentral.classes([centralClass("1a")]);
+    FakeCentral.assignments([
+      centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "kid-homeroom", homeroom.sub) }),
+      centralAssignment("1a", { subject: testSubject("Math"), workforce_member: memberFor(mathTeacher.email, "kid-math", mathTeacher.sub) }),
+    ]);
+    await ClassSyncService.syncClasses();
+  });
+
+  afterAll(async () => {
+    FakeCentral.resetClasses();
+    await deleteAllTestData();
+    await people.cleanup();
+  });
+
+  it("starts from the sections of the class, and has every active student of the class with nothing written", async () => {
+    const klass = (await findTestClasses()).find((row) => row.name === "Class 1a")!;
+    classId = klass.id;
+    FakeCentral.students([centralStudent("ana", { current_class_id: centralId("1a"), full_name: "Ana Lestari" }), centralStudent("budi", { current_class_id: centralId("1a"), full_name: "Budi Santoso" })]);
+    await StudentSyncService.syncStudents();
+    const students = await findTestStudents();
+    ana = students.find((row) => row.full_name === "Ana Lestari")!.id;
+    budi = students.find((row) => row.full_name === "Budi Santoso")!.id;
+    const created = await call<ClassReportResponse>("GET", base(), await signIn(mathTeacher));
+    const math = created.body.data!.subjects.find((section) => section.subject.name === testSubject("Math"))!;
+    const saved = await call<ClassReportResponse>("PUT", `${base()}/subjects/${math.subject.id}`, await signIn(mathTeacher), { expected_version: 1, focus: "f", objectives: [{ text: "One" }, { text: "Two" }] });
+    objectives = saved.body.data!.subjects[0]!.objectives.map((objective) => objective.id);
+
+    const res = await overview(await signIn(homeroom));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data!.students.map((row) => [row.full_name, row.homeroom, row.subjects[math.subject.id]])).toEqual([
+      ["Ana Lestari", ReportProgress.EMPTY, ReportProgress.EMPTY],
+      ["Budi Santoso", ReportProgress.EMPTY, ReportProgress.EMPTY],
+    ]);
+    const one = (await student(ana, await signIn(homeroom))).body.data!;
+    expect(one).toMatchObject({ version: 0, areas_of_growth: "", can_write: true, status: ClassReportStatus.DRAFT });
+    expect(one.subjects[0]).toMatchObject({ version: 0, highlight: "", levels: {}, can_write: false });
+  });
+
+  it("lets the teacher of the subject write the highlight and the level of each objective, and shows the progress", async () => {
+    const cookie = await signIn(mathTeacher);
+
+    const first = await saveMath(ana, cookie, { expected_version: 0, highlight: "  Good with circles  ", levels: { [objectives[0]!]: 3 } });
+
+    expect(first.status).toBe(200);
+    expect(first.body.data!.subjects[0]).toMatchObject({ highlight: "Good with circles", levels: { [objectives[0]!]: 3 }, version: 1, can_write: true });
+    expect((await overview(cookie)).body.data!.students[0]!.subjects[first.body.data!.subjects[0]!.subject.id]).toBe(ReportProgress.PARTIAL);
+    const second = await saveMath(ana, cookie, { expected_version: 1, highlight: "Good with circles", levels: { [objectives[0]!]: 3, [objectives[1]!]: 2 } });
+    expect(second.body.data!.subjects[0]!.version).toBe(2);
+    expect((await overview(cookie)).body.data!.students[0]!.subjects[second.body.data!.subjects[0]!.subject.id]).toBe(ReportProgress.DONE);
+    expect((await overview(cookie)).body.data!.students[1]!.subjects[second.body.data!.subjects[0]!.subject.id]).toBe(ReportProgress.EMPTY);
+  });
+
+  it("refuses an old version, an objective that is not of the subject, a level out of range, a long text, and a field that is not allowed", async () => {
+    const cookie = await signIn(mathTeacher);
+    expect((await saveMath(ana, cookie, { expected_version: 1, highlight: "", levels: {} })).status).toBe(409);
+    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [crypto.randomUUID()]: 1 } })).status).toBe(400);
+    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [objectives[0]!]: 4 } })).status).toBe(400);
+    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [objectives[0]!]: 0 } })).status).toBe(400);
+    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1), levels: {} })).status).toBe(400);
+    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: {}, extra: 1 })).status).toBe(400);
+  });
+
+  it("lets only the homeroom teacher write the rest of a student, and the teacher of a subject only the subject", async () => {
+    expect((await saveHomeroom(ana, await signIn(mathTeacher), { expected_version: 0, ...texts })).status).toBe(403);
+    expect((await saveMath(ana, await signIn(homeroom), { expected_version: 2, highlight: "x", levels: {} })).status).toBe(403);
+
+    const saved = await saveHomeroom(ana, await signIn(homeroom), { expected_version: 0, ...texts, closing: "  Well done  " });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toMatchObject({ ...texts, version: 1, can_write: true });
+    expect((await overview(await signIn(homeroom))).body.data!.students[0]!.homeroom).toBe(ReportProgress.DONE);
+    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: 0, ...texts })).status).toBe(409);
+    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: 1, ...texts, closing: "x".repeat(LIMITS.REPORT_CLOSING_MAX + 1) })).status).toBe(400);
+    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: 1, ...texts, extra: 1 })).status).toBe(400);
+  });
+
+  it("refuses a student who is not in the class, a report that is no longer a draft, and who may not read", async () => {
+    const cookie = await signIn(homeroom);
+    expect((await student(crypto.randomUUID(), cookie)).status).toBe(404);
+    expect((await saveHomeroom(crypto.randomUUID(), cookie, { expected_version: 0, ...texts })).status).toBe(404);
+    expect((await overview(await signIn(people.create("kid-outsider")))).status).toBe(403);
+    await prismaClient.classReport.update({ where: { class_id_month: { class_id: classId, month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status: ClassReportStatus.IN_REVIEW } });
+
+    expect((await saveHomeroom(budi, cookie, { expected_version: 0, ...texts })).status).toBe(409);
+    expect((await saveMath(budi, await signIn(mathTeacher), { expected_version: 0, highlight: "x", levels: {} })).status).toBe(409);
+    expect((await student(ana, cookie)).body.data!.can_write).toBe(false);
+  });
+});

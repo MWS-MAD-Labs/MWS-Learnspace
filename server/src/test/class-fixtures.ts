@@ -100,6 +100,7 @@ export async function deleteTestMtssData() {
 export const deleteTestSchoolHours = () => prismaClient.schoolHour.deleteMany({ where: { unit: ownCentralId } });
 
 export async function deleteTestClassData() {
+  await prismaClient.classReport.deleteMany({ where: { class: ownCentralId } });
   await prismaClient.attendanceRecord.deleteMany({ where: { class: ownCentralId } });
   await prismaClient.guardian.deleteMany({ where: { student: ownCentralId } });
   await prismaClient.student.deleteMany({ where: ownCentralId });

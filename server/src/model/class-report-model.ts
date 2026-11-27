@@ -1,4 +1,4 @@
-import type { ClassReportStatus, ReportScale, ReportSubjectSource } from "../constants/class-report";
+import type { ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
 
 export type ReportWriterResponse = { person_id: string; name: string };
 
@@ -29,4 +29,38 @@ export type ClassReportResponse = {
   status: ClassReportStatus;
   version: number;
   subjects: ClassReportSectionResponse[];
+};
+
+export type StudentReportSubjectResponse = {
+  subject: { id: string; name: string };
+  scale: ReportScale;
+  objectives: ReportObjective[];
+  highlight: string;
+  // { objectiveId: 1 to 3 }
+  levels: Record<string, number>;
+  // 0 until something is written.
+  version: number;
+  can_write: boolean;
+};
+
+export type StudentReportResponse = {
+  student: { id: string; full_name: string; nick_name: string; gender: string };
+  month: string;
+  status: ClassReportStatus;
+  areas_of_growth: string;
+  goals_next_month: string;
+  classroom_support: string;
+  parental_support: string;
+  closing: string;
+  // 0 until something is written.
+  version: number;
+  can_write: boolean;
+  subjects: StudentReportSubjectResponse[];
+};
+
+export type ReportOverviewResponse = {
+  month: string;
+  status: ClassReportStatus;
+  subjects: { id: string; name: string }[];
+  students: { id: string; full_name: string; nick_name: string; homeroom: ReportProgress; subjects: Record<string, ReportProgress> }[];
 };

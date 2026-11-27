@@ -15,6 +15,13 @@ export enum ReportLevel {
 
 export const REPORT_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+// How much of a student is written for a subject, or for the whole student.
+export enum ReportProgress {
+  EMPTY = "EMPTY",
+  PARTIAL = "PARTIAL",
+  DONE = "DONE",
+}
+
 export enum ClassReportErrorMessage {
   INVALID_MONTH = "The month must be written as YYYY-MM",
   INVALID_OBJECTIVE_ID = "Invalid objective id",
@@ -23,6 +30,10 @@ export enum ClassReportErrorMessage {
   NOT_WRITER = "Only the teacher of this subject, or the homeroom teacher when it has none, writes it",
   NOT_DRAFT = "The report is no longer a draft",
   VERSION_CONFLICT = "The data changed, reload and try again",
+  STUDENT_NOT_IN_CLASS = "The student is not in this class",
+  NOT_HOMEROOM = "Only the homeroom teacher of the class writes this",
+  INVALID_STUDENT_ID = "Invalid student id",
+  INVALID_LEVEL = "A level is from 1 to 3",
   INVALID_SCALE = "The scale must be one of the scales",
   INVALID_GRADE_ID = "Invalid grade id",
   GRADE_NOT_FOUND = "Grade not found",
