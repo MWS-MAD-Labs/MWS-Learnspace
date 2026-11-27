@@ -2,7 +2,9 @@ import { fetchClassReport, fetchReportOverview, fetchStudentReport, saveReportSu
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ClassReportText, ReportHomeroomField } from "#lib/constants/class-report.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
+import { session } from "#lib/stores/session.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
+import { Permission } from "#lib/constants/permissions.ts";
 import { canAddObjective, draftObjectives, levelsBody, objectivesBody, type ObjectiveDraft } from "#lib/utils/class-report.ts";
 import type { ClassReport, ReportOverview, StudentReport } from "#lib/validation/class-report.ts";
 
@@ -68,6 +70,14 @@ export class ReportDocumentState {
 
   get canEditHomeroom() {
     return this.student?.can_write ?? false;
+  }
+
+  // A writer looks at a section that is not theirs while the report is a draft: it is shown dimmed. Someone who only reads sees every section the same.
+  dimmed(part: ReportPart) {
+    const writes = session.user?.permissions.includes(Permission.REPORT_WRITE) ?? false;
+    const draft = this.report?.status === "DRAFT";
+    const mine = part.kind === "subject" ? this.canEditSubject(part.subjectId) : this.canEditHomeroom;
+    return writes && draft && !mine;
   }
 
   isEditing(part: ReportPart) {

@@ -63,10 +63,45 @@ export enum ReportSubjectsText {
   HINT = "A subject chosen here is in the monthly report of every class of the grade. Homeroom writes a subject that has no subject teacher in the class.",
 }
 
+// A scale is named once; its levels are shown one to a line wherever they are listed.
 export const SCALE_LABEL: Record<ReportScale, string> = {
-  [ReportScale.EXPLORING]: "Exploring, Emerging, Thriving",
-  [ReportScale.BEGINNER]: "Beginner, Developing, Achieved",
+  [ReportScale.EXPLORING]: "Exploring Scale",
+  [ReportScale.BEGINNER]: "Beginner Scale",
 };
+
+export enum ReportSubTabLabel {
+  OVERVIEW = "Overview",
+  MONTHLY = "Monthly",
+  NAVIGATION = "Monthly report sections",
+}
+
+export enum ReportProgressText {
+  LOADING = "Loading the progress of the class...",
+  FAILED = "The progress of the class could not be loaded.",
+  NO_REPORTS = "No monthly report has been written for this class yet.",
+  MONTH = "Month",
+  STUDENTS_DONE = "Students Done",
+  SUBJECTS_DONE = "Subjects Done",
+  STATUS = "Status",
+  OF = "of",
+  DISTRIBUTION = "Level Distribution",
+  DISTRIBUTION_NOTE = "How many students stand at each level of a subject this month, from the objectives marked.",
+  TREND = "Trend",
+  TREND_NOTE = "The mean level of the class in each subject, month by month.",
+  TREND_LABEL = "Mean level of the class by subject and month",
+  LEVEL = "Level",
+  NOT_MARKED = "Not marked",
+  STUDENT_UNIT = "students",
+  ATTENTION = "Needs Attention",
+  ATTENTION_NOTE = "Students at the first level in several subjects this month.",
+  ATTENTION_NONE = "No student stands at the first level in several subjects.",
+  SUBJECTS_AT_FIRST = "Subjects at the First Level",
+  SUBJECTS_LIST_TITLE = "Subjects",
+  SUBJECTS_LIST_LABEL = "Subjects at the first level of",
+  LEGEND = "Subjects shown",
+  NO_POINTS = "No subject has a level marked yet.",
+  AVERAGE = "Mean",
+}
 
 export enum ClassReportText {
   OVERVIEW_TITLE = "Overview",
@@ -107,6 +142,7 @@ export enum ClassReportText {
   SCALE = "Scale",
   NOT_WRITTEN = "Not written yet.",
   NOT_MARKED = "Not marked yet.",
+  WRITTEN_BY_HOMEROOM = "Written by the homeroom teacher.",
   EDIT = "Edit Section",
   EDITING = "Editing this section",
   BACK = "Back to Overview",

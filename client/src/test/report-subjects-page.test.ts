@@ -37,7 +37,7 @@ describe("the report subjects page", () => {
 
     expect(await screen.findByRole("checkbox", { name: "In Report: Mathematics" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "In Report: Art" })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: /Exploring, Emerging, Thriving/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Exploring Scale/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 

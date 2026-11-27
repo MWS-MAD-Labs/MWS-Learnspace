@@ -19,6 +19,8 @@ describe("the columns of the student list", () => {
 
   it("leaves out Duration for someone who may not read MTSS", () => {
     expect(rosterColumns(false).map((column) => column.label)).toEqual(["Full Name", "NIS", "Grade", "Gender", "Status", "SE Teacher"]);
+    // The student list has no column of actions: an intervention is started from the Interventions tab.
+    expect(rosterColumns(true).map((column) => column.label)).not.toContain("Actions");
   });
 });
 

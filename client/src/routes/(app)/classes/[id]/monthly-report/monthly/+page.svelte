@@ -1,0 +1,98 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
+  import ReportOverview from "#lib/components/class-report/ReportOverview.svelte";
+  import ReportShell from "#lib/components/class-report/ReportShell.svelte";
+  import { Badge, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { LoadStatus } from "#lib/constants/academic.ts";
+  import { ClassReportText, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+  import { ClassText } from "#lib/constants/copy.ts";
+  import { classMonthlyReportMonthlyRoute } from "#lib/constants/routes.ts";
+  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
+  import { monthRailRows, readMonth, sectionReady } from "#lib/utils/class-report.ts";
+
+  const classId = $derived(page.params.id ?? "");
+  const month = $derived(readMonth(page.url.searchParams.get("month")));
+  const report = $derived(new ClassReportState(classId, month));
+
+  $effect(() => {
+    const current = report;
+    untrack(() => void current.load());
+  });
+</script>
+
+{#snippet months()}
+  <IepMonthPanel rows={monthRailRows(month, report.overview)} selected={month} onselect={(next) => goto(classMonthlyReportMonthlyRoute(classId, next), { replaceState: true })} />
+{/snippet}
+
+{#if report.status === LoadStatus.OK && report.overview && report.report}
+  <ReportShell side={months}>
+    <IepDocSection plain id="report-overview" number={1} title={ClassReportText.OVERVIEW_TITLE}>
+      <ReportOverview {classId} overview={report.overview} />
+    </IepDocSection>
+    <IepDocSection plain id="report-subjects" number={2} title={ClassReportText.SUBJECTS}>
+      {#if report.report.subjects.length === 0}
+        <p class="muted">{ClassReportText.NO_SUBJECTS}</p>
+      {:else}
+        <dl class="read">
+          {#each report.report.subjects as section (section.subject.id)}
+            <div>
+              <dt>{section.subject.name}</dt>
+              <dd>
+                <Badge label={ClassReportText.FOCUS_SAVED} tone={sectionReady(section) ? BadgeTone.SUCCESS : BadgeTone.NEUTRAL} />
+                <span class="sub">{SCALE_LABEL[section.scale]}</span>
+                <ul class="lines">
+                  {#each SCALE_LEVEL_NAMES[section.scale] as level (level)}<li>{level}</li>{/each}
+                </ul>
+                <span class="sub">{ClassReportText.WRITTEN_BY}</span>
+                <ul class="lines">
+                  {#each section.writers as writer (writer.person_id)}<li>{writer.name}</li>{:else}<li class="muted">{ClassReportText.NO_REPORT}</li>{/each}
+                </ul>
+              </dd>
+            </div>
+          {/each}
+        </dl>
+      {/if}
+    </IepDocSection>
+  </ReportShell>
+{:else if report.status === LoadStatus.FORBIDDEN}
+  <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
+{:else if report.status === LoadStatus.NOT_FOUND}
+  <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
+{:else if report.status === LoadStatus.UNAVAILABLE}
+  <ErrorState title={ClassReportText.FAILED} onretry={() => report.load()} />
+{:else}
+  <InlineLoader label={ClassReportText.LOADING} />
+{/if}
+
+<style lang="scss">
+  .muted {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    align-items: flex-start;
+  }
+
+  .sub {
+    margin-block-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .lines {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

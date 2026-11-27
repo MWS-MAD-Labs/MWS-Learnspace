@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { Plus, Trash2 } from "@lucide/svelte";
-  import ClampedText from "#lib/components/iep/ClampedText.svelte";
+  import { Check, Plus, Trash2 } from "@lucide/svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
-  import { ActionBar, Button, IconButton, RadioGroup, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionBar, Button, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
   import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
-  import { HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelName, reportSectionId } from "#lib/utils/class-report.ts";
+  import { HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportSectionId } from "#lib/utils/class-report.ts";
+  import type { ReportObjective } from "#lib/validation/class-report.ts";
 
   // One student for one month as a document of numbered sections, the same card as the month of the IEP: a section for each subject, read as it was
   // saved and written in place with the pencil, then the parts the homeroom teacher writes.
@@ -26,6 +26,7 @@
     {@const part = { kind: "subject", subjectId: entry.subject.id } as const}
     {@const section = document.section(entry.subject.id)}
     {@const editing = document.isEditing(part)}
+    <div class="wrap" class:dim={document.dimmed(part)}>
     <IepDocSection
       plain
       id={reportSectionId(entry.subject.id)}
@@ -62,26 +63,37 @@
         {/if}
         <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
       {:else}
-        <dl class="read">
-          <div><dt>{ClassReportText.LEARNING_FOCUS}</dt><dd>{#if section && section.focus.trim() !== ""}<ClampedText text={section.focus} />{:else}<span class="muted">{ClassReportText.NOT_WRITTEN}</span>{/if}</dd></div>
-          {#each entry.objectives as objective, position (objective.id)}
-            <div>
-              <dt>{ClassReportText.OBJECTIVE} {position + 1}</dt>
-              <dd>
-                <ClampedText text={objective.text} />
-                <span class="level">{entry.levels[objective.id] ? levelName(entry.scale, entry.levels[objective.id]!) : ClassReportText.NOT_MARKED}</span>
-              </dd>
-            </div>
-          {/each}
-          <div><dt>{ClassReportText.HIGHLIGHT}</dt><dd>{#if entry.highlight.trim() !== ""}<ClampedText text={entry.highlight} />{:else}<span class="muted">{ClassReportText.NOT_WRITTEN}</span>{/if}</dd></div>
-        </dl>
+        <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
+        {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
+        <p class="sub">{ClassReportText.OBJECTIVES}</p>
+        {#if entry.objectives.length === 0}
+          <p class="muted">{ClassReportText.NO_OBJECTIVES}</p>
+        {:else}
+          <Table columns={levelColumns(entry.scale)} rows={entry.objectives} rowKey={(row: ReportObjective) => row.id} caption="{entry.subject.name}: {ClassReportText.OBJECTIVES}" stackOnMobile={false}>
+            {#snippet cell(row: ReportObjective, column: TableColumn)}
+              {#if column.key === "objective"}
+                {row.text}
+              {:else if entry.levels[row.id] === Number(column.key)}
+                <Check size={16} aria-label={column.label} />
+              {/if}
+            {/snippet}
+          </Table>
+        {/if}
+        <p class="sub">{ClassReportText.HIGHLIGHT}</p>
+        {#if entry.highlight.trim() !== ""}<p class="text">{entry.highlight}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
+      {/if}
+      {#if document.dimmed(part) && section}
+        <p class="muted by">{ClassReportText.WRITTEN_BY}</p>
+        <ul class="lines">{#each section.writers as writer (writer.person_id)}<li>{writer.name}</li>{/each}</ul>
       {/if}
     </IepDocSection>
+    </div>
   {/each}
 
   {#each fields as field, index (field)}
     {@const part = { kind: "homeroom", field } as const}
     {@const editing = document.isEditing(part)}
+    <div class="wrap" class:dim={document.dimmed(part)}>
     <IepDocSection
       plain
       id={homeroomSectionId(field)}
@@ -102,7 +114,9 @@
       {:else}
         <p class="muted">{ClassReportText.NOT_WRITTEN}</p>
       {/if}
+      {#if document.dimmed(part)}<p class="muted by">{ClassReportText.WRITTEN_BY_HOMEROOM}</p>{/if}
     </IepDocSection>
+    </div>
   {/each}
 
   {#if document.editing}
@@ -132,6 +146,31 @@
     }
   }
 
+  // A section that is not the reader's to write, while the report is a draft.
+  .dim {
+    opacity: 0.55;
+  }
+
+  .sub {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .by {
+    font-style: italic;
+  }
+
+  .lines {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
   .muted {
     margin: 0;
     color: var(--color-text-muted);
@@ -145,11 +184,4 @@
     overflow-wrap: anywhere;
   }
 
-  .level {
-    display: block;
-    margin-block-start: var(--space-1);
-    color: var(--color-primary);
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
 </style>

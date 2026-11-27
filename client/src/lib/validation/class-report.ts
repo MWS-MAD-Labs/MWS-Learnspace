@@ -59,6 +59,7 @@ export const studentReportResponseSchema = z.object({
   }),
 });
 
+export type ReportObjective = z.infer<typeof objective>;
 export type ClassReport = z.infer<typeof classReportResponseSchema>["data"];
 export type ReportSection = z.infer<typeof reportSectionSchema>;
 export type ReportOverview = z.infer<typeof reportOverviewResponseSchema>["data"];
@@ -83,3 +84,36 @@ export const gradeSetupResponseSchema = z.object({
 
 export type GradeSetup = z.infer<typeof gradeSetupResponseSchema>["data"];
 export type SetupGrade = GradeSetup["grades"][number];
+
+export const reportProgressResponseSchema = z.object({
+  data: z.object({
+    month: z.string().nullable(),
+    months: z
+      .array(
+        z.object({
+          month: z.string(),
+          status: z.enum(ClassReportStatus),
+          students: z.number().int().min(0),
+          subjects: z
+            .array(
+              z.object({
+                subject_id: z.uuid(),
+                name: z.string().max(LIMITS.SUBJECT_NAME_MAX),
+                scale: z.enum(ReportScale),
+                marked_students: z.number().int().min(0),
+                levels: z.tuple([z.number().int().min(0), z.number().int().min(0), z.number().int().min(0)]),
+                average: z.number().min(1).max(3).nullable(),
+              }),
+            )
+            .max(LIMITS.REPORT_SUBJECTS_MAX),
+        }),
+      )
+      .max(LIMITS.REPORT_MONTHS_MAX),
+    completion: z.object({ students: z.number().int(), students_done: z.number().int(), subjects: z.number().int(), subjects_done: z.number().int(), status: z.enum(ClassReportStatus) }).nullable(),
+    attention: z.array(z.object({ student: z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX) }), subjects: z.array(z.string().max(LIMITS.SUBJECT_NAME_MAX)).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.ROSTER_LIST_MAX),
+  }),
+});
+
+export type ClassProgress = z.infer<typeof reportProgressResponseSchema>["data"];
+export type ReportProgressMonth = ClassProgress["months"][number];
+export type ReportProgressSubject = ReportProgressMonth["subjects"][number];

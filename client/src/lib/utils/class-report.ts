@@ -2,7 +2,7 @@ import { ClassReportStatus, ClassReportText, PROGRESS_LABEL, ReportHomeroomField
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
-import { BadgeTone } from "#lib/constants/ui.ts";
+import { BadgeTone, TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { ReportOverview, ReportSection, StudentReport, StudentReportSubject } from "#lib/validation/class-report.ts";
 
@@ -111,3 +111,9 @@ export function reportSectionItems(student: StudentReport): SectionItem[] {
   const home: [string, string, boolean][] = Object.values(ReportHomeroomField).map((field) => [homeroomSectionId(field), HOMEROOM_LABEL[field], student[field].trim().length > 0]);
   return [...subjects, ...home].map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
 }
+
+// The columns of the table of objectives of a subject: the objective, then a column for each level of its scale.
+export const levelColumns = (scale: ReportScale): TableColumn[] => [
+  { key: "objective", label: ClassReportText.OBJECTIVE },
+  ...SCALE_LEVEL_NAMES[scale].map((name, index) => ({ key: String(index + 1), label: name, align: TableAlignment.CENTER })),
+];

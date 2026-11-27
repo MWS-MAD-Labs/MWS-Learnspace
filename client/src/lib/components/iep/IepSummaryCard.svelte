@@ -3,13 +3,14 @@
   import IepProgressRing from "./IepProgressRing.svelte";
 
   type Tile = { label: string; value: string };
-  type Props = { name: string; className: string | null; tiles: readonly Tile[]; submitted: number | null; expected: number | null };
+  // The ring says how much is done; a report of a class gives its own words for it.
+  type Props = { name: string; className: string | null; tiles: readonly Tile[]; submitted: number | null; expected: number | null; ringLabel?: string };
 
-  let { name, className, tiles, submitted, expected }: Props = $props();
+  let { name, className, tiles, submitted, expected, ringLabel }: Props = $props();
 </script>
 
 <section class="card" aria-labelledby="iep-summary">
-  <IepProgressRing value={submitted} max={expected} label="{IepProgressText.WEEKS_SUBMITTED}: {submitted ?? '-'} {IepProgressText.OF} {expected ?? '-'}" />
+  <IepProgressRing value={submitted} max={expected} label={ringLabel ?? `${IepProgressText.WEEKS_SUBMITTED}: ${submitted ?? "-"} ${IepProgressText.OF} ${expected ?? "-"}`} />
   <div class="body">
     <h2 id="iep-summary">{name}</h2>
     {#if className}<p class="muted">{className}</p>{/if}

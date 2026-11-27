@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath } from "#lib/constants/api.ts";
+import { classReportOverviewPath, classReportProgressPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath } from "#lib/constants/api.ts";
+import { Permission } from "#lib/constants/permissions.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
@@ -20,7 +21,8 @@ vi.mock("$app/state", () => ({
   },
 }));
 
-const { default: ReportPage } = await import("../routes/(app)/classes/[id]/monthly-report/+page.svelte");
+const { default: ReportPage } = await import("../routes/(app)/classes/[id]/monthly-report/monthly/+page.svelte");
+const { default: OverviewPage } = await import("../routes/(app)/classes/[id]/monthly-report/+page.svelte");
 const { default: StudentPage } = await import("../routes/(app)/classes/[id]/monthly-report/students/[studentId]/+page.svelte");
 
 const MONTH = "2026-11";
@@ -57,7 +59,7 @@ const routes = (canWrite: boolean) => ({
 describe("the monthly report tab of a class", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/monthly?month=${MONTH}`);
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -78,15 +80,66 @@ describe("the monthly report tab of a class", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "October 2026: Open" }));
 
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=2026-10`, { replaceState: true });
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/monthly?month=2026-10`, { replaceState: true });
   });
 
   it("lists the subjects of the report with who writes each and whether its focus and objectives are written", async () => {
     mockApi(routes(true));
     render(ReportPage);
 
-    expect(await screen.findByText("Written by Teacher Math")).toBeInTheDocument();
+    expect(await screen.findByText("Teacher Math")).toBeInTheDocument();
+    expect(screen.getByText("Exploring Scale")).toBeInTheDocument();
+    // The levels of the scale are one to a line, never joined.
+    expect(screen.getByText("Thriving")).toBeInTheDocument();
+    expect(screen.queryByText(/Exploring, Emerging/)).toBeNull();
     expect(screen.getByText("Learning Focus and Objectives")).toBeInTheDocument();
+  });
+});
+
+const progressPath = classReportProgressPath(CLASS_ID);
+const progress = {
+  month: MONTH,
+  months: [
+    { month: "2026-10", status: "DRAFT", students: 2, subjects: [{ subject_id: MATH, name: "Mathematics", scale: "EXPLORING", marked_students: 2, levels: [1, 1, 0], average: 1.5 }] },
+    { month: MONTH, status: "DRAFT", students: 2, subjects: [{ subject_id: MATH, name: "Mathematics", scale: "EXPLORING", marked_students: 2, levels: [0, 1, 1], average: 2.5 }] },
+  ],
+  completion: { students: 2, students_done: 1, subjects: 1, subjects_done: 1, status: "DRAFT" },
+  attention: [{ student: { id: ANA, full_name: "Ana Lestari" }, subjects: ["Mathematics", "English"] }],
+};
+
+describe("the overview of the monthly report of a class", () => {
+  beforeEach(() => {
+    session.user = validMe();
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report`);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows how far the month is written, the students at each level of a subject one level to a line, and the students who need attention", async () => {
+    mockApi({ [progressPath]: [ok(progress)] });
+    render(OverviewPage);
+
+    expect(await screen.findByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText("Exploring: 0 students")).toBeInTheDocument();
+    expect(screen.getByText("Emerging: 1 students")).toBeInTheDocument();
+    expect(screen.getByText("Thriving: 1 students")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
+    expect(screen.getByRole("button", { name: "2" })).toBeInTheDocument();
+  });
+
+  it("draws the trend of each subject and lets a subject be turned off", async () => {
+    mockApi({ [progressPath]: [ok(progress)] });
+    render(OverviewPage);
+    const pick = await screen.findByRole("button", { name: "Mathematics", pressed: true });
+
+    await userEvent.click(pick);
+
+    expect(screen.getByRole("button", { name: "Mathematics", pressed: false })).toBeInTheDocument();
+  });
+
+  it("says so when no report has been written yet", async () => {
+    mockApi({ [progressPath]: [ok({ month: null, months: [], completion: null, attention: [] })] });
+    render(OverviewPage);
+    expect(await screen.findByText("No monthly report has been written for this class yet.")).toBeInTheDocument();
   });
 });
 
@@ -135,6 +188,41 @@ describe("the document of a student for the month", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(putBody(fetchMock)).toMatchObject({ expected_version: 0, areas_of_growth: "Reads more" });
+  });
+
+  it("shows the objectives as a table with a check at the level of the student, and the rail holds the months and the sections only", async () => {
+    mockApi({ ...routes(true), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok({ ...student(true), subjects: [{ ...student(true).subjects[0], levels: { [OBJECTIVE]: 3 }, version: 1 }] })] });
+    render(StudentPage);
+
+    const row = within(await screen.findByRole("row", { name: /Identify parts of a circle/ }));
+    expect(row.getByLabelText("Thriving")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Months" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Students" })).toBeNull();
+  });
+
+  it("has one header for the student and does not repeat the class page's", async () => {
+    mockApi(routes(true));
+    render(StudentPage);
+    expect(await screen.findAllByRole("heading", { name: "Ana Lestari" })).toHaveLength(1);
+  });
+
+  it("dims a section that is not the writer's own while the report is a draft, saying who writes it", async () => {
+    session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE] };
+    mockApi({ ...routes(false), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(false))] });
+    const { container } = render(StudentPage);
+    await screen.findByRole("heading", { name: /Mathematics/ });
+
+    expect(container.querySelectorAll(".dim").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Written by the homeroom teacher.").length).toBeGreaterThan(0);
+  });
+
+  it("does not dim anything for someone who only reads", async () => {
+    session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ] };
+    mockApi(routes(false));
+    const { container } = render(StudentPage);
+    await screen.findByRole("heading", { name: /Mathematics/ });
+    expect(container.querySelectorAll(".dim")).toHaveLength(0);
   });
 
   it("offers no pencil to someone who does not write", async () => {

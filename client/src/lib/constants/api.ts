@@ -281,6 +281,7 @@ export type ApiUrl =
   | ClassRosterPath
   | ClassTeachersPath
   | ClassReportPath
+  | ClassReportProgressPath
   | GradeSubjectsPath
   | MtssPath
   | ClassAttendancePath
@@ -341,6 +342,9 @@ export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
+export type ClassReportProgressPath = `${ApiPath.CLASSES}/${string}/report-progress${string}`;
+export const classReportProgressPath = (classId: string, month?: string): ClassReportProgressPath =>
+  `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/report-progress${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
 const reportPath = (classId: string, month: string): ClassReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/monthly-reports/${encodeURIComponent(month)}`;
 export const classReportPath = reportPath;

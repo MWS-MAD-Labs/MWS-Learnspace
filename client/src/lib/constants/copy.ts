@@ -2196,7 +2196,6 @@ export enum InterventionText {
   EMPTY_MESSAGE = "Interventions that teachers start for students of this class appear here.",
   EMPTY_FILTERED = "No intervention matches your filters.",
   START = "Start Intervention",
-  START_FOR = "Start Intervention for this student",
   FILTER_AREA = "Focus Area",
   FILTER_TIER = "Tier",
   FILTER_STATUS = "Status",
