@@ -33,6 +33,14 @@ export enum ClassReportDeliveryAction {
 }
 
 // The stages of the review, and what a reviewer may do at one.
+// What a reviewer looks at in the queue of reports of the classes.
+export enum ClassReportQueue {
+  AWAITING = "AWAITING",
+  REVISION_REQUESTED = "REVISION_REQUESTED",
+  APPROVED = "APPROVED",
+  ALL = "ALL",
+}
+
 export enum ClassReportStage {
   COORDINATOR = "COORDINATOR",
   DIRECTOR = "DIRECTOR",
@@ -89,6 +97,10 @@ export enum ClassReportErrorMessage {
   SUBJECT_REPEATED = "A subject is listed twice",
   SUBJECTS_REQUIRED = "The subjects are required",
   INVALID_SUBJECT_ID = "Invalid subject id",
+  INVALID_QUEUE = "The queue must be one of the queues",
+  INVALID_STAGE = "The stage must be one of the review stages",
+  INVALID_PAGE = "The page must be a whole number from 1",
+  INVALID_PAGE_SIZE = "The page size is not allowed",
   MERGE_SAME_SUBJECT = "A subject cannot be merged into itself",
   MERGE_INTO_REQUIRED = "The subject to merge into is required",
 }

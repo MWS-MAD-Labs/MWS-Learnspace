@@ -1,16 +1,17 @@
-import { ClassReportCommand, ClassReportDecision, ClassReportErrorMessage, ClassReportStage, ClassReportStatus, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
+import { ClassReportCommand, ClassReportDecision, ClassReportQueue, ClassReportErrorMessage, ClassReportStage, ClassReportStatus, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ClassReportReviewResponse } from "../model/class-report-model";
+import type { ClassReportQueueResponse, ClassReportReviewResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
-import type { DecideClassReportRequest, SubmitClassReportRequest } from "../validation/class-report-validation";
+import type { ClassReportQueueQuery, DecideClassReportRequest, SubmitClassReportRequest } from "../validation/class-report-validation";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { todayIn } from "../utils/date";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
+import { UnitScopeService } from "./unit-scope-service";
 import { StudentReportService } from "./student-report-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
@@ -43,6 +44,34 @@ export class ClassReportReviewService {
   // The person may approve or send back a report at the stage it waits at.
   static canReview(status: ClassReportStatus, permissions: readonly string[]): boolean {
     return (status === WAITING[ClassReportStage.COORDINATOR] && permissions.includes(PERMISSION[ClassReportStage.COORDINATOR])) || (status === WAITING[ClassReportStage.DIRECTOR] && permissions.includes(PERMISSION[ClassReportStage.DIRECTOR]));
+  }
+
+  // The reports of the classes in the reach of the reviewer, oldest change first: those waiting at their stage, sent back, approved, or all that were sent.
+  static async queue(query: ClassReportQueueQuery, principal: AuthPrincipal): Promise<ClassReportQueueResponse> {
+    const held = Object.values(ClassReportStage).filter((stage) => principal.user.permissions.includes(PERMISSION[stage]));
+    const stage = query.stage ?? held[0];
+    if (!stage || !principal.user.permissions.includes(PERMISSION[stage])) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    const status =
+      query.queue === ClassReportQueue.AWAITING
+        ? { status: WAITING[stage] }
+        : query.queue === ClassReportQueue.REVISION_REQUESTED
+          ? { status: ClassReportStatus.REVISION_REQUESTED }
+          : query.queue === ClassReportQueue.APPROVED
+            ? { status: ClassReportStatus.APPROVED }
+            : { status: { not: ClassReportStatus.DRAFT } };
+    const where = { ...status, class: UnitScopeService.classWhere(await UnitScopeService.of(principal)) };
+    const total = await prismaClient.classReport.count({ where });
+    const rows = await prismaClient.classReport.findMany({
+      where,
+      select: { month: true, status: true, updated_at: true, class: { select: { id: true, name: true, grade: { select: { name: true } } } } },
+      orderBy: [{ updated_at: "asc" }, { id: "asc" }],
+      skip: (query.page - 1) * query.size,
+      take: query.size,
+    });
+    return {
+      items: rows.map((row) => ({ class: { id: row.class.id, name: row.class.name, grade_name: row.class.grade.name }, month: row.month.toISOString().slice(0, 7), status: row.status, updated_at: row.updated_at.toISOString() })),
+      paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) },
+    };
   }
 
   static async reviews(reportId: string): Promise<ClassReportReviewResponse[]> {

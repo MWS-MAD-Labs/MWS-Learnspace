@@ -123,6 +123,10 @@ export type ReportProgressSubject = {
   average: number | null;
 };
 
+// One report in the queue of a reviewer: which class and month, where it stands and when it last changed.
+export type ClassReportQueueItem = { class: { id: string; name: string; grade_name: string }; month: string; status: ClassReportStatus; updated_at: string };
+export type ClassReportQueueResponse = { items: ClassReportQueueItem[]; paging: { page: number; size: number; total: number; total_pages: number } };
+
 // How a class stands over the months of its reports, and for one month how far it is written and who needs attention.
 export type ClassReportProgressResponse = {
   month: string | null;

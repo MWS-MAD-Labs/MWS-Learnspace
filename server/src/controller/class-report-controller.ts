@@ -17,6 +17,11 @@ import { ClassReportValidation } from "../validation/class-report-validation";
 import { Validation } from "../validation/validation";
 
 export class ClassReportController {
+  static async queue(c: Context<{ Variables: AuthVariables }>) {
+    const query = Validation.validate(ClassReportValidation.QUEUE_QUERY, c.req.query());
+    return c.json({ data: await ClassReportReviewService.queue(query, c.get("principal")) });
+  }
+
   static async classSubjects(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassValidation.CLASS_PARAMS, c.req.param());
     return c.json({ data: await ClassSubjectService.forClass(params.id, c.get("principal")) });

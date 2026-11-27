@@ -1,9 +1,27 @@
 import { z } from "zod";
-import { ClassReportCommand, ClassReportDeliveryAction, ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
+import { ClassReportQueue, ClassReportStage, ClassReportCommand, ClassReportDeliveryAction, ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
 import { AcademicErrorMessage } from "../constants/academic";
 import { LIMITS } from "../constants/limits";
 
+// Query strings are text, so a whole number is read from digits only.
+const wholeNumber = (message: string, min: number, max: number) =>
+  z
+    .string()
+    .regex(/^\d{1,9}$/, message)
+    .transform(Number)
+    .refine((value) => value >= min && value <= max, message);
+
 export class ClassReportValidation {
+  // The reports of the classes a reviewer works through; the stage is the first the person holds when it is left out.
+  static readonly QUEUE_QUERY = z
+    .object({
+      queue: z.enum(ClassReportQueue, { error: ClassReportErrorMessage.INVALID_QUEUE }).default(ClassReportQueue.AWAITING),
+      stage: z.enum(ClassReportStage, { error: ClassReportErrorMessage.INVALID_STAGE }).optional(),
+      page: wholeNumber(ClassReportErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
+      size: wholeNumber(ClassReportErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.REPORT_QUEUE_PAGE_SIZE_MAX).default(LIMITS.REPORT_QUEUE_PAGE_SIZE_DEFAULT),
+    })
+    .strict();
+
   static readonly GRADE_PARAMS = z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_GRADE_ID) }).strict();
 
   // The subjects of a grade with the scale of each, all at once; each listed once.
@@ -101,6 +119,7 @@ export class ClassReportValidation {
     .strict();
 }
 
+export type ClassReportQueueQuery = z.infer<typeof ClassReportValidation.QUEUE_QUERY>;
 export type MergeSubjectRequest = z.infer<typeof ClassReportValidation.MERGE_SUBJECT>;
 export type SetGradeSubjectsRequest = z.infer<typeof ClassReportValidation.SET_SUBJECTS>;
 export type SaveStudentReportRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT>;
