@@ -3,14 +3,11 @@
   import { Badge } from "#lib/components/ui/index.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { GuardianText } from "#lib/constants/copy.ts";
-  import { guardianReportRoute } from "#lib/constants/routes.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
-  import { splitReports } from "#lib/utils/guardian.ts";
-  import { reportPeriodLabel, reportPeriodShort, reportTitle } from "#lib/utils/iep-report.ts";
+  import { splitReports, type GuardianListItem } from "#lib/utils/guardian.ts";
   import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
-  import type { GuardianReportItem } from "#lib/validation/guardian.ts";
 
-  let { items, showChild = false }: { items: GuardianReportItem[]; showChild?: boolean } = $props();
+  let { items, showChild = false }: { items: GuardianListItem[]; showChild?: boolean } = $props();
 
   const groups = $derived(splitReports(items));
   const sections = $derived(
@@ -19,19 +16,19 @@
       { id: "earlier", title: GuardianText.SECTION_EARLIER, items: groups.earlier, fresh: false },
     ].filter((section) => section.items.length > 0),
   );
-  const shared = (item: GuardianReportItem) => `${GuardianText.PUBLISHED} ${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(item.published_at)))}`;
+  const shared = (item: GuardianListItem) => `${GuardianText.PUBLISHED} ${shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(item.published_at)))}`;
 </script>
 
 {#each sections as section (section.id)}
   <section class="section" aria-labelledby="guardian-section-{section.id}">
     <h2 id="guardian-section-{section.id}">{section.title}</h2>
     <ul class="list">
-      {#each section.items as item (item.id)}
+      {#each section.items as item (item.key)}
         <li>
-          <a class="row" class:fresh={section.fresh} href={guardianReportRoute(item.id)}>
+          <a class="row" class:fresh={section.fresh} href={item.href}>
             <span class="main">
-              <strong class="title">{reportTitle(item.report_type)}</strong>
-              <span class="period" title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span>
+              <strong class="title">{item.title}</strong>
+              <span class="period" title={item.periodTitle}>{item.period}</span>
               <span class="muted">{#if showChild}{item.student.full_name}, {/if}{shared(item)}</span>
             </span>
             <span class="tail">

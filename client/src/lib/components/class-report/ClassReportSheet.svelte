@@ -9,10 +9,11 @@
 
   // The report of the month for one student as the school keeps it on paper: the words of the teachers on the first page, and on the next the
   // objectives of each scale in a table with the level of the student checked. The Kop is on each page; a text not yet written says so.
-  let { sheet }: { sheet: ReportSheet } = $props();
+  // For the family the confidential line names the child, and a report that is not yet approved is not marked a draft: only an approved one is shared.
+  let { sheet, forFamily = false }: { sheet: ReportSheet; forFamily?: boolean } = $props();
 
   const tables = $derived(sheetTables(sheet));
-  const draft = $derived(sheet.status !== ClassReportStatus.APPROVED);
+  const draft = $derived(!forFamily && sheet.status !== ClassReportStatus.APPROVED);
   const home = $derived([
     { title: ClassReportText.AREAS_OF_GROWTH, text: sheet.areas_of_growth },
     { title: ClassReportText.GOALS_NEXT_MONTH, text: sheet.goals_next_month },

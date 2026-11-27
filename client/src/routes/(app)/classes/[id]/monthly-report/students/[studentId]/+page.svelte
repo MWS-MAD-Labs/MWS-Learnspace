@@ -43,7 +43,7 @@
 
 {#snippet side()}
   <IepMonthPanel rows={monthRailRows(month, document.overview)} selected={month} onselect={(next) => goto(classMonthlyReportStudentRoute(classId, studentId, next), { replaceState: true })} />
-  {#if document.student}<IepSectionsIndex sections={reportSectionItems(document.student, review.report?.reviews.length ?? 0)} />{/if}
+  {#if document.student}<IepSectionsIndex sections={reportSectionItems(document.student, review.report?.reviews.length ?? 0, review.report?.delivery?.state === "SENT")} />{/if}
 {/snippet}
 
 {#if document.status === LoadStatus.OK && document.student && document.report}
@@ -54,7 +54,7 @@
   {#if isLocked(document.report.status)}<p class="locked" role="note">{ReportReviewText.LOCKED}</p>{/if}
   <ReportShell {side}>
     <ClassReportReviewBar {review} onview={() => goto(classMonthlyReportSheetRoute(classId, studentId, month))} />
-    <ReportStudentDocument {document} reviews={review.report?.reviews ?? []} />
+    <ReportStudentDocument {document} {review} />
   </ReportShell>
 {:else if document.status === LoadStatus.FORBIDDEN || document.status === LoadStatus.NOT_FOUND}
   <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />

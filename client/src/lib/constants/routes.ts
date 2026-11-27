@@ -92,5 +92,6 @@ export enum GuardianRoute {
   SIGN_IN = "/guardian/sign-in",
 }
 
+export const guardianMonthlyReportRoute = (id: string) => `${GuardianRoute.HOME}/monthly/${encodeURIComponent(id)}`;
 export const guardianReportRoute = (id: string) => `${GuardianRoute.HOME}/reports/${encodeURIComponent(id)}`;
 export const guardianReportPrintRoute = (id: string) => `${guardianReportRoute(id)}/print`;

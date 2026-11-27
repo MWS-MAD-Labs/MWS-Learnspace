@@ -27,6 +27,13 @@ export enum ClassReportDecision {
   DIRECTOR_REVISION_REQUESTED = "DIRECTOR_REVISION_REQUESTED",
 }
 
+// Where the sending of an approved report to the guardians stands; the server's.
+export enum ClassReportDeliveryState {
+  SCHEDULED = "SCHEDULED",
+  SENT = "SENT",
+  FAILED = "FAILED",
+}
+
 export enum ClassReportStage {
   COORDINATOR = "coordinator",
   DIRECTOR = "director",
@@ -132,6 +139,19 @@ export enum ReportReviewText {
   COMMENT_LABEL = "What should change",
   CONFIRM_REVISION = "Send Back",
   CLOSE = "Close",
+  DELIVERY = "Delivery to Guardians",
+  SEND_NOW = "Send Now",
+  RESEND = "Resend",
+  SEND_NOW_TITLE = "Send to the Guardians",
+  SEND_NOW_MESSAGE = "The report goes to the guardians of every student of the class now, instead of on its day.",
+  SENT_DONE = "The report was sent to the guardians.",
+  RESENT_DONE = "The notice was sent again.",
+  RECEIVE_NOTE = "Guardians get an email, then read the report of their own child in the portal.",
+  TRACK_CAPTION = "Where the report is on its way to the guardians",
+  WAITING_COORDINATOR = "Waiting for the Coordinator",
+  WAITING_PRINCIPAL = "Waiting for the Principal",
+  REVISION = "Revision requested",
+  NOT_SENT_FOR_REVIEW = "Not sent for review yet",
   TRAIL = "Review Trail",
   TRAIL_NONE = "The report has not been sent yet.",
   LOCKED = "This report is with the reviewers, so it cannot be changed now.",

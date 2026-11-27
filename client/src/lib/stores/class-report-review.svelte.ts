@@ -1,4 +1,4 @@
-import { decideClassReport, fetchClassReport, submitClassReport } from "#lib/api/class-report-api.ts";
+import { decideClassReport, fetchClassReport, resendClassReportNotices, sendClassReportNow, submitClassReport } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ClassReportCommand, ReportReviewText } from "#lib/constants/class-report.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -72,6 +72,19 @@ export class ClassReportReviewState {
     if (sure) await this.#settle(() => decideClassReport(this.classId, this.month, stage, { command: ClassReportCommand.APPROVE, comment: "", expected_version: report.version }));
   }
 
+  // Sending the approved report to the guardians now; it asks first, as the guardians are told by mail.
+  async sendNow() {
+    const report = this.report;
+    if (!report?.delivery?.can_send) return;
+    const sure = await confirm.ask({ title: ReportReviewText.SEND_NOW_TITLE, message: ReportReviewText.SEND_NOW_MESSAGE, confirmLabel: ReportReviewText.SEND_NOW });
+    if (sure && (await this.#settle(() => sendClassReportNow(this.classId, this.month, report.version)))) toast.success(ReportReviewText.SENT_DONE);
+  }
+
+  async resend() {
+    if (!this.report?.can_resend) return;
+    if (await this.#settle(() => resendClassReportNotices(this.classId, this.month))) toast.success(ReportReviewText.RESENT_DONE);
+  }
+
   openRevision() {
     this.comment = "";
     this.refusal = null;
@@ -94,7 +107,7 @@ export class ClassReportReviewState {
   }
 
   // A change that went through is the report as it is now; a conflict loads it again; any other refusal says why.
-  async #settle(run: () => ReturnType<typeof submitClassReport>) {
+  async #settle(run: () => ReturnType<typeof submitClassReport>): Promise<boolean> {
     this.saving = true;
     this.refusal = null;
     const result = await run();
@@ -103,17 +116,18 @@ export class ClassReportReviewState {
       this.report = result.data;
       this.asking = false;
       this.changes += 1;
-      return;
+      return true;
     }
     if (result.status === LoadStatus.CONFLICT) {
       toast.error(ReportReviewText.CONFLICT);
       this.asking = false;
       await this.load();
       this.changes += 1;
-      return;
+      return false;
     }
     const message = "message" in result ? result.message : ReportReviewText.REFUSED;
     this.refusal = message;
     toast.error(message);
+    return false;
   }
 }

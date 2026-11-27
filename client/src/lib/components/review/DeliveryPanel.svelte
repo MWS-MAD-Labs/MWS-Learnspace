@@ -21,16 +21,18 @@
     note?: string;
     // A line that warns, such as a newer version that was not shared.
     warning?: string | null;
+    // Inside a card that already has the title (a numbered section of a document): no card and no heading of its own.
+    bare?: boolean;
   };
 
-  let { id, title, badge, action, steps, trackCaption, resendLabel, onresend, saving, note, warning = null }: Props = $props();
+  let { id, title, badge, action, steps, trackCaption, resendLabel, onresend, saving, note, warning = null, bare = false }: Props = $props();
 </script>
 
-<Card>
-  <section class="delivery" aria-labelledby={id}>
+{#snippet content()}
+  <section class="delivery" aria-labelledby={bare ? undefined : id} aria-label={bare ? title : undefined}>
     <header class="head">
       <div class="title">
-        <h2 {id}>{title}</h2>
+        {#if !bare}<h2 {id}>{title}</h2>{/if}
         <Badge label={badge.label} tone={badge.tone} />
       </div>
       <div class="tools">
@@ -45,7 +47,13 @@
     {#if note}<p class="receive">{note}</p>{/if}
     {#if warning}<p class="warning" role="status">{warning}</p>{/if}
   </section>
-</Card>
+{/snippet}
+
+{#if bare}
+  {@render content()}
+{:else}
+  <Card>{@render content()}</Card>
+{/if}
 
 <style lang="scss">
   .delivery {

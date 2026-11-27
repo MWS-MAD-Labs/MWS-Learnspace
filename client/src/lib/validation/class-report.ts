@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportDecision, ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
@@ -29,6 +29,18 @@ export const classReportResponseSchema = z.object({
     can_submit: z.boolean(),
     can_review: z.boolean(),
     not_ready_students: z.number().int().min(0),
+    delivery: z
+      .object({
+        state: z.enum(ClassReportDeliveryState).nullable(),
+        send_on: z.string().nullable(),
+        sent_at: z.string().nullable(),
+        guardian_count: z.number().int().min(0),
+        acknowledged_count: z.number().int().min(0),
+        note: z.string().max(LIMITS.REPORT_COMMENT_MAX).nullable(),
+        can_send: z.boolean(),
+      })
+      .nullable(),
+    can_resend: z.boolean(),
     reviews: z.array(z.object({ decision: z.enum(ClassReportDecision), comment: z.string().max(LIMITS.REPORT_COMMENT_MAX), actor_name: z.string().max(LIMITS.MEMBER_NAME_MAX), created_at: z.string() })).max(LIMITS.REPORT_REVIEWS_MAX),
   }),
 });
@@ -157,3 +169,33 @@ export const reportSheetResponseSchema = z.object({
 });
 
 export type ReportSheet = z.infer<typeof reportSheetResponseSchema>["data"];
+
+export const studentPublicationsResponseSchema = z.object({
+  data: z.object({
+    items: z
+      .array(
+        z.object({
+          id: z.uuid(),
+          number: z.number().int().min(1),
+          status: z.enum(["PUBLISHED", "SUPERSEDED"]),
+          published_at: z.string(),
+          published_by: z.object({ name: z.string().max(LIMITS.MEMBER_NAME_MAX) }),
+          guardians: z
+            .array(
+              z.object({
+                id: z.uuid(),
+                full_name: z.string().max(LIMITS.MEMBER_NAME_MAX),
+                relationship: z.string().max(LIMITS.MEMBER_NAME_MAX),
+                acknowledged_at: z.string().nullable(),
+                notice: z.object({ state: z.enum(["SENT", "FAILED", "SKIPPED"]), at: z.string(), error: z.string().nullable() }).nullable(),
+              }),
+            )
+            .max(LIMITS.GUARDIANS_PER_STUDENT_MAX),
+        }),
+      )
+      .max(LIMITS.REPORT_REVIEWS_MAX),
+  }),
+});
+
+export type StudentPublications = z.infer<typeof studentPublicationsResponseSchema>["data"];
+export type ReportDelivery = NonNullable<ClassReport["delivery"]>;

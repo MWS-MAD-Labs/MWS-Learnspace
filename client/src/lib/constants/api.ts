@@ -313,15 +313,27 @@ export enum GuardianApiPath {
   ME = "/api/guardian-auth/me",
   PORTAL_STATUS = "/api/guardian-auth/portal-status",
   REPORTS = "/api/guardian/reports",
+  MONTHLY_REPORTS = "/api/guardian/monthly-reports",
 }
 
-export type GuardianUrl = GuardianApiPath | `${GuardianApiPath.REPORTS}/${string}` | `${GuardianApiPath.REPORTS}?${string}`;
+export type GuardianUrl =
+  | GuardianApiPath
+  | `${GuardianApiPath.REPORTS}/${string}`
+  | `${GuardianApiPath.REPORTS}?${string}`
+  | `${GuardianApiPath.MONTHLY_REPORTS}/${string}`
+  | `${GuardianApiPath.MONTHLY_REPORTS}?${string}`;
 
 export const guardianReportsPath = (studentId?: string): GuardianUrl =>
   studentId ? `${GuardianApiPath.REPORTS}?${new URLSearchParams({ student_id: studentId })}` : GuardianApiPath.REPORTS;
 export const guardianReportPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}`;
 export const guardianReportPhotoPath = (id: string, photoId: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`;
 export const guardianReportPdfPath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/pdf`;
+// The monthly report of the class of a child, in its own copy.
+export const guardianMonthlyReportsPath = (studentId?: string): GuardianUrl =>
+  studentId ? `${GuardianApiPath.MONTHLY_REPORTS}?${new URLSearchParams({ student_id: studentId })}` : GuardianApiPath.MONTHLY_REPORTS;
+export const guardianMonthlyReportPath = (id: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}`;
+export const guardianMonthlyReportPdfPath = (id: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}/pdf`;
+export const guardianMonthlyAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}/acknowledge`;
 export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;
 
 export const iepReportNoticesResendPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/notices/resend`;
@@ -346,6 +358,9 @@ export const classReportSheetPath = (classId: string, month: string, studentId: 
 export const classReportSheetPdfPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportSheetPath(classId, month, studentId)}/pdf`;
 export const classReportSubmitPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/submit`;
 export const classReportDecisionPath = (classId: string, month: string, stage: string): ClassReportPath => `${reportPath(classId, month)}/${stage}-decision`;
+export const classReportDeliveryPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/delivery`;
+export const classReportResendPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/notices/resend`;
+export const classReportPublicationsPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/publications`;
 export type ClassReportProgressPath = `${ApiPath.CLASSES}/${string}/report-progress${string}`;
 export const classReportProgressPath = (classId: string, month?: string): ClassReportProgressPath =>
   `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/report-progress${month ? `?${new URLSearchParams({ month })}` : ""}`;

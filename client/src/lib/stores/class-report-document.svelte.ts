@@ -1,4 +1,4 @@
-import { fetchClassReport, fetchReportOverview, fetchStudentReport, saveReportSubject, saveStudentReport, saveStudentSubject } from "#lib/api/class-report-api.ts";
+import { fetchClassReport, fetchReportOverview, fetchStudentPublications, fetchStudentReport, saveReportSubject, saveStudentReport, saveStudentSubject } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ClassReportText, ReportHomeroomField } from "#lib/constants/class-report.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
@@ -6,7 +6,7 @@ import { session } from "#lib/stores/session.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { canAddObjective, draftObjectives, levelsBody, objectivesBody, type ObjectiveDraft } from "#lib/utils/class-report.ts";
-import type { ClassReport, ReportOverview, StudentReport } from "#lib/validation/class-report.ts";
+import type { ClassReport, ReportOverview, StudentPublications, StudentReport } from "#lib/validation/class-report.ts";
 
 export type ReportPart = { kind: "subject"; subjectId: string } | { kind: "homeroom"; field: ReportHomeroomField };
 
@@ -20,6 +20,8 @@ export class ReportDocumentState {
   report = $state<ClassReport | null>(null);
   student = $state<StudentReport | null>(null);
   overview = $state<ReportOverview | null>(null);
+  // What the guardians of the student were given and what became of each notice; empty until the report is shared.
+  publications = $state<StudentPublications["items"]>([]);
   editing = $state<ReportPart | null>(null);
   saving = $state(false);
   refusal = $state<string | null>(null);
@@ -47,6 +49,8 @@ export class ReportDocumentState {
     this.report = report.data;
     this.student = student.data;
     await this.refreshOverview();
+    const publications = await fetchStudentPublications(this.classId, this.month, this.studentId);
+    this.publications = publications.status === LoadStatus.OK ? publications.data.items : [];
     this.status = LoadStatus.OK;
   }
 

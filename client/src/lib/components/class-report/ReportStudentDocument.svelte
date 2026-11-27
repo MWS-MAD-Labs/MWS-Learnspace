@@ -7,14 +7,22 @@
   import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import { HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportSectionId } from "#lib/utils/class-report.ts";
-  import type { ReportObjective, ReportReviewEntry } from "#lib/validation/class-report.ts";
+  import type { ReportObjective } from "#lib/validation/class-report.ts";
+  import DeliveryPanel from "#lib/components/review/DeliveryPanel.svelte";
+  import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
+  import { classDeliveryBadge, classDeliveryTrack } from "#lib/utils/class-report-review.ts";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { reportTrail } from "#lib/utils/class-report-review.ts";
-  import { REPORT_TRAIL_ID } from "#lib/utils/class-report.ts";
+  import { REPORT_DELIVERY_ID, REPORT_TRAIL_ID } from "#lib/utils/class-report.ts";
 
   // One student for one month as a document of numbered sections, the same card as the month of the IEP: a section for each subject, read as it was
   // saved and written in place with the pencil, then the parts the homeroom teacher writes.
-  let { document, reviews = [] }: { document: ReportDocumentState; reviews?: readonly ReportReviewEntry[] } = $props();
+  let { document, review }: { document: ReportDocumentState; review: ClassReportReviewState } = $props();
+
+  const reviews = $derived(review.report?.reviews ?? []);
+  const delivery = $derived(review.report?.delivery ?? null);
+  // The guardians of this student, with what became of the notice to each, from the copy they have now.
+  const guardians = $derived(document.publications.find((item) => item.status === "PUBLISHED")?.guardians ?? []);
 
   const student = $derived(document.student!);
   const fields = Object.values(ReportHomeroomField);
@@ -122,7 +130,25 @@
     </div>
   {/each}
 
-  <IepDocSection plain id={REPORT_TRAIL_ID} number={numberOf(fields.length)} title={ReportReviewText.TRAIL}>
+  {#if review.report}
+    <IepDocSection plain id={REPORT_DELIVERY_ID} number={numberOf(fields.length)} title={ReportReviewText.DELIVERY}>
+      <DeliveryPanel
+        bare
+        id="report-delivery"
+        title={ReportReviewText.DELIVERY}
+        badge={classDeliveryBadge(delivery)}
+        action={delivery?.can_send ? { label: ReportReviewText.SEND_NOW, run: () => void review.sendNow() } : undefined}
+        steps={classDeliveryTrack(review.report, guardians)}
+        trackCaption={ReportReviewText.TRACK_CAPTION}
+        resendLabel={ReportReviewText.RESEND}
+        onresend={review.report.can_resend ? () => void review.resend() : undefined}
+        saving={review.saving}
+        note={ReportReviewText.RECEIVE_NOTE}
+      />
+    </IepDocSection>
+  {/if}
+
+  <IepDocSection plain id={REPORT_TRAIL_ID} number={numberOf(fields.length + 1)} title={ReportReviewText.TRAIL}>
     <ReviewTrail steps={reportTrail(reviews)} empty={ReportReviewText.TRAIL_NONE} />
   </IepDocSection>
 

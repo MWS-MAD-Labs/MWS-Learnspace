@@ -1,12 +1,14 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportDecisionPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
   gradeSetupResponseSchema,
   reportProgressResponseSchema,
   reportSheetResponseSchema,
+  studentPublicationsResponseSchema,
+  type StudentPublications,
   type ReportSheet,
   type ClassProgress,
   type GradeSetup,
@@ -73,3 +75,16 @@ export type DecideBody = { command: string; comment: string; expected_version: n
 export async function decideClassReport(classId: string, month: string, stage: string, body: DecideBody): Promise<ChangeResult<ClassReport>> {
   return change(await postJsonWithRefresh(classReportDecisionPath(classId, month, stage), body), [HttpStatus.OK], parseReport);
 }
+
+// Sending the approved report to the guardians now, instead of on its day.
+export async function sendClassReportNow(classId: string, month: string, version: number): Promise<ChangeResult<ClassReport>> {
+  return change(await putJsonWithRefresh(classReportDeliveryPath(classId, month), { action: "SEND_NOW", expected_version: version }), [HttpStatus.OK], parseReport);
+}
+
+// The notice again to the guardians who did not get it.
+export async function resendClassReportNotices(classId: string, month: string): Promise<ChangeResult<ClassReport>> {
+  return change(await postJsonWithRefresh(classReportResendPath(classId, month), {}), [HttpStatus.OK], parseReport);
+}
+
+export const fetchStudentPublications = (classId: string, month: string, studentId: string): Promise<ApiResult<StudentPublications>> =>
+  read(classReportPublicationsPath(classId, month, studentId), studentPublicationsResponseSchema);

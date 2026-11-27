@@ -1,3 +1,4 @@
+import { reportSheetResponseSchema } from "./class-report.ts";
 import { z } from "zod";
 import { GUARDIAN_EMAIL_PATTERN } from "#lib/constants/guardian.ts";
 import { IepReportType } from "#lib/constants/iep.ts";
@@ -36,6 +37,23 @@ export const guardianReportSchema = z.object({
   report: guardianCopySchema,
 });
 export const guardianReportResponseSchema = z.object({ data: guardianReportSchema });
+
+// The monthly report of the class of a child: the item in the list, and the copy of the sheet the guardian reads.
+const monthlyItem = {
+  id: z.uuid(),
+  student: z.object({ id: z.uuid(), full_name: studentName }),
+  month: z.string(),
+  class_name: z.string().max(LIMITS.CLASS_NAME_MAX),
+  published_at: z.string(),
+  acknowledged_at: z.string().nullable(),
+};
+export const guardianMonthlyItemSchema = z.object(monthlyItem);
+export const guardianMonthlyListResponseSchema = z.object({ data: z.object({ items: z.array(guardianMonthlyItemSchema) }) });
+export const guardianMonthlyReportSchema = z.object({ ...monthlyItem, is_current: z.boolean(), report: reportSheetResponseSchema.shape.data });
+export const guardianMonthlyReportResponseSchema = z.object({ data: guardianMonthlyReportSchema });
+
+export type GuardianMonthlyItem = z.infer<typeof guardianMonthlyItemSchema>;
+export type GuardianMonthlyReport = z.infer<typeof guardianMonthlyReportSchema>;
 
 export type GuardianMe = z.infer<typeof guardianMeSchema>;
 export type GuardianReportItem = z.infer<typeof guardianReportItemSchema>;

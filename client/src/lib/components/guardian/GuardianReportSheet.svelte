@@ -2,39 +2,12 @@
   import PrintReport from "#lib/components/iep/print/PrintReport.svelte";
   import { guardianReportPhotoPath } from "#lib/constants/api.ts";
   import type { GuardianReport } from "#lib/validation/guardian.ts";
+  import GuardianSheetStage from "./GuardianSheetStage.svelte";
 
-  // The report the family gets is the sheet the staff print, the same table for table. On screen it is a sheet of A4 on a tinted desk, so it is more
-  // than a bare page. Printed, only the sheet is left (PRINT_SHEET_STYLE).
+  // The report the family gets is the sheet the staff print, the same table for table.
   let { report }: { report: GuardianReport } = $props();
 </script>
 
-<div class="stage">
-  <div class="print-sheet">
-    <PrintReport forFamily report={report.report} photoPath={(photoId) => guardianReportPhotoPath(report.id, photoId)} />
-  </div>
-</div>
-
-<style lang="scss">
-  .stage {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
-    border-radius: var(--radius-lg);
-    background: var(--color-primary-soft);
-  }
-
-  .print-sheet {
-    box-sizing: border-box;
-    width: 210mm;
-    max-width: 100%;
-    margin: 0 auto;
-    padding: 16mm;
-    background: var(--color-surface-card);
-    box-shadow: var(--shadow-sm, 0 1px 4px rgb(0 0 0 / 15%));
-
-    @media (max-width: 40rem) {
-      padding: var(--space-4);
-    }
-  }
-</style>
+<GuardianSheetStage>
+  <PrintReport forFamily report={report.report} photoPath={(photoId) => guardianReportPhotoPath(report.id, photoId)} />
+</GuardianSheetStage>

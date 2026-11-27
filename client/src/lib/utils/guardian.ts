@@ -1,3 +1,7 @@
+import { guardianMonthlyReportRoute, guardianReportRoute } from "#lib/constants/routes.ts";
+import { monthLabel } from "./class-report.ts";
+import { reportPeriodLabel, reportPeriodShort, reportTitle } from "./iep-report.ts";
+import type { GuardianMonthlyItem, GuardianReportItem } from "#lib/validation/guardian.ts";
 import { GuardianRoute } from "#lib/constants/routes.ts";
 import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
 import { GuardianText } from "#lib/constants/copy.ts";
@@ -51,4 +55,16 @@ export function guardianCopyOf(id: string, copy: GuardianReport["report"]): Guar
 export function incompleteNote(report: { weeks_expected: number | null; weeks_written: number | null }): string | null {
   const { weeks_expected: expected, weeks_written: written } = report;
   return expected !== null && written !== null && written < expected ? `${GuardianText.BASED_ON} ${written} ${GuardianText.BASED_OF} ${expected} ${GuardianText.WEEK_NOTES_MANY}` : null;
+}
+
+// A report in the list of a guardian, whatever it is: a report of the IEP, or the monthly report of the class of the child. The list reads them alike.
+export type GuardianListItem = { key: string; href: string; title: string; period: string; periodTitle: string; student: { id: string; full_name: string }; published_at: string; acknowledged_at: string | null };
+
+export function guardianListItems(iep: readonly GuardianReportItem[], monthly: readonly GuardianMonthlyItem[]): GuardianListItem[] {
+  const items: GuardianListItem[] = [
+    ...iep.map((item) => ({ key: `iep-${item.id}`, href: guardianReportRoute(item.id), title: reportTitle(item.report_type), period: reportPeriodShort(item.period_start, item.period_end), periodTitle: reportPeriodLabel(item.period_start, item.period_end), student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
+    ...monthly.map((item) => ({ key: `monthly-${item.id}`, href: guardianMonthlyReportRoute(item.id), title: GuardianText.MONTHLY_TITLE, period: monthLabel(item.month), periodTitle: `${item.class_name}, ${monthLabel(item.month)}`, student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
+  ];
+  // Newest first, as each list comes from the server.
+  return items.sort((a, b) => b.published_at.localeCompare(a.published_at));
 }

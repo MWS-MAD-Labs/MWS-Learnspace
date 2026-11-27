@@ -27,7 +27,7 @@ const { default: Harness } = await import("./harness/ReportBarHarness.svelte");
 
 const MONTH = "2026-11";
 const overview = { month: MONTH, status: "DRAFT", subjects: [], students: [] };
-const base = { id: "d0000000-0000-4000-8000-000000000001", month: MONTH, version: 3, subjects: [], not_ready_students: 0, reviews: [] };
+const base = { id: "d0000000-0000-4000-8000-000000000001", month: MONTH, version: 3, subjects: [], not_ready_students: 0, reviews: [], delivery: null, can_resend: false };
 const report = (overrides: Record<string, unknown>) => ({ ...base, status: "DRAFT", can_send: false, can_submit: false, can_review: false, ...overrides });
 const posted = (fetchMock: ReturnType<typeof mockApi>) => {
   const call = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "POST")!;

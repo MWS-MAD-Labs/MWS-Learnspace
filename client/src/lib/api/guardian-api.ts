@@ -1,9 +1,13 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { guardianAcknowledgePath, guardianReportPath, guardianReportsPath, GuardianApiPath } from "#lib/constants/api.ts";
+import { guardianAcknowledgePath, guardianMonthlyAcknowledgePath, guardianMonthlyReportPath, guardianMonthlyReportsPath, guardianReportPath, guardianReportsPath, GuardianApiPath } from "#lib/constants/api.ts";
 import { GuardianSignInResult } from "#lib/constants/guardian.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   guardianMeResponseSchema,
+  guardianMonthlyListResponseSchema,
+  guardianMonthlyReportResponseSchema,
+  type GuardianMonthlyItem,
+  type GuardianMonthlyReport,
   guardianPortalStatusResponseSchema,
   guardianReportListResponseSchema,
   guardianReportResponseSchema,
@@ -45,6 +49,14 @@ export const fetchGuardianReport = async (id: string): Promise<ApiResult<Guardia
 
 export const acknowledgeGuardianReport = async (id: string): Promise<ApiResult<GuardianReport>> =>
   read(await postJson(guardianAcknowledgePath(id), {}), guardianReportResponseSchema);
+
+export const fetchGuardianMonthlyReports = async (studentId?: string): Promise<ApiResult<{ items: GuardianMonthlyItem[] }>> =>
+  read(await getJson(guardianMonthlyReportsPath(studentId)), guardianMonthlyListResponseSchema);
+
+export const fetchGuardianMonthlyReport = async (id: string): Promise<ApiResult<GuardianMonthlyReport>> => read(await getJson(guardianMonthlyReportPath(id)), guardianMonthlyReportResponseSchema);
+
+export const acknowledgeGuardianMonthlyReport = async (id: string): Promise<ApiResult<GuardianMonthlyReport>> =>
+  read(await postJson(guardianMonthlyAcknowledgePath(id), {}), guardianMonthlyReportResponseSchema);
 
 export type PortalStatus = { open: boolean; message: string | null };
 

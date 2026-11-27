@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classReportOverviewPath, classReportProgressPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath } from "#lib/constants/api.ts";
+import { classReportDeliveryPath, classReportOverviewPath, classReportProgressPath, classReportPublicationsPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
@@ -33,7 +34,7 @@ const section = (canWrite: boolean, overrides = {}) => ({
   subject: { id: MATH, name: "Mathematics" }, scale: "EXPLORING", focus: "Circles", objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }], version: 2,
   writers: [{ person_id: "p1", name: "Teacher Math" }], can_write: canWrite, ...overrides,
 });
-const review = { can_send: false, can_submit: false, can_review: false, not_ready_students: 0, reviews: [] };
+const review = { can_send: false, can_submit: false, can_review: false, not_ready_students: 0, reviews: [], delivery: null, can_resend: false };
 const report = (canWrite: boolean, overrides = {}) => ({ id: "d0000000-0000-4000-8000-000000000001", month: MONTH, status: "DRAFT", version: 1, subjects: [section(canWrite)], ...review, ...overrides });
 const overview = {
   month: MONTH, status: "DRAFT", subjects: [{ id: MATH, name: "Mathematics" }],
@@ -55,6 +56,7 @@ const routes = (canWrite: boolean) => ({
   [classReportPath(CLASS_ID, MONTH)]: [ok(report(canWrite))],
   [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)],
   [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(canWrite))],
+  [classReportPublicationsPath(CLASS_ID, MONTH, ANA)]: [ok({ items: [] })],
 });
 
 describe("the monthly report tab of a class", () => {
@@ -214,6 +216,48 @@ describe("the document of a student for the month", () => {
     expect(screen.getByText("Add more.")).toBeInTheDocument();
     expect(screen.getByText("Sent to the coordinator")).toBeInTheDocument();
     unmount();
+  });
+
+  it("shows the delivery to the guardians before the trail: scheduled with its day, the stops, and nothing to send for the one who may not", async () => {
+    mockApi({
+      ...routes(true),
+      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: false } }))],
+    });
+    render(StudentPage);
+
+    expect(await screen.findByRole("heading", { name: /Delivery to Guardians/ })).toBeInTheDocument();
+    expect(screen.getAllByText("Scheduled").length).toBeGreaterThan(0);
+    expect(screen.getByText("Goes out 30 Nov")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send Now" })).toBeNull();
+  });
+
+  it("sends the report to the guardians after the one who may confirms, and shows how many read it once it is sent", async () => {
+    const sentReport = report(true, { status: "APPROVED", version: 2, delivery: { state: "SENT", send_on: "2026-11-30", sent_at: "2026-11-27T04:00:00.000Z", guardian_count: 2, acknowledged_count: 1, note: null, can_send: false } });
+    const fetchMock = mockApi({
+      ...routes(true),
+      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(sentReport)],
+      [classReportDeliveryPath(CLASS_ID, MONTH)]: [ok(sentReport)],
+    });
+    render(StudentPage);
+    const clicked = userEvent.click(await screen.findByRole("button", { name: "Send Now" }));
+    await vi.waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+    await clicked;
+
+    expect(await screen.findByText("1 of 2 read it")).toBeInTheDocument();
+    expect(putBody(fetchMock)).toEqual({ action: "SEND_NOW", expected_version: 2 });
+  });
+
+  it("offers Resend on the stop of the email only when a guardian did not get the notice", async () => {
+    mockApi({
+      ...routes(true),
+      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", can_resend: true, delivery: { state: "SENT", send_on: "2026-11-30", sent_at: "2026-11-27T04:00:00.000Z", guardian_count: 1, acknowledged_count: 0, note: null, can_send: false } }))],
+      [classReportPublicationsPath(CLASS_ID, MONTH, ANA)]: [ok({ items: [{ id: "e0000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", published_at: "2026-11-27T04:00:00.000Z", published_by: { name: "Wali Kelas" }, guardians: [{ id: "f0000000-0000-4000-8000-000000000001", full_name: "Ibu Ana", relationship: "Mother", acknowledged_at: null, notice: { state: "FAILED", at: "2026-11-27T04:00:00.000Z", error: "no route" } }] }] })],
+    });
+    render(StudentPage);
+
+    expect(await screen.findByRole("button", { name: "Resend" })).toBeInTheDocument();
+    expect(screen.getByText("no route")).toBeInTheDocument();
   });
 
   it("says the report has not been sent when the trail is empty", async () => {
