@@ -39,7 +39,9 @@ describe("the chart of the goals", () => {
     expect(container.querySelectorAll("polyline")).toHaveLength(2);
     expect(container.querySelectorAll("circle")).toHaveLength(5);
     expect(screen.getByRole("img", { name: "Scores" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Goal 2, .*: 5 Independent/)).toBeInTheDocument();
+    // A point says only which goal it is; the dates and the scores are told under the chart.
+    expect(screen.getAllByLabelText("Goal 2")).toHaveLength(2);
+    expect(container.querySelector("circle title")?.textContent).toBe("Goal 1");
   });
 });
 
@@ -66,5 +68,17 @@ describe("the choice of the stretch of the year", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Goal 2" }));
     expect(container.querySelectorAll("polyline")).toHaveLength(2);
+  });
+
+  it("tells under the chart when each goal was written, and brings the goals a page at a time", async () => {
+    const many = { ...data, goals: Array.from({ length: 8 }, (_, index) => goal(index + 1, [["2026-07-13", 2], ["2026-08-10", 3]])) };
+    render(Year, { progress: { data: many, status: "OK" } as never });
+
+    await userEvent.click(screen.getByRole("button", { name: "Show All" }));
+
+    expect(screen.getAllByText("Written: July 2026 to August 2026, 2 weeks")).toHaveLength(6);
+    await userEvent.click(screen.getByRole("button", { name: "Show More Goals (2)" }));
+    expect(screen.getAllByText("Written: July 2026 to August 2026, 2 weeks")).toHaveLength(8);
+    expect(screen.queryByRole("button", { name: /Show More Goals/ })).toBeNull();
   });
 });

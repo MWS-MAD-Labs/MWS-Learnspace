@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { page } from "$app/state";
   import { ListPlus, Pencil, WandSparkles } from "@lucide/svelte";
   import { ActionBar, ErrorState, IconButton, InlineLoader, PointList, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -61,8 +62,9 @@
     return () => student.releaseActions("mid-semester");
   });
 
+  // The report chosen beside the page, or the latest; the page reads it again when another is chosen.
   $effect(() => {
-    void mid.load();
+    void mid.load(page.url.searchParams.get("report"));
   });
 
   $effect(() => {

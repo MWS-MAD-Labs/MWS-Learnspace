@@ -8,12 +8,13 @@
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
+  import IepMidPanel from "#lib/components/iep/IepMidPanel.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepMonthlyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+  import { iepMidSemesterRoute, iepMonthlyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { monthPanelRows } from "#lib/utils/iep-month-panel.ts";
@@ -64,12 +65,19 @@
   const monthPage = $derived(onMonthPage(page.url.pathname, studentId) || (onReport && student.reportType === IepReportType.MONTHLY));
   const weekPage = $derived(onReport ? student.reportType === IepReportType.WEEKLY : onWeekPage(page.url.pathname, studentId));
   // The overview is of the whole year, so no week is picked beside it.
+  // The middle of the semester has its reports beside it, and no plan is needed to read them.
+  const midPage = $derived(page.url.pathname === iepMidSemesterRoute(studentId));
   const onOverview = $derived(page.url.pathname === iepStudentRoute(studentId));
   const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && !onOverview && (weekPage || monthPage));
   // What the page puts at the right of the row of tabs, such as Send to Coordinator.
   const barItems = $derived(student.barActions.flatMap((entry) => entry.items));
   // The months of the school year with their reports, for the card beside the page of a month.
   const monthRows = $derived(monthPanelRows(monthRowsOf(student.calendar, student.plans, student.recentReports), student.calendar, student.plans, schoolToday()));
+  const showSide = $derived(showPanel || midPage);
+  async function pickMid(id: string) {
+    await goto(`${iepMidSemesterRoute(studentId)}?report=${encodeURIComponent(id)}`, { replaceState: true });
+  }
+
   async function pickMonth(month: string) {
     if (!(await student.selectMonth(month))) return;
     await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
@@ -113,7 +121,7 @@
           {/if}
         </div>
       {/if}
-      <div class="body" class:with-panel={showPanel}>
+      <div class="body" class:with-panel={showSide}>
         <div class="content">
           {#if waiting && !student.switching}
             <IepLockedPage {design} name={lockedName} {week} plans={student.plans} route={page.url.pathname} onpick={(day) => pick(day)} />
@@ -121,9 +129,11 @@
             {@render children()}
           {/if}
         </div>
-        {#if showPanel}
+        {#if showSide}
           <div class="side">
-          {#if monthPage}
+          {#if midPage}
+            <IepMidPanel {studentId} selected={page.url.searchParams.get("report")} onselect={(id) => pickMid(id)} />
+          {:else if monthPage}
             <IepMonthPanel rows={monthRows} selected={design.plan?.month ?? ""} onselect={(month) => pickMonth(month)} />
           {:else}
           <IepStudentWeeks onpick={(day) => pick(day)} />

@@ -1667,6 +1667,10 @@ export enum IepProgressText {
   CHART_LABEL = "Scores of the goals over the weeks",
   LEGEND = "Goals in the chart",
   SHOW_ALL = "Show All",
+  SHOW_MORE_GOALS = "Show More Goals",
+  WRITTEN = "Written",
+  WEEK = "week",
+  WEEKS = "weeks",
   SHOW_LATEST = "Latest Six",
   FILTER = "Show",
   ALL = "All",
@@ -2733,6 +2737,7 @@ export enum PlanStatusText {
 // The printed IEP of the semester.
 export enum IepMidText {
   TITLE = "Mid Semester Report",
+  MID_SEMESTERS = "Mid Semesters",
   GOALS = "Goals",
   SCORES_BY_MONTH = "Scores by Month",
   SCORE = "Score",

@@ -123,12 +123,12 @@ describe("/iep/students/[id]/monthly", () => {
     // The goals are read as rows of a label and its words: the score of each week, where it stands, and what was done and how it went.
     const goal = within(screen.getByRole("article", { name: "Goal 1" }));
     expect(goal.getByText("Greets a classmate by name")).toBeInTheDocument();
-    expect(goal.getByText("Scores by Week").nextElementSibling?.textContent?.replace(/\s+/g, " ").trim()).toBe("W2 4");
+    expect(goal.getByText("Scores by Week").nextElementSibling?.textContent?.replace(/\s+/g, " ").trim()).toBe("W2 4 Consistent");
     expect(goal.getByText("Month Score").nextElementSibling?.textContent?.trim()).toBe("4/5 Consistent");
     expect(goal.getAllByText("Greeted two classmates with a prompt")).toHaveLength(2);
     expect(screen.getByText("Warm and eager")).toBeInTheDocument();
-    const weeks = within(screen.getByLabelText("Weeks of the month"));
-    expect(weeks.getByText("Week 1").nextElementSibling?.textContent?.replace(/\s+/g, " ").trim()).toContain("2 Nov to 8 Nov 2026 Approved");
+    const weeks = within(screen.getByRole("table", { name: "Weeks of the month" }));
+    expect(weeks.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))[0]).toEqual(["Week 1", "2 Nov to 8 Nov 2026", "Approved"]);
     // The report of the month is told in the section of the report, under its weeks: there is no page of it to open.
     expect(screen.queryByRole("link", { name: "Open Report" })).toBeNull();
     expect(screen.getAllByRole("link", { name: "Open Week" }).length).toBeGreaterThan(0);
@@ -181,13 +181,13 @@ describe("/iep/students/[id]/monthly/[month]", () => {
     try {
       await openMonthly({ [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })], [iepReportPath(MONTH_ID)]: [ok(detail(monthly, { status: "GENERATED" }))] }, MonthPage);
 
-      const list = within(await screen.findByLabelText("Weeks of the month"));
-      const rows = list.getAllByText(/^Week \d$/).map((label) => label.parentElement!);
-      expect(rows.map((row) => row.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-        "Week 1 2 Nov to 8 Nov 2026 Approved Open Week",
-        "Week 2 9 Nov to 15 Nov 2026 No report yet Waiting for the week to be submitted Open Week",
-        "Week 3 16 Nov to 22 Nov 2026 No report yet The week has not started",
-        "Week 4 23 Nov to 30 Nov 2026 No report yet The week has not started",
+      const table = await screen.findByRole("table", { name: "Weeks of the month" });
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))).toEqual([
+        ["Week 1", "2 Nov to 8 Nov 2026", "Approved", "Open Week"],
+        ["Week 2", "9 Nov to 15 Nov 2026", "No report yet Waiting for the week to be submitted", "Open Week"],
+        ["Week 3", "16 Nov to 22 Nov 2026", "No report yet The week has not started", ""],
+        ["Week 4", "23 Nov to 30 Nov 2026", "No report yet The week has not started", ""],
       ]);
       expect(within(rows[0]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-11-02");
       expect(within(rows[1]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-11-09");

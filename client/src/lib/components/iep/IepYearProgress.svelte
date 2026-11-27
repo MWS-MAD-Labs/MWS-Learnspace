@@ -6,6 +6,7 @@
   import { ALL_RANGE, filterPoints, monthsOfGoals, type ProgressRange } from "#lib/utils/iep-progress.ts";
   import { monthYearLabel } from "#lib/utils/school-date.ts";
   import { goalTagLabel } from "#lib/utils/iep.ts";
+  import ClampedText from "./ClampedText.svelte";
   import GoalTag from "./GoalTag.svelte";
   import IepGoalChart from "./IepGoalChart.svelte";
 
@@ -15,6 +16,15 @@
 
   const data = $derived(progress.data);
   const DEFAULT_GOALS = 6;
+  // The goals told under the chart come a page at a time, so a student with many goals does not make a very long page.
+  const PAGE = 6;
+  let limit = $state(PAGE);
+  // When the goal was written: its first and last month, and how many weeks.
+  const writtenLabel = (goal: { points: { week_starting: string }[] }) => {
+    const first = monthYearLabel(`${goal.points[0]!.week_starting.slice(0, 7)}-01`);
+    const last = monthYearLabel(`${goal.points.at(-1)!.week_starting.slice(0, 7)}-01`);
+    return `${first === last ? first : `${first} to ${last}`}, ${goal.points.length} ${goal.points.length === 1 ? IepProgressText.WEEK : IepProgressText.WEEKS}`;
+  };
   // The colours of the chart, by the place of the goal in the year, the same as in the chart.
   const COLOR_VARS = ["var(--color-primary)", "var(--color-info)", "var(--color-success)", "var(--color-warning)", "var(--color-danger)", "var(--color-text)", "var(--color-text-muted)"];
   let range = $state<ProgressRange>(ALL_RANGE);
@@ -24,12 +34,14 @@
   const initial = $derived(new Set(inRange.slice(-DEFAULT_GOALS).map((goal) => goal.chain_id)));
   const selected = $derived(chosen ?? initial);
   const shown = $derived(inRange.filter((goal) => selected.has(goal.chain_id)));
+  const listed = $derived(shown.slice(0, limit));
   const colorOf = (chain: string) => Math.max(0, (data?.goals ?? []).findIndex((goal) => goal.chain_id === chain));
   const toggle = (chain: string) => {
     const next = new Set(selected);
     if (next.has(chain)) next.delete(chain);
     else next.add(chain);
     chosen = next;
+    limit = PAGE;
   };
   const showAll = () => (chosen = new Set(inRange.map((goal) => goal.chain_id)));
   const showLatest = () => (chosen = null);
@@ -41,10 +53,12 @@
   // Another stretch has its own goals, so the choice starts again.
   const pickStretch = (value: string) => {
     chosen = null;
+    limit = PAGE;
     range = value === "all" ? ALL_RANGE : { kind: "semester", id: value };
   };
   const pickMonth = (value: string) => {
     chosen = null;
+    limit = PAGE;
     range = value === "" ? ALL_RANGE : { kind: "month", month: value };
   };
 </script>
@@ -75,17 +89,21 @@
         </div>
         <IepGoalChart goals={shown} label={IepProgressText.CHART_LABEL} {colorOf} />
         <dl class="read">
-          {#each shown as goal (goal.chain_id)}
+          {#each listed as goal (goal.chain_id)}
             {@const latest = goal.points.at(-1)!}
             <div>
               <dt><GoalTag number={goal.number} /></dt>
               <dd>
-                <span class="sentence">{goal.goal_text}</span>
+                <span class="sentence"><ClampedText text={goal.goal_text} lines={2} /></span>
                 <span class="latest">{IepProgressText.LATEST}: {latest.score}/5 {scoreName(latest.score)}{goal.status === "ACHIEVED" ? ` · ${IepProgressText.ACHIEVED}` : ""}</span>
+                <span class="latest">{IepProgressText.WRITTEN}: {writtenLabel(goal)}</span>
               </dd>
             </div>
           {/each}
         </dl>
+        {#if shown.length > listed.length}
+          <button type="button" class="more-goals" onclick={() => (limit += PAGE)}>{IepProgressText.SHOW_MORE_GOALS} ({shown.length - listed.length})</button>
+        {/if}
       {/if}
     </section>
   </Card>
@@ -177,6 +195,24 @@
 
     & + .more {
       margin-inline-start: 0;
+    }
+  }
+
+  .more-goals {
+    align-self: center;
+    padding: var(--space-1) var(--space-3);
+    border: 0;
+    background: none;
+    color: var(--color-primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
   }
 

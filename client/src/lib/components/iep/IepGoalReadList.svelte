@@ -3,6 +3,7 @@
   import { scoreName } from "#lib/utils/iep-evidence.ts";
   import type { MonthGoalRow } from "#lib/utils/iep-month.ts";
   import { goalTagLabel } from "#lib/utils/iep.ts";
+  import GoalTag from "./GoalTag.svelte";
   import { firstPoint, restPoints, splitPoints } from "#lib/utils/points.ts";
   import { PointList } from "#lib/components/ui/index.ts";
 
@@ -17,7 +18,7 @@
   {#each goals as goal (goal.id)}
     {@const scores = scoreOf?.(goal) ?? {}}
     <article class="goal" aria-label={goalTagLabel(goal.number)}>
-      <p class="kicker"><span class="tag">{goal.number}</span></p>
+      <p class="kicker"><GoalTag number={goal.number} /></p>
       <div class="words">
         <p class="sentence">{firstPoint(goal.text)}</p>
         <PointList points={restPoints(goal.text)} />
@@ -31,7 +32,7 @@
               <dd>
                 <span class="scores">
                   {#each columns as column (column.key)}
-                    <span class="score" title={column.title}><span class="when">{column.label}</span> {scores[column.key] ?? IepMonthSectionText.NO_SCORE}</span>
+                    <span class="score" title={column.title}><span class="when">{column.label}</span> {scores[column.key] === undefined ? IepMonthSectionText.NO_SCORE : `${scores[column.key]} ${scoreName(scores[column.key]!)}`}</span>
                   {/each}
                 </span>
               </dd>
@@ -58,7 +59,7 @@
 
   .goal {
     display: grid;
-    grid-template-columns: 2rem minmax(0, 1fr);
+    grid-template-columns: 5rem minmax(0, 1fr);
     gap: var(--space-1) var(--space-3);
 
     & + & {
@@ -75,11 +76,6 @@
     margin: 0;
   }
 
-  .tag {
-    color: var(--color-primary);
-    font-weight: 700;
-  }
-
   .words {
     display: flex;
     flex-direction: column;
@@ -87,7 +83,7 @@
   }
 
   .sentence {
-    margin: 0;
+    @include goal-sentence(var(--text-sm));
     overflow-wrap: anywhere;
   }
 
@@ -109,21 +105,21 @@
   .scores {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
+    gap: var(--space-2);
   }
 
-  .score + .score::before {
-    content: "";
-    display: inline-block;
-    width: 3px;
-    height: 3px;
-    margin-inline-end: var(--space-3);
-    vertical-align: middle;
-    background: var(--color-border-strong);
-    border-radius: 50%;
+  // Each week is a small box of its own, so a line that wraps never starts with a stray mark.
+  .score {
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    white-space: nowrap;
   }
 
   .when {
+    margin-inline-end: var(--space-1);
     color: var(--color-text-muted);
+    font-weight: 600;
   }
 </style>

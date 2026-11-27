@@ -1,3 +1,5 @@
+import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { iepReportPath, iepReportNarrativePath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
@@ -70,5 +72,22 @@ describe("the state of the mid semester", () => {
     state.edit({ kind: "recommendations" });
 
     expect(state.editing).toBe(false);
+  });
+});
+
+describe("the reports of the middle of the semester beside the page", () => {
+  it("lists them newest first with where each stands, marks the chosen one and opens another", async () => {
+    const first = reportItem({ id: "c4d10000-0000-4000-8000-0000000000b1", plan_id: null, report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", period_end: "2026-09-30", status: IepReportStatus.APPROVED });
+    const second = reportItem({ id: "c4d10000-0000-4000-8000-0000000000b2", plan_id: null, report_type: IepReportType.MID_SEMESTER, period_start: "2027-01-04", period_end: "2027-03-31", status: IepReportStatus.GENERATED });
+    mockApi({ [iepStudentReportsPath(IEP_STUDENT_ID, { size: "100" })]: [ok({ items: [first, second], paging: { page: 1, size: 100, total: 2, total_pages: 1 } })] });
+    const { default: Panel } = await import("#lib/components/iep/IepMidPanel.svelte");
+    const picked = vi.fn();
+    render(Panel, { studentId: IEP_STUDENT_ID, selected: first.id, onselect: picked });
+
+    const buttons = await screen.findAllByRole("button");
+    expect(buttons.map((button) => button.textContent?.replace(/\s+/g, " ").trim())).toEqual(["4 Jan to 31 Mar 2027 Generated", "1 Jul to 30 Sept 2026 Approved"]);
+    expect(buttons[1]).toHaveAttribute("aria-current", "true");
+    await userEvent.click(buttons[0]!);
+    expect(picked).toHaveBeenCalledWith(second.id);
   });
 });

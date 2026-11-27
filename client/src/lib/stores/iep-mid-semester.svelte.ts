@@ -60,7 +60,8 @@ export class IepMidSemesterState {
     return !samePoints(this.recommendations, this.savedRecommendations) && reportRecommendationsSchema.safeParse(cleanPoints(this.recommendations)).success;
   }
 
-  async load() {
+  // `reportId` is the report chosen in the card beside the page; without one the latest report of the middle of the semester is read.
+  async load(reportId: string | null = null) {
     const request = ++this.#request;
     this.status = LoadStatus.LOADING;
     this.part = null;
@@ -71,7 +72,8 @@ export class IepMidSemesterState {
       return;
     }
     this.items = list.data.items;
-    const found = list.data.items.find((item) => item.report_type === IepReportType.MID_SEMESTER);
+    const mids = list.data.items.filter((item) => item.report_type === IepReportType.MID_SEMESTER).sort((a, b) => b.period_start.localeCompare(a.period_start));
+    const found = mids.find((item) => item.id === reportId) ?? mids[0];
     const detail = found ? await fetchReport(found.id) : null;
     if (request !== this.#request) return;
     if (detail && detail.status !== LoadStatus.OK) {

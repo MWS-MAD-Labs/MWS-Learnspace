@@ -106,8 +106,26 @@
     min-width: 0;
   }
 
+  // The rows of a label and its words, and the small heading, as the sections of the IEP of the semester have them; not the form parts of the mixin,
+  // whose row and stack would reach the tables inside.
   .body.plain :global {
-    @include program-form;
+    .read {
+      @include iep-detail-list(12rem);
+
+      dd {
+        color: var(--color-text);
+        font-size: var(--text-sm);
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--color-text);
+      font-size: var(--text-sm);
+      font-weight: 700;
+    }
   }
 
   .refusal {

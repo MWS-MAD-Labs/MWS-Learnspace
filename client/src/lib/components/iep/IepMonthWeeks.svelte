@@ -1,43 +1,49 @@
 <script lang="ts">
-  import { Badge } from "#lib/components/ui/index.ts";
+  import { Badge, Table } from "#lib/components/ui/index.ts";
   import { IepMonthlyText, IepRunningText } from "#lib/constants/copy.ts";
   import { iepWeeklyRoute } from "#lib/constants/routes.ts";
-  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, periodLabel } from "#lib/utils/iep-report.ts";
   import { WEEK_GAP_TEXT, type MonthWeekRow } from "#lib/utils/iep-running.ts";
   import { withWeek } from "#lib/utils/iep.ts";
 
-  // The weeks of a month in rows of a label and its words: each has its place whether or not it has a report, and a week with none says why.
+  // The weeks of a month in a table whose columns line up: each has its place whether or not it has a report, and a week with none says why.
   let { studentId, rows }: { studentId: string; rows: MonthWeekRow[] } = $props();
+
+  const columns: readonly TableColumn[] = [
+    { key: "week", label: IepMonthlyText.WEEK },
+    { key: "dates", label: IepMonthlyText.DATES },
+    { key: "report", label: IepMonthlyText.WEEKLY_REPORT },
+    { key: "open", label: "" },
+  ];
 </script>
 
-<dl class="read" aria-label={IepMonthlyText.WEEKS_CAPTION}>
-  {#each rows as row (row.start)}
-    <div>
-      <dt>{IepMonthlyText.WEEK} {row.number}</dt>
-      <dd>
-        <span class="line">
-          <span class="dates">{periodLabel(row.start, row.end)}</span>
-          {#if row.report}
-            <Badge label={REPORT_STATUS_LABEL[row.report.status as keyof typeof REPORT_STATUS_LABEL] ?? row.report.status} tone={REPORT_STATUS_TONE[row.report.status as keyof typeof REPORT_STATUS_TONE] ?? BadgeTone.NEUTRAL} />
-            <a class="link" href={withWeek(iepWeeklyRoute(studentId), row.start)}>{IepMonthlyText.OPEN_REPORT}</a>
-          {:else}
-            <Badge label={IepRunningText.NO_REPORT} tone={BadgeTone.NEUTRAL} />
-            {#if row.gap}<span class="why">{WEEK_GAP_TEXT[row.gap]}</span>{/if}
-            {#if row.plan}<a class="link" href={withWeek(iepWeeklyRoute(studentId), row.start)}>{IepMonthlyText.WRITE_WEEK}</a>{/if}
-          {/if}
-        </span>
-      </dd>
-    </div>
-  {/each}
-</dl>
+<Table {columns} {rows} rowKey={(row) => row.start} caption={IepMonthlyText.WEEKS_CAPTION}>
+  {#snippet cell(row, column)}
+    {#if column.key === "week"}
+      {IepMonthlyText.WEEK} {row.number}
+    {:else if column.key === "dates"}
+      {periodLabel(row.start, row.end)}
+    {:else if column.key === "report"}
+      {#if row.report}
+        <Badge label={REPORT_STATUS_LABEL[row.report.status as keyof typeof REPORT_STATUS_LABEL] ?? row.report.status} tone={REPORT_STATUS_TONE[row.report.status as keyof typeof REPORT_STATUS_TONE] ?? BadgeTone.NEUTRAL} />
+      {:else}
+        <span class="gap"><Badge label={IepRunningText.NO_REPORT} tone={BadgeTone.NEUTRAL} /> <span class="why">{row.gap ? WEEK_GAP_TEXT[row.gap] : ""}</span></span>
+      {/if}
+    {:else if row.report}
+      <a class="link" href={withWeek(iepWeeklyRoute(studentId), row.start)}>{IepMonthlyText.OPEN_REPORT}</a>
+    {:else if row.plan}
+      <a class="link" href={withWeek(iepWeeklyRoute(studentId), row.start)}>{IepMonthlyText.WRITE_WEEK}</a>
+    {/if}
+  {/snippet}
+</Table>
 
 <style lang="scss">
-  .line {
-    display: flex;
+  .gap {
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-2);
   }
 
   .why {
