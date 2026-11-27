@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { ClassReportService } from "../service/class-report-service";
+import { ClassReportSheetService } from "../service/class-report-sheet-service";
 import { ClassReportProgressService } from "../service/class-report-progress-service";
 import { StudentReportService } from "../service/student-report-service";
 import { ClassSubjectService } from "../service/class-subject-service";
@@ -23,6 +24,17 @@ export class ClassReportController {
     const params = Validation.validate(ClassReportValidation.SUBJECT_PARAMS, c.req.param());
     const request = Validation.validate(ClassReportValidation.SAVE_SUBJECT, await c.req.json().catch(() => null));
     return c.json({ data: await ClassReportService.saveSubject(params.id, params.month, params.subject_id, request, c.get("principal")) });
+  }
+
+  static async sheet(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
+    return c.json({ data: await ClassReportSheetService.forStudent(params.id, params.month, params.student_id, c.get("principal")) });
+  }
+
+  static async sheetPdf(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
+    const file = await ClassReportSheetService.pdf(params.id, params.month, params.student_id, c.get("principal"));
+    return c.body(file.bytes as unknown as ArrayBuffer, 200, file.headers);
   }
 
   static async progress(c: Context<{ Variables: AuthVariables }>) {

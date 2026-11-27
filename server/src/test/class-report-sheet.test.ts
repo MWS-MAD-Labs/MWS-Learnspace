@@ -1,0 +1,131 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { web } from "../application/web";
+import { ClassReportStatus } from "../constants/class-report";
+import { TeacherRole } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { ClassReportResponse, ClassReportSheetResponse } from "../model/class-report-model";
+import { Permission } from "../permissions";
+import { ClassSyncService } from "../service/class-sync-service";
+import { StudentSyncService } from "../service/student-sync-service";
+import { classReportDocument, classReportFileName } from "../utils/class-report-pdf";
+import { centralId } from "./academic-fixtures";
+import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
+import { FakeCentral, hubCookie } from "./fake-hub";
+import { centralStudent, findTestStudents } from "./student-fixtures";
+import { createPersonTracker, type TestPerson } from "./test-utils";
+
+const people = createPersonTracker();
+const homeroom = people.create("sheet-homeroom");
+const mathTeacher = people.create("sheet-math");
+const artTeacher = people.create("sheet-art");
+const MONTH = "2026-11";
+const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
+
+async function call<T>(method: "GET" | "PUT", url: string, cookie: string, body?: unknown) {
+  const res = await web.request(url, { method, headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
+}
+
+const signIn = (person: TestPerson, permissions: Permission[] = WRITER) => {
+  FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });
+  return hubCookie(person);
+};
+
+let classId = "";
+let ana = "";
+const base = () => `/api/classes/${classId}/monthly-reports/${MONTH}`;
+const sheetUrl = (id: string) => `${base()}/students/${id}/sheet`;
+
+describe("the sheet and the PDF of a student for the month", () => {
+  beforeAll(async () => {
+    await deleteAllTestData();
+    await syncTestYear();
+    FakeCentral.classes([centralClass("1a")]);
+    FakeCentral.assignments([
+      centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "sheet-homeroom", homeroom.sub) }),
+      centralAssignment("1a", { subject: testSubject("Math"), workforce_member: memberFor(mathTeacher.email, "sheet-math", mathTeacher.sub) }),
+      centralAssignment("1a", { subject: testSubject("Art"), workforce_member: memberFor(artTeacher.email, "sheet-art", artTeacher.sub) }),
+    ]);
+    await ClassSyncService.syncClasses();
+    const klass = (await findTestClasses()).find((row) => row.name === "Class 1a")!;
+    classId = klass.id;
+    FakeCentral.students([centralStudent("ana", { current_class_id: centralId("1a"), full_name: "Ana Lestari" })]);
+    await StudentSyncService.syncStudents();
+    ana = (await findTestStudents())[0]!.id;
+    // Mathematics is marked on the first scale and Art on the second.
+    const manager = await signIn(people.create("sheet-manager"), [...WRITER, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION]);
+    const subject = async (name: string) => (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject(name) } })).id;
+    await call("PUT", `/api/grades/${klass.grade_id}/subjects`, manager, { subjects: [{ subject_id: await subject("Math"), scale: "EXPLORING" }, { subject_id: await subject("Art"), scale: "BEGINNER" }] });
+
+    const report = await call<ClassReportResponse>("GET", base(), await signIn(homeroom));
+    for (const [person, name, focus, texts] of [
+      [mathTeacher, "Math", "Circles and volume.", ["Identify parts of a circle", "Find volumes"]],
+      [artTeacher, "Art", "Surrealism.", ["Identify surrealism art"]],
+    ] as const) {
+      const cookie = await signIn(person);
+      const section = report.body.data!.subjects.find((row) => row.subject.name === testSubject(name))!;
+      const saved = await call<ClassReportResponse>("PUT", `${base()}/subjects/${section.subject.id}`, cookie, { expected_version: section.version, focus, objectives: texts.map((text) => ({ text })) });
+      const objectives = saved.body.data!.subjects.find((row) => row.subject.id === section.subject.id)!.objectives;
+      await call("PUT", `${base()}/students/${ana}/subjects/${section.subject.id}`, cookie, { expected_version: 0, highlight: `Ana did well in ${name}.`, levels: Object.fromEntries(objectives.map((objective, index) => [objective.id, index === 0 ? 3 : 2])) });
+    }
+    await call("PUT", `${base()}/students/${ana}`, await signIn(homeroom), { expected_version: 0, areas_of_growth: "Reads more.", goals_next_month: "Goals.", classroom_support: "Support.", parental_support: "Home.", closing: "Your progress is clear, Ana!" });
+  });
+
+  afterAll(async () => {
+    FakeCentral.resetClasses();
+    await deleteAllTestData();
+    await people.cleanup();
+  });
+
+  it("is made of the report: the focus of each subject, the level of the student at each objective, and the parts of the homeroom teacher", async () => {
+    const res = await call<ClassReportSheetResponse>("GET", sheetUrl(ana), await signIn(homeroom));
+
+    expect(res.status).toBe(200);
+    const sheet = res.body.data!;
+    expect(sheet).toMatchObject({ month: MONTH, status: ClassReportStatus.DRAFT, class: { name: "Class 1a" }, student: { full_name: "Ana Lestari" }, areas_of_growth: "Reads more.", closing: "Your progress is clear, Ana!" });
+    const math = sheet.subjects.find((row) => row.subject.name === testSubject("Math"))!;
+    expect(math).toMatchObject({ scale: "EXPLORING", focus: "Circles and volume.", highlight: "Ana did well in Math." });
+    expect(Object.values(math.levels).sort()).toEqual([2, 3]);
+  });
+
+  it("is read, never made: a month with no report is not found, and a student who is not in the class too", async () => {
+    const cookie = await signIn(homeroom);
+    expect((await call("GET", `/api/classes/${classId}/monthly-reports/2026-02/students/${ana}/sheet`, cookie)).status).toBe(404);
+    expect((await call("GET", sheetUrl(crypto.randomUUID()), cookie)).status).toBe(404);
+    expect(await prismaClient.classReport.count({ where: { class_id: classId } })).toBe(1);
+  });
+
+  it("is for who reads the reports and may see the class", async () => {
+    expect((await call("GET", sheetUrl(ana), await signIn(people.create("sheet-outsider")))).status).toBe(403);
+    expect((await call("GET", sheetUrl(ana), await signIn(people.create("sheet-no-permission"), []))).status).toBe(403);
+  });
+
+  it("has the Kop at the head of every page, the words of the teachers, and a table for each scale with the level marked", async () => {
+    const sheet = (await call<ClassReportSheetResponse>("GET", sheetUrl(ana), await signIn(homeroom))).body.data!;
+
+    const document = classReportDocument(sheet);
+    const text = JSON.stringify(document);
+
+    expect(text).toContain("Ana Lestari");
+    expect(text).toContain("Circles and volume.");
+    expect(text).toContain("Ana did well in Art.");
+    expect(text).toContain("Draft");
+    expect(JSON.stringify((document.header as () => unknown)())).toContain("MILLENNIA WORLD SCHOOL");
+    const tables = JSON.stringify(document.content).match(/"headerRows":1/g) ?? [];
+    expect(tables).toHaveLength(2);
+    // The names of the levels of both scales head their tables, and the level reached is marked with a cross.
+    for (const name of ["Exploring", "Emerging", "Thriving", "Beginner", "Developing", "Achieved"]) expect(text).toContain(name);
+    expect(text).toContain('"text":"X"');
+  });
+
+  it("is a PDF to keep, with a file name of plain letters, never cached", async () => {
+    const res = await web.request(`${sheetUrl(ana)}/pdf`, { headers: { cookie: await signIn(homeroom) } });
+
+    expect(res.status).toBe(200);
+    expect(new TextDecoder().decode((await res.arrayBuffer()).slice(0, 5))).toBe("%PDF-");
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(res.headers.get("content-disposition")).toContain('filename="Ana Lestari - Monthly Report 2026-11.pdf"');
+    expect(classReportFileName({ student: { full_name: "Ána / Lestari" } as ClassReportSheetResponse["student"], month: MONTH })).toBe("na Lestari - Monthly Report 2026-11.pdf");
+  });
+});

@@ -90,3 +90,17 @@ export type ClassReportProgressResponse = {
   completion: { students: number; students_done: number; subjects: number; subjects_done: number; status: ClassReportStatus } | null;
   attention: { student: { id: string; full_name: string }; subjects: string[] }[];
 };
+
+// One student for one month, whole, as the sheet and the PDF are made from it.
+export type ClassReportSheetResponse = {
+  student: { id: string; full_name: string; nick_name: string; gender: string };
+  class: { id: string; name: string };
+  month: string;
+  status: ClassReportStatus;
+  subjects: { subject: { id: string; name: string }; scale: ReportScale; focus: string; objectives: ReportObjective[]; highlight: string; levels: Record<string, number> }[];
+  areas_of_growth: string;
+  goals_next_month: string;
+  classroom_support: string;
+  parental_support: string;
+  closing: string;
+};

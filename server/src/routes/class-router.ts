@@ -27,6 +27,10 @@ classRouter.put("/:id/monthly-reports/:month/subjects/:subject_id", writeLimiter
 
 classRouter.get("/:id/monthly-reports/:month/overview", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.overview(c));
 
+classRouter.get("/:id/monthly-reports/:month/students/:student_id/sheet", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.sheet(c));
+
+classRouter.get("/:id/monthly-reports/:month/students/:student_id/sheet/pdf", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.sheetPdf(c));
+
 classRouter.get("/:id/monthly-reports/:month/students/:student_id", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.student(c));
 
 classRouter.put("/:id/monthly-reports/:month/students/:student_id", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.saveStudent(c));

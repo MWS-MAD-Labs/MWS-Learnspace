@@ -4,6 +4,7 @@ import { prismaClient } from "../lib/prisma";
 import type { GuardianCopy } from "../model/iep-report-model";
 import { guardianReportFileName, renderGuardianPdf } from "../utils/guardian-report-pdf";
 import { sheetPhotos } from "../utils/iep-report-sheet";
+import { pdfHeaders } from "../utils/pdf-kit";
 
 // The photos of a report, as JPEG for the PDF (it has no WebP) at the size the sheet shows them. A photo gone from the storage is left out.
 async function pdfPhotos(copy: GuardianCopy): Promise<Map<string, Uint8Array>> {
@@ -21,11 +22,6 @@ export async function guardianPdfResponse(copy: GuardianCopy): Promise<{ bytes: 
   const name = guardianReportFileName(copy);
   return {
     bytes: await renderGuardianPdf(copy, await pdfPhotos(copy)),
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, no-store",
-    },
+    headers: pdfHeaders(name),
   };
 }

@@ -5,6 +5,7 @@ export enum ReportSubjectSource {
 }
 
 // The scale a subject is marked on: three levels, named one way or the other. A student is marked at a level from 1 to 3.
+import type { ReportScale as PrismaReportScale } from "../generated/prisma/client";
 export { ClassReportStatus, ReportScale } from "../generated/prisma/client";
 
 export enum ReportLevel {
@@ -15,6 +16,12 @@ export enum ReportLevel {
 
 // A student is flagged for attention when they stand at the first level in at least this many subjects of the month.
 export const ATTENTION_MIN_SUBJECTS = 2;
+
+// The names of the three levels of each scale, from the first to the third.
+export const SCALE_LEVEL_NAMES: Record<PrismaReportScale, readonly [string, string, string]> = {
+  EXPLORING: ["Exploring", "Emerging", "Thriving"],
+  BEGINNER: ["Beginner", "Developing", "Achieved"],
+};
 
 export const REPORT_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
