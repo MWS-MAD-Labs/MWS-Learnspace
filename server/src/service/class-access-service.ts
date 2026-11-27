@@ -33,6 +33,11 @@ export class ClassAccessService {
     return UnitScopeService.classInScope(await UnitScopeService.of(principal), classId);
   }
 
+  // The person is a homeroom teacher of the class; a supporting homeroom teacher is not.
+  static async isHomeroom(classId: string, principal: AuthPrincipal): Promise<boolean> {
+    return (await prismaClient.teachingAssignment.count({ where: { class_id: classId, role: TeacherRole.HOMEROOM, member_person_id: principal.claims.sub } })) > 0;
+  }
+
   // Any teacher of the class, or anyone allowed to see every class of its unit.
   static async assertCanSee(classId: string, principal: AuthPrincipal) {
     if (

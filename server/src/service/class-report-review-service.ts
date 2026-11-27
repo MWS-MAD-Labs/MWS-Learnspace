@@ -1,14 +1,16 @@
 import { ClassReportCommand, ClassReportDecision, ClassReportErrorMessage, ClassReportStage, ClassReportStatus, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
-import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassReportReviewResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import type { DecideClassReportRequest, SubmitClassReportRequest } from "../validation/class-report-validation";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { todayIn } from "../utils/date";
 import { ClassAccessService } from "./class-access-service";
+import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { StudentReportService } from "./student-report-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
@@ -27,8 +29,8 @@ const AFTER_APPROVAL: Record<ClassReportStage, ClassReportStatus> = { [ClassRepo
 // approve it or send it back with the reason. Sending it locks what was written; sending it back opens it again.
 export class ClassReportReviewService {
   // The person is a homeroom teacher of the class; a supporting homeroom teacher is not.
-  static async isHomeroom(classId: string, principal: AuthPrincipal): Promise<boolean> {
-    return (await prismaClient.teachingAssignment.count({ where: { class_id: classId, role: TeacherRole.HOMEROOM, member_person_id: principal.claims.sub } })) > 0;
+  static isHomeroom(classId: string, principal: AuthPrincipal): Promise<boolean> {
+    return ClassAccessService.isHomeroom(classId, principal);
   }
 
   // How many students are not yet done in every subject and the homeroom parts; the report is ready when there are some students, some subjects, and none left.
@@ -73,7 +75,9 @@ export class ClassReportReviewService {
       if (report.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (report.status !== WAITING[stage]) throw new ResponseError(409, ClassReportErrorMessage.NOT_WAITING);
       const next = request.command === ClassReportCommand.APPROVE ? AFTER_APPROVAL[stage] : ClassReportStatus.REVISION_REQUESTED;
-      await tx.classReport.update({ where: { id: report.id }, data: { status: next, version: { increment: 1 } } });
+      // Approved by the principal it is scheduled for the guardians; sent back, whatever was scheduled is gone.
+      const delivery = next === ClassReportStatus.APPROVED ? ClassReportDeliveryService.scheduled(month, todayIn(SCHOOL_TIME_ZONE)) : request.command === ClassReportCommand.REQUEST_REVISION ? ClassReportDeliveryService.cleared() : {};
+      await tx.classReport.update({ where: { id: report.id }, data: { status: next, version: { increment: 1 }, ...delivery } });
       await tx.classReportReview.create({ data: { report_id: report.id, decision: DECIDED[stage][request.command], comment: request.comment, report_version: report.version + 1, actor_id: principal.user.id } });
     });
   }

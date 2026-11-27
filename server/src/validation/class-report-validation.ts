@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
+import { ClassReportCommand, ClassReportDeliveryAction, ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
 import { AcademicErrorMessage } from "../constants/academic";
 import { LIMITS } from "../constants/limits";
 
@@ -34,6 +34,8 @@ export class ClassReportValidation {
     })
     .strict()
     .refine((value) => value.command !== ClassReportCommand.REQUEST_REVISION || value.comment.length > 0, { message: ClassReportErrorMessage.COMMENT_REQUIRED, path: ["comment"] });
+
+  static readonly DELIVERY = z.object({ action: z.enum(ClassReportDeliveryAction, { error: ClassReportErrorMessage.INVALID_DELIVERY_ACTION }), expected_version: z.number().int().min(1) }).strict();
 
   static readonly SUBJECT_PARAMS = z
     .object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH), subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) })
@@ -90,6 +92,7 @@ export class ClassReportValidation {
 export type SetGradeSubjectsRequest = z.infer<typeof ClassReportValidation.SET_SUBJECTS>;
 export type SaveStudentReportRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT>;
 export type SaveStudentSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT_SUBJECT>;
+export type DeliveryRequest = z.infer<typeof ClassReportValidation.DELIVERY>;
 export type SubmitClassReportRequest = z.infer<typeof ClassReportValidation.SUBMIT>;
 export type DecideClassReportRequest = z.infer<typeof ClassReportValidation.DECIDE>;
 export type SaveReportSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_SUBJECT>;

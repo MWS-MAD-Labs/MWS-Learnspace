@@ -6,7 +6,7 @@ export enum ReportSubjectSource {
 
 // The scale a subject is marked on: three levels, named one way or the other. A student is marked at a level from 1 to 3.
 import type { ReportScale as PrismaReportScale } from "../generated/prisma/client";
-export { ClassReportDecision, ClassReportStatus, ReportScale } from "../generated/prisma/client";
+export { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportScale } from "../generated/prisma/client";
 import type { ClassReportStatus } from "../generated/prisma/client";
 
 export enum ReportLevel {
@@ -26,6 +26,11 @@ export const SCALE_LEVEL_NAMES: Record<PrismaReportScale, readonly [string, stri
 
 // The statuses in which the content of a report may be written: before it is sent, and after it was sent back.
 export const EDITABLE_STATUSES: readonly ClassReportStatus[] = ["DRAFT", "REVISION_REQUESTED"];
+
+// What a person may do with the sending of a report to the guardians.
+export enum ClassReportDeliveryAction {
+  SEND_NOW = "SEND_NOW",
+}
 
 // The stages of the review, and what a reviewer may do at one.
 export enum ClassReportStage {
@@ -56,6 +61,13 @@ export enum ClassReportErrorMessage {
   NOT_EDITABLE = "The report is with the reviewers and cannot be changed",
   NOT_READY = "Every student must be done in every subject and the homeroom parts before the report is sent",
   NOT_WAITING = "The report is not waiting for this review",
+  NOT_APPROVED = "Only an approved report is sent to the guardians",
+  ALREADY_SENT = "The report was already sent to the guardians",
+  NO_GUARDIAN = "No student of the class has a guardian to send the report to",
+  NOT_SENDER = "Only the homeroom teacher of the class or the coordinator sends the report",
+  NOTHING_TO_RESEND = "Every guardian has the notice already",
+  PORTAL_CLOSED = "The family portal is closed, so no notice can be sent",
+  INVALID_DELIVERY_ACTION = "The action must be one of the actions",
   COMMENT_REQUIRED = "A reason is required to send the report back",
   VERSION_CONFLICT = "The data changed, reload and try again",
   STUDENT_NOT_IN_CLASS = "The student is not in this class",

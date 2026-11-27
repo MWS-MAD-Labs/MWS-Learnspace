@@ -2,7 +2,7 @@ import { ClassReportErrorMessage } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ClassReportSheetResponse } from "../model/class-report-model";
+import type { ClassReportSheetResponse, ReportObjective } from "../model/class-report-model";
 import { classReportFileName, renderClassReportPdf } from "../utils/class-report-pdf";
 import { pdfHeaders } from "../utils/pdf-kit";
 import { StudentReportService } from "./student-report-service";
@@ -10,23 +10,41 @@ import { StudentReportService } from "./student-report-service";
 // One student for one month, whole, for the sheet and the PDF. The report of the month must exist; it is read, never made.
 export class ClassReportSheetService {
   static async forStudent(classId: string, month: string, studentId: string, principal: AuthPrincipal): Promise<ClassReportSheetResponse> {
-    const student = await StudentReportService.get(classId, month, studentId, principal);
-    const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { id: true, name: true } });
+    // The access, and that the student is in the class and the report exists, are asked of the student's own report.
+    await StudentReportService.get(classId, month, studentId, principal);
     const report = await prismaClient.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: new Date(`${month}-01T00:00:00.000Z`) } }, select: { id: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
-    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, focus: true } });
-    const focus = new Map(sections.map((row) => [row.subject_id, row.focus]));
+    return ClassReportSheetService.build(report.id, studentId);
+  }
+
+  // The sheet of a student made from what is kept, with no one asking: for the sheet that is read, and for the copy that is kept when the report is shared.
+  static async build(reportId: string, studentId: string): Promise<ClassReportSheetResponse> {
+    const report = await prismaClient.classReport.findUniqueOrThrow({
+      where: { id: reportId },
+      select: { month: true, status: true, class: { select: { id: true, name: true } }, subjects: { select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true } } },
+    });
+    const student = await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { id: true, full_name: true, nick_name: true, gender: true } });
+    const row = await prismaClient.studentReport.findUnique({
+      where: { report_id_student_id: { report_id: reportId, student_id: studentId } },
+      select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } } },
+    });
+    const subjects = report.subjects
+      .map((section) => {
+        const own = row?.subjects.find((entry) => entry.subject_id === section.subject_id);
+        return { subject: { id: section.subject_id, name: section.subject_name }, scale: section.scale, focus: section.focus, objectives: section.objectives as unknown as ReportObjective[], highlight: own?.highlight ?? "", levels: (own?.levels ?? {}) as Record<string, number> };
+      })
+      .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
     return {
-      student: student.student,
-      class: klass,
-      month,
-      status: student.status,
-      subjects: student.subjects.map((entry) => ({ subject: entry.subject, scale: entry.scale, focus: focus.get(entry.subject.id) ?? "", objectives: entry.objectives, highlight: entry.highlight, levels: entry.levels })),
-      areas_of_growth: student.areas_of_growth,
-      goals_next_month: student.goals_next_month,
-      classroom_support: student.classroom_support,
-      parental_support: student.parental_support,
-      closing: student.closing,
+      student,
+      class: report.class,
+      month: report.month.toISOString().slice(0, 7),
+      status: report.status,
+      subjects,
+      areas_of_growth: row?.areas_of_growth ?? "",
+      goals_next_month: row?.goals_next_month ?? "",
+      classroom_support: row?.classroom_support ?? "",
+      parental_support: row?.parental_support ?? "",
+      closing: row?.closing ?? "",
     };
   }
 

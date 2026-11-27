@@ -1,6 +1,8 @@
 import { ClassReportStage } from "../constants/class-report";
 import type { Context } from "hono";
 import { ClassReportService } from "../service/class-report-service";
+import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
+import { ClassReportPublicationService } from "../service/class-report-publication-service";
 import { ClassReportReviewService } from "../service/class-report-review-service";
 import { ClassReportSheetService } from "../service/class-report-sheet-service";
 import { ClassReportProgressService } from "../service/class-report-progress-service";
@@ -42,6 +44,24 @@ export class ClassReportController {
       await ClassReportReviewService.decide(params.id, params.month, stage, request, c.get("principal"));
       return c.json({ data: await ClassReportService.get(params.id, params.month, c.get("principal")) });
     };
+  }
+
+  static async delivery(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
+    const request = Validation.validate(ClassReportValidation.DELIVERY, await c.req.json().catch(() => null));
+    await ClassReportDeliveryService.set(params.id, params.month, request, c.get("principal"));
+    return c.json({ data: await ClassReportService.get(params.id, params.month, c.get("principal")) });
+  }
+
+  static async resendNotices(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
+    await ClassReportPublicationService.resendNotices(params.id, params.month, c.get("principal"));
+    return c.json({ data: await ClassReportService.get(params.id, params.month, c.get("principal")) });
+  }
+
+  static async publications(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
+    return c.json({ data: await ClassReportPublicationService.list(params.id, params.month, params.student_id, c.get("principal")) });
   }
 
   static async sheet(c: Context<{ Variables: AuthVariables }>) {

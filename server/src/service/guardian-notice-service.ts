@@ -11,6 +11,24 @@ import { noticeMail } from "./guardian-mail";
 import { GuardianPortalService } from "./guardian-portal-service";
 
 export class GuardianNoticeService {
+  // The student and the addresses of their active guardians, once each: who a notice goes to. Shared by every report that is shared with guardians.
+  static async targets(studentId: string): Promise<{ studentName: string; emails: string[] } | null> {
+    const student = await prismaClient.student.findUnique({ where: { id: studentId }, select: { full_name: true } });
+    const guardians = await prismaClient.guardian.findMany({ where: { student_id: studentId, is_active: true }, select: { email: true } });
+    const emails = [...new Set(guardians.map((guardian) => guardian.email))];
+    return student && emails.length > 0 ? { studentName: student.full_name, emails } : null;
+  }
+
+  // The notice mailed to each address; what became of each, in the order of the addresses.
+  static async mail(studentName: string, emails: string[]): Promise<{ email: string; state: IepNoticeState; error: string | null }[]> {
+    const signInUrl = `${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}`;
+    const results = await Promise.allSettled(emails.map((to) => sendMail(noticeMail({ to, subject: GUARDIAN_NOTICE_SUBJECT, studentName, signInUrl }))));
+    return results.map((result, index) => {
+      if (result.status === "rejected") logger.error("Guardian report notice was not sent", { error: result.reason });
+      return { email: emails[index]!, state: result.status === "fulfilled" ? IepNoticeState.SENT : IepNoticeState.FAILED, error: result.status === "rejected" ? String(result.reason).slice(0, LIMITS.IEP_REASON_MAX) : null };
+    });
+  }
+
   // Tells each guardian of the student, once per address, that a report is waiting, and keeps what became of each mail with the publication
   // so the staff can see it. It says nothing of what the report holds: they sign in with the same address to read it.
   // While the portal is closed no mail goes and each address is marked skipped: the mail for the day it opens covers the report.

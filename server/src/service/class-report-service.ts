@@ -8,6 +8,7 @@ import { formatIsoDate, parseIsoDate } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import type { SaveReportSubjectRequest } from "../validation/class-report-validation";
 import { ClassAccessService } from "./class-access-service";
+import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { ClassReportReviewService } from "./class-report-review-service";
 import { ClassSubjectService } from "./class-subject-service";
 
@@ -57,7 +58,7 @@ export class ClassReportService {
   private static async read(classId: string, month: string, principal: AuthPrincipal): Promise<ClassReportResponse> {
     const report = await prismaClient.classReport.findUniqueOrThrow({
       where: { class_id_month: { class_id: classId, month: monthStart(month) } },
-      select: { id: true, status: true, version: true, month: true, class: { select: { id: true, name: true } } },
+      select: { id: true, status: true, version: true, month: true, delivery_state: true, send_on: true, delivery_note: true, class: { select: { id: true, name: true } } },
     });
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true } });
     const live = new Map((await ClassSubjectService.forClass(classId, principal)).map((row) => [row.subject.id, row]));
@@ -83,6 +84,7 @@ export class ClassReportService {
     // Only a report still being written has anything left to finish; the others are with the reviewers or done.
     const readiness = editable ? await ClassReportReviewService.readiness(classId, month, principal) : { ready: false, notReady: 0 };
     const homeroom = editable && permissions.includes(Permission.REPORT_WRITE) && (await ClassReportReviewService.isHomeroom(classId, principal));
+    const { delivery, canResend } = await ClassReportDeliveryService.responseOf(report, classId, principal);
     return {
       id: report.id,
       class: report.class,
@@ -95,6 +97,8 @@ export class ClassReportService {
       can_review: ClassReportReviewService.canReview(report.status, permissions),
       not_ready_students: readiness.notReady,
       reviews: await ClassReportReviewService.reviews(report.id),
+      delivery,
+      can_resend: canResend,
     };
   }
 }

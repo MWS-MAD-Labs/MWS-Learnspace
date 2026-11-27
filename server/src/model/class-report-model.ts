@@ -1,4 +1,4 @@
-import type { ClassReportDecision, ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
+import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
 
 export type ReportWriterResponse = { person_id: string; name: string };
 
@@ -30,6 +30,26 @@ export type ClassReportSectionResponse = {
 
 export type ClassReportReviewResponse = { decision: ClassReportDecision; comment: string; actor_name: string; created_at: string };
 
+// Where the sending of an approved report to the guardians stands: when, how many guardians, how many have read it.
+export type ClassReportDeliveryResponse = {
+  state: ClassReportDeliveryState | null;
+  send_on: string | null;
+  sent_at: string | null;
+  guardian_count: number;
+  acknowledged_count: number;
+  note: string | null;
+  can_send: boolean;
+};
+
+export type ClassReportPublicationResponse = {
+  id: string;
+  number: number;
+  status: "PUBLISHED" | "SUPERSEDED";
+  published_at: string;
+  published_by: { name: string };
+  guardians: { id: string; full_name: string; relationship: string; acknowledged_at: string | null; notice: { state: "SENT" | "FAILED" | "SKIPPED"; at: string; error: string | null } | null }[];
+};
+
 export type ClassReportResponse = {
   id: string;
   class: { id: string; name: string };
@@ -47,6 +67,10 @@ export type ClassReportResponse = {
   not_ready_students: number;
   // Newest first.
   reviews: ClassReportReviewResponse[];
+  // Null until the report is approved.
+  delivery: ClassReportDeliveryResponse | null;
+  // Some guardian has not got the notice yet, and the person may send it again.
+  can_resend: boolean;
 };
 
 export type StudentReportSubjectResponse = {

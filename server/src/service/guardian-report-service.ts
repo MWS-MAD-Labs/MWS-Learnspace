@@ -123,7 +123,7 @@ export class GuardianReportService {
   }
 
   // A report can be read for a set number of days after it was shared; older ones look like they do not exist here.
-  private static async readableSince(now: Date = new Date()): Promise<Date | null> {
+  static async readableSince(now: Date = new Date()): Promise<Date | null> {
     const { report_days: days } = await GuardianPortalService.current();
     return days === null ? null : new Date(now.getTime() - days * MS_PER_DAY);
   }

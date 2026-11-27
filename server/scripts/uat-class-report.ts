@@ -3,13 +3,14 @@ import { actorById } from "../src/dev-stack/actors";
 import { principalOf } from "../src/dev-stack/seed-app";
 import { UNITS } from "../src/dev-stack/world";
 import { prismaClient } from "../src/lib/prisma";
+import { ClassReportPublicationService } from "../src/service/class-report-publication-service";
 import { ClassReportReviewService } from "../src/service/class-report-review-service";
 import { ClassReportService } from "../src/service/class-report-service";
 import { ClassSubjectService } from "../src/service/class-subject-service";
 import { StudentReportService } from "../src/service/student-report-service";
 
 // Fills the monthly report of Grade 1 Alpha in the UAT for September, October and November: the subjects of Grade 1 with their scale, what each
-// subject teacher says of the month, September and October sent and approved by the coordinator and the principal, and the levels, highlights and homeroom parts of each student. November is left unfinished in places, and two
+// subject teacher says of the month, September and October sent and approved by the coordinator and the principal (October shared with the guardians), and the levels, highlights and homeroom parts of each student. November is left unfinished in places, and two
 // students stand at the first level in several subjects, so the overview has something to show. It refuses any database that is not for UAT.
 //   bun run uat:class-report            writes the three months of a class that has no report yet
 //   bun run uat:class-report --reset    takes the reports of the class away and writes them again
@@ -111,6 +112,8 @@ try {
     await ClassReportReviewService.decide(klass.id, month, ClassReportStage.COORDINATOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: sent + 1 }, coordinator2);
     await ClassReportReviewService.decide(klass.id, month, ClassReportStage.DIRECTOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: sent + 2 }, director);
   }
+  // October goes to the guardians now; September stays scheduled for its day, and November is still being written.
+  await ClassReportPublicationService.issue(klass.id, MONTHS[1], director.user.id, null);
   console.log(JSON.stringify({ class: klass.id, months: MONTHS, students: students.length, studentSubjectRows: written }, null, 2));
 } catch (error) {
   console.error(`UAT class report failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);

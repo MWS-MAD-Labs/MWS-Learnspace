@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { GuardianClassReportController } from "../controller/guardian-class-report-controller";
 import { GuardianReportController } from "../controller/guardian-report-controller";
 import { guardianAuthMiddleware } from "../middleware/guardian-auth-middleware";
 import { readLimiterMiddleware, writeLimiterMiddleware } from "../middleware/rate-limiter";
@@ -14,3 +15,9 @@ guardianRouter.get("/reports/:id", readLimiterMiddleware, (c) => GuardianReportC
 guardianRouter.get("/reports/:id/pdf", readLimiterMiddleware, (c) => GuardianReportController.pdf(c));
 guardianRouter.get("/reports/:id/photos/:photo_id", readLimiterMiddleware, (c) => GuardianReportController.photo(c));
 guardianRouter.post("/reports/:id/acknowledge", writeLimiterMiddleware, (c) => GuardianReportController.acknowledge(c));
+
+// The monthly report of the class of a child, in its own copy.
+guardianRouter.get("/monthly-reports", readLimiterMiddleware, (c) => GuardianClassReportController.list(c));
+guardianRouter.get("/monthly-reports/:id", readLimiterMiddleware, (c) => GuardianClassReportController.get(c));
+guardianRouter.get("/monthly-reports/:id/pdf", readLimiterMiddleware, (c) => GuardianClassReportController.pdf(c));
+guardianRouter.post("/monthly-reports/:id/acknowledge", writeLimiterMiddleware, (c) => GuardianClassReportController.acknowledge(c));
