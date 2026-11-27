@@ -27,7 +27,6 @@
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { IepSemesterReportsState } from "#lib/stores/iep-semester-reports.svelte.ts";
-  import { REPORT_TYPE_LABEL } from "#lib/utils/iep-report.ts";
   import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, missingSections } from "#lib/utils/iep-program.ts";
 
   // The IEP of the student for a semester: the program the weekly plans follow, written section by section.
@@ -85,7 +84,7 @@
   $effect(() => {
     const current = reportState;
     if (!student?.barHosted || !current?.report?.can_submit) return;
-    student.claimActions("semester-report", [{ key: "send-report", label: `${IepWeeklyText.SEND}: ${REPORT_TYPE_LABEL[IepReportType.SEMESTER]}`, primary: true, loading: current.saving, disabled: false, run: () => void current.submit() }]);
+    student.claimActions("semester-report", [{ key: "send-report", label: IepWeeklyText.SEND, primary: true, loading: current.saving, disabled: false, run: () => void current.submit() }]);
     return () => student.releaseActions("semester-report");
   });
 

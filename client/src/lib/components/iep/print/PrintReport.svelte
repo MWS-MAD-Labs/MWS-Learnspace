@@ -41,19 +41,25 @@
       .filter((line) => line !== "");
 </script>
 
-{#snippet weeks(pick: (note: (typeof notes)[number]) => string[])}
-  {#each noteGroups as group (group.month)}
-    {#if group.title && group.items.some((week) => pick(week).length > 0)}<p class="month">{group.title}</p>{/if}
-    {#each group.items as week (week.week_starting)}
-      {@const paragraphs = pick(week)}
-      {#if paragraphs.length > 0}
-        <div class="week">
-          {#if manyWeeks}<p class="when">{weekShortLabel(week.week_starting)}</p>{/if}
-          {#each paragraphs as paragraph, index (index)}<p>{paragraph}</p>{/each}
-        </div>
-      {/if}
-    {/each}
-  {/each}
+{#snippet noteTable(title: string, pick: (note: (typeof notes)[number]) => string[])}
+  {@const groups = noteGroups.map((group) => ({ ...group, items: group.items.filter((week) => pick(week).length > 0) })).filter((group) => group.items.length > 0)}
+  {#if groups.length > 0}
+    <!-- Each week in a row of its own under its month, the name of the week in a narrow column, so the notes of many weeks line up. -->
+    <table class="week-notes">
+      <thead><tr><th scope="col" colspan={manyWeeks ? 2 : 1} class="label">{title}</th></tr></thead>
+      <tbody>
+        {#each groups as group (group.month)}
+          {#if group.title}<tr><th scope="rowgroup" colspan="2" class="month-row">{group.title}</th></tr>{/if}
+          {#each group.items as week (week.week_starting)}
+            <tr>
+              {#if manyWeeks}<th scope="row" class="when-col">{weekShortLabel(week.week_starting)}</th>{/if}
+              <td>{#each pick(week) as paragraph, index (index)}<p>{paragraph}</p>{/each}</td>
+            </tr>
+          {/each}
+        {/each}
+      </tbody>
+    </table>
+  {/if}
 {/snippet}
 
 <article class="document">
@@ -177,12 +183,22 @@
       {#if section.earlier.length > 0}
         <table class="earlier">
           <caption>{words.earlier}</caption>
-          <thead><tr><th scope="col">{IepPrintText.PERIOD}</th><th scope="col" class="narrow">{IepPrintText.SCORE}</th><th scope="col">{IepPrintText.RESPONSE_OUTCOME}</th></tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">{IepPrintText.PERIOD}</th>
+              {#each SCORES as score (score)}<th scope="col" class="mark-col">{score}</th>{/each}
+              <th scope="col">{IepPrintText.RESPONSE_OUTCOME}</th>
+            </tr>
+          </thead>
           <tbody>
             {#each progressOf(section) as group (group.month)}
-              {#if group.title}<tr><th scope="rowgroup" colspan="3" class="month-row">{group.title}</th></tr>{/if}
+              {#if group.title}<tr><th scope="rowgroup" colspan="7" class="month-row">{group.title}</th></tr>{/if}
               {#each group.items as entry (entry.entry_id)}
-                <tr><th scope="row">{weekShortLabel(entry.week_starting)}</th><td class="narrow">{entry.score}</td><td>{entry.response_outcome}</td></tr>
+                <tr>
+                  <th scope="row">{weekShortLabel(entry.week_starting)}</th>
+                  {#each SCORES as score (score)}<td class="mark-col">{entry.score === Number(score) ? IepPrintText.MARK : ""}</td>{/each}
+                  <td>{entry.response_outcome}</td>
+                </tr>
               {/each}
             {/each}
           </tbody>
@@ -227,18 +243,10 @@
     </table>
   {/if}
 
-  <table class="notes">
-    <tbody>
-      <tr><th scope="row">B. {words.strengths}</th></tr>
-      <tr><td>{@render weeks((week) => points(week.strengths))}</td></tr>
-      <tr><th scope="row">C. {IepPrintText.CHALLENGES}</th></tr>
-      <tr><td>{@render weeks((week) => points(week.challenges))}</td></tr>
-      <tr><th scope="row">{IepPrintText.SPECIAL_NOTE}</th></tr>
-      <tr><td>{@render weeks((week) => (week.special_note ? points(week.special_note) : []))}</td></tr>
-      <tr><th scope="row">D. {IepPrintText.HOME_SCHOOL}</th></tr>
-      <tr><td>{@render weeks((week) => week.home_school_points)}</td></tr>
-    </tbody>
-  </table>
+  {@render noteTable(`B. ${words.strengths}`, (week) => points(week.strengths))}
+  {@render noteTable(`C. ${IepPrintText.CHALLENGES}`, (week) => points(week.challenges))}
+  {@render noteTable(IepPrintText.SPECIAL_NOTE, (week) => (week.special_note ? points(week.special_note) : []))}
+  {@render noteTable(`D. ${IepPrintText.HOME_SCHOOL}`, (week) => week.home_school_points)}
 
   {#if photos.length > 0}
     <section class="documentation">
@@ -283,8 +291,7 @@
   h2,
   th,
   caption,
-  .long-title,
-  .when {
+  .long-title {
     font-family: var(--font-body);
   }
 
@@ -320,13 +327,11 @@
     font-weight: 700;
   }
 
-  td p,
-  .week p {
+  td p {
     margin: 0 0 1.5mm;
   }
 
-  td p:last-child,
-  .week p:last-child {
+  td p:last-child {
     margin-bottom: 0;
   }
 
@@ -372,6 +377,16 @@
     font-size: 10pt;
   }
 
+  .mark-col {
+    width: 9mm;
+    padding-inline: 1mm;
+    text-align: center;
+  }
+
+  td.mark-col {
+    font-size: 11pt;
+  }
+
   .score-col {
     width: 19mm;
     text-align: center;
@@ -413,10 +428,6 @@
     font-weight: 400;
   }
 
-  .narrow {
-    width: 14mm;
-    text-align: center;
-  }
 
   // Every photo is 4:3, two to a row, and none is split across a page.
   .points {
@@ -474,7 +485,6 @@
     padding: 2mm 2.5mm 3mm;
   }
 
-  .month,
   .month-row {
     margin: 2mm 0 1mm;
     font-family: var(--font-body);
@@ -487,15 +497,25 @@
     background: var(--color-surface-sunken);
   }
 
-  .week + .week {
-    margin-top: 2.5mm;
+  .week-notes {
+    break-inside: auto;
   }
 
-  .when {
-    font-size: 9pt;
-    font-weight: 700;
+  .week-notes .when-col {
+    width: 26mm;
+    font-weight: 600;
     color: var(--color-text-muted);
   }
+
+  .week-notes .month-row {
+    margin: 0;
+    background: var(--color-surface-sunken);
+  }
+
+  .week-notes tr {
+    break-inside: avoid;
+  }
+
 
   .notes tr {
     break-inside: avoid;

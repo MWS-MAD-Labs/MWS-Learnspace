@@ -91,12 +91,14 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
   it("holds the notes of the week under their letters: strengths, challenges, the special note and the home points", async () => {
     await open();
 
-    const notes = within(screen.getByRole("rowheader", { name: `B. ${IepPrintText.STRENGTHS}` }).closest("table")!);
-    expect(notes.getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([`B. ${IepPrintText.STRENGTHS}`, `C. ${IepPrintText.CHALLENGES}`, IepPrintText.SPECIAL_NOTE, `D. ${IepPrintText.HOME_SCHOOL}`]);
-    expect(notes.getByText("Warm and eager")).toBeInTheDocument();
-    expect(notes.getByText("A reminder at the door")).toBeInTheDocument();
-    expect(notes.getByText("Math was heavy this week")).toBeInTheDocument();
-    expect(notes.getByText("Practise names at dinner")).toBeInTheDocument();
+    // Each part is a table of its own with its letter in the heading, and what the week wrote in its row.
+    const parts = [`B. ${IepPrintText.STRENGTHS}`, `C. ${IepPrintText.CHALLENGES}`, IepPrintText.SPECIAL_NOTE, `D. ${IepPrintText.HOME_SCHOOL}`];
+    const table = (title: string) => within(screen.getByRole("columnheader", { name: title }).closest("table")!);
+    expect(parts.map((title) => screen.getAllByRole("columnheader", { name: title })).every((found) => found.length === 1)).toBe(true);
+    expect(table(parts[0]!).getByText("Warm and eager")).toBeInTheDocument();
+    expect(table(parts[1]!).getByText("A reminder at the door")).toBeInTheDocument();
+    expect(table(parts[2]!).getByText("Math was heavy this week")).toBeInTheDocument();
+    expect(table(parts[3]!).getByText("Practise names at dinner")).toBeInTheDocument();
   });
 
   it("puts the goals under the long term goal they follow, and the signatures at the end", async () => {
@@ -119,11 +121,13 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
 
     const table = within(screen.getByRole("table", { name: IepPrintText.EARLIER }));
     expect(table.getByText("Needed two prompts")).toBeInTheDocument();
-    expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([IepPrintText.PERIOD, IepPrintText.SCORE, IepPrintText.RESPONSE_OUTCOME]);
+    // The score of a week is marked under its number, as in the table of the goal.
+    expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([IepPrintText.PERIOD, "1", "2", "3", "4", "5", IepPrintText.RESPONSE_OUTCOME]);
+    expect(table.getAllByRole("cell").filter((cell) => cell.textContent === IepPrintText.MARK)).toHaveLength(1);
     expect(screen.getByText("Calm at the start")).toBeInTheDocument();
     // With more than one week each part says which week each paragraph is of.
-    const strengths = screen.getByRole("rowheader", { name: `B. ${IepPrintText.STRENGTHS}` }).closest("tr")!.nextElementSibling!;
-    expect(Array.from(strengths.querySelectorAll(".when")).map((when) => when.textContent)).toHaveLength(2);
+    const strengths = within(screen.getByRole("columnheader", { name: `B. ${IepPrintText.STRENGTHS}` }).closest("table")!);
+    expect(strengths.getAllByRole("rowheader").map((cell) => cell.textContent)).toHaveLength(2);
   });
 
   it("prints with the print dialog", async () => {
