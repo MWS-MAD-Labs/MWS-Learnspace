@@ -13,7 +13,7 @@
   import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { iepMonthlyRoute, iepStudentReportsRoute, Route } from "#lib/constants/routes.ts";
+  import { iepMonthlyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { monthPanelRows } from "#lib/utils/iep-month-panel.ts";
@@ -63,7 +63,9 @@
   const onReport = $derived(onReportPage(page.url.pathname, studentId));
   const monthPage = $derived(onMonthPage(page.url.pathname, studentId) || (onReport && student.reportType === IepReportType.MONTHLY));
   const weekPage = $derived(onReport ? student.reportType === IepReportType.WEEKLY : onWeekPage(page.url.pathname, studentId));
-  const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && (weekPage || monthPage));
+  // The overview is of the whole year, so no week is picked beside it.
+  const onOverview = $derived(page.url.pathname === iepStudentRoute(studentId));
+  const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && !onOverview && (weekPage || monthPage));
   // What the page puts at the right of the row of tabs, such as Send to Coordinator.
   const barItems = $derived(student.barActions.flatMap((entry) => entry.items));
   // The months of the school year with their reports, for the card beside the page of a month.

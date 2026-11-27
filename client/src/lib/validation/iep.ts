@@ -200,5 +200,27 @@ export const iepProgressSchema = z.object({
     reports_awaiting_review: z.number().int().min(0),
   }),
 });
+// How each goal of a student went over the whole school year: a goal carried from month to month is one series.
+export const iepStudentProgressSchema = z.object({
+  goals: z.array(
+    z.object({
+      chain_id: z.uuid(),
+      number: z.number().int().positive(),
+      goal_text: z.string().max(LIMITS.IEP_TEXT_MAX),
+      status: z.enum(["ACTIVE", "ACHIEVED"]),
+      points: z.array(z.object({ week_starting: weekDate, score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX) })),
+    }),
+  ),
+  semesters: z.array(z.object({ id: z.uuid(), name: z.string(), start_date: weekDate, end_date: weekDate })),
+  summary: z.object({
+    active_goals: z.number().int().min(0),
+    achieved_goals: z.number().int().min(0),
+    weeks_submitted: z.number().int().min(0),
+    weeks_expected: z.number().int().min(0),
+    reports_awaiting_review: z.number().int().min(0),
+  }),
+});
+export const iepStudentProgressResponseSchema = z.object({ data: iepStudentProgressSchema });
+export type IepStudentProgress = z.infer<typeof iepStudentProgressSchema>;
 export const iepProgressResponseSchema = z.object({ data: iepProgressSchema });
 export type IepProgress = z.infer<typeof iepProgressSchema>;

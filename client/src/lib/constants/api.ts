@@ -220,6 +220,7 @@ export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepP
   `${ApiPath.IEP_STUDENTS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STUDENTS}/${encodeURIComponent(studentId)}`;
 // Everything that is written or read for one period goes through the plan of that period.
+export const iepStudentProgressPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/progress`;
 export const iepStudentPlansPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/plans`;
 export const iepPlanReadPath = (planId: string): IepPath => `/api/iep/plans/${encodeURIComponent(planId)}`;
 export const iepGoalsPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/goals`;
