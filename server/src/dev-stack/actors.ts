@@ -32,8 +32,8 @@ const spec = (value: Spec): DevActor => {
 };
 
 export const DEV_ACTORS: readonly DevActor[] = [
-  spec({ n: 1, code: "A", id: "guru-mapel", name: "Guru Mapel", role: "Subject Teacher", permissions: [], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-02, 03, 15" }),
-  spec({ n: 2, code: "B", id: "wali-kelas", name: "Wali Kelas", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD, Permission.MTSS_READ, Permission.MTSS_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-06 to 11, 25, MTSS" }),
+  spec({ n: 1, code: "A", id: "guru-mapel", name: "Guru Mapel", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-02, 03, 15" }),
+  spec({ n: 2, code: "B", id: "wali-kelas", name: "Wali Kelas", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD, Permission.MTSS_READ, Permission.MTSS_WRITE, Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-06 to 11, 25, MTSS, class reports" }),
   spec({
     n: 3,
     code: "C",

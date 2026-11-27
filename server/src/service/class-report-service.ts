@@ -1,0 +1,82 @@
+import { ClassReportErrorMessage, ClassReportStatus, ReportSubjectSource } from "../constants/class-report";
+import { ResponseError } from "../error/response-error";
+import { prismaClient } from "../lib/prisma";
+import type { AuthPrincipal } from "../model/auth-model";
+import type { ClassReportResponse, ClassReportSectionResponse, ReportObjective } from "../model/class-report-model";
+import { Permission } from "../permissions";
+import { formatIsoDate, parseIsoDate } from "../utils/date";
+import { serializable } from "../utils/iep-transaction";
+import type { SaveReportSubjectRequest } from "../validation/class-report-validation";
+import { ClassAccessService } from "./class-access-service";
+import { ClassSubjectService } from "./class-subject-service";
+
+const monthStart = (month: string) => parseIsoDate(`${month}-01`);
+
+// The monthly report of a class: what each subject taught and aimed at in the month. The subjects are those of the class, and each is written by its
+// teacher of the class, or by the homeroom teacher when it has none.
+export class ClassReportService {
+  // The report of the month, made the first time it is asked for with a section for each subject of the class, and a section added for a subject
+  // that came into the class since. Anyone who may see the class reads it.
+  static async get(classId: string, month: string, principal: AuthPrincipal): Promise<ClassReportResponse> {
+    await ClassAccessService.assertActiveClass(classId);
+    await ClassAccessService.assertCanSee(classId, principal);
+    const subjects = await ClassSubjectService.forClass(classId, principal);
+    const first = monthStart(month);
+    await serializable(async (tx) => {
+      const found = await tx.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: first } }, select: { id: true } });
+      const report = found ?? (await tx.classReport.create({ data: { class_id: classId, month: first, created_by_id: principal.user.id }, select: { id: true } }));
+      const have = new Set((await tx.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true } })).map((row) => row.subject_id));
+      const missing = subjects.filter((row) => !have.has(row.subject.id));
+      if (missing.length > 0) await tx.classReportSubject.createMany({ data: missing.map((row) => ({ report_id: report.id, subject_id: row.subject.id, subject_name: row.subject.name, scale: row.scale })) });
+    });
+    return ClassReportService.read(classId, month, principal);
+  }
+
+  // What one subject says of the month for the class, written by the teacher of the subject in the class while the report is a draft.
+  static async saveSubject(classId: string, month: string, subjectId: string, request: SaveReportSubjectRequest, principal: AuthPrincipal): Promise<ClassReportResponse> {
+    await ClassAccessService.assertActiveClass(classId);
+    await ClassAccessService.assertCanSee(classId, principal);
+    const writers = (await ClassSubjectService.forClass(classId, principal)).find((row) => row.subject.id === subjectId)?.writers ?? [];
+    if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !writers.some((writer) => writer.person_id === principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
+    await serializable(async (tx) => {
+      const report = await tx.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
+      if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
+      if (report.status !== ClassReportStatus.DRAFT) throw new ResponseError(409, ClassReportErrorMessage.NOT_DRAFT);
+      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: report.id, subject_id: subjectId } }, select: { id: true, version: true, objectives: true } });
+      if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
+      if (section.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      const known = new Set((section.objectives as unknown as ReportObjective[]).map((objective) => objective.id));
+      if (request.objectives.some((objective) => objective.id !== undefined && !known.has(objective.id))) throw new ResponseError(400, ClassReportErrorMessage.OBJECTIVE_UNKNOWN);
+      const objectives: ReportObjective[] = request.objectives.map((objective) => ({ id: objective.id ?? crypto.randomUUID(), text: objective.text }));
+      await tx.classReportSubject.update({ where: { id: section.id }, data: { focus: request.focus, objectives, version: { increment: 1 }, updated_by_id: principal.user.id } });
+    });
+    return ClassReportService.read(classId, month, principal);
+  }
+
+  private static async read(classId: string, month: string, principal: AuthPrincipal): Promise<ClassReportResponse> {
+    const report = await prismaClient.classReport.findUniqueOrThrow({
+      where: { class_id_month: { class_id: classId, month: monthStart(month) } },
+      select: { id: true, status: true, version: true, month: true, class: { select: { id: true, name: true } } },
+    });
+    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true } });
+    const live = new Map((await ClassSubjectService.forClass(classId, principal)).map((row) => [row.subject.id, row]));
+    const writes = principal.user.permissions.includes(Permission.REPORT_WRITE) && report.status === ClassReportStatus.DRAFT;
+    const subjects = sections
+      .map((section): ClassReportSectionResponse => {
+        const row = live.get(section.subject_id);
+        const writers = row?.writers ?? [];
+        return {
+          subject: { id: section.subject_id, name: section.subject_name },
+          scale: section.scale,
+          focus: section.focus,
+          objectives: section.objectives as unknown as ReportObjective[],
+          version: section.version,
+          source: row?.source ?? ReportSubjectSource.HOMEROOM,
+          writers,
+          can_write: writes && writers.some((writer) => writer.person_id === principal.claims.sub),
+        };
+      })
+      .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
+    return { id: report.id, class: report.class, month: formatIsoDate(report.month).slice(0, 7), status: report.status, version: report.version, subjects };
+  }
+}

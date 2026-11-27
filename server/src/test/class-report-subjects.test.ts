@@ -57,7 +57,7 @@ describe("the subjects of a class for its monthly report", () => {
     const res = await subjectsOf("Class 1a", await signIn(homeroom));
 
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual([{ subject: { id: await subjectId("Math"), name: testSubject("Math") }, source: ReportSubjectSource.SUBJECT_TEACHER, writers: [{ person_id: mathTeacher.sub, name: "Test Teacher" }] }]);
+    expect(res.body.data).toEqual([{ subject: { id: await subjectId("Math"), name: testSubject("Math") }, scale: "BEGINNER", source: ReportSubjectSource.SUBJECT_TEACHER, writers: [{ person_id: mathTeacher.sub, name: "Test Teacher" }] }]);
   });
 
   it("has no subject for a class with no teacher of a subject and none chosen for its grade", async () => {
@@ -67,7 +67,7 @@ describe("the subjects of a class for its monthly report", () => {
   it("has the homeroom teachers write a subject chosen for the grade that has no subject teacher in the class, and the supporting homeroom teacher never", async () => {
     const manager = await signIn(people.create("report-manager"), [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION, Permission.STUDENTS_READ_ALL]);
     const art = await prismaClient.subject.create({ data: { name_key: testSubject("Art").toLowerCase(), name: testSubject("Art"), synced_at: new Date() } });
-    const set = await call<GradeSubjectsResponse>("PUT", `/api/grades/${await gradeId("Class 1a")}/subjects`, manager, { subject_ids: [art.id] });
+    const set = await call<GradeSubjectsResponse>("PUT", `/api/grades/${await gradeId("Class 1a")}/subjects`, manager, { subjects: [{ subject_id: art.id, scale: "BEGINNER" }] });
     expect(set.status).toBe(200);
     expect(set.body.data!.subjects.map((subject) => subject.name)).toEqual([testSubject("Art")]);
 
@@ -83,16 +83,16 @@ describe("the subjects of a class for its monthly report", () => {
   it("lets only who may manage the reports change the subjects of a grade, in their own unit, with subjects that exist and each once", async () => {
     const grade = await gradeId("Class 1a");
     const math = await subjectId("Math");
-    expect((await call("PUT", `/api/grades/${grade}/subjects`, await signIn(homeroom), { subject_ids: [math] })).status).toBe(403);
+    expect((await call("PUT", `/api/grades/${grade}/subjects`, await signIn(homeroom), { subjects: [{ subject_id: math, scale: "EXPLORING" }] })).status).toBe(403);
     const manager = await signIn(people.create("report-manager-two"), [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION]);
-    expect((await call("PUT", `/api/grades/${grade}/subjects`, manager, { subject_ids: [crypto.randomUUID()] })).status).toBe(400);
-    expect((await call("PUT", `/api/grades/${grade}/subjects`, manager, { subject_ids: [math, math] })).status).toBe(400);
-    expect((await call("PUT", `/api/grades/${grade}/subjects`, manager, { subject_ids: [math], extra: 1 })).status).toBe(400);
-    expect((await call("PUT", `/api/grades/${crypto.randomUUID()}/subjects`, manager, { subject_ids: [] })).status).toBe(404);
+    expect((await call("PUT", `/api/grades/${grade}/subjects`, manager, { subjects: [{ subject_id: crypto.randomUUID(), scale: "EXPLORING" }] })).status).toBe(400);
+    expect((await call("PUT", `/api/grades/${grade}/subjects`, manager, { subjects: [{ subject_id: math, scale: "EXPLORING" }, { subject_id: math, scale: "BEGINNER" }] })).status).toBe(400);
+    expect((await call("PUT", `/api/grades/${grade}/subjects`, manager, { subjects: [{ subject_id: math, scale: "EXPLORING" }], extra: 1 })).status).toBe(400);
+    expect((await call("PUT", `/api/grades/${crypto.randomUUID()}/subjects`, manager, { subjects: [] })).status).toBe(404);
     const own = await signIn(people.create("report-manager-own"), [Permission.REPORT_READ, Permission.REPORT_MANAGE]);
     FakeCentral.grant(people.create("report-unitless").sub, { permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE] });
     expect((await call("GET", `/api/grades/${grade}/subjects`, own)).status).toBe(403);
-    expect((await call<GradeSubjectsResponse>("PUT", `/api/grades/${grade}/subjects`, manager, { subject_ids: [] })).body.data!.subjects).toEqual([]);
+    expect((await call<GradeSubjectsResponse>("PUT", `/api/grades/${grade}/subjects`, manager, { subjects: [] })).body.data!.subjects).toEqual([]);
   });
 
   it("is seen only by a teacher of the class or whoever sees the classes of its unit", async () => {

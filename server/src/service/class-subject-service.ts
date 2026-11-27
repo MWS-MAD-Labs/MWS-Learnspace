@@ -1,5 +1,5 @@
 import { AuthErrorMessage } from "../constants/auth";
-import { ClassReportErrorMessage, ReportSubjectSource } from "../constants/class-report";
+import { ClassReportErrorMessage, ReportScale, ReportSubjectSource } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -21,7 +21,7 @@ export class ClassSubjectService {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
     const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade_id: true } });
-    const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: klass.grade_id }, select: { subject: { select: { id: true, name: true } } } });
+    const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: klass.grade_id }, select: { scale: true, subject: { select: { id: true, name: true } } } });
     const teachers = await prismaClient.teachingAssignment.findMany({
       where: { class_id: classId, role: TeacherRole.SUBJECT_TEACHER, subject_id: { not: null } },
       select: { member_person_id: true, member_name: true, subject: { select: { id: true, name: true } } },
@@ -34,7 +34,12 @@ export class ClassSubjectService {
     });
 
     const subjects = new Map<string, { id: string; name: string }>();
-    for (const row of chosen) subjects.set(row.subject.id, row.subject);
+    // A subject only a teacher of the class has is marked on the scale that needs no choice, until the grade says another.
+    const scales = new Map<string, ReportScale>();
+    for (const row of chosen) {
+      subjects.set(row.subject.id, row.subject);
+      scales.set(row.subject.id, row.scale);
+    }
     const writers = new Map<string, ReportWriterResponse[]>();
     for (const row of teachers) {
       if (!row.subject) continue;
@@ -46,24 +51,26 @@ export class ClassSubjectService {
     const homeroomWriters = homeroom.map((row) => ({ person_id: row.member_person_id, name: row.member_name }));
     return [...subjects.values()].sort(byName).map((subject) => {
       const own = writers.get(subject.id);
-      return own ? { subject, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own } : { subject, source: ReportSubjectSource.HOMEROOM, writers: homeroomWriters };
+      const scale = scales.get(subject.id) ?? ReportScale.BEGINNER;
+      return own ? { subject, scale, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own } : { subject, scale, source: ReportSubjectSource.HOMEROOM, writers: homeroomWriters };
     });
   }
 
   static async forGrade(gradeId: string, principal: AuthPrincipal): Promise<GradeSubjectsResponse> {
     const grade = await ClassSubjectService.gradeInScope(gradeId, principal);
-    const rows = await prismaClient.gradeSubject.findMany({ where: { grade_id: gradeId }, select: { subject: { select: { id: true, name: true } } } });
-    return { grade: { id: grade.id, name: grade.name }, subjects: rows.map((row) => row.subject).sort(byName) };
+    const rows = await prismaClient.gradeSubject.findMany({ where: { grade_id: gradeId }, select: { scale: true, subject: { select: { id: true, name: true } } } });
+    return { grade: { id: grade.id, name: grade.name }, subjects: rows.map((row) => ({ ...row.subject, scale: row.scale })).sort(byName) };
   }
 
   // The subjects of a grade are replaced as a whole, in one transaction.
   static async setForGrade(gradeId: string, request: SetGradeSubjectsRequest, principal: AuthPrincipal): Promise<GradeSubjectsResponse> {
     const grade = await ClassSubjectService.gradeInScope(gradeId, principal);
-    const found = await prismaClient.subject.count({ where: { id: { in: request.subject_ids } } });
-    if (found !== request.subject_ids.length) throw new ResponseError(400, ClassReportErrorMessage.SUBJECT_NOT_FOUND);
+    const ids = request.subjects.map((row) => row.subject_id);
+    const found = await prismaClient.subject.count({ where: { id: { in: ids } } });
+    if (found !== ids.length) throw new ResponseError(400, ClassReportErrorMessage.SUBJECT_NOT_FOUND);
     await prismaClient.$transaction(async (tx) => {
       await tx.gradeSubject.deleteMany({ where: { grade_id: grade.id } });
-      if (request.subject_ids.length > 0) await tx.gradeSubject.createMany({ data: request.subject_ids.map((subject_id) => ({ grade_id: grade.id, subject_id })) });
+      if (ids.length > 0) await tx.gradeSubject.createMany({ data: request.subjects.map((row) => ({ grade_id: grade.id, subject_id: row.subject_id, scale: row.scale })) });
     });
     return ClassSubjectService.forGrade(gradeId, principal);
   }

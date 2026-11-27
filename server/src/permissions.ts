@@ -24,6 +24,7 @@ export enum Permission {
   GUARDIAN_READ = "learnspace.guardian.read",
   GUARDIAN_MANAGE = "learnspace.guardian.manage",
   REPORT_READ = "learnspace.report.read",
+  REPORT_WRITE = "learnspace.report.write",
   REPORT_MANAGE = "learnspace.report.manage",
   SCOPE_ORGANIZATION = "learnspace.scope.organization",
 }
@@ -96,6 +97,11 @@ export const permissions = definePermissions({
       requires: [Permission.GUARDIAN_READ],
     },
     { key: Permission.REPORT_READ, description: "See the class monthly reports of the classes you teach, or of your unit with manage" },
+    {
+      key: Permission.REPORT_WRITE,
+      description: "Write the class monthly reports of the subjects you teach, or all of them as homeroom teacher",
+      requires: [Permission.REPORT_READ],
+    },
     {
       key: Permission.REPORT_MANAGE,
       description: "Choose the subjects of each grade of your unit for the class monthly reports",
