@@ -16,14 +16,12 @@
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
-  import { useTabBar } from "#lib/stores/tab-bar-context.ts";
   import { monthRailRows, readMonth, sectionReady } from "#lib/utils/class-report.ts";
 
   const classId = $derived(page.params.id ?? "");
   const month = $derived(readMonth(page.url.searchParams.get("month")));
-  // The review of the month: its bar is at the top, and Send to Coordinator goes to the row of tabs of the class.
+  // The review of the month: its bar is at the top. Send to Coordinator is not here: it is in the row of tabs on the page of a student, where the report is opened.
   const review = new ClassReportReviewState();
-  const tabBar = useTabBar();
   const report = $derived(new ClassReportState(classId, month));
 
   $effect(() => {
@@ -34,10 +32,6 @@
   });
   $effect(() => {
     void review.point(classId, month);
-  });
-  $effect(() => {
-    tabBar?.claim("class-report", review.sendAction);
-    return () => tabBar?.release("class-report");
   });
 </script>
 
