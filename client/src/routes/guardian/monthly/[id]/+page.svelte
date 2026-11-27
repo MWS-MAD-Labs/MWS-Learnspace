@@ -6,7 +6,7 @@
   import GuardianSheetPage from "#lib/components/guardian/GuardianSheetPage.svelte";
   import GuardianSheetStage from "#lib/components/guardian/GuardianSheetStage.svelte";
   import { EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
-  import { guardianMonthlyReportPdfPath } from "#lib/constants/api.ts";
+  import { guardianMonthlyPhotoPath, guardianMonthlyReportPdfPath } from "#lib/constants/api.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { GuardianText } from "#lib/constants/copy.ts";
   import { GuardianRoute } from "#lib/constants/routes.ts";
@@ -25,7 +25,7 @@
   {#if state.status === LoadStatus.OK && state.report}
     <GuardianSheetPage pdfPath={guardianMonthlyReportPdfPath(state.id)} replaced={!state.report.is_current} acknowledgedAt={state.report.acknowledged_at} saving={state.saving} onmark={() => state.markAsRead()}>
       <GuardianSheetStage>
-        <ClassReportSheet sheet={state.report.report} forFamily />
+        <ClassReportSheet sheet={state.report.report} forFamily photoPath={(photoId) => guardianMonthlyPhotoPath(state.id, photoId)} />
       </GuardianSheetStage>
     </GuardianSheetPage>
   {:else if state.status === LoadStatus.NOT_FOUND || state.status === LoadStatus.FORBIDDEN}

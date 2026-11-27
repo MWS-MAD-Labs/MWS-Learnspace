@@ -334,6 +334,7 @@ export const guardianMonthlyReportsPath = (studentId?: string): GuardianUrl =>
 export const guardianMonthlyReportPath = (id: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}`;
 export const guardianMonthlyReportPdfPath = (id: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}/pdf`;
 export const guardianMonthlyAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}/acknowledge`;
+export const guardianMonthlyPhotoPath = (id: string, photoId: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`;
 export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;
 
 export const iepReportNoticesResendPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/notices/resend`;
@@ -358,6 +359,9 @@ export const classReportSheetPath = (classId: string, month: string, studentId: 
 export const classReportSheetPdfPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportSheetPath(classId, month, studentId)}/pdf`;
 export const classReportSubmitPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/submit`;
 export const classReportDecisionPath = (classId: string, month: string, stage: string): ClassReportPath => `${reportPath(classId, month)}/${stage}-decision`;
+export const classReportPhotosPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/photos`;
+export const classReportPhotoPath = (classId: string, month: string, studentId: string, photoId: string): ClassReportPath => `${classReportPhotosPath(classId, month, studentId)}/${encodeURIComponent(photoId)}`;
+export const classReportMainPhotoPath = (classId: string, month: string, studentId: string, photoId: string): ClassReportPath => `${classReportPhotoPath(classId, month, studentId, photoId)}/main`;
 export const classReportDeliveryPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/delivery`;
 export const classReportResendPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/notices/resend`;
 export const classReportPublicationsPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/publications`;

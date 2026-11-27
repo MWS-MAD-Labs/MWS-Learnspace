@@ -5,6 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-class-reports.md.
 const objective = z.object({ id: z.uuid(), text: z.string().max(LIMITS.REPORT_OBJECTIVE_MAX) });
+const photos = z.array(z.object({ id: z.uuid(), name: z.string().max(255), is_main: z.boolean() })).max(LIMITS.REPORT_PHOTOS_MAX);
 const subject = z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX) });
 const writer = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX) });
 
@@ -68,6 +69,7 @@ export const studentReportResponseSchema = z.object({
     closing: z.string().max(LIMITS.REPORT_CLOSING_MAX),
     version: z.number().int().min(0),
     can_write: z.boolean(),
+    photos,
     subjects: z.array(
       z.object({
         subject,
@@ -165,6 +167,7 @@ export const reportSheetResponseSchema = z.object({
     classroom_support: z.string().max(LIMITS.REPORT_TEXT_MAX),
     parental_support: z.string().max(LIMITS.REPORT_TEXT_MAX),
     closing: z.string().max(LIMITS.REPORT_CLOSING_MAX),
+    photos,
   }),
 });
 
@@ -199,3 +202,5 @@ export const studentPublicationsResponseSchema = z.object({
 
 export type StudentPublications = z.infer<typeof studentPublicationsResponseSchema>["data"];
 export type ReportDelivery = NonNullable<ClassReport["delivery"]>;
+
+export type ReportPhoto = StudentReport["photos"][number];

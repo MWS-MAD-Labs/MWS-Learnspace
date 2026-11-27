@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -20,7 +20,7 @@ import {
 } from "#lib/validation/class-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -88,3 +88,18 @@ export async function resendClassReportNotices(classId: string, month: string): 
 
 export const fetchStudentPublications = (classId: string, month: string, studentId: string): Promise<ApiResult<StudentPublications>> =>
   read(classReportPublicationsPath(classId, month, studentId), studentPublicationsResponseSchema);
+
+// A photo of the highlights of the month of a student: added as a file, taken away, or made the main one. Each answers with the report of the student.
+export async function uploadClassReportPhoto(classId: string, month: string, studentId: string, file: File): Promise<ChangeResult<StudentReport>> {
+  const form = new FormData();
+  form.set("file", file);
+  return change(await postFormWithRefresh(classReportPhotosPath(classId, month, studentId), form), [HttpStatus.CREATED], parseStudent);
+}
+
+export async function deleteClassReportPhoto(classId: string, month: string, studentId: string, photoId: string): Promise<ChangeResult<StudentReport>> {
+  return change(await deleteJsonWithRefresh(classReportPhotoPath(classId, month, studentId, photoId)), [HttpStatus.OK], parseStudent);
+}
+
+export async function makeMainClassReportPhoto(classId: string, month: string, studentId: string, photoId: string): Promise<ChangeResult<StudentReport>> {
+  return change(await putJsonWithRefresh(classReportMainPhotoPath(classId, month, studentId, photoId), {}), [HttpStatus.OK], parseStudent);
+}

@@ -4,15 +4,18 @@
   import SchoolLetterhead from "#lib/components/iep/print/SchoolLetterhead.svelte";
   import { ClassReportStatus, ClassReportText, ReportSheetText } from "#lib/constants/class-report.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
+  import { orderedPhotos } from "#lib/utils/class-report-photos.ts";
   import { sheetTables } from "#lib/utils/class-report-sheet.ts";
   import type { ReportSheet } from "#lib/validation/class-report.ts";
 
   // The report of the month for one student as the school keeps it on paper: the words of the teachers on the first page, and on the next the
   // objectives of each scale in a table with the level of the student checked. The Kop is on each page; a text not yet written says so.
   // For the family the confidential line names the child, and a report that is not yet approved is not marked a draft: only an approved one is shared.
-  let { sheet, forFamily = false }: { sheet: ReportSheet; forFamily?: boolean } = $props();
+  // `photoPath` is where a photo is read: the staff and the family have their own. Without it the photos are not shown.
+  let { sheet, forFamily = false, photoPath }: { sheet: ReportSheet; forFamily?: boolean; photoPath?: (photoId: string) => string } = $props();
 
   const tables = $derived(sheetTables(sheet));
+  const photos = $derived(photoPath ? orderedPhotos(sheet.photos) : []);
   const draft = $derived(!forFamily && sheet.status !== ClassReportStatus.APPROVED);
   const home = $derived([
     { title: ClassReportText.AREAS_OF_GROWTH, text: sheet.areas_of_growth },
@@ -79,6 +82,16 @@
           {/each}
         </table>
       {/each}
+    </section>
+  {/if}
+  {#if photoPath && photos.length > 0}
+    <section class="page next documentation">
+      <h2>{ClassReportText.PHOTOS}</h2>
+      <ul class="photos">
+        {#each photos as photo (photo.id)}
+          <li class:main={photo.is_main}><img src={photoPath(photo.id)} alt={photo.name} /></li>
+        {/each}
+      </ul>
     </section>
   {/if}
   <SchoolFooter note="{ReportSheetText.FOOTER} {sheet.student.full_name}." />
@@ -179,6 +192,31 @@
   .subject {
     color: var(--color-primary);
     font-weight: 700;
+  }
+
+  // The photos as the documentation of the IEP lays them: two to a row, none split by a page; the main one across both.
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4mm;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      break-inside: avoid;
+    }
+
+    .main {
+      grid-column: 1 / -1;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+    }
   }
 
   .mark {

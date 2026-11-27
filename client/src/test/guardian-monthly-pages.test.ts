@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { guardianMonthlyAcknowledgePath, guardianMonthlyReportPath, guardianMonthlyReportPdfPath, GuardianApiPath } from "#lib/constants/api.ts";
+import { guardianMonthlyAcknowledgePath, guardianMonthlyPhotoPath, guardianMonthlyReportPath, guardianMonthlyReportPdfPath, GuardianApiPath } from "#lib/constants/api.ts";
 import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
 import { guardianListItems } from "#lib/utils/guardian.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -36,6 +36,7 @@ const sheet = {
   classroom_support: "Support.",
   parental_support: "Home.",
   closing: "Your progress is clear, Ana!",
+  photos: [],
 };
 const detail = (acknowledged_at: string | null = null, isCurrent = true) => ({ ...monthlyItem(acknowledged_at), is_current: isCurrent, report: sheet });
 
@@ -84,6 +85,16 @@ describe("the monthly report of the class in the portal of a guardian", () => {
     await userEvent.click(screen.getByRole("button", { name: "Mark as Read" }));
     expect(await screen.findByText(/You read this on/)).toBeInTheDocument();
     expect((fetch.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([url, init]) => String(url).endsWith(guardianMonthlyAcknowledgePath(MONTHLY)) && init?.method === "POST")).toBe(true);
+  });
+
+  it("shows the photos of the report read from the portal, never from the path of the staff", async () => {
+    pageState.params = { id: MONTHLY };
+    const photoId = "b1000000-0000-4000-8000-000000000001";
+    mockApi({ [guardianMonthlyReportPath(MONTHLY)]: [ok({ ...detail(), report: { ...sheet, photos: [{ id: photoId, name: "a.jpg", is_main: true }] } })] });
+    render(MonthlyPage);
+
+    expect(await screen.findByRole("heading", { name: "Highlights of This Month" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "a.jpg" })).toHaveAttribute("src", guardianMonthlyPhotoPath(MONTHLY, photoId));
   });
 
   it("says a report that was replaced was, and does not offer to mark it read", async () => {

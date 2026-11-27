@@ -13,11 +13,18 @@
   import { classDeliveryBadge, classDeliveryTrack } from "#lib/utils/class-report-review.ts";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { reportTrail } from "#lib/utils/class-report-review.ts";
-  import { REPORT_DELIVERY_ID, REPORT_TRAIL_ID } from "#lib/utils/class-report.ts";
+  import { REPORT_DELIVERY_ID, REPORT_PHOTOS_ID, REPORT_TRAIL_ID } from "#lib/utils/class-report.ts";
+  import ClassReportPhotos from "./ClassReportPhotos.svelte";
+  import { ClassReportPhotosState } from "#lib/stores/class-report-photos.svelte.ts";
+  import { classReportPhotoPath } from "#lib/constants/api.ts";
 
   // One student for one month as a document of numbered sections, the same card as the month of the IEP: a section for each subject, read as it was
   // saved and written in place with the pencil, then the parts the homeroom teacher writes.
   let { document, review }: { document: ReportDocumentState; review: ClassReportReviewState } = $props();
+
+  // The photos are added by the homeroom teacher who may write the student, and are done as they are asked, with no Save.
+  // svelte-ignore state_referenced_locally
+  const photoState = new ClassReportPhotosState(document.classId, document.month, document.studentId, () => document.student?.photos ?? [], () => document.canEditHomeroom, (student) => document.applyStudent(student));
 
   const reviews = $derived(review.report?.reviews ?? []);
   const delivery = $derived(review.report?.delivery ?? null);
@@ -130,8 +137,12 @@
     </div>
   {/each}
 
+  <IepDocSection plain id={REPORT_PHOTOS_ID} number={numberOf(fields.length)} title={ClassReportText.PHOTOS}>
+    <ClassReportPhotos photos={student.photos} {photoState} editable={document.canEditHomeroom} src={(photo) => classReportPhotoPath(document.classId, document.month, document.studentId, photo.id)} />
+  </IepDocSection>
+
   {#if review.report}
-    <IepDocSection plain id={REPORT_DELIVERY_ID} number={numberOf(fields.length)} title={ReportReviewText.DELIVERY}>
+    <IepDocSection plain id={REPORT_DELIVERY_ID} number={numberOf(fields.length + 1)} title={ReportReviewText.DELIVERY}>
       <DeliveryPanel
         bare
         id="report-delivery"
@@ -148,7 +159,7 @@
     </IepDocSection>
   {/if}
 
-  <IepDocSection plain id={REPORT_TRAIL_ID} number={numberOf(fields.length + 1)} title={ReportReviewText.TRAIL}>
+  <IepDocSection plain id={REPORT_TRAIL_ID} number={numberOf(fields.length + 2)} title={ReportReviewText.TRAIL}>
     <ReviewTrail steps={reportTrail(reviews)} empty={ReportReviewText.TRAIL_NONE} />
   </IepDocSection>
 

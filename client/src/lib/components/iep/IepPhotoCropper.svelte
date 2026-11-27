@@ -3,11 +3,12 @@
   import { IconButton } from "#lib/components/ui/index.ts";
   import { IepEvidenceText } from "#lib/constants/copy.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
-  import type { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
+  import type { CropSurface } from "#lib/stores/photo-crop.svelte.ts";
   import { cutLabel, frameStyle, outputLabel, ZOOM_STEP } from "#lib/utils/iep-photo-crop.ts";
 
   // The photo under a frame of the shape it is saved at: dragged to choose what stays, zoomed to come closer, never past what keeps it sharp.
-  let { state: week }: { state: IepEvidenceWeekState } = $props();
+  // The photo under the frame is held by `state`: the week of evidence of the IEP, or whoever else takes a photo (`CropSurface`).
+  let { state: week }: { state: CropSurface } = $props();
 
   let frame = $state<HTMLDivElement>();
   let last: { x: number; y: number } | null = null;

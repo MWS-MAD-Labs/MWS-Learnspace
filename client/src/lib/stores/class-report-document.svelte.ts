@@ -59,6 +59,11 @@ export class ReportDocumentState {
     if (overview.status === LoadStatus.OK) this.overview = overview.data;
   }
 
+  // The report of the student as the server has it after something was done to it that is not written in a form, such as a photo.
+  applyStudent(student: StudentReport) {
+    this.student = student;
+  }
+
   section(subjectId: string) {
     return this.report?.subjects.find((row) => row.subject.id === subjectId);
   }

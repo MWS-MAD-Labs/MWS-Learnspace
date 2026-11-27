@@ -28,7 +28,7 @@ const { default: Harness } = await import("./harness/ReportBarHarness.svelte");
 const MONTH = "2026-11";
 const ANA = "a0000000-0000-4000-8000-000000000001";
 const overview = { month: MONTH, status: "DRAFT", subjects: [], students: [] };
-const student = { student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: "FEMALE" }, month: MONTH, status: "DRAFT", areas_of_growth: "", goals_next_month: "", classroom_support: "", parental_support: "", closing: "", version: 0, can_write: false, subjects: [] };
+const student = { student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: "FEMALE" }, month: MONTH, status: "DRAFT", areas_of_growth: "", goals_next_month: "", classroom_support: "", parental_support: "", closing: "", version: 0, can_write: false, subjects: [], photos: [] };
 // What the page of a student reads besides the report: the student, the overview, and what the guardians were given.
 const around = { [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)], [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student)], [classReportPublicationsPath(CLASS_ID, MONTH, ANA)]: [ok({ items: [] })] };
 const base = { id: "d0000000-0000-4000-8000-000000000001", month: MONTH, version: 3, subjects: [], not_ready_students: 0, reviews: [], delivery: null, can_resend: false };

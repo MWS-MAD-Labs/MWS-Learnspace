@@ -46,6 +46,7 @@ export const stageOfStatus = (status: ClassReportStatus): ClassReportStage | nul
 export const isLocked = (status: ClassReportStatus) => status !== ClassReportStatus.DRAFT && status !== ClassReportStatus.REVISION_REQUESTED;
 
 export const REPORT_TRAIL_ID = "report-trail";
+export const REPORT_PHOTOS_ID = "report-photos";
 export const REPORT_DELIVERY_ID = "report-delivery-section";
 
 // What the teacher of a subject has written of the class for the month: the focus and at least one objective.
@@ -125,7 +126,7 @@ export const HOMEROOM_MAX: Record<ReportHomeroomField, number> = {
 export function reportSectionItems(student: StudentReport, reviews = 0, delivered = false): SectionItem[] {
   const subjects: [string, string, boolean][] = student.subjects.map((entry) => [reportSectionId(entry.subject.id), entry.subject.name, entry.highlight.trim().length > 0]);
   const home: [string, string, boolean][] = Object.values(ReportHomeroomField).map((field) => [homeroomSectionId(field), HOMEROOM_LABEL[field], student[field].trim().length > 0]);
-  const closing: [string, string, boolean][] = [[REPORT_DELIVERY_ID, ReportReviewText.DELIVERY, delivered], [REPORT_TRAIL_ID, ReportReviewText.TRAIL, reviews > 0]];
+  const closing: [string, string, boolean][] = [[REPORT_PHOTOS_ID, ClassReportText.PHOTOS, student.photos.length > 0], [REPORT_DELIVERY_ID, ReportReviewText.DELIVERY, delivered], [REPORT_TRAIL_ID, ReportReviewText.TRAIL, reviews > 0]];
   return [...subjects, ...home, ...closing].map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
 }
 

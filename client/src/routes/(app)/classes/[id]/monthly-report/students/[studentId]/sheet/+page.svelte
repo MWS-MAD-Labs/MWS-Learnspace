@@ -8,7 +8,7 @@
   import PrintSheetLayout from "#lib/components/iep/print/PrintSheetLayout.svelte";
   import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { classReportSheetPdfPath } from "#lib/constants/api.ts";
+  import { classReportPhotoPath, classReportSheetPdfPath } from "#lib/constants/api.ts";
   import { ReportSheetText, STATUS_LABEL } from "#lib/constants/class-report.ts";
   import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -50,7 +50,7 @@
         />
       {/snippet}
       {#snippet sheet()}
-        <ClassReportSheet sheet={report} />
+        <ClassReportSheet sheet={report} photoPath={(photoId) => classReportPhotoPath(classId, month, studentId, photoId)} />
       {/snippet}
       {#snippet side()}
         <div class="actions" role="group" aria-label={ReportSheetText.ACTIONS}>

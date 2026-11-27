@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClassReportStatus, ReportScale } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
-import { classReportSheetPath, classReportSheetPdfPath } from "#lib/constants/api.ts";
+import { classReportPhotoPath, classReportSheetPath, classReportSheetPdfPath } from "#lib/constants/api.ts";
 import { SCHOOL_LETTERHEAD } from "#lib/constants/school.ts";
 import { sheetTables } from "#lib/utils/class-report-sheet.ts";
 import type { ReportSheet } from "#lib/validation/class-report.ts";
@@ -48,6 +48,7 @@ const sheet: ReportSheet = {
   classroom_support: "Support.",
   parental_support: "Home.",
   closing: "Your progress is clear, Ana!",
+  photos: [],
 };
 
 describe("the sheet of a student for the month", () => {
@@ -95,6 +96,35 @@ describe("the sheet of a student for the month", () => {
     expect(print).toHaveBeenCalled();
     expect(download).toHaveBeenCalledWith(classReportSheetPdfPath(CLASS_ID, MONTH, ANA));
     expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
+  });
+});
+
+describe("the photos of the highlights of the month on the sheet", () => {
+  const P1 = "b1000000-0000-4000-8000-000000000001";
+  const P2 = "b1000000-0000-4000-8000-000000000002";
+  const STUDENT = "a0000000-0000-4000-8000-000000000001";
+
+  beforeEach(() => {
+    session.user = validMe();
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}/sheet?month=${MONTH}`);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("are the last page after the tables, two to a row with the main one across both, read from the path of the staff", async () => {
+    mockApi({ [classReportSheetPath(CLASS_ID, MONTH, ANA)]: [ok({ ...sheet, photos: [{ id: P2, name: "b.jpg", is_main: false }, { id: P1, name: "a.jpg", is_main: true }] })] });
+    const { container } = render(SheetPage);
+
+    expect(await screen.findByRole("heading", { name: "Highlights of This Month" })).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: /\.jpg$/ }).map((image) => image.getAttribute("src"))).toEqual([classReportPhotoPath(CLASS_ID, MONTH, STUDENT, P1), classReportPhotoPath(CLASS_ID, MONTH, STUDENT, P2)]);
+    expect(container.querySelector(".photos li.main img")?.getAttribute("alt")).toBe("a.jpg");
+  });
+
+  it("have no section when there is none", async () => {
+    mockApi({ [classReportSheetPath(CLASS_ID, MONTH, ANA)]: [ok(sheet)] });
+    render(SheetPage);
+
+    await screen.findByRole("heading", { name: "Ana Lestari" });
+    expect(screen.queryByRole("heading", { name: "Highlights of This Month" })).toBeNull();
   });
 });
 

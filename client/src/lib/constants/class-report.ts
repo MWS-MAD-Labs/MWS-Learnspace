@@ -194,6 +194,19 @@ export enum ReportProgressText {
 }
 
 export enum ClassReportText {
+  PHOTOS = "Highlights of This Month",
+  PHOTOS_NONE = "No photo has been added yet.",
+  PHOTOS_LIST = "Photos of the highlights of the month",
+  PHOTO_MAIN = "Main",
+  PHOTO_MAKE_MAIN = "Make Main",
+  PHOTO_REMOVE = "Remove Photo",
+  PHOTO_REMOVE_TITLE = "Remove Photo?",
+  PHOTO_REMOVE_MESSAGE = "The photo is deleted for good. This cannot be undone.",
+  PHOTO_ADDED = "Photo added.",
+  PHOTO_REMOVED = "Photo removed.",
+  PHOTO_FULL = "The student has the most photos. Remove one to add another.",
+  PHOTO_COUNT_ERROR = "A student may have 7 photos at most.",
+  PHOTO_NOTE = "One photo is the main one and is shown larger. The first one you add is the main one.",
   OVERVIEW_TITLE = "Overview",
   STUDENT = "Student",
   HOMEROOM = "Homeroom",
