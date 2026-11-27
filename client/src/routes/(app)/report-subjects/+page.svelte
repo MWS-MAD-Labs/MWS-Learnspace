@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { Merge } from "@lucide/svelte";
   import { onMount } from "svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
-  import { ActionBar, Checkbox, EmptyState, ErrorState, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
+  import { ActionBar, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ReportScale, ReportSubjectsText, SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { ReportSubjectsAdminState } from "#lib/stores/report-subjects-admin.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
@@ -52,6 +54,9 @@
                   {#if subject.id in admin.chosen}
                     <Select id="report-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel options={scaleOptions} value={admin.chosen[subject.id]} onchange={(value) => admin.setScale(subject.id, value)} />
                   {/if}
+                  {#if admin.setup.subjects.length > 1}
+                    <IconButton label="{ReportSubjectsText.MERGE}: {subject.name}" icon={Merge} variant={ButtonVariant.GHOST} onclick={() => admin.startMerge(subject)} />
+                  {/if}
                 </dd>
               </div>
             {/each}
@@ -64,6 +69,17 @@
         {admin.grade?.name}
       </ActionBar>
     {/if}
+    <Dialog id="merge-subject" title={ReportSubjectsText.MERGE_TITLE} open={admin.mergeFrom !== null} onclose={() => admin.cancelMerge()}>
+      <div class="merge">
+        <Select id="merge-into" label={ReportSubjectsText.MERGE_INTO} options={admin.mergeTargets.map((row) => ({ value: row.id, label: row.name }))} value={admin.mergeInto} onchange={(value) => (admin.mergeInto = value)} />
+        <p class="muted" aria-live="polite">{admin.mergeSentence}</p>
+        {#if admin.mergeRefusal}<p class="refusal" role="alert">{admin.mergeRefusal}</p>{/if}
+      </div>
+      {#snippet footer()}
+        <Button label={ReportSubjectsText.CANCEL} variant={ButtonVariant.GHOST} onclick={() => admin.cancelMerge()} />
+        <Button label={ReportSubjectsText.MERGE_CONFIRM} loading={admin.merging} disabled={!admin.canMerge} onclick={() => admin.merge()} />
+      {/snippet}
+    </Dialog>
   {:else if admin.status === LoadStatus.UNAVAILABLE || admin.status === LoadStatus.NOT_FOUND}
     <ErrorState title={ReportSubjectsText.FAILED} onretry={() => admin.load()} />
   {:else}
@@ -81,6 +97,18 @@
   .muted {
     margin: 0;
     color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .merge {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .refusal {
+    margin: 0;
+    color: var(--color-danger);
     font-size: var(--text-sm);
   }
 

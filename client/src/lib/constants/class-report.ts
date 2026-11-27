@@ -90,6 +90,15 @@ export enum ReportSubjectsText {
   CANCEL = "Cancel",
   EDITING = "Setting the subjects of the grade",
   SUBJECTS_TITLE = "Subjects",
+  MERGE = "Merge Subject",
+  MERGE_TITLE = "Merge Subject",
+  MERGE_INTO = "Merge Into",
+  MERGE_CONFIRM = "Merge",
+  MERGE_PICK = "Choose the subject that stays.",
+  MERGE_FAILED = "The subjects could not be merged.",
+  MERGED = "Merged.",
+  MERGE_INTO_WORD = "will be merged into",
+  MERGE_WARNING = "Its reports, grades and teacher assignments move to the subject that stays. This cannot be undone.",
   HINT = "A subject chosen here is in the monthly report of every class of the grade. Homeroom writes a subject that has no subject teacher in the class.",
 }
 

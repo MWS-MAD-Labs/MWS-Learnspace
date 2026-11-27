@@ -283,6 +283,7 @@ export type ApiUrl =
   | ClassReportPath
   | ClassReportProgressPath
   | GradeSubjectsPath
+  | SubjectMergePath
   | MtssPath
   | ClassAttendancePath
   | AttendanceOverviewPath
@@ -352,6 +353,8 @@ export const iepEvidenceDiscardPath = (planId: string, week: string, version: nu
 
 export type ClassRosterPath = `${ApiPath.CLASSES}/${string}/roster${string}`;
 export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
+export type SubjectMergePath = `/api/subjects/${string}/merge`;
+export const subjectMergePath = (subjectId: string): SubjectMergePath => `/api/subjects/${encodeURIComponent(subjectId)}/merge`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;

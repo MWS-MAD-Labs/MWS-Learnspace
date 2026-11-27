@@ -1,4 +1,4 @@
-import { fetchGradeSetup, saveGradeSubjects } from "#lib/api/class-report-api.ts";
+import { fetchGradeSetup, mergeSubject, saveGradeSubjects } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ReportScale, ReportSubjectsText } from "#lib/constants/class-report.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
@@ -13,6 +13,11 @@ export class ReportSubjectsAdminState {
   // subject id -> scale, for the subjects that are in the report of the grade.
   chosen = $state<Record<string, ReportScale>>({});
   saving = $state(false);
+  // The subject that is being merged away, and the one it goes into.
+  mergeFrom = $state<{ id: string; name: string } | null>(null);
+  mergeInto = $state("");
+  merging = $state(false);
+  mergeRefusal = $state<string | null>(null);
   refusal = $state<string | null>(null);
   readonly #baseline = new Baseline(() => this.chosen);
 
@@ -20,6 +25,46 @@ export class ReportSubjectsAdminState {
   // Something differs from what is saved, so the bar that saves is shown.
   get dirty() {
     return this.grade !== null && this.#baseline.dirty;
+  }
+
+  // The subjects it can go into: every other one.
+  get mergeTargets() {
+    return (this.setup?.subjects ?? []).filter((row) => row.id !== this.mergeFrom?.id);
+  }
+
+  // Said back before it is done, naming both.
+  get mergeSentence() {
+    const target = this.mergeTargets.find((row) => row.id === this.mergeInto);
+    return this.mergeFrom && target ? `${this.mergeFrom.name} ${ReportSubjectsText.MERGE_INTO_WORD} ${target.name}. ${ReportSubjectsText.MERGE_WARNING}` : ReportSubjectsText.MERGE_PICK;
+  }
+
+  get canMerge() {
+    return this.mergeFrom !== null && this.mergeInto !== "" && !this.merging;
+  }
+
+  startMerge(subject: { id: string; name: string }) {
+    this.mergeFrom = subject;
+    this.mergeInto = "";
+    this.mergeRefusal = null;
+  }
+
+  cancelMerge() {
+    this.mergeFrom = null;
+  }
+
+  async merge() {
+    if (!this.canMerge || !this.mergeFrom) return;
+    this.merging = true;
+    this.mergeRefusal = null;
+    const result = await mergeSubject(this.mergeFrom.id, this.mergeInto);
+    this.merging = false;
+    if (result.status !== LoadStatus.OK) {
+      this.mergeRefusal = "message" in result ? result.message : ReportSubjectsText.MERGE_FAILED;
+      return;
+    }
+    this.mergeFrom = null;
+    toast.success(ReportSubjectsText.MERGED);
+    await this.load();
   }
 
   get canSave() {

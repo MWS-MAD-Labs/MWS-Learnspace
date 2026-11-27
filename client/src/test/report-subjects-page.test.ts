@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, gradeSubjectsPath } from "#lib/constants/api.ts";
+import { ApiPath, gradeSubjectsPath, subjectMergePath } from "#lib/constants/api.ts";
 import { ClassText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -49,6 +49,24 @@ describe("the report subjects page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: ART, scale: "BEGINNER" }] });
+  });
+
+  it("merges a subject into another one after saying which goes into which, and reloads the subjects", async () => {
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup()), ok({ subjects: [{ id: MATH, name: "Mathematics" }], grades: setup().grades })], [subjectMergePath(ART)]: [ok({})] });
+    render(Page);
+    await userEvent.click(await screen.findByRole("button", { name: "Merge Subject: Art" }));
+    expect(screen.getByRole("button", { name: "Merge" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: /Merge Into/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Mathematics" }));
+
+    expect(screen.getByText(/Art will be merged into Mathematics/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Merge" }));
+    const post = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ into_id: MATH });
+    // Reloaded with one subject left, which has nothing to be merged into.
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "In Report: Art" })).toBeNull());
+    expect(screen.queryByRole("button", { name: /Merge Subject:/ })).toBeNull();
   });
 
   it("shows nothing to someone who may not manage the reports", async () => {

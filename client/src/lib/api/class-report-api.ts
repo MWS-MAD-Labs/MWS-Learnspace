@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -59,6 +59,11 @@ export type GradeSubjectsBody = { subjects: { subject_id: string; scale: string 
 
 export async function saveGradeSubjects(gradeId: string, body: GradeSubjectsBody): Promise<ChangeResult<true>> {
   return change(await putJsonWithRefresh(gradeSubjectsPath(gradeId), body), [HttpStatus.OK], () => true as const);
+}
+
+// The subject is merged into the one that stays: its reports, grades and assignments move there.
+export async function mergeSubject(subjectId: string, intoId: string): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(subjectMergePath(subjectId), { into_id: intoId }), [HttpStatus.OK], () => true as const);
 }
 
 // The month is left out for the latest one with a report.
