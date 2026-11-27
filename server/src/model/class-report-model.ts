@@ -37,6 +37,8 @@ export type ClassReportResponse = {
   status: ClassReportStatus;
   version: number;
   subjects: ClassReportSectionResponse[];
+  // The person is the homeroom teacher and the report is still being written: the one who sends it, now or once every student is done.
+  can_send: boolean;
   // The person may send the report to the coordinator now: they are the homeroom teacher, it is written, and it is every student done.
   can_submit: boolean;
   // The person may approve it or send it back at the stage it waits at.

@@ -76,7 +76,7 @@ describe("the review of the monthly report of a class", () => {
 
   it("cannot be sent while a student is not done in every subject and the homeroom parts, and says how many are not", async () => {
     const before = await report();
-    expect(before).toMatchObject({ status: ClassReportStatus.DRAFT, can_submit: false, not_ready_students: 1, reviews: [] });
+    expect(before).toMatchObject({ status: ClassReportStatus.DRAFT, can_send: true, can_submit: false, not_ready_students: 1, reviews: [] });
 
     const res = await submit(homeroom, before.version);
 
@@ -88,6 +88,7 @@ describe("the review of the monthly report of a class", () => {
     const ready = await report();
     expect(ready).toMatchObject({ can_submit: true, not_ready_students: 0 });
     expect((await report(mathTeacher)).can_submit).toBe(false);
+    expect((await report(mathTeacher)).can_send).toBe(false);
     expect((await report(supporting)).can_submit).toBe(false);
 
     expect((await submit(mathTeacher, ready.version)).status).toBe(403);

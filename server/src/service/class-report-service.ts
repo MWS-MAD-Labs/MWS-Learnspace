@@ -90,6 +90,7 @@ export class ClassReportService {
       status: report.status,
       version: report.version,
       subjects,
+      can_send: homeroom,
       can_submit: homeroom && readiness.ready,
       can_review: ClassReportReviewService.canReview(report.status, permissions),
       not_ready_students: readiness.notReady,
