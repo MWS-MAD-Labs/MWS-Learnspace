@@ -40,6 +40,7 @@ export enum NavLabel {
   SCHOOL_WEEKS = "School Weeks",
   MTSS_CATALOG = "MTSS Catalog",
   REPORT_SUBJECTS = "Report Subjects",
+  CLASS_REPORT_REVIEW = "Class Report Review",
 }
 
 export enum NavSectionLabel {

@@ -1,9 +1,10 @@
-import { ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import { BadgeTone, TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { Permission } from "#lib/constants/permissions.ts";
 import type { ReportOverview, ReportSection, StudentReport, StudentReportSubject } from "#lib/validation/class-report.ts";
 
 export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -139,4 +140,40 @@ export function reportSectionItems(student: StudentReport, reviews = 0, delivere
 export const levelColumns = (scale: ReportScale): TableColumn[] => [
   { key: "objective", label: ClassReportText.OBJECTIVE },
   ...SCALE_LEVEL_NAMES[scale].map((name, index) => ({ key: String(index + 1), label: name, align: TableAlignment.CENTER })),
+];
+
+// ---- The queue of a reviewer
+
+export const QUEUE_COLUMNS: readonly TableColumn[] = [
+  { key: "class", label: ClassReportQueueText.CLASS },
+  { key: "month", label: ClassReportQueueText.MONTH },
+  { key: "status", label: ClassReportQueueText.STATUS },
+  { key: "updated", label: ClassReportQueueText.UPDATED },
+];
+
+export const QUEUE_LABEL: Record<ClassReportQueue, ClassReportQueueText> = {
+  [ClassReportQueue.AWAITING]: ClassReportQueueText.AWAITING,
+  [ClassReportQueue.REVISION_REQUESTED]: ClassReportQueueText.REVISION_REQUESTED,
+  [ClassReportQueue.APPROVED]: ClassReportQueueText.APPROVED,
+  [ClassReportQueue.ALL]: ClassReportQueueText.ALL,
+};
+
+export const QUEUE_EMPTY: Record<ClassReportQueue, ClassReportQueueText> = {
+  [ClassReportQueue.AWAITING]: ClassReportQueueText.EMPTY_AWAITING,
+  [ClassReportQueue.REVISION_REQUESTED]: ClassReportQueueText.EMPTY_REVISION_REQUESTED,
+  [ClassReportQueue.APPROVED]: ClassReportQueueText.EMPTY_APPROVED,
+  [ClassReportQueue.ALL]: ClassReportQueueText.EMPTY_ALL,
+};
+
+export const QUEUE_TABS = Object.values(ClassReportQueue).map((value) => ({ value, label: QUEUE_LABEL[value] }));
+
+export const QUEUE_STAGE_LABEL: Record<ClassReportQueueStage, ClassReportQueueText> = {
+  [ClassReportQueueStage.COORDINATOR]: ClassReportQueueText.STAGE_COORDINATOR,
+  [ClassReportQueueStage.DIRECTOR]: ClassReportQueueText.STAGE_DIRECTOR,
+};
+
+// The reviews the person holds: the coordinator's by managing the reports, the principal's by approving them.
+export const queueStages = (permissions: readonly string[]): ClassReportQueueStage[] => [
+  ...(permissions.includes(Permission.REPORT_MANAGE) ? [ClassReportQueueStage.COORDINATOR] : []),
+  ...(permissions.includes(Permission.REPORT_APPROVE) ? [ClassReportQueueStage.DIRECTOR] : []),
 ];

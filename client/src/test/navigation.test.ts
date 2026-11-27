@@ -103,6 +103,16 @@ describe("visibleNavSections", () => {
     expect(sectionOf([Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE])).toBe(NavSectionId.ADMIN);
   });
 
+  it("shows Class Report Review to whoever reviews the class reports at either stage", () => {
+    const has = (permissions: Permission[]) =>
+      visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.CLASS_REPORT_REVIEW));
+
+    expect(has([Permission.USE])).toBe(false);
+    expect(has([Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE])).toBe(false);
+    expect(has([Permission.USE, Permission.REPORT_MANAGE])).toBe(true);
+    expect(has([Permission.USE, Permission.REPORT_APPROVE])).toBe(true);
+  });
+
   it("shows Observations to anyone who may read or record them, and not to a manager alone", () => {
     const has = (permissions: Permission[]) =>
       visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.OBSERVATIONS));

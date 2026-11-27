@@ -111,6 +111,15 @@ export const gradeSetupResponseSchema = z.object({
 export type GradeSetup = z.infer<typeof gradeSetupResponseSchema>["data"];
 export type SetupGrade = GradeSetup["grades"][number];
 
+export const classReportQueueResponseSchema = z.object({
+  data: z.object({
+    items: z.array(z.object({ class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX), grade_name: z.string().max(LIMITS.GRADE_NAME_MAX) }), month: z.string(), status: z.enum(ClassReportStatus), updated_at: z.string() })).max(LIMITS.REPORT_QUEUE_PAGE_SIZE_MAX),
+    paging: z.object({ page: z.number().int().min(1), size: z.number().int().min(1).max(LIMITS.REPORT_QUEUE_PAGE_SIZE_MAX), total: z.number().int().min(0), total_pages: z.number().int().min(0) }),
+  }),
+});
+
+export type ClassReportQueueList = z.infer<typeof classReportQueueResponseSchema>["data"];
+
 export const reportProgressResponseSchema = z.object({
   data: z.object({
     month: z.string().nullable(),

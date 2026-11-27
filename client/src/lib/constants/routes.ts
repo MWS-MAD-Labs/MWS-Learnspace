@@ -22,6 +22,7 @@ export enum Route {
   SCHOOL_WEEKS = "/school-weeks",
   MTSS_CATALOG = "/mtss-catalog",
   REPORT_SUBJECTS = "/report-subjects",
+  CLASS_REPORT_REVIEW = "/class-report-review",
 }
 
 

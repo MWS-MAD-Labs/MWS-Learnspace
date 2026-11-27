@@ -2,6 +2,7 @@ export enum ApiPath {
   AUTH_ME = "/api/auth/me",
   AUTH_SSO = "/api/auth/sso",
   CLASSES = "/api/classes",
+  CLASS_REPORTS = "/api/class-reports",
   MY_TEACHING_ASSIGNMENTS = "/api/teaching-assignments/me",
   MY_SUPPORT_STUDENTS = "/api/support-students/me",
   ACADEMIC_YEARS = "/api/academic-years",
@@ -283,6 +284,7 @@ export type ApiUrl =
   | ClassReportPath
   | ClassReportProgressPath
   | GradeSubjectsPath
+  | ClassReportQueuePath
   | SubjectMergePath
   | MtssPath
   | ClassAttendancePath
@@ -355,6 +357,14 @@ export type ClassRosterPath = `${ApiPath.CLASSES}/${string}/roster${string}`;
 export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
 export type SubjectMergePath = `/api/subjects/${string}/merge`;
 export const subjectMergePath = (subjectId: string): SubjectMergePath => `/api/subjects/${encodeURIComponent(subjectId)}/merge`;
+export enum ClassReportQueueQuery {
+  QUEUE = "queue",
+  STAGE = "stage",
+  PAGE = "page",
+  SIZE = "size",
+}
+export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
+export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
