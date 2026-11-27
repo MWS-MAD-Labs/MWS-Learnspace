@@ -18,6 +18,11 @@ export class ClassReportValidation {
 
   static readonly MONTH_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }).strict();
 
+  // The month the progress is looked at, the latest one with a report when it is left out.
+  static readonly PROGRESS_QUERY = z.object({ month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH).optional() }).strict();
+
+  static readonly CLASS_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID) }).strict();
+
   static readonly SUBJECT_PARAMS = z
     .object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH), subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) })
     .strict();

@@ -13,6 +13,9 @@ export enum ReportLevel {
   THIRD = 3,
 }
 
+// A student is flagged for attention when they stand at the first level in at least this many subjects of the month.
+export const ATTENTION_MIN_SUBJECTS = 2;
+
 export const REPORT_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 // How much of a student is written for a subject, or for the whole student.

@@ -70,3 +70,23 @@ export type ReportOverviewResponse = {
   subjects: { id: string; name: string }[];
   students: { id: string; full_name: string; nick_name: string; homeroom: ReportProgress; subjects: Record<string, ReportProgress> }[];
 };
+
+export type ReportProgressSubject = {
+  subject_id: string;
+  name: string;
+  scale: ReportScale;
+  // Students with at least one objective marked.
+  marked_students: number;
+  // How many students stand at each level, the first to the third.
+  levels: [number, number, number];
+  // The mean level of those students, null when none is marked.
+  average: number | null;
+};
+
+// How a class stands over the months of its reports, and for one month how far it is written and who needs attention.
+export type ClassReportProgressResponse = {
+  month: string | null;
+  months: { month: string; status: ClassReportStatus; students: number; subjects: ReportProgressSubject[] }[];
+  completion: { students: number; students_done: number; subjects: number; subjects_done: number; status: ClassReportStatus } | null;
+  attention: { student: { id: string; full_name: string }; subjects: string[] }[];
+};

@@ -19,6 +19,8 @@ classRouter.get("/:id/students", readLimiterMiddleware, ...canUse, (c) => ClassC
 
 classRouter.get("/:id/report-subjects", readLimiterMiddleware, ...canUse, (c) => ClassReportController.classSubjects(c));
 
+classRouter.get("/:id/report-progress", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.progress(c));
+
 classRouter.get("/:id/monthly-reports/:month", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.report(c));
 
 classRouter.put("/:id/monthly-reports/:month/subjects/:subject_id", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.saveSubject(c));

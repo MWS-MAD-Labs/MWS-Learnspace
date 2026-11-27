@@ -197,8 +197,9 @@ function build(today: string): Data {
   const alpha = classes.find((klass) => klass.key === "g1-alpha")!;
   assignments.push(
     { class_id: alpha.class_id, role: "SUPPORTING_HOMEROOM", subject: null, workforce_member: member(actorById("guru-pendamping")!) },
-    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", workforce_member: member(actorById("guru-mapel")!) },
-    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "English", workforce_member: member(actorById("guru-mapel")!) },
+    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", workforce_member: member(actorById("guru-math")!) },
+    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "English", workforce_member: member(actorById("guru-english")!) },
+    { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Science", workforce_member: member(actorById("guru-mapel")!) },
   );
   const beta = classes.find((klass) => klass.key === "g1-beta")!;
   assignments.push({ class_id: beta.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", workforce_member: member(actorById("guru-mapel")!) });

@@ -89,6 +89,8 @@ export const DEV_ACTORS: readonly DevActor[] = [
   spec({ n: 22, code: "T-1B", id: "guru-1b", name: "Guru 1B Budi", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 1 Beta" }),
   spec({ n: 23, code: "T-2A", id: "guru-2a", name: "Guru 2A Dewi", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 2 Alpha" }),
   spec({ n: 24, code: "T-7A", id: "guru-7a", name: "Guru 7A Eko", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Grade 7 Alpha" }),
+  spec({ n: 26, code: "T-EN", id: "guru-english", name: "Guru English Rina", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "English of Grade 1 Alpha" }),
+  spec({ n: 27, code: "T-MA", id: "guru-math", name: "Guru Math Dimas", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Mathematics of Grade 1 Alpha" }),
   spec({ n: 25, code: "T-1S", id: "guru-pendamping", name: "Guru Pendamping Sari", role: "Supporting Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Wali pendamping Grade 1 Alpha" }),
 ];
 
