@@ -1,5 +1,7 @@
-import { ClassReportStage } from "../constants/class-report";
+import { ClassReportErrorMessage, ClassReportStage } from "../constants/class-report";
+import { LIMITS } from "../constants/limits";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { AttendanceController } from "../controller/attendance-controller";
 import { ClassController } from "../controller/class-controller";
 import { ClassReportController } from "../controller/class-report-controller";
@@ -39,6 +41,21 @@ classRouter.post("/:id/monthly-reports/:month/notices/resend", writeLimiterMiddl
 classRouter.get("/:id/monthly-reports/:month/students/:student_id/publications", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.publications(c));
 
 classRouter.get("/:id/monthly-reports/:month/overview", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.overview(c));
+
+classRouter.post(
+  "/:id/monthly-reports/:month/students/:student_id/photos",
+  writeLimiterMiddleware,
+  bodyLimit({ maxSize: LIMITS.IEP_ATTACHMENT_BYTES_MAX + 16 * 1024, onError: (c) => c.json({ errors: ClassReportErrorMessage.PHOTO_TOO_BIG }, 413) }),
+  authMiddleware,
+  requirePermission(Permission.REPORT_WRITE),
+  (c) => ClassReportController.uploadPhoto(c),
+);
+
+classRouter.delete("/:id/monthly-reports/:month/students/:student_id/photos/:photo_id", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.removePhoto(c));
+
+classRouter.put("/:id/monthly-reports/:month/students/:student_id/photos/:photo_id/main", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.mainPhoto(c));
+
+classRouter.get("/:id/monthly-reports/:month/students/:student_id/photos/:photo_id", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.photo(c));
 
 classRouter.get("/:id/monthly-reports/:month/students/:student_id/sheet", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.sheet(c));
 

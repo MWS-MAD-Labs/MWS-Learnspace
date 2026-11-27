@@ -3,6 +3,8 @@ import { actorById } from "../src/dev-stack/actors";
 import { principalOf } from "../src/dev-stack/seed-app";
 import { UNITS } from "../src/dev-stack/world";
 import { prismaClient } from "../src/lib/prisma";
+import sharp from "sharp";
+import { ClassReportPhotoService } from "../src/service/class-report-photo-service";
 import { ClassReportPublicationService } from "../src/service/class-report-publication-service";
 import { ClassReportReviewService } from "../src/service/class-report-review-service";
 import { ClassReportService } from "../src/service/class-report-service";
@@ -40,6 +42,12 @@ function levelOf(student: number, month: number, subject: number, objective: num
 const FOCUS = (subject: string, month: string) => `In ${subject} this month (${month}) the class worked through hands-on activities, short discussions and practice tasks, building on what was learned before.`;
 const HIGHLIGHT = (first: string, subject: string, level: number) =>
   `${first} ${level === 3 ? "worked with confidence" : level === 2 ? "is making steady progress" : "is still building the first steps"} in ${subject} and took part in the activities of the month.`;
+
+// A picture of the size a camera gives, a colour and a word on it, so the photos of the report can be told apart.
+async function highlightPicture(label: string, hue: number) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1500"><rect width="2000" height="1500" fill="hsl(${hue},45%,62%)"/><text x="1000" y="800" font-size="120" text-anchor="middle" fill="white" font-family="sans-serif">${label}</text></svg>`;
+  return new File([new Uint8Array(await sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toBuffer())], `${label}.jpg`, { type: "image/jpeg" });
+}
 
 let exitCode = 0;
 try {
@@ -84,6 +92,11 @@ try {
         await StudentReportService.saveSubject(klass.id, month, student.id, section.subject.id, { expected_version: 0, highlight: HIGHLIGHT(student.nick_name, subject.name, mean), levels }, writer);
         written += 1;
       }
+    }
+    // The highlights of the month: photos of the first two students, five of the first one in November, the first of each being the main one.
+    for (const [studentIndex, student] of students.slice(0, 2).entries()) {
+      const count = studentIndex === 0 && monthIndex === 2 ? 5 : 3;
+      for (let number = 1; number <= count; number += 1) await ClassReportPhotoService.upload(klass.id, month, student.id, await highlightPicture(`${student.nick_name} ${month} ${number}`, (monthIndex * 70 + number * 35 + studentIndex * 20) % 360), homeroom);
     }
     for (const [studentIndex, student] of students.entries()) {
       // In November only the first eight students have their homeroom parts.

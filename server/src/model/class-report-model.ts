@@ -85,6 +85,8 @@ export type StudentReportSubjectResponse = {
   can_write: boolean;
 };
 
+export type ClassReportPhotoItem = { id: string; name: string; is_main: boolean };
+
 export type StudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
   month: string;
@@ -98,6 +100,8 @@ export type StudentReportResponse = {
   version: number;
   can_write: boolean;
   subjects: StudentReportSubjectResponse[];
+  // The photos of the highlights of the month: the main one first, then the oldest.
+  photos: ClassReportPhotoItem[];
 };
 
 export type ReportOverviewResponse = {
@@ -139,4 +143,5 @@ export type ClassReportSheetResponse = {
   classroom_support: string;
   parental_support: string;
   closing: string;
+  photos: ClassReportPhotoItem[];
 };

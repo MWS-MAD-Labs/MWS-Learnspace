@@ -5,6 +5,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassReportSheetResponse, ReportObjective } from "../model/class-report-model";
 import { classReportFileName, renderClassReportPdf } from "../utils/class-report-pdf";
 import { pdfHeaders } from "../utils/pdf-kit";
+import { ClassReportPhotoService } from "./class-report-photo-service";
 import { StudentReportService } from "./student-report-service";
 
 // One student for one month, whole, for the sheet and the PDF. The report of the month must exist; it is read, never made.
@@ -26,7 +27,7 @@ export class ClassReportSheetService {
     const student = await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { id: true, full_name: true, nick_name: true, gender: true } });
     const row = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: reportId, student_id: studentId } },
-      select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } } },
+      select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
     });
     const subjects = report.subjects
       .map((section) => {
@@ -45,12 +46,13 @@ export class ClassReportSheetService {
       classroom_support: row?.classroom_support ?? "",
       parental_support: row?.parental_support ?? "",
       closing: row?.closing ?? "",
+      photos: (row?.photos ?? []).map((photo) => ({ id: photo.id, name: photo.original_name, is_main: photo.is_main })),
     };
   }
 
   // The download of the sheet: a file to keep, never shown in a page, and kept by no cache.
   static async pdf(classId: string, month: string, studentId: string, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
     const sheet = await ClassReportSheetService.forStudent(classId, month, studentId, principal);
-    return { bytes: await renderClassReportPdf(sheet), headers: pdfHeaders(classReportFileName(sheet)) };
+    return { bytes: await renderClassReportPdf(sheet, await ClassReportPhotoService.forPdf(sheet)), headers: pdfHeaders(classReportFileName(sheet)) };
   }
 }

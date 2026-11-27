@@ -40,7 +40,22 @@ function objectiveTables(sheet: ClassReportSheetResponse): Content[] {
 }
 
 // The report of the month for one student, as the school lays it out: the words of the teachers first, then the objectives with the level marked.
-export function classReportDocument(sheet: ClassReportSheetResponse): TDocumentDefinitions {
+// The photos of the highlights of the month, laid out as the documentation of the IEP: the main one across the page, twice as wide as the others, then the
+// rest two to a row. A photo whose bytes are not given is left out.
+function highlightPhotos(sheet: ClassReportSheetResponse, photos: ReadonlyMap<string, Uint8Array>): Content[] {
+  const shown = sheet.photos.filter((photo) => photos.has(photo.id));
+  if (shown.length === 0) return [];
+  const image = (id: string, width: number, margin: [number, number, number, number] = [0, 0, 0, 0]): Content => ({ image: `data:image/jpeg;base64,${Buffer.from(photos.get(id)!).toString("base64")}`, width, margin });
+  const main = shown.find((photo) => photo.is_main) ?? shown[0]!;
+  const rest = shown.filter((photo) => photo.id !== main.id);
+  const rows: Content[] = [];
+  for (let at = 0; at < rest.length; at += 2) {
+    rows.push({ columns: rest.slice(at, at + 2).map((photo) => image(photo.id, 230)), columnGap: 14, unbreakable: true, margin: [0, 0, 0, 10] });
+  }
+  return [{ stack: [heading("Highlights of This Month"), image(main.id, 474, [0, 2, 0, 10]), ...rows], pageBreak: "before" }];
+}
+
+export function classReportDocument(sheet: ClassReportSheetResponse, photos: ReadonlyMap<string, Uint8Array> = new Map()): TDocumentDefinitions {
   const tables = objectiveTables(sheet);
   const draft = sheet.status !== ClassReportStatus.APPROVED;
   return {
@@ -70,10 +85,11 @@ export function classReportDocument(sheet: ClassReportSheetResponse): TDocumentD
       paragraph(sheet.parental_support),
       ...(sheet.closing.trim() !== "" ? [{ text: sheet.closing, bold: true, alignment: "center", margin: [0, 10, 0, 0] } as Content] : []),
       ...tables.map((table, index): Content => (index === 0 ? { stack: [table], pageBreak: "before" } : table)),
+      ...highlightPhotos(sheet, photos),
     ],
   };
 }
 
-export async function renderClassReportPdf(sheet: ClassReportSheetResponse): Promise<Uint8Array> {
-  return new Uint8Array(await pdfmake.createPdf(classReportDocument(sheet)).getBuffer());
+export async function renderClassReportPdf(sheet: ClassReportSheetResponse, photos: ReadonlyMap<string, Uint8Array> = new Map()): Promise<Uint8Array> {
+  return new Uint8Array(await pdfmake.createPdf(classReportDocument(sheet, photos)).getBuffer());
 }

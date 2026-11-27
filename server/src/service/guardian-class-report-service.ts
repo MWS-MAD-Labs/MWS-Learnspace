@@ -5,6 +5,7 @@ import { IepPublicationStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { GuardianPrincipal } from "../model/guardian-auth-model";
 import type { ClassReportSheetResponse } from "../model/class-report-model";
+import { mediaStorage } from "../lib/media-storage";
 import { GuardianReportService } from "./guardian-report-service";
 
 export type GuardianClassReportItem = {
@@ -69,6 +70,17 @@ export class GuardianClassReportService {
   // The copy to keep as a file. It does not count as read.
   static async copy(guardian: GuardianPrincipal, publicationId: string): Promise<ClassReportSheetResponse> {
     return (await GuardianClassReportService.own(guardian, publicationId)).snapshot as unknown as ClassReportSheetResponse;
+  }
+
+  // A photo of the report, only one that is in the copy this guardian reads: any other one looks like it does not exist. It is shown in the sheet, so it
+  // goes out inline, and is kept by no cache.
+  static async photo(guardian: GuardianPrincipal, publicationId: string, photoId: string): Promise<{ bytes: Uint8Array }> {
+    const copy = await GuardianClassReportService.copy(guardian, publicationId);
+    const listed = (copy.photos ?? []).some((photo) => photo.id === photoId);
+    const row = listed ? await prismaClient.classReportPhoto.findUnique({ where: { id: photoId }, select: { storage_key: true } }) : null;
+    const bytes = row ? await mediaStorage.get(row.storage_key) : null;
+    if (!bytes) throw new ResponseError(404, GuardianAuthMessage.REPORT_NOT_FOUND);
+    return { bytes };
   }
 
   // Saying "I have read this". Saying it again changes nothing; a report that was replaced cannot be said to be read.

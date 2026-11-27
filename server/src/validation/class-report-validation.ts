@@ -23,6 +23,13 @@ export class ClassReportValidation {
 
   static readonly CLASS_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID) }).strict();
 
+  // The form of a photo holds the file and nothing else.
+  static readonly PHOTO_FORM = z.object({}).strict();
+
+  static readonly PHOTO_PARAMS = z
+    .object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID), photo_id: z.uuid(ClassReportErrorMessage.INVALID_PHOTO_ID) })
+    .strict();
+
   static readonly SUBMIT = z.object({ expected_version: z.number().int().min(1) }).strict();
 
   // What a reviewer decides. Sending a report back needs the reason; an approval needs no words.

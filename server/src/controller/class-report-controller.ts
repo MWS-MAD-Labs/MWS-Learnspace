@@ -1,6 +1,9 @@
+import { ClassReportErrorMessage } from "../constants/class-report";
+import { ResponseError } from "../error/response-error";
 import { ClassReportStage } from "../constants/class-report";
 import type { Context } from "hono";
 import { ClassReportService } from "../service/class-report-service";
+import { ClassReportPhotoService } from "../service/class-report-photo-service";
 import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
 import { ClassReportPublicationService } from "../service/class-report-publication-service";
 import { ClassReportReviewService } from "../service/class-report-review-service";
@@ -62,6 +65,36 @@ export class ClassReportController {
   static async publications(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
     return c.json({ data: await ClassReportPublicationService.list(params.id, params.month, params.student_id, c.get("principal")) });
+  }
+
+  static async uploadPhoto(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
+    const body = await c.req.parseBody().catch(() => ({}) as Record<string, string | File>);
+    // Nothing but the file is asked for: any other field is refused.
+    const { file, ...fields } = body;
+    Validation.validate(ClassReportValidation.PHOTO_FORM, fields);
+    if (!(file instanceof File)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
+    await ClassReportPhotoService.upload(params.id, params.month, params.student_id, file, c.get("principal"));
+    return c.json({ data: await StudentReportService.get(params.id, params.month, params.student_id, c.get("principal")) }, 201);
+  }
+
+  static async removePhoto(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.PHOTO_PARAMS, c.req.param());
+    await ClassReportPhotoService.remove(params.id, params.month, params.student_id, params.photo_id, c.get("principal"));
+    return c.json({ data: await StudentReportService.get(params.id, params.month, params.student_id, c.get("principal")) });
+  }
+
+  static async mainPhoto(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.PHOTO_PARAMS, c.req.param());
+    await ClassReportPhotoService.setMain(params.id, params.month, params.student_id, params.photo_id, c.get("principal"));
+    return c.json({ data: await StudentReportService.get(params.id, params.month, params.student_id, c.get("principal")) });
+  }
+
+  // Shown in the sheet, so inline; kept by no cache.
+  static async photo(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.PHOTO_PARAMS, c.req.param());
+    const file = await ClassReportPhotoService.download(params.id, params.month, params.student_id, params.photo_id, c.get("principal"));
+    return c.body(file.bytes as unknown as ArrayBuffer, 200, { "Content-Type": file.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
   }
 
   static async sheet(c: Context<{ Variables: AuthVariables }>) {

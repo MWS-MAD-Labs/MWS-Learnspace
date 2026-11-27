@@ -120,6 +120,7 @@ model User {
   iep_goal_versions              IepGoalVersion[]
   class_reports_created          ClassReport[]                 @relation("ClassReportCreatedBy")
   class_report_publications      ClassReportPublication[]      @relation("ClassReportPublishedBy")
+  class_report_photos            ClassReportPhoto[]            @relation("ClassReportPhotoUploadedBy")
   class_report_reviews           ClassReportReview[]           @relation("ClassReportReviewedBy")
   class_report_sections_edited   ClassReportSubject[]          @relation("ClassReportSubjectEditedBy")
   student_reports_edited         StudentReport[]               @relation("StudentReportEditedBy")
@@ -478,11 +479,30 @@ model StudentReport {
   updated_by_id     String?                @db.Uuid
   updated_by        User?                  @relation("StudentReportEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
   subjects          StudentReportSubject[]
+  photos            ClassReportPhoto[]
   created_at        DateTime               @default(now())
   updated_at        DateTime               @updatedAt
 
   @@unique([report_id, student_id])
   @@map("student_reports")
+}
+
+// A photo of the highlights of the month of a student: kept private, shown in the report of the student. One of them is the main one, shown larger.
+model ClassReportPhoto {
+  id                String        @id @default(uuid()) @db.Uuid
+  student_report_id String        @db.Uuid
+  student_report    StudentReport @relation(fields: [student_report_id], references: [id], onDelete: Cascade)
+  uploaded_by_id    String        @db.Uuid
+  uploaded_by       User          @relation("ClassReportPhotoUploadedBy", fields: [uploaded_by_id], references: [id], onDelete: Restrict)
+  original_name     String        @db.VarChar(255)
+  size_bytes        Int
+  checksum_sha256   String        @db.Char(64)
+  storage_key       String        @unique @db.VarChar(120)
+  is_main           Boolean       @default(false)
+  created_at        DateTime      @default(now())
+
+  @@index([student_report_id, created_at])
+  @@map("class_report_photos")
 }
 
 // What the teacher of a subject says of one student for it: the highlight, and the level the student is marked at for each objective of the month.

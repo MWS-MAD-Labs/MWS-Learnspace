@@ -116,7 +116,7 @@ export class StudentReportService {
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, objectives: true } });
     const row = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } },
-      select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, version: true } } },
+      select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, version: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
     });
     const subjects = sections
       .map((section): StudentReportSubjectResponse => {
@@ -144,6 +144,7 @@ export class StudentReportService {
       version: row?.version ?? 0,
       can_write: draft && context.homeroom.includes(principal.claims.sub),
       subjects,
+      photos: (row?.photos ?? []).map((photo) => ({ id: photo.id, name: photo.original_name, is_main: photo.is_main })),
     };
   }
 }

@@ -20,4 +20,5 @@ guardianRouter.post("/reports/:id/acknowledge", writeLimiterMiddleware, (c) => G
 guardianRouter.get("/monthly-reports", readLimiterMiddleware, (c) => GuardianClassReportController.list(c));
 guardianRouter.get("/monthly-reports/:id", readLimiterMiddleware, (c) => GuardianClassReportController.get(c));
 guardianRouter.get("/monthly-reports/:id/pdf", readLimiterMiddleware, (c) => GuardianClassReportController.pdf(c));
+guardianRouter.get("/monthly-reports/:id/photos/:photo_id", readLimiterMiddleware, (c) => GuardianClassReportController.photo(c));
 guardianRouter.post("/monthly-reports/:id/acknowledge", writeLimiterMiddleware, (c) => GuardianClassReportController.acknowledge(c));
