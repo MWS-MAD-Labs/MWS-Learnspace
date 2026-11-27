@@ -2,13 +2,12 @@
   import { Circle, CircleAlert, CircleCheck, Clock, TriangleAlert } from "@lucide/svelte";
   import type { Component } from "svelte";
   import { Badge, Button } from "#lib/components/ui/index.ts";
-  import { IepDeliveryText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
-  import type { TrackStep } from "#lib/utils/iep-report-timeline.ts";
+  import type { TrackStep } from "#lib/utils/delivery-track.ts";
 
-  // The stops of the report on its way to the guardians, each with one word of where it stands.
+  // The stops of a report on its way to the guardians, each with one word of where it stands; the same for every report that goes to them.
   // `onresend` is the way to mail again the guardians who did not get the email; it is on the stop of the email.
-  let { steps, onresend, resending = false }: { steps: TrackStep[]; onresend?: () => void; resending?: boolean } = $props();
+  let { steps, caption, resendLabel, onresend, resending = false }: { steps: TrackStep[]; caption: string; resendLabel: string; onresend?: () => void; resending?: boolean } = $props();
 
   const ICON: Record<BadgeTone, Component> = {
     [BadgeTone.SUCCESS]: CircleCheck,
@@ -21,7 +20,7 @@
   };
 </script>
 
-<ol class="track" aria-label={IepDeliveryText.TRACK_CAPTION}>
+<ol class="track" aria-label={caption}>
   {#each steps as step (step.key)}
     {@const Icon = ICON[step.tone]}
     <li class="step {step.tone}">
@@ -33,7 +32,7 @@
         <p class="title">{step.title}</p>
         <!-- The way to put right a stop is in its own corner, and is there only when that stop is the one that went wrong. -->
         {#if step.key === "email" && onresend}
-          <Button label={IepDeliveryText.RESEND} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={resending} onclick={onresend} />
+          <Button label={resendLabel} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={resending} onclick={onresend} />
         {/if}
       </div>
       <Badge label={step.status} tone={step.tone} />

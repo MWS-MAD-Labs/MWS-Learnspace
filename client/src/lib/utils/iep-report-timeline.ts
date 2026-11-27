@@ -1,6 +1,7 @@
+import { emailStep, type TrackStep } from "./delivery-track.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText, IepTimelineText } from "#lib/constants/copy.ts";
-import { IepDeliveryState, IepNoticeState, IepReportStatus, IepReviewDecision } from "#lib/constants/iep.ts";
+import { IepDeliveryState, IepReportStatus, IepReviewDecision } from "#lib/constants/iep.ts";
 import { DECISION_LABEL } from "./iep-report.ts";
 import { formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 import type { IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
@@ -79,29 +80,11 @@ export function deliveryBadge(report: Pick<IepReport, "delivery" | "publication"
   }
 }
 
-// One stop on the way of a report to the guardians: what it is, one word of where it stands, and the line that says more.
-export type TrackStep = { key: string; title: IepDeliveryText; status: IepDeliveryText; tone: BadgeTone; details: string[] };
-
 type Guardians = IepPublicationList["items"][number]["guardians"];
 
-const APPROVED_BY: IepReviewDecision[] = [IepReviewDecision.COORDINATOR_APPROVED, IepReviewDecision.DIRECTOR_APPROVED];
+export type { TrackStep };
 
-// What became of the email to the guardians of a publication, in one word and one line.
-function emailStep(guardians: Guardians, sent: boolean): Pick<TrackStep, "status" | "tone" | "details"> {
-  if (!sent) return { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, details: [IepDeliveryText.TRACK_AFTER_SENT] };
-  const notices = guardians.map((guardian) => guardian.notice);
-  if (guardians.length === 0 || notices.some((notice) => notice === null)) return { status: IepDeliveryText.EMAIL_NONE, tone: BadgeTone.NEUTRAL, details: [] };
-  const count = (state: IepNoticeState) => notices.filter((notice) => notice?.state === state).length;
-  const total = guardians.length;
-  const failed = count(IepNoticeState.FAILED);
-  const delivered = count(IepNoticeState.SENT);
-  const reason = guardians.find((guardian) => guardian.notice?.state === IepNoticeState.FAILED)?.notice?.error ?? "";
-  if (failed === total) return { status: IepDeliveryText.EMAIL_FAILED, tone: BadgeTone.DANGER, details: reason ? [reason] : [] };
-  if (failed > 0) return { status: IepDeliveryText.TRACK_PARTLY, tone: BadgeTone.WARNING, details: [`${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}`, ...(reason ? [reason] : [])] };
-  if (delivered === total) return { status: IepDeliveryText.TRACK_SUCCESS, tone: BadgeTone.SUCCESS, details: [`${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}`] };
-  if (delivered > 0) return { status: IepDeliveryText.TRACK_PARTLY, tone: BadgeTone.WARNING, details: [`${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}`, IepDeliveryText.TRACK_PORTAL_CLOSED] };
-  return { status: IepDeliveryText.TRACK_WAITING, tone: BadgeTone.INFO, details: [IepDeliveryText.EMAIL_SKIPPED] };
-}
+const APPROVED_BY: IepReviewDecision[] = [IepReviewDecision.COORDINATOR_APPROVED, IepReviewDecision.DIRECTOR_APPROVED];
 
 // The four stops of an approved report on its way to the guardians, like the stops of a parcel: approved, sent to the portal, the email that
 // says so, and read. Each says where it stands in one word, so it is seen at once which stop did not go well.
