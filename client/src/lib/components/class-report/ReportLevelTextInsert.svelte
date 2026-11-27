@@ -6,11 +6,13 @@
   import { LEVEL_TEXT_TITLE, LevelTextText } from "#lib/constants/class-report.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { REPORT_LEVELS_OF_TEXT } from "#lib/stores/class-report-texts.svelte.ts";
+  import { fillTokens, type NarrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import type { ClassReportLevelText } from "#lib/validation/class-report.ts";
 
   // The text of the teacher for each level, put into what is written of the student: a level is chosen, its text is copied below what is written, and
   // the teacher changes it before it is saved. The texts are written on their own page. `suggested` is the level the student was marked at, if any.
-  let { suggested, oninsert }: { suggested: number | null; oninsert: (words: string) => void } = $props();
+  // `values` are the words of the student that the tokens of a text are replaced with.
+  let { suggested, values, oninsert }: { suggested: number | null; values?: Partial<NarrativeValues>; oninsert: (words: string) => void } = $props();
 
   let open = $state(false);
   let items = $state<ClassReportLevelText[]>([]);
@@ -34,7 +36,7 @@
 
   function insert() {
     if (!picked) return;
-    oninsert(picked.text);
+    oninsert(fillTokens(picked.text, values ?? {}));
     open = false;
   }
 </script>

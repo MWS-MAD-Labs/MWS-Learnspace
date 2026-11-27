@@ -1,8 +1,13 @@
 <script lang="ts">
+  import { GraduationCap, User, Users } from "@lucide/svelte";
+  import type { Component } from "svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Button, Card, ErrorState, InlineLoader, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, Button, Card, ErrorState, InlineLoader, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
+  import { IepTokenGroupText } from "#lib/constants/copy.ts";
+  import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
+  import { SUBJECT_TEACHER_EXAMPLE, type NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
   import { LEVEL_TEXT_TITLE, LevelTextText } from "#lib/constants/class-report.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
@@ -13,6 +18,8 @@
   // The text a teacher keeps for each level, used for all their students. Only a teacher who writes the class reports has them.
   const allowed = $derived(session.user?.permissions.includes(Permission.REPORT_WRITE) ?? false);
   const texts = new ClassReportTextState();
+  const GROUP_ICON: Record<IepTokenGroupText, Component> = { [IepTokenGroupText.STUDENT]: User, [IepTokenGroupText.SCHOOL]: GraduationCap, [IepTokenGroupText.FAMILY]: Users };
+  const put = (level: number, token: NarrativeToken) => texts.setDraft(level, `${texts.draft(level)}${token}`);
 
   $effect(() => {
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
@@ -27,6 +34,24 @@
   <section class="page">
     <h1>{LevelTextText.TITLE}</h1>
     <p class="muted">{LevelTextText.INTRO}</p>
+    <Card>
+      <section class="info" aria-labelledby="level-tokens-title">
+        <h2 id="level-tokens-title">{LevelTextText.TOKENS_TITLE}</h2>
+        <p class="muted">{LevelTextText.TOKENS_INFO}</p>
+        <table class="legend">
+          <thead><tr><th scope="col">{LevelTextText.TOKEN_COLUMN}</th><th scope="col">{LevelTextText.MEANING_COLUMN}</th></tr></thead>
+          <tbody>
+            {#each CLASS_TOKEN_GROUPS as group (group.title)}
+              <tr class="group"><th scope="rowgroup" colspan="2">{group.title}</th></tr>
+              {#each group.tokens as item (item.token)}
+                <tr><td><code>{item.token}</code></td><td>{item.label}</td></tr>
+              {/each}
+            {/each}
+          </tbody>
+        </table>
+        <p class="muted">{LevelTextText.SUBJECT_INFO.replace("{subject_teacher:Math}", SUBJECT_TEACHER_EXAMPLE)}</p>
+      </section>
+    </Card>
     {#if texts.status === LoadStatus.LOADING}
       <InlineLoader label={LevelTextText.LOADING} />
     {:else if texts.status !== LoadStatus.OK}
@@ -44,6 +69,11 @@
           >
             <h2 id="level-text-{level}">{LEVEL_TEXT_TITLE[level]}</h2>
             <Textarea id="level-text-input-{level}" label={LevelTextText.TEXT_LABEL} rows={5} maxlength={texts.maxText} value={texts.draft(level)} oninput={(value) => texts.setDraft(level, value)} />
+            <div class="tokens" role="group" aria-label={LevelTextText.TOKENS}>
+              {#each CLASS_TOKEN_GROUPS as group (group.title)}
+                <ActionsMenu id="tokens-{level}-{group.title}" label="{LevelTextText.TOKENS}: {group.title}" icon={GROUP_ICON[group.title]} items={group.tokens.map((item) => ({ label: item.label, action: () => put(level, item.token) }))} />
+              {/each}
+            </div>
             <div class="actions">
               <Button label={LevelTextText.CLEAR} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={!texts.canClear(level)} onclick={() => texts.clear(level)} />
               <Button label={LevelTextText.SAVE} type={ButtonType.SUBMIT} size={ButtonSize.COMPACT} loading={texts.saving === level} disabled={!texts.canSave(level)} />
@@ -57,7 +87,8 @@
 
 <style lang="scss">
   .page,
-  .level {
+  .level,
+  .info {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -81,6 +112,33 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .legend {
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+
+  .legend th,
+  .legend td {
+    padding: var(--space-1) var(--space-3);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .legend .group th {
+    padding-top: var(--space-3);
+    color: var(--color-text-muted);
+  }
+
+  code {
+    color: var(--color-primary);
+  }
+
+  .tokens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
 
   .actions {

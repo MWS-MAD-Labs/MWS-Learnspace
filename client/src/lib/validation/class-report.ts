@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { studentWordsSchema } from "./iep-report.ts";
 
 // Shapes from docs/server/api-class-reports.md.
 const objective = z.object({ id: z.uuid(), text: z.string().max(LIMITS.REPORT_OBJECTIVE_MAX) });
@@ -60,6 +61,9 @@ export const reportOverviewResponseSchema = z.object({
 export const studentReportResponseSchema = z.object({
   data: z.object({
     student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string(), gender: z.enum(Gender) }),
+    // "Grade 1 Alpha" and the people around the student: the words a text of a level may name.
+    class_label: z.string().nullable().default(null),
+    student_words: studentWordsSchema,
     month: z.string(),
     status: z.enum(ClassReportStatus),
     areas_of_growth: z.string().max(LIMITS.REPORT_TEXT_MAX),

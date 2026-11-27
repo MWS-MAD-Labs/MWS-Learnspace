@@ -7,6 +7,8 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { suggestedLevel } from "#lib/utils/class-report.ts";
+import { CLASS_TOKEN_GROUPS, classTextValues } from "#lib/utils/class-report-texts.ts";
+import { fillTokens, NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
@@ -87,5 +89,50 @@ describe("putting the text of a level into what is written of a student", () => 
     expect(screen.getByRole("radio", { name: /Level 2/ })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Insert" }));
     expect(oninsert).toHaveBeenCalledWith("Reached the goal.");
+  });
+});
+
+describe("the words about the student in a text of a level", () => {
+  const student = {
+    student: { id: "s1", full_name: "Indra Santoso", nick_name: "Indra", gender: "MALE" },
+    class_label: "Grade 1 Alpha",
+    month: "2026-11",
+    student_words: { nick_name: "Indra", homeroom_teachers: ["Bu Wali"], supporting_homeroom_teachers: [], subject_teachers: [{ subject: "Math", name: "Pak Math" }], principal: "Pak Kepala", se_head: null, guardians: [] },
+  };
+
+  it("are those of the IEP texts that a class report has, without the ones of the SE side", () => {
+    const tokens = CLASS_TOKEN_GROUPS.flatMap((group) => group.tokens.map((item) => item.token));
+
+    expect(tokens).toContain(NarrativeToken.STUDENT_NAME);
+    expect(tokens).toContain(NarrativeToken.HOMEROOM);
+    expect(tokens).not.toContain(NarrativeToken.SE_TEACHER);
+    expect(tokens).not.toContain(NarrativeToken.SE_HEAD);
+  });
+
+  it("are the student, the class, the month and the teachers, put in when the text is used", () => {
+    const values = classTextValues(student as never);
+
+    expect(fillTokens("{nick_name} of {class} in {period}, taught by {subject_teacher:math}.", values)).toBe("Indra of Grade 1 Alpha in November 2026, taught by Pak Math.");
+  });
+
+  it("are put in when a text is inserted, and a word nobody knows stays as written", async () => {
+    mockApi({ [LIST]: [ok({ items: [item(2, "{nick_name} is growing, {mother}.")] })] });
+    const oninsert = vi.fn();
+    render(Insert, { suggested: 2, values: classTextValues(student as never), oninsert });
+
+    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
+
+    expect(oninsert).toHaveBeenCalledWith("Indra is growing, {mother}.");
+  });
+
+  it("have a menu on the page of the texts for each group of words", async () => {
+    session.user = { ...validMe(), permissions: WRITER };
+    mockApi({ [LIST]: [ok({ items: [] })] });
+    render(TextsPage);
+
+    expect((await screen.findAllByRole("button", { name: /Put in a word about the student: Student/ })).length).toBe(3);
+    expect(screen.queryByText("{teacher}")).toBeNull();
+    expect(screen.getByText("{student_name}")).toBeInTheDocument();
   });
 });

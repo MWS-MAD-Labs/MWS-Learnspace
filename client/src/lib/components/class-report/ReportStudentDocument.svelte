@@ -15,6 +15,7 @@
   import { reportTrail } from "#lib/utils/class-report-review.ts";
   import { REPORT_DELIVERY_ID, REPORT_PHOTOS_ID, REPORT_TRAIL_ID } from "#lib/utils/class-report.ts";
   import ClassReportPhotos from "./ClassReportPhotos.svelte";
+  import { classTextValues } from "#lib/utils/class-report-texts.ts";
   import ReportLevelTextInsert from "./ReportLevelTextInsert.svelte";
   import { appendNarrative } from "#lib/utils/iep-narrative.ts";
   import { ClassReportPhotosState } from "#lib/stores/class-report-photos.svelte.ts";
@@ -82,7 +83,7 @@
           <div><Button label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.OUTLINE} onclick={() => document.addObjective()} /></div>
         {/if}
         <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
-        <div class="insert"><ReportLevelTextInsert suggested={suggestedLevel(document.levels)} oninsert={(words) => (document.highlight = appendNarrative(document.highlight, words))} /></div>
+        <div class="insert"><ReportLevelTextInsert suggested={suggestedLevel(document.levels)} values={classTextValues(student)} oninsert={(words) => (document.highlight = appendNarrative(document.highlight, words))} /></div>
       {:else}
         <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
         {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
