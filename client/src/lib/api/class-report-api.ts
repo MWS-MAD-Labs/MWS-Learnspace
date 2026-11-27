@@ -1,0 +1,46 @@
+import type { z } from "zod";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { HttpStatus } from "#lib/constants/ui.ts";
+import {
+  classReportResponseSchema,
+  reportOverviewResponseSchema,
+  studentReportResponseSchema,
+  type ClassReport,
+  type ReportOverview,
+  type StudentReport,
+} from "#lib/validation/class-report.ts";
+import type { ApiResult } from "./academic-api.ts";
+import { change, otherStatus, type ChangeResult } from "./change-result.ts";
+import { getJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+
+async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
+  const response = await getJsonWithRefresh(path);
+  if (response.status !== HttpStatus.OK) return otherStatus(response);
+  const parsed = schema.safeParse(response.body);
+  return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
+}
+
+const parseReport = (body: unknown): ClassReport | null => classReportResponseSchema.safeParse(body).data?.data ?? null;
+const parseStudent = (body: unknown): StudentReport | null => studentReportResponseSchema.safeParse(body).data?.data ?? null;
+
+// The month is YYYY-MM. Reading a month the first time makes its report.
+export const fetchClassReport = (classId: string, month: string) => read(classReportPath(classId, month), classReportResponseSchema);
+export const fetchReportOverview = (classId: string, month: string): Promise<ApiResult<ReportOverview>> => read(classReportOverviewPath(classId, month), reportOverviewResponseSchema);
+export const fetchStudentReport = (classId: string, month: string, studentId: string) => read(classReportStudentPath(classId, month, studentId), studentReportResponseSchema);
+
+export type SubjectSaveBody = { expected_version: number; focus: string; objectives: { id?: string; text: string }[] };
+export type StudentSubjectSaveBody = { expected_version: number; highlight: string; levels: Record<string, number> };
+export type StudentSaveBody = { expected_version: number; areas_of_growth: string; goals_next_month: string; classroom_support: string; parental_support: string; closing: string };
+
+export async function saveReportSubject(classId: string, month: string, subjectId: string, body: SubjectSaveBody): Promise<ChangeResult<ClassReport>> {
+  return change(await putJsonWithRefresh(classReportSubjectPath(classId, month, subjectId), body), [HttpStatus.OK], parseReport);
+}
+
+export async function saveStudentSubject(classId: string, month: string, studentId: string, subjectId: string, body: StudentSubjectSaveBody): Promise<ChangeResult<StudentReport>> {
+  return change(await putJsonWithRefresh(classReportStudentSubjectPath(classId, month, studentId, subjectId), body), [HttpStatus.OK], parseStudent);
+}
+
+export async function saveStudentReport(classId: string, month: string, studentId: string, body: StudentSaveBody): Promise<ChangeResult<StudentReport>> {
+  return change(await putJsonWithRefresh(classReportStudentPath(classId, month, studentId), body), [HttpStatus.OK], parseStudent);
+}

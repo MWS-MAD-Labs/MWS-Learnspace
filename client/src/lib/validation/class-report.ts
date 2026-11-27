@@ -1,0 +1,66 @@
+import { z } from "zod";
+import { ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
+import { Gender } from "#lib/constants/academic.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+
+// Shapes from docs/server/api-class-reports.md.
+const objective = z.object({ id: z.uuid(), text: z.string().max(LIMITS.REPORT_OBJECTIVE_MAX) });
+const subject = z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX) });
+const writer = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX) });
+
+export const reportSectionSchema = z.object({
+  subject,
+  scale: z.enum(ReportScale),
+  focus: z.string().max(LIMITS.REPORT_FOCUS_MAX),
+  objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
+  version: z.number().int().min(1),
+  writers: z.array(writer).max(LIMITS.ROSTER_LIST_MAX),
+  can_write: z.boolean(),
+});
+
+export const classReportResponseSchema = z.object({
+  data: z.object({ id: z.uuid(), month: z.string(), status: z.enum(ClassReportStatus), version: z.number().int(), subjects: z.array(reportSectionSchema).max(LIMITS.REPORT_SUBJECTS_MAX) }),
+});
+
+export const reportOverviewResponseSchema = z.object({
+  data: z.object({
+    month: z.string(),
+    status: z.enum(ClassReportStatus),
+    subjects: z.array(subject).max(LIMITS.REPORT_SUBJECTS_MAX),
+    students: z
+      .array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), homeroom: z.enum(ReportProgress), subjects: z.record(z.string(), z.enum(ReportProgress)) }))
+      .max(LIMITS.ROSTER_LIST_MAX),
+  }),
+});
+
+export const studentReportResponseSchema = z.object({
+  data: z.object({
+    student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string(), gender: z.enum(Gender) }),
+    month: z.string(),
+    status: z.enum(ClassReportStatus),
+    areas_of_growth: z.string().max(LIMITS.REPORT_TEXT_MAX),
+    goals_next_month: z.string().max(LIMITS.REPORT_TEXT_MAX),
+    classroom_support: z.string().max(LIMITS.REPORT_TEXT_MAX),
+    parental_support: z.string().max(LIMITS.REPORT_TEXT_MAX),
+    closing: z.string().max(LIMITS.REPORT_CLOSING_MAX),
+    version: z.number().int().min(0),
+    can_write: z.boolean(),
+    subjects: z.array(
+      z.object({
+        subject,
+        scale: z.enum(ReportScale),
+        objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
+        highlight: z.string().max(LIMITS.REPORT_TEXT_MAX),
+        levels: z.record(z.string(), z.number().int().min(1).max(3)),
+        version: z.number().int().min(0),
+        can_write: z.boolean(),
+      }),
+    ),
+  }),
+});
+
+export type ClassReport = z.infer<typeof classReportResponseSchema>["data"];
+export type ReportSection = z.infer<typeof reportSectionSchema>;
+export type ReportOverview = z.infer<typeof reportOverviewResponseSchema>["data"];
+export type StudentReport = z.infer<typeof studentReportResponseSchema>["data"];
+export type StudentReportSubject = StudentReport["subjects"][number];

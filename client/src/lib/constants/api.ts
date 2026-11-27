@@ -279,6 +279,7 @@ export type ApiUrl =
   | ClassStudentsPath
   | ClassRosterPath
   | ClassTeachersPath
+  | ClassReportPath
   | MtssPath
   | ClassAttendancePath
   | AttendanceOverviewPath
@@ -335,6 +336,15 @@ export const iepEvidenceDiscardPath = (planId: string, week: string, version: nu
 
 export type ClassRosterPath = `${ApiPath.CLASSES}/${string}/roster${string}`;
 export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
+export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
+
+const reportPath = (classId: string, month: string): ClassReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/monthly-reports/${encodeURIComponent(month)}`;
+export const classReportPath = reportPath;
+export const classReportSubjectPath = (classId: string, month: string, subjectId: string): ClassReportPath => `${reportPath(classId, month)}/subjects/${encodeURIComponent(subjectId)}`;
+export const classReportOverviewPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/overview`;
+export const classReportStudentPath = (classId: string, month: string, studentId: string): ClassReportPath => `${reportPath(classId, month)}/students/${encodeURIComponent(studentId)}`;
+export const classReportStudentSubjectPath = (classId: string, month: string, studentId: string, subjectId: string): ClassReportPath =>
+  `${classReportStudentPath(classId, month, studentId)}/subjects/${encodeURIComponent(subjectId)}`;
 
 // The query of the student list of a class.
 export enum RosterQuery {

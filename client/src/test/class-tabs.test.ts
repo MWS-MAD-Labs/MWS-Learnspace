@@ -29,6 +29,12 @@ describe("class tabs", () => {
     expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.INTERVENTIONS, ClassTabLabel.RECAP]);
   });
 
+  it("shows Monthly Report to whoever reads the reports, before Recap, and hides it from the rest", () => {
+    expect(labels([Permission.USE, Permission.REPORT_READ])).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.MONTHLY_REPORT, ClassTabLabel.RECAP]);
+    expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.MONTHLY_REPORT);
+    expect(visibleClassTabs([Permission.REPORT_READ], "abc").map((tab) => tab.href)).toContain("/classes/abc/monthly-report");
+  });
+
   it("hides Interventions from someone without MTSS read", () => {
     expect(labels([Permission.USE, Permission.ATTENDANCE_RECORD])).not.toContain(ClassTabLabel.INTERVENTIONS);
   });

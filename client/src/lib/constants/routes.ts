@@ -49,6 +49,7 @@ export enum ClassTab {
   INTERVENTIONS = "interventions",
   ATTENDANCE = "attendance",
   RECAP = "recap",
+  MONTHLY_REPORT = "monthly-report",
 }
 
 export const classAttendanceRoute = (classId: string, date?: string) =>
@@ -67,6 +68,8 @@ export const classInterventionRoute = (classId: string, interventionId: string) 
 
 export const MTSS_CATALOG_GOALS_ROUTE = `${Route.MTSS_CATALOG}/goals`;
 export const MTSS_CATALOG_STRATEGIES_ROUTE = `${Route.MTSS_CATALOG}/strategies`;
+
+export const classMonthlyReportRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.MONTHLY_REPORT}${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
 export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 
