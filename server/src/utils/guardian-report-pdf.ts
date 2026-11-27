@@ -104,14 +104,15 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         ],
         ["*", 48, 48, 48, 48, 48],
       );
-      const rowOf = (entry: (typeof section.earlier)[number]): TableCell[] => [{ text: weekShort(entry.week_starting), bold: true }, { text: String(entry.score), alignment: "center" }, entry.response_outcome];
+      // The score of a week is marked under its number, as it is in the table of the goal above.
+      const rowOf = (entry: (typeof section.earlier)[number]): TableCell[] => [{ text: weekShort(entry.week_starting), bold: true }, ...SCORES.map((_, index) => ({ text: entry.score === index + 1 ? MARK : "", bold: true, alignment: "center" as const })), entry.response_outcome];
       // A week says its earlier weeks; a month or a semester says every week of it, month by month, the first month first.
       const progress: TableCell[][] = weekly
         ? section.earlier.map(rowOf)
-        : groupWeeksByMonth([section.latest, ...section.earlier]).flatMap((group): TableCell[][] => [[{ text: monthTitle(group.month), bold: true, color: SCHOOL_COLOR, colSpan: 3 }, {}, {}], ...group.items.map(rowOf)]);
+        : groupWeeksByMonth([section.latest, ...section.earlier]).flatMap((group): TableCell[][] => [[{ text: monthTitle(group.month), bold: true, color: SCHOOL_COLOR, colSpan: 7 }, {}, {}, {}, {}, {}, {}], ...group.items.map(rowOf)]);
       const earlier: Content[] =
         section.earlier.length > 0
-          ? [{ text: words.earlier, bold: true, margin: [0, 0, 0, 2] }, grid([[label("Period"), label("Score", { alignment: "center" }), label("Response/Outcome")], ...progress], [90, 36, "*"])]
+          ? [{ text: words.earlier, bold: true, margin: [0, 0, 0, 2] }, grid([[label("Period"), ...SCORES.map((_, index) => label(String(index + 1), { alignment: "center" })), label("Response/Outcome")], ...progress], [90, 22, 22, 22, 22, 22, "*"])]
           : [];
       // The middle of the semester says of each goal how it began, what was done and where it stands.
       const said = copy.report_type === IepReportType.MID_SEMESTER ? snapshot.goal_notes?.find((note) => note.goal_id === section.goal.goal_id)?.text.trim() : undefined;

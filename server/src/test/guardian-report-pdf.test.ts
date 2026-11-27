@@ -140,4 +140,15 @@ describe("guardian report PDF", () => {
     for (const word of ["Progress by Week", "Documentation", "Strengths Observed This Period"]) expect(text).not.toContain(word);
     expect(JSON.stringify(guardianReportDocument({ ...mid, report_type: IepReportType.MONTHLY }))).toContain("Strengths Observed This Period");
   });
+
+  it("marks the score of each earlier week under its number, as the table of the goal does, and not as a figure", () => {
+    const entry = (week: string, score: number) => ({ entry_id: `e${week}`, week_starting: week, goal_id: copy.snapshot.goals[0]!.goal_id, score, achievement_confirmed: false, strategy_support: "Cards", response_outcome: `Greeted in ${week}` });
+    const monthly: GuardianCopy = { ...copy, report_type: IepReportType.MONTHLY, snapshot: { ...copy.snapshot, report_type: IepReportType.MONTHLY, entries: [entry("2026-09-07", 2), entry("2026-09-14", 4)] } };
+
+    const table = (guardianReportDocument(monthly).content as { table?: { body: { text?: string }[][] } }[]).flatMap((node) => (node.table ? [node.table.body] : [])).find((body) => body[0]?.some((cell) => cell.text === "Response/Outcome" && body[0]!.length === 7))!;
+
+    expect(table[0]!.map((cell) => cell.text)).toEqual(["Period", "1", "2", "3", "4", "5", "Response/Outcome"]);
+    const marks = table.slice(1).filter((row) => row.length === 7 && row[1]!.text !== undefined).map((row) => row.slice(1, 6).map((cell) => cell.text));
+    expect(marks).toEqual([["", "X", "", "", ""], ["", "", "", "X", ""]]);
+  });
 });
