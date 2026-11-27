@@ -1,4 +1,5 @@
 import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
+import type { IepStudentWords } from "./iep-report-model";
 
 export type ReportWriterResponse = { person_id: string; name: string };
 
@@ -89,6 +90,9 @@ export type ClassReportPhotoItem = { id: string; name: string; is_main: boolean 
 
 export type StudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
+  // "Grade 1 Alpha" and the people around the student, for the words a text of a level may name.
+  class_label: string | null;
+  student_words: IepStudentWords;
   month: string;
   status: ClassReportStatus;
   areas_of_growth: string;

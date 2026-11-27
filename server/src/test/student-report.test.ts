@@ -83,6 +83,10 @@ describe("what is said of each student in the monthly report of a class", () => 
     const one = (await student(ana, await signIn(homeroom))).body.data!;
     expect(one).toMatchObject({ version: 0, areas_of_growth: "", can_write: true, status: ClassReportStatus.DRAFT });
     expect(one.subjects[0]).toMatchObject({ version: 0, highlight: "", levels: {}, can_write: false });
+    // The people around the student, for the words a text of a level may name.
+    expect(one.class_label).toBe("Grade 1 Class 1a");
+    expect(one.student_words.homeroom_teachers).toEqual(["Test Teacher"]);
+    expect(one.student_words.subject_teachers).toEqual([{ subject: testSubject("Math"), name: "Test Teacher" }]);
   });
 
   it("lets the teacher of the subject write the highlight and the level of each objective, and shows the progress", async () => {

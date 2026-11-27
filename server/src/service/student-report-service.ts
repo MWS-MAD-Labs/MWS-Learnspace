@@ -7,6 +7,7 @@ import type { ReportObjective, ReportOverviewResponse, StudentReportResponse, St
 import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import type { SaveStudentReportRequest, SaveStudentSubjectRequest } from "../validation/class-report-validation";
+import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { ClassSubjectService } from "./class-subject-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
@@ -132,8 +133,12 @@ export class StudentReportService {
         };
       })
       .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
+    const meta = await reportSheetMeta(prismaClient, student.id);
+    const student_words = await reportPeople(prismaClient, student.id);
     return {
       student,
+      class_label: meta.class_label,
+      student_words,
       month: context.month,
       status: context.status,
       areas_of_growth: row?.areas_of_growth ?? "",
