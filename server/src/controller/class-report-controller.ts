@@ -6,6 +6,7 @@ import { ClassReportService } from "../service/class-report-service";
 import { ClassReportPhotoService } from "../service/class-report-photo-service";
 import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
 import { ClassReportPublicationService } from "../service/class-report-publication-service";
+import { ClassReportTextService } from "../service/class-report-text-service";
 import { ClassReportReviewService } from "../service/class-report-review-service";
 import { ClassReportSheetService } from "../service/class-report-sheet-service";
 import { ClassReportProgressService } from "../service/class-report-progress-service";
@@ -17,6 +18,22 @@ import { ClassReportValidation } from "../validation/class-report-validation";
 import { Validation } from "../validation/validation";
 
 export class ClassReportController {
+  static async texts(c: Context<{ Variables: AuthVariables }>) {
+    return c.json({ data: await ClassReportTextService.list(c.get("principal")) });
+  }
+
+  static async saveText(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.LEVEL_PARAMS, c.req.param());
+    const request = Validation.validate(ClassReportValidation.SAVE_LEVEL_TEXT, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassReportTextService.save(params.level, request, c.get("principal")) });
+  }
+
+  static async clearText(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.LEVEL_PARAMS, c.req.param());
+    await ClassReportTextService.clear(params.level, c.get("principal"));
+    return c.json({ data: true });
+  }
+
   static async queue(c: Context<{ Variables: AuthVariables }>) {
     const query = Validation.validate(ClassReportValidation.QUEUE_QUERY, c.req.query());
     return c.json({ data: await ClassReportReviewService.queue(query, c.get("principal")) });

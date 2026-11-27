@@ -136,6 +136,7 @@ model User {
   iep_program_changes            IepProgramChange[]
   iep_catalog_items              IepCatalogItem[]
   iep_narrative_templates        IepNarrativeTemplate[]
+  class_report_texts             ClassReportText[]
   iep_revision_resolved          IepRevisionItem[]
   iep_notes_resolved             IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications               IepReportPublication[]
@@ -1975,6 +1976,22 @@ model IepCatalogItem {
 
 // The words an SE teacher keeps for a score, one text for each of the five scores, for use in the narrative of a month or a semester of any of
 // their students, and then changed for that student. Each teacher has their own. The narrative of a report is a copy: it holds no link back here.
+// The words a teacher keeps for each level of the class monthly report, to put into what is written of a student in a subject and then change.
+model ClassReportText {
+  id         String   @id @default(uuid()) @db.Uuid
+  // 1 to 3: the first, second or third level of the scale of the subject.
+  level      Int
+  text       String   @db.VarChar(1500)
+  version    Int      @default(1)
+  owner_id   String   @db.Uuid
+  owner      User     @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@unique([owner_id, level])
+  @@map("class_report_texts")
+}
+
 model IepNarrativeTemplate {
   id         String   @id @default(uuid()) @db.Uuid
   // 1 (Not Yet Observed) to 5 (Independent).

@@ -97,6 +97,8 @@ export enum ClassReportErrorMessage {
   SUBJECT_REPEATED = "A subject is listed twice",
   SUBJECTS_REQUIRED = "The subjects are required",
   INVALID_SUBJECT_ID = "Invalid subject id",
+  INVALID_LEVEL_TEXT = "The level must be a whole number from 1 to 3",
+  TEXT_NOT_FOUND = "Level text not found",
   INVALID_QUEUE = "The queue must be one of the queues",
   INVALID_STAGE = "The stage must be one of the review stages",
   INVALID_PAGE = "The page must be a whole number from 1",

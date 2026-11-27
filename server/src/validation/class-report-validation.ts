@@ -12,6 +12,11 @@ const wholeNumber = (message: string, min: number, max: number) =>
     .refine((value) => value >= min && value <= max, message);
 
 export class ClassReportValidation {
+  // The words of a level, one text each; the version is given when the text is changed and left out the first time.
+  static readonly LEVEL_PARAMS = z.object({ level: z.coerce.number({ error: ClassReportErrorMessage.INVALID_LEVEL_TEXT }).int(ClassReportErrorMessage.INVALID_LEVEL_TEXT).min(1, ClassReportErrorMessage.INVALID_LEVEL_TEXT).max(3, ClassReportErrorMessage.INVALID_LEVEL_TEXT) }).strict();
+
+  static readonly SAVE_LEVEL_TEXT = z.object({ text: z.string().trim().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX), expected_version: z.number().int().min(1).optional() }).strict();
+
   // The reports of the classes a reviewer works through; the stage is the first the person holds when it is left out.
   static readonly QUEUE_QUERY = z
     .object({
@@ -119,6 +124,7 @@ export class ClassReportValidation {
     .strict();
 }
 
+export type SaveLevelTextRequest = z.infer<typeof ClassReportValidation.SAVE_LEVEL_TEXT>;
 export type ClassReportQueueQuery = z.infer<typeof ClassReportValidation.QUEUE_QUERY>;
 export type MergeSubjectRequest = z.infer<typeof ClassReportValidation.MERGE_SUBJECT>;
 export type SetGradeSubjectsRequest = z.infer<typeof ClassReportValidation.SET_SUBJECTS>;
