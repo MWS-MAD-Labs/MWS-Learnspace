@@ -210,6 +210,11 @@ export class IepController {
     return c.json({ data: await IepProgressService.get(params.id, c.get("principal")) });
   }
 
+  static async studentProgress(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepProgressService.forStudent(params.id, c.get("principal")) });
+  }
+
   static async deleteReport(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepReportService.delete(params.id, c.get("principal")) });

@@ -183,6 +183,9 @@ iepRouter.get("/report-queue", readLimiterMiddleware, ...canReview, (c) =>
 iepRouter.get("/plans/:id/progress", readLimiterMiddleware, ...canRead, (c) =>
   IepController.progress(c),
 );
+iepRouter.get("/students/:id/progress", readLimiterMiddleware, ...canRead, (c) =>
+  IepController.studentProgress(c),
+);
 iepRouter.get("/plans/:id/coverage", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportCoverage(c),
 );

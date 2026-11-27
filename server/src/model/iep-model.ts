@@ -215,6 +215,13 @@ export type IepProgressGoal = {
   points: { week_starting: string; score: number }[];
 };
 
+// How each goal of a student went over the whole school year: a goal carried from one month to the next is one series, with a score for each week written.
+export type IepStudentProgressResponse = {
+  goals: { chain_id: string; number: number; goal_text: string; status: "ACTIVE" | "ACHIEVED"; points: { week_starting: string; score: number }[] }[];
+  semesters: { id: string; name: string; start_date: string; end_date: string }[];
+  summary: { active_goals: number; achieved_goals: number; weeks_submitted: number; weeks_expected: number; reports_awaiting_review: number };
+};
+
 export type IepProgressResponse = {
   goals: IepProgressGoal[];
   summary: {

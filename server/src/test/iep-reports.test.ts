@@ -9,7 +9,7 @@ import { env } from "../lib/env";
 import * as mailer from "../lib/mailer";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
-import type { IepProgressResponse, IepStudentListResponse } from "../model/iep-model";
+import type { IepProgressResponse, IepStudentListResponse, IepStudentProgressResponse } from "../model/iep-model";
 import type { IepProgramResponse } from "../model/iep-program-model";
 import { type GuardianCopy, type IepCoverageResponse, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
 import { addDays, todayIn } from "../utils/date";
@@ -1018,6 +1018,25 @@ describe("progress and the review marker", () => {
     expect(res.summary).toMatchObject({ active_goals: 1, achieved_goals: 0, weeks_submitted: 1, weeks_expected: 1, reports_awaiting_review: 0 });
     await prismaClient.iepGoal.update({ where: { id: goalId }, data: { status: "ACHIEVED", achieved_at: new Date() } });
     expect((await progress(planId, await signIn(teacher, READER))).body.data!.summary).toMatchObject({ active_goals: 0, achieved_goals: 1 });
+  });
+
+  it("gives the whole school year of a student, a goal carried into the next plan as one series, and refuses a student out of reach", async () => {
+    const { planId, goalId } = await weekPlan("ana", teacher, W2);
+    const cookie = await signIn(teacher, READER);
+    const ofStudent = (who: string) => call<IepStudentProgressResponse>("GET", `/api/iep/students/${world.id("ana")}/progress`, who);
+    // A goal of another plan that carries on this one is the same goal.
+    const carried = await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId } });
+    const other = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana"), id: { not: planId } } }).catch(() => null);
+
+    const res = (await ofStudent(cookie)).body.data!;
+
+    expect(res.goals).toHaveLength(1);
+    expect(res.goals[0]).toMatchObject({ chain_id: carried.origin_goal_id ?? goalId, number: 1, status: "ACTIVE" });
+    expect(res.goals[0]!.points.map((point) => point.week_starting)).toEqual([W2]);
+    expect(res.summary).toMatchObject({ active_goals: 1, achieved_goals: 0, weeks_submitted: 1, weeks_expected: 1 });
+    expect(res.semesters.length).toBeGreaterThan(0);
+    expect(other).toBeNull();
+    expect((await call<IepStudentProgressResponse>("GET", `/api/iep/students/${world.id("ana")}/progress`, await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).status).toBe(403);
   });
 
   it("counts the reports that wait for the stage of the caller, and refuses a student out of reach", async () => {
