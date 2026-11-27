@@ -6,17 +6,18 @@
 
   // The months of the school year in a card beside the page of the month, as the card of weeks is beside the page of a week: the month
   // looked at is marked, and each says where its report stands.
-  type Props = { rows: readonly MonthPanelRow[]; selected: string; onselect: (month: string) => void };
-  let { rows, selected, onselect }: Props = $props();
+  // A report of the class uses the same card for its months and its students: `title` names it, and `split` off keeps a name whole.
+  type Props = { rows: readonly MonthPanelRow[]; selected: string; onselect: (month: string) => void; title?: string; split?: boolean };
+  let { rows, selected, onselect, title = IepMonthSectionText.MONTHS, split = true }: Props = $props();
 </script>
 
-<aside class="rail" aria-label={IepMonthSectionText.MONTHS}>
-  <h2>{IepMonthSectionText.MONTHS}</h2>
+<aside class="rail" aria-label={title}>
+  <h2>{title}</h2>
   <ul>
     {#each rows as row (row.month)}
       <li>
         <button type="button" class="month" class:selected={row.month === selected} aria-current={row.month === selected ? "true" : undefined} disabled={!row.hasPlan} title={row.title} aria-label={row.title} onclick={() => onselect(row.month)}>
-          <span class="name">{monthLabelParts(row.label).name}<span class="year">{monthLabelParts(row.label).year}</span></span>
+          <span class="name">{split ? monthLabelParts(row.label).name : row.label}{#if split}<span class="year">{monthLabelParts(row.label).year}</span>{/if}</span>
           <span class="word">{row.word}</span>
           <span class="bar" aria-hidden="true" style="--n: {row.stages.length}">
             {#each row.stages as level, index (index)}

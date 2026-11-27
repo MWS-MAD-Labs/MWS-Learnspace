@@ -1,7 +1,10 @@
-import { ClassReportStatus, ReportProgress, SCALE_LEVEL_NAMES, type ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportStatus, ClassReportText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
+import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
+import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
+import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import type { ReportSection, StudentReportSubject } from "#lib/validation/class-report.ts";
+import type { ReportOverview, ReportSection, StudentReport, StudentReportSubject } from "#lib/validation/class-report.ts";
 
 export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -44,3 +47,67 @@ export const objectivesBody = (drafts: readonly ObjectiveDraft[]) => drafts.filt
 // A level is kept only for an objective the subject still has.
 export const levelsBody = (subject: StudentReportSubject, levels: Record<string, number>) =>
   Object.fromEntries(subject.objectives.filter((objective) => levels[objective.id] !== undefined).map((objective) => [objective.id, levels[objective.id]!]));
+
+// The cards beside the pages of the report, in the shape of the IEP's: the months to move between, the students to move between.
+const NONE = StageLevel.NONE;
+
+export const progressLevel = (progress: ReportProgress) => (progress === ReportProgress.DONE ? StageLevel.FULL : progress === ReportProgress.PARTIAL ? StageLevel.HALF : NONE);
+
+// The twelve months up to this one or the one looked at, each marked with where the report of the month looked at stands.
+export function monthRailRows(selected: string, overview: ReportOverview | null, now: Date = new Date()): MonthPanelRow[] {
+  const last = [monthOf(now), selected].sort().at(-1)!;
+  return Array.from({ length: 12 }, (_, index) => shiftMonth(last, index - 11)).map((month) => {
+    const here = month === selected && overview !== null;
+    const everyone = overview?.students.map((row) => studentProgress(row)) ?? [];
+    const word = here ? STATUS_LABEL[overview.status] : ClassReportText.OPEN;
+    const level = !here || everyone.length === 0 ? NONE : everyone.every((value) => value === ReportProgress.DONE) ? StageLevel.FULL : everyone.every((value) => value === ReportProgress.EMPTY) ? NONE : StageLevel.HALF;
+    return { month, label: monthLabel(month), item: null, word, stages: [level], title: `${monthLabel(month)}: ${word}`, hasPlan: true };
+  });
+}
+
+// How far one student is, over every subject and the homeroom part.
+export function studentProgress(row: ReportOverview["students"][number]): ReportProgress {
+  const all = [row.homeroom, ...Object.values(row.subjects)];
+  return all.every((value) => value === ReportProgress.DONE) ? ReportProgress.DONE : all.every((value) => value === ReportProgress.EMPTY) ? ReportProgress.EMPTY : ReportProgress.PARTIAL;
+}
+
+export function studentRailRows(overview: ReportOverview): MonthPanelRow[] {
+  return overview.students.map((row) => {
+    const word = PROGRESS_LABEL[studentProgress(row)];
+    return {
+      month: row.id,
+      label: row.full_name,
+      item: null,
+      word,
+      stages: [...overview.subjects.map((subject) => progressLevel(row.subjects[subject.id] ?? ReportProgress.EMPTY)), progressLevel(row.homeroom)],
+      title: `${row.full_name}: ${word}`,
+      hasPlan: true,
+    };
+  });
+}
+
+export const reportSectionId = (subjectId: string) => `report-subject-${subjectId}`;
+export const homeroomSectionId = (field: ReportHomeroomField) => `report-home-${field}`;
+
+export const HOMEROOM_LABEL: Record<ReportHomeroomField, ClassReportText> = {
+  [ReportHomeroomField.AREAS_OF_GROWTH]: ClassReportText.AREAS_OF_GROWTH,
+  [ReportHomeroomField.GOALS_NEXT_MONTH]: ClassReportText.GOALS_NEXT_MONTH,
+  [ReportHomeroomField.CLASSROOM_SUPPORT]: ClassReportText.CLASSROOM_SUPPORT,
+  [ReportHomeroomField.PARENTAL_SUPPORT]: ClassReportText.PARENTAL_SUPPORT,
+  [ReportHomeroomField.CLOSING]: ClassReportText.CLOSING,
+};
+
+export const HOMEROOM_MAX: Record<ReportHomeroomField, number> = {
+  [ReportHomeroomField.AREAS_OF_GROWTH]: LIMITS.REPORT_TEXT_MAX,
+  [ReportHomeroomField.GOALS_NEXT_MONTH]: LIMITS.REPORT_TEXT_MAX,
+  [ReportHomeroomField.CLASSROOM_SUPPORT]: LIMITS.REPORT_TEXT_MAX,
+  [ReportHomeroomField.PARENTAL_SUPPORT]: LIMITS.REPORT_TEXT_MAX,
+  [ReportHomeroomField.CLOSING]: LIMITS.REPORT_CLOSING_MAX,
+};
+
+// The sections of the document of a student, for the card of sections beside it: each subject, then each part of the homeroom teacher.
+export function reportSectionItems(student: StudentReport): SectionItem[] {
+  const subjects: [string, string, boolean][] = student.subjects.map((entry) => [reportSectionId(entry.subject.id), entry.subject.name, entry.highlight.trim().length > 0]);
+  const home: [string, string, boolean][] = Object.values(ReportHomeroomField).map((field) => [homeroomSectionId(field), HOMEROOM_LABEL[field], student[field].trim().length > 0]);
+  return [...subjects, ...home].map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
+}

@@ -72,6 +72,10 @@ export const MTSS_CATALOG_STRATEGIES_ROUTE = `${Route.MTSS_CATALOG}/strategies`;
 
 export const classMonthlyReportRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.MONTHLY_REPORT}${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
+// One student of the monthly report of a class: the document of the month.
+export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string) =>
+  `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month })}`;
+
 export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 
 export enum GuardianRoute {

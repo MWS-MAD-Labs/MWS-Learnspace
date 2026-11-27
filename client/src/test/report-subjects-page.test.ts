@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, gradeSubjectsPath } from "#lib/constants/api.ts";
@@ -31,24 +31,22 @@ describe("the report subjects page", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("lists every subject with the ones of the grade ticked and their scale", async () => {
+  it("lists every subject with the ones of the grade ticked and their scale, and no bar to save until something changes", async () => {
     mockApi({ [ApiPath.GRADES]: [ok(setup([{ id: MATH, name: "Mathematics", scale: "EXPLORING" }]))] });
     render(Page);
 
-    const row = within(await screen.findByRole("row", { name: /Mathematics/ }));
-    expect(row.getByRole("checkbox")).toBeChecked();
-    expect(within(screen.getByRole("row", { name: /Art/ })).getByRole("checkbox")).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(await screen.findByRole("checkbox", { name: "In Report: Mathematics" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "In Report: Art" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: /Exploring, Emerging, Thriving/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
-  it("saves the subjects ticked with their scale, only after something changed", async () => {
+  it("saves the subjects ticked with their scale from the bar that appears once something changed", async () => {
     const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup())], [gradeSubjectsPath(GRADE)]: [ok({})] });
     render(Page);
-    await userEvent.click(within(await screen.findByRole("row", { name: /Art/ })).getByRole("checkbox"));
-    const save = screen.getByRole("button", { name: "Save" });
-    expect(save).toBeEnabled();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "In Report: Art" }));
 
-    await userEvent.click(save);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: ART, scale: "BEGINNER" }] });
   });

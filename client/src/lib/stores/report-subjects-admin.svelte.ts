@@ -17,6 +17,11 @@ export class ReportSubjectsAdminState {
   readonly #baseline = new Baseline(() => this.chosen);
 
   readonly grade = $derived(this.setup?.grades.find((row) => row.id === this.gradeId) ?? null);
+  // Something differs from what is saved, so the bar that saves is shown.
+  get dirty() {
+    return this.grade !== null && this.#baseline.dirty;
+  }
+
   get canSave() {
     return this.grade !== null && !this.saving && this.#baseline.dirty;
   }

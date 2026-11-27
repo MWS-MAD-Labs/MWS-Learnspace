@@ -16,6 +16,14 @@ export enum ClassReportStatus {
   APPROVED = "APPROVED",
 }
 
+export enum ReportHomeroomField {
+  AREAS_OF_GROWTH = "areas_of_growth",
+  GOALS_NEXT_MONTH = "goals_next_month",
+  CLASSROOM_SUPPORT = "classroom_support",
+  PARENTAL_SUPPORT = "parental_support",
+  CLOSING = "closing",
+}
+
 export const REPORT_LEVELS = [1, 2, 3] as const;
 
 export const SCALE_LEVEL_NAMES: Record<ReportScale, readonly [string, string, string]> = {
@@ -49,6 +57,9 @@ export enum ReportSubjectsText {
   SAVE = "Save",
   SAVED = "Saved.",
   SAVE_FAILED = "It could not be saved.",
+  CANCEL = "Cancel",
+  EDITING = "Setting the subjects of the grade",
+  SUBJECTS_TITLE = "Subjects",
   HINT = "A subject chosen here is in the monthly report of every class of the grade. Homeroom writes a subject that has no subject teacher in the class.",
 }
 
@@ -88,4 +99,20 @@ export enum ClassReportText {
   CONFLICT = "Someone saved this first. Reload and try again.",
   NO_OBJECTIVES = "The teacher of this subject has not written the objectives yet.",
   WRITTEN_BY = "Written by",
+  MONTHS = "Months",
+  STUDENTS = "Students",
+  SECTIONS = "Sections",
+  SUBJECTS = "Subjects",
+  SUBJECTS_CAPTION = "Subjects of the report",
+  SCALE = "Scale",
+  NOT_WRITTEN = "Not written yet.",
+  NOT_MARKED = "Not marked yet.",
+  EDIT = "Edit Section",
+  EDITING = "Editing this section",
+  BACK = "Back to Overview",
+  OPEN = "Open",
+  FOCUS_SAVED = "Learning Focus and Objectives",
+  LEVEL = "Level",
+  NO_REPORT = "No report",
+  EDITING_NOTE = "Learning Focus and Objectives are the same for every student of the class.",
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, Checkbox, EmptyState, ErrorState, InlineLoader, PageHeader, Select, Table } from "#lib/components/ui/index.ts";
+  import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import { ActionBar, Checkbox, EmptyState, ErrorState, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ReportScale, ReportSubjectsText, SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
@@ -10,11 +11,6 @@
 
   const allowed = session.user?.permissions.includes(Permission.REPORT_MANAGE) ?? false;
   const admin = new ReportSubjectsAdminState();
-  const columns = [
-    { key: "subject", label: ReportSubjectsText.SUBJECT },
-    { key: "in", label: ReportSubjectsText.IN_REPORT },
-    { key: "scale", label: ReportSubjectsText.SCALE },
-  ];
   const scaleOptions = Object.values(ReportScale).map((value) => ({ value, label: SCALE_LABEL[value] }));
 
   onMount(() => {
@@ -23,13 +19,7 @@
 </script>
 
 <section class="page">
-  <PageHeader title={ReportSubjectsText.TITLE}>
-    {#snippet action()}
-      {#if allowed && admin.status === LoadStatus.OK && admin.grade}
-        <Button label={ReportSubjectsText.SAVE} loading={admin.saving} disabled={!admin.canSave} onclick={() => admin.save()} />
-      {/if}
-    {/snippet}
-  </PageHeader>
+  <PageHeader title={ReportSubjectsText.TITLE} />
 
   {#if !allowed || admin.status === LoadStatus.FORBIDDEN}
     <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
@@ -37,32 +27,42 @@
     {#if admin.setup.grades.length === 0}
       <EmptyState title={ReportSubjectsText.NO_GRADES} />
     {:else}
-      <p class="hint">{ReportSubjectsText.HINT}</p>
-      <div class="grade">
-        <Select
-          id="report-grade"
-          label={ReportSubjectsText.GRADE}
-          options={admin.setup.grades.map((row) => ({ value: row.id, label: row.unit ? `${row.unit.name}: ${row.name}` : row.name }))}
-          value={admin.gradeId}
-          onchange={(value) => admin.pick(value)}
-        />
-      </div>
-      {#if admin.setup.subjects.length === 0}
-        <EmptyState title={ReportSubjectsText.NO_SUBJECTS} />
-      {:else}
-        <Table {columns} rows={admin.setup.subjects} rowKey={(row) => row.id} caption={ReportSubjectsText.CAPTION}>
-          {#snippet cell(row, column)}
-            {#if column.key === "subject"}
-              {row.name}
-            {:else if column.key === "in"}
-              <Checkbox id="report-in-{row.id}" label="{ReportSubjectsText.IN_REPORT}: {row.name}" hideLabel checked={row.id in admin.chosen} onchange={(on) => admin.toggle(row.id, on)} />
-            {:else if row.id in admin.chosen}
-              <Select id="report-scale-{row.id}" label="{ReportSubjectsText.SCALE}: {row.name}" hideLabel options={scaleOptions} value={admin.chosen[row.id]} onchange={(value) => admin.setScale(row.id, value)} />
-            {/if}
-          {/snippet}
-        </Table>
-      {/if}
-      {#if admin.refusal}<p class="refusal" role="alert">{admin.refusal}</p>{/if}
+      <IepDocSection plain id="report-grade-section" number={1} title={ReportSubjectsText.GRADE}>
+        <p class="muted">{ReportSubjectsText.HINT}</p>
+        <div class="grade">
+          <Select
+            id="report-grade"
+            label={ReportSubjectsText.GRADE}
+            options={admin.setup.grades.map((row) => ({ value: row.id, label: row.unit ? `${row.unit.name}: ${row.name}` : row.name }))}
+            value={admin.gradeId}
+            onchange={(value) => admin.pick(value)}
+          />
+        </div>
+      </IepDocSection>
+      <IepDocSection plain id="report-subjects-section" number={2} title={ReportSubjectsText.SUBJECTS_TITLE} refusal={admin.refusal}>
+        {#if admin.setup.subjects.length === 0}
+          <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
+        {:else}
+          <dl class="read">
+            {#each admin.setup.subjects as subject (subject.id)}
+              <div>
+                <dt>{subject.name}</dt>
+                <dd class="subject">
+                  <Checkbox id="report-in-{subject.id}" label="{ReportSubjectsText.IN_REPORT}: {subject.name}" checked={subject.id in admin.chosen} onchange={(on) => admin.toggle(subject.id, on)} />
+                  {#if subject.id in admin.chosen}
+                    <Select id="report-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel options={scaleOptions} value={admin.chosen[subject.id]} onchange={(value) => admin.setScale(subject.id, value)} />
+                  {/if}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+        {/if}
+      </IepDocSection>
+    {/if}
+    {#if admin.dirty}
+      <ActionBar label={ReportSubjectsText.EDITING} cancelLabel={ReportSubjectsText.CANCEL} saveLabel={ReportSubjectsText.SAVE} form="report-subjects-form" saving={admin.saving} disabled={!admin.canSave} oncancel={() => admin.pick(admin.gradeId)} onsave={() => admin.save()}>
+        {admin.grade?.name}
+      </ActionBar>
     {/if}
   {:else if admin.status === LoadStatus.UNAVAILABLE || admin.status === LoadStatus.NOT_FOUND}
     <ErrorState title={ReportSubjectsText.FAILED} onretry={() => admin.load()} />
@@ -78,7 +78,7 @@
     gap: var(--space-4);
   }
 
-  .hint {
+  .muted {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
@@ -88,7 +88,10 @@
     max-width: 20rem;
   }
 
-  .refusal {
-    color: var(--color-danger);
+  .subject {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    align-items: center;
   }
 </style>
