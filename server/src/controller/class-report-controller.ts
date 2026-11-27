@@ -46,6 +46,10 @@ export class ClassReportController {
     return c.json({ data: await StudentReportService.saveSubject(params.id, params.month, params.student_id, params.subject_id, request, c.get("principal")) });
   }
 
+  static async gradeSetup(c: Context<{ Variables: AuthVariables }>) {
+    return c.json({ data: await ClassSubjectService.setup(c.get("principal")) });
+  }
+
   static async gradeSubjects(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassReportValidation.GRADE_PARAMS, c.req.param());
     return c.json({ data: await ClassSubjectService.forGrade(params.id, c.get("principal")) });

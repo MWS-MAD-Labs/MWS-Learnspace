@@ -3,7 +3,7 @@ import { web } from "../application/web";
 import { ReportSubjectSource } from "../constants/class-report";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
-import type { ClassReportSubjectResponse, GradeSubjectsResponse } from "../model/class-report-model";
+import type { ClassReportSubjectResponse, GradeSetupResponse, GradeSubjectsResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { centralId } from "./academic-fixtures";
@@ -93,6 +93,21 @@ describe("the subjects of a class for its monthly report", () => {
     FakeCentral.grant(people.create("report-unitless").sub, { permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE] });
     expect((await call("GET", `/api/grades/${grade}/subjects`, own)).status).toBe(403);
     expect((await call<GradeSubjectsResponse>("PUT", `/api/grades/${grade}/subjects`, manager, { subjects: [] })).body.data!.subjects).toEqual([]);
+  });
+
+  it("lists the grades the person manages with their subjects, and every subject, for the screen that sets them", async () => {
+    const manager = await signIn(people.create("report-setup"), [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION]);
+    const art = await subjectId("Art");
+    const gradeOfClass = await gradeId("Class 1a");
+    expect((await call("PUT", `/api/grades/${await gradeId("Class 1a")}/subjects`, manager, { subjects: [{ subject_id: art, scale: "EXPLORING" }] })).status).toBe(200);
+
+    const res = await call<GradeSetupResponse>("GET", "/api/grades", manager);
+
+    expect(res.status).toBe(200);
+    const grade = res.body.data!.grades.find((row) => row.id === gradeOfClass)!;
+    expect(grade.subjects).toEqual([{ id: art, name: testSubject("Art"), scale: "EXPLORING" }]);
+    expect(res.body.data!.subjects.map((row) => row.name)).toEqual(expect.arrayContaining([testSubject("Art"), testSubject("Math")]));
+    expect((await call("GET", "/api/grades", await signIn(homeroom))).status).toBe(403);
   });
 
   it("is seen only by a teacher of the class or whoever sees the classes of its unit", async () => {

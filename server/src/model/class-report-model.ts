@@ -7,6 +7,12 @@ export type ClassReportSubjectResponse = { subject: { id: string; name: string }
 
 export type GradeSubjectsResponse = { grade: { id: string; name: string }; subjects: { id: string; name: string; scale: ReportScale }[] };
 
+// What the screen that sets the subjects of the grades needs: the grades the person manages with the subjects each has, and every subject that can be chosen.
+export type GradeSetupResponse = {
+  subjects: { id: string; name: string }[];
+  grades: { id: string; name: string; unit: { id: string; name: string } | null; subjects: { id: string; name: string; scale: ReportScale }[] }[];
+};
+
 export type ReportObjective = { id: string; text: string };
 
 // One subject of the monthly report of a class: what it taught and aimed at in the month, the same for every student of the class.

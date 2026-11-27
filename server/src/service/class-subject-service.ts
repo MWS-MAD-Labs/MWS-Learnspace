@@ -4,7 +4,7 @@ import { ResponseError } from "../error/response-error";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ClassReportSubjectResponse, GradeSubjectsResponse, ReportWriterResponse } from "../model/class-report-model";
+import type { ClassReportSubjectResponse, GradeSetupResponse, GradeSubjectsResponse, ReportWriterResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
 import type { SetGradeSubjectsRequest } from "../validation/class-report-validation";
 import { ClassAccessService } from "./class-access-service";
@@ -54,6 +54,24 @@ export class ClassSubjectService {
       const scale = scales.get(subject.id) ?? ReportScale.BEGINNER;
       return own ? { subject, scale, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own } : { subject, scale, source: ReportSubjectSource.HOMEROOM, writers: homeroomWriters };
     });
+  }
+
+  // The grades of the units the person manages, each with its subjects, and every subject there is.
+  static async setup(principal: AuthPrincipal): Promise<GradeSetupResponse> {
+    if (!principal.user.permissions.includes(Permission.REPORT_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    const scope = await UnitScopeService.of(principal);
+    const where = scope.all ? {} : scope.unitId ? { unit_id: scope.unitId } : { id: { in: [] } };
+    const grades = await prismaClient.grade.findMany({
+      where,
+      select: { id: true, name: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true } } } } },
+    });
+    const subjects = await prismaClient.subject.findMany({ select: { id: true, name: true } });
+    return {
+      subjects: subjects.sort(byName),
+      grades: grades
+        .map((grade) => ({ id: grade.id, name: grade.name, unit: grade.unit, subjects: grade.subjects.map((row) => ({ ...row.subject, scale: row.scale })).sort(byName) }))
+        .sort((a, b) => (a.unit?.name ?? "").localeCompare(b.unit?.name ?? "") || a.name.localeCompare(b.name, undefined, { numeric: true })),
+    };
   }
 
   static async forGrade(gradeId: string, principal: AuthPrincipal): Promise<GradeSubjectsResponse> {

@@ -10,6 +10,8 @@ export const gradeRouter = new Hono<{ Variables: AuthVariables }>();
 
 const canUse = [authMiddleware, requirePermission(Permission.USE)] as const;
 
+gradeRouter.get("/", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ClassReportController.gradeSetup(c));
+
 gradeRouter.get("/:id/subjects", readLimiterMiddleware, ...canUse, (c) => ClassReportController.gradeSubjects(c));
 
 gradeRouter.put("/:id/subjects", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ClassReportController.setGradeSubjects(c));
