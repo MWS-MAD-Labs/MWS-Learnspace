@@ -12,28 +12,27 @@ describe("class tabs", () => {
     ["an auditor", [Permission.USE, Permission.AUDIT_READ]],
   ])("hides Attendance for %s", (_who, permissions) => {
     expect(canUseAttendanceTab(permissions)).toBe(false);
-    expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.RECAP]);
+    expect(labels(permissions)).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS]);
   });
 
   it.each([
     ["a homeroom teacher", [Permission.USE, Permission.ATTENDANCE_RECORD]],
     ["an attendance admin, who corrects", [Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE]],
-  ])("shows Attendance for %s, after Students and Teachers, before Recap", (_who, permissions) => {
-    expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.ATTENDANCE, ClassTabLabel.RECAP]);
+  ])("shows Attendance for %s, after Students and Teachers", (_who, permissions) => {
+    expect(labels(permissions)).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.ATTENDANCE]);
   });
 
   it.each([
     ["an MTSS reader", [Permission.USE, Permission.MTSS_READ]],
     ["an MTSS writer", [Permission.USE, Permission.MTSS_READ, Permission.MTSS_WRITE]],
   ])("shows Interventions for %s, after Teachers", (_who, permissions) => {
-    expect(labels(permissions)).toEqual([ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.INTERVENTIONS, ClassTabLabel.RECAP]);
+    expect(labels(permissions)).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.INTERVENTIONS]);
   });
 
-  it("shows Overview first, before Students, and Monthly Report before Recap, to whoever reads the reports, and neither to the rest", () => {
-    expect(labels([Permission.USE, Permission.REPORT_READ])).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.MONTHLY_REPORT, ClassTabLabel.RECAP]);
+  it("shows Overview first, before Students, to everyone, and Monthly Report last, to whoever reads the reports", () => {
+    expect(labels([Permission.USE, Permission.REPORT_READ])).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.MONTHLY_REPORT]);
     expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.MONTHLY_REPORT);
-    expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.OVERVIEW);
-    expect(visibleClassTabs([Permission.REPORT_READ], "abc").map((tab) => tab.href)).toEqual(["/classes/abc/overview", "/classes/abc", "/classes/abc/teachers", "/classes/abc/monthly-report", "/classes/abc/recap"]);
+    expect(visibleClassTabs([Permission.REPORT_READ], "abc").map((tab) => tab.href)).toEqual(["/classes/abc/overview", "/classes/abc", "/classes/abc/teachers", "/classes/abc/monthly-report"]);
   });
 
   it("hides Interventions from someone without MTSS read", () => {
@@ -41,6 +40,6 @@ describe("class tabs", () => {
   });
 
   it("points every tab at its own class", () => {
-    expect(visibleClassTabs([Permission.ATTENDANCE_RECORD], "abc").map((tab) => tab.href)).toEqual(["/classes/abc", "/classes/abc/teachers", "/classes/abc/attendance", "/classes/abc/recap"]);
+    expect(visibleClassTabs([Permission.ATTENDANCE_RECORD], "abc").map((tab) => tab.href)).toEqual(["/classes/abc/overview", "/classes/abc", "/classes/abc/teachers", "/classes/abc/attendance"]);
   });
 });

@@ -11,7 +11,7 @@ vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", () => ({ page: { params: { id: "7c1e0000-0000-4000-8000-000000000001" } } }));
 
-const { default: RecapPage } = await import("../routes/(app)/classes/[id]/recap/+page.svelte");
+const { default: RecapPage } = await import("#lib/components/recap/ClassAttendanceOverview.svelte");
 
 const TODAY = "2026-11-02";
 const recapPath = (from: string, to: string) => classAttendanceRecapPath(CLASS_ID, from, to);
@@ -37,7 +37,7 @@ const choose = async (label: string) => {
 };
 const requested = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls.map(([input]) => String(input)).filter((url) => url.includes("/recap"));
 
-describe("recap tab", () => {
+describe("the attendance part of the class Overview", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(`${TODAY}T03:00:00Z`));

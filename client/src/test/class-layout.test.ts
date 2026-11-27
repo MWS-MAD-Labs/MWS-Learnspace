@@ -33,7 +33,7 @@ describe("/classes/[id] layout", () => {
     await screen.findByRole("heading", { level: 1, name: "Grade 1 Alpha" });
     expect(screen.queryByRole("link", { name: ClassTabLabel.ATTENDANCE })).toBeNull();
     expect(screen.getByRole("link", { name: ClassTabLabel.STUDENTS })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: ClassTabLabel.RECAP })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: ClassTabLabel.OVERVIEW })).toBeInTheDocument();
   });
 
   it("shows the class header, the tabs with the current one marked, and the tab", async () => {

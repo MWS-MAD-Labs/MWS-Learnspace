@@ -126,11 +126,17 @@ export enum ClassTableText {
   ATTENDANCE_FAILED = "Could not load attendance for this day.",
 }
 
+// The parts of the Overview of a class.
+export enum ClassOverviewText {
+  MONTHLY_REPORT = "Monthly Report",
+  ATTENDANCE = "Attendance",
+  INTERVENTIONS = "Interventions",
+}
+
 export enum ClassTabLabel {
   OVERVIEW = "Overview",
   STUDENTS = "Students",
   ATTENDANCE = "Attendance",
-  RECAP = "Recap",
   TEACHERS = "Teachers",
   INTERVENTIONS = "Interventions",
   MONTHLY_REPORT = "Monthly Report",
@@ -2192,6 +2198,7 @@ export enum RosterDurationText {
 }
 
 export enum InterventionText {
+  OPEN_LIST = "Open Interventions",
   CAPTION = "Interventions of the class",
   STATS = "Interventions by status",
   LOADING = "Loading interventions",

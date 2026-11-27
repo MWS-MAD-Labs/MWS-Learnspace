@@ -23,7 +23,7 @@ vi.mock("$app/state", () => ({
 }));
 
 const { default: ReportPage } = await import("../routes/(app)/classes/[id]/monthly-report/+page.svelte");
-const { default: OverviewPage } = await import("../routes/(app)/classes/[id]/overview/+page.svelte");
+const { default: OverviewPage } = await import("#lib/components/class-report/ClassMonthlyOverview.svelte");
 const { default: StudentPage } = await import("../routes/(app)/classes/[id]/monthly-report/students/[studentId]/+page.svelte");
 
 const MONTH = "2026-11";

@@ -25,7 +25,7 @@ const pick = (source: Record<string, string>, keys: string[]) => keys.map((key) 
 
 const LABELS: Record<string, string[]> = {
   ButtonLabel: Object.values(ButtonLabel),
-  ClassTabLabel: pick(ClassTabLabel, ["STUDENTS", "ATTENDANCE", "RECAP"]),
+  ClassTabLabel: pick(ClassTabLabel, ["STUDENTS", "ATTENDANCE"]),
   NavLabel: Object.values(NavLabel),
   NavSectionLabel: Object.values(NavSectionLabel),
   TeacherRoleText: Object.values(TeacherRoleText),

@@ -52,7 +52,6 @@ export enum ClassTab {
   TEACHERS = "teachers",
   INTERVENTIONS = "interventions",
   ATTENDANCE = "attendance",
-  RECAP = "recap",
   MONTHLY_REPORT = "monthly-report",
 }
 
@@ -87,7 +86,6 @@ export const classMonthlyReportStudentRoute = (classId: string, studentId: strin
 export const classMonthlyReportSheetRoute = (classId: string, studentId: string, month: string) =>
   `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}/sheet?${new URLSearchParams({ month })}`;
 
-export const classRecapRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.RECAP}`;
 
 export enum GuardianRoute {
   HOME = "/guardian",
