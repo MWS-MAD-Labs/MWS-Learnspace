@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { AttendanceController } from "../controller/attendance-controller";
 import { ClassController } from "../controller/class-controller";
+import { ClassReportController } from "../controller/class-report-controller";
 import { authMiddleware } from "../middleware/auth-middleware";
 import { requirePermission } from "../middleware/permission-middleware";
 import { readLimiterMiddleware, writeLimiterMiddleware } from "../middleware/rate-limiter";
@@ -15,6 +16,8 @@ const canUse = [authMiddleware, requirePermission(Permission.USE)] as const;
 classRouter.get("/", readLimiterMiddleware, ...canUse, (c) => ClassController.list(c));
 
 classRouter.get("/:id/students", readLimiterMiddleware, ...canUse, (c) => ClassController.listStudents(c));
+
+classRouter.get("/:id/report-subjects", readLimiterMiddleware, ...canUse, (c) => ClassReportController.classSubjects(c));
 
 classRouter.get("/:id/roster", readLimiterMiddleware, ...canUse, (c) => ClassController.roster(c));
 

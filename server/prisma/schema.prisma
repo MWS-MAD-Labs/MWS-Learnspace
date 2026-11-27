@@ -241,6 +241,7 @@ model Grade {
   classes            Class[]
   additional_classes ClassAdditionalGrade[]
   students           Student[]
+  subjects           GradeSubject[]
   synced_at          DateTime
   created_at         DateTime               @default(now())
   updated_at         DateTime               @updatedAt
@@ -286,11 +287,25 @@ model Subject {
   name_key             String               @unique @db.VarChar(100)
   name                 String               @db.VarChar(100)
   teaching_assignments TeachingAssignment[]
+  grades               GradeSubject[]
   synced_at            DateTime
   created_at           DateTime             @default(now())
   updated_at           DateTime             @updatedAt
 
   @@map("subjects")
+}
+
+// The subjects a grade has for the class monthly reports, chosen in Learnspace; the subjects of the assignments of its classes count as well.
+model GradeSubject {
+  id         String   @id @default(uuid()) @db.Uuid
+  grade_id   String   @db.Uuid
+  grade      Grade    @relation(fields: [grade_id], references: [id], onDelete: Cascade)
+  subject_id String   @db.Uuid
+  subject    Subject  @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+
+  @@unique([grade_id, subject_id])
+  @@map("grade_subjects")
 }
 
 // Central has no assignment id, so rows are matched by class, role, subject and member.

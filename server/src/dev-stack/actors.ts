@@ -51,7 +51,7 @@ export const DEV_ACTORS: readonly DevActor[] = [
     id: "kepala-sekolah",
     name: "Kepala Sekolah",
     role: "Principal",
-    permissions: [Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_APPROVE, Permission.DIRECTORY_READ, Permission.IEP_READ, Permission.IEP_APPROVE, Permission.MTSS_READ, Permission.MTSS_MANAGE],
+    permissions: [Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_APPROVE, Permission.DIRECTORY_READ, Permission.IEP_READ, Permission.IEP_APPROVE, Permission.MTSS_READ, Permission.MTSS_MANAGE, Permission.REPORT_READ, Permission.REPORT_MANAGE],
     unit: UnitKey.ELEMENTARY,
     entitled: true,
     covers: "UAT-16 to 19, 26, 29, 12, 13",
@@ -70,7 +70,7 @@ export const DEV_ACTORS: readonly DevActor[] = [
     entitled: true,
     covers: "UAT-29",
   }),
-  spec({ n: 9, code: "I", id: "koordinator-se", name: "Koordinator SE", role: "SE Coordinator", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE, Permission.IEP_READ, Permission.IEP_MANAGE, Permission.IEP_CALENDAR, Permission.MTSS_READ, Permission.MTSS_MANAGE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-30, 31, 33, IEP" }),
+  spec({ n: 9, code: "I", id: "koordinator-se", name: "Koordinator SE", role: "SE Coordinator", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE, Permission.IEP_READ, Permission.IEP_MANAGE, Permission.IEP_CALENDAR, Permission.MTSS_READ, Permission.MTSS_MANAGE, Permission.REPORT_READ, Permission.REPORT_MANAGE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-30, 31, 33, IEP, class reports" }),
   spec({ n: 10, code: "J", id: "guru-se-dua", name: "Guru SE 2", role: "Special Education Teacher", permissions: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD, Permission.IEP_READ, Permission.IEP_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-32, 33, IEP" }),
   spec({ n: 11, code: "K", id: "super-admin", name: "Super Admin", role: "Super Admin", permissions: Object.values(Permission).filter((key) => key !== Permission.USE), unit: UnitKey.ELEMENTARY, entitled: true, covers: "Menjelajah semua menu" }),
   spec({
