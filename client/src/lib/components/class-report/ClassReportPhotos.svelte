@@ -110,26 +110,26 @@
     font-size: var(--text-sm);
   }
 
-  // Two to a row, the main one across both: the shape of the photos of a report on its sheet.
+  // Small pictures to look at and handle, as many to a row as fit; the sheet shows them large. The main one is told by its mark and a border.
   .grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
-
-    .main {
-      grid-column: 1 / -1;
-    }
   }
 
   .photo {
     position: relative;
     overflow: hidden;
-    border: 1px solid var(--color-border-subtle);
+    border: 2px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-sunken);
+
+    &.main {
+      border-color: var(--color-primary);
+    }
 
     img {
       display: block;

@@ -206,7 +206,7 @@ export enum ClassReportText {
   PHOTO_REMOVED = "Photo removed.",
   PHOTO_FULL = "The student has the most photos. Remove one to add another.",
   PHOTO_COUNT_ERROR = "A student may have 7 photos at most.",
-  PHOTO_NOTE = "One photo is the main one and is shown larger. The first one you add is the main one.",
+  PHOTO_NOTE = "The main photo is marked, and is shown larger on the report. The first one you add is the main one.",
   OVERVIEW_TITLE = "Overview",
   STUDENT = "Student",
   HOMEROOM = "Homeroom",
