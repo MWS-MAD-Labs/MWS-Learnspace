@@ -35,6 +35,28 @@ export const STATUS_LABEL: Record<ClassReportStatus, string> = {
   [ClassReportStatus.APPROVED]: "Approved",
 };
 
+export enum ReportSubjectsText {
+  TITLE = "Report Subjects",
+  LOADING = "Loading the grades...",
+  FAILED = "The grades could not be loaded.",
+  GRADE = "Grade",
+  CAPTION = "Subjects of the grade",
+  SUBJECT = "Subject",
+  IN_REPORT = "In Report",
+  SCALE = "Scale",
+  NO_GRADES = "There is no grade to set yet.",
+  NO_SUBJECTS = "No subject is known yet. A subject appears once a teacher is assigned to it in Central.",
+  SAVE = "Save",
+  SAVED = "Saved.",
+  SAVE_FAILED = "It could not be saved.",
+  HINT = "A subject chosen here is in the monthly report of every class of the grade. Homeroom writes a subject that has no subject teacher in the class.",
+}
+
+export const SCALE_LABEL: Record<ReportScale, string> = {
+  [ReportScale.EXPLORING]: "Exploring, Emerging, Thriving",
+  [ReportScale.BEGINNER]: "Beginner, Developing, Achieved",
+};
+
 export enum ClassReportText {
   OVERVIEW_TITLE = "Overview",
   STUDENT = "Student",

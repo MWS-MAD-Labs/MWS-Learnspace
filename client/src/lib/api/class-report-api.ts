@@ -1,9 +1,11 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, gradeSubjectsPath, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
+  gradeSetupResponseSchema,
+  type GradeSetup,
   reportOverviewResponseSchema,
   studentReportResponseSchema,
   type ClassReport,
@@ -43,4 +45,12 @@ export async function saveStudentSubject(classId: string, month: string, student
 
 export async function saveStudentReport(classId: string, month: string, studentId: string, body: StudentSaveBody): Promise<ChangeResult<StudentReport>> {
   return change(await putJsonWithRefresh(classReportStudentPath(classId, month, studentId), body), [HttpStatus.OK], parseStudent);
+}
+
+export const fetchGradeSetup = (): Promise<ApiResult<GradeSetup>> => read(ApiPath.GRADES, gradeSetupResponseSchema);
+
+export type GradeSubjectsBody = { subjects: { subject_id: string; scale: string }[] };
+
+export async function saveGradeSubjects(gradeId: string, body: GradeSubjectsBody): Promise<ChangeResult<true>> {
+  return change(await putJsonWithRefresh(gradeSubjectsPath(gradeId), body), [HttpStatus.OK], () => true as const);
 }

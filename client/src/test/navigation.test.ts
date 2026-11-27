@@ -94,6 +94,15 @@ describe("visibleNavSections", () => {
     expect(sectionOf([Permission.USE, Permission.ATTENDANCE_READ, Permission.ATTENDANCE_MANAGE])).toBe(NavSectionId.ADMIN);
   });
 
+  it("shows Report Subjects, under Administration, only to whoever manages the reports", () => {
+    const sectionOf = (permissions: Permission[]) =>
+      visibleNavSections(permissions).find((section) => section.items.some((item) => item.label === NavLabel.REPORT_SUBJECTS))?.id;
+
+    expect(sectionOf([Permission.USE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE])).toBeUndefined();
+    expect(sectionOf([Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE])).toBe(NavSectionId.ADMIN);
+  });
+
   it("shows Observations to anyone who may read or record them, and not to a manager alone", () => {
     const has = (permissions: Permission[]) =>
       visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.OBSERVATIONS));

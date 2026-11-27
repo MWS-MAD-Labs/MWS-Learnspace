@@ -64,3 +64,22 @@ export type ReportSection = z.infer<typeof reportSectionSchema>;
 export type ReportOverview = z.infer<typeof reportOverviewResponseSchema>["data"];
 export type StudentReport = z.infer<typeof studentReportResponseSchema>["data"];
 export type StudentReportSubject = StudentReport["subjects"][number];
+
+export const gradeSetupResponseSchema = z.object({
+  data: z.object({
+    subjects: z.array(subject).max(LIMITS.SUBJECTS_MAX),
+    grades: z
+      .array(
+        z.object({
+          id: z.uuid(),
+          name: z.string().max(LIMITS.GRADE_NAME_MAX),
+          unit: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+          subjects: z.array(subject.extend({ scale: z.enum(ReportScale) })).max(LIMITS.REPORT_SUBJECTS_MAX),
+        }),
+      )
+      .max(LIMITS.GRADES_MAX),
+  }),
+});
+
+export type GradeSetup = z.infer<typeof gradeSetupResponseSchema>["data"];
+export type SetupGrade = GradeSetup["grades"][number];

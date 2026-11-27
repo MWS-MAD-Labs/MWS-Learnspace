@@ -1,0 +1,64 @@
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiPath, gradeSubjectsPath } from "#lib/constants/api.ts";
+import { ClassText } from "#lib/constants/copy.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { session } from "#lib/stores/session.svelte.ts";
+import { validMe } from "./auth-fixtures.ts";
+import { mockApi, ok } from "./academic-fixtures.ts";
+
+vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
+
+const { default: Page } = await import("../routes/(app)/report-subjects/+page.svelte");
+
+const GRADE = "9a000000-0000-4000-8000-000000000001";
+const MATH = "5a000000-0000-4000-8000-000000000001";
+const ART = "5a000000-0000-4000-8000-000000000002";
+const UNIT = "1a000000-0000-4000-8000-000000000001";
+const setup = (chosen: { id: string; name: string; scale: string }[] = []) => ({
+  subjects: [{ id: ART, name: "Art" }, { id: MATH, name: "Mathematics" }],
+  grades: [{ id: GRADE, name: "Grade 1", unit: { id: UNIT, name: "Elementary" }, subjects: chosen }],
+});
+const putBody = (fetchMock: ReturnType<typeof mockApi>) => {
+  const call = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "PUT")!;
+  return JSON.parse(String(call[1]!.body));
+};
+
+describe("the report subjects page", () => {
+  beforeEach(() => {
+    session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE] };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("lists every subject with the ones of the grade ticked and their scale", async () => {
+    mockApi({ [ApiPath.GRADES]: [ok(setup([{ id: MATH, name: "Mathematics", scale: "EXPLORING" }]))] });
+    render(Page);
+
+    const row = within(await screen.findByRole("row", { name: /Mathematics/ }));
+    expect(row.getByRole("checkbox")).toBeChecked();
+    expect(within(screen.getByRole("row", { name: /Art/ })).getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("saves the subjects ticked with their scale, only after something changed", async () => {
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup())], [gradeSubjectsPath(GRADE)]: [ok({})] });
+    render(Page);
+    await userEvent.click(within(await screen.findByRole("row", { name: /Art/ })).getByRole("checkbox"));
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeEnabled();
+
+    await userEvent.click(save);
+
+    expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: ART, scale: "BEGINNER" }] });
+  });
+
+  it("shows nothing to someone who may not manage the reports", async () => {
+    session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ] };
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup())] });
+    render(Page);
+
+    expect(await screen.findByText(ClassText.FORBIDDEN_TITLE)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

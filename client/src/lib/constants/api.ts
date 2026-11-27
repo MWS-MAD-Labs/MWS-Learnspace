@@ -16,6 +16,7 @@ export enum ApiPath {
   IEP_STUDENTS = "/api/iep/students",
   AUDIT_SUMMARY = "/api/audit-summary",
   SCHOOL_HOURS = "/api/school-hours",
+  GRADES = "/api/grades",
   GUARDIAN_PORTAL = "/api/guardian-portal",
   GUARDIAN_PORTAL_PERIODS = "/api/guardian-portal/periods",
   DIRECTORY_STUDENTS = "/api/directory/students",
@@ -280,6 +281,7 @@ export type ApiUrl =
   | ClassRosterPath
   | ClassTeachersPath
   | ClassReportPath
+  | GradeSubjectsPath
   | MtssPath
   | ClassAttendancePath
   | AttendanceOverviewPath
@@ -336,6 +338,8 @@ export const iepEvidenceDiscardPath = (planId: string, week: string, version: nu
 
 export type ClassRosterPath = `${ApiPath.CLASSES}/${string}/roster${string}`;
 export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
+export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
+export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
 
 const reportPath = (classId: string, month: string): ClassReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/monthly-reports/${encodeURIComponent(month)}`;
