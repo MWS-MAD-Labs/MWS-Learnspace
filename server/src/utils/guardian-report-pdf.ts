@@ -43,6 +43,8 @@ const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(i
 const periodLabel = (start: string, end: string) => `${dayLabel(start)} to ${dayLabel(end)} ${end.slice(0, 4)}`;
 // "Week 2, Nov": the week of the month, four at most, as the sheet says it before the school calendar is known.
 const weekShort = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.slice(8, 10)) - 1) / 7) + 1)}, ${MONTHS[Number(week.slice(5, 7)) - 1]}`;
+// "Week 2": under its month, which the heading above already says.
+const weekOnly = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.slice(8, 10)) - 1) / 7) + 1)}`;
 const weekName = (week: string) => `Week ${Math.min(4, Math.floor((Number(week.slice(8, 10)) - 1) / 7) + 1)}, ${MONTHS_LONG[Number(week.slice(5, 7)) - 1]} ${week.slice(0, 4)}`;
 const lines = (text: string) => splitPoints(text);
 // "July 2026", the month a group of weeks is under.
@@ -82,7 +84,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
       if (!weekly) body.push([{ text: monthTitle(group.month), bold: true, color: SCHOOL_COLOR, colSpan: width }, ...(many ? [{}] : [])]);
       for (const week of group.items) {
         const stack: Content = { stack: pick(week).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) };
-        body.push(many ? [{ text: weekShort(week.week_starting), bold: true, color: "#555555" }, stack] : [stack]);
+        body.push(many ? [{ text: weekly ? weekShort(week.week_starting) : weekOnly(week.week_starting), bold: true, color: "#555555" }, stack] : [stack]);
       }
     }
     return [grid(body, many ? [70, "*"] : ["*"], { dontBreakRows: true })];
@@ -107,7 +109,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         ["*", 48, 48, 48, 48, 48],
       );
       // The score of a week is marked under its number, as it is in the table of the goal above.
-      const rowOf = (entry: (typeof section.earlier)[number]): TableCell[] => [{ text: weekShort(entry.week_starting), bold: true }, ...SCORES.map((_, index) => ({ text: entry.score === index + 1 ? MARK : "", bold: true, alignment: "center" as const })), entry.response_outcome];
+      const rowOf = (entry: (typeof section.earlier)[number]): TableCell[] => [{ text: weekly ? weekShort(entry.week_starting) : weekOnly(entry.week_starting), bold: true }, ...SCORES.map((_, index) => ({ text: entry.score === index + 1 ? MARK : "", bold: true, alignment: "center" as const })), entry.response_outcome];
       // A week says its earlier weeks; a month or a semester says every week of it, month by month, the first month first.
       const progress: TableCell[][] = weekly
         ? section.earlier.map(rowOf)

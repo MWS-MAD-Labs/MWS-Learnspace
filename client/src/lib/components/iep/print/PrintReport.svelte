@@ -8,7 +8,7 @@
   import { monthYearLabel } from "#lib/utils/school-date.ts";
   import SchoolFooter from "./SchoolFooter.svelte";
   import SchoolLetterhead from "./SchoolLetterhead.svelte";
-  import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekShortLabel } from "#lib/utils/iep-evidence.ts";
+  import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekNumberLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { REPORT_TYPE_LABEL, groupWeeksByMonth, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes, reportWords, type ReportSheet } from "#lib/utils/iep-report.ts";
 
   // A report as the school keeps it on paper: a table for the facts, a table for each goal with its score marked, the scoring guide, then
@@ -52,7 +52,7 @@
           {#if group.title}<tr><th scope="rowgroup" colspan="2" class="month-row">{group.title}</th></tr>{/if}
           {#each group.items as week (week.week_starting)}
             <tr>
-              {#if manyWeeks}<th scope="row" class="when-col">{weekShortLabel(week.week_starting)}</th>{/if}
+              {#if manyWeeks}<th scope="row" class="when-col">{group.title ? weekNumberLabel(week.week_starting) : weekShortLabel(week.week_starting)}</th>{/if}
               <td>{#each pick(week) as paragraph, index (index)}<p>{paragraph}</p>{/each}</td>
             </tr>
           {/each}
@@ -195,7 +195,7 @@
               {#if group.title}<tr><th scope="rowgroup" colspan="7" class="month-row">{group.title}</th></tr>{/if}
               {#each group.items as entry (entry.entry_id)}
                 <tr>
-                  <th scope="row">{weekShortLabel(entry.week_starting)}</th>
+                  <th scope="row">{group.title ? weekNumberLabel(entry.week_starting) : weekShortLabel(entry.week_starting)}</th>
                   {#each SCORES as score (score)}<td class="mark-col">{entry.score === Number(score) ? IepPrintText.MARK : ""}</td>{/each}
                   <td>{entry.response_outcome}</td>
                 </tr>

@@ -31,7 +31,7 @@ const copy: GuardianCopy = {
 describe("guardian report PDF", () => {
   it("lays out the sheet the staff print: the facts, each goal with its score, strategy and outcome, the guide, the notes with the special note", () => {
     const text = JSON.stringify(guardianReportDocument(copy));
-    for (const word of ["MONTHLY IEP PROGRESS REPORT", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Progress by Week", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3, Nov", "Coordinator SE", "November 2026"]) expect(text).toContain(word);
+    for (const word of ["MONTHLY IEP PROGRESS REPORT", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Progress by Week", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3", "Coordinator SE", "November 2026"]) expect(text).toContain(word);
   });
 
   it("opens with the letterhead of the school, headings in a light ground of its colour with letters in it, and a footer on every page", () => {
@@ -159,7 +159,7 @@ describe("guardian report PDF", () => {
     const tables = (guardianReportDocument(monthly).content as { table?: { body: { text?: string }[][] } }[]).flatMap((node) => (node.table ? [node.table.body] : []));
     const strengths = tables.find((body) => body[0]?.[0]?.text === "B. Strengths Observed This Period")!;
 
-    expect(strengths.map((row) => row[0]!.text)).toEqual(["B. Strengths Observed This Period", "September 2026", "Week 1, Sep", "October 2026", "Week 1, Oct"]);
+    expect(strengths.map((row) => row[0]!.text)).toEqual(["B. Strengths Observed This Period", "September 2026", "Week 1", "October 2026", "Week 1"]);
     expect(tables.some((body) => body[0]?.[0]?.text?.startsWith("C. "))).toBe(false);
   });
 });

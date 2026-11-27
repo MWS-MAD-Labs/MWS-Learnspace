@@ -74,6 +74,8 @@ export const weekLabelParts = (week: string): [string, string] => {
 };
 
 // "Week 2, Nov", for a column or a list where the long name does not fit. The long name goes in a tooltip.
+// "Week 2": the week under its month, which the heading above says already.
+export const weekNumberLabel = (week: string) => `Week ${weekOfMonth(week)}`;
 export const weekShortLabel = (week: string) => `Week ${weekOfMonth(week)}, ${shortMonthLabel(monthStartOf(week))}`;
 
 // A week with a note about it: "Week 2, Nov (Not written)" in a cell, "Week 2, November 2026 (9 Nov to 15 Nov), Not written"
