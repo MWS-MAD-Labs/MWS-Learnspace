@@ -70,20 +70,22 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
   const weekly = copy.report_type === IepReportType.WEEKLY;
   const mid = copy.report_type === IepReportType.MID_SEMESTER;
   const when = weekly ? weekName(copy.period_start) : periodLabel(copy.period_start, copy.period_end);
-  // The notes of a week under the name of its week, and for a month or a semester under the month, the first month first.
-  const weeks = (pick: (note: (typeof notes)[number]) => string[]): Content => {
-    const one = (week: (typeof notes)[number]): Content[] => {
-      const items = pick(week);
-      const head: Content[] = notes.length > 1 ? [{ text: weekShort(week.week_starting), bold: true, fontSize: 9 }] : [];
-      return items.length === 0 ? [] : [{ stack: [...head, ...items.map((text): Content => ({ text, margin: [0, 0, 0, 2] }))], margin: [0, 0, 0, 4] }];
-    };
-    if (weekly) return { stack: notes.flatMap(one) };
-    return {
-      stack: groupWeeksByMonth(notes).flatMap((group): Content[] => {
-        const body = group.items.flatMap(one);
-        return body.length === 0 ? [] : [{ text: monthTitle(group.month), bold: true, color: SCHOOL_COLOR, margin: [0, 2, 0, 2] }, ...body];
-      }),
-    };
+  // The notes of the weeks in a table of their own under a heading: each week in a row with its name in a narrow column, under its month, the first
+  // month first; a week with nothing to say is left out. A weekly report has the one week, so the rows have no name.
+  const noteTable = (title: string, pick: (note: (typeof notes)[number]) => string[]): Content[] => {
+    const groups = (weekly ? [{ month: "", items: notes }] : groupWeeksByMonth(notes)).map((group) => ({ ...group, items: group.items.filter((week) => pick(week).length > 0) })).filter((group) => group.items.length > 0);
+    if (groups.length === 0) return [];
+    const many = notes.length > 1;
+    const width = many ? 2 : 1;
+    const body: TableCell[][] = [[label(title, { colSpan: width }), ...(many ? [{}] : [])]];
+    for (const group of groups) {
+      if (!weekly) body.push([{ text: monthTitle(group.month), bold: true, color: SCHOOL_COLOR, colSpan: width }, ...(many ? [{}] : [])]);
+      for (const week of group.items) {
+        const stack: Content = { stack: pick(week).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) };
+        body.push(many ? [{ text: weekShort(week.week_starting), bold: true, color: "#555555" }, stack] : [stack]);
+      }
+    }
+    return [grid(body, many ? [70, "*"] : ["*"], { dontBreakRows: true })];
   };
   const goalTables: Content[] = groups.flatMap((group) =>
     group.sections.flatMap((section, position): Content[] => {
@@ -145,19 +147,10 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
       // What the teacher made of the period and what the parents are asked to do, after the scores they stand on.
       ...(snapshot.narrative?.trim() ? [grid([[label(words.observation)], [{ stack: lines(snapshot.narrative).map((text): Content => ({ text, margin: [0, 0, 0, 2] })) }]], ["*"])] : []),
       ...(snapshot.recommendations?.length ? [grid([[label(words.recommendations)], [{ ul: snapshot.recommendations, margin: [0, 0, 0, 2] }]], ["*"])] : []),
-      grid(
-        [
-          [label(`B. ${words.strengths}`)],
-          [weeks((week) => lines(week.strengths))],
-          [label(`C. ${words.challenges}`)],
-          [weeks((week) => lines(week.challenges))],
-          [label("Special Note")],
-          [weeks((week) => (week.special_note ? lines(week.special_note) : []))],
-          [label("D. Home-School Connection")],
-          [weeks((week) => week.home_school_points)],
-        ],
-        ["*"],
-      ),
+      ...noteTable(`B. ${words.strengths}`, (week) => lines(week.strengths)),
+      ...noteTable(`C. ${words.challenges}`, (week) => lines(week.challenges)),
+      ...noteTable("Special Note", (week) => (week.special_note ? lines(week.special_note) : [])),
+      ...noteTable("D. Home-School Connection", (week) => week.home_school_points),
       ...documentation,
   ];
   // The middle of the semester as the school writes it: the goals, a table of scores with the score marked, what was said of each goal, and what the

@@ -151,4 +151,15 @@ describe("guardian report PDF", () => {
     const marks = table.slice(1).filter((row) => row.length === 7 && row[1]!.text !== undefined).map((row) => row.slice(1, 6).map((cell) => cell.text));
     expect(marks).toEqual([["", "X", "", "", ""], ["", "", "", "X", ""]]);
   });
+
+  it("sets the notes of the weeks in a table for each part, a row for each week under its month with its name in a narrow column", () => {
+    const week = (day: string, strengths: string) => ({ week_starting: day, strengths, challenges: "", special_note: null, home_school_points: [] });
+    const monthly: GuardianCopy = { ...copy, report_type: IepReportType.MONTHLY, snapshot: { ...copy.snapshot, report_type: IepReportType.MONTHLY, period_start: "2026-09-01", period_end: "2026-10-31", week_notes: [week("2026-09-07", "Calm at the start"), week("2026-10-05", "Read aloud")] } };
+
+    const tables = (guardianReportDocument(monthly).content as { table?: { body: { text?: string }[][] } }[]).flatMap((node) => (node.table ? [node.table.body] : []));
+    const strengths = tables.find((body) => body[0]?.[0]?.text === "B. Strengths Observed This Period")!;
+
+    expect(strengths.map((row) => row[0]!.text)).toEqual(["B. Strengths Observed This Period", "September 2026", "Week 1, Sep", "October 2026", "Week 1, Oct"]);
+    expect(tables.some((body) => body[0]?.[0]?.text?.startsWith("C. "))).toBe(false);
+  });
 });
