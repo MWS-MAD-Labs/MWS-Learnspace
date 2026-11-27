@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import IepGoalCard from "#lib/components/iep/IepGoalCard.svelte";
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
-  import IepClosingSummary from "#lib/components/iep/IepClosingSummary.svelte";
+  import IepPlanSummaries from "#lib/components/iep/IepPlanSummaries.svelte";
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
   import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
@@ -12,8 +12,8 @@
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import { Button, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
-  import { IepGoalListText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
-  import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus } from "#lib/constants/iep.ts";
+  import { IepClosingText, IepGoalListText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
+  import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
@@ -38,16 +38,16 @@
   // The week that closes a month, a half of the semester or the semester shows what that period gathered: the goals of every week of it.
   const running = new IepRunningReportsState(state.studentId);
   const closing = $derived(design?.plan?.closing ?? []);
-  const loadClosing = () => (design?.plan ? running.load({ id: design.plan.id, period_start: state.weekLooked }, state.isThisWeek, closing.map((kind) => CLOSING_TYPE[kind])) : Promise.resolve());
+  const loadClosing = () => (design?.plan ? running.load({ id: design.plan.id, period_start: state.weekLooked }, state.isThisWeek, [IepReportType.WEEKLY, ...closing.map((kind) => CLOSING_TYPE[kind])]) : Promise.resolve());
 
   $effect(() => {
-    if (design?.plan && closing.length > 0) void loadClosing();
+    if (design?.plan) void loadClosing();
   });
 
   // The sections of the plan, for the card beside the page: which hold something.
   const planNotes = $derived(design ? notesOf(design.notes, null) : []);
   $effect(() => {
-    state.sections = design ? planSectionItems({ context: design.student.special_need_types.length > 0 && design.supports.length > 0, notes: planNotes.length, goals: design.goals.length }) : [];
+    state.sections = design ? planSectionItems({ summary: design.plan ? running.items.length > 0 : undefined, context: design.student.special_need_types.length > 0 && design.supports.length > 0, notes: planNotes.length, goals: design.goals.length }) : [];
   });
   onDestroy(() => {
     state.sections = [];
@@ -63,22 +63,24 @@
   {#if next}
     <IepNextStep {next} />
   {/if}
-  {#if design.plan && closing.length > 0}
-    <IepClosingSummary studentId={design.student.id} {closing} {running} onretry={() => loadClosing()} />
+  {#if design.plan}
+    <IepDocSection plain id={PLAN_SECTION.SUMMARY} number={1} title={IepClosingText.SECTION}>
+      <IepPlanSummaries studentId={design.student.id} {closing} {running} onretry={() => loadClosing()} />
+    </IepDocSection>
   {/if}
   {#if askForEvidence}
     <IepEvidenceHint studentId={design.student.id} />
   {/if}
   <!-- Marking a plan ready and the notes of the coordinator are made on the page of the review, not among the tabs of the IEP. -->
-  <IepDocSection id={PLAN_SECTION.CONTEXT} number={1} title={IepText.LEARNING_CONTEXT}>
+  <IepDocSection plain id={PLAN_SECTION.CONTEXT} number={design.plan ? 2 : 1} title={IepText.LEARNING_CONTEXT}>
     <IepLearningContext student={design.student} hasSupportTeacher={design.supports.length > 0} titled={false} />
   </IepDocSection>
   {#if planNotes.length > 0}
-    <IepDocSection id={PLAN_SECTION.NOTES} number={2} title={IepNoteText.PLAN_NOTES}>
+    <IepDocSection plain id={PLAN_SECTION.NOTES} number={design.plan ? 3 : 2} title={IepNoteText.PLAN_NOTES}>
       <IepNoteList notes={planNotes} {state} canWrite={design.can_write} canManage={design.can_manage} />
     </IepDocSection>
   {/if}
-  <IepDocSection id={PLAN_SECTION.GOALS} number={planNotes.length > 0 ? 3 : 2} title={IepPlanText.GOALS_TITLE}>
+  <IepDocSection plain id={PLAN_SECTION.GOALS} number={(design.plan ? 1 : 0) + (planNotes.length > 0 ? 3 : 2)} title={IepPlanText.GOALS_TITLE}>
     {#if design.can_write}
       <div class="actions">
         <Button label={IepText.ADD_GOAL} onclick={() => goto(state.goalAddress(null))} />

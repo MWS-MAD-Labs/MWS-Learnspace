@@ -286,7 +286,7 @@ describe("/iep/students/[id]", () => {
     expect(within(goal).getByText(TEACHER.name)).toBeInTheDocument();
     expect(screen.getByText("Grade 1 Alpha")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Learning Context$/ })).toBeInTheDocument();
-      expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(expect.arrayContaining(["1Learning Context", "2Goals"]));
+      expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(expect.arrayContaining(["1Summary", "2Learning Context", "3Goals"]));
     expect(screen.getByText("Uses visual prompts and short instructions.")).toBeInTheDocument();
     expect(screen.getByText("Additional processing time.")).toBeInTheDocument();
   });

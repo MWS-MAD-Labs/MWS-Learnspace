@@ -235,23 +235,31 @@ const SEMESTER_RECOMMENDATIONS = [
 
 const clamp = (value: number) => Math.max(1, Math.min(5, Math.round(value)));
 
-// The goals of one month: a goal for each of the three skills, following the short term goals of the semester (the first for the first three
-// months, the second after), with a score for each week that climbs a little more from month to month.
+// The goals of the semester as the months carry them: a goal begins in one month and is carried into the next until it is reached or the semester
+// ends. Reading the words is reached in September, and the second stage of reading begins in October.
+const THREADS = [
+  { skill: "read" as const, stage: 0, from: 0, to: 2, rate: 0.33, offset: 0.4 },
+  { skill: "focus" as const, stage: 0, from: 0, to: 4, rate: 0.17, offset: 0 },
+  { skill: "write" as const, stage: 0, from: 0, to: 4, rate: 0.15, offset: -0.2 },
+  { skill: "read" as const, stage: 1, from: 3, to: 4, rate: 0.3, offset: 0 },
+];
+const SKILLS = ["read", "focus", "write"] as const;
+
+// The goals of one month: those carried from the month before, in their order, then the goals that begin in it, each with a score for every week
+// that climbs a little more from month to month and, for a goal that is reached, a five in its last week and nothing after.
 function scriptOf(monthIndex: number, shortGoals: string[]): MonthScript {
-  const stage = monthIndex < 3 ? 0 : 1;
-  const skills = ["read", "focus", "write"] as const;
-  const offset = { read: 0.4, focus: 0, write: -0.5 };
-  const goals = skills.map((skill, position) => {
-    const scores = Array.from({ length: 5 }, (_, week) => clamp(1 + (monthIndex * 4.6 + week) / 4.6 * 0.95 + offset[skill]));
-    // The first reading goal is reached in the third month: the last week is a five and nothing more is written for it.
-    const reached = skill === "read" && monthIndex === 2;
-    const climbing = reached ? [...scores.slice(0, 3), 5, 0] : scores;
+  const active = THREADS.filter((thread) => thread.from <= monthIndex && monthIndex <= thread.to);
+  const goals = [...active.filter((thread) => thread.from < monthIndex), ...active.filter((thread) => thread.from === monthIndex)].map((thread) => {
+    const reached = thread.skill === "read" && thread.stage === 0 && monthIndex === thread.to;
+    const climbing = Array.from({ length: 5 }, (_, week) => clamp(1 + ((monthIndex - thread.from) * 5 + week) * thread.rate + thread.offset));
+    const scores = reached ? [Math.min(climbing[0]!, 3), Math.min(climbing[1]!, 4), Math.min(climbing[2]!, 4), 5, 0] : climbing;
     return {
-      text: STATEMENT[skill][stage]!,
-      strategy: STRATEGY[skill][stage]!,
-      scores: climbing,
-      outcomes: climbing.map((score) => OUTCOMES[skill][Math.max(1, score) - 1]!),
-      shortGoalId: shortGoals[position * 2 + stage] ?? null,
+      text: STATEMENT[thread.skill][thread.stage]!,
+      strategy: STRATEGY[thread.skill][thread.stage]!,
+      scores,
+      outcomes: scores.map((score) => OUTCOMES[thread.skill][Math.max(1, score) - 1]!),
+      shortGoalId: shortGoals[SKILLS.indexOf(thread.skill) * 2 + thread.stage] ?? null,
+      carried: thread.from < monthIndex,
     };
   });
   const monthText = MONTHS[monthIndex]!;
@@ -351,4 +359,20 @@ export async function refreshIepMidNotes({ studentId }: { studentId: string }): 
     await prismaClient.iepReportPublication.update({ where: { id: copy.id }, data: { snapshot: { ...held, snapshot: { ...held.snapshot, narrative: "", goal_notes } } as never } });
   }
   return { reportId: mid.id, goals };
+}
+
+// Takes away everything of the IEP of a student, in the order the records hold on to each other, so the semester can be written again. For the UAT only.
+export async function resetIepOfStudent(studentId: string): Promise<void> {
+  const own = { student_id: studentId };
+  await prismaClient.iepReportPublication.deleteMany({ where: { report: own } });
+  await prismaClient.iepReport.deleteMany({ where: own });
+  await prismaClient.iepAttachment.deleteMany({ where: own });
+  await prismaClient.iepEvidenceEntry.deleteMany({ where: { evidence: own } });
+  await prismaClient.iepWeeklyEvidence.deleteMany({ where: own });
+  await prismaClient.iepChange.deleteMany({ where: own });
+  await prismaClient.iepChange.deleteMany({ where: { plan: own } });
+  await prismaClient.iepPlanNote.deleteMany({ where: { plan: own } });
+  await prismaClient.iepGoal.deleteMany({ where: { plan: own } });
+  await prismaClient.iepPlan.deleteMany({ where: own });
+  await prismaClient.iepProgram.deleteMany({ where: own });
 }

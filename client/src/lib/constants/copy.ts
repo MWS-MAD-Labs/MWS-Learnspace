@@ -1666,6 +1666,8 @@ export enum IepProgressText {
   CHART_TITLE = "Goal Progress",
   CHART_LABEL = "Scores of the goals over the weeks",
   LEGEND = "Goals in the chart",
+  SHOW_ALL = "Show All",
+  SHOW_LATEST = "Latest Six",
   FILTER = "Show",
   ALL = "All",
   MONTH = "Month",
@@ -2078,6 +2080,15 @@ export enum IepRunningText {
 
 // The week that closes a period shows what the period gathered, in place of the plan of the week alone.
 export enum IepClosingText {
+  SECTION = "Summary",
+  WEEK = "Week Summary",
+  OPEN_WEEK = "Open Week",
+  OPEN_MONTH = "Open Month",
+  OPEN_MID_SEMESTER = "Open Mid Semester",
+  OPEN_SEMESTER = "Open Semester",
+  WEEK_NONE = "The week has no report yet. It is made once the week is submitted.",
+  SCORE = "Score",
+  PROGRESS = "Progress",
   MONTH = "Month Summary",
   MID_SEMESTER = "Mid Semester Summary",
   SEMESTER = "Semester Summary",

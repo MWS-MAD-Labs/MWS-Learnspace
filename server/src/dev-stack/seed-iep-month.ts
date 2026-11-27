@@ -9,11 +9,13 @@ import { IepPlanAutomationService } from "../service/iep-plan-automation-service
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
+import { serializable } from "../utils/iep-transaction";
 import { parseIsoDate } from "../utils/date";
 import { planUnits } from "../utils/iep-plan-period";
 import type { IepEvidenceEntryRequest } from "../validation/iep-evidence-validation";
 
-type GoalSpec = { text: string; strategy: string[]; scores: number[]; outcomes: string[]; shortGoalId?: string | null };
+// `carried` is a goal the plan takes from the month before, as the system does; the goals that are carried come first, in the order they had.
+type GoalSpec = { text: string; strategy: string[]; scores: number[]; outcomes: string[]; shortGoalId?: string | null; carried?: boolean };
 type NoteSpec = { strengths: string; challenges: string; special_note: string | null; home: string[] };
 // What is written for the month: its goals with the score and the words of each week, the notes of the weeks, and what the teacher writes over the month.
 export type MonthScript = { goals: GoalSpec[]; notes: NoteSpec[]; narrative: string; recommendations: string[]; photoWeeks: number[] };
@@ -97,7 +99,14 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
   if ((await prismaClient.iepWeeklyEvidence.count({ where: { plan_id: planId } })) > 0) throw new Error(`The plan of ${month} already has evidence; choose another month or student.`);
 
   const weeks = planUnits(period.start, period.end, period.weeks ?? 1).map((unit) => unit.start).filter((start) => start <= today).slice(0, 5);
-  for (const goal of written.goals) await IepService.addGoal(planId, { goal_points: [goal.text], strategy_points: goal.strategy, short_goal_id: goal.shortGoalId ?? null }, teacher);
+  // The goals still active in the month before carry into this one, as they do when the teacher opens it.
+  const carriedCount = written.goals.filter((goal) => goal.carried).length;
+  if (carriedCount > 0) {
+    const filled = await serializable((tx) => IepService.fillFromPrevious(tx, planId, teacher));
+    const have = await prismaClient.iepGoal.count({ where: { plan_id: planId } });
+    if (!filled || have !== carriedCount) throw new Error(`The plan of ${month} carried ${have} goals from the month before, not ${carriedCount}.`);
+  }
+  for (const goal of written.goals.filter((item) => !item.carried)) await IepService.addGoal(planId, { goal_points: [goal.text], strategy_points: goal.strategy, short_goal_id: goal.shortGoalId ?? null }, teacher);
   const design = await IepService.getPlan(planId, teacher);
   const ready = await IepService.setReadiness(planId, { expected_version: design.version, readiness: IepReadiness.READY }, coordinator);
   const goals = ready.goals;

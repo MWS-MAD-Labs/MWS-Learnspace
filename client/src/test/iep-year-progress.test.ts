@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ALL_RANGE, filterPoints, monthsOfGoals, weeksOfGoals } from "#lib/utils/iep-progress.ts";
@@ -40,7 +40,6 @@ describe("the chart of the goals", () => {
     expect(container.querySelectorAll("circle")).toHaveLength(5);
     expect(screen.getByRole("img", { name: "Scores" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Goal 2, .*: 5 Independent/)).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Goals in the chart" })).getAllByRole("listitem")).toHaveLength(2);
   });
 });
 
@@ -56,5 +55,16 @@ describe("the choice of the stretch of the year", () => {
     expect(container.querySelectorAll("circle")).toHaveLength(1);
     expect(screen.getByText("Goal words 1")).toBeInTheDocument();
     expect(screen.queryByText("Goal words 2")).toBeNull();
+  });
+
+  it("draws only the goals that are chosen, and brings one back when it is chosen again", async () => {
+    const { container } = render(Year, { progress });
+
+    await userEvent.click(screen.getByRole("button", { name: "Goal 2" }));
+    expect(container.querySelectorAll("polyline")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Goal 2" })).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(screen.getByRole("button", { name: "Goal 2" }));
+    expect(container.querySelectorAll("polyline")).toHaveLength(2);
   });
 });

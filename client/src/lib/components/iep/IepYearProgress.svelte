@@ -5,6 +5,7 @@
   import { scoreName } from "#lib/utils/iep-evidence.ts";
   import { ALL_RANGE, filterPoints, monthsOfGoals, type ProgressRange } from "#lib/utils/iep-progress.ts";
   import { monthYearLabel } from "#lib/utils/school-date.ts";
+  import { goalTagLabel } from "#lib/utils/iep.ts";
   import GoalTag from "./GoalTag.svelte";
   import IepGoalChart from "./IepGoalChart.svelte";
 
@@ -13,15 +14,39 @@
   let { progress }: { progress: IepStudentProgressState } = $props();
 
   const data = $derived(progress.data);
+  const DEFAULT_GOALS = 6;
+  // The colours of the chart, by the place of the goal in the year, the same as in the chart.
+  const COLOR_VARS = ["var(--color-primary)", "var(--color-info)", "var(--color-success)", "var(--color-warning)", "var(--color-danger)", "var(--color-text)", "var(--color-text-muted)"];
   let range = $state<ProgressRange>(ALL_RANGE);
-  const shown = $derived(data ? filterPoints(data.goals, data.semesters, range) : []);
+  // The goals drawn are those chosen below the title: at first the six latest of the stretch, so the chart is not a tangle of lines.
+  let chosen = $state<Set<string> | null>(null);
+  const inRange = $derived(data ? filterPoints(data.goals, data.semesters, range) : []);
+  const initial = $derived(new Set(inRange.slice(-DEFAULT_GOALS).map((goal) => goal.chain_id)));
+  const selected = $derived(chosen ?? initial);
+  const shown = $derived(inRange.filter((goal) => selected.has(goal.chain_id)));
+  const colorOf = (chain: string) => Math.max(0, (data?.goals ?? []).findIndex((goal) => goal.chain_id === chain));
+  const toggle = (chain: string) => {
+    const next = new Set(selected);
+    if (next.has(chain)) next.delete(chain);
+    else next.add(chain);
+    chosen = next;
+  };
+  const showAll = () => (chosen = new Set(inRange.map((goal) => goal.chain_id)));
+  const showLatest = () => (chosen = null);
   const months = $derived(data ? monthsOfGoals(data.goals) : []);
   const stretch = $derived(range.kind === "semester" ? range.id : range.kind === "all" ? "all" : "month");
   const options = $derived([{ value: "all", label: IepProgressText.ALL }, ...(data?.semesters ?? []).map((semester) => ({ value: semester.id, label: semester.name }))]);
   const monthOptions = $derived([{ value: "", label: IepProgressText.ALL_MONTHS }, ...months.map((month) => ({ value: month, label: monthYearLabel(`${month}-01`) }))]);
 
-  const pickStretch = (value: string) => (range = value === "all" ? ALL_RANGE : { kind: "semester", id: value });
-  const pickMonth = (value: string) => (range = value === "" ? ALL_RANGE : { kind: "month", month: value });
+  // Another stretch has its own goals, so the choice starts again.
+  const pickStretch = (value: string) => {
+    chosen = null;
+    range = value === "all" ? ALL_RANGE : { kind: "semester", id: value };
+  };
+  const pickMonth = (value: string) => {
+    chosen = null;
+    range = value === "" ? ALL_RANGE : { kind: "month", month: value };
+  };
 </script>
 
 {#if data}
@@ -34,10 +59,21 @@
           <div class="month"><Select id="overview-month" label={IepProgressText.MONTH} options={monthOptions} value={range.kind === "month" ? range.month : ""} onchange={pickMonth} /></div>
         </div>
       </header>
-      {#if shown.length === 0}
+      {#if inRange.length === 0}
         <p class="muted">{IepProgressText.NO_POINTS}</p>
       {:else}
-        <IepGoalChart goals={shown} label={IepProgressText.CHART_LABEL} />
+        <div class="picks" role="group" aria-label={IepProgressText.LEGEND}>
+          {#each inRange as goal (goal.chain_id)}
+            <button type="button" class="pick" aria-pressed={selected.has(goal.chain_id)} style="--swatch: {COLOR_VARS[colorOf(goal.chain_id) % COLOR_VARS.length]}" onclick={() => toggle(goal.chain_id)}>
+              <span class="swatch" aria-hidden="true"></span>{goalTagLabel(goal.number)}
+            </button>
+          {/each}
+          {#if inRange.length > DEFAULT_GOALS}
+            <button type="button" class="more" onclick={showAll}>{IepProgressText.SHOW_ALL}</button>
+            <button type="button" class="more" onclick={showLatest}>{IepProgressText.SHOW_LATEST}</button>
+          {/if}
+        </div>
+        <IepGoalChart goals={shown} label={IepProgressText.CHART_LABEL} {colorOf} />
         <dl class="read">
           {#each shown as goal (goal.chain_id)}
             {@const latest = goal.points.at(-1)!}
@@ -85,6 +121,63 @@
 
   .month {
     min-width: 11rem;
+  }
+
+  .picks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .pick,
+  .more {
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+
+  .pick {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+
+    &[aria-pressed="true"] {
+      border-color: var(--swatch);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+
+    &[aria-pressed="false"] .swatch {
+      opacity: 0.25;
+    }
+  }
+
+  .swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: var(--radius-sm);
+    background: var(--swatch);
+  }
+
+  .more {
+    margin-inline-start: auto;
+    border-color: transparent;
+    color: var(--color-primary);
+    font-weight: 600;
+
+    & + .more {
+      margin-inline-start: 0;
+    }
   }
 
   .muted {

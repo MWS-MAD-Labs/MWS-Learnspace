@@ -1,5 +1,5 @@
 import { WEEKLY_SECTION_TITLE, WeeklySection, weekNotesComplete, weekNotesOf, weeklySectionId, weeklySectionNumber } from "./iep-evidence.ts";
-import { IepMidText, IepMonthSectionText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
+import { IepClosingText, IepMidText, IepMonthSectionText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { Evidence } from "#lib/validation/iep-evidence.ts";
 
@@ -58,12 +58,14 @@ export function midSectionItems({ goals, achievement, recommendations, monthsRep
 }
 
 // The addresses of the sections of the plan. The notes are a section only when the coordinator wrote some, so the numbers follow what is shown.
-export const PLAN_SECTION = { CONTEXT: "plan-context", NOTES: "plan-notes", GOALS: "plan-goals" } as const;
+export const PLAN_SECTION = { SUMMARY: "plan-summary", CONTEXT: "plan-context", NOTES: "plan-notes", GOALS: "plan-goals" } as const;
 
-type PlanState = { context: boolean; notes: number; goals: number };
+// `summary` is given when the plan has its summaries above: whether any of them holds a report yet.
+type PlanState = { summary?: boolean; context: boolean; notes: number; goals: number };
 
-export function planSectionItems({ context, notes, goals }: PlanState): SectionItem[] {
+export function planSectionItems({ summary, context, notes, goals }: PlanState): SectionItem[] {
   const list: [string, string, boolean][] = [
+    ...(summary === undefined ? [] : ([[PLAN_SECTION.SUMMARY, IepClosingText.SECTION, summary]] as [string, string, boolean][])),
     [PLAN_SECTION.CONTEXT, IepText.LEARNING_CONTEXT, context],
     ...(notes > 0 ? ([[PLAN_SECTION.NOTES, IepNoteText.PLAN_NOTES, true]] as [string, string, boolean][]) : []),
     [PLAN_SECTION.GOALS, IepPlanText.GOALS_TITLE, goals > 0],
