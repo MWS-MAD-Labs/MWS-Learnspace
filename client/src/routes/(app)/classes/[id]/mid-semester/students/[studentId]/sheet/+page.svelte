@@ -84,8 +84,7 @@
     width: 100%;
     height: calc(100vh - 12rem);
     min-height: 28rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
+    border: 0;
+    background: transparent;
   }
 </style>

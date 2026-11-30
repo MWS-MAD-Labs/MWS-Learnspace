@@ -54,7 +54,7 @@ describe("the page that shows the Mid Semester PDF of a student", () => {
 
     expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
     expect(screen.getByTitle("Mid Semester report of the student")).toHaveAttribute("src", midReportSheetPreviewPath(CLASS_ID, SEMESTER, ANA));
-    expect(midReportSheetPreviewPath(CLASS_ID, SEMESTER, ANA)).toContain("?inline=1");
+    expect(midReportSheetPreviewPath(CLASS_ID, SEMESTER, ANA)).toContain("?inline=1#toolbar=0");
 
     await userEvent.click(screen.getByRole("button", { name: "Download PDF" }));
     expect(download).toHaveBeenCalledWith(midReportSheetPdfPath(CLASS_ID, SEMESTER, ANA));
