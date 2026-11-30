@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Printer } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -15,10 +16,11 @@
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
   const semesterId = $derived(page.url.searchParams.get("semester") ?? "");
-  const state = $derived(new MidSheetState(classId, semesterId, studentId));
+  const loaded = $derived(new MidSheetState(classId, semesterId, studentId));
+  let frame = $state<HTMLIFrameElement | null>(null);
 
   $effect(() => {
-    const current = state;
+    const current = loaded;
     if (semesterId) untrack(() => void current.load());
   });
 </script>
@@ -28,20 +30,21 @@
 </svelte:head>
 
 <section class="screen">
-  {#if state.status === LoadStatus.OK && state.student}
+  {#if loaded.status === LoadStatus.OK && loaded.student}
     <header class="head">
-      <h2>{state.student.student.full_name}</h2>
-      <span class="state">{state.student.semester.name} · {STATUS_LABEL[state.student.status]}</span>
+      <h2>{loaded.student.student.full_name}</h2>
+      <span class="state">{loaded.student.semester.name} · {STATUS_LABEL[loaded.student.status]}</span>
       <div class="actions" role="group" aria-label={MidSheetText.ACTIONS}>
-        <Button label={MidSheetText.DOWNLOAD} onclick={() => downloadFromUrl(midReportSheetPdfPath(classId, semesterId, studentId))} />
+        <Button label={MidSheetText.PRINT} icon={Printer} onclick={() => frame?.contentWindow?.print()} />
+        <Button label={MidSheetText.DOWNLOAD} variant={ButtonVariant.OUTLINE} onclick={() => downloadFromUrl(midReportSheetPdfPath(classId, semesterId, studentId))} />
         <Button label={MidSheetText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(classMidReportStudentRoute(classId, studentId, semesterId))} />
       </div>
     </header>
-    <iframe class="frame" title={MidSheetText.FRAME} src={midReportSheetPreviewPath(classId, semesterId, studentId)}></iframe>
-  {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
+    <iframe bind:this={frame} class="frame" title={MidSheetText.FRAME} src={midReportSheetPreviewPath(classId, semesterId, studentId)}></iframe>
+  {:else if loaded.status === LoadStatus.FORBIDDEN || loaded.status === LoadStatus.NOT_FOUND}
     <EmptyState title={MidSheetText.FAILED} />
-  {:else if state.status === LoadStatus.UNAVAILABLE}
-    <ErrorState title={MidSheetText.FAILED} onretry={() => state.load()} />
+  {:else if loaded.status === LoadStatus.UNAVAILABLE}
+    <ErrorState title={MidSheetText.FAILED} onretry={() => loaded.load()} />
   {:else}
     <InlineLoader label={MidSheetText.LOADING} />
   {/if}

@@ -441,6 +441,7 @@ export const VACCINE_LABEL: Record<Vaccine, string> = {
 // The page that shows the PDF of the report of a student before it is kept.
 export enum MidSheetText {
   TITLE = "Mid Semester Report",
+  PRINT = "Print",
   DOWNLOAD = "Download PDF",
   BACK = "Back to Report",
   ACTIONS = "Actions on the report",

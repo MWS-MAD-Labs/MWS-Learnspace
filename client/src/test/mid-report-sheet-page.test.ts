@@ -60,6 +60,17 @@ describe("the page that shows the Mid Semester PDF of a student", () => {
     expect(download).toHaveBeenCalledWith(midReportSheetPdfPath(CLASS_ID, SEMESTER, ANA));
   });
 
+  it("prints what the frame shows", async () => {
+    render(SheetPage);
+    const frame = (await screen.findByTitle("Mid Semester report of the student")) as HTMLIFrameElement;
+    const print = vi.fn();
+    Object.defineProperty(frame, "contentWindow", { value: { print } });
+
+    await userEvent.click(screen.getByRole("button", { name: "Print" }));
+
+    expect(print).toHaveBeenCalled();
+  });
+
   it("goes back to the report of the student", async () => {
     render(SheetPage);
     await userEvent.click(await screen.findByRole("button", { name: "Back to Report" }));
