@@ -471,7 +471,8 @@ export enum MidMtssText {
 
 export enum MidHealthText {
   TITLE = "Health",
-  MAIN_PHOTO = "Main Photo",
+  FORMAL_PHOTO = "Formal Photo",
+  SIGNATURE_PHOTO = "Signature Photo",
   INFO = "Info Related to Health",
   DIET = "Dietary Habits and Our Concerns",
   HEIGHT = "Height",

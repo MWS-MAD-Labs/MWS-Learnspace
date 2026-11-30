@@ -59,6 +59,8 @@ export type MidStudentReportResponse = {
   can_write: boolean;
   health: MidHealthResponse;
   // The photo of the student on the cover and on the Life @ Millennia WS page; none until the homeroom teacher adds one.
+  // The formal photo of the cover, and the signature photo of the Life @ Millennia WS page.
+  formal_photo: { id: string; name: string } | null;
   main_photo: { id: string; name: string } | null;
   // The homeroom teacher adds or takes away the main photo while the report is a draft.
   can_write_main_photo: boolean;
@@ -80,6 +82,8 @@ export type MidSemesterSheetResponse = {
   status: ClassReportStatus;
   profile: { birth_date: string | null; father: string | null; mother: string | null; phone: string | null; address: string | null };
   health: MidHealthResponse;
+  // The formal photo of the cover, and the signature photo of the Life @ Millennia WS page.
+  formal_photo: { id: string; name: string } | null;
   main_photo: { id: string; name: string } | null;
   mtss: MtssSnapshot;
   pillars: MidPillarResponse<MidStudentActivityResponse>[];

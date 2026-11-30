@@ -531,6 +531,12 @@ model StudentReport {
 }
 
 // A photo of the highlights of the month of a student: kept private, shown in the report of the student. One of them is the main one, shown larger.
+// The two photos of the student in a Mid Semester report: the formal one on the cover, and the signature one on the Life @ Millennia WS page.
+enum ReportPhotoSlot {
+  FORMAL
+  SIGNATURE
+}
+
 model ClassReportPhoto {
   id                String        @id @default(uuid()) @db.Uuid
   student_report_id String        @db.Uuid
@@ -545,6 +551,8 @@ model ClassReportPhoto {
   // The activity whose Gallery the photo is in, for a Mid Semester report; empty for the highlights of a monthly report.
   subject_id        String?       @db.Uuid
   subject           Subject?      @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  // Set for the formal and the signature photo of a Mid Semester report; one of each for a student, kept by a unique index in the migration.
+  slot              ReportPhotoSlot?
   created_at        DateTime      @default(now())
 
   @@index([student_report_id, created_at])

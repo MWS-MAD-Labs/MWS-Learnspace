@@ -205,29 +205,38 @@ describe("the Mid Semester report of a class", () => {
     expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { health_info: "x", dietary_habits: "y" })).status).toBe(404);
   });
 
-  it("keeps one main photo for the student, replaced by the next one, added by the homeroom teacher, and printed on the cover and on its own page", async () => {
-    const main = async (person: TestPerson) => {
+  it("keeps a formal photo for the cover and a signature photo for the Life page, each replaced by the next of its own, added by the homeroom teacher", async () => {
+    const put = async (person: TestPerson, slot: "formal" | "signature") => {
       const form = new FormData();
-      form.set("file", new File([(await picture()) as BlobPart], "main.jpg", { type: "image/jpeg" }));
-      const res = await web.request(`${base()}/students/${ana}/photo`, { method: "POST", headers: { cookie: await signIn(person), origin: env.APP_BASE_URL }, body: form });
+      form.set("file", new File([(await picture()) as BlobPart], `${slot}.jpg`, { type: "image/jpeg" }));
+      const res = await web.request(`${base()}/students/${ana}/photos/${slot}`, { method: "POST", headers: { cookie: await signIn(person), origin: env.APP_BASE_URL }, body: form });
       return { status: res.status, body: (await res.json()) as { data?: MidStudentReportResponse } };
     };
-    expect((await student(ana)).main_photo).toBeNull();
-    expect((await call("GET", `${base()}/students/${ana}/photo`, await signIn(homeroom))).status).toBe(404);
-    expect((await main(danceTeacher)).status).toBe(403);
+    const slots = () => prismaClient.classReportPhoto.count({ where: { slot: { not: null }, student_report: { student_id: ana, report: { class_id: classId, kind: "MID_SEMESTER" } } } });
+    const seen = await student(ana);
+    expect(seen.main_photo).toBeNull();
+    expect(seen.formal_photo).toBeNull();
+    expect((await call("GET", `${base()}/students/${ana}/photos/signature`, await signIn(homeroom))).status).toBe(404);
+    expect((await put(danceTeacher, "formal")).status).toBe(403);
+    expect((await call("GET", `${base()}/students/${ana}/photos/other`, await signIn(homeroom))).status).toBe(400);
 
-    const first = await main(homeroom);
-    expect(first.status).toBe(201);
-    const second = await main(homeroom);
-    expect(second.body.data!.main_photo!.id).not.toBe(first.body.data!.main_photo!.id);
-    expect(await prismaClient.classReportPhoto.count({ where: { subject_id: null, student_report: { student_id: ana, report: { class_id: classId, kind: "MID_SEMESTER" } } } })).toBe(1);
-    const shown = await web.request(`${base()}/students/${ana}/photo`, { headers: { cookie: await signIn(homeroom) } });
+    const formal = await put(homeroom, "formal");
+    expect(formal.status).toBe(201);
+    const signature = await put(homeroom, "signature");
+    expect(signature.body.data).toMatchObject({ formal_photo: { id: formal.body.data!.formal_photo!.id }, main_photo: { id: expect.any(String) } });
+    expect(signature.body.data!.main_photo!.id).not.toBe(signature.body.data!.formal_photo!.id);
+    const again = await put(homeroom, "signature");
+    expect(again.body.data!.main_photo!.id).not.toBe(signature.body.data!.main_photo!.id);
+    expect(again.body.data!.formal_photo!.id).toBe(formal.body.data!.formal_photo!.id);
+    expect(await slots()).toBe(2);
+    const shown = await web.request(`${base()}/students/${ana}/photos/formal`, { headers: { cookie: await signIn(homeroom) } });
     expect(shown.status).toBe(200);
     expect(shown.headers.get("content-type")).toBe("image/webp");
 
-    // The sheet has it, and the PDF has the page of Life @ Millennia WS besides.
+    // The sheet has both, and the PDF has the page of Life @ Millennia WS besides.
     const sheet = (await call<MidSemesterSheetResponse>("GET", `${base()}/students/${ana}/sheet`, await signIn(homeroom))).body.data!;
     expect(sheet.main_photo).not.toBeNull();
+    expect(sheet.formal_photo).not.toBeNull();
     expect(sheet.mtss).toMatchObject({ plan: [], next_check_in: null });
     expect(sheet.health.attendance.sick).toBe(2);
     expect((await student(ana)).mtss).toMatchObject({ plan: [], next_check_in: null });
@@ -240,10 +249,11 @@ describe("the Mid Semester report of a class", () => {
     const pdf = new TextDecoder("latin1").decode(new Uint8Array(await (await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } })).arrayBuffer()));
     expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(10);
 
-    const removed = await call<MidStudentReportResponse>("DELETE", `${base()}/students/${ana}/photo`, await signIn(homeroom));
+    const removed = await call<MidStudentReportResponse>("DELETE", `${base()}/students/${ana}/photos/signature`, await signIn(homeroom));
     expect(removed.body.data!.main_photo).toBeNull();
-    expect((await call("DELETE", `${base()}/students/${ana}/photo`, await signIn(homeroom))).status).toBe(404);
-    await main(homeroom);
+    expect(removed.body.data!.formal_photo).not.toBeNull();
+    expect((await call("DELETE", `${base()}/students/${ana}/photos/signature`, await signIn(homeroom))).status).toBe(404);
+    await put(homeroom, "signature");
   });
 
   it("is read as a sheet with the profile on the cover and the activities under their pillars, and printed as a landscape PDF with a page of gallery for each", async () => {

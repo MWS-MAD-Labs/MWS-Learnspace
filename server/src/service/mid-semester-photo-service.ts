@@ -1,3 +1,4 @@
+import { ReportPhotoSlot } from "../generated/prisma/client";
 import { createHash } from "node:crypto";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassReportErrorMessage, EDITABLE_STATUSES, MidSemesterErrorMessage } from "../constants/class-report";
@@ -87,12 +88,13 @@ export class MidSemesterPhotoService {
     return { bytes, contentType: MEDIA_TYPE[IepAttachmentType.WEBP] };
   }
 
-  // The main photo of a student: the one of the cover and of the Life @ Millennia WS page. Adding one replaces the one there is; the homeroom teacher adds it.
+  // The two photos of a student that are not in a gallery: the formal one of the cover and the signature one of the Life @ Millennia WS page. Adding one
+  // replaces the one of its slot; the homeroom teacher adds it.
   private static async assertHomeroom(classId: string, principal: AuthPrincipal) {
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(await ClassAccessService.isHomeroom(classId, principal))) throw new ResponseError(403, ClassReportErrorMessage.NOT_HOMEROOM);
   }
 
-  static async uploadMain(classId: string, semesterId: string, studentId: string, file: File, principal: AuthPrincipal): Promise<void> {
+  static async uploadMain(classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, file: File, principal: AuthPrincipal): Promise<void> {
     const context = await MidSemesterReportService.context(classId, semesterId, principal);
     await MidSemesterPhotoService.assertHomeroom(classId, principal);
     await MidSemesterPhotoService.student(classId, studentId);
@@ -111,10 +113,10 @@ export class MidSemesterPhotoService {
         if (!EDITABLE_STATUSES.includes(current.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
         const existing = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } }, select: { id: true } });
         const row = existing ?? (await tx.studentReport.create({ data: { report_id: context.reportId, student_id: studentId, version: 0 }, select: { id: true } }));
-        const old = await tx.classReportPhoto.findMany({ where: { student_report_id: row.id, subject_id: null }, select: { id: true, storage_key: true } });
+        const old = await tx.classReportPhoto.findMany({ where: { student_report_id: row.id, slot }, select: { id: true, storage_key: true } });
         await tx.classReportPhoto.deleteMany({ where: { id: { in: old.map((photo) => photo.id) } } });
         await tx.classReportPhoto.create({
-          data: { student_report_id: row.id, subject_id: null, uploaded_by_id: principal.user.id, original_name: cleanFileName(file.name), size_bytes: bytes.length, checksum_sha256: createHash("sha256").update(bytes).digest("hex"), storage_key: key, is_main: true },
+          data: { student_report_id: row.id, subject_id: null, uploaded_by_id: principal.user.id, original_name: cleanFileName(file.name), size_bytes: bytes.length, checksum_sha256: createHash("sha256").update(bytes).digest("hex"), storage_key: key, is_main: true, slot },
         });
         return old.map((photo) => photo.storage_key);
       });
@@ -125,25 +127,25 @@ export class MidSemesterPhotoService {
     for (const gone of replaced) await mediaStorage.delete(gone);
   }
 
-  private static async mainOf(reportId: string, studentId: string) {
-    const photo = await prismaClient.classReportPhoto.findFirst({ where: { subject_id: null, is_main: true, student_report: { report_id: reportId, student_id: studentId } }, select: { id: true, storage_key: true } });
+  private static async mainOf(reportId: string, studentId: string, slot: ReportPhotoSlot) {
+    const photo = await prismaClient.classReportPhoto.findFirst({ where: { slot, student_report: { report_id: reportId, student_id: studentId } }, select: { id: true, storage_key: true } });
     if (!photo) throw new ResponseError(404, MidSemesterErrorMessage.PHOTO_MAIN_NOT_FOUND);
     return photo;
   }
 
-  static async removeMain(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal): Promise<void> {
+  static async removeMain(classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, principal: AuthPrincipal): Promise<void> {
     const context = await MidSemesterReportService.context(classId, semesterId, principal);
     await MidSemesterPhotoService.assertHomeroom(classId, principal);
-    const photo = await MidSemesterPhotoService.mainOf(context.reportId, studentId);
+    const photo = await MidSemesterPhotoService.mainOf(context.reportId, studentId, slot);
     if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
     await prismaClient.classReportPhoto.delete({ where: { id: photo.id } });
     await mediaStorage.delete(photo.storage_key);
   }
 
-  static async downloadMain(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; contentType: string }> {
+  static async downloadMain(classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; contentType: string }> {
     const context = await MidSemesterReportService.context(classId, semesterId, principal);
     if (!principal.user.permissions.includes(Permission.REPORT_READ)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-    const photo = await MidSemesterPhotoService.mainOf(context.reportId, studentId);
+    const photo = await MidSemesterPhotoService.mainOf(context.reportId, studentId, slot);
     const bytes = await mediaStorage.get(photo.storage_key);
     if (!bytes) throw new ResponseError(404, ClassReportErrorMessage.PHOTO_NOT_FOUND);
     return { bytes, contentType: MEDIA_TYPE[IepAttachmentType.WEBP] };

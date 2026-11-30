@@ -1,6 +1,6 @@
 import { MID_REQUIRED_TEXTS, MID_TEXT_FIELDS, VACCINES, MidSemesterErrorMessage, REPORT_PILLAR_ORDER, ReportProgress, EDITABLE_STATUSES, ClassReportErrorMessage } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
-import type { ReportPillar } from "../generated/prisma/client";
+import { ReportPhotoSlot, type ReportPillar } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { MidActivityResponse, MidHealthResponse, MidOverviewResponse, MidPillarResponse, MidSemesterReportResponse, MidStudentActivityResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
@@ -164,7 +164,7 @@ export class MidSemesterReportService {
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, focus: true } });
     const own = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } },
-      select: { subjects: { select: { subject_id: true, texts: true, version: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true } } },
+      select: { subjects: { select: { subject_id: true, texts: true, version: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true, slot: true } } },
     });
     const draft = EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE);
     const activities = context.activities
@@ -195,7 +195,10 @@ export class MidSemesterReportService {
       health_info: measures?.health_info ?? "",
       dietary_habits: measures?.dietary_habits ?? "",
     };
-    const main = (own?.photos ?? []).find((photo) => photo.subject_id === null);
+    const slotPhoto = (slot: ReportPhotoSlot) => {
+      const found = (own?.photos ?? []).find((photo) => photo.slot === slot);
+      return found ? { id: found.id, name: found.original_name } : null;
+    };
     const { central_id: _centralId, ...person } = student;
     return {
       student: person,
@@ -205,7 +208,8 @@ export class MidSemesterReportService {
       status: context.status,
       can_write: draft,
       health,
-      main_photo: main ? { id: main.id, name: main.original_name } : null,
+      formal_photo: slotPhoto(ReportPhotoSlot.FORMAL),
+      main_photo: slotPhoto(ReportPhotoSlot.SIGNATURE),
       mtss: await MidSemesterMtssService.forStudent(studentId),
       can_write_main_photo: draft && (await ClassAccessService.isHomeroom(classId, principal)),
       pillars: groupByPillar(activities).map((group) => ({ pillar: group.pillar, activities: group.activities.map(({ pillar: _pillar, ...rest }) => rest) })),

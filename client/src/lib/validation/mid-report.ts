@@ -70,6 +70,7 @@ export const midStudentResponseSchema = z.object({
     status: z.enum(ClassReportStatus),
     can_write: z.boolean(),
     health: midHealthSchema,
+    formal_photo: z.object({ id: z.uuid(), name: z.string().max(255) }).nullable(),
     main_photo: z.object({ id: z.uuid(), name: z.string().max(255) }).nullable(),
     can_write_main_photo: z.boolean(),
     mtss: midMtssSchema,

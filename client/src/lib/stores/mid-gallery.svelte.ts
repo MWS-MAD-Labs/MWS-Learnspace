@@ -1,4 +1,5 @@
 import { deleteMidMainPhoto, deleteMidPhoto, uploadMidMainPhoto, uploadMidPhoto } from "#lib/api/class-report-api.ts";
+import type { MidPhotoSlot } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { MidReportText } from "#lib/constants/class-report.ts";
 import { IepEvidenceText, ToastMessage } from "#lib/constants/copy.ts";
@@ -22,19 +23,20 @@ export class MidGalleryState {
   pickerKey = $state(0);
   // Tells this gallery from the others on the page.
   get key(): string {
-    return this.subjectId ?? "main";
+    return this.target.subjectId ?? this.target.slot;
   }
 
   get replacing(): boolean {
-    return this.subjectId === null;
+    return this.target.slot !== undefined;
   }
 
   constructor(
     private readonly classId: string,
     private readonly semesterId: string,
     private readonly studentId: string,
-    // The activity of the gallery; none for the main photo of the student, which holds one photo and is replaced by the next.
-    private readonly subjectId: string | null,
+    // The activity of the gallery, or the slot of a photo of the student that is not in one (the formal one or the signature one), which holds one photo and is
+    // replaced by the next.
+    private readonly target: { subjectId: string; slot?: undefined } | { slot: MidPhotoSlot; subjectId?: undefined },
     private readonly photos: () => readonly Photo[],
     private readonly allowed: () => boolean,
     private readonly changed: (student: MidStudentReport) => void,
@@ -81,7 +83,7 @@ export class MidGalleryState {
   async #add(file: File) {
     if (!this.canAdd) return;
     this.busy = true;
-    const result = this.subjectId === null ? await uploadMidMainPhoto(this.classId, this.semesterId, this.studentId, file) : await uploadMidPhoto(this.classId, this.semesterId, this.studentId, this.subjectId, file);
+    const result = this.target.slot !== undefined ? await uploadMidMainPhoto(this.classId, this.semesterId, this.studentId, this.target.slot, file) : await uploadMidPhoto(this.classId, this.semesterId, this.studentId, this.target.subjectId, file);
     this.busy = false;
     if (await this.#settle(result, MidReportText.PHOTO_ADDED)) this.choose(null);
   }
@@ -91,7 +93,7 @@ export class MidGalleryState {
     const sure = await confirm.ask({ title: MidReportText.PHOTO_REMOVE_TITLE, message: MidReportText.PHOTO_REMOVE_MESSAGE, confirmLabel: MidReportText.PHOTO_REMOVE });
     if (!sure) return;
     this.busy = true;
-    const result = this.subjectId === null ? await deleteMidMainPhoto(this.classId, this.semesterId, this.studentId) : await deleteMidPhoto(this.classId, this.semesterId, this.studentId, this.subjectId, photo.id);
+    const result = this.target.slot !== undefined ? await deleteMidMainPhoto(this.classId, this.semesterId, this.studentId, this.target.slot) : await deleteMidPhoto(this.classId, this.semesterId, this.studentId, this.target.subjectId, photo.id);
     this.busy = false;
     await this.#settle(result, MidReportText.PHOTO_REMOVED);
   }

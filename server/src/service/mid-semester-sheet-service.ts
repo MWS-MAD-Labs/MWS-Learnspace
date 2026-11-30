@@ -30,6 +30,7 @@ export class MidSemesterSheetService {
       status: report.status,
       profile: { birth_date: row.birth_date ? formatIsoDate(row.birth_date) : null, father: parent("FATHER"), mother: parent("MOTHER"), phone: row.phone, address: row.address },
       health: { height_cm: report.health.height_cm, weight_kg: report.health.weight_kg, bmi: report.health.bmi, measures_known: report.health.measures_known, attendance: report.health.attendance, vaccines: report.health.vaccines, health_info: report.health.health_info, dietary_habits: report.health.dietary_habits },
+      formal_photo: report.formal_photo,
       main_photo: report.main_photo,
       mtss: report.mtss,
       pillars: report.pillars,
@@ -39,14 +40,14 @@ export class MidSemesterSheetService {
   // The bytes of the photos of the gallery as JPEG for the PDF, which has no WebP, at the size the page shows them. One gone from the storage is left out.
   private static async photos(sheet: MidSemesterSheetResponse): Promise<Map<string, Uint8Array>> {
     const photos = new Map<string, Uint8Array>();
-    const ids = [...(sheet.main_photo ? [sheet.main_photo] : []), ...sheet.pillars.flatMap((group) => group.activities.flatMap((activity) => activity.photos))];
+    const ids = [...(sheet.main_photo ? [sheet.main_photo] : []), ...(sheet.formal_photo ? [sheet.formal_photo] : []), ...sheet.pillars.flatMap((group) => group.activities.flatMap((activity) => activity.photos))];
     for (const photo of ids) {
       const row = await prismaClient.classReportPhoto.findUnique({ where: { id: photo.id }, select: { storage_key: true } });
       const bytes = row ? await mediaStorage.get(row.storage_key) : null;
       if (!bytes) continue;
       photos.set(photo.id, new Uint8Array(await sharp(bytes).resize({ width: 1000, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()));
-      // The main photo is also cut to the circle of the cover.
-      if (photo.id === sheet.main_photo?.id) {
+      // The formal photo is also cut to the circle of the cover.
+      if (photo.id === sheet.formal_photo?.id) {
         const mask = Buffer.from('<svg width="432" height="432"><circle cx="216" cy="216" r="216" fill="#fff"/></svg>');
         photos.set(CIRCLE, new Uint8Array(await sharp(bytes).resize(432, 432, { fit: "cover" }).composite([{ input: mask, blend: "dest-in" }]).png().toBuffer()));
       }

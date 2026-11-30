@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { AttendanceStatus, MtssCriterion, MtssFrequency, MtssSignal, MtssTier } from "../src/generated/prisma/client";
+import { AttendanceStatus, ReportPhotoSlot, MtssCriterion, MtssFrequency, MtssSignal, MtssTier } from "../src/generated/prisma/client";
 import { actorById } from "../src/dev-stack/actors";
 import { principalOf } from "../src/dev-stack/seed-app";
 import { UNITS } from "../src/dev-stack/world";
@@ -93,10 +93,11 @@ try {
     }
   }
 
-  // The main photo of Indra and Jihan, by the homeroom teacher.
+  // The formal and the signature photo of Indra and Jihan, by the homeroom teacher.
   for (const [index, student] of [named("Indra Santoso"), named("Jihan Lestari")].entries()) {
     const view = await MidSemesterReportService.student(klass.id, semester.id, student.id, homeroom);
-    if (!view.main_photo) await MidSemesterPhotoService.uploadMain(klass.id, semester.id, student.id, await picture(`${student.nick_name} main`, 200 + index * 80), homeroom);
+    if (!view.formal_photo) await MidSemesterPhotoService.uploadMain(klass.id, semester.id, student.id, ReportPhotoSlot.FORMAL, await picture(`${student.nick_name} formal`, 30 + index * 80), homeroom);
+    if (!view.main_photo) await MidSemesterPhotoService.uploadMain(klass.id, semester.id, student.id, ReportPhotoSlot.SIGNATURE, await picture(`${student.nick_name} signature`, 200 + index * 80), homeroom);
   }
 
   // Days away of Indra in the first half of the semester: three sick, one with permission, one without.

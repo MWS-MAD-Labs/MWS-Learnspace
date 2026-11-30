@@ -1,26 +1,36 @@
 <script lang="ts">
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import MidGallery from "#lib/components/class-report/MidGallery.svelte";
-  import { midReportMainPhotoPath } from "#lib/constants/api.ts";
+  import { MidPhotoSlot, midReportMainPhotoPath } from "#lib/constants/api.ts";
   import { MidHealthText, MidReportText, VACCINE_LABEL } from "#lib/constants/class-report.ts";
   import { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
 
-  // The two parts of a student that are not an activity: the main photo of the cover, and the health with its measures, days away and vaccines.
+  // The two parts of a student that are not an activity: the formal photo of the cover, the signature photo of the Life @ Millennia WS page, and the health with its measures, days away and vaccines.
   let { document }: { document: MidDocumentState } = $props();
 
+  // A photo that is not in a gallery: one of its slot, added and taken away by the homeroom teacher while the report is a draft.
+  const photoState = (slot: MidPhotoSlot) =>
+    new MidGalleryState(document.classId, document.semesterId, document.studentId, { slot }, () => { const photo = slot === MidPhotoSlot.FORMAL ? document.student?.formal_photo : document.student?.main_photo; return photo ? [photo] : []; }, () => (document.student?.can_write_main_photo ?? false) && document.editing === null, (student) => document.applyStudent(student));
   // svelte-ignore state_referenced_locally
-  const photoState = new MidGalleryState(document.classId, document.semesterId, document.studentId, null, () => (document.student?.main_photo ? [document.student.main_photo] : []), () => (document.student?.can_write_main_photo ?? false) && document.editing === null, (student) => document.applyStudent(student));
+  const formalState = photoState(MidPhotoSlot.FORMAL);
+  // svelte-ignore state_referenced_locally
+  const signatureState = photoState(MidPhotoSlot.SIGNATURE);
   const data = $derived(document.student!.health);
-  const main = $derived(document.student!.main_photo ? [document.student!.main_photo] : []);
+  const formal = $derived(document.student!.formal_photo ? [document.student!.formal_photo] : []);
+  const signature = $derived(document.student!.main_photo ? [document.student!.main_photo] : []);
   const measure = (value: number | null, unit: string) => (value === null ? (data.measures_known ? MidHealthText.NOT_MEASURED : "-") : `${value} ${unit}`);
 </script>
 
-<IepDocSection plain id="mid-main-photo" number={1} title={MidHealthText.MAIN_PHOTO}>
-  <MidGallery photos={main} {photoState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId) + `?v=${photo.id}`} />
+<IepDocSection plain id="mid-formal-photo" number={1} title={MidHealthText.FORMAL_PHOTO}>
+  <MidGallery photos={formal} photoState={formalState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.FORMAL) + `?v=${photo.id}`} />
 </IepDocSection>
 
-<IepDocSection plain id="mid-health" number={2} title={MidHealthText.TITLE}>
+<IepDocSection plain id="mid-signature-photo" number={2} title={MidHealthText.SIGNATURE_PHOTO}>
+  <MidGallery photos={signature} photoState={signatureState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.SIGNATURE) + `?v=${photo.id}`} />
+</IepDocSection>
+
+<IepDocSection plain id="mid-health" number={3} title={MidHealthText.TITLE}>
   <p class="sub">{MidHealthText.INFO}</p>
   {#if data.health_info.trim() !== ""}<p class="text">{data.health_info}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
   <p class="sub">{MidHealthText.DIET}</p>

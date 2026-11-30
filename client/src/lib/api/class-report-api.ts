@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -173,12 +173,12 @@ export async function decideMidReport(classId: string, semesterId: string, stage
 
 
 // The main photo of the student: adding one replaces the one there is.
-export async function uploadMidMainPhoto(classId: string, semesterId: string, studentId: string, file: File): Promise<ChangeResult<MidStudentReport>> {
+export async function uploadMidMainPhoto(classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot, file: File): Promise<ChangeResult<MidStudentReport>> {
   const form = new FormData();
   form.set("file", file);
-  return change(await postFormWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId), form), [HttpStatus.CREATED], parseMidStudent);
+  return change(await postFormWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId, slot), form), [HttpStatus.CREATED], parseMidStudent);
 }
 
-export async function deleteMidMainPhoto(classId: string, semesterId: string, studentId: string): Promise<ChangeResult<MidStudentReport>> {
-  return change(await deleteJsonWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId)), [HttpStatus.OK], parseMidStudent);
+export async function deleteMidMainPhoto(classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot): Promise<ChangeResult<MidStudentReport>> {
+  return change(await deleteJsonWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId, slot)), [HttpStatus.OK], parseMidStudent);
 }

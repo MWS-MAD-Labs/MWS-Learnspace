@@ -33,6 +33,7 @@ const student = {
   status: "DRAFT",
   can_write: false,
   health: { height_cm: null, weight_kg: null, bmi: null, measures_known: false, attendance: { with_permission: 0, without_permission: 0, sick: 0 }, vaccines: [], health_info: "", dietary_habits: "" },
+  formal_photo: null,
   main_photo: null,
   can_write_main_photo: false,
   mtss: { foundational: [], plan: [], next_check_in: null },

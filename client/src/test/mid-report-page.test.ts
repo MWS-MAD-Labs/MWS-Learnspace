@@ -67,6 +67,7 @@ const student = (canWrite: boolean, extra = {}) => ({
   status: "DRAFT",
   can_write: canWrite,
   health: { height_cm: 150, weight_kg: 40, bmi: 17.8, measures_known: true, attendance: { with_permission: 1, without_permission: 0, sick: 2 }, vaccines: [{ vaccine_type: "POLIO", received: true }, { vaccine_type: "BCG", received: false }], health_info: "Wears glasses.", dietary_habits: "" },
+  formal_photo: null,
   main_photo: null,
   can_write_main_photo: canWrite,
   mtss: { foundational: [{ area: "Numeracy", band: "Below Grade Level", tier: "Tier 3", focus_skill: "Word problems", progress_check: "Weekly" }], plan: [{ area: "Numeracy", tier: "Tier 3", strategies: "Number Talks", short_term_goal: "Reach 80%" }], next_check_in: "2026-12-04" },
@@ -181,6 +182,15 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByRole("link", { name: "Open Interventions" })).toHaveAttribute("href", `/classes/${CLASS_ID}/interventions`);
   });
 
+  it("has a card for the formal photo of the cover and another for the signature photo of the Life page", async () => {
+    mockApi(routes());
+    render(StudentPage);
+
+    expect(await screen.findByText("Formal Photo")).toBeInTheDocument();
+    expect(screen.getByText("Signature Photo")).toBeInTheDocument();
+    expect(screen.queryByText("Main Photo")).toBeNull();
+  });
+
   it("lets only the teacher of an activity write it, and shows the others dimmed with who writes them", async () => {
     mockApi(routes());
     render(StudentPage);
@@ -234,7 +244,7 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByText("150 cm")).toBeInTheDocument();
     expect(screen.getByText("17.8")).toBeInTheDocument();
     expect(screen.getByText("Polio")).toBeInTheDocument();
-    expect(screen.getByText("Main Photo")).toBeInTheDocument();
+    expect(screen.getByText("Signature Photo")).toBeInTheDocument();
     expect(screen.getByText("Wears glasses.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Upload|Add Photo/ })).toBeNull();
   });

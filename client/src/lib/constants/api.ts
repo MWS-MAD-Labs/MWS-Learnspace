@@ -381,7 +381,12 @@ export const midReportStudentPath = (classId: string, semesterId: string, studen
 export const midReportStudentActivityPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/activities/${encodeURIComponent(subjectId)}`;
 export const midReportPhotosPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentActivityPath(classId, semesterId, studentId, subjectId)}/photos`;
 export const midReportPhotoPath = (classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string): MidReportPath => `${midReportPhotosPath(classId, semesterId, studentId, subjectId)}/${encodeURIComponent(photoId)}`;
-export const midReportMainPhotoPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/photo`;
+// The two photos of a student in the Mid Semester report that are not in a gallery: the one of the cover, and the one of the Life @ Millennia WS page.
+export enum MidPhotoSlot {
+  FORMAL = "formal",
+  SIGNATURE = "signature",
+}
+export const midReportMainPhotoPath = (classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/photos/${slot}`;
 // The same PDF, for the page that shows it.
 export const midReportSheetPreviewPath = (classId: string, semesterId: string, studentId: string): string => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf?inline=1#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
 export const midReportSheetPdfPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf`;

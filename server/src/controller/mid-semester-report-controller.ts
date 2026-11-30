@@ -1,3 +1,4 @@
+import { ReportPhotoSlot } from "../generated/prisma/client";
 import type { Context } from "hono";
 import { ClassReportErrorMessage, ClassReportStage } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
@@ -13,6 +14,8 @@ import { Validation } from "../validation/validation";
 type Ctx = Context<{ Variables: AuthVariables }>;
 
 const body = async (c: Ctx) => c.req.json().catch(() => ({}));
+
+const slotOf = (slot: "formal" | "signature") => (slot === "formal" ? ReportPhotoSlot.FORMAL : ReportPhotoSlot.SIGNATURE);
 
 export class MidSemesterReportController {
   static async get(c: Ctx) {
@@ -49,24 +52,24 @@ export class MidSemesterReportController {
   }
 
   static async uploadMain(c: Ctx) {
-    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
+    const p = Validation.validate(MidSemesterReportValidation.SLOT_PARAMS, c.req.param());
     const form = await c.req.parseBody().catch(() => ({}) as Record<string, string | File>);
     const { file, ...fields } = form;
     Validation.validate(ClassReportValidation.PHOTO_FORM, fields);
     if (!(file instanceof File)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
-    await MidSemesterPhotoService.uploadMain(p.id, p.semester_id, p.student_id, file, c.get("principal"));
+    await MidSemesterPhotoService.uploadMain(p.id, p.semester_id, p.student_id, slotOf(p.slot), file, c.get("principal"));
     return c.json({ data: await MidSemesterReportService.student(p.id, p.semester_id, p.student_id, c.get("principal")) }, 201);
   }
 
   static async removeMain(c: Ctx) {
-    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
-    await MidSemesterPhotoService.removeMain(p.id, p.semester_id, p.student_id, c.get("principal"));
+    const p = Validation.validate(MidSemesterReportValidation.SLOT_PARAMS, c.req.param());
+    await MidSemesterPhotoService.removeMain(p.id, p.semester_id, p.student_id, slotOf(p.slot), c.get("principal"));
     return c.json({ data: await MidSemesterReportService.student(p.id, p.semester_id, p.student_id, c.get("principal")) });
   }
 
   static async mainPhoto(c: Ctx) {
-    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
-    const file = await MidSemesterPhotoService.downloadMain(p.id, p.semester_id, p.student_id, c.get("principal"));
+    const p = Validation.validate(MidSemesterReportValidation.SLOT_PARAMS, c.req.param());
+    const file = await MidSemesterPhotoService.downloadMain(p.id, p.semester_id, p.student_id, slotOf(p.slot), c.get("principal"));
     return c.body(file.bytes as unknown as ArrayBuffer, 200, { "Content-Type": file.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
   }
 
