@@ -6,7 +6,7 @@
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
-  import { HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportSectionId, suggestedLevel } from "#lib/utils/class-report.ts";
+  import { HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportSectionId, subjectNeeds, suggestedLevel } from "#lib/utils/class-report.ts";
   import type { ReportObjective } from "#lib/validation/class-report.ts";
   import DeliveryPanel from "#lib/components/review/DeliveryPanel.svelte";
   import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
@@ -53,7 +53,7 @@
       id={reportSectionId(entry.subject.id)}
       number={index + 1}
       title={entry.subject.name}
-      needed={document.canEditSubject(entry.subject.id) && entry.highlight.trim() === ""}
+      needed={document.canEditSubject(entry.subject.id) && subjectNeeds(entry)}
       {editing}
       canEdit={document.canEditSubject(entry.subject.id) && document.editing === null}
       formId="report-form"
@@ -71,6 +71,7 @@
             <RadioGroup
               id="report-level-{row.id}"
               legend="{ClassReportText.LEVEL}: {row.text}"
+              required
               options={REPORT_LEVELS.map((level) => ({ value: String(level), label: SCALE_LEVEL_NAMES[entry.scale][level - 1]! }))}
               value={document.levels[row.id] === undefined ? undefined : String(document.levels[row.id])}
               onchange={(value) => document.setLevel(row.id, Number(value))}
@@ -80,7 +81,7 @@
         {#if document.canAdd}
           <div class="insert"><IconButton label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} onclick={() => document.addObjective()} /></div>
         {/if}
-        <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
+        <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} required rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
         <div class="insert"><ReportLevelTextInsert suggested={suggestedLevel(document.levels)} values={classTextValues(student)} oninsert={(words) => (document.highlight = appendNarrative(document.highlight, words))} /></div>
       {:else}
         <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
@@ -128,7 +129,7 @@
       onsubmit={() => document.save()}
     >
       {#if editing}
-        <Textarea id="report-text-{field}" label={HOMEROOM_LABEL[field]} rows={field === ReportHomeroomField.CLOSING ? 2 : 6} maxlength={HOMEROOM_MAX[field]} bind:value={document.home[field]} />
+        <Textarea id="report-text-{field}" label={HOMEROOM_LABEL[field]} required rows={field === ReportHomeroomField.CLOSING ? 2 : 6} maxlength={HOMEROOM_MAX[field]} bind:value={document.home[field]} />
       {:else if student[field].trim() !== ""}
         <p class="text">{student[field]}</p>
       {:else}

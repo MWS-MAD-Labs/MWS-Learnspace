@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReportNotReadyDialog from "./ReportNotReadyDialog.svelte";
   import ReviewBar from "#lib/components/review/ReviewBar.svelte";
   import { ReportReviewText, STATUS_LABEL } from "#lib/constants/class-report.ts";
   import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
@@ -22,4 +23,5 @@
     onrevise={() => review.openRevision()}
     sendHosted
   />
+  <ReportNotReadyDialog overview={review.notReady} classId={review.classId} month={review.month} onclose={() => review.closeNotReady()} />
 {/if}

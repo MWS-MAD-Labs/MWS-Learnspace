@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { classReportDecisionPath, classReportOverviewPath, classReportPath, classReportPublicationsPath, classReportStudentPath, classReportSubmitPath } from "#lib/constants/api.ts";
@@ -54,27 +54,52 @@ describe("the review of the monthly report on the page of a student", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
-  it("offers the homeroom teacher Send, off while the report is not ready, with no sentence about why: the table says it", async () => {
+  it("offers the homeroom teacher Send, with no sentence about why on the page: the hover words say how many are not done", async () => {
     mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 3 }))], ...around });
     render(Harness);
 
     const send = await screen.findByRole("button", { name: "Send to Coordinator" });
-    expect(send).toBeDisabled();
+    expect(send).toBeEnabled();
     expect(screen.queryByText(/not done yet/)).toBeNull();
-    // Said on hover only: how many students still have something to write.
-    expect(send).toHaveAttribute("title", "3 students are not done yet");
+    expect(send).toHaveAttribute("title", "3 students are not done yet. Click to see what is missing.");
   });
 
-  it("says the same for one student, and nothing on a Send that is on", async () => {
+  it("says the same for one student", async () => {
     mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 1 }))], ...around });
     render(Harness);
-    expect(await screen.findByRole("button", { name: "Send to Coordinator" })).toHaveAttribute("title", "1 student is not done yet");
+    expect(await screen.findByRole("button", { name: "Send to Coordinator" })).toHaveAttribute("title", "1 student is not done yet. Click to see what is missing.");
   });
 
   it("has no hover words on a Send that is on", async () => {
     mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, can_submit: true }))], ...around });
     render(Harness);
     expect(await screen.findByRole("button", { name: "Send to Coordinator" })).not.toHaveAttribute("title");
+  });
+
+  it("opens the list of what is missing when the report is not ready, with a way to each student, and sends nothing", async () => {
+    const MATH = "5a000000-0000-4000-8000-000000000001";
+    const ART = "5a000000-0000-4000-8000-000000000002";
+    const BUDI = "a0000000-0000-4000-8000-000000000002";
+    const filled = { homeroom: "DONE", subjects: { [MATH]: "DONE", [ART]: "DONE" } };
+    const notReady = {
+      month: MONTH,
+      status: "DRAFT",
+      subjects: [{ id: ART, name: "Art" }, { id: MATH, name: "Mathematics" }],
+      students: [
+        { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", ...filled },
+        { id: BUDI, full_name: "Budi Santoso", nick_name: "Budi", homeroom: "PARTIAL", subjects: { [MATH]: "PARTIAL", [ART]: "DONE" } },
+      ],
+    };
+    const fetchMock = mockApi({ ...around, [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(notReady)], [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 1 }))] });
+    render(Harness);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Send to Coordinator" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Not Ready Yet" }));
+    expect(dialog.getByRole("link", { name: "Budi Santoso" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${BUDI}?month=${MONTH}`);
+    expect(dialog.getByText("Mathematics, Homeroom Parts")).toBeInTheDocument();
+    expect(dialog.queryByText("Ana Lestari")).toBeNull();
+    expect((fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
   it("sends the report after the homeroom teacher confirms, and the status follows", async () => {

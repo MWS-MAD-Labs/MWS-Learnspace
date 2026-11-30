@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
-import { draftObjectives, levelName, levelsBody, monthLabel, monthRailRows, objectivesBody, progressTone, readMonth, shiftMonth } from "#lib/utils/class-report.ts";
+import { draftObjectives, notReadyRows, subjectNeeds, levelName, levelsBody, monthLabel, monthRailRows, objectivesBody, progressTone, readMonth, shiftMonth } from "#lib/utils/class-report.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import type { StudentReportSubject } from "#lib/validation/class-report.ts";
 
@@ -53,5 +53,33 @@ describe("the card of months of a class report", () => {
     expect(by("2026-10").stages).toEqual([StageLevel.HALF]);
     expect([by("2026-08").word, by("2026-08").stages]).toEqual(["Draft", [StageLevel.NONE]]);
     expect([by("2026-07").word, by("2026-07").stages]).toEqual(["Open", [StageLevel.NONE]]);
+  });
+});
+
+describe("what is still to write of the monthly report", () => {
+  const overview = {
+    month: "2026-11",
+    status: "DRAFT",
+    subjects: [{ id: "s2", name: "Science" }, { id: "s1", name: "Art" }],
+    students: [
+      { id: "a", full_name: "Ana", nick_name: "Ana", homeroom: ReportProgress.DONE, subjects: { s1: ReportProgress.DONE, s2: ReportProgress.DONE } },
+      { id: "b", full_name: "Budi", nick_name: "Budi", homeroom: ReportProgress.EMPTY, subjects: { s1: ReportProgress.PARTIAL, s2: ReportProgress.DONE } },
+      { id: "c", full_name: "Citra", nick_name: "Citra", homeroom: ReportProgress.DONE, subjects: { s1: ReportProgress.DONE, s2: ReportProgress.EMPTY } },
+    ],
+  } as never;
+
+  it("lists each student who is not done with the subjects and the homeroom parts that are not, and leaves out who is done", () => {
+    expect(notReadyRows(overview)).toEqual([
+      { id: "b", name: "Budi", missing: ["Art", "Homeroom Parts"] },
+      { id: "c", name: "Citra", missing: ["Science"] },
+    ]);
+  });
+
+  it("needs a subject while the highlight is empty or an objective has no level", () => {
+    const objectives = [{ id: "o1", text: "One" }, { id: "o2", text: "Two" }];
+    expect(subjectNeeds({ highlight: "", objectives, levels: { o1: 1, o2: 2 } })).toBe(true);
+    expect(subjectNeeds({ highlight: "Good", objectives, levels: { o1: 1 } })).toBe(true);
+    expect(subjectNeeds({ highlight: "Good", objectives, levels: { o1: 1, o2: 2 } })).toBe(false);
+    expect(subjectNeeds({ highlight: "Good", objectives: [], levels: {} })).toBe(false);
   });
 });

@@ -101,6 +101,21 @@ export function studentProgress(row: ReportOverview["students"][number]): Report
   return all.every((value) => value === ReportProgress.DONE) ? ReportProgress.DONE : all.every((value) => value === ReportProgress.EMPTY) ? ReportProgress.EMPTY : ReportProgress.PARTIAL;
 }
 
+// What is still to write for each student who is not done: the subjects and the homeroom parts, for the list that says why the report cannot be sent.
+export function notReadyRows(overview: ReportOverview): { id: string; name: string; missing: string[] }[] {
+  return overview.students
+    .filter((row) => studentProgress(row) !== ReportProgress.DONE)
+    .map((row) => ({
+      id: row.id,
+      name: row.full_name,
+      missing: [...overview.subjects.filter((subject) => (row.subjects[subject.id] ?? ReportProgress.EMPTY) !== ReportProgress.DONE).map((subject) => subject.name), ...(row.homeroom !== ReportProgress.DONE ? [ClassReportText.HOMEROOM_PARTS] : [])],
+    }));
+}
+
+// A subject of a student has something to write while the highlight is empty or an objective has no level.
+export const subjectNeeds = (entry: Pick<StudentReportSubject, "highlight" | "objectives" | "levels">): boolean =>
+  entry.highlight.trim() === "" || entry.objectives.some((objective) => entry.levels[objective.id] === undefined);
+
 export function studentRailRows(overview: ReportOverview): MonthPanelRow[] {
   return overview.students.map((row) => {
     const word = PROGRESS_LABEL[studentProgress(row)];

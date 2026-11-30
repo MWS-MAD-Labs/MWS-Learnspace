@@ -204,6 +204,10 @@ export enum ReportReviewText {
   SEND = "Send to Coordinator",
   NOT_DONE_ONE = "1 student is not done yet",
   NOT_DONE_MANY = "students are not done yet",
+  SEE_MISSING = "Click to see what is missing.",
+  NOT_READY_TITLE = "Not Ready Yet",
+  NOT_READY_INTRO = "The report can be sent once every student is done in every subject and in the parts of the homeroom teacher. Still to write:",
+  NOT_READY_FAILED = "What is missing could not be loaded.",
   REGION = "Review of the report",
   VIEW = "View",
   APPROVE = "Approve",
@@ -271,6 +275,7 @@ export enum ReportProgressText {
 }
 
 export enum ClassReportText {
+  HOMEROOM_PARTS = "Homeroom Parts",
   PHOTOS = "Highlights of This Month",
   PHOTOS_NONE = "No photo has been added yet.",
   PHOTOS_LIST = "Photos of the highlights of the month",

@@ -193,6 +193,8 @@ describe("the document of a student for the month", () => {
     });
     render(StudentPage);
     await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Mathematics" }));
+    // What counts for the report to be done is marked as required while it is written.
+    expect(screen.getByLabelText("Highlights")).toHaveAttribute("aria-required", "true");
     const plus = screen.getByRole("button", { name: "Add Objective" });
     expect(plus.textContent?.trim()).toBe("");
 

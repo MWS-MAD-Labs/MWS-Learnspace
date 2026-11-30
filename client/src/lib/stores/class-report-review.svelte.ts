@@ -1,4 +1,4 @@
-import { decideClassReport, fetchClassReport, resendClassReportNotices, sendClassReportNow, submitClassReport } from "#lib/api/class-report-api.ts";
+import { decideClassReport, fetchClassReport, fetchReportOverview, resendClassReportNotices, sendClassReportNow, submitClassReport } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ClassReportCommand, ReportReviewText } from "#lib/constants/class-report.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -6,7 +6,7 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { stageOfStatus } from "#lib/utils/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { BarAction } from "#lib/stores/tab-bar.svelte.ts";
-import type { ClassReport } from "#lib/validation/class-report.ts";
+import type { ClassReport, ReportOverview } from "#lib/validation/class-report.ts";
 
 // The review of the monthly report of one class and month: what the person may do with it now, and doing it. The pages that show what the report says
 // read `changes` and load again when it moves.
@@ -18,6 +18,8 @@ export class ClassReportReviewState {
   comment = $state("");
   refusal = $state<string | null>(null);
   changes = $state(0);
+  // The overview behind the list of what is missing, while that list is open.
+  notReady = $state<ReportOverview | null>(null);
   readonly maxComment = LIMITS.REPORT_COMMENT_MAX;
 
   classId = "";
@@ -43,14 +45,15 @@ export class ClassReportReviewState {
   // Why Send is off, said on hover: how many students still have something to write. Nothing when none is counted.
   get notReadyReason(): string | undefined {
     const count = this.report?.not_ready_students ?? 0;
-    return count === 0 ? undefined : count === 1 ? ReportReviewText.NOT_DONE_ONE : `${count} ${ReportReviewText.NOT_DONE_MANY}`;
+    const how = count === 0 ? "" : count === 1 ? ReportReviewText.NOT_DONE_ONE : `${count} ${ReportReviewText.NOT_DONE_MANY}`;
+    return how === "" ? undefined : `${how}. ${ReportReviewText.SEE_MISSING}`;
   }
 
   // Send to Coordinator for the row of tabs: shown to the one who sends, off until every student is done; none for anyone else.
   get sendAction(): BarAction[] {
     const report = this.report;
     if (!report?.can_send) return [];
-    return [{ key: "send-report", label: ReportReviewText.SEND, primary: true, disabled: !report.can_submit || this.saving, loading: this.saving, title: report.can_submit ? undefined : this.notReadyReason, run: () => void this.submit() }];
+    return [{ key: "send-report", label: ReportReviewText.SEND, primary: true, disabled: this.saving, loading: this.saving, title: report.can_submit ? undefined : this.notReadyReason, run: () => void (report.can_submit ? this.submit() : this.openNotReady()) }];
   }
 
   async load() {
@@ -61,6 +64,20 @@ export class ClassReportReviewState {
     }
     this.report = result.data;
     this.status = LoadStatus.OK;
+  }
+
+  // Sending a report that is not ready says what is missing instead: who is not done, and in what.
+  async openNotReady() {
+    const result = await fetchReportOverview(this.classId, this.month);
+    if (result.status !== LoadStatus.OK) {
+      toast.error(ReportReviewText.NOT_READY_FAILED);
+      return;
+    }
+    this.notReady = result.data;
+  }
+
+  closeNotReady() {
+    this.notReady = null;
   }
 
   async submit() {
