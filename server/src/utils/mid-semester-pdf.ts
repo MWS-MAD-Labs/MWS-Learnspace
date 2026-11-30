@@ -64,6 +64,16 @@ const head = (title: string, subtitle: string | null): Content[] => [
 // The height of each row of the profile on the cover; the address has room for two lines.
 const PROFILE_HEIGHTS = [30, 30, 30, 30, 30, 48];
 
+// The cloud bank at the foot of the maroon head: groups of overlapping circles of different sizes, light like the page under them, so the white is the cloud.
+// Each is [x, y of the centre, radius]; the same every time.
+const CLOUDS: [number, number, number][] = [
+  [44, 214, 28], [86, 208, 36], [132, 214, 26],
+  [190, 210, 24], [232, 204, 40], [282, 212, 26],
+  [340, 214, 22], [380, 208, 32], [424, 214, 22],
+  [486, 206, 44], [540, 212, 28], [590, 214, 20],
+  [640, 208, 34], [690, 214, 24], [734, 206, 36],
+];
+
 function cover(sheet: MidSemesterSheetResponse, circle: Uint8Array | null): Content[] {
   const rows: [string, string][] = [
     ["Name:", sheet.student.full_name],
@@ -74,11 +84,11 @@ function cover(sheet: MidSemesterSheetResponse, circle: Uint8Array | null): Cont
     ["Address:", sheet.profile.address ?? ""],
   ];
   return [
-    { canvas: [{ type: "rect", x: 20, y: 20, w: W - 40, h: 190, r: 16, color: SCHOOL_COLOR }, ...[110, 250, 390, 530, 670].map((x) => ({ type: "ellipse" as const, x, y: 214, r1: 70, r2: 26, color: "#f1f1f1" })), { type: "rect", x: 20, y: 214, w: W - 40, h: 30, color: "#f1f1f1" }] },
-    { svg: schoolLogoSvg(), width: 74, absolutePosition: { x: 52, y: 52 } } as Content,
-    { text: SCHOOL_LETTERHEAD.NAME.toUpperCase(), absolutePosition: { x: 140, y: 46 }, bold: true, fontSize: 32, color: "#ffffff", characterSpacing: 1 } as Content,
-    { text: "KINDERGARTEN  |  ELEMENTARY  |  JUNIOR HIGH", absolutePosition: { x: 140, y: 96 }, bold: true, fontSize: 15, color: "#ffffff", characterSpacing: 1 } as Content,
-    { text: `Mid Semester ${sheet.semester.position}  |  ${sheet.class.label}${sheet.status === "APPROVED" ? "" : "  |  Draft"}`, absolutePosition: { x: 140, y: 140 }, bold: true, fontSize: 22, color: "#ffffff" } as Content,
+    { canvas: [{ type: "rect", x: 20, y: 20, w: W - 40, h: 190, r: 16, color: SCHOOL_COLOR }, ...CLOUDS.map(([x, y, r]) => ({ type: "ellipse" as const, x, y, r1: r, r2: r, color: "#f1f1f1" })), { type: "rect", x: 20, y: 214, w: W - 40, h: 30, color: "#f1f1f1" }] },
+    { svg: schoolLogoSvg(), width: 104, absolutePosition: { x: 44, y: 38 } } as Content,
+    inBox(SCHOOL_LETTERHEAD.NAME.toUpperCase(), 0, 40, W, { bold: true, fontSize: 32, color: "#ffffff", characterSpacing: 1 }),
+    inBox("KINDERGARTEN  |  ELEMENTARY  |  JUNIOR HIGH", 0, 88, W, { bold: true, fontSize: 15, color: "#ffffff", characterSpacing: 1 }),
+    inBox(`Mid Semester ${sheet.semester.position}  |  ${sheet.class.label}${sheet.status === "APPROVED" ? "" : "  |  Draft"}`, 0, 122, W, { bold: true, fontSize: 22, color: "#ffffff" }),
     { text: "STUDENT PROFILE", absolutePosition: { x: 56, y: 262 }, bold: true, fontSize: 22, color: SCHOOL_COLOR, decoration: "underline" } as Content,
     { canvas: [{ type: "rect", x: 56, y: 300, w: 130, h: PROFILE_HEIGHTS.reduce((sum, height) => sum + height, 0), color: "#8b0000" }] },
     ...rows.flatMap(([name, value], index): Content[] => {
@@ -101,11 +111,11 @@ function philosophy(): Content[] {
   return [
     ...head("Our Philosophy", null),
     { canvas: [{ type: "ellipse", x: 200, y: 340, r1: 120, r2: 120, color: SCHOOL_COLOR }, { type: "ellipse", x: 200, y: 340, r1: 100, r2: 100, color: "#ffffff", fillOpacity: 0.12 }] },
-    inBox("PHILOSOPHY", 80, 328, 240, { bold: true, fontSize: 24, color: "#ffffff", characterSpacing: 2 }),
+    inBox("PHILOSOPHY", 80, 331, 240, { bold: true, fontSize: 24, color: "#ffffff", characterSpacing: 2 }),
     ...PHILOSOPHY.flatMap((name, index): Content[] => [
       { canvas: [{ type: "rect", x: 360, y: 150 + index * 38, w: 360, h: 30, r: 15, color: RAINBOW[index % RAINBOW.length]!, fillOpacity: 0.9 }] },
       // White does not read on the yellow stripe.
-      { text: name.toUpperCase(), absolutePosition: { x: 380, y: 157 + index * 38 }, bold: true, fontSize: 15, color: RAINBOW[index % RAINBOW.length] === "#ffeb3b" ? SCHOOL_COLOR : "#ffffff" } as Content,
+      inBox(name.toUpperCase(), 360, 159.5 + index * 38, 360, { bold: true, fontSize: 15, color: RAINBOW[index % RAINBOW.length] === "#ffeb3b" ? SCHOOL_COLOR : "#ffffff" }),
     ]),
     inBox("The student report is based on the philosophy of the school. Each aspect of learning is seamlessly integrated with our philosophy.", 60, 520, W - 120, { fontSize: 12, color: SCHOOL_COLOR }),
   ];
@@ -122,6 +132,9 @@ function life(sheet: MidSemesterSheetResponse, photos: ReadonlyMap<string, Uint8
 
 const measure = (value: number | null, unit: string, known: boolean) => (value === null ? (known ? "" : "Not known") : `${value} ${unit}`);
 
+// A tick drawn in a box of 28 by 24: the standard fonts of a PDF have no tick, so it is a line.
+const tick = (x: number, y: number): Content => ({ canvas: [{ type: "polyline", lineWidth: 2.2, lineColor: SCHOOL_COLOR, lineCap: "round", lineJoin: "round", points: [{ x: x + 7, y: y + 12.5 }, { x: x + 12, y: y + 17.5 }, { x: x + 21, y: y + 6.5 }] }], absolutePosition: { x: 0, y: 0 } }) as Content;
+
 // Health, drawn in two columns inside the frame: what is said of the health and of the diet on the left; the measures, the days away and the vaccines on the right.
 function health(sheet: MidSemesterSheetResponse): Content[] {
   const h = sheet.health;
@@ -133,7 +146,7 @@ function health(sheet: MidSemesterSheetResponse): Content[] {
   const checklist = (types: readonly (typeof VACCINES)[number][], x: number): Content[] =>
     types.flatMap((type, index): Content[] => {
       const y = 396 + index * 24;
-      return [box(x, y, 100, 24), box(x + 100, y, 28, 24), box(x + 128, y, 28, 24), { text: VACCINE_LABEL[type], absolutePosition: { x: x + 5, y: y + 7 }, fontSize: 10 } as Content, inBox(vaccine(type) ? "X" : "", x + 100, y + 6, 28, { bold: true, fontSize: 11 }), inBox(vaccine(type) ? "" : "X", x + 128, y + 6, 28, { bold: true, fontSize: 11 })];
+      return [box(x, y, 100, 24), box(x + 100, y, 28, 24), box(x + 128, y, 28, 24), { text: VACCINE_LABEL[type], absolutePosition: { x: x + 5, y: y + 7 }, fontSize: 10 } as Content, tick(vaccine(type) ? x + 100 : x + 128, y)];
     });
   const heading = (text: string, x: number): Content[] => [box(x, 372, 100, 24), box(x + 100, 372, 28, 24), box(x + 128, 372, 28, 24), { text, absolutePosition: { x: x + 5, y: 379 }, bold: true, fontSize: 10 } as Content, inBox("Yes", x + 100, 379, 28, { bold: true, fontSize: 9 }), inBox("No", x + 128, 379, 28, { bold: true, fontSize: 9 })];
   return [
@@ -166,7 +179,8 @@ function galleryLayout(ids: readonly string[], photos: ReadonlyMap<string, Uint8
   if (shown.length === 0) return { text: "No photo.", italics: true, color: "#777777" };
   if (shown.length === 1) return { stack: [image(shown[0]!, [690, 380])], alignment: "center" };
   if (shown.length === 2) return { columns: shown.map((id) => image(id, [340, 380])), columnGap: 10 };
-  if (shown.length === 3) return { columns: [{ stack: [image(shown[0]!, [340, 184]), { text: " ", fontSize: 8 }, image(shown[1]!, [340, 184])], width: 345 }, { stack: [image(shown[2]!, [340, 376])], width: "*" }], columnGap: 10 };
+  // The big photo at the right is as tall as the two at the left together would leave it; it stands in the middle of their height, not at the top.
+  if (shown.length === 3) return { columns: [{ stack: [image(shown[0]!, [340, 184]), { text: " ", fontSize: 8 }, image(shown[1]!, [340, 184])], width: 345 }, { stack: [image(shown[2]!, [340, 376])], width: "*", margin: [0, (376 - Math.min(376, (340 * 3) / 4)) / 2, 0, 0] }], columnGap: 10 };
   return { stack: [{ columns: [image(shown[0]!, [340, 184]), image(shown[1]!, [340, 184])], columnGap: 10 }, { text: " ", fontSize: 8 }, { columns: [image(shown[2]!, [340, 184]), image(shown[3]!, [340, 184])], columnGap: 10 }] };
 }
 
