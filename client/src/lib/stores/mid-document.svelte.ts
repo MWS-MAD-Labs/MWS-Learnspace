@@ -1,10 +1,11 @@
-import { fetchMidOverview, fetchMidReport, fetchMidStudent, saveMidFocus, saveMidStudent } from "#lib/api/class-report-api.ts";
+import { fetchMidOverview, fetchMidPublications, fetchMidReport, fetchMidStudent, saveMidFocus, saveMidStudent } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { MidReportText, MidTextField } from "#lib/constants/class-report.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
+import type { StudentPublications } from "#lib/validation/class-report.ts";
 import type { MidActivity, MidOverview, MidReport, MidStudentActivity, MidStudentReport } from "#lib/validation/mid-report.ts";
 
 type Refusal = { status: LoadStatus; message?: string };
@@ -18,6 +19,8 @@ export class MidDocumentState {
   report = $state<MidReport | null>(null);
   student = $state<MidStudentReport | null>(null);
   overview = $state<MidOverview | null>(null);
+  // What became of the copies of this student sent to the guardians: each copy, its guardians, the notice to each and whether each has read it.
+  publications = $state<StudentPublications["items"]>([]);
   editing = $state<string | null>(null);
   saving = $state(false);
   refusal = $state<string | null>(null);
@@ -41,6 +44,8 @@ export class MidDocumentState {
     this.report = report.data;
     this.student = student.data;
     await this.refreshOverview();
+    const publications = await fetchMidPublications(this.classId, this.semesterId, this.studentId);
+    this.publications = publications.status === LoadStatus.OK ? publications.data.items : [];
     this.status = LoadStatus.OK;
   }
 

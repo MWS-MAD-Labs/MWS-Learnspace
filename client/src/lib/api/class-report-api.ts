@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -173,6 +173,18 @@ export async function decideMidReport(classId: string, semesterId: string, stage
 
 
 // The main photo of the student: adding one replaces the one there is.
+// Sending the approved Mid Semester report to the guardians now, instead of on its day, and the notice again to those who did not get it.
+export async function sendMidReportNow(classId: string, semesterId: string, version: number): Promise<ChangeResult<MidReport>> {
+  return change(await putJsonWithRefresh(midReportDeliveryPath(classId, semesterId), { action: "SEND_NOW", expected_version: version }), [HttpStatus.OK], parseMid);
+}
+
+export async function resendMidReportNotices(classId: string, semesterId: string): Promise<ChangeResult<MidReport>> {
+  return change(await postJsonWithRefresh(midReportResendPath(classId, semesterId), {}), [HttpStatus.OK], parseMid);
+}
+
+export const fetchMidPublications = (classId: string, semesterId: string, studentId: string): Promise<ApiResult<StudentPublications>> =>
+  read(midReportPublicationsPath(classId, semesterId, studentId), studentPublicationsResponseSchema);
+
 export async function uploadMidMainPhoto(classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot, file: File): Promise<ChangeResult<MidStudentReport>> {
   const form = new FormData();
   form.set("file", file);

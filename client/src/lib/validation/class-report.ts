@@ -20,6 +20,17 @@ export const reportSectionSchema = z.object({
   can_write: z.boolean(),
 });
 
+// Where the sending of an approved report to the guardians stands, the same for the monthly report and the Mid Semester one.
+export const reportDeliverySchema = z.object({
+  state: z.enum(ClassReportDeliveryState).nullable(),
+  send_on: z.string().nullable(),
+  sent_at: z.string().nullable(),
+  guardian_count: z.number().int().min(0),
+  acknowledged_count: z.number().int().min(0),
+  note: z.string().max(LIMITS.REPORT_COMMENT_MAX).nullable(),
+  can_send: z.boolean(),
+});
+
 export const classReportResponseSchema = z.object({
   data: z.object({
     id: z.uuid(),
@@ -31,17 +42,7 @@ export const classReportResponseSchema = z.object({
     can_submit: z.boolean(),
     can_review: z.boolean(),
     not_ready_students: z.number().int().min(0),
-    delivery: z
-      .object({
-        state: z.enum(ClassReportDeliveryState).nullable(),
-        send_on: z.string().nullable(),
-        sent_at: z.string().nullable(),
-        guardian_count: z.number().int().min(0),
-        acknowledged_count: z.number().int().min(0),
-        note: z.string().max(LIMITS.REPORT_COMMENT_MAX).nullable(),
-        can_send: z.boolean(),
-      })
-      .nullable(),
+    delivery: reportDeliverySchema.nullable(),
     can_resend: z.boolean(),
     reviews: z.array(z.object({ decision: z.enum(ClassReportDecision), comment: z.string().max(LIMITS.REPORT_COMMENT_MAX), actor_name: z.string().max(LIMITS.MEMBER_NAME_MAX), created_at: z.string() })).max(LIMITS.REPORT_REVIEWS_MAX),
   }),

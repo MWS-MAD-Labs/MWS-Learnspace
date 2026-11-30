@@ -1435,6 +1435,7 @@ export enum GuardianPrintText {
 export enum GuardianText {
   BRAND = "Learnspace",
   MONTHLY_TITLE = "Class Monthly Report",
+  MID_TITLE = "Mid Semester Report",
   SIGNED_IN_AS = "Signed in as",
   SIGN_IN_HEADLINE = "Welcome",
   CODE_HEADLINE = "Check your email",

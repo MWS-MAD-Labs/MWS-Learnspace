@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
+import { ApiPath, midReportActivityPath, midReportDeliveryPath, midReportOverviewPath, midReportPath, midReportPublicationsPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -83,6 +83,7 @@ const routes = (canWrite = true) => ({
   [midReportPath(CLASS_ID, SEMESTER)]: [ok(report())],
   [midReportOverviewPath(CLASS_ID, SEMESTER)]: [ok(overview)],
   [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok(student(canWrite))],
+  [midReportPublicationsPath(CLASS_ID, SEMESTER, ANA)]: [ok({ items: [] })],
 });
 const puts = (fetchMock: ReturnType<typeof mockApi>) => (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "PUT").map(([url, init]) => ({ url: String(url), body: JSON.parse(String(init!.body)) }));
 
@@ -180,6 +181,28 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByText("Number Talks")).toBeInTheDocument();
     expect(screen.getByText(/Next Check-In: /)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Interventions" })).toHaveAttribute("href", `/classes/${CLASS_ID}/interventions`);
+  });
+
+  it("leads to the report as the family sees it by its own button beside the eye", async () => {
+    mockApi(routes());
+    render(StudentPage);
+    await userEvent.click(await screen.findByRole("button", { name: "View as Guardian" }));
+
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}/guardian-view?semester=${SEMESTER}`);
+  });
+
+  it("shows how the report goes to the guardians, sends it now when the person may, and says who has read it", async () => {
+    const approved = report({ status: "APPROVED", delivery: { state: "SCHEDULED", send_on: "2026-12-01", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } });
+    const sent = report({ status: "APPROVED", delivery: { state: "SENT", send_on: "2026-12-01", sent_at: "2026-12-01T03:00:00.000Z", guardian_count: 2, acknowledged_count: 0, note: null, can_send: false } });
+    const fetchMock = mockApi({ ...routes(), [midReportPath(CLASS_ID, SEMESTER)]: [ok(approved), ok(approved), ok(sent), ok(sent)], [midReportDeliveryPath(CLASS_ID, SEMESTER)]: [ok(sent)] });
+    render(StudentPage);
+
+    expect((await screen.findAllByText("Delivery to Guardians")).length).toBeGreaterThan(0);
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    await userEvent.click(await screen.findByRole("button", { name: "Send Now" }));
+    ask.mockRestore();
+
+    expect(puts(fetchMock).some((call) => call.url.endsWith(midReportDeliveryPath(CLASS_ID, SEMESTER)) && (call.body as { action: string }).action === "SEND_NOW")).toBe(true);
   });
 
   it("has a card for the formal photo of the cover and another for the signature photo of the Life page", async () => {

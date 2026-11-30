@@ -88,6 +88,12 @@ export const classMidReportStudentRoute = (classId: string, studentId: string, s
 export const classMidReportSheetRoute = (classId: string, studentId: string, semesterId: string) =>
   `${classRoute(classId)}/${ClassTab.MID_SEMESTER}/students/${encodeURIComponent(studentId)}/sheet?${new URLSearchParams({ semester: semesterId })}`;
 
+// The same report as the family sees it, for the staff to look at before and after it is shared.
+export const classMidReportGuardianRoute = (classId: string, studentId: string, semesterId: string) =>
+  `${classRoute(classId)}/${ClassTab.MID_SEMESTER}/students/${encodeURIComponent(studentId)}/guardian-view?${new URLSearchParams({ semester: semesterId })}`;
+export const classMonthlyReportGuardianRoute = (classId: string, studentId: string, month: string) =>
+  `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}/guardian-view?${new URLSearchParams({ month })}`;
+
 // One student of the monthly report of a class: the document of the month.
 export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string) =>
   `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month })}`;
@@ -102,6 +108,7 @@ export enum GuardianRoute {
   SIGN_IN = "/guardian/sign-in",
 }
 
+export const guardianMidReportRoute = (id: string) => `${GuardianRoute.HOME}/mid-semester/${encodeURIComponent(id)}`;
 export const guardianMonthlyReportRoute = (id: string) => `${GuardianRoute.HOME}/monthly/${encodeURIComponent(id)}`;
 export const guardianReportRoute = (id: string) => `${GuardianRoute.HOME}/reports/${encodeURIComponent(id)}`;
 export const guardianReportPrintRoute = (id: string) => `${guardianReportRoute(id)}/print`;

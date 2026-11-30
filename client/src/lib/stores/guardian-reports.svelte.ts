@@ -1,7 +1,7 @@
-import { fetchGuardianMonthlyReports, fetchGuardianReports } from "#lib/api/guardian-api.ts";
+import { fetchGuardianMidReports, fetchGuardianMonthlyReports, fetchGuardianReports } from "#lib/api/guardian-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { guardianListItems } from "#lib/utils/guardian.ts";
-import type { GuardianMonthlyItem, GuardianReportItem } from "#lib/validation/guardian.ts";
+import type { GuardianMidItem, GuardianMonthlyItem, GuardianReportItem } from "#lib/validation/guardian.ts";
 import { guardianSession } from "./guardian-session.svelte.ts";
 
 // The reports of the children of a guardian: those of the IEP, and the monthly reports of their classes, in one list. The monthly ones come in
@@ -10,15 +10,18 @@ export class GuardianReportsState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   iep = $state<GuardianReportItem[]>([]);
   monthly = $state<GuardianMonthlyItem[]>([]);
+  mid = $state<GuardianMidItem[]>([]);
   studentId = $state("");
-  readonly items = $derived(guardianListItems(this.iep, this.monthly));
+  readonly items = $derived(guardianListItems(this.iep, this.monthly, this.mid));
   #request = 0;
 
   async load() {
     const request = ++this.#request;
     this.status = LoadStatus.LOADING;
     this.monthly = [];
+    this.mid = [];
     void this.#loadMonthly(request);
+    void this.#loadMid(request);
     const result = await fetchGuardianReports(this.studentId || undefined);
     if (request !== this.#request) return;
     if (result.status === LoadStatus.OK) {
@@ -36,6 +39,11 @@ export class GuardianReportsState {
   async #loadMonthly(request: number) {
     const result = await fetchGuardianMonthlyReports(this.studentId || undefined);
     if (request === this.#request && result.status === LoadStatus.OK) this.monthly = result.data.items;
+  }
+
+  async #loadMid(request: number) {
+    const result = await fetchGuardianMidReports(this.studentId || undefined);
+    if (request === this.#request && result.status === LoadStatus.OK) this.mid = result.data.items;
   }
 
   setChild(studentId: string) {

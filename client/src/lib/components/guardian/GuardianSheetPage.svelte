@@ -15,6 +15,8 @@
   type Props = {
     pdfPath: string;
     preview?: boolean;
+    // The sheet can be printed from the page; not a PDF shown in a frame, which the viewer prints itself.
+    canPrint?: boolean;
     lead?: Snippet;
     // The report was replaced by a newer one.
     replaced: boolean;
@@ -26,7 +28,7 @@
     children: Snippet;
   };
 
-  let { pdfPath, preview = false, lead, replaced, notes = [], acknowledgedAt, saving = false, onmark, children }: Props = $props();
+  let { pdfPath, preview = false, canPrint = true, lead, replaced, notes = [], acknowledgedAt, saving = false, onmark, children }: Props = $props();
 </script>
 
 <svelte:head>
@@ -38,7 +40,7 @@
     {#if lead}<div class="lead">{@render lead()}</div>{/if}
     <div class="buttons">
       <Button label={GuardianPrintText.DOWNLOAD_PDF} icon={Download} onclick={() => downloadFromUrl(pdfPath)} />
-      <Button label={GuardianPrintText.PRINT} icon={Printer} variant={ButtonVariant.OUTLINE} onclick={() => window.print()} />
+      {#if canPrint}<Button label={GuardianPrintText.PRINT} icon={Printer} variant={ButtonVariant.OUTLINE} onclick={() => window.print()} />{/if}
     </div>
   </div>
 

@@ -52,6 +52,15 @@ export const guardianMonthlyListResponseSchema = z.object({ data: z.object({ ite
 export const guardianMonthlyReportSchema = z.object({ ...monthlyItem, is_current: z.boolean(), report: reportSheetResponseSchema.shape.data });
 export const guardianMonthlyReportResponseSchema = z.object({ data: guardianMonthlyReportSchema });
 
+// The Mid Semester report of the class of a child: the item in the list, and the copy the guardian reads, which is the PDF of the school.
+const midItem = { ...monthlyItem, semester_name: z.string().nullable() };
+export const guardianMidItemSchema = z.object(midItem);
+export const guardianMidListResponseSchema = z.object({ data: z.object({ items: z.array(guardianMidItemSchema) }) });
+export const guardianMidReportSchema = z.object({ ...midItem, is_current: z.boolean(), report: z.looseObject({ student: z.looseObject({ full_name: z.string() }) }) });
+export const guardianMidReportResponseSchema = z.object({ data: guardianMidReportSchema });
+
+export type GuardianMidItem = z.infer<typeof guardianMidItemSchema>;
+export type GuardianMidReport = z.infer<typeof guardianMidReportSchema>;
 export type GuardianMonthlyItem = z.infer<typeof guardianMonthlyItemSchema>;
 export type GuardianMonthlyReport = z.infer<typeof guardianMonthlyReportSchema>;
 

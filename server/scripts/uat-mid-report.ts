@@ -6,6 +6,9 @@ import { UNITS } from "../src/dev-stack/world";
 import { prismaClient } from "../src/lib/prisma";
 import { redis } from "../src/lib/redis";
 import { MidSemesterPhotoService } from "../src/service/mid-semester-photo-service";
+import { ClassReportCommand, ClassReportStage } from "../src/constants/class-report";
+import { ClassReportPublicationService } from "../src/service/class-report-publication-service";
+import { MidSemesterReviewService } from "../src/service/mid-semester-review-service";
 import { MidSemesterReportService } from "../src/service/mid-semester-report-service";
 import { MtssInterventionService } from "../src/service/mtss-intervention-service";
 
@@ -17,6 +20,9 @@ import { MtssInterventionService } from "../src/service/mtss-intervention-servic
 // The report stays a draft, so it can still be written. It refuses any database that is not for UAT.
 //   bun run uat:mid-report            fills what is not written yet
 //   bun run uat:mid-report --reset    takes the Mid Semester report of the class away and writes it again
+//   bun run uat:mid-report --approve  also writes the texts of every other student, sends the report for review and has the coordinator and the principal
+//                                     approve it, so it is scheduled for the guardians
+//   bun run uat:mid-report --send     with --approve, sends it to the guardians now
 const NAME_PATTERN = /^[a-z0-9_]*uat[a-z0-9_]*$/;
 const name = new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname.slice(1);
 if (!NAME_PATTERN.test(name)) throw new Error(`Refusing to write to database "${name}": its name must contain "uat".`);
@@ -140,9 +146,39 @@ try {
     started.push(spec.area);
   }
 
+  // The rest of the class is filled with short texts, and the report goes through the review to the guardians.
+  let approved = false;
+  if (process.argv.includes("--approve")) {
+    for (const student of students) {
+      for (const activity of ACTIVITIES) {
+        const writer = writers.get(activity.writer)!;
+        const subjectId = subjectIds.get(activity.name)!;
+        const current = (await MidSemesterReportService.student(klass.id, semester.id, student.id, writer)).pillars.flatMap((group) => group.activities).find((item) => item.subject.id === subjectId)!;
+        if (current.accomplishments.trim() === "") await MidSemesterReportService.saveStudent(klass.id, semester.id, student.id, subjectId, { expected_version: current.version, ...texts(student.nick_name, activity) }, writer);
+      }
+    }
+    const coordinator = await principal("koordinator-se");
+    const director = await principal("kepala-sekolah");
+    let current = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+    if (current.status === "DRAFT" || current.status === "REVISION_REQUESTED") {
+      await MidSemesterReviewService.submit(klass.id, semester.id, { expected_version: current.version }, homeroom);
+      current = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+    }
+    if (current.status === "COORDINATOR_REVIEW") {
+      await MidSemesterReviewService.decide(klass.id, semester.id, ClassReportStage.COORDINATOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: current.version }, coordinator);
+      current = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+    }
+    if (current.status === "DIRECTOR_REVIEW") {
+      await MidSemesterReviewService.decide(klass.id, semester.id, ClassReportStage.DIRECTOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: current.version }, director);
+      current = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+    }
+    approved = current.status === "APPROVED";
+    if (approved && process.argv.includes("--send") && current.delivery?.state !== "SENT") await ClassReportPublicationService.issueReport(current.id, director.user.id, current.version);
+  }
+
   await redis.flushdb();
   const link = (student: { id: string }) => `http://localhost:5181/classes/${klass.id}/mid-semester/students/${student.id}?semester=${semester.id}`;
-  console.log(JSON.stringify({ class: klass.id, semester: semester.id, written: done, interventions_started: started, complete: { name: indra.full_name, report: link(indra), preview: link(indra).replace("?semester", "/sheet?semester") } }, null, 2));
+  console.log(JSON.stringify({ approved, class: klass.id, semester: semester.id, written: done, interventions_started: started, complete: { name: indra.full_name, report: link(indra), preview: link(indra).replace("?semester", "/sheet?semester") } }, null, 2));
 } catch (error) {
   console.error(`UAT mid report failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
   exitCode = 1;

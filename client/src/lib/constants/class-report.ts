@@ -200,7 +200,20 @@ export const DECISION_LABEL: Record<ClassReportDecision, string> = {
   [ClassReportDecision.DIRECTOR_REVISION_REQUESTED]: "Sent back by the principal",
 };
 
+// The page where the staff look at a report as the family sees it.
+export enum GuardianPreviewText {
+  TITLE = "Guardian View",
+  ABOUT = "About this view",
+  NOTE = "This is how the family sees the report once it is shared.",
+  BACK = "Back to Report",
+  ACTIONS = "Actions on the view",
+  LOADING = "Loading the view...",
+  FAILED = "The view could not be loaded.",
+  FRAME = "Mid Semester report as the family sees it",
+}
+
 export enum ReportReviewText {
+  VIEW_GUARDIAN = "View as Guardian",
   SEND = "Send to Coordinator",
   NOT_DONE_ONE = "1 student is not done yet",
   NOT_DONE_MANY = "students are not done yet",

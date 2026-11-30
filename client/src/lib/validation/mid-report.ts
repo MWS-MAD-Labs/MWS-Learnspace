@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ClassReportDecision, ClassReportStatus, MidProgress, ReportPillar, ReportSubjectSource, Vaccine } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { reportDeliverySchema } from "./class-report.ts";
 import { studentWordsSchema } from "./iep-report.ts";
 
 // Shapes from docs/server/api-mid-semester-reports.md.
@@ -25,9 +26,8 @@ export const midReportResponseSchema = z.object({
     can_review: z.boolean(),
     not_ready_students: z.number().int().min(0),
     reviews: z.array(z.object({ decision: z.enum(ClassReportDecision), comment: z.string().max(LIMITS.REPORT_COMMENT_MAX), actor_name: z.string().max(LIMITS.MEMBER_NAME_MAX), created_at: z.string() })).max(LIMITS.REPORT_REVIEWS_MAX),
-    // The Mid Semester report is not sent to the guardians yet.
-    delivery: z.null().default(null),
-    can_resend: z.boolean().default(false),
+    delivery: reportDeliverySchema.nullable(),
+    can_resend: z.boolean(),
   }),
 });
 
