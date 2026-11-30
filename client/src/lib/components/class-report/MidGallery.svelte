@@ -15,7 +15,8 @@
   let { photos, photoState, src, editable }: { photos: readonly Photo[]; photoState: MidGalleryState; src: (photo: Photo) => string; editable: boolean } = $props();
 
   const shown = $derived(photos);
-  const full = $derived(photos.length >= MID_GALLERY_MAX);
+  // The main photo holds one and is replaced by the next, so it is never full.
+  const full = $derived(!photoState.replacing && photos.length >= MID_GALLERY_MAX);
   let over = $state(false);
 
   function drop(event: DragEvent) {
@@ -27,7 +28,7 @@
 
 <div class="photos">
   <header class="head">
-    <Badge label={midSlotsLabel(photos.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />
+    {#if !photoState.replacing}<Badge label={midSlotsLabel(photos.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />{/if}
     {#if editable}<span class="muted">{MidReportText.PHOTO_NOTE}</span>{/if}
   </header>
 

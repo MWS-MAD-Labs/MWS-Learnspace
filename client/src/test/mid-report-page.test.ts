@@ -66,6 +66,8 @@ const student = (canWrite: boolean, extra = {}) => ({
   semester: { id: SEMESTER, name: "Semester 1", position: 1 },
   status: "DRAFT",
   can_write: canWrite,
+  health: { height_cm: 150, weight_kg: 40, bmi: 17.8, measures_known: true, attendance: { with_permission: 1, without_permission: 0, sick: 2 }, vaccines: [{ vaccine_type: "POLIO", received: true }, { vaccine_type: "BCG", received: false }], health_info: "", dietary_habits: "", version: 0, can_write: canWrite },
+  main_photo: null,
   pillars: [
     { pillar: "PASSION", activities: [studentActivity(DANCE, "Dance", canWrite)] },
     { pillar: "INTELLECT", activities: [studentActivity(MATH, "Math", false, { learning_focus: "Fractions.", accomplishments: "Solves problems." })] },
@@ -206,5 +208,23 @@ describe("the document of a student for the Mid Semester report", () => {
     const post = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "POST")!;
     expect(String(post[0])).toContain(midReportSubmitPath(CLASS_ID, SEMESTER));
     expect(JSON.parse(String(post[1]!.body))).toEqual({ expected_version: 1 });
+  });
+
+  it("shows the health of the student with its measures, days away and vaccines, and the part for the main photo", async () => {
+    mockApi(routes());
+    render(StudentPage);
+    await screen.findByText("Info Related to Health");
+    expect(screen.getByText("150 cm")).toBeInTheDocument();
+    expect(screen.getByText("17.8")).toBeInTheDocument();
+    expect(screen.getByText("Polio")).toBeInTheDocument();
+    expect(screen.getByText("Main Photo")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Section: Health" })).toBeInTheDocument();
+  });
+
+  it("gives no way to write the health to one who is not the homeroom teacher", async () => {
+    mockApi(routes(false));
+    render(StudentPage);
+    await screen.findByText("Info Related to Health");
+    expect(screen.queryByRole("button", { name: "Edit Section: Health" })).toBeNull();
   });
 });

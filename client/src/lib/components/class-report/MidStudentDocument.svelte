@@ -1,5 +1,6 @@
 <script lang="ts">
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import MidHealthSection from "#lib/components/class-report/MidHealthSection.svelte";
   import MidActivityGallery from "#lib/components/class-report/MidActivityGallery.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { ActionBar, Textarea } from "#lib/components/ui/index.ts";
@@ -30,6 +31,7 @@
 </script>
 
 <section class="document" aria-label={student.student.full_name}>
+  <MidHealthSection {document} />
   {#each activities as { pillar, activity: entry }, index (entry.subject.id)}
     {@const editing = document.isEditing(entry.subject.id)}
     {#if showPillar(index)}<h2 class="pillar">{PILLAR_LABEL[pillar]}</h2>{/if}
@@ -37,7 +39,7 @@
       <IepDocSection
         plain
         id={midSectionId(entry.subject.id)}
-        number={index + 1}
+        number={index + 3}
         title={entry.subject.name}
         needed={document.canEdit(entry.subject.id) && midActivityNeeds(entry)}
         {editing}
@@ -73,7 +75,7 @@
     </div>
   {/each}
 
-  <IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + 1} title={ReportReviewText.TRAIL}>
+  <IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + 3} title={ReportReviewText.TRAIL}>
     <ReviewTrail steps={reportTrail(reviews)} empty={ReportReviewText.TRAIL_NONE} />
   </IepDocSection>
 

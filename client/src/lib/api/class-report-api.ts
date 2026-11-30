@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportHealthPath, midReportMainPhotoPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -169,4 +169,21 @@ export async function submitMidReport(classId: string, semesterId: string, versi
 
 export async function decideMidReport(classId: string, semesterId: string, stage: string, body: DecideBody): Promise<ChangeResult<MidReport>> {
   return change(await postJsonWithRefresh(midReportDecisionPath(classId, semesterId, stage), body), [HttpStatus.OK], parseMid);
+}
+
+export type MidHealthBody = { expected_version: number; health_info: string; dietary_habits: string };
+
+export async function saveMidHealth(classId: string, semesterId: string, studentId: string, body: MidHealthBody): Promise<ChangeResult<MidStudentReport>> {
+  return change(await putJsonWithRefresh(midReportHealthPath(classId, semesterId, studentId), body), [HttpStatus.OK], parseMidStudent);
+}
+
+// The main photo of the student: adding one replaces the one there is.
+export async function uploadMidMainPhoto(classId: string, semesterId: string, studentId: string, file: File): Promise<ChangeResult<MidStudentReport>> {
+  const form = new FormData();
+  form.set("file", file);
+  return change(await postFormWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId), form), [HttpStatus.CREATED], parseMidStudent);
+}
+
+export async function deleteMidMainPhoto(classId: string, semesterId: string, studentId: string): Promise<ChangeResult<MidStudentReport>> {
+  return change(await deleteJsonWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId)), [HttpStatus.OK], parseMidStudent);
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportDecision, ClassReportStatus, MidProgress, ReportPillar, ReportSubjectSource } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportStatus, MidProgress, ReportPillar, ReportSubjectSource, Vaccine } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -44,6 +44,19 @@ export const midStudentActivitySchema = z.object({
   photos: z.array(z.object({ id: z.uuid(), name: z.string().max(255) })).max(LIMITS.MID_GALLERY_PHOTOS_MAX),
 });
 
+export const midHealthSchema = z.object({
+  height_cm: z.number().nullable(),
+  weight_kg: z.number().nullable(),
+  bmi: z.number().nullable(),
+  measures_known: z.boolean(),
+  attendance: z.object({ with_permission: z.number().int().min(0), without_permission: z.number().int().min(0), sick: z.number().int().min(0) }),
+  vaccines: z.array(z.object({ vaccine_type: z.enum(Vaccine), received: z.boolean() })).max(LIMITS.VACCINES_MAX),
+  health_info: text,
+  dietary_habits: text,
+  version: z.number().int().min(0),
+  can_write: z.boolean(),
+});
+
 export const midStudentResponseSchema = z.object({
   data: z.object({
     student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string(), gender: z.enum(Gender) }),
@@ -52,6 +65,8 @@ export const midStudentResponseSchema = z.object({
     semester: z.object({ id: z.uuid(), name: z.string(), position: z.number().int() }),
     status: z.enum(ClassReportStatus),
     can_write: z.boolean(),
+    health: midHealthSchema,
+    main_photo: z.object({ id: z.uuid(), name: z.string().max(255) }).nullable(),
     pillars: z.array(z.object({ pillar, activities: z.array(midStudentActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
   }),
 });
@@ -66,5 +81,6 @@ export const midOverviewResponseSchema = z.object({
 export type MidReport = z.infer<typeof midReportResponseSchema>["data"];
 export type MidActivity = z.infer<typeof midActivitySchema>;
 export type MidStudentReport = z.infer<typeof midStudentResponseSchema>["data"];
+export type MidHealth = z.infer<typeof midHealthSchema>;
 export type MidStudentActivity = z.infer<typeof midStudentActivitySchema>;
 export type MidOverview = z.infer<typeof midOverviewResponseSchema>["data"];

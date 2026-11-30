@@ -410,9 +410,55 @@ export enum MidReportText {
   STUDENT = "Student",
   STATUS = "Status",
   EDITING = "Writing the activity",
+  PHOTO_REPLACE = "Replace Photo",
   CANCEL = "Cancel",
   SAVE = "Save",
   LOCKED = "The report is with the reviewers and cannot be changed.",
+}
+
+// The vaccines the school asks for, as Central names them, with what the checklist calls each.
+export enum Vaccine {
+  POLIO = "POLIO",
+  DPT = "DPT",
+  MEASLES = "MEASLES",
+  HEPATITIS_B = "HEPATITIS_B",
+  BCG = "BCG",
+  MMR = "MMR",
+  COVID_1 = "COVID_1",
+  COVID_2 = "COVID_2",
+}
+
+export const VACCINE_LABEL: Record<Vaccine, string> = {
+  [Vaccine.POLIO]: "Polio",
+  [Vaccine.DPT]: "DPT",
+  [Vaccine.MEASLES]: "Measles",
+  [Vaccine.HEPATITIS_B]: "Hepatitis B",
+  [Vaccine.BCG]: "BCG",
+  [Vaccine.MMR]: "MMR",
+  [Vaccine.COVID_1]: "Covid-19 Vaccine 1",
+  [Vaccine.COVID_2]: "Covid-19 Vaccine 2",
+};
+
+export enum MidHealthText {
+  TITLE = "Health",
+  MAIN_PHOTO = "Main Photo",
+  MAIN_NOTE = "The main photo is on the cover of the report and on its own page, Life @ Millennia WS. A new photo replaces the one there is.",
+  INFO = "Info Related to Health",
+  DIET = "Dietary Habits and Our Concerns",
+  HEIGHT = "Height",
+  WEIGHT = "Weight",
+  BMI = "BMI",
+  NOT_MEASURED = "Not measured",
+  NOT_KNOWN = "Central could not be asked for the measures.",
+  MEASURES_NOTE = "Height, weight and vaccines come from Central. The days away are counted from the attendance of the semester.",
+  ATTENDANCE = "Attendance",
+  WITH_PERMISSION = "With Permission",
+  WITHOUT_PERMISSION = "Without Permission",
+  SICK = "Sick",
+  VACCINES = "Vaccination Checklist",
+  HAD = "Yes",
+  NOT_HAD = "No",
+  EDITING = "Writing the health",
 }
 
 export enum MidProgress {
