@@ -9,13 +9,15 @@
   import { scoreChoiceLabel } from "#lib/utils/iep-evidence.ts";
   import { suggestedScores } from "#lib/utils/iep-narrative.ts";
   import { fillTokens, type NarrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
+  import { mayReplaceText } from "#lib/stores/text-confirm.ts";
   import type { NarrativeTemplate } from "#lib/validation/iep-narrative.ts";
   import type { IepReportSnapshot } from "#lib/validation/iep-report.ts";
 
   // The text of the teacher for each score, put into the narrative of this student: a score is chosen, its text is copied below what is written,
   // and the teacher changes it in the narrative before it is saved. The texts are written on their own page. The score the goals ended on is named as suggested.
   // `values` are the words of the student that the tokens of a text are replaced with.
-  let { snapshot, values, oninsert }: { snapshot?: Pick<IepReportSnapshot, "goals">; values?: Partial<NarrativeValues>; oninsert: (words: string) => void } = $props();
+  // `current` is what is written now: the text replaces it, after asking when there is something.
+  let { snapshot, values, current = "", oninsert }: { snapshot?: Pick<IepReportSnapshot, "goals">; values?: Partial<NarrativeValues>; current?: string; oninsert: (words: string) => void } = $props();
 
   let open = $state(false);
   let items = $state<NarrativeTemplate[]>([]);
@@ -39,8 +41,8 @@
     if (first !== undefined) chosen = String(first);
   }
 
-  function insert() {
-    if (!picked) return;
+  async function insert() {
+    if (!picked || !(await mayReplaceText(current.trim() !== ""))) return;
     oninsert(fillTokens(picked.text, values ?? {}));
     open = false;
   }
@@ -57,7 +59,7 @@
   </div>
   {#snippet footer()}
     <Button label={IepNarrativeText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => (open = false)} />
-    <Button label={IepNarrativeText.INSERT_CONFIRM} disabled={!picked} onclick={insert} />
+    <Button label={IepNarrativeText.INSERT_CONFIRM} disabled={!picked} onclick={() => void insert()} />
   {/snippet}
 </Dialog>
 

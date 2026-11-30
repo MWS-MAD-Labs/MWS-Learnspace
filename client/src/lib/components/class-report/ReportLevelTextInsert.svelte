@@ -7,12 +7,14 @@
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { REPORT_LEVELS_OF_TEXT } from "#lib/stores/class-report-texts.svelte.ts";
   import { fillTokens, type NarrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
+  import { mayReplaceText } from "#lib/stores/text-confirm.ts";
   import type { ClassReportLevelText } from "#lib/validation/class-report.ts";
 
   // The text of the teacher for each level, put into what is written of the student: a level is chosen, its text is copied below what is written, and
   // the teacher changes it before it is saved. The texts are written on their own page. `suggested` is the level the student was marked at, if any.
   // `values` are the words of the student that the tokens of a text are replaced with.
-  let { suggested, values, oninsert }: { suggested: number | null; values?: Partial<NarrativeValues>; oninsert: (words: string) => void } = $props();
+  // `current` is what is written now: the text replaces it, after asking when there is something.
+  let { suggested, values, current = "", oninsert }: { suggested: number | null; values?: Partial<NarrativeValues>; current?: string; oninsert: (words: string) => void } = $props();
 
   let open = $state(false);
   let items = $state<ClassReportLevelText[]>([]);
@@ -34,8 +36,8 @@
     if (suggested !== null && items.some((item) => item.level === suggested)) chosen = String(suggested);
   }
 
-  function insert() {
-    if (!picked) return;
+  async function insert() {
+    if (!picked || !(await mayReplaceText(current.trim() !== ""))) return;
     oninsert(fillTokens(picked.text, values ?? {}));
     open = false;
   }
@@ -52,7 +54,7 @@
   </div>
   {#snippet footer()}
     <Button label={LevelTextText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => (open = false)} />
-    <Button label={LevelTextText.INSERT_CONFIRM} disabled={!picked} onclick={insert} />
+    <Button label={LevelTextText.INSERT_CONFIRM} disabled={!picked} onclick={() => void insert()} />
   {/snippet}
 </Dialog>
 

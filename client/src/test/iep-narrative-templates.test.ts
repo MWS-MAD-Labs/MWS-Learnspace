@@ -6,8 +6,9 @@ import { IepNarrativeText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { appendNarrative, suggestedScores } from "#lib/utils/iep-narrative.ts";
+import { suggestedScores } from "#lib/utils/iep-narrative.ts";
 import { fillTokens, narrativeValues, NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
 import { mockApi, ok, type FakeReply } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -37,9 +38,36 @@ afterEach(() => {
 });
 
 describe("the words for a narrative, put in and kept apart from what is written", () => {
-  it("goes below what is written, and stands alone when nothing is", () => {
-    expect(appendNarrative("", "  Words.  ")).toBe("Words.");
-    expect(appendNarrative("  Written.  ", "Words.")).toBe("Written.\n\nWords.");
+  it("goes in at once when nothing is written, and replaces what is written only after asking", async () => {
+    mockApi({ [LIST]: [ok({ items: [item(2, "Emerging words.")] })] });
+    const oninsert = vi.fn();
+    render(Insert, { snapshot: { goals: [{ latest_score: 2 }] } as never, current: "Developing words.", oninsert });
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.INSERT }));
+    await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
+
+    // Something is written: it asks, and says no word has gone in until the answer is yes.
+    await vi.waitFor(() => expect(confirm.request).not.toBeNull());
+    expect(confirm.request!.title).toBe("Replace What Is Written?");
+    expect(oninsert).not.toHaveBeenCalled();
+    confirm.answer(false);
+    await Promise.resolve();
+    expect(oninsert).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Insert" }));
+    await vi.waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+    await vi.waitFor(() => expect(oninsert).toHaveBeenCalledWith("Emerging words."));
+  });
+
+  it("does not ask when the box is empty", async () => {
+    mockApi({ [LIST]: [ok({ items: [item(2, "Emerging words.")] })] });
+    const oninsert = vi.fn();
+    render(Insert, { snapshot: { goals: [{ latest_score: 2 }] } as never, current: "  ", oninsert });
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.INSERT }));
+    await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
+
+    expect(oninsert).toHaveBeenCalledWith("Emerging words.");
+    expect(confirm.request).toBeNull();
   });
 
   it("suggests the scores the goals ended on, each once, the lowest first", () => {

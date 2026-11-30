@@ -211,6 +211,25 @@ describe("the document of a student for the month", () => {
     expect(puts[1].levels).toEqual({ [NEW]: 2 });
   });
 
+  it("empties the highlights with the trash button after asking, and Save sends the empty text", async () => {
+    const fetchMock = mockApi({
+      ...routes(true),
+      [classReportStudentSubjectPath(CLASS_ID, MONTH, ANA, MATH)]: [ok(student(true))],
+    });
+    render(StudentPage);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Mathematics" }));
+    await userEvent.type(screen.getByLabelText("Highlights"), "Worked well");
+    expect(screen.getByRole("button", { name: "Clear Text" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Clear Text" }));
+    await vi.waitFor(() => expect(confirm.request?.title).toBe("Clear This Text?"));
+    confirm.answer(true);
+
+    await vi.waitFor(() => expect(screen.getByLabelText("Highlights")).toHaveValue(""));
+    expect(screen.queryByRole("button", { name: "Clear Text" })).toBeNull();
+    expect((fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([, init]) => init?.method === "PUT")).toBe(false);
+  });
+
   it("writes a part of the homeroom teacher in place", async () => {
     const fetchMock = mockApi({ ...routes(true), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(true))] });
     render(StudentPage);

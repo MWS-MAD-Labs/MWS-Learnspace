@@ -2,14 +2,13 @@
   import { onDestroy, untrack } from "svelte";
   import { page } from "$app/state";
   import { ListPlus, Pencil } from "@lucide/svelte";
-  import { ActionBar, ErrorState, IconButton, InlineLoader, PointList, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionBar, ClearTextButton, ErrorState, IconButton, InlineLoader, PointList, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepMidText, IepMonthSectionText, IepWeeklySectionText, IepWeeklyText } from "#lib/constants/copy.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepMidSemesterState } from "#lib/stores/iep-mid-semester.svelte.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
-  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
   import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { goalTitle, midApproved, midGoalRows, midMonthRows, midMonths } from "#lib/utils/iep-mid.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
@@ -120,7 +119,8 @@
           </div>
           {#if mid.isWriting(goal.id)}
             <div class="helpers">
-              <IepNarrativeInsert snapshot={snapshot ?? undefined} {values} oninsert={(words) => (mid.note = appendNarrative(mid.note, words))} />
+              <IepNarrativeInsert snapshot={snapshot ?? undefined} {values} current={mid.note} oninsert={(words) => (mid.note = words)} />
+              <ClearTextButton current={mid.note} onclear={() => (mid.note = "")} />
             </div>
             <Textarea id="mid-goal-{goal.id}" label={IepMidText.ACHIEVEMENT_LABEL} required rows={8} maxlength={mid.maxNote} bind:value={mid.note} />
           {:else if mid.noteOf(goal.id).trim() !== ""}

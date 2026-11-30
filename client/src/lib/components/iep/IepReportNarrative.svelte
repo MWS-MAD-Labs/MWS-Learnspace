@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
   import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import { ListPlus, Pencil } from "@lucide/svelte";
   import LongPointsInput from "./LongPointsInput.svelte";
-  import { Button, IconButton, PointList, Textarea } from "#lib/components/ui/index.ts";
+  import { Button, ClearTextButton, IconButton, PointList, Textarea } from "#lib/components/ui/index.ts";
   import { IepMonthSectionText, IepPrintText, IepReportText, IepWeeklySectionText } from "#lib/constants/copy.ts";
   import { ButtonSize, ButtonType, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepReportState } from "#lib/stores/iep-report.svelte.ts";
@@ -27,7 +26,8 @@
     }}
   >
     <div class="insert">
-      <IepNarrativeInsert snapshot={report?.current.snapshot} {values} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} />
+      <IepNarrativeInsert snapshot={report?.current.snapshot} {values} current={state.narrative} oninsert={(words) => (state.narrative = words)} />
+      <ClearTextButton current={state.narrative} onclear={() => (state.narrative = "")} />
     </div>
     <Textarea id="report-narrative-text" label={IepReportText.NARRATIVE_LABEL} required rows={8} maxlength={state.maxNarrative} bind:value={state.narrative} />
     <div class="insert"><IconButton label={IepMonthSectionText.FILL_FROM_WEEKS} icon={ListPlus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void state.fillRecommendations()} /></div>

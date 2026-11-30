@@ -14,6 +14,7 @@ export { default as Dialog } from "./Dialog.svelte";
 export { default as EmptyState } from "./EmptyState.svelte";
 export { default as ErrorState } from "./ErrorState.svelte";
 export { default as FullPageLoader } from "./FullPageLoader.svelte";
+export { default as ClearTextButton } from "./ClearTextButton.svelte";
 export { default as IconButton } from "./IconButton.svelte";
 export { default as IconLink } from "./IconLink.svelte";
 export { default as InlineLoader } from "./InlineLoader.svelte";

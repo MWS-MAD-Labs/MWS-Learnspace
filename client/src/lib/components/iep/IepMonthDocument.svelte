@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { ListPlus } from "@lucide/svelte";
-  import { ActionBar, IconButton, ErrorState, InlineLoader, SegmentedControl, Textarea, PointList } from "#lib/components/ui/index.ts";
+  import { ActionBar, ClearTextButton, IconButton, ErrorState, InlineLoader, SegmentedControl, Textarea, PointList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepEvidenceText, IepMonthSectionText, IepWeeklySectionText, IepWeeklyText } from "#lib/constants/copy.ts";
@@ -24,7 +24,6 @@
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
   import IepWeekReviewBar from "./IepWeekReviewBar.svelte";
-  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
   import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
 
   // One month of the IEP as a document of numbered sections, the same card as the week and the semester: the goals of the month gathered from its
@@ -137,7 +136,8 @@
     >
       {#if monthState.editing && monthState.part === "narrative"}
         <div class="helpers">
-          <IepNarrativeInsert snapshot={snapshot ?? undefined} {values} oninsert={(words) => (monthState.narrative = appendNarrative(monthState.narrative, words))} />
+          <IepNarrativeInsert snapshot={snapshot ?? undefined} {values} current={monthState.narrative} oninsert={(words) => (monthState.narrative = words)} />
+          <ClearTextButton current={monthState.narrative} onclear={() => (monthState.narrative = "")} />
         </div>
         <Textarea id="month-narrative" label={IepMonthSectionText.NARRATIVE_LABEL} required rows={8} maxlength={monthState.maxNarrative} bind:value={monthState.narrative} />
       {:else if narrativeFilled}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Check, Plus, Trash2 } from "@lucide/svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
-  import { ActionBar, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionBar, ClearTextButton, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
   import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, ReportReviewText, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
@@ -17,7 +17,6 @@
   import ClassReportPhotos from "./ClassReportPhotos.svelte";
   import { classTextValues } from "#lib/utils/class-report-texts.ts";
   import ReportLevelTextInsert from "./ReportLevelTextInsert.svelte";
-  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
   import { ClassReportPhotosState } from "#lib/stores/class-report-photos.svelte.ts";
   import { classReportPhotoPath } from "#lib/constants/api.ts";
 
@@ -82,7 +81,7 @@
           <div class="insert"><IconButton label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} onclick={() => document.addObjective()} /></div>
         {/if}
         <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} required rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
-        <div class="insert"><ReportLevelTextInsert suggested={suggestedLevel(document.levels)} values={classTextValues(student)} oninsert={(words) => (document.highlight = appendNarrative(document.highlight, words))} /></div>
+        <div class="insert"><ReportLevelTextInsert suggested={suggestedLevel(document.levels)} values={classTextValues(student)} current={document.highlight} oninsert={(words) => (document.highlight = words)} /><ClearTextButton current={document.highlight} onclear={() => (document.highlight = "")} /></div>
       {:else}
         <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
         {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}

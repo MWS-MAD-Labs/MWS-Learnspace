@@ -92,7 +92,7 @@ export enum LevelTextText {
   INSERT = "Insert From My Texts",
   INSERT_TITLE = "Insert From My Texts",
   INSERT_CONFIRM = "Insert",
-  INSERT_HINT = "Choose a level. Your text for it is added below what is written, and can be changed before it is saved.",
+  INSERT_HINT = "Choose a level. Your text for it replaces what is written, and can be changed before it is saved.",
   SUGGESTED = "Suggested",
   NOT_WRITTEN = "Not written yet",
   CLOSE = "Close",

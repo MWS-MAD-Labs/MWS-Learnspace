@@ -5,6 +5,7 @@ import { classReportTextPath, classReportTextsPath } from "#lib/constants/api.ts
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { suggestedLevel } from "#lib/utils/class-report.ts";
 import { CLASS_TOKEN_GROUPS, classTextValues } from "#lib/utils/class-report-texts.ts";
@@ -17,6 +18,7 @@ vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 
 const { default: Insert } = await import("#lib/components/class-report/ReportLevelTextInsert.svelte");
+const { default: ClearTextButton } = await import("#lib/components/ui/ClearTextButton.svelte");
 const { default: TextsPage } = await import("../routes/(app)/class-report-texts/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
@@ -139,6 +141,44 @@ describe("the words about the student in a text of a level", () => {
     expect(option.closest(".choices")).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Insert" }));
     expect(oninsert).toHaveBeenCalledWith(long);
+  });
+
+  it("replaces what is written after asking, and goes in at once into an empty box", async () => {
+    mockApi({ [LIST]: [ok({ items: [item(3, "Reached the goal.")] })] });
+    const oninsert = vi.fn();
+    render(Insert, { suggested: 3, current: "Is starting.", oninsert });
+    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
+
+    await vi.waitFor(() => expect(confirm.request?.title).toBe("Replace What Is Written?"));
+    expect(oninsert).not.toHaveBeenCalled();
+    confirm.answer(true);
+    await vi.waitFor(() => expect(oninsert).toHaveBeenCalledWith("Reached the goal."));
+    cleanup();
+
+    const again = vi.fn();
+    render(Insert, { suggested: 3, current: "", oninsert: again });
+    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
+    expect(again).toHaveBeenCalledWith("Reached the goal.");
+  });
+
+  it("empties the box with the trash button, after asking, and the button is not there while the box is empty", async () => {
+    const onclear = vi.fn();
+    const { rerender } = render(ClearTextButton, { current: "", onclear });
+    expect(screen.queryByRole("button", { name: "Clear Text" })).toBeNull();
+
+    await rerender({ current: "Written words.", onclear });
+    await userEvent.click(screen.getByRole("button", { name: "Clear Text" }));
+    await vi.waitFor(() => expect(confirm.request?.title).toBe("Clear This Text?"));
+    confirm.answer(false);
+    await Promise.resolve();
+    expect(onclear).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Clear Text" }));
+    await vi.waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+    await vi.waitFor(() => expect(onclear).toHaveBeenCalledOnce());
   });
 
   it("have a menu on the page of the texts for each group of words", async () => {

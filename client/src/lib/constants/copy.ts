@@ -4,6 +4,17 @@ export enum AppText {
   TAGLINE = "Learning space for Millennia World School.",
 }
 
+// Putting a text from the library into a box, and emptying the box.
+export enum TextEditText {
+  REPLACE_TITLE = "Replace What Is Written?",
+  REPLACE_MESSAGE = "Your text replaces everything written here. It is not saved until you save the section.",
+  REPLACE_CONFIRM = "Replace",
+  CLEAR = "Clear Text",
+  CLEAR_TITLE = "Clear This Text?",
+  CLEAR_MESSAGE = "Everything written here is removed. It is not saved until you save the section, and Cancel brings it back.",
+  CLEAR_CONFIRM = "Clear",
+}
+
 export enum ButtonLabel {
   BACK_HOME = "Back to Home",
   CONFIRM = "Confirm",
@@ -3134,7 +3145,7 @@ export enum IepNarrativeText {
   INSERT = "Insert From My Texts",
   INSERT_TITLE = "Insert From My Texts",
   INSERT_CONFIRM = "Insert",
-  INSERT_HINT = "Choose a score. Your text for it is added to the narrative of this student, and can be changed there before it is saved.",
+  INSERT_HINT = "Choose a score. Your text for it replaces what is written in this narrative, and can be changed there before it is saved.",
   SUGGESTED = "Suggested",
   NOT_WRITTEN = "Not written yet",
   TOKENS = "Put in a word about the student",
