@@ -55,6 +55,12 @@ export const midHealthSchema = z.object({
   dietary_habits: text,
 });
 
+export const midMtssSchema = z.object({
+  foundational: z.array(z.object({ area: z.string(), band: z.string(), tier: z.string(), focus_skill: z.string(), progress_check: z.string() })).max(LIMITS.MTSS_AREAS_MAX),
+  plan: z.array(z.object({ area: z.string(), tier: z.string(), strategies: z.string(), short_term_goal: z.string() })).max(LIMITS.MTSS_AREAS_MAX),
+  next_check_in: z.string().nullable(),
+});
+
 export const midStudentResponseSchema = z.object({
   data: z.object({
     student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string(), gender: z.enum(Gender) }),
@@ -66,6 +72,7 @@ export const midStudentResponseSchema = z.object({
     health: midHealthSchema,
     main_photo: z.object({ id: z.uuid(), name: z.string().max(255) }).nullable(),
     can_write_main_photo: z.boolean(),
+    mtss: midMtssSchema,
     pillars: z.array(z.object({ pillar, activities: z.array(midStudentActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
   }),
 });

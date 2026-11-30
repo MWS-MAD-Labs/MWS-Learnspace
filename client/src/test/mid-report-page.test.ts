@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportSheetPdfPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
+import { ApiPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -69,6 +69,7 @@ const student = (canWrite: boolean, extra = {}) => ({
   health: { height_cm: 150, weight_kg: 40, bmi: 17.8, measures_known: true, attendance: { with_permission: 1, without_permission: 0, sick: 2 }, vaccines: [{ vaccine_type: "POLIO", received: true }, { vaccine_type: "BCG", received: false }], health_info: "Wears glasses.", dietary_habits: "" },
   main_photo: null,
   can_write_main_photo: canWrite,
+  mtss: { foundational: [{ area: "Numeracy", band: "Below Grade Level", tier: "Tier 3", focus_skill: "Word problems", progress_check: "Weekly" }], plan: [{ area: "Numeracy", tier: "Tier 3", strategies: "Number Talks", short_term_goal: "Reach 80%" }], next_check_in: "2026-12-04" },
   pillars: [
     { pillar: "PASSION", activities: [studentActivity(DANCE, "Dance", canWrite)] },
     { pillar: "INTELLECT", activities: [studentActivity(MATH, "Math", false, { learning_focus: "Fractions.", accomplishments: "Solves problems." })] },
@@ -156,13 +157,28 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(sent[1]!.body).toEqual({ expected_version: 0, accomplishments: "Moves well.", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" });
   });
 
-  it("downloads the PDF of the student from the page", async () => {
+  it("shows the PDF before it is kept: the eye leads to the preview, and the page has no download of its own", async () => {
     mockApi(routes());
     render(StudentPage);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
+    await userEvent.click(await screen.findByRole("button", { name: "View" }));
 
-    expect(download).toHaveBeenCalledWith(midReportSheetPdfPath(CLASS_ID, SEMESTER, ANA));
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}/sheet?semester=${SEMESTER}`);
+    expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("carries no long notes under the photo and the gallery, and shows the MTSS to look at with the way to the interventions", async () => {
+    mockApi(routes());
+    render(StudentPage);
+
+    expect(await screen.findByText("MTSS Snapshot")).toBeInTheDocument();
+    expect(screen.queryByText(/is on the cover of the report/)).toBeNull();
+    expect(screen.queryByText(/shows up to four photos/)).toBeNull();
+    expect(screen.getByText("Word problems")).toBeInTheDocument();
+    expect(screen.getByText("Number Talks")).toBeInTheDocument();
+    expect(screen.getByText(/Next Check-In: /)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Interventions" })).toHaveAttribute("href", `/classes/${CLASS_ID}/interventions`);
   });
 
   it("lets only the teacher of an activity write it, and shows the others dimmed with who writes them", async () => {

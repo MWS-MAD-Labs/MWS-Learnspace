@@ -84,6 +84,10 @@ export const classMidReportRoute = (classId: string, semesterId?: string) => `${
 export const classMidReportStudentRoute = (classId: string, studentId: string, semesterId: string) =>
   `${classRoute(classId)}/${ClassTab.MID_SEMESTER}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ semester: semesterId })}`;
 
+// The report of one student as the PDF it will be, shown before it is kept.
+export const classMidReportSheetRoute = (classId: string, studentId: string, semesterId: string) =>
+  `${classRoute(classId)}/${ClassTab.MID_SEMESTER}/students/${encodeURIComponent(studentId)}/sheet?${new URLSearchParams({ semester: semesterId })}`;
+
 // One student of the monthly report of a class: the document of the month.
 export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string) =>
   `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month })}`;

@@ -17,7 +17,6 @@
 </script>
 
 <IepDocSection plain id="mid-main-photo" number={1} title={MidHealthText.MAIN_PHOTO}>
-  <p class="muted">{MidHealthText.MAIN_NOTE}</p>
   <MidGallery photos={main} {photoState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId) + `?v=${photo.id}`} />
 </IepDocSection>
 

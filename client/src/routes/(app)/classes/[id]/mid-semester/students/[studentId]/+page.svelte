@@ -7,14 +7,11 @@
   import MidStudentDocument from "#lib/components/class-report/MidStudentDocument.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { MidReportText, ReportReviewText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { midReportSheetPdfPath } from "#lib/constants/api.ts";
-  import { classMidReportStudentRoute } from "#lib/constants/routes.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { downloadFromUrl } from "#lib/utils/download.ts";
+  import { classMidReportSheetRoute, classMidReportStudentRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
@@ -63,11 +60,10 @@
   <header class="head">
     <h2>{document.student.student.full_name}</h2>
     <span class="state">{document.student.semester.name}</span>
-    <Button label={MidReportText.DOWNLOAD} variant={ButtonVariant.OUTLINE} onclick={() => downloadFromUrl(midReportSheetPdfPath(classId, semesterId, studentId))} />
   </header>
   {#if isLocked(document.report.status)}<p class="locked" role="note">{ReportReviewText.LOCKED}</p>{/if}
   <ReportShell {side}>
-    <ClassReportReviewBar {review} studentRoute={classMidReportStudentRoute} />
+    <ClassReportReviewBar {review} studentRoute={classMidReportStudentRoute} onview={() => goto(classMidReportSheetRoute(classId, studentId, semesterId))} />
     <MidStudentDocument {document} {review} />
   </ReportShell>
 {:else if semesters.status === LoadStatus.OK && semesterId === ""}

@@ -10,7 +10,6 @@ import { formatIsoDate } from "../utils/date";
 import { CIRCLE, midSemesterFileName, renderMidSemesterPdf } from "../utils/mid-semester-pdf";
 import { pdfHeaders } from "../utils/pdf-kit";
 import { reportPeople } from "./iep-report-query";
-import { MidSemesterMtssService } from "./mid-semester-mtss-service";
 import { MidSemesterReportService } from "./mid-semester-report-service";
 import sharp from "sharp";
 
@@ -32,7 +31,7 @@ export class MidSemesterSheetService {
       profile: { birth_date: row.birth_date ? formatIsoDate(row.birth_date) : null, father: parent("FATHER"), mother: parent("MOTHER"), phone: row.phone, address: row.address },
       health: { height_cm: report.health.height_cm, weight_kg: report.health.weight_kg, bmi: report.health.bmi, measures_known: report.health.measures_known, attendance: report.health.attendance, vaccines: report.health.vaccines, health_info: report.health.health_info, dietary_habits: report.health.dietary_habits },
       main_photo: report.main_photo,
-      mtss: await MidSemesterMtssService.forStudent(studentId),
+      mtss: report.mtss,
       pillars: report.pillars,
     };
   }
@@ -55,8 +54,8 @@ export class MidSemesterSheetService {
     return photos;
   }
 
-  static async pdf(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
+  static async pdf(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal, inline = false): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
     const sheet = await MidSemesterSheetService.forStudent(classId, semesterId, studentId, principal);
-    return { bytes: await renderMidSemesterPdf(sheet, await MidSemesterSheetService.photos(sheet)), headers: pdfHeaders(midSemesterFileName(sheet)) };
+    return { bytes: await renderMidSemesterPdf(sheet, await MidSemesterSheetService.photos(sheet)), headers: pdfHeaders(midSemesterFileName(sheet), inline) };
   }
 }

@@ -12,6 +12,7 @@ import { ClassAccessService } from "./class-access-service";
 import { ClassReportReviewService } from "./class-report-review-service";
 import { ClassSubjectService } from "./class-subject-service";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
+import { MidSemesterMtssService } from "./mid-semester-mtss-service";
 import { StudentHealthService } from "./student-health-service";
 
 type Texts = Record<(typeof MID_TEXT_FIELDS)[number], string>;
@@ -205,6 +206,7 @@ export class MidSemesterReportService {
       can_write: draft,
       health,
       main_photo: main ? { id: main.id, name: main.original_name } : null,
+      mtss: await MidSemesterMtssService.forStudent(studentId),
       can_write_main_photo: draft && (await ClassAccessService.isHomeroom(classId, principal)),
       pillars: groupByPillar(activities).map((group) => ({ pillar: group.pillar, activities: group.activities.map(({ pillar: _pillar, ...rest }) => rest) })),
     };

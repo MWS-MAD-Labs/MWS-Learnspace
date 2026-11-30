@@ -399,7 +399,6 @@ export enum MidReportText {
   PHOTO_REMOVE_MESSAGE = "The photo is taken out of the gallery of this activity.",
   PHOTO_ADDED = "Photo added.",
   PHOTO_REMOVED = "Photo removed.",
-  PHOTO_NOTE = "The gallery shows up to four photos of the student in this activity.",
   WRITTEN_BY = "Written by",
   EDIT = "Edit Section",
   SAVED = "Saved.",
@@ -439,10 +438,39 @@ export const VACCINE_LABEL: Record<Vaccine, string> = {
   [Vaccine.COVID_2]: "Covid-19 Vaccine 2",
 };
 
+// The page that shows the PDF of the report of a student before it is kept.
+export enum MidSheetText {
+  TITLE = "Mid Semester Report",
+  DOWNLOAD = "Download PDF",
+  BACK = "Back to Report",
+  ACTIONS = "Actions on the report",
+  FRAME = "Mid Semester report of the student",
+  LOADING = "Loading the report...",
+  FAILED = "The report could not be loaded.",
+}
+
+// The MTSS of the student as the report carries it: made in the Interventions of the class, shown here to look at.
+export enum MidMtssText {
+  TITLE = "MTSS Snapshot",
+  MADE_IN = "Made in the Interventions tab.",
+  OPEN = "Open Interventions",
+  BASELINE = "Baseline Diagnostic",
+  PLAN = "MTSS Plan",
+  AREA = "Foundational Skills",
+  BAND = "Band",
+  TIER = "MTSS Tier",
+  FOCUS = "Focus Skill",
+  CHECK = "Progress Check",
+  STRATEGIES = "Plan",
+  GOAL = "Short Term Goal",
+  NO_PLAN = "No plan for this period.",
+  NEXT_CHECK_IN = "Next Check-In",
+  NOT_SET = "Not set",
+}
+
 export enum MidHealthText {
   TITLE = "Health",
   MAIN_PHOTO = "Main Photo",
-  MAIN_NOTE = "The main photo is on the cover of the report and on its own page, Life @ Millennia WS. A new photo replaces the one there is.",
   INFO = "Info Related to Health",
   DIET = "Dietary Habits and Our Concerns",
   HEIGHT = "Height",

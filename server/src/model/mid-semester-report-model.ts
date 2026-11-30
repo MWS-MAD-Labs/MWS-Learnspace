@@ -62,6 +62,8 @@ export type MidStudentReportResponse = {
   main_photo: { id: string; name: string } | null;
   // The homeroom teacher adds or takes away the main photo while the report is a draft.
   can_write_main_photo: boolean;
+  // Made in the interventions of the class; shown here to look at.
+  mtss: MtssSnapshot;
   pillars: MidPillarResponse<MidStudentActivityResponse>[];
 };
 

@@ -64,9 +64,10 @@ export const schoolFooter = (note: string) => (page: number, pages: number): Con
 });
 
 // The headers of the downloads of a PDF: only a file to keep, never shown in a page, and kept by no cache.
-export const pdfHeaders = (name: string): Record<string, string> => ({
+// `inline` is for the page that shows the file before it is kept; the file name stays for when it is saved from there.
+export const pdfHeaders = (name: string, inline = false): Record<string, string> => ({
   "Content-Type": "application/pdf",
-  "Content-Disposition": `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+  "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`,
   "X-Content-Type-Options": "nosniff",
   "Cache-Control": "private, no-store",
 });
