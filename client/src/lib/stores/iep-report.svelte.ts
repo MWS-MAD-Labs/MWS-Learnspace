@@ -6,7 +6,7 @@ import { IepDeliveryAction, IepReviewCommand, type IepRevisionTarget } from "#li
 import { LIMITS } from "#lib/constants/limits.ts";
 import { reportWeekNotes, stageOfStatus } from "#lib/utils/iep-report.ts";
 import { reportNarrativeSchema, reportRecommendationsSchema } from "#lib/validation/iep-report.ts";
-import { cleanPoints, draftObservation, draftRecommendations, samePoints } from "#lib/utils/iep-narrative.ts";
+import { cleanPoints, draftRecommendations, samePoints } from "#lib/utils/iep-narrative.ts";
 import { mayReplace } from "./iep-draft-confirm.ts";
 import type { GuardianPreview, IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -136,13 +136,6 @@ export class IepReportState {
     this.editingNarrative = false;
     this.narrative = this.savedNarrative;
     this.recommendations = [...this.savedRecommendations];
-  }
-
-  // A first draft of the words and of the points for the parents, made from the notes of the weeks of the report.
-  async draftObservation() {
-    const snapshot = this.report?.current.snapshot;
-    if (!snapshot || !(await mayReplace(this.narrative.trim() !== ""))) return;
-    this.narrative = draftObservation(reportWeekNotes(snapshot));
   }
 
   async fillRecommendations() {

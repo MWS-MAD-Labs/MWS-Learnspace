@@ -7,8 +7,8 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { appendInline, appendNarrative, suggestedScores } from "#lib/utils/iep-narrative.ts";
-import { fillTokens, studentFacts, narrativeValues, NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
+import { appendNarrative, suggestedScores } from "#lib/utils/iep-narrative.ts";
+import { fillTokens, narrativeValues, NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
 import { mockApi, ok, type FakeReply } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
@@ -205,31 +205,3 @@ describe("the tokens of a text", () => {
   });
 });
 
-describe("what is known of the student, one by one", () => {
-  it("lists the words as written with what each is, so one of several subject teachers can be chosen, and leaves out what is not known", () => {
-    const two = { ...REPORT, student_words: { ...REPORT.student_words, se_head: null, subject_teachers: [{ subject: "Math", name: "Pak Math" }, { subject: "Math", name: "Bu Math Dua" }] } };
-
-    const facts = studentFacts(two, "October 2026");
-
-    expect(facts.map((fact) => fact.label)).toEqual([
-      "Seira Putri (Full Name)",
-      "Seira (Nickname)",
-      "Grade 1 D (Class)",
-      "October 2026 (Period)",
-      "Bu Wali Kelas (Homeroom Teacher)",
-      "Pak Math (Math)",
-      "Bu Math Dua (Math)",
-      "Pak Kepala (Principal)",
-      "Ibu Sari (Mother)",
-      "Bapak Dani (Father)",
-      "Wali Rina (Guardian)",
-    ]);
-    expect(facts[6]!.value).toBe("Bu Math Dua");
-  });
-
-  it("puts a name at the end of what is written with a space between", () => {
-    expect(appendInline("", "Pak Math")).toBe("Pak Math");
-    expect(appendInline("Thanks to", "Pak Math")).toBe("Thanks to Pak Math");
-    expect(appendInline("Thanks to ", "Pak Math")).toBe("Thanks to Pak Math");
-  });
-});

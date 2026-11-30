@@ -5,7 +5,7 @@ import { IepMonthSectionText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { reportNarrativeSchema, reportRecommendationsSchema, type IepReport, type IepReportItem } from "#lib/validation/iep-report.ts";
-import { cleanPoints, draftObservation, draftRecommendations, samePoints } from "#lib/utils/iep-narrative.ts";
+import { cleanPoints, draftRecommendations, samePoints } from "#lib/utils/iep-narrative.ts";
 import { reportWeekNotes } from "#lib/utils/iep-report.ts";
 import { mayReplace } from "./iep-draft-confirm.ts";
 import { toast } from "./toast.svelte.ts";
@@ -89,13 +89,6 @@ export class IepMonthState {
   cancel() {
     this.editing = false;
     this.refusal = null;
-  }
-
-  // A first draft made from the notes of the weeks of the month, which asks before it replaces what is written.
-  async draftObservation() {
-    const snapshot = this.report?.current.snapshot;
-    if (!snapshot || !(await mayReplace(this.narrative.trim() !== ""))) return;
-    this.narrative = draftObservation(reportWeekNotes(snapshot));
   }
 
   async fillRecommendations() {

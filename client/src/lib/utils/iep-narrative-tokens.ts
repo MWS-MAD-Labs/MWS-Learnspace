@@ -123,12 +123,6 @@ const greet = (relationship: keyof typeof GREETING, name: string): string =>
     ? name
     : `${GREETING[relationship]} ${name}`;
 
-const ROLE_OF = {
-  FATHER: IepTokenLabel.FATHER,
-  MOTHER: IepTokenLabel.MOTHER,
-  GUARDIAN: IepTokenLabel.GUARDIAN,
-} as const;
-
 // "Ibu A, Ibu B dan Bapak C": the names told one after the other, the last joined with the word for and.
 const joinNames = (names: readonly string[]): string =>
   names.length <= 1
@@ -197,46 +191,3 @@ export function fillTokens(
   );
 }
 
-// What is known of this student one by one, each with the words as they are written and what they are, so the teacher can choose the one to put
-// in: the nickname, one of several subject teachers, the principal, a parent. Only what the system knows is listed.
-export function studentFacts(
-  report: {
-    student: { full_name: string };
-    class_label: string | null;
-    student_words: StudentWords;
-  },
-  period: string,
-): { label: string; value: string }[] {
-  const words = report.student_words;
-  const facts = [
-    { value: report.student.full_name, kind: IepTokenLabel.STUDENT_NAME },
-    { value: words.nick_name, kind: IepTokenLabel.NICK_NAME },
-    { value: report.class_label ?? "", kind: IepTokenLabel.CLASS },
-    { value: period, kind: IepTokenLabel.PERIOD },
-    ...words.homeroom_teachers.map((value) => ({
-      value,
-      kind: IepTokenLabel.HOMEROOM,
-    })),
-    ...words.supporting_homeroom_teachers.map((value) => ({
-      value,
-      kind: IepTokenLabel.SUPPORTING_HOMEROOM,
-    })),
-    ...words.subject_teachers.map((item) => ({
-      value: item.name,
-      kind: item.subject,
-    })),
-    { value: words.principal ?? "", kind: IepTokenLabel.PRINCIPAL },
-    { value: words.se_head ?? "", kind: IepTokenLabel.SE_HEAD },
-    ...words.guardians.map((guardian) => ({
-      value: greet(guardian.relationship, guardian.name),
-      kind: ROLE_OF[guardian.relationship],
-    })),
-  ];
-  const seen = new Set<string>();
-  return facts.flatMap((fact) => {
-    const label = `${fact.value} (${fact.kind})`;
-    if (fact.value.trim() === "" || seen.has(label)) return [];
-    seen.add(label);
-    return [{ label, value: fact.value }];
-  });
-}

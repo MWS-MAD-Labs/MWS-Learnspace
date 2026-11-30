@@ -126,6 +126,21 @@ describe("the words about the student in a text of a level", () => {
     expect(oninsert).toHaveBeenCalledWith("Indra is growing, {mother}.");
   });
 
+  it("shows only the first lines of a long text, with all of it as the hover words, and still inserts the whole text", async () => {
+    const long = `${"A long sentence about the month. ".repeat(40)}The end.`;
+    mockApi({ [LIST]: [ok({ items: [item(2, long)] })] });
+    const oninsert = vi.fn();
+    render(Insert, { suggested: 2, oninsert });
+
+    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+
+    const option = (await screen.findByRole("radio", { name: /Level 2/ })).closest("label")!;
+    expect(option.querySelector(".text")).toHaveAttribute("title", long);
+    expect(option.closest(".choices")).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Insert" }));
+    expect(oninsert).toHaveBeenCalledWith(long);
+  });
+
   it("have a menu on the page of the texts for each group of words", async () => {
     session.user = { ...validMe(), permissions: WRITER };
     mockApi({ [LIST]: [ok({ items: [] })] });

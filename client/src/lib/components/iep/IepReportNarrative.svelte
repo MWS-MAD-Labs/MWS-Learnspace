@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { appendInline, appendNarrative } from "#lib/utils/iep-narrative.ts";
-  import IepNarrativeNames from "./IepNarrativeNames.svelte";
-  import { studentFacts, narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
+  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
+  import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
-  import { ListPlus, Pencil, WandSparkles } from "@lucide/svelte";
+  import { ListPlus, Pencil } from "@lucide/svelte";
   import LongPointsInput from "./LongPointsInput.svelte";
   import { Button, IconButton, PointList, Textarea } from "#lib/components/ui/index.ts";
   import { IepMonthSectionText, IepPrintText, IepReportText, IepWeeklySectionText } from "#lib/constants/copy.ts";
@@ -16,7 +15,6 @@
   let { state }: { state: IepReportState } = $props();
 
   const report = $derived(state.report);
-  const facts = $derived(report ? studentFacts(report, reportPeriodLabel(report.period_start, report.period_end)) : []);
   const values = $derived(report ? narrativeValues(report, reportPeriodLabel(report.period_start, report.period_end)) : undefined);
 </script>
 
@@ -30,8 +28,6 @@
   >
     <div class="insert">
       <IepNarrativeInsert snapshot={report?.current.snapshot} {values} oninsert={(words) => (state.narrative = appendNarrative(state.narrative, words))} />
-      <IepNarrativeNames {facts} oninsert={(name) => (state.narrative = appendInline(state.narrative, name))} />
-      <IconButton label={IepMonthSectionText.DRAFT_FROM_WEEKS} icon={WandSparkles} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void state.draftObservation()} />
     </div>
     <Textarea id="report-narrative-text" label={IepReportText.NARRATIVE_LABEL} required rows={8} maxlength={state.maxNarrative} bind:value={state.narrative} />
     <div class="insert"><IconButton label={IepMonthSectionText.FILL_FROM_WEEKS} icon={ListPlus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void state.fillRecommendations()} /></div>

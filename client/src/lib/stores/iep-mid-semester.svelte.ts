@@ -5,7 +5,6 @@ import { IepMidText, ToastMessage } from "#lib/constants/copy.ts";
 import { IepReportType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { cleanPoints, draftRecommendations, samePoints } from "#lib/utils/iep-narrative.ts";
-import { draftGoalNote, midGoalRows } from "#lib/utils/iep-mid.ts";
 import { reportWeekNotes } from "#lib/utils/iep-report.ts";
 import { goalNoteSchema, reportRecommendationsSchema, type IepReport, type IepReportItem } from "#lib/validation/iep-report.ts";
 import { mayReplace } from "./iep-draft-confirm.ts";
@@ -95,16 +94,6 @@ export class IepMidSemesterState {
   cancel() {
     this.part = null;
     this.refusal = null;
-  }
-
-  // A first draft from how the goal went over the months, which asks before it replaces what is written.
-  async draftNote() {
-    const snapshot = this.report?.current.snapshot;
-    if (!snapshot || this.part?.kind !== "goal") return;
-    const goalId = this.part.goalId;
-    const row = midGoalRows(snapshot).find((item) => item.id === goalId);
-    if (!row || !(await mayReplace(this.note.trim() !== ""))) return;
-    this.note = draftGoalNote(row).slice(0, this.maxNote);
   }
 
   async fillRecommendations() {

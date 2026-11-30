@@ -46,7 +46,9 @@
 <Dialog id="report-level-insert" title={LevelTextText.INSERT_TITLE} {open} onclose={() => (open = false)}>
   <div class="body">
     <p class="hint">{LevelTextText.INSERT_HINT}</p>
-    <RadioGroup id="report-level-choice" legend={LevelTextText.INSERT_TITLE} {options} value={chosen} stacked showLegend={false} onchange={(value) => (chosen = value)} />
+    <div class="choices">
+      <RadioGroup id="report-level-choice" legend={LevelTextText.INSERT_TITLE} {options} value={chosen} stacked showLegend={false} onchange={(value) => (chosen = value)} />
+    </div>
   </div>
   {#snippet footer()}
     <Button label={LevelTextText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => (open = false)} />
@@ -59,6 +61,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    min-width: 0;
+  }
+
+  // Many words in a text must not stretch the dialog: the choices scroll inside it.
+  .choices {
+    max-height: min(24rem, 55vh);
+    overflow-y: auto;
+    padding-right: var(--space-1);
   }
 
   .hint {

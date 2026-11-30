@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { iepReportPath, iepReportNarrativePath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { sheetOfReport } from "#lib/utils/iep-report.ts";
-import { draftGoalNote, midApproved, midGoalRows, midMonths, midSheetRows } from "#lib/utils/iep-mid.ts";
+import { midApproved, midGoalRows, midMonths, midSheetRows } from "#lib/utils/iep-mid.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { GOAL_ID, IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { report, reportItem, reportSnapshot } from "./iep-report-fixtures.ts";
@@ -23,12 +23,6 @@ describe("the goals of the mid semester", () => {
 
     expect(row!.byMonth).toEqual({ "2026-07": 3, "2026-08": 4, "2026-09": 5 });
     expect(midMonths([row!])).toEqual(["2026-07", "2026-08", "2026-09"]);
-  });
-
-  it("drafts what is said of a goal from how it began, what was done and where it stands", () => {
-    const [row] = midGoalRows(snapshot);
-
-    expect(draftGoalNote(row!).split("\n")).toEqual(["Needed help", "Picture cards. A short routine", "Greeted three"]);
   });
 
   it("counts the months whose monthly report is approved", () => {

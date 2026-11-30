@@ -19,12 +19,6 @@ export function midGoalRows(snapshot: IepReportSnapshot): MidGoalRow[] {
 // The months the goals were written in, oldest first: the columns of the scores.
 export const midMonths = (rows: readonly MidGoalRow[]): string[] => [...new Set(rows.flatMap((row) => Object.keys(row.byMonth)))].sort();
 
-// A first draft of what is said of a goal, from how it began, what was done for it and where it stands: for the teacher to put in their own words.
-export function draftGoalNote(row: MonthGoalRow): string {
-  const lines = [row.first.response_outcome, row.latest.strategy_support.split(/\r?\n/).map((point) => point.trim()).filter((point) => point !== "").join(". "), row.latest.response_outcome];
-  return lines.map((line) => line.trim()).filter((line) => line !== "").join("\n");
-}
-
 // The months of the school year inside the days of the report, each with its monthly report.
 export function midMonthRows(calendar: readonly { month: string }[], reports: readonly IepReportItem[], from: string, to: string): MonthRow[] {
   return monthRows(calendar, reports).filter((row) => row.month >= from.slice(0, 7) && row.month <= to.slice(0, 7));

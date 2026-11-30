@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { page } from "$app/state";
-  import { ListPlus, Pencil, WandSparkles } from "@lucide/svelte";
+  import { ListPlus, Pencil } from "@lucide/svelte";
   import { ActionBar, ErrorState, IconButton, InlineLoader, PointList, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepMidText, IepMonthSectionText, IepWeeklySectionText, IepWeeklyText } from "#lib/constants/copy.ts";
@@ -9,8 +9,8 @@
   import { IepMidSemesterState } from "#lib/stores/iep-mid-semester.svelte.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
-  import { appendInline, appendNarrative } from "#lib/utils/iep-narrative.ts";
-  import { narrativeValues, studentFacts } from "#lib/utils/iep-narrative-tokens.ts";
+  import { appendNarrative } from "#lib/utils/iep-narrative.ts";
+  import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { goalTitle, midApproved, midGoalRows, midMonthRows, midMonths } from "#lib/utils/iep-mid.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import { MID_SECTION, midSectionItems } from "#lib/utils/iep-sections.ts";
@@ -20,7 +20,6 @@
   import IepMidMonths from "./IepMidMonths.svelte";
   import IepGoalReadList from "./IepGoalReadList.svelte";
   import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
-  import IepNarrativeNames from "./IepNarrativeNames.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
   import IepWeekReviewBar from "./IepWeekReviewBar.svelte";
   import LongPointsInput from "./LongPointsInput.svelte";
@@ -41,7 +40,6 @@
   const recommendations = $derived(snapshot?.recommendations ?? []);
   const said = $derived(goals.filter((goal) => mid.noteOf(goal.id).trim() !== "").length);
   const period = $derived(mid.report ? reportPeriodLabel(mid.report.period_start, mid.report.period_end) : "");
-  const facts = $derived(mid.report ? studentFacts(mid.report, period) : []);
   const values = $derived(mid.report ? narrativeValues(mid.report, period) : undefined);
   const writingGoal = $derived(mid.part?.kind === "goal");
   const monthColumns = $derived(columns.map((key) => ({ key, label: shortMonthLabel(`${key}-01`), title: monthYearLabel(`${key}-01`) })));
@@ -123,8 +121,6 @@
           {#if mid.isWriting(goal.id)}
             <div class="helpers">
               <IepNarrativeInsert snapshot={snapshot ?? undefined} {values} oninsert={(words) => (mid.note = appendNarrative(mid.note, words))} />
-              <IepNarrativeNames {facts} oninsert={(name) => (mid.note = appendInline(mid.note, name))} />
-              <IconButton label={IepMidText.DRAFT_FROM_MONTHS} icon={WandSparkles} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void mid.draftNote()} />
             </div>
             <Textarea id="mid-goal-{goal.id}" label={IepMidText.ACHIEVEMENT_LABEL} required rows={8} maxlength={mid.maxNote} bind:value={mid.note} />
           {:else if mid.noteOf(goal.id).trim() !== ""}

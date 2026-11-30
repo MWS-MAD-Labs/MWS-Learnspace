@@ -35,7 +35,7 @@
           onchange={() => onchange?.(option.value)}
         />
         <span class="dot" aria-hidden="true"></span>
-        <span class="text">{option.label}{#if option.detail}<span class="detail">{option.detail}</span>{/if}</span>
+        <span class="text" title={option.detail}>{option.label}{#if option.detail}<span class="detail">{option.detail}</span>{/if}</span>
       </label>
     {/each}
   </div>
@@ -92,11 +92,20 @@
   .text {
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
 
+  // A long detail shows its first lines only; the whole of it is the tooltip of the option.
   .detail {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     color: var(--color-text-muted);
     font-size: var(--text-xs);
+    white-space: pre-line;
   }
 
   .option {
@@ -116,6 +125,7 @@
 
   .dot {
     display: grid;
+    flex-shrink: 0;
     width: 1rem;
     height: 1rem;
     place-items: center;
