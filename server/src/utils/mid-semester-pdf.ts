@@ -66,12 +66,13 @@ const PROFILE_HEIGHTS = [30, 30, 30, 30, 30, 48];
 
 // The cloud bank at the foot of the maroon head: groups of overlapping circles of different sizes, light like the page under them, so the white is the cloud.
 // Each is [x, y of the centre, radius]; the same every time.
+// No circle goes past the edge of the panel (x 20 to 772).
 const CLOUDS: [number, number, number][] = [
-  [44, 214, 28], [86, 208, 36], [132, 214, 26],
+  [52, 214, 28], [94, 208, 36], [132, 214, 26],
   [190, 210, 24], [232, 204, 40], [282, 212, 26],
   [340, 214, 22], [380, 208, 32], [424, 214, 22],
   [486, 206, 44], [540, 212, 28], [590, 214, 20],
-  [640, 208, 34], [690, 214, 24], [734, 206, 36],
+  [640, 208, 34], [690, 214, 24], [732, 206, 36],
 ];
 
 function cover(sheet: MidSemesterSheetResponse, circle: Uint8Array | null): Content[] {
