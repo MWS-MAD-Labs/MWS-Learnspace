@@ -64,6 +64,7 @@ export enum ClassReportErrorMessage {
   INVALID_MONTH = "The month must be written as YYYY-MM",
   INVALID_OBJECTIVE_ID = "Invalid objective id",
   OBJECTIVE_UNKNOWN = "An objective is not one of this subject",
+  OBJECTIVE_REPEATED = "An objective is listed twice",
   SECTION_NOT_FOUND = "The subject is not in this report",
   NOT_WRITER = "Only the teacher of this subject, or the homeroom teacher when it has none, writes it",
   NOT_EDITABLE = "The report is with the reviewers and cannot be changed",

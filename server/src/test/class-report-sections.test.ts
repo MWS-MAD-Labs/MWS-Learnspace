@@ -100,15 +100,27 @@ describe("the sections of the monthly report of a class", () => {
     expect(ofSubject(changed.body.data!, "Art").version).toBe(1);
   });
 
-  it("refuses an old version, an objective that is not of the subject, a text over the limit, too many objectives, a field that is not allowed", async () => {
+  it("refuses an old version, an objective listed twice, a text over the limit, too many objectives, a field that is not allowed", async () => {
     const cookie = await signIn(mathTeacher);
     expect((await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [] })).status).toBe(409);
-    expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [{ id: crypto.randomUUID(), text: "x" }] })).status).toBe(400);
+    const twice = crypto.randomUUID();
+    expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [{ id: twice, text: "x" }, { id: twice, text: "y" }] })).status).toBe(400);
     expect((await save(cookie, "Math", { expected_version: 3, focus: "x".repeat(LIMITS.REPORT_FOCUS_MAX + 1), objectives: [] })).status).toBe(400);
     expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [{ text: "x".repeat(LIMITS.REPORT_OBJECTIVE_MAX + 1) }] })).status).toBe(400);
     expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: Array.from({ length: LIMITS.REPORT_OBJECTIVES_MAX + 1 }, () => ({ text: "x" })) })).status).toBe(400);
     expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [], extra: 1 })).status).toBe(400);
     expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [{ text: " " }] })).status).toBe(400);
+  });
+
+  it("keeps the id the client gave a new objective, so its level can be marked at once", async () => {
+    const cookie = await signIn(mathTeacher);
+    const mine = crypto.randomUUID();
+    const before = (await report(cookie)).body.data!.subjects.find((section) => section.subject.name === testSubject("Math"))!;
+
+    const saved = await save(cookie, "Math", { expected_version: before.version, focus: "", objectives: [...before.objectives.map((objective) => ({ id: objective.id, text: objective.text })), { id: mine, text: "A new one" }] });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.data!.subjects.find((section) => section.subject.name === testSubject("Math"))!.objectives.at(-1)).toEqual({ id: mine, text: "A new one" });
   });
 
   it("refuses a month that is not written as YYYY-MM, and a report that is no longer a draft", async () => {

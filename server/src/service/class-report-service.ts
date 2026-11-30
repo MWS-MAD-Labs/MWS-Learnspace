@@ -47,8 +47,9 @@ export class ClassReportService {
       const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: report.id, subject_id: subjectId } }, select: { id: true, version: true, objectives: true } });
       if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       if (section.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      const known = new Set((section.objectives as unknown as ReportObjective[]).map((objective) => objective.id));
-      if (request.objectives.some((objective) => objective.id !== undefined && !known.has(objective.id))) throw new ResponseError(400, ClassReportErrorMessage.OBJECTIVE_UNKNOWN);
+      // An id the section does not hold yet is a new objective that the client gave its id, so its level can be marked at once; an id is used once.
+      const given = request.objectives.flatMap((objective) => (objective.id === undefined ? [] : [objective.id]));
+      if (new Set(given).size !== given.length) throw new ResponseError(400, ClassReportErrorMessage.OBJECTIVE_REPEATED);
       const objectives: ReportObjective[] = request.objectives.map((objective) => ({ id: objective.id ?? crypto.randomUUID(), text: objective.text }));
       await tx.classReportSubject.update({ where: { id: section.id }, data: { focus: request.focus, objectives, version: { increment: 1 }, updated_by_id: principal.user.id } });
     });
