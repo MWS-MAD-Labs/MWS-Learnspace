@@ -39,6 +39,7 @@ export enum StackPath {
   ACADEMIC_YEARS = "/api/internal/academic-years",
   CLASSES = "/api/internal/classes",
   ASSIGNMENTS = "/api/internal/class-teacher-assignments",
+  GRADE_SUBJECTS = "/api/internal/grade-subjects",
   STUDENTS = "/api/internal/students",
   SPECIAL_EDUCATION = "/api/internal/students/special-education",
   GUARDIANS = "/api/internal/students/guardians",

@@ -23,6 +23,7 @@ export type CentralClassRow = {
   unit_name: string;
   academic_year_id: string;
 };
+export type CentralGradeSubjectRow = { grade_id: string; grade_name: string; subject_id: string; subject_name: string; subject_pillar: string | null };
 export type CentralAssignmentRow = { class_id: string; role: "HOMEROOM" | "SUPPORTING_HOMEROOM" | "SUBJECT_TEACHER"; subject: string | null; subject_id: string | null; subject_name: string | null; subject_pillar: string | null; workforce_member: CentralMember };
 export type CentralStudentRow = {
   id: string;
@@ -123,6 +124,7 @@ type Data = {
   year: CentralYear;
   classes: WorldClass[];
   assignments: CentralAssignmentRow[];
+  gradeSubjects: CentralGradeSubjectRow[];
   students: CentralStudentRow[];
   supports: CentralSupportRow[];
   // Permissions a scenario took away from an actor, by actor id.
@@ -217,7 +219,12 @@ function build(today: string): Data {
     return plan.positions.map((position) => ({ student_id: inClass[position]!.id, role: "SPECIAL_ED" as const, workforce_member: member(actorById(plan.teacher)!) }));
   });
 
-  return { year, classes, assignments, students, supports, withoutPermissions: new Map() };
+  // The subjects of each grade: the three that have a subject teacher, and Mindfulness, which no subject teacher has, so the homeroom teacher holds it.
+  const gradeSubjects: CentralGradeSubjectRow[] = [...new Map(classes.map((klass) => [klass.grade_id, klass.grade_name])).entries()].flatMap(([grade_id, grade_name]) =>
+    ["Mathematics", "English", "Science", "Mindfulness"].map((name) => ({ grade_id, grade_name, subject_id: subjectId(name), subject_name: name, subject_pillar: name === "Mindfulness" ? "SPIRITUAL_WELL_BEING" : pillarOf(name) })),
+  );
+
+  return { year, classes, assignments, gradeSubjects, students, supports, withoutPermissions: new Map() };
 }
 
 // The fake Central. Scenarios change it in memory; reset() puts it back, and a restart does the same.
@@ -248,6 +255,10 @@ export class DevWorld {
 
   assignments() {
     return this.data.assignments;
+  }
+
+  gradeSubjects() {
+    return this.data.gradeSubjects;
   }
 
   students() {
