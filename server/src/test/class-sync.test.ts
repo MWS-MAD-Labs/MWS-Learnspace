@@ -365,4 +365,32 @@ describe("ClassSyncService.syncClasses", () => {
     expect(await Cache.get(CLASSES_LIST_KEY)).toBeNull();
     expect(await Cache.get(SUBJECTS_LIST_KEY)).toBeNull();
   });
+
+  it("takes the subjects of a grade from Central, makes the ones new to it, takes away the ones no longer named, and leaves a grade Central names nothing for", async () => {
+    const row = (subject: string, pillar: string | null = null) => ({ grade_id: centralId("grade-1"), grade_name: "Grade 1", subject_id: centralId(`subject-${subject}`), subject_name: testSubject(subject), subject_pillar: pillar });
+    const grade = async () => (await findTestGrades()).find((item) => item.name === "Grade 1")!;
+    const subjectsOf = async () => (await prismaClient.gradeSubject.findMany({ where: { grade_id: (await grade()).id }, select: { subject: { select: { name: true, pillar: true } } } })).map((entry) => entry.subject);
+    FakeCentral.classes([centralClass("a")]);
+    FakeCentral.assignments([centralAssignment("a")]);
+
+    // Central names no subject for the grade: nothing is taken from it, even a subject chosen here.
+    await sync();
+    const math = await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Math") } });
+    await prismaClient.gradeSubject.create({ data: { grade_id: (await grade()).id, subject_id: math.id } });
+    await sync();
+    expect(await subjectsOf()).toHaveLength(1);
+
+    FakeCentral.gradeSubjects([row("Art", "ARTISTIC_ABILITY"), row("Music")]);
+    await sync();
+    expect((await subjectsOf()).map((item) => [item.name, item.pillar]).sort()).toEqual([[testSubject("Art"), "ARTISTIC_ABILITY"], [testSubject("Music"), null]]);
+
+    FakeCentral.gradeSubjects([row("Music")]);
+    await sync();
+    expect((await subjectsOf()).map((item) => item.name)).toEqual([testSubject("Music")]);
+
+    // A Central that cannot give the list leaves the grade as it is and does not fail the sync.
+    FakeCentral.gradeSubjectsRaw({ status: 500, body: { errors: "down" } });
+    expect((await sync()).status).toBe(SyncStatus.COMPLETED);
+    expect(await subjectsOf()).toHaveLength(1);
+  });
 });

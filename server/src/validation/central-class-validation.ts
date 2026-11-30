@@ -25,6 +25,14 @@ export const centralClassSchema = z
   .refine((item) => (item.unit_id === null) === (item.unit_name === null), "Unit id and name must come together");
 
 // One item of Central's /class-teacher-assignments list.
+// One subject of one grade, as Central lists the subjects of each grade.
+export const centralGradeSubjectSchema = z.object({
+  grade_id: z.string().trim().min(1).max(64),
+  subject_id: z.string().trim().min(1).max(64),
+  subject_name: label(LIMITS.SUBJECT_NAME_MAX),
+  subject_pillar: z.enum(ReportPillar).nullable().optional(),
+});
+
 export const centralAssignmentSchema = z.object({
   class_id: centralId(),
   role: z.enum(TeacherRole),

@@ -25,6 +25,7 @@ type FakeListOptions = { delayMs?: number; totalItem?: number };
 
 const CLASSES_PATH = "/api/internal/classes";
 const ASSIGNMENTS_PATH = "/api/internal/class-teacher-assignments";
+const GRADE_SUBJECTS_PATH = "/api/internal/grade-subjects";
 const STUDENTS_PATH = "/api/internal/students";
 const SPECIAL_EDUCATION_PATH = "/api/internal/students/special-education";
 const GUARDIANS_PATH = "/api/internal/students/guardians";
@@ -33,6 +34,7 @@ const emptyList = (): FakeList => ({ items: [], delayMs: 0 });
 const pagedLists = new Map<string, FakeList>([
   [CLASSES_PATH, emptyList()],
   [ASSIGNMENTS_PATH, emptyList()],
+  [GRADE_SUBJECTS_PATH, emptyList()],
   [STUDENTS_PATH, emptyList()],
   [SPECIAL_EDUCATION_PATH, emptyList()],
   [GUARDIANS_PATH, emptyList()],
@@ -234,6 +236,12 @@ export const FakeCentral = {
   assignments(items: unknown[], options: FakeListOptions = {}) {
     pagedLists.set(ASSIGNMENTS_PATH, { items, delayMs: options.delayMs ?? 0, totalItem: options.totalItem });
   },
+  gradeSubjects(items: unknown[]) {
+    pagedLists.set(GRADE_SUBJECTS_PATH, { items, delayMs: 0 });
+  },
+  gradeSubjectsRaw(response: FakeResponse) {
+    pagedLists.set(GRADE_SUBJECTS_PATH, { ...emptyList(), raw: response });
+  },
   assignmentsRaw(response: FakeResponse) {
     pagedLists.set(ASSIGNMENTS_PATH, { ...emptyList(), raw: response });
   },
@@ -280,6 +288,7 @@ export const FakeCentral = {
   resetClasses() {
     pagedLists.set(CLASSES_PATH, emptyList());
     pagedLists.set(ASSIGNMENTS_PATH, emptyList());
+    pagedLists.set(GRADE_SUBJECTS_PATH, emptyList());
   },
   forget(personId: string) {
     entitlementResponses.delete(personId);

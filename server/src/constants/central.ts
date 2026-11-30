@@ -3,6 +3,7 @@ export enum CentralPath {
   ACADEMIC_YEARS = "/academic-years",
   CLASSES = "/classes",
   CLASS_TEACHER_ASSIGNMENTS = "/class-teacher-assignments",
+  GRADE_SUBJECTS = "/grade-subjects",
   STUDENTS = "/students",
   SPECIAL_EDUCATION_STUDENTS = "/students/special-education",
   STUDENT_GUARDIANS = "/students/guardians",

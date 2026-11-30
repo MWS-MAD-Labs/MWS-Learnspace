@@ -20,6 +20,7 @@ import {
   sameMember,
   type ExistingClassState,
 } from "./class-sync-plan";
+import { syncGradeSubjects } from "./class-sync-grade-subjects";
 import { matchSubjects, rekeyAssignments, writeSubjectRows, type SubjectMatches } from "./class-sync-subjects";
 import { SUBJECTS_LIST_KEY } from "./subject-service";
 
@@ -165,7 +166,16 @@ async function run(dryRun: boolean): Promise<ClassSyncSummary> {
 
   const existing = await loadExisting(catalog);
   const summary = planClassSync(existing, catalog);
-  if (dryRun || !hasChanges(summary)) return summary;
+  if (dryRun) return summary;
+  // The subjects of the grades are read in every run, as they change in Central without a class or an assignment changing.
+  const gradeSubjects = async () => {
+    const result = await syncGradeSubjects();
+    if (result.linked > 0 || result.unlinked > 0) await Promise.all([Cache.del(SUBJECTS_LIST_KEY), Cache.del(CLASSES_LIST_KEY)]);
+  };
+  if (!hasChanges(summary)) {
+    await gradeSubjects();
+    return summary;
+  }
 
   const syncedAt = new Date();
   await prismaClient.$transaction(
@@ -179,6 +189,7 @@ async function run(dryRun: boolean): Promise<ClassSyncSummary> {
     { timeout: SYNC_TRANSACTION_TIMEOUT_MS },
   );
   await Promise.all([Cache.del(CLASSES_LIST_KEY), Cache.delByPrefix(`${CacheKey.ACADEMIC_CLASSES}:year:`), Cache.del(SUBJECTS_LIST_KEY)]);
+  await gradeSubjects();
   return summary;
 }
 
