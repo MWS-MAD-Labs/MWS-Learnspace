@@ -1,4 +1,4 @@
-import { ClassReportErrorMessage, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
+import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -65,11 +65,11 @@ export class StudentReportService {
   // Every active student of the class against every subject of the report, with how much is written of each.
   static async overview(classId: string, month: string, principal: AuthPrincipal): Promise<ReportOverviewResponse> {
     const context = await StudentReportService.open(classId, month, principal);
-    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, objectives: true } });
+    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, objectives: true, subject: { select: { pillar: true } } } });
     const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, full_name: true, nick_name: true }, orderBy: { full_name: "asc" } });
     const rows = await prismaClient.studentReport.findMany({ where: { report_id: context.reportId }, select: { student_id: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } } } });
     const byStudent = new Map(rows.map((row) => [row.student_id, row]));
-    const subjects = sections.map((section) => ({ id: section.subject_id, name: section.subject_name })).sort((a, b) => a.name.localeCompare(b.name));
+    const subjects = sections.map((section) => ({ id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar })).sort(byPillarThenName);
     return {
       month,
       status: context.status,
@@ -114,7 +114,7 @@ export class StudentReportService {
 
   private static async read(context: Awaited<ReturnType<typeof StudentReportService.open>>, student: { id: string; full_name: string; nick_name: string; gender: string }, principal: AuthPrincipal): Promise<StudentReportResponse> {
     const draft = EDITABLE_STATUSES.includes(context.status) && StudentReportService.mayWrite(principal);
-    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, objectives: true } });
+    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, objectives: true, subject: { select: { pillar: true } } } });
     const row = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } },
       select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, version: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
@@ -123,7 +123,7 @@ export class StudentReportService {
       .map((section): StudentReportSubjectResponse => {
         const own = row?.subjects.find((subject) => subject.subject_id === section.subject_id);
         return {
-          subject: { id: section.subject_id, name: section.subject_name },
+          subject: { id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar },
           scale: section.scale,
           objectives: section.objectives as unknown as ReportObjective[],
           highlight: own?.highlight ?? "",
@@ -132,7 +132,7 @@ export class StudentReportService {
           can_write: draft && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
         };
       })
-      .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
+      .sort((a, b) => byPillarThenName({ name: a.subject.name, pillar: a.subject.pillar }, { name: b.subject.name, pillar: b.subject.pillar }));
     const meta = await reportSheetMeta(prismaClient, student.id);
     const student_words = await reportPeople(prismaClient, student.id);
     return {

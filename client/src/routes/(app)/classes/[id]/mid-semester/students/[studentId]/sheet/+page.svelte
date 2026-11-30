@@ -1,13 +1,11 @@
 <script lang="ts">
   import { Printer } from "@lucide/svelte";
   import { untrack } from "svelte";
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { midReportSheetPdfPath, midReportSheetPreviewPath } from "#lib/constants/api.ts";
   import { MidSheetText, STATUS_LABEL } from "#lib/constants/class-report.ts";
-  import { classMidReportStudentRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { MidSheetState } from "#lib/stores/mid-sheet.svelte.ts";
   import { downloadFromUrl } from "#lib/utils/download.ts";
@@ -37,7 +35,6 @@
       <div class="actions" role="group" aria-label={MidSheetText.ACTIONS}>
         <Button label={MidSheetText.PRINT} icon={Printer} onclick={() => frame?.contentWindow?.print()} />
         <Button label={MidSheetText.DOWNLOAD} variant={ButtonVariant.OUTLINE} onclick={() => downloadFromUrl(midReportSheetPdfPath(classId, semesterId, studentId))} />
-        <Button label={MidSheetText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(classMidReportStudentRoute(classId, studentId, semesterId))} />
       </div>
     </header>
     <iframe bind:this={frame} class="frame" title={MidSheetText.FRAME} src={midReportSheetPreviewPath(classId, semesterId, studentId)}></iframe>

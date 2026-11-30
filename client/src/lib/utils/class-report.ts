@@ -1,4 +1,4 @@
-import { ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
+import { NO_PILLAR_LABEL, PILLAR_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
@@ -45,6 +45,16 @@ export const stageOfStatus = (status: ClassReportStatus): ClassReportStage | nul
 
 // The report is with the reviewers or done, so what it says cannot be changed.
 export const isLocked = (status: ClassReportStatus) => status !== ClassReportStatus.DRAFT && status !== ClassReportStatus.REVISION_REQUESTED;
+
+// Subjects (or activities) in the groups of the pillars of the philosophy of the school, in its order; the ones under no pillar last. A subject is the same
+// subject in the monthly and the Mid Semester report, so both are grouped alike.
+export function groupByPillar<T extends { subject: { pillar: ReportPillar | null } }>(items: readonly T[]): { pillar: ReportPillar | null; label: string; items: T[] }[] {
+  const order: (ReportPillar | null)[] = [...Object.values(ReportPillar), null];
+  return order.flatMap((pillar) => {
+    const inGroup = items.filter((item) => item.subject.pillar === pillar);
+    return inGroup.length === 0 ? [] : [{ pillar, label: pillar === null ? NO_PILLAR_LABEL : PILLAR_LABEL[pillar], items: inGroup }];
+  });
+}
 
 export const REPORT_TRAIL_ID = "report-trail";
 export const REPORT_PHOTOS_ID = "report-photos";

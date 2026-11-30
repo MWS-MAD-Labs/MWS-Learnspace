@@ -87,17 +87,17 @@ describe("the sheet of a student for the month", () => {
     expect(within(screen.getByRole("row", { name: /Identify surrealism art/ })).queryByLabelText("Achieved")).toBeNull();
   });
 
-  it("prints, downloads the PDF of the sheet, and goes back to the document", async () => {
+  it("prints and downloads the PDF of the sheet, with no second way back to the document", async () => {
     const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
     render(SheetPage);
 
     await userEvent.click(await screen.findByRole("button", { name: "Print" }));
     await userEvent.click(screen.getByRole("button", { name: "Download PDF" }));
-    await userEvent.click(screen.getByRole("button", { name: "Back to Report" }));
+    expect(screen.queryByRole("button", { name: "Back to Report" })).toBeNull();
 
     expect(print).toHaveBeenCalled();
     expect(download).toHaveBeenCalledWith(classReportSheetPdfPath(CLASS_ID, MONTH, ANA));
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
+    expect(goto).not.toHaveBeenCalled();
   });
 });
 

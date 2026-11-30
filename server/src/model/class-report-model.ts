@@ -1,4 +1,5 @@
 import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
+import type { ReportPillar } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
 
 export type ReportWriterResponse = { person_id: string; name: string };
@@ -18,7 +19,8 @@ export type ReportObjective = { id: string; text: string };
 
 // One subject of the monthly report of a class: what it taught and aimed at in the month, the same for every student of the class.
 export type ClassReportSectionResponse = {
-  subject: { id: string; name: string };
+  // The pillar of the philosophy of the school the subject is under, the same subject as in the Mid Semester report; null while Central has not placed it.
+  subject: { id: string; name: string; pillar: ReportPillar | null };
   scale: ReportScale;
   focus: string;
   objectives: ReportObjective[];
@@ -75,7 +77,7 @@ export type ClassReportResponse = {
 };
 
 export type StudentReportSubjectResponse = {
-  subject: { id: string; name: string };
+  subject: { id: string; name: string; pillar: ReportPillar | null };
   scale: ReportScale;
   objectives: ReportObjective[];
   highlight: string;
@@ -111,7 +113,7 @@ export type StudentReportResponse = {
 export type ReportOverviewResponse = {
   month: string;
   status: ClassReportStatus;
-  subjects: { id: string; name: string }[];
+  subjects: { id: string; name: string; pillar: ReportPillar | null }[];
   students: { id: string; full_name: string; nick_name: string; homeroom: ReportProgress; subjects: Record<string, ReportProgress> }[];
 };
 

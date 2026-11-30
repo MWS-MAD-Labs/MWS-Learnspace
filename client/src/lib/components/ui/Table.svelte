@@ -17,16 +17,18 @@
     onsort?: (key: string) => void;
     // Rows become cards below 768px. Wide tables, such as a recap matrix, scroll sideways instead.
     stackOnMobile?: boolean;
+    // The first column stays at the left while the rest scrolls sideways: for a table with many columns, such as every student against every subject.
+    stickyFirst?: boolean;
   };
 
-  let { columns, rows, rowKey, caption, cell, header, rowClass, sort = null, onsort, stackOnMobile = true }: Props = $props();
+  let { columns, rows, rowKey, caption, cell, header, rowClass, sort = null, onsort, stackOnMobile = true, stickyFirst = false }: Props = $props();
 
   const ariaSort = (column: TableColumn) =>
     column.sortable ? (sort?.key === column.key ? sort.direction : "none") : undefined;
 </script>
 
 <div class="table-wrap">
-  <table class:stack={stackOnMobile}>
+  <table class:stack={stackOnMobile} class:sticky-first={stickyFirst}>
     <caption>{caption}</caption>
     <thead>
       <tr>
@@ -128,6 +130,20 @@
     display: block;
     color: var(--color-text);
     font-size: var(--text-xs);
+  }
+
+  .sticky-first {
+    th:first-child,
+    td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      box-shadow: 1px 0 0 var(--color-border-subtle);
+    }
+
+    td:first-child {
+      background: var(--color-surface-card);
+    }
   }
 
   td {

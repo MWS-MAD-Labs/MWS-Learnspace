@@ -17,7 +17,7 @@
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
-  import { monthRailRows, readMonth, sectionReady } from "#lib/utils/class-report.ts";
+  import { groupByPillar, monthRailRows, readMonth, sectionReady } from "#lib/utils/class-report.ts";
 
   const classId = $derived(page.params.id ?? "");
   const month = $derived(readMonth(page.url.searchParams.get("month")));
@@ -57,8 +57,10 @@
       {#if report.report.subjects.length === 0}
         <p class="muted">{ClassReportText.NO_SUBJECTS}</p>
       {:else}
-        <dl class="read">
-          {#each report.report.subjects as section (section.subject.id)}
+        {#each groupByPillar(report.report.subjects) as group (group.pillar ?? "none")}
+          <h3 class="pillar">{group.label}</h3>
+          <dl class="read">
+          {#each group.items as section (section.subject.id)}
             <div>
               <dt>{section.subject.name}</dt>
               <dd>
@@ -74,7 +76,8 @@
               </dd>
             </div>
           {/each}
-        </dl>
+          </dl>
+        {/each}
       {/if}
     </IepDocSection>
   </ReportShell>
@@ -93,6 +96,23 @@
 <style lang="scss">
   .muted {
     color: var(--color-text-muted);
+  }
+
+  // A pillar is told once above its subjects, and the subjects of a pillar sit side by side, so a class with many does not make a long page.
+  .pillar {
+    margin: var(--space-3) 0 var(--space-2);
+    padding-bottom: var(--space-1);
+    border-bottom: 2px solid var(--color-primary);
+    color: var(--color-primary);
+    font-size: var(--text-md);
+    font-weight: 700;
+  }
+
+  .read {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--space-4);
+    margin: 0;
   }
 
   dd {

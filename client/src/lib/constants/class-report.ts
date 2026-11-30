@@ -363,6 +363,9 @@ export enum ReportPillar {
   SPIRITUAL_WELL_BEING = "SPIRITUAL_WELL_BEING",
 }
 
+// What a subject that is under no pillar is grouped under.
+export const NO_PILLAR_LABEL = "Other Subjects";
+
 export const PILLAR_LABEL: Record<ReportPillar, string> = {
   [ReportPillar.ARTISTIC_ABILITY]: "Artistic Ability",
   [ReportPillar.PRACTICAL_SKILLS]: "Practical Skills",

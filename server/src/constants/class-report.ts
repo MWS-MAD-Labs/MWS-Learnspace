@@ -109,6 +109,12 @@ export enum ClassReportErrorMessage {
 }
 
 // The pillars of the philosophy of the school, in the order the Mid Semester report has them.
+// Subjects in the order of the philosophy of the school: by pillar, the ones under none last, then by name. The same in the monthly and the Mid Semester report.
+export const byPillarThenName = (left: { name: string; pillar: (typeof REPORT_PILLAR_ORDER)[number] | null }, right: { name: string; pillar: (typeof REPORT_PILLAR_ORDER)[number] | null }) => {
+  const rank = (pillar: (typeof REPORT_PILLAR_ORDER)[number] | null) => (pillar === null ? REPORT_PILLAR_ORDER.length : REPORT_PILLAR_ORDER.indexOf(pillar));
+  return rank(left.pillar) - rank(right.pillar) || left.name.localeCompare(right.name);
+};
+
 export const REPORT_PILLAR_ORDER = ["ARTISTIC_ABILITY", "PRACTICAL_SKILLS", "PASSION", "INTELLECT", "NATURALISTIC_ABILITY", "EXCELLENCE", "SOCIAL_RESPONSIBILITY", "SPIRITUAL_WELL_BEING"] as const;
 
 // What the teacher says of a student in an activity; the first four count for the activity to be done, the closing line is free.

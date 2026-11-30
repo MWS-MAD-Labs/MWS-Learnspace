@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Badge, EmptyState, Table } from "#lib/components/ui/index.ts";
-  import { ClassReportText, PROGRESS_LABEL, ReportProgress } from "#lib/constants/class-report.ts";
+  import { ClassReportText, NO_PILLAR_LABEL, PILLAR_LABEL, PROGRESS_LABEL, ReportProgress } from "#lib/constants/class-report.ts";
   import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
   import { progressTone } from "#lib/utils/class-report.ts";
@@ -13,7 +13,7 @@
   const HOMEROOM = "homeroom";
   const columns = $derived<TableColumn[]>([
     { key: "student", label: ClassReportText.STUDENT },
-    ...overview.subjects.map((subject) => ({ key: subject.id, label: subject.name, align: TableAlignment.CENTER })),
+    ...overview.subjects.map((subject) => ({ key: subject.id, label: subject.name, sublabel: subject.pillar ? PILLAR_LABEL[subject.pillar] : NO_PILLAR_LABEL, align: TableAlignment.CENTER })),
     { key: HOMEROOM, label: ClassReportText.HOMEROOM, align: TableAlignment.CENTER },
   ]);
   const progressOf = (row: Row, key: string): ReportProgress => (key === HOMEROOM ? row.homeroom : (row.subjects[key] ?? ReportProgress.EMPTY));
@@ -24,7 +24,7 @@
 {:else if overview.subjects.length === 0}
   <EmptyState title={ClassReportText.NO_SUBJECTS} />
 {:else}
-  <Table {columns} rows={overview.students} rowKey={(row: Row) => row.id} caption={ClassReportText.OVERVIEW_TITLE} stackOnMobile={false}>
+  <Table {columns} rows={overview.students} rowKey={(row: Row) => row.id} caption={ClassReportText.OVERVIEW_TITLE} stackOnMobile={false} stickyFirst>
     {#snippet cell(row: Row, column: TableColumn)}
       {#if column.key === "student"}
         <a href={classMonthlyReportStudentRoute(classId, row.id, overview.month)}>{row.full_name}</a>

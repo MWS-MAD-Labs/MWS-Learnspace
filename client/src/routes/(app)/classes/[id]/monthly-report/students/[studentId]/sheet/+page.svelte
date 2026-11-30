@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Printer } from "@lucide/svelte";
   import { untrack } from "svelte";
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import ClassReportSheet from "#lib/components/class-report/ClassReportSheet.svelte";
   import PrintFacts from "#lib/components/iep/print/PrintFacts.svelte";
@@ -10,7 +9,6 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { classReportPhotoPath, classReportSheetPdfPath } from "#lib/constants/api.ts";
   import { ReportSheetText, STATUS_LABEL } from "#lib/constants/class-report.ts";
-  import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { ReportSheetState } from "#lib/stores/class-report-sheet.svelte.ts";
   import { monthLabel, readMonth, statusTone } from "#lib/utils/class-report.ts";
@@ -56,7 +54,6 @@
         <div class="actions" role="group" aria-label={ReportSheetText.ACTIONS}>
           <Button label={ReportSheetText.PRINT} icon={Printer} onclick={() => window.print()} />
           <Button label={ReportSheetText.DOWNLOAD} variant={ButtonVariant.OUTLINE} onclick={() => downloadFromUrl(classReportSheetPdfPath(classId, month, studentId))} />
-          <Button label={ReportSheetText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(classMonthlyReportStudentRoute(classId, studentId, month))} />
         </div>
       {/snippet}
     </PrintSheetLayout>

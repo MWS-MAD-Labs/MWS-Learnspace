@@ -70,6 +70,20 @@ describe("the sections of the monthly report of a class", () => {
     expect(await prismaClient.classReport.count({ where: { class_id: await classId() } })).toBe(1);
   });
 
+  it("tells the pillar of each subject, the same subject as in the Mid Semester report, and lists them by pillar before name, the ones under none last", async () => {
+    const cookie = await signIn(homeroom);
+    expect((await report(cookie)).body.data!.subjects.map((section) => section.subject.pillar)).toEqual([null, null]);
+    await prismaClient.subject.update({ where: { id: await subjectId("Math") }, data: { pillar: "ARTISTIC_ABILITY" } });
+    await prismaClient.subject.update({ where: { id: await subjectId("Art") }, data: { pillar: "INTELLECT" } });
+
+    const res = (await report(cookie)).body.data!;
+    expect(res.subjects.map((section) => [section.subject.name, section.subject.pillar])).toEqual([[testSubject("Math"), "ARTISTIC_ABILITY"], [testSubject("Art"), "INTELLECT"]]);
+    const overview = await call<{ subjects: { name: string; pillar: string | null }[] }>("GET", `/api/classes/${await classId()}/monthly-reports/${MONTH}/overview`, cookie);
+    expect(overview.body.data!.subjects.map((subject) => [subject.name, subject.pillar])).toEqual([[testSubject("Math"), "ARTISTIC_ABILITY"], [testSubject("Art"), "INTELLECT"]]);
+
+    await prismaClient.subject.updateMany({ where: { name: { in: [testSubject("Math"), testSubject("Art")] } }, data: { pillar: null } });
+  });
+
   it("lets only the teacher of a subject write it, and says each section whether the reader may", async () => {
     const own = await report(await signIn(mathTeacher));
     expect(ofSubject(own.body.data!, "Math").can_write).toBe(true);

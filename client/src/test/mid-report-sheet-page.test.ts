@@ -72,10 +72,10 @@ describe("the page that shows the Mid Semester PDF of a student", () => {
     expect(print).toHaveBeenCalled();
   });
 
-  it("goes back to the report of the student", async () => {
+  it("has no second way back: the page and the browser already have one", async () => {
     render(SheetPage);
-    await userEvent.click(await screen.findByRole("button", { name: "Back to Report" }));
+    await screen.findByRole("button", { name: "Download PDF" });
 
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}`);
+    expect(screen.queryByRole("button", { name: "Back to Report" })).toBeNull();
   });
 });

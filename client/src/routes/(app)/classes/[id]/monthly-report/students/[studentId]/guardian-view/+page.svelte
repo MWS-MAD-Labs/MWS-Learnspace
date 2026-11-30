@@ -1,16 +1,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import ClassReportSheet from "#lib/components/class-report/ClassReportSheet.svelte";
   import GuardianSheetPage from "#lib/components/guardian/GuardianSheetPage.svelte";
   import GuardianSheetStage from "#lib/components/guardian/GuardianSheetStage.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { classReportPhotoPath, classReportSheetPdfPath } from "#lib/constants/api.ts";
   import { GuardianPreviewText } from "#lib/constants/class-report.ts";
-  import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { ReportSheetState } from "#lib/stores/class-report-sheet.svelte.ts";
   import { readMonth } from "#lib/utils/class-report.ts";
 
@@ -37,7 +34,6 @@
         <div class="lead">
           <h2>{loaded.sheet!.student.full_name}</h2>
           <span class="state">{GuardianPreviewText.NOTE}</span>
-          <Button label={GuardianPreviewText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(classMonthlyReportStudentRoute(classId, studentId, month))} />
         </div>
       {/snippet}
       <GuardianSheetStage>

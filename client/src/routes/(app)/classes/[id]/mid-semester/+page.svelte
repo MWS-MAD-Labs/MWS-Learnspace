@@ -52,19 +52,20 @@
       {#if report.report.pillars.length === 0}
         <p class="muted">{MidReportText.NO_ACTIVITIES}</p>
       {:else}
-        <dl class="read">
-          {#each report.report.pillars as group (group.pillar)}
+        {#each report.report.pillars as group (group.pillar)}
+          <h3 class="pillar">{PILLAR_LABEL[group.pillar]}</h3>
+          <dl class="read">
             {#each group.activities as activity (activity.subject.id)}
               <div>
                 <dt>{activity.subject.name}</dt>
                 <dd>
-                  <span class="sub">{PILLAR_LABEL[group.pillar]}</span>
+                  <span class="sub">{MidReportText.WRITTEN_BY}</span>
                   <ul class="lines">{#each activity.writers as writer (writer.person_id)}<li>{writer.name}</li>{/each}</ul>
                 </dd>
               </div>
             {/each}
-          {/each}
-        </dl>
+          </dl>
+        {/each}
       {/if}
     </IepDocSection>
   </ReportShell>
@@ -85,10 +86,19 @@
     font-size: var(--text-sm);
   }
 
+  .pillar {
+    margin: var(--space-3) 0 var(--space-2);
+    padding-bottom: var(--space-1);
+    border-bottom: 2px solid var(--color-primary);
+    color: var(--color-primary);
+    font-size: var(--text-md);
+    font-weight: 700;
+  }
+
   .read {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--space-4);
     margin: 0;
   }
 

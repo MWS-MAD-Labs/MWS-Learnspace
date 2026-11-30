@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -8,10 +8,12 @@ import { studentWordsSchema } from "./iep-report.ts";
 const objective = z.object({ id: z.uuid(), text: z.string().max(LIMITS.REPORT_OBJECTIVE_MAX) });
 const photos = z.array(z.object({ id: z.uuid(), name: z.string().max(255), is_main: z.boolean() })).max(LIMITS.REPORT_PHOTOS_MAX);
 const subject = z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX) });
+// The subject of a report, with the pillar of the philosophy of the school it is under (none while Central has not placed it).
+const reportSubject = subject.extend({ pillar: z.enum(ReportPillar).nullable().default(null) });
 const writer = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX) });
 
 export const reportSectionSchema = z.object({
-  subject,
+  subject: reportSubject,
   scale: z.enum(ReportScale),
   focus: z.string().max(LIMITS.REPORT_FOCUS_MAX),
   objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
@@ -52,7 +54,7 @@ export const reportOverviewResponseSchema = z.object({
   data: z.object({
     month: z.string(),
     status: z.enum(ClassReportStatus),
-    subjects: z.array(subject).max(LIMITS.REPORT_SUBJECTS_MAX),
+    subjects: z.array(reportSubject).max(LIMITS.REPORT_SUBJECTS_MAX),
     students: z
       .array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), homeroom: z.enum(ReportProgress), subjects: z.record(z.string(), z.enum(ReportProgress)) }))
       .max(LIMITS.ROSTER_LIST_MAX),
@@ -77,7 +79,7 @@ export const studentReportResponseSchema = z.object({
     photos,
     subjects: z.array(
       z.object({
-        subject,
+        subject: reportSubject,
         scale: z.enum(ReportScale),
         objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
         highlight: z.string().max(LIMITS.REPORT_TEXT_MAX),

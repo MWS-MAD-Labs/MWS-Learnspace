@@ -1,4 +1,4 @@
-import { ClassReportErrorMessage, EDITABLE_STATUSES, ReportSubjectSource } from "../constants/class-report";
+import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportSubjectSource } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -61,7 +61,7 @@ export class ClassReportService {
       where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } },
       select: { id: true, status: true, version: true, month: true, delivery_state: true, send_on: true, delivery_note: true, class: { select: { id: true, name: true } } },
     });
-    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true } });
+    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true, subject: { select: { pillar: true } } } });
     const live = new Map((await ClassSubjectService.forClass(classId, principal)).map((row) => [row.subject.id, row]));
     const writes = principal.user.permissions.includes(Permission.REPORT_WRITE) && EDITABLE_STATUSES.includes(report.status);
     const subjects = sections
@@ -69,7 +69,7 @@ export class ClassReportService {
         const row = live.get(section.subject_id);
         const writers = row?.writers ?? [];
         return {
-          subject: { id: section.subject_id, name: section.subject_name },
+          subject: { id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar },
           scale: section.scale,
           focus: section.focus,
           objectives: section.objectives as unknown as ReportObjective[],
@@ -79,7 +79,7 @@ export class ClassReportService {
           can_write: writes && writers.some((writer) => writer.person_id === principal.claims.sub),
         };
       })
-      .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
+      .sort((a, b) => byPillarThenName({ name: a.subject.name, pillar: a.subject.pillar }, { name: b.subject.name, pillar: b.subject.pillar }));
     const permissions = principal.user.permissions;
     const editable = EDITABLE_STATUSES.includes(report.status);
     // Only a report still being written has anything left to finish; the others are with the reviewers or done.

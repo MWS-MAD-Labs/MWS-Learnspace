@@ -68,7 +68,7 @@ describe("the report as the family sees it, for the staff", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows the Mid Semester PDF without the mark of a draft, keeps it with Download, and goes back to the report", async () => {
+  it("shows the Mid Semester PDF without the mark of a draft, keeps it with Download, and has no second way back", async () => {
     pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/mid-semester/students/${ANA}/guardian-view?semester=${SEMESTER}`);
     mockApi({ [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok(midStudent)] });
     render(MidView);
@@ -82,8 +82,7 @@ describe("the report as the family sees it, for the staff", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Download PDF" }));
     expect(download).toHaveBeenCalledWith(midReportGuardianPdfPath(CLASS_ID, SEMESTER, ANA));
-    await userEvent.click(screen.getByRole("button", { name: "Back to Report" }));
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}`);
+    expect(screen.queryByRole("button", { name: "Back to Report" })).toBeNull();
   });
 
   it("shows the monthly sheet for the family, not marked a draft, with nothing to mark as read", async () => {
@@ -95,7 +94,6 @@ describe("the report as the family sees it, for the staff", () => {
     expect(screen.getByText("Well done, Ana!")).toBeInTheDocument();
     expect(screen.queryByText(/Draft/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Mark as Read" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Back to Report" }));
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=2026-11`);
+    expect(screen.queryByRole("button", { name: "Back to Report" })).toBeNull();
   });
 });
