@@ -7,6 +7,8 @@ import { TeacherRole } from "../generated/prisma/client";
 import { env } from "../lib/env";
 import { prismaClient } from "../lib/prisma";
 import type { MidOverviewResponse, MidSemesterReportResponse, MidSemesterSheetResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
+import { CacheKey, cacheKey } from "../constants/cache";
+import { Cache } from "../lib/cache";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -82,6 +84,7 @@ describe("the Mid Semester report of a class", () => {
 
   afterAll(async () => {
     FakeCentral.resetClasses();
+    FakeCentral.resetHealth();
     await deleteAllTestData();
     await people.cleanup();
   });
@@ -169,6 +172,71 @@ describe("the Mid Semester report of a class", () => {
     expect(removed.body.data!.pillars[0]!.activities[0]!.photos).toHaveLength(LIMITS.MID_GALLERY_PHOTOS_MAX - 1);
   });
 
+  it("has the health of a student: the measures and vaccines from Central, the days away counted here, and what the homeroom teacher says", async () => {
+    const row = await prismaClient.student.findUniqueOrThrow({ where: { id: ana }, select: { central_id: true } });
+    await Cache.del(cacheKey(CacheKey.STUDENT_HEALTH, row.central_id));
+    const user = await prismaClient.user.findFirstOrThrow({ where: { email: homeroom.email }, select: { id: true } });
+    const day = (date: string, status: "SICK" | "EXCUSED_ABSENCE") => prismaClient.attendanceRecord.create({ data: { student_id: ana, class_id: classId, date: new Date(`${date}T00:00:00Z`), status, recorded_by_id: user.id } });
+    await day("2026-08-04", "SICK");
+    await day("2026-08-05", "SICK");
+    await day("2026-09-01", "EXCUSED_ABSENCE");
+    // A day after the mid semester date is not counted.
+    await day("2026-10-06", "SICK");
+
+    // Central cannot say: the measures are not known, and the page still reads.
+    const unknown = (await student(ana)).health;
+    expect(unknown).toMatchObject({ measures_known: false, height_cm: null, bmi: null, attendance: { with_permission: 1, without_permission: 0, sick: 2 } });
+    expect(unknown.vaccines).toHaveLength(8);
+
+    FakeCentral.health(row.central_id, { status: 200, body: { data: { height_cm: 153.5, weight_kg: 57, vaccines: [{ vaccine_type: "POLIO", received: true }, { vaccine_type: "BCG", received: false }] } } });
+    const known = (await student(ana)).health;
+    expect(known).toMatchObject({ measures_known: true, height_cm: 153.5, weight_kg: 57, bmi: 24.2, health_info: "", dietary_habits: "", can_write: true, version: 0 });
+    expect(known.vaccines.map((entry) => [entry.vaccine_type, entry.received]).slice(0, 3)).toEqual([["POLIO", true], ["DPT", false], ["MEASLES", false]]);
+
+    const written = await call<MidStudentReportResponse>("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { expected_version: known.version, health_info: "  Keep a balanced diet.  ", dietary_habits: "Brings snacks." });
+    expect(written.status).toBe(200);
+    expect(written.body.data!.health).toMatchObject({ health_info: "Keep a balanced diet.", dietary_habits: "Brings snacks.", version: 1 });
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { expected_version: 0, health_info: "x", dietary_habits: "y" })).status).toBe(409);
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(danceTeacher), { expected_version: 1, health_info: "x", dietary_habits: "y" })).status).toBe(403);
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { expected_version: 1, health_info: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1), dietary_habits: "y" })).status).toBe(400);
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { expected_version: 1, health_info: "x", dietary_habits: "y", extra: 1 })).status).toBe(400);
+    expect((await student(ana, danceTeacher)).health.can_write).toBe(false);
+  });
+
+  it("keeps one main photo for the student, replaced by the next one, added by the homeroom teacher, and printed on the cover and on its own page", async () => {
+    const main = async (person: TestPerson) => {
+      const form = new FormData();
+      form.set("file", new File([(await picture()) as BlobPart], "main.jpg", { type: "image/jpeg" }));
+      const res = await web.request(`${base()}/students/${ana}/photo`, { method: "POST", headers: { cookie: await signIn(person), origin: env.APP_BASE_URL }, body: form });
+      return { status: res.status, body: (await res.json()) as { data?: MidStudentReportResponse } };
+    };
+    expect((await student(ana)).main_photo).toBeNull();
+    expect((await call("GET", `${base()}/students/${ana}/photo`, await signIn(homeroom))).status).toBe(404);
+    expect((await main(danceTeacher)).status).toBe(403);
+
+    const first = await main(homeroom);
+    expect(first.status).toBe(201);
+    const second = await main(homeroom);
+    expect(second.body.data!.main_photo!.id).not.toBe(first.body.data!.main_photo!.id);
+    expect(await prismaClient.classReportPhoto.count({ where: { subject_id: null, student_report: { student_id: ana, report: { class_id: classId, kind: "MID_SEMESTER" } } } })).toBe(1);
+    const shown = await web.request(`${base()}/students/${ana}/photo`, { headers: { cookie: await signIn(homeroom) } });
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("content-type")).toBe("image/webp");
+
+    // The sheet has it, and the PDF has the page of Life @ Millennia WS besides.
+    const sheet = (await call<MidSemesterSheetResponse>("GET", `${base()}/students/${ana}/sheet`, await signIn(homeroom))).body.data!;
+    expect(sheet.main_photo).not.toBeNull();
+    expect(sheet.mtss).toMatchObject({ plan: [], next_check_in: null });
+    expect(sheet.health.attendance.sick).toBe(2);
+    const pdf = new TextDecoder("latin1").decode(new Uint8Array(await (await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } })).arrayBuffer()));
+    expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(10);
+
+    const removed = await call<MidStudentReportResponse>("DELETE", `${base()}/students/${ana}/photo`, await signIn(homeroom));
+    expect(removed.body.data!.main_photo).toBeNull();
+    expect((await call("DELETE", `${base()}/students/${ana}/photo`, await signIn(homeroom))).status).toBe(404);
+    await main(homeroom);
+  });
+
   it("is read as a sheet with the profile on the cover and the activities under their pillars, and printed as a landscape PDF with a page of gallery for each", async () => {
     const res = await call<MidSemesterSheetResponse>("GET", `${base()}/students/${ana}/sheet`, await signIn(homeroom));
 
@@ -186,9 +254,9 @@ describe("the Mid Semester report of a class", () => {
     expect(pdf.headers.get("cache-control")).toContain("no-store");
     const bytes = new Uint8Array(await pdf.arrayBuffer());
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
-    // The cover, the philosophy, the two activities and the gallery of each of the two that has photos: six pages, in landscape.
+    // The cover, the main photo, the philosophy, the health, the two activities and the gallery of each of them, and the two pages of the MTSS: ten with the page of the main photo, in landscape.
     const text = new TextDecoder("latin1").decode(bytes);
-    expect(text.match(/\/Type \/Page\b/g)).toHaveLength(6);
+    expect(text.match(/\/Type \/Page\b/g)).toHaveLength(10);
     expect(text).toContain("/MediaBox [0 0 792 612]");
   });
 

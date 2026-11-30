@@ -1,5 +1,5 @@
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
-import { REPORT_PILLAR_ORDER } from "../constants/class-report";
+import { REPORT_PILLAR_ORDER, VACCINE_LABEL, VACCINES } from "../constants/class-report";
 import { SCHOOL_COLOR, SCHOOL_LETTERHEAD } from "../constants/school";
 import type { MidSemesterSheetResponse } from "../model/mid-semester-report-model";
 import { pdfmake, schoolLogoSvg } from "./pdf-kit";
@@ -24,7 +24,7 @@ const PHILOSOPHY = ["Health", ...REPORT_PILLAR_ORDER.map((pillar) => PILLAR_NAME
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const dateLabel = (value: string | null) => (value ? `${Number(value.slice(8, 10))} ${MONTHS[Number(value.slice(5, 7)) - 1]} ${value.slice(0, 4)}` : "");
 
-export type PageKind = { kind: "cover" } | { kind: "philosophy" } | { kind: "activity"; title: string; subtitle: string } | { kind: "gallery"; title: string; subtitle: string };
+export type PageKind = { kind: "cover" } | { kind: "life" } | { kind: "health" } | { kind: "mtss" } | { kind: "philosophy" } | { kind: "activity"; title: string; subtitle: string } | { kind: "gallery"; title: string; subtitle: string };
 
 export const midSemesterTitle = (sheet: Pick<MidSemesterSheetResponse, "student" | "semester">) => `Mid Semester ${sheet.semester.position} Report, ${sheet.student.full_name}`;
 
@@ -48,7 +48,7 @@ const rainbow = (): Content => ({
 const pinned = (nodes: Content[]): Content[] => nodes.map((node) => ("canvas" in (node as object) && !("absolutePosition" in (node as object)) ? ({ ...(node as object), absolutePosition: { x: 0, y: 0 } } as unknown as Content) : node));
 
 // A text in a box of its own on the page, centred or not: the width of a text placed at a point is not a box, so the box is a column of the width asked.
-const inBox = (text: string, x: number, y: number, width: number, extra: Record<string, unknown>, alignment: "left" | "center" = "center"): Content => ({ columns: [{ width, text, alignment, ...extra }], absolutePosition: { x, y } }) as Content;
+const inBox = (text: string, x: number, y: number, width: number, extra: Record<string, unknown>, alignment: "left" | "center" | "justify" = "center"): Content => ({ columns: [{ width, text, alignment, ...extra }], absolutePosition: { x, y } }) as Content;
 
 const panel = (): Content => ({ canvas: [{ type: "rect", x: 20, y: 20, w: W - 40, h: H - 40, r: 16, color: "#f1f1f1", lineColor: "#c9c9c9", lineWidth: 1.5 }] });
 
@@ -64,7 +64,7 @@ const head = (title: string, subtitle: string | null): Content[] => [
 // The height of each row of the profile on the cover; the address has room for two lines.
 const PROFILE_HEIGHTS = [30, 30, 30, 30, 30, 48];
 
-function cover(sheet: MidSemesterSheetResponse): Content[] {
+function cover(sheet: MidSemesterSheetResponse, circle: Uint8Array | null): Content[] {
   const rows: [string, string][] = [
     ["Name:", sheet.student.full_name],
     ["Date of Birth", dateLabel(sheet.profile.birth_date)],
@@ -89,7 +89,9 @@ function cover(sheet: MidSemesterSheetResponse): Content[] {
       ];
     }),
     { canvas: [{ type: "ellipse", x: 640, y: 390, r1: 112, r2: 112, color: "#ffffff", lineColor: "#c9a24a", lineWidth: 7 }] },
-    inBox(sheet.student.full_name.split(/\s+/).slice(0, 2).map((word) => word.slice(0, 1).toUpperCase()).join(""), 540, 358, 200, { bold: true, fontSize: 60, color: "#d9d9d9" }),
+    ...(circle
+      ? [{ image: `data:image/png;base64,${Buffer.from(circle).toString("base64")}`, width: 216, absolutePosition: { x: 532, y: 282 } } as Content]
+      : [inBox(sheet.student.full_name.split(/\s+/).slice(0, 2).map((word) => word.slice(0, 1).toUpperCase()).join(""), 540, 358, 200, { bold: true, fontSize: 60, color: "#d9d9d9" })]),
     { canvas: [{ type: "rect", x: 20, y: H - 64, w: W - 40, h: 44, r: 16, color: "#ff9800" }, { type: "rect", x: 20, y: H - 64, w: W - 40, h: 20, color: "#ff9800" }] },
     { text: `${SCHOOL_LETTERHEAD.ADDRESS_LINES.join(", ")}   |   ${SCHOOL_LETTERHEAD.PHONE}   |   ${SCHOOL_LETTERHEAD.WEBSITE}`, absolutePosition: { x: 0, y: H - 46 }, width: W, alignment: "center", fontSize: 9, color: "#ffffff" } as Content,
   ];
@@ -109,6 +111,54 @@ function philosophy(): Content[] {
   ];
 }
 
+// Life @ Millennia WS: the main photo of the student, large.
+function life(sheet: MidSemesterSheetResponse, photos: ReadonlyMap<string, Uint8Array>): Content[] {
+  const bytes = sheet.main_photo ? photos.get(sheet.main_photo.id) : undefined;
+  return [
+    ...head("Life @ Millennia WS", null),
+    ...(bytes ? [{ image: `data:image/jpeg;base64,${Buffer.from(bytes).toString("base64")}`, fit: [690, 410], absolutePosition: { x: 122, y: 140 } } as Content] : [inBox("No photo yet.", 60, 320, W - 120, { italics: true, color: "#777777", fontSize: 14 })]),
+  ];
+}
+
+const measure = (value: number | null, unit: string, known: boolean) => (value === null ? (known ? "" : "Not known") : `${value} ${unit}`);
+
+// Health, drawn in two columns inside the frame: what is said of the health and of the diet on the left; the measures, the days away and the vaccines on the right.
+function health(sheet: MidSemesterSheetResponse): Content[] {
+  const h = sheet.health;
+  const box = (x: number, y: number, w: number, height: number): Content => ({ canvas: [{ type: "rect", x, y, w, h: height, color: "#ffffff", lineColor: SCHOOL_COLOR, lineWidth: 1.2 }] });
+  const row = (label: string, value: string, y: number): Content[] => [{ text: label, absolutePosition: { x: 396, y: y + 6 }, bold: true, fontSize: 12, color: SCHOOL_COLOR } as Content, box(560, y, 188, 26), inBox(value, 560, y + 7, 188, { bold: true, fontSize: 11, color: SCHOOL_COLOR })];
+  const vaccine = (type: (typeof VACCINES)[number]) => h.vaccines.find((entry) => entry.vaccine_type === type)?.received ?? false;
+  const left = VACCINES.slice(0, 6);
+  const right = VACCINES.slice(6);
+  const checklist = (types: readonly (typeof VACCINES)[number][], x: number): Content[] =>
+    types.flatMap((type, index): Content[] => {
+      const y = 396 + index * 24;
+      return [box(x, y, 100, 24), box(x + 100, y, 28, 24), box(x + 128, y, 28, 24), { text: VACCINE_LABEL[type], absolutePosition: { x: x + 5, y: y + 7 }, fontSize: 10 } as Content, inBox(vaccine(type) ? "X" : "", x + 100, y + 6, 28, { bold: true, fontSize: 11 }), inBox(vaccine(type) ? "" : "X", x + 128, y + 6, 28, { bold: true, fontSize: 11 })];
+    });
+  const heading = (text: string, x: number): Content[] => [box(x, 372, 100, 24), box(x + 100, 372, 28, 24), box(x + 128, 372, 28, 24), { text, absolutePosition: { x: x + 5, y: 379 }, bold: true, fontSize: 10 } as Content, inBox("Yes", x + 100, 379, 28, { bold: true, fontSize: 9 }), inBox("No", x + 128, 379, 28, { bold: true, fontSize: 9 })];
+  return [
+    ...head("Health", null),
+    { text: "Info related to health", absolutePosition: { x: 44, y: 136 }, bold: true, fontSize: 13, color: SCHOOL_COLOR } as Content,
+    box(44, 156, 336, 176),
+    inBox(h.health_info || NOT_WRITTEN, 52, 163, 320, { fontSize: 10.5, ...(h.health_info ? {} : { italics: true, color: "#777777" }) }, h.health_info ? "justify" : "left"),
+    { text: "Dietary habits and our concerns", absolutePosition: { x: 44, y: 342 }, bold: true, fontSize: 13, color: SCHOOL_COLOR } as Content,
+    box(44, 362, 336, 176),
+    inBox(h.dietary_habits || NOT_WRITTEN, 52, 369, 320, { fontSize: 10.5, ...(h.dietary_habits ? {} : { italics: true, color: "#777777" }) }, h.dietary_habits ? "justify" : "left"),
+    ...row("Height", measure(h.height_cm, "cm", h.measures_known), 138),
+    ...row("Weight", measure(h.weight_kg, "kg", h.measures_known), 168),
+    ...row("BMI", h.bmi === null ? "" : String(h.bmi), 198),
+    { text: "Attendance:", absolutePosition: { x: 396, y: 238 }, bold: true, fontSize: 14, color: SCHOOL_COLOR } as Content,
+    ...row("With Permission", String(h.attendance.with_permission), 262),
+    ...row("Without Permission", String(h.attendance.without_permission), 292),
+    ...row("Sick", String(h.attendance.sick), 322),
+    { text: "Vaccination checklist", absolutePosition: { x: 396, y: 352 }, bold: true, fontSize: 13, color: SCHOOL_COLOR } as Content,
+    ...heading("Vaccines", 396),
+    ...checklist(left, 396),
+    ...heading("Vaccines", 570),
+    ...checklist(right, 570),
+  ];
+}
+
 // The photos of a gallery, one to four, laid out to fill the frame: one large, two side by side, three with two stacked, four in a grid.
 function galleryLayout(ids: readonly string[], photos: ReadonlyMap<string, Uint8Array>): Content {
   const image = (id: string, fit: [number, number]): Content => ({ image: `data:image/jpeg;base64,${Buffer.from(photos.get(id)!).toString("base64")}`, fit, alignment: "center" });
@@ -118,6 +168,37 @@ function galleryLayout(ids: readonly string[], photos: ReadonlyMap<string, Uint8
   if (shown.length === 2) return { columns: shown.map((id) => image(id, [340, 380])), columnGap: 10 };
   if (shown.length === 3) return { columns: [{ stack: [image(shown[0]!, [340, 184]), { text: " ", fontSize: 8 }, image(shown[1]!, [340, 184])], width: 345 }, { stack: [image(shown[2]!, [340, 376])], width: "*" }], columnGap: 10 };
   return { stack: [{ columns: [image(shown[0]!, [340, 184]), image(shown[1]!, [340, 184])], columnGap: 10 }, { text: " ", fontSize: 8 }, { columns: [image(shown[2]!, [340, 184]), image(shown[3]!, [340, 184])], columnGap: 10 }] };
+}
+
+// The key of the main photo of the cover, cut to a circle, among the photos handed to the PDF.
+export const CIRCLE = "main-circle";
+
+// The tables of the MTSS Snapshot: where the student stands in each area, and what is planned for the areas of a plan, as flowing tables inside the frame.
+const SALMON = "#e0826e";
+const mtssGrid = { hLineWidth: () => 1.5, vLineWidth: () => 1.5, hLineColor: () => SCHOOL_COLOR, vLineColor: () => SCHOOL_COLOR, paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 6, paddingBottom: () => 6 };
+const mtssCell = (text: string, extra: Record<string, unknown> = {}) => ({ text, ...extra });
+const mtssHead = (text: string) => mtssCell(text, { bold: true, alignment: "center", fillColor: SALMON, color: SCHOOL_COLOR, fontSize: 11 });
+
+function mtssPages(sheet: MidSemesterSheetResponse, keyed: (key: string, kind: PageKind, node: Content) => Content): Content[] {
+  const kind: PageKind = { kind: "mtss" };
+  const first = sheet.student.nick_name || sheet.student.full_name.split(/\s+/)[0]!;
+  const { foundational, plan, next_check_in } = sheet.mtss;
+  return [
+    keyed("mtss", kind, { text: "Summary of Baseline & Support Plan", bold: true, alignment: "center", fontSize: 14, margin: [0, 0, 0, 8], pageBreak: "before" }),
+    keyed("mtss", kind, {
+      table: { widths: [110, 90, 45, "*", 80], headerRows: 1, body: [[mtssHead("Foundational Skills"), mtssHead("Band"), mtssHead("MTSS Tier"), mtssHead("Focus Skill (Gaps)"), mtssHead("Progress Check")], ...foundational.map((row) => [mtssCell(row.area), mtssCell(row.band), mtssCell(row.tier, { alignment: "center" }), mtssCell(row.focus_skill), mtssCell(row.progress_check)])] },
+      layout: mtssGrid,
+      fontSize: 10,
+    } as Content),
+    keyed("mtss", kind, { text: `Given below is the MTSS Support Plan for ${first}`, margin: [0, 8, 0, 0], fontSize: 10.5 }),
+    keyed("mtss", kind, { text: "MTSS Plan for this period", bold: true, alignment: "center", fontSize: 14, margin: [0, 0, 0, 8], pageBreak: "before" }),
+    keyed("mtss", kind, {
+      table: { widths: [110, 45, "*", "*"], headerRows: 1, body: [[mtssHead("Foundational Skills"), mtssHead("MTSS Tier"), mtssHead("Plan"), mtssHead("Short term goal")], ...(plan.length > 0 ? plan.map((row) => [mtssCell(row.area), mtssCell(row.tier, { alignment: "center" }), mtssCell(row.strategies), mtssCell(row.short_term_goal)]) : [[mtssCell("No plan for this period.", { colSpan: 4, italics: true, color: "#777777" }), {}, {}, {}]])] },
+      layout: mtssGrid,
+      fontSize: 10,
+    } as Content),
+    keyed("mtss", kind, { text: [{ text: "Next Check-In Meeting", bold: true }, { text: `   : ${next_check_in ? dateLabel(next_check_in) : "Not set"} | Homeroom Teacher & MTSS Coordinator will contact you.` }], margin: [0, 14, 0, 0], fontSize: 11 }),
+  ];
 }
 
 const SECTIONS = [
@@ -132,13 +213,16 @@ const SECTIONS = [
 // `pageKind` is what each page is. It is found by laying the pages out once (every node says what it belongs to, in its headline level, which the layout keeps),
 // and the ground is drawn the second time, when the pages are known.
 export function midSemesterDocument(sheet: MidSemesterSheetResponse, photos: ReadonlyMap<string, Uint8Array> = new Map(), pageKind: Map<number, PageKind> = new Map()): TDocumentDefinitions {
+  const circle = photos.get(CIRCLE) ?? null;
   const kindList: PageKind[] = [];
   const keyed = (_key: string, kind: PageKind, node: Content): Content => {
     let at = kindList.indexOf(kind);
     if (at < 0) at = kindList.push(kind) - 1;
     return { ...(node as object), headlineLevel: at + 1 } as unknown as Content;
   };
-  const content: Content[] = [keyed("cover", { kind: "cover" }, { text: " ", fontSize: 1, pageBreak: "after" }), keyed("philosophy", { kind: "philosophy" }, { text: " ", fontSize: 1, pageBreak: "after" })];
+  const page = (kind: PageKind): Content => keyed(kind.kind, kind, { text: " ", fontSize: 1, pageBreak: "after" });
+  // The cover, then the main photo, the philosophy and the health, each a page drawn behind the page; the activities follow, and the MTSS ends the report.
+  const content: Content[] = [page({ kind: "cover" }), ...(sheet.main_photo && photos.has(sheet.main_photo.id) ? [page({ kind: "life" })] : []), page({ kind: "philosophy" }), page({ kind: "health" })];
   sheet.pillars.forEach((group) =>
     group.activities.forEach((activity, index) => {
       const key = `activity-${activity.subject.id}`;
@@ -161,6 +245,7 @@ export function midSemesterDocument(sheet: MidSemesterSheetResponse, photos: Rea
       if (!lastOfLast) content.push({ text: " ", fontSize: 1, pageBreak: "after" } as Content);
     }),
   );
+  content.push(...mtssPages(sheet, keyed));
   return {
     pageSize: { width: W, height: H },
     pageMargins: [48, 136, 48, 48],
@@ -172,9 +257,10 @@ export function midSemesterDocument(sheet: MidSemesterSheetResponse, photos: Rea
       if (kind) for (const page of current.pageNumbers ?? []) pageKind.set(page, kind);
       return false;
     },
-    background: (page) => {
-      const kind = pageKind.get(page) ?? ({ kind: "activity", title: "", subtitle: "" } as PageKind);
-      return { stack: pinned([rainbow(), panel(), ...(kind.kind === "cover" ? cover(sheet) : kind.kind === "philosophy" ? philosophy() : head(kind.title, kind.subtitle))]) } as Content;
+    background: (pageNumber) => {
+      const kind = pageKind.get(pageNumber) ?? ({ kind: "activity", title: "", subtitle: "" } as PageKind);
+      const drawn = kind.kind === "cover" ? cover(sheet, circle) : kind.kind === "life" ? life(sheet, photos) : kind.kind === "philosophy" ? philosophy() : kind.kind === "health" ? health(sheet) : kind.kind === "mtss" ? head("Baseline Diagnostic", "And MTSS Snapshot") : head(kind.title, kind.subtitle);
+      return { stack: pinned([rainbow(), panel(), ...drawn]) } as Content;
     },
     content,
   };

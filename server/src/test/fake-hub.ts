@@ -63,6 +63,9 @@ function servePage(list: FakeList, url: URL): Promise<Response> {
 }
 
 const entitlementResponses = new Map<string, FakeResponse>();
+// The health of a student by the id of the student in Central.
+const healthResponses = new Map<string, FakeResponse>();
+const HEALTH_PATH = /^\/api\/internal\/students\/([^/]+)\/health$/;
 let academicYearsResponse: FakeResponse = EMPTY_LIST;
 let academicYearsDelayMs = 0;
 const entitlementHits = new Map<string, number>();
@@ -113,6 +116,15 @@ Bun.serve({
           ? new Response(response.body, { status: response.status })
           : Response.json(response.body ?? {}, { status: response.status }),
       );
+    }
+
+    const health = HEALTH_PATH.exec(url.pathname);
+    if (health) {
+      if (request.headers.get("authorization") !== `Bearer ${env.CENTRAL_API_TOKEN}`) {
+        return Response.json({ errors: "Unauthorized" }, { status: 401 });
+      }
+      const response = healthResponses.get(decodeURIComponent(health[1]!)) ?? { status: 404, body: { errors: "Not found" } };
+      return Response.json(response.body ?? {}, { status: response.status });
     }
 
     const pagedList = pagedLists.get(url.pathname);
@@ -245,6 +257,12 @@ export const FakeCentral = {
   },
   resetGuardians() {
     pagedLists.set(GUARDIANS_PATH, emptyList());
+  },
+  health(centralStudentId: string, response: FakeResponse) {
+    healthResponses.set(centralStudentId, response);
+  },
+  resetHealth() {
+    healthResponses.clear();
   },
   resetStudents() {
     pagedLists.set(STUDENTS_PATH, emptyList());

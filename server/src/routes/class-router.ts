@@ -74,6 +74,17 @@ classRouter.get(MID, readLimiterMiddleware, authMiddleware, requirePermission(Pe
 classRouter.get(`${MID}/overview`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.overview(c));
 classRouter.put(`${MID}/activities/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveFocus(c));
 classRouter.get(`${MID}/students/:student_id`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.student(c));
+classRouter.put(`${MID}/students/:student_id/health`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveHealth(c));
+classRouter.post(
+  `${MID}/students/:student_id/photo`,
+  writeLimiterMiddleware,
+  bodyLimit({ maxSize: LIMITS.IEP_ATTACHMENT_BYTES_MAX + 16 * 1024, onError: (c) => c.json({ errors: ClassReportErrorMessage.PHOTO_TOO_BIG }, 413) }),
+  authMiddleware,
+  requirePermission(Permission.REPORT_WRITE),
+  (c) => MidSemesterReportController.uploadMain(c),
+);
+classRouter.delete(`${MID}/students/:student_id/photo`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.removeMain(c));
+classRouter.get(`${MID}/students/:student_id/photo`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.mainPhoto(c));
 classRouter.get(`${MID}/students/:student_id/sheet`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.sheet(c));
 classRouter.get(`${MID}/students/:student_id/sheet/pdf`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.sheetPdf(c));
 classRouter.put(`${MID}/students/:student_id/activities/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveStudent(c));

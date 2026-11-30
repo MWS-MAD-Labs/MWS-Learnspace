@@ -121,6 +121,25 @@ export enum MidSemesterErrorMessage {
   NO_MID_DATE = "The semester has no mid semester date yet",
   ACTIVITY_NOT_FOUND = "The activity is not in this report",
   NOT_ACTIVITY_WRITER = "Only the teacher of this activity, or the homeroom teacher when it has none, writes it",
+  PHOTO_MAIN_NOT_FOUND = "The student has no main photo yet",
+  NOT_HOMEROOM_HEALTH = "Only the homeroom teacher of the class writes the health of a student",
   GALLERY_FULL = "The activity has the most photos already",
   NOT_READY = "Every student must be done in every activity before the report is sent",
 }
+
+// The vaccines the school asks for, in the order of the checklist, as Central names them, with what the report calls each.
+export const VACCINES = ["POLIO", "DPT", "MEASLES", "HEPATITIS_B", "BCG", "MMR", "COVID_1", "COVID_2"] as const;
+export type VaccineKey = (typeof VACCINES)[number];
+export const VACCINE_LABEL: Record<VaccineKey, string> = {
+  POLIO: "Polio:",
+  DPT: "DPT:",
+  MEASLES: "Measles:",
+  HEPATITIS_B: "Hepatitis B:",
+  BCG: "BCG:",
+  MMR: "MMR:",
+  COVID_1: "Covid-19 Vaccine 1",
+  COVID_2: "Covid-19 Vaccine 2",
+};
+
+// The texts of the health part of a Mid Semester report.
+export const MID_HEALTH_FIELDS = ["health_info", "dietary_habits"] as const;

@@ -1,5 +1,6 @@
 export enum CacheKey {
   AUTH_PRINCIPAL = "auth:principal",
+  STUDENT_HEALTH = "student:health",
   ACADEMIC_YEARS = "academic:years",
   ACADEMIC_CLASSES = "academic:classes",
   ACADEMIC_SUBJECTS = "academic:subjects",

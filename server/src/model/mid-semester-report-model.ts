@@ -1,6 +1,9 @@
 import type { ClassReportStatus, ReportPillar } from "../generated/prisma/client";
 import type { ReportSubjectSource } from "../constants/class-report";
 import type { ClassReportReviewResponse, ReportWriterResponse } from "./class-report-model";
+import type { VaccineKey } from "../constants/class-report";
+import type { MtssSnapshot } from "../service/mid-semester-mtss-service";
+import type { MidAttendance } from "../service/student-health-service";
 import type { IepStudentWords } from "./iep-report-model";
 
 export type MidActivityResponse = { subject: { id: string; name: string }; learning_focus: string; version: number; source: ReportSubjectSource; writers: ReportWriterResponse[] };
@@ -34,6 +37,21 @@ export type MidStudentActivityResponse = {
   photos: { id: string; name: string }[];
 };
 
+// The health of a student in the report: what Central keeps (height, weight, vaccines), what the school counts (days away), and what the homeroom teacher says.
+export type MidHealthResponse = {
+  height_cm: number | null;
+  weight_kg: number | null;
+  bmi: number | null;
+  // False when Central could not be asked, so the page can say the measures are not known rather than not taken.
+  measures_known: boolean;
+  attendance: MidAttendance;
+  vaccines: { vaccine_type: VaccineKey; received: boolean }[];
+  health_info: string;
+  dietary_habits: string;
+  version: number;
+  can_write: boolean;
+};
+
 export type MidStudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
   class_label: string | null;
@@ -41,6 +59,9 @@ export type MidStudentReportResponse = {
   semester: { id: string; name: string; position: number };
   status: ClassReportStatus;
   can_write: boolean;
+  health: MidHealthResponse;
+  // The photo of the student on the cover and on the Life @ Millennia WS page; none until the homeroom teacher adds one.
+  main_photo: { id: string; name: string } | null;
   pillars: MidPillarResponse<MidStudentActivityResponse>[];
 };
 
@@ -56,5 +77,8 @@ export type MidSemesterSheetResponse = {
   semester: { id: string; name: string; position: number };
   status: ClassReportStatus;
   profile: { birth_date: string | null; father: string | null; mother: string | null; phone: string | null; address: string | null };
+  health: Omit<MidHealthResponse, "can_write" | "version">;
+  main_photo: { id: string; name: string } | null;
+  mtss: MtssSnapshot;
   pillars: MidPillarResponse<MidStudentActivityResponse>[];
 };

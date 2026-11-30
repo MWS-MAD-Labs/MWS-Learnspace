@@ -20,6 +20,9 @@ export function handleCentral(request: Request, url: URL, world: DevWorld): Resp
   if (!url.pathname.startsWith("/api/internal/")) return null;
   if (request.headers.get("authorization") !== `Bearer ${DEV_STACK_TOKEN}`) return json({ errors: "Unauthorized" }, 401);
 
+  const health = /^\/api\/internal\/students\/([^/]+)\/health$/.exec(url.pathname);
+  if (health) return json({ success: true, data: world.health(decodeURIComponent(health[1]!)) });
+
   switch (url.pathname) {
     case StackPath.ENTITLEMENT: {
       const granted = world.entitlement(url.searchParams.get("person_id") ?? "");

@@ -9,4 +9,8 @@ export enum CentralPath {
   STUDENT_SUPPORT_ASSIGNMENTS = "/student-support-assignments",
 }
 
+// The health of one student, by the id of the student in Central.
+export type StudentHealthPath = `/students/${string}/health`;
+export const studentHealthPath = (centralId: string): StudentHealthPath => `/students/${encodeURIComponent(centralId)}/health`;
+
 export const CENTRAL_TIMEOUT_MS = 10_000;

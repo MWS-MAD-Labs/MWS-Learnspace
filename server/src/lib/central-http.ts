@@ -1,11 +1,11 @@
-import { CENTRAL_TIMEOUT_MS, type CentralPath } from "../constants/central";
+import { CENTRAL_TIMEOUT_MS, type CentralPath, type StudentHealthPath } from "../constants/central";
 import { env } from "./env";
 
 export class CentralUnavailableError extends Error {}
 
 // Small client for Central endpoints that CentralDataClient does not cover.
 export class CentralHttpClient {
-  static async get(path: CentralPath, query: Record<string, number> = {}): Promise<unknown> {
+  static async get(path: CentralPath | StudentHealthPath, query: Record<string, number> = {}): Promise<unknown> {
     const search = new URLSearchParams(Object.entries(query).map(([key, value]): [string, string] => [key, String(value)]));
     const url = `${env.CENTRAL_API_BASE_URL}/api/internal${path}${search.size > 0 ? `?${search}` : ""}`;
     let response: Response;

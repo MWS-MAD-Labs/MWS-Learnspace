@@ -254,6 +254,19 @@ export class DevWorld {
     return this.data.students;
   }
 
+  // What Central says of the health of a student: a height and a weight that differ from one student to the next, and the first six vaccines had.
+  health(studentId: string) {
+    const at = Math.max(0, this.data.students.findIndex((student) => student.id === studentId));
+    return {
+      blood_type: null,
+      needs_assistance: false,
+      height_cm: 140 + (at % 12) * 2.5,
+      weight_kg: 32 + (at % 9) * 2.5,
+      vaccines: ["POLIO", "DPT", "MEASLES", "HEPATITIS_B", "BCG", "MMR", "COVID_1", "COVID_2"].map((vaccine_type, index) => ({ vaccine_type, received: index < 6 })),
+      notes: [],
+    };
+  }
+
   supports() {
     return this.data.supports;
   }
