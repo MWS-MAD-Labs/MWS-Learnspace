@@ -182,6 +182,33 @@ describe("the document of a student for the month", () => {
     expect(puts[1]).toEqual({ expected_version: 0, highlight: "", levels: { [OBJECTIVE]: 3 } });
   });
 
+  it("adds an objective with the plus button and lets its level be marked at once, before anything is saved", async () => {
+    const NEW = "0b000000-0000-4000-8000-0000000000aa";
+    vi.spyOn(crypto, "randomUUID").mockReturnValueOnce(NEW);
+    const withNew = { ...section(true, { version: 3 }), objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }, { id: NEW, text: "Find the volume" }] };
+    const fetchMock = mockApi({
+      ...routes(true),
+      [classReportSubjectPath(CLASS_ID, MONTH, MATH)]: [ok({ ...report(true), subjects: [withNew] })],
+      [classReportStudentSubjectPath(CLASS_ID, MONTH, ANA, MATH)]: [ok(student(true))],
+    });
+    render(StudentPage);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Mathematics" }));
+    const plus = screen.getByRole("button", { name: "Add Objective" });
+    expect(plus.textContent?.trim()).toBe("");
+
+    await userEvent.click(plus);
+    await userEvent.type(screen.getByLabelText("Objective 2"), "Find the volume");
+
+    // The levels of the new objective are there as for any other one.
+    const levels = screen.getByRole("group", { name: "Level: Find the volume" });
+    await userEvent.click(within(levels).getByRole("radio", { name: "Emerging" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const puts = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init!.body)));
+    expect(puts[0].objectives).toEqual([{ id: OBJECTIVE, text: "Identify parts of a circle" }, { id: NEW, text: "Find the volume" }]);
+    expect(puts[1].levels).toEqual({ [NEW]: 2 });
+  });
+
   it("writes a part of the homeroom teacher in place", async () => {
     const fetchMock = mockApi({ ...routes(true), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(true))] });
     render(StudentPage);

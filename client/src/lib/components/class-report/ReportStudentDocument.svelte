@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Check, Plus, Trash2 } from "@lucide/svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
-  import { ActionBar, Button, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionBar, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
   import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, ReportReviewText, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
@@ -68,19 +68,17 @@
           <div class="objective">
             <Textarea id="report-objective-{row.key}" label="{ClassReportText.OBJECTIVE} {position + 1}" rows={2} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} bind:value={row.text} />
             <IconButton label="{ClassReportText.REMOVE_OBJECTIVE} {position + 1}" icon={Trash2} variant={ButtonVariant.GHOST} onclick={() => document.removeObjective(row.key)} />
-            {#if row.id}
-              <RadioGroup
-                id="report-level-{row.id}"
-                legend="{ClassReportText.LEVEL}: {row.text}"
-                options={REPORT_LEVELS.map((level) => ({ value: String(level), label: SCALE_LEVEL_NAMES[entry.scale][level - 1]! }))}
-                value={document.levels[row.id] === undefined ? undefined : String(document.levels[row.id])}
-                onchange={(value) => document.setLevel(row.id!, Number(value))}
-              />
-            {/if}
+            <RadioGroup
+              id="report-level-{row.id}"
+              legend="{ClassReportText.LEVEL}: {row.text}"
+              options={REPORT_LEVELS.map((level) => ({ value: String(level), label: SCALE_LEVEL_NAMES[entry.scale][level - 1]! }))}
+              value={document.levels[row.id] === undefined ? undefined : String(document.levels[row.id])}
+              onchange={(value) => document.setLevel(row.id, Number(value))}
+            />
           </div>
         {/each}
         {#if document.canAdd}
-          <div><Button label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.OUTLINE} onclick={() => document.addObjective()} /></div>
+          <div class="insert"><IconButton label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} onclick={() => document.addObjective()} /></div>
         {/if}
         <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
         <div class="insert"><ReportLevelTextInsert suggested={suggestedLevel(document.levels)} values={classTextValues(student)} oninsert={(words) => (document.highlight = appendNarrative(document.highlight, words))} /></div>

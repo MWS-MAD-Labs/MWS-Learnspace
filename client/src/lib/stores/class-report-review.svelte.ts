@@ -40,11 +40,17 @@ export class ClassReportReviewState {
     await this.load();
   }
 
+  // Why Send is off, said on hover: how many students still have something to write. Nothing when none is counted.
+  get notReadyReason(): string | undefined {
+    const count = this.report?.not_ready_students ?? 0;
+    return count === 0 ? undefined : count === 1 ? ReportReviewText.NOT_DONE_ONE : `${count} ${ReportReviewText.NOT_DONE_MANY}`;
+  }
+
   // Send to Coordinator for the row of tabs: shown to the one who sends, off until every student is done; none for anyone else.
   get sendAction(): BarAction[] {
     const report = this.report;
     if (!report?.can_send) return [];
-    return [{ key: "send-report", label: ReportReviewText.SEND, primary: true, disabled: !report.can_submit || this.saving, loading: this.saving, run: () => void this.submit() }];
+    return [{ key: "send-report", label: ReportReviewText.SEND, primary: true, disabled: !report.can_submit || this.saving, loading: this.saving, title: report.can_submit ? undefined : this.notReadyReason, run: () => void this.submit() }];
   }
 
   async load() {

@@ -53,14 +53,15 @@ export const REPORT_DELIVERY_ID = "report-delivery-section";
 // What the teacher of a subject has written of the class for the month: the focus and at least one objective.
 export const sectionReady = (section: ReportSection) => section.focus.length > 0 && section.objectives.length > 0;
 
-export type ObjectiveDraft = { key: string; id?: string; text: string };
+// Every objective has its id from the start, made here for a new one; the server keeps it, so a level can be marked before the first save.
+export type ObjectiveDraft = { key: string; id: string; text: string };
 
 export const draftObjectives = (objectives: readonly { id: string; text: string }[]): ObjectiveDraft[] => objectives.map((objective) => ({ key: objective.id, id: objective.id, text: objective.text }));
 
 export const canAddObjective = (drafts: readonly ObjectiveDraft[]) => drafts.length < LIMITS.REPORT_OBJECTIVES_MAX;
 
 // The body to save: blank objectives are dropped, as the server wants every one to have a text.
-export const objectivesBody = (drafts: readonly ObjectiveDraft[]) => drafts.filter((draft) => draft.text.trim().length > 0).map((draft) => (draft.id ? { id: draft.id, text: draft.text } : { text: draft.text }));
+export const objectivesBody = (drafts: readonly ObjectiveDraft[]) => drafts.filter((draft) => draft.text.trim().length > 0).map((draft) => ({ id: draft.id, text: draft.text }));
 
 // The level the student was marked at on the whole, which the words to put in are first looked for under; none when nothing is marked.
 export function suggestedLevel(levels: Readonly<Record<string, number>>): number | null {

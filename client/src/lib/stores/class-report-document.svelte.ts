@@ -125,7 +125,7 @@ export class ReportDocumentState {
   }
 
   addObjective() {
-    this.objectives = [...this.objectives, { key: `new-${this.#nextKey++}`, text: "" }];
+    this.objectives = [...this.objectives, { key: `new-${this.#nextKey++}`, id: crypto.randomUUID(), text: "" }];
   }
 
   removeObjective(key: string) {

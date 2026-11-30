@@ -15,7 +15,7 @@
     {#if actions.length > 0}
       <div class="bar">
         {#each actions as action (action.key)}
-          <Button label={action.label} size={ButtonSize.COMPACT} variant={action.primary ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE} loading={action.loading} disabled={action.disabled} onclick={action.run} />
+          <Button label={action.label} size={ButtonSize.COMPACT} variant={action.primary ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE} loading={action.loading} disabled={action.disabled} title={action.title} onclick={action.run} />
         {/each}
       </div>
     {/if}

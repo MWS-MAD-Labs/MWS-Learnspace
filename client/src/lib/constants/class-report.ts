@@ -202,6 +202,8 @@ export const DECISION_LABEL: Record<ClassReportDecision, string> = {
 
 export enum ReportReviewText {
   SEND = "Send to Coordinator",
+  NOT_DONE_ONE = "1 student is not done yet",
+  NOT_DONE_MANY = "students are not done yet",
   REGION = "Review of the report",
   VIEW = "View",
   APPROVE = "Approve",

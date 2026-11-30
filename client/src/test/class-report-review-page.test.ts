@@ -58,8 +58,23 @@ describe("the review of the monthly report on the page of a student", () => {
     mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 3 }))], ...around });
     render(Harness);
 
-    expect(await screen.findByRole("button", { name: "Send to Coordinator" })).toBeDisabled();
+    const send = await screen.findByRole("button", { name: "Send to Coordinator" });
+    expect(send).toBeDisabled();
     expect(screen.queryByText(/not done yet/)).toBeNull();
+    // Said on hover only: how many students still have something to write.
+    expect(send).toHaveAttribute("title", "3 students are not done yet");
+  });
+
+  it("says the same for one student, and nothing on a Send that is on", async () => {
+    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 1 }))], ...around });
+    render(Harness);
+    expect(await screen.findByRole("button", { name: "Send to Coordinator" })).toHaveAttribute("title", "1 student is not done yet");
+  });
+
+  it("has no hover words on a Send that is on", async () => {
+    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, can_submit: true }))], ...around });
+    render(Harness);
+    expect(await screen.findByRole("button", { name: "Send to Coordinator" })).not.toHaveAttribute("title");
   });
 
   it("sends the report after the homeroom teacher confirms, and the status follows", async () => {

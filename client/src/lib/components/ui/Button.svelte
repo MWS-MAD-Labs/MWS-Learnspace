@@ -15,6 +15,8 @@
     controls?: string;
     form?: string;
     ariaLabel?: string;
+    // Said on hover, such as why a button is off.
+    title?: string;
     onclick?: (event: MouseEvent) => void;
   };
 
@@ -30,6 +32,7 @@
     controls,
     form,
     ariaLabel,
+    title,
     onclick,
   }: Props = $props();
 </script>
@@ -44,6 +47,7 @@
   aria-expanded={expanded}
   aria-controls={controls}
   {form}
+  {title}
   {onclick}
 >
   <span class="label" class:hidden={loading}>{label}</span>

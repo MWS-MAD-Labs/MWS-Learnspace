@@ -32,8 +32,8 @@ describe("class report levels and objectives", () => {
   });
 
   it("keeps the ids of the objectives that stay and drops the blank ones", () => {
-    const drafts = [...draftObjectives([{ id: "a", text: "One" }]), { key: "new-0", text: "Two" }, { key: "new-1", text: "  " }];
-    expect(objectivesBody(drafts)).toEqual([{ id: "a", text: "One" }, { text: "Two" }]);
+    const drafts = [...draftObjectives([{ id: "a", text: "One" }]), { key: "new-0", id: "b", text: "Two" }, { key: "new-1", id: "c", text: "  " }];
+    expect(objectivesBody(drafts)).toEqual([{ id: "a", text: "One" }, { id: "b", text: "Two" }]);
   });
 
   it("keeps a level only for an objective the subject has", () => {
