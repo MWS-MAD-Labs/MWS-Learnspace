@@ -10,13 +10,14 @@ export type GuardianRow = {
   email: string;
   relationship: GuardianRelationship;
   is_primary: boolean;
+  phone: string | null;
 };
 
 // Null when the address is not usable.
 export function toGuardianRow(guardian: CentralGuardian, studentId: string): GuardianRow | null {
   const email = guardianEmail(guardian.email);
   if (email === null) return null;
-  return { central_id: guardian.id, student_id: studentId, full_name: guardian.full_name, email, relationship: guardian.type, is_primary: guardian.is_primary };
+  return { central_id: guardian.id, student_id: studentId, full_name: guardian.full_name, email, relationship: guardian.type, is_primary: guardian.is_primary, phone: guardian.phone };
 }
 
 export const sameGuardian = (local: Guardian, row: GuardianRow) =>
@@ -25,7 +26,8 @@ export const sameGuardian = (local: Guardian, row: GuardianRow) =>
   local.full_name === row.full_name &&
   local.email === row.email &&
   local.relationship === row.relationship &&
-  local.is_primary === row.is_primary;
+  local.is_primary === row.is_primary &&
+  local.phone === row.phone;
 
 // Counts what a guardian sync would change, without touching the database.
 export function planGuardianSync(existing: Guardian[], rows: Map<string, GuardianRow>, withoutStudent: number, invalidEmail: number): GuardianSyncSummary {

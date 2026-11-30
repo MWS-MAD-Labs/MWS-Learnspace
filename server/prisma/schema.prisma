@@ -952,6 +952,8 @@ model Guardian {
   // Lowercase, as the guardian will type it to sign in.
   email        String               @db.VarChar(100)
   relationship GuardianRelationship
+  // The number of the parent in Central; empty when Central has none or does not give it to this token.
+  phone        String?              @db.VarChar(50)
   is_primary   Boolean              @default(false)
   is_active    Boolean              @default(true)
   synced_at    DateTime

@@ -46,6 +46,7 @@ export type CentralGuardianRow = {
   email: string;
   type: "FATHER" | "MOTHER" | "GUARDIAN";
   is_primary: boolean;
+  phone: string | null;
 };
 
 export type CentralSpecialEducationRow = {
@@ -291,9 +292,9 @@ export class DevWorld {
     const students = this.data.students;
     const shared = students.slice(0, 2);
     return students.slice(0, -1).flatMap((student, index): CentralGuardianRow[] => [
-      { id: `dev-guardian-mother-${student.id}`, student_id: student.id, full_name: `Ibu ${student.nick_name}`, email: `ibu.${student.nick_name.toLowerCase()}.${index + 1}@parents.dev.local`, type: "MOTHER", is_primary: true },
+      { id: `dev-guardian-mother-${student.id}`, student_id: student.id, full_name: `Ibu ${student.nick_name}`, email: `ibu.${student.nick_name.toLowerCase()}.${index + 1}@parents.dev.local`, type: "MOTHER", is_primary: true, phone: `0812-5550-${String(index + 1).padStart(4, "0")}` },
       ...(shared.includes(student)
-        ? [{ id: `dev-guardian-father-${student.id}`, student_id: student.id, full_name: "Ayah Bersama", email: "ayah.bersama@parents.dev.local", type: "FATHER" as const, is_primary: false }]
+        ? [{ id: `dev-guardian-father-${student.id}`, student_id: student.id, full_name: "Ayah Bersama", email: "ayah.bersama@parents.dev.local", type: "FATHER" as const, is_primary: false, phone: "0813-7770-0001" }]
         : []),
     ]);
   }

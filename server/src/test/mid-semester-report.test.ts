@@ -256,6 +256,19 @@ describe("the Mid Semester report of a class", () => {
     await put(homeroom, "signature");
   });
 
+  it("has the father and the mother on the cover, each with the number Central gave", async () => {
+    const make = (relationship: "FATHER" | "MOTHER", full_name: string, phone: string | null, is_primary = false) =>
+      prismaClient.guardian.create({ data: { central_id: `mid-${relationship}-${ana}`, student_id: ana, full_name, email: `${relationship.toLowerCase()}.mid@parents.example.com`, relationship, phone, is_primary, synced_at: new Date() } });
+    await make("FATHER", "Rano Ayah", "0813 111");
+    await make("MOTHER", "Ayu Ibu", null, true);
+
+    const sheet = (await call<MidSemesterSheetResponse>("GET", `${base()}/students/${ana}/sheet`, await signIn(homeroom))).body.data!;
+
+    expect(sheet.profile).toMatchObject({ father: "Rano Ayah", father_phone: "0813 111", mother: "Ayu Ibu", mother_phone: null });
+    expect(sheet.profile).not.toHaveProperty("phone");
+    await prismaClient.guardian.deleteMany({ where: { student_id: ana } });
+  });
+
   it("is read as a sheet with the profile on the cover and the activities under their pillars, and printed as a landscape PDF with a page of gallery for each", async () => {
     const res = await call<MidSemesterSheetResponse>("GET", `${base()}/students/${ana}/sheet`, await signIn(homeroom));
 

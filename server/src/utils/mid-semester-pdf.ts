@@ -62,7 +62,7 @@ const head = (title: string, subtitle: string | null): Content[] => [
 ];
 
 // The height of each row of the profile on the cover; the address has room for two lines.
-const PROFILE_HEIGHTS = [30, 30, 30, 30, 30, 48];
+const PROFILE_HEIGHTS = [28, 28, 28, 28, 28, 28, 46];
 
 // The cloud bank at the foot of the maroon head: groups of overlapping circles of different sizes, light like the page under them, so the white is the cloud.
 // Each is [x, y of the centre, radius]; the same every time.
@@ -81,7 +81,8 @@ function cover(sheet: MidSemesterSheetResponse, circle: Uint8Array | null): Cont
     ["Date of Birth", dateLabel(sheet.profile.birth_date)],
     ["Father's Name:", sheet.profile.father ?? ""],
     ["Mother's Name:", sheet.profile.mother ?? ""],
-    ["Contact Number:", sheet.profile.phone ?? ""],
+    ["Father's Contact:", sheet.profile.father_phone ?? ""],
+    ["Mother's Contact:", sheet.profile.mother_phone ?? ""],
     ["Address:", sheet.profile.address ?? ""],
   ];
   return [

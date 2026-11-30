@@ -16,6 +16,12 @@ export const centralGuardianSchema = z.object({
   email: z.string().trim(),
   type: z.enum(GuardianRelationship),
   is_primary: z.boolean(),
+  // Left out by a Central that does not give it (an older one, or a token without the students scope).
+  phone: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((value) => (value ? value.slice(0, LIMITS.STUDENT_PHONE_MAX) : null)),
 });
 
 export type CentralGuardian = z.infer<typeof centralGuardianSchema>;

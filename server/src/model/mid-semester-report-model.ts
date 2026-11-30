@@ -80,7 +80,7 @@ export type MidSemesterSheetResponse = {
   class: { name: string; label: string };
   semester: { id: string; name: string; position: number };
   status: ClassReportStatus;
-  profile: { birth_date: string | null; father: string | null; mother: string | null; phone: string | null; address: string | null };
+  profile: { birth_date: string | null; father: string | null; mother: string | null; father_phone: string | null; mother_phone: string | null; address: string | null };
   health: MidHealthResponse;
   // The formal photo of the cover, and the signature photo of the Life @ Millennia WS page.
   formal_photo: { id: string; name: string } | null;

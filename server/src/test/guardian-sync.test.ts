@@ -64,6 +64,17 @@ describe("GuardianSyncService.syncGuardians", () => {
     expect(new Set(rows.map((row) => row.student_id)).size).toBe(2);
   });
 
+  it("keeps the phone of a parent, cuts it to what is kept, counts a change of it, and leaves it empty when Central gives none", async () => {
+    await syncWith([centralGuardian("ana", "mother", { phone: " 0812-111 " }), centralGuardian("ana", "father", { type: "FATHER" }), centralGuardian("ana", "long", { phone: "9".repeat(80), type: "GUARDIAN" })]);
+
+    expect(Object.fromEntries((await found()).map((row) => [row.full_name, row.phone]))).toEqual({ "Guardian mother": "0812-111", "Guardian father": null, "Guardian long": "9".repeat(50) });
+
+    const result = await syncWith([centralGuardian("ana", "mother", { phone: "0812-222" }), centralGuardian("ana", "father", { type: "FATHER" }), centralGuardian("ana", "long", { phone: "9".repeat(80), type: "GUARDIAN" })]);
+
+    expect(result).toMatchObject({ summary: { guardians_created: 0, guardians_updated: 1 } });
+    expect((await found()).find((row) => row.full_name === "Guardian mother")).toMatchObject({ phone: "0812-222" });
+  });
+
   it("updates a guardian whose details changed, and counts it", async () => {
     await syncWith([centralGuardian("ana", "mother")]);
 
