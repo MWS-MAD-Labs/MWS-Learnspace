@@ -22,7 +22,8 @@
     "uat:seed": "bun --env-file=.env.uat run scripts/uat-seed.ts",
     "uat:iep-month": "bun --env-file=.env.uat run scripts/uat-iep-month.ts",
     "uat:iep-full": "bun --env-file=.env.uat run scripts/uat-iep-full.ts",
-    "uat:class-report": "bun --env-file=.env.uat run scripts/uat-class-report.ts"
+    "uat:class-report": "bun --env-file=.env.uat run scripts/uat-class-report.ts",
+    "uat:mid-report": "bun --env-file=.env.uat run scripts/uat-mid-report.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
