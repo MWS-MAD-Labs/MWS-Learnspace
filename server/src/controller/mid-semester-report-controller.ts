@@ -3,6 +3,7 @@ import { ClassReportErrorMessage, ClassReportStage } from "../constants/class-re
 import { ResponseError } from "../error/response-error";
 import { MidSemesterPhotoService } from "../service/mid-semester-photo-service";
 import { MidSemesterReportService } from "../service/mid-semester-report-service";
+import { MidSemesterSheetService } from "../service/mid-semester-sheet-service";
 import { MidSemesterReviewService } from "../service/mid-semester-review-service";
 import type { AuthVariables } from "../type/hono-context";
 import { ClassReportValidation } from "../validation/class-report-validation";
@@ -33,6 +34,17 @@ export class MidSemesterReportController {
   static async student(c: Ctx) {
     const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
     return c.json({ data: await MidSemesterReportService.student(p.id, p.semester_id, p.student_id, c.get("principal")) });
+  }
+
+  static async sheet(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
+    return c.json({ data: await MidSemesterSheetService.forStudent(p.id, p.semester_id, p.student_id, c.get("principal")) });
+  }
+
+  static async sheetPdf(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
+    const file = await MidSemesterSheetService.pdf(p.id, p.semester_id, p.student_id, c.get("principal"));
+    return c.body(file.bytes as unknown as ArrayBuffer, 200, file.headers);
   }
 
   static async saveStudent(c: Ctx) {

@@ -374,6 +374,7 @@ export const MID_REQUIRED_TEXTS: readonly MidTextField[] = [MidTextField.ACCOMPL
 
 export enum MidReportText {
   TITLE = "Mid Semester Report",
+  DOWNLOAD = "Download PDF",
   LOADING = "Loading the report...",
   FAILED = "The report could not be loaded.",
   SEMESTERS = "Semesters",

@@ -24,6 +24,9 @@ export const label = (text: string, extra: Record<string, unknown> = {}): TableC
 const GRID = { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => "#000000", vLineColor: () => "#000000", paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 3, paddingBottom: () => 3 };
 export const grid = (body: TableCell[][], widths: (number | string)[], extra: Record<string, unknown> = {}): Content => ({ table: { widths, body, dontBreakRows: true, ...extra }, layout: GRID, margin: [0, 0, 0, 8] });
 
+// The logo of the school as the SVG that is drawn on the covers.
+export const schoolLogoSvg = (): string => LOGO;
+
 // The Kop: the logo, the name of the school with its address and ways to reach it, and a line under it.
 export function schoolKop(): Content[] {
   return [

@@ -48,3 +48,13 @@ export type MidOverviewResponse = {
   activities: { id: string; name: string; pillar: ReportPillar }[];
   students: { id: string; full_name: string; nick_name: string; activities: Record<string, "EMPTY" | "PARTIAL" | "DONE"> }[];
 };
+
+// What the Mid Semester sheet of a student shows: the profile on the cover and, under each pillar, the activities with the learning focus, the texts and the gallery.
+export type MidSemesterSheetResponse = {
+  student: { id: string; full_name: string; nick_name: string };
+  class: { name: string; label: string };
+  semester: { id: string; name: string; position: number };
+  status: ClassReportStatus;
+  profile: { birth_date: string | null; father: string | null; mother: string | null; phone: string | null; address: string | null };
+  pillars: MidPillarResponse<MidStudentActivityResponse>[];
+};

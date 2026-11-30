@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
+import { ApiPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportSheetPdfPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -10,11 +10,12 @@ import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { CLASS_ID, mockApi, ok, validAcademicYear, validClass } from "./academic-fixtures.ts";
 
-const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
+const { goto, download } = vi.hoisted(() => ({ goto: vi.fn(), download: vi.fn() }));
 const pageState = vi.hoisted(() => ({ url: new URL("http://app.test/") }));
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("#lib/utils/download.ts", () => ({ downloadFromUrl: download }));
 vi.mock("$app/state", () => ({
   page: {
     params: { id: "7c1e0000-0000-4000-8000-000000000001", studentId: "a0000000-0000-4000-8000-000000000001" },
@@ -150,6 +151,15 @@ describe("the document of a student for the Mid Semester report", () => {
     const sent = puts(fetchMock);
     expect(sent[0]).toEqual({ url: expect.stringContaining(midReportActivityPath(CLASS_ID, SEMESTER, DANCE)), body: { expected_version: 1, learning_focus: "Basic steps." } });
     expect(sent[1]!.body).toEqual({ expected_version: 0, accomplishments: "Moves well.", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" });
+  });
+
+  it("downloads the PDF of the student from the page", async () => {
+    mockApi(routes());
+    render(StudentPage);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
+
+    expect(download).toHaveBeenCalledWith(midReportSheetPdfPath(CLASS_ID, SEMESTER, ANA));
   });
 
   it("lets only the teacher of an activity write it, and shows the others dimmed with who writes them", async () => {

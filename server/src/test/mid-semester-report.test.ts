@@ -6,7 +6,7 @@ import { LIMITS } from "../constants/limits";
 import { TeacherRole } from "../generated/prisma/client";
 import { env } from "../lib/env";
 import { prismaClient } from "../lib/prisma";
-import type { MidOverviewResponse, MidSemesterReportResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
+import type { MidOverviewResponse, MidSemesterReportResponse, MidSemesterSheetResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -167,6 +167,33 @@ describe("the Mid Semester report of a class", () => {
     const removed = await call<MidStudentReportResponse>("DELETE", `${base()}/students/${ana}/activities/${dance}/photos/${photo.id}`, await signIn(danceTeacher));
     expect(removed.status).toBe(200);
     expect(removed.body.data!.pillars[0]!.activities[0]!.photos).toHaveLength(LIMITS.MID_GALLERY_PHOTOS_MAX - 1);
+  });
+
+  it("is read as a sheet with the profile on the cover and the activities under their pillars, and printed as a landscape PDF with a page of gallery for each", async () => {
+    const res = await call<MidSemesterSheetResponse>("GET", `${base()}/students/${ana}/sheet`, await signIn(homeroom));
+
+    expect(res.status).toBe(200);
+    const sheet = res.body.data!;
+    expect(sheet).toMatchObject({ student: { full_name: "Ana Lestari" }, class: { name: "Class 1a", label: "Grade 1 Class 1a" }, semester: { position: 1 }, profile: { birth_date: null, father: null, mother: null } });
+    expect(sheet.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["PASSION", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
+    expect(sheet.pillars[0]!.activities[0]).toMatchObject({ ...TEXTS, learning_focus: "Basic steps." });
+    expect((await call("GET", `${base()}/students/${crypto.randomUUID()}/sheet`, await signIn(homeroom))).status).toBe(404);
+
+    const pdf = await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+    expect(pdf.headers.get("content-disposition")).toContain("Ana Lestari - Mid Semester 1.pdf");
+    expect(pdf.headers.get("cache-control")).toContain("no-store");
+    const bytes = new Uint8Array(await pdf.arrayBuffer());
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+    // The cover, the philosophy, the two activities and the gallery of each of the two that has photos: six pages, in landscape.
+    const text = new TextDecoder("latin1").decode(bytes);
+    expect(text.match(/\/Type \/Page\b/g)).toHaveLength(6);
+    expect(text).toContain("/MediaBox [0 0 792 612]");
+  });
+
+  it("refuses the sheet to someone who may not read the reports", async () => {
+    expect((await call("GET", `${base()}/students/${ana}/sheet`, await signIn(people.create("mid-outsider"), [Permission.STUDENTS_READ_ALL]))).status).toBe(403);
   });
 
   it("is sent by the homeroom teacher only when every student is done in every activity, then reviewed like the monthly report", async () => {
