@@ -11,8 +11,6 @@ export class MidSemesterReportValidation {
   static readonly PARAMS = z.object({ id: classId(), semester_id: semesterId() }).strict();
   static readonly ACTIVITY_PARAMS = z.object({ id: classId(), semester_id: semesterId(), subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) }).strict();
   static readonly STUDENT_PARAMS = z.object({ id: classId(), semester_id: semesterId(), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID) }).strict();
-  // `inline=1` has the PDF shown in the page of the preview; without it the PDF is a file to keep.
-  static readonly PDF_QUERY = z.object({ inline: z.literal("1").optional() }).strict();
   static readonly STUDENT_ACTIVITY_PARAMS = z.object({ id: classId(), semester_id: semesterId(), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID), subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) }).strict();
   static readonly PHOTO_PARAMS = z.object({ id: classId(), semester_id: semesterId(), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID), subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID), photo_id: z.uuid(ClassReportErrorMessage.INVALID_PHOTO_ID) }).strict();
 

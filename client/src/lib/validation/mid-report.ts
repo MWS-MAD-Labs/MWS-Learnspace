@@ -77,6 +77,21 @@ export const midStudentResponseSchema = z.object({
   }),
 });
 
+// The whole report of one student, for the sheet: the profile, the health, the main photo, the MTSS, and the activities under their pillars.
+export const midSheetResponseSchema = z.object({
+  data: z.object({
+    student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string() }),
+    class: z.object({ name: z.string(), label: z.string() }),
+    semester: z.object({ id: z.uuid(), name: z.string(), position: z.number().int() }),
+    status: z.enum(ClassReportStatus),
+    profile: z.object({ birth_date: z.string().nullable(), father: z.string().nullable(), mother: z.string().nullable(), phone: z.string().nullable(), address: z.string().nullable() }),
+    health: midHealthSchema,
+    main_photo: z.object({ id: z.uuid(), name: z.string().max(255) }).nullable(),
+    mtss: midMtssSchema,
+    pillars: z.array(z.object({ pillar, activities: z.array(midStudentActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
+  }),
+});
+
 export const midOverviewResponseSchema = z.object({
   data: z.object({
     activities: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), pillar })).max(LIMITS.REPORT_SUBJECTS_MAX),
@@ -87,6 +102,7 @@ export const midOverviewResponseSchema = z.object({
 export type MidReport = z.infer<typeof midReportResponseSchema>["data"];
 export type MidActivity = z.infer<typeof midActivitySchema>;
 export type MidStudentReport = z.infer<typeof midStudentResponseSchema>["data"];
+export type MidSheet = z.infer<typeof midSheetResponseSchema>["data"];
 export type MidHealth = z.infer<typeof midHealthSchema>;
 export type MidStudentActivity = z.infer<typeof midStudentActivitySchema>;
 export type MidOverview = z.infer<typeof midOverviewResponseSchema>["data"];

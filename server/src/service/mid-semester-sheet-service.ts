@@ -54,8 +54,8 @@ export class MidSemesterSheetService {
     return photos;
   }
 
-  static async pdf(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal, inline = false): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
+  static async pdf(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
     const sheet = await MidSemesterSheetService.forStudent(classId, semesterId, studentId, principal);
-    return { bytes: await renderMidSemesterPdf(sheet, await MidSemesterSheetService.photos(sheet)), headers: pdfHeaders(midSemesterFileName(sheet), inline) };
+    return { bytes: await renderMidSemesterPdf(sheet, await MidSemesterSheetService.photos(sheet)), headers: pdfHeaders(midSemesterFileName(sheet)) };
   }
 }

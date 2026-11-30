@@ -382,8 +382,7 @@ export const midReportStudentActivityPath = (classId: string, semesterId: string
 export const midReportPhotosPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentActivityPath(classId, semesterId, studentId, subjectId)}/photos`;
 export const midReportPhotoPath = (classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string): MidReportPath => `${midReportPhotosPath(classId, semesterId, studentId, subjectId)}/${encodeURIComponent(photoId)}`;
 export const midReportMainPhotoPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/photo`;
-// The same PDF, for the page that shows it.
-export const midReportSheetPreviewPath = (classId: string, semesterId: string, studentId: string): string => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf?inline=1`;
+export const midReportSheetPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/sheet`;
 export const midReportSheetPdfPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf`;
 export const midReportSubmitPath = (classId: string, semesterId: string): MidReportPath => `${midReportPath(classId, semesterId)}/submit`;
 export const midReportDecisionPath = (classId: string, semesterId: string, stage: string): MidReportPath => `${midReportPath(classId, semesterId)}/${stage}-decision`;
