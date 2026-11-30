@@ -290,6 +290,18 @@ model ClassAdditionalGrade {
   @@map("class_additional_grades")
 }
 
+// The pillar of the philosophy of the school a subject is under, as Central places it, for the Mid Semester report of a class.
+enum ReportPillar {
+  ARTISTIC_ABILITY
+  PRACTICAL_SKILLS
+  PASSION
+  INTELLECT
+  NATURALISTIC_ABILITY
+  EXCELLENCE
+  SOCIAL_RESPONSIBILITY
+  SPIRITUAL_WELL_BEING
+}
+
 model Subject {
   id                      String                 @id @default(uuid()) @db.Uuid
   // The id of the subject in Central, which stays when Central renames it. Empty for a subject Central has not sent an id for.
@@ -297,6 +309,8 @@ model Subject {
   // The key ignores case and extra spaces. It follows the name when Central renames the subject.
   name_key                String                 @unique @db.VarChar(100)
   name                    String                 @db.VarChar(100)
+  // Null while Central has not placed the subject under a pillar: it is not in the Mid Semester report then.
+  pillar                  ReportPillar?
   aliases                 SubjectAlias[]
   teaching_assignments    TeachingAssignment[]
   grades                  GradeSubject[]

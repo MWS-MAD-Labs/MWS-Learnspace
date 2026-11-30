@@ -168,6 +168,24 @@ describe("ClassSyncService.syncClasses", () => {
     expect(after!.subject).toMatchObject({ id: before!.subject_id, name: testSubject("Mathematics"), central_id: id });
   });
 
+  it("follows the pillar Central places a subject under, keeps it when Central says nothing, and clears it when Central takes it away", async () => {
+    const id = centralId("subject-pillar");
+    const named = (extra: Record<string, unknown>) => ({ subject: testSubject("Dance"), subject_id: id, subject_name: testSubject("Dance"), ...extra });
+    await syncWith([centralClass("pil")], [centralAssignment("pil", named({ subject_pillar: "PASSION" }))]);
+    expect((await findTestSubjects())[0]!.pillar).toBe("PASSION");
+
+    // An older Central sends no pillar: what is known stays.
+    await syncWith([centralClass("pil")], [centralAssignment("pil", named({}))]);
+    expect((await findTestSubjects())[0]!.pillar).toBe("PASSION");
+
+    const moved = await syncWith([centralClass("pil")], [centralAssignment("pil", named({ subject_pillar: "ARTISTIC_ABILITY" }))]);
+    expect(moved).toMatchObject({ summary: { subjects_updated: 1, assignments_created: 0 } });
+    expect((await findTestSubjects())[0]!.pillar).toBe("ARTISTIC_ABILITY");
+
+    await syncWith([centralClass("pil")], [centralAssignment("pil", named({ subject_pillar: null }))]);
+    expect((await findTestSubjects())[0]!.pillar).toBeNull();
+  });
+
   it("gives an id to the subject of the same name that had none, instead of making it twice", async () => {
     const name = testSubject("Geography");
     await syncWith([centralClass("adopt")], [centralAssignment("adopt", { subject: name })]);

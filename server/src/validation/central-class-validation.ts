@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIMITS } from "../constants/limits";
-import { TeacherRole, WorkforceMemberType } from "../generated/prisma/client";
+import { ReportPillar, TeacherRole, WorkforceMemberType } from "../generated/prisma/client";
 import { centralId } from "./central-academic-validation";
 
 const label = (max: number) => z.string().trim().min(1).max(max);
@@ -32,6 +32,8 @@ export const centralAssignmentSchema = z.object({
   // The subject in Central, which keeps its id when it is renamed. Left out by an older Central, then the subject is known by its name.
   subject_id: z.string().trim().min(1).max(64).nullish().transform((value) => (value ? value : null)),
   subject_name: label(LIMITS.SUBJECT_NAME_MAX).nullish().transform((value) => (value ? value : null)),
+  // The pillar Central places the subject under; left out by an older Central, then none.
+  subject_pillar: z.enum(ReportPillar).nullable().optional(),
   workforce_member: z.object({
     type: z.enum(WorkforceMemberType),
     id: centralId(),

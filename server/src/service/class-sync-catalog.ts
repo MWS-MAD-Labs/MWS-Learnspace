@@ -1,4 +1,4 @@
-import type { TeacherRole, WorkforceMemberType } from "../generated/prisma/client";
+import type { ReportPillar, TeacherRole, WorkforceMemberType } from "../generated/prisma/client";
 import type { CentralAssignment, CentralClass } from "../validation/central-class-validation";
 import { unique } from "../validation/central-academic-validation";
 import { AcademicSyncValidationError } from "./central-sync-fetch";
@@ -19,7 +19,8 @@ export type IncomingAssignment = {
   memberJobPosition: string | null;
 };
 
-export type IncomingSubject = { centralId: string | null; name: string };
+// `pillar` is undefined when Central does not send it (an older Central), and null when Central has not placed the subject.
+export type IncomingSubject = { centralId: string | null; name: string; pillar?: ReportPillar | null };
 
 // Everything one class sync writes, keyed by Central id or natural key.
 export type ClassCatalog = {
@@ -97,7 +98,7 @@ export function buildClassCatalog(classes: CentralClass[], assignments: CentralA
     const subjectName = item.subject_name ?? item.subject;
     if (token !== null && !catalog.subjects.has(token)) {
       if (subjectName === null) throw new AcademicSyncValidationError(`Subject ${item.subject_id} has no name`);
-      catalog.subjects.set(token, { centralId: item.subject_id, name: collapseSpaces(subjectName) });
+      catalog.subjects.set(token, { centralId: item.subject_id, name: collapseSpaces(subjectName), pillar: item.subject_pillar });
     }
 
     const incoming: IncomingAssignment = {
