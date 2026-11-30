@@ -43,7 +43,8 @@ export class MidSemesterReportController {
 
   static async sheetPdf(c: Ctx) {
     const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
-    const file = await MidSemesterSheetService.pdf(p.id, p.semester_id, p.student_id, c.get("principal"));
+    const query = Validation.validate(MidSemesterReportValidation.PDF_QUERY, c.req.query());
+    const file = await MidSemesterSheetService.pdf(p.id, p.semester_id, p.student_id, c.get("principal"), query.inline === "1");
     return c.body(file.bytes as unknown as ArrayBuffer, 200, file.headers);
   }
 

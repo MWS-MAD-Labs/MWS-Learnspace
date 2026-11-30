@@ -231,6 +231,12 @@ describe("the Mid Semester report of a class", () => {
     expect(sheet.mtss).toMatchObject({ plan: [], next_check_in: null });
     expect(sheet.health.attendance.sick).toBe(2);
     expect((await student(ana)).mtss).toMatchObject({ plan: [], next_check_in: null });
+    // The file to keep, and the same file shown in the page of the preview.
+    const kept = await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } });
+    expect(kept.headers.get("content-disposition")).toStartWith("attachment");
+    const preview = await web.request(`${base()}/students/${ana}/sheet/pdf?inline=1`, { headers: { cookie: await signIn(homeroom) } });
+    expect(preview.headers.get("content-disposition")).toStartWith("inline");
+    expect((await web.request(`${base()}/students/${ana}/sheet/pdf?inline=2`, { headers: { cookie: await signIn(homeroom) } })).status).toBe(400);
     const pdf = new TextDecoder("latin1").decode(new Uint8Array(await (await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } })).arrayBuffer()));
     expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(10);
 

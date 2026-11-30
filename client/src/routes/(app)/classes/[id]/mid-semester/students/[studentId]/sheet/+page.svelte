@@ -1,23 +1,17 @@
 <script lang="ts">
-  import { Printer } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import MidReportSheet from "#lib/components/class-report/MidReportSheet.svelte";
-  import PrintFacts from "#lib/components/iep/print/PrintFacts.svelte";
-  import PrintSheetLayout from "#lib/components/iep/print/PrintSheetLayout.svelte";
   import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { midReportMainPhotoPath, midReportPhotoPath, midReportSheetPdfPath } from "#lib/constants/api.ts";
+  import { midReportSheetPdfPath, midReportSheetPreviewPath } from "#lib/constants/api.ts";
   import { MidSheetText, STATUS_LABEL } from "#lib/constants/class-report.ts";
   import { classMidReportStudentRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { MidSheetState } from "#lib/stores/mid-sheet.svelte.ts";
-  import { statusTone } from "#lib/utils/class-report.ts";
   import { downloadFromUrl } from "#lib/utils/download.ts";
-  import { PRINT_SHEET_STYLE } from "#lib/utils/print-style.ts";
 
-  // The report of a student for the Mid Semester laid out for A4: seen here as the sheet, printed, or kept as the PDF of the school.
+  // The report of a student for the Mid Semester as the PDF it will be: shown here first, kept with Download.
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
   const semesterId = $derived(page.url.searchParams.get("semester") ?? "");
@@ -31,35 +25,19 @@
 
 <svelte:head>
   <title>{MidSheetText.TITLE}</title>
-  {@html PRINT_SHEET_STYLE}
 </svelte:head>
 
 <section class="screen">
-  {#if state.status === LoadStatus.OK && state.sheet}
-    {@const report = state.sheet}
-    <PrintSheetLayout>
-      {#snippet facts()}
-        <PrintFacts
-          title={MidSheetText.ABOUT}
-          facts={[
-            { label: MidSheetText.STATUS, badge: { label: STATUS_LABEL[report.status], tone: statusTone(report.status) } },
-            { label: MidSheetText.STUDENT, value: report.student.full_name },
-            { label: MidSheetText.CLASS, value: report.class.name },
-            { label: MidSheetText.SEMESTER, value: report.semester.name },
-          ]}
-        />
-      {/snippet}
-      {#snippet sheet()}
-        <MidReportSheet sheet={report} photoPath={(subjectId, photoId) => midReportPhotoPath(classId, semesterId, studentId, subjectId, photoId)} mainPhotoPath={() => midReportMainPhotoPath(classId, semesterId, studentId)} />
-      {/snippet}
-      {#snippet side()}
-        <div class="actions" role="group" aria-label={MidSheetText.ACTIONS}>
-          <Button label={MidSheetText.PRINT} icon={Printer} onclick={() => window.print()} />
-          <Button label={MidSheetText.DOWNLOAD} variant={ButtonVariant.OUTLINE} onclick={() => downloadFromUrl(midReportSheetPdfPath(classId, semesterId, studentId))} />
-          <Button label={MidSheetText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(classMidReportStudentRoute(classId, studentId, semesterId))} />
-        </div>
-      {/snippet}
-    </PrintSheetLayout>
+  {#if state.status === LoadStatus.OK && state.student}
+    <header class="head">
+      <h2>{state.student.student.full_name}</h2>
+      <span class="state">{state.student.semester.name} · {STATUS_LABEL[state.student.status]}</span>
+      <div class="actions" role="group" aria-label={MidSheetText.ACTIONS}>
+        <Button label={MidSheetText.DOWNLOAD} onclick={() => downloadFromUrl(midReportSheetPdfPath(classId, semesterId, studentId))} />
+        <Button label={MidSheetText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(classMidReportStudentRoute(classId, studentId, semesterId))} />
+      </div>
+    </header>
+    <iframe class="frame" title={MidSheetText.FRAME} src={midReportSheetPreviewPath(classId, semesterId, studentId)}></iframe>
   {:else if state.status === LoadStatus.FORBIDDEN || state.status === LoadStatus.NOT_FOUND}
     <EmptyState title={MidSheetText.FAILED} />
   {:else if state.status === LoadStatus.UNAVAILABLE}
@@ -76,9 +54,35 @@
     gap: var(--space-4);
   }
 
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+
+    h2 {
+      margin: 0;
+      font-size: var(--text-lg);
+    }
+  }
+
+  .state {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
   .actions {
     display: flex;
-    flex-direction: column;
     gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .frame {
+    width: 100%;
+    height: calc(100vh - 12rem);
+    min-height: 28rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
   }
 </style>

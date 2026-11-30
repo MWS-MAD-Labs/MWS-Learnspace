@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportSheetPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -22,7 +22,7 @@ import {
   type ReportOverview,
   type StudentReport,
 } from "#lib/validation/class-report.ts";
-import { midOverviewResponseSchema, midReportResponseSchema, midSheetResponseSchema, midStudentResponseSchema, type MidOverview, type MidSheet, type MidReport, type MidStudentReport } from "#lib/validation/mid-report.ts";
+import { midOverviewResponseSchema, midReportResponseSchema, midStudentResponseSchema, type MidOverview, type MidReport, type MidStudentReport } from "#lib/validation/mid-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -140,7 +140,6 @@ const parseMidStudent = (body: unknown): MidStudentReport | null => midStudentRe
 
 export const fetchMidReport = (classId: string, semesterId: string): Promise<ApiResult<MidReport>> => read(midReportPath(classId, semesterId), midReportResponseSchema);
 export const fetchMidOverview = (classId: string, semesterId: string): Promise<ApiResult<MidOverview>> => read(midReportOverviewPath(classId, semesterId), midOverviewResponseSchema);
-export const fetchMidSheet = (classId: string, semesterId: string, studentId: string): Promise<ApiResult<MidSheet>> => read(midReportSheetPath(classId, semesterId, studentId), midSheetResponseSchema);
 export const fetchMidStudent = (classId: string, semesterId: string, studentId: string): Promise<ApiResult<MidStudentReport>> => read(midReportStudentPath(classId, semesterId, studentId), midStudentResponseSchema);
 
 export type MidFocusBody = { expected_version: number; learning_focus: string };
