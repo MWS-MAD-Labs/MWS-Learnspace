@@ -9,6 +9,7 @@ import { formatIsoDate } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import type { SaveMidFocusRequest, SaveMidStudentRequest } from "../validation/mid-semester-report-validation";
 import { ClassAccessService } from "./class-access-service";
+import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { ClassReportReviewService } from "./class-report-review-service";
 import { ClassSubjectService } from "./class-subject-service";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
@@ -48,8 +49,8 @@ export class MidSemesterReportService {
   }
 
   // The activities of the class: its subjects under a pillar, each with who writes it.
-  private static async activitiesOf(classId: string, principal: AuthPrincipal) {
-    const subjects = await ClassSubjectService.forClass(classId, principal);
+  private static async activitiesOf(classId: string) {
+    const subjects = await ClassSubjectService.compose(classId);
     const placed = await prismaClient.subject.findMany({ where: { id: { in: subjects.map((row) => row.subject.id) }, pillar: { not: null } }, select: { id: true, pillar: true } });
     const pillars = new Map(placed.map((row) => [row.id, row.pillar!]));
     return subjects.filter((row) => pillars.has(row.subject.id)).map((row) => ({ ...row, pillar: pillars.get(row.subject.id)! }));
@@ -60,7 +61,7 @@ export class MidSemesterReportService {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
     const semester = await MidSemesterReportService.semesterOf(classId, semesterId);
-    const activities = await MidSemesterReportService.activitiesOf(classId, principal);
+    const activities = await MidSemesterReportService.activitiesOf(classId);
     await serializable(async (tx) => {
       const found = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind: "MID_SEMESTER", class_id: classId, month: semester.start_date } }, select: { id: true } });
       const report = found ?? (await tx.classReport.create({ data: { kind: "MID_SEMESTER", class_id: classId, month: semester.start_date, semester_id: semester.id, created_by_id: principal.user.id }, select: { id: true } }));
@@ -90,10 +91,15 @@ export class MidSemesterReportService {
   static async context(classId: string, semesterId: string, principal: AuthPrincipal) {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
+    return MidSemesterReportService.contextOf(classId, semesterId);
+  }
+
+  // The same without asking who is looking: for what is kept as it was, such as the copy a guardian reads.
+  static async contextOf(classId: string, semesterId: string) {
     const semester = await MidSemesterReportService.semesterOf(classId, semesterId);
     const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MID_SEMESTER", class_id: classId, month: semester.start_date } }, select: { id: true, status: true, version: true } });
     if (!report) throw new ResponseError(404, MidSemesterErrorMessage.ACTIVITY_NOT_FOUND);
-    const activities = await MidSemesterReportService.activitiesOf(classId, principal);
+    const activities = await MidSemesterReportService.activitiesOf(classId);
     return { reportId: report.id, status: report.status, version: report.version, semester, activities, writers: new Map(activities.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)])) };
   }
 
@@ -105,7 +111,7 @@ export class MidSemesterReportService {
     const context = await MidSemesterReportService.context(classId, semesterId, principal);
     const report = await prismaClient.classReport.findUniqueOrThrow({
       where: { id: context.reportId },
-      select: { id: true, status: true, version: true, class: { select: { id: true, name: true } }, subjects: { select: { subject_id: true, focus: true, version: true } } },
+      select: { id: true, status: true, version: true, delivery_state: true, send_on: true, delivery_note: true, class: { select: { id: true, name: true } }, subjects: { select: { subject_id: true, focus: true, version: true } } },
     });
     const sections = new Map(report.subjects.map((row) => [row.subject_id, row]));
     const activities: (MidActivityResponse & { pillar: ReportPillar })[] = context.activities
@@ -116,6 +122,7 @@ export class MidSemesterReportService {
     const editable = EDITABLE_STATUSES.includes(report.status);
     const homeroom = editable && permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal));
     const readiness = editable ? await MidSemesterReportService.readiness(context.reportId, classId) : { ready: false, notReady: 0 };
+    const sending = await ClassReportDeliveryService.responseOf(report, classId, principal);
     return {
       id: report.id,
       class: report.class,
@@ -128,6 +135,8 @@ export class MidSemesterReportService {
       can_review: ClassReportReviewService.canReview(report.status, permissions),
       not_ready_students: readiness.notReady,
       reviews: await ClassReportReviewService.reviews(report.id),
+      delivery: sending.delivery,
+      can_resend: sending.canResend,
     };
   }
 
@@ -158,7 +167,12 @@ export class MidSemesterReportService {
 
   // One student: the activities of the report with the learning focus of the class, what is said of the student, and the photos of the Gallery.
   static async student(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal): Promise<MidStudentReportResponse> {
-    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+    return MidSemesterReportService.compose(classId, studentId, await MidSemesterReportService.context(classId, semesterId, principal), principal);
+  }
+
+  // The same for what is kept as it was (`viewer` null): nothing in it can be written.
+  static async compose(classId: string, studentId: string, context: Awaited<ReturnType<typeof MidSemesterReportService.contextOf>>, viewer: AuthPrincipal | null): Promise<MidStudentReportResponse> {
+    const principal = viewer;
     const student = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId, is_active: true }, select: { id: true, central_id: true, full_name: true, nick_name: true, gender: true } });
     if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, focus: true } });
@@ -166,7 +180,7 @@ export class MidSemesterReportService {
       where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } },
       select: { subjects: { select: { subject_id: true, texts: true, version: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true, slot: true } } },
     });
-    const draft = EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE);
+    const draft = principal !== null && EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE);
     const activities = context.activities
       .filter((row) => sections.some((section) => section.subject_id === row.subject.id))
       .map((row): MidStudentActivityResponse & { pillar: ReportPillar } => {
@@ -177,7 +191,7 @@ export class MidSemesterReportService {
           learning_focus: sections.find((section) => section.subject_id === row.subject.id)!.focus,
           ...textsOf(entry?.texts),
           version: entry?.version ?? 0,
-          can_write: draft && row.writers.some((writer) => writer.person_id === principal.claims.sub),
+          can_write: draft && row.writers.some((writer) => writer.person_id === principal!.claims.sub),
           photos: (own?.photos ?? []).filter((photo) => photo.subject_id === row.subject.id).map((photo) => ({ id: photo.id, name: photo.original_name })),
         };
       })
@@ -211,7 +225,7 @@ export class MidSemesterReportService {
       formal_photo: slotPhoto(ReportPhotoSlot.FORMAL),
       main_photo: slotPhoto(ReportPhotoSlot.SIGNATURE),
       mtss: await MidSemesterMtssService.forStudent(studentId),
-      can_write_main_photo: draft && (await ClassAccessService.isHomeroom(classId, principal)),
+      can_write_main_photo: draft && (await ClassAccessService.isHomeroom(classId, principal!)),
       pillars: groupByPillar(activities).map((group) => ({ pillar: group.pillar, activities: group.activities.map(({ pillar: _pillar, ...rest }) => rest) })),
     };
   }

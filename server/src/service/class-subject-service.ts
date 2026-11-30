@@ -20,6 +20,11 @@ export class ClassSubjectService {
   static async forClass(classId: string, principal: AuthPrincipal): Promise<ClassReportSubjectResponse[]> {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
+    return ClassSubjectService.compose(classId);
+  }
+
+  // The same without asking who is looking.
+  static async compose(classId: string): Promise<ClassReportSubjectResponse[]> {
     const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade_id: true } });
     const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: klass.grade_id }, select: { scale: true, subject: { select: { id: true, name: true } } } });
     const teachers = await prismaClient.teachingAssignment.findMany({

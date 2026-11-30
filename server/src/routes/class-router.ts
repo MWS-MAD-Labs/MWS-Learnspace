@@ -97,6 +97,9 @@ classRouter.post(
 );
 classRouter.delete(`${MID}/students/:student_id/activities/:subject_id/photos/:photo_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.removePhoto(c));
 classRouter.get(`${MID}/students/:student_id/activities/:subject_id/photos/:photo_id`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.photo(c));
+classRouter.put(`${MID}/delivery`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.delivery(c));
+classRouter.post(`${MID}/notices/resend`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.resendNotices(c));
+classRouter.get(`${MID}/students/:student_id/publications`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.publications(c));
 classRouter.post(`${MID}/submit`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.submit(c));
 classRouter.post(`${MID}/coordinator-decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), MidSemesterReportController.decide(ClassReportStage.COORDINATOR));
 classRouter.post(`${MID}/director-decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_APPROVE), MidSemesterReportController.decide(ClassReportStage.DIRECTOR));

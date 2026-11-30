@@ -22,3 +22,10 @@ guardianRouter.get("/monthly-reports/:id", readLimiterMiddleware, (c) => Guardia
 guardianRouter.get("/monthly-reports/:id/pdf", readLimiterMiddleware, (c) => GuardianClassReportController.pdf(c));
 guardianRouter.get("/monthly-reports/:id/photos/:photo_id", readLimiterMiddleware, (c) => GuardianClassReportController.photo(c));
 guardianRouter.post("/monthly-reports/:id/acknowledge", writeLimiterMiddleware, (c) => GuardianClassReportController.acknowledge(c));
+
+// The Mid Semester report of the class of a child, in its own copy.
+guardianRouter.get("/mid-semester-reports", readLimiterMiddleware, (c) => GuardianClassReportController.listMid(c));
+guardianRouter.get("/mid-semester-reports/:id", readLimiterMiddleware, (c) => GuardianClassReportController.getMid(c));
+guardianRouter.get("/mid-semester-reports/:id/pdf", readLimiterMiddleware, (c) => GuardianClassReportController.pdfMid(c));
+guardianRouter.get("/mid-semester-reports/:id/photos/:photo_id", readLimiterMiddleware, (c) => GuardianClassReportController.photoMid(c));
+guardianRouter.post("/mid-semester-reports/:id/acknowledge", writeLimiterMiddleware, (c) => GuardianClassReportController.acknowledgeMid(c));

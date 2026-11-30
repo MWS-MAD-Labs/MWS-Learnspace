@@ -1,6 +1,6 @@
 import type { ClassReportStatus, ReportPillar } from "../generated/prisma/client";
 import type { ReportSubjectSource } from "../constants/class-report";
-import type { ClassReportReviewResponse, ReportWriterResponse } from "./class-report-model";
+import type { ClassReportDeliveryResponse, ClassReportReviewResponse, ReportWriterResponse } from "./class-report-model";
 import type { VaccineKey } from "../constants/class-report";
 import type { MtssSnapshot } from "../service/mid-semester-mtss-service";
 import type { MidAttendance } from "../service/student-health-service";
@@ -21,6 +21,10 @@ export type MidSemesterReportResponse = {
   can_review: boolean;
   not_ready_students: number;
   reviews: ClassReportReviewResponse[];
+  // Where the sending to the guardians stands, as for the monthly report; none until the report is approved.
+  delivery: ClassReportDeliveryResponse | null;
+  // Some guardian has not got the notice yet, and the person may send it again.
+  can_resend: boolean;
 };
 
 export type MidStudentActivityResponse = {

@@ -10,6 +10,7 @@ import { serializable } from "../utils/iep-transaction";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportNoticeService } from "./class-report-notice-service";
 import { ClassReportSheetService } from "./class-report-sheet-service";
+import { MidSemesterSheetService } from "./mid-semester-sheet-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 
@@ -33,12 +34,19 @@ export class ClassReportPublicationService {
   static async issue(classId: string, month: string, userId: string, expectedVersion: number | null): Promise<void> {
     const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
+    await ClassReportPublicationService.issueReport(report.id, userId, expectedVersion);
+  }
+
+  // The same for a report of either kind, found by its id: each student with a guardian gets the sheet of their kind as it is now.
+  static async issueReport(reportId: string, userId: string, expectedVersion: number | null): Promise<void> {
+    const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { id: true, kind: true, class_id: true } });
+    const classId = report.class_id;
     // The students with a guardian who can read it, and the sheet of each as it is now: read before the transaction, as the report is locked once approved.
     const guardians = await prismaClient.guardian.findMany({ where: { is_active: true, student: { class_id: classId, is_active: true } }, select: { student_id: true } });
     const studentIds = [...new Set(guardians.map((row) => row.student_id))];
     if (studentIds.length === 0) throw new ResponseError(409, ClassReportErrorMessage.NO_GUARDIAN);
-    const sheets = new Map<string, Awaited<ReturnType<typeof ClassReportSheetService.build>>>();
-    for (const studentId of studentIds) sheets.set(studentId, await ClassReportSheetService.build(report.id, studentId));
+    const sheets = new Map<string, object>();
+    for (const studentId of studentIds) sheets.set(studentId, report.kind === "MID_SEMESTER" ? await MidSemesterSheetService.build(report.id, studentId) : await ClassReportSheetService.build(report.id, studentId));
 
     const created = await serializable(async (tx) => {
       const current = await tx.classReport.findUniqueOrThrow({ where: { id: report.id }, select: { status: true, version: true, delivery_state: true } });
@@ -49,7 +57,7 @@ export class ClassReportPublicationService {
       for (const studentId of studentIds) {
         const last = await tx.classReportPublication.aggregate({ where: { report_id: report.id, student_id: studentId }, _max: { number: true } });
         await tx.classReportPublication.updateMany({ where: { report_id: report.id, student_id: studentId, status: IepPublicationStatus.PUBLISHED }, data: { status: IepPublicationStatus.SUPERSEDED, superseded_at: new Date() } });
-        const row = await tx.classReportPublication.create({ data: { report_id: report.id, student_id: studentId, number: (last._max.number ?? 0) + 1, snapshot: sheets.get(studentId)!, published_by_id: userId }, select: { id: true } });
+        const row = await tx.classReportPublication.create({ data: { report_id: report.id, student_id: studentId, number: (last._max.number ?? 0) + 1, snapshot: sheets.get(studentId)! as object, published_by_id: userId }, select: { id: true } });
         made.push({ id: row.id, studentId });
       }
       await tx.classReport.update({ where: { id: report.id }, data: { delivery_state: ClassReportDeliveryState.SENT, delivery_note: null } });
@@ -81,7 +89,11 @@ export class ClassReportPublicationService {
     await ClassReportPublicationService.assertMaySend(classId, principal);
     const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
-    const current = await ClassReportPublicationService.current(report.id);
+    await ClassReportPublicationService.resendReport(report.id);
+  }
+
+  static async resendReport(reportId: string): Promise<void> {
+    const current = await ClassReportPublicationService.current(reportId);
     let sent = 0;
     for (const row of current) {
       if ((await ClassReportNoticeService.waiting(row.student_id, row.id)).length === 0) continue;
@@ -93,13 +105,22 @@ export class ClassReportPublicationService {
 
   // What the staff see of the sharing for one student: each publication, the guardians, whether each got the notice and whether each has read it.
   static async list(classId: string, month: string, studentId: string, principal: AuthPrincipal): Promise<{ items: ClassReportPublicationResponse[] }> {
+    await ClassReportPublicationService.assertMayRead(classId, studentId, principal);
+    return ClassReportPublicationService.listOf({ class_id: classId, kind: "MONTHLY", month: monthStart(month) }, studentId);
+  }
+
+  static async assertMayRead(classId: string, studentId: string, principal: AuthPrincipal): Promise<void> {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
     if (!principal.user.permissions.includes(Permission.REPORT_READ)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     const student = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId }, select: { id: true } });
     if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
+  }
+
+  // The publications of a student for the report named (its class, kind and first day).
+  static async listOf(report: { class_id: string; kind: "MONTHLY" | "MID_SEMESTER"; month: Date }, studentId: string): Promise<{ items: ClassReportPublicationResponse[] }> {
     const publications = await prismaClient.classReportPublication.findMany({
-      where: { student_id: studentId, report: { class_id: classId, month: monthStart(month) } },
+      where: { student_id: studentId, report: { class_id: report.class_id, kind: report.kind, month: report.month } },
       orderBy: { number: "desc" },
       include: { published_by: { select: { full_name: true, email: true } }, acknowledgments: { select: { guardian_id: true, acknowledged_at: true } }, notices: { select: { email: true, state: true, error: true, created_at: true } } },
     });

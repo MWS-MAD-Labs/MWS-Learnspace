@@ -2,6 +2,8 @@ import { ReportPhotoSlot } from "../generated/prisma/client";
 import type { Context } from "hono";
 import { ClassReportErrorMessage, ClassReportStage } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
+import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
+import { ClassReportPublicationService } from "../service/class-report-publication-service";
 import { MidSemesterPhotoService } from "../service/mid-semester-photo-service";
 import { MidSemesterReportService } from "../service/mid-semester-report-service";
 import { MidSemesterSheetService } from "../service/mid-semester-sheet-service";
@@ -21,6 +23,31 @@ export class MidSemesterReportController {
   static async get(c: Ctx) {
     const p = Validation.validate(MidSemesterReportValidation.PARAMS, c.req.param());
     return c.json({ data: await MidSemesterReportService.get(p.id, p.semester_id, c.get("principal")) });
+  }
+
+  // Send Now: the approved report goes to the guardians today instead of on its day.
+  static async delivery(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.PARAMS, c.req.param());
+    const request = Validation.validate(ClassReportValidation.DELIVERY, await c.req.json().catch(() => null));
+    const context = await MidSemesterReportService.context(p.id, p.semester_id, c.get("principal"));
+    await ClassReportDeliveryService.setMid(p.id, context.reportId, request, c.get("principal"));
+    return c.json({ data: await MidSemesterReportService.get(p.id, p.semester_id, c.get("principal")) });
+  }
+
+  static async resendNotices(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.PARAMS, c.req.param());
+    await ClassReportPublicationService.assertMaySend(p.id, c.get("principal"));
+    const context = await MidSemesterReportService.context(p.id, p.semester_id, c.get("principal"));
+    await ClassReportPublicationService.resendReport(context.reportId);
+    return c.json({ data: await MidSemesterReportService.get(p.id, p.semester_id, c.get("principal")) });
+  }
+
+  // What the staff see of the sharing for one student: each copy, the guardians, whether each got the notice and has read it.
+  static async publications(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
+    await ClassReportPublicationService.assertMayRead(p.id, p.student_id, c.get("principal"));
+    const context = await MidSemesterReportService.context(p.id, p.semester_id, c.get("principal"));
+    return c.json({ data: await ClassReportPublicationService.listOf({ class_id: p.id, kind: "MID_SEMESTER", month: context.semester.start_date }, p.student_id) });
   }
 
   static async saveFocus(c: Ctx) {
@@ -47,7 +74,7 @@ export class MidSemesterReportController {
   static async sheetPdf(c: Ctx) {
     const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
     const query = Validation.validate(MidSemesterReportValidation.PDF_QUERY, c.req.query());
-    const file = await MidSemesterSheetService.pdf(p.id, p.semester_id, p.student_id, c.get("principal"), query.inline === "1");
+    const file = await MidSemesterSheetService.pdf(p.id, p.semester_id, p.student_id, c.get("principal"), query.inline === "1", query.family === "1");
     return c.body(file.bytes as unknown as ArrayBuffer, 200, file.headers);
   }
 

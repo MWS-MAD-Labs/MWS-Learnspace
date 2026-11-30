@@ -7,7 +7,10 @@ import { serializable } from "../utils/iep-transaction";
 import type { DecideClassReportRequest, SubmitClassReportRequest } from "../validation/class-report-validation";
 import { ClassAccessService } from "./class-access-service";
 import { AFTER_APPROVAL, DECIDED, PERMISSION, WAITING } from "./class-report-review-service";
+import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { MidSemesterReportService } from "./mid-semester-report-service";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
+import { formatIsoDate, todayIn } from "../utils/date";
 
 // The review of the Mid Semester report of a class, the same as the monthly one: the homeroom teacher sends it once every student is done in every activity,
 // the coordinator and then the principal approve it or send it back with the reason. Sending it locks what was written; sending it back opens it again.
@@ -33,7 +36,9 @@ export class MidSemesterReviewService {
       if (report.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (report.status !== WAITING[stage]) throw new ResponseError(409, ClassReportErrorMessage.NOT_WAITING);
       const next = request.command === ClassReportCommand.APPROVE ? AFTER_APPROVAL[stage] : ClassReportStatus.REVISION_REQUESTED;
-      await tx.classReport.update({ where: { id: report.id }, data: { status: next, version: { increment: 1 } } });
+      // Approved by the principal it is scheduled for the guardians; sent back, whatever was scheduled is gone.
+      const delivery = next === ClassReportStatus.APPROVED ? ClassReportDeliveryService.scheduledOn(formatIsoDate(context.semester.half_end_date), todayIn(SCHOOL_TIME_ZONE)) : request.command === ClassReportCommand.REQUEST_REVISION ? ClassReportDeliveryService.cleared() : {};
+      await tx.classReport.update({ where: { id: report.id }, data: { status: next, version: { increment: 1 }, ...delivery } });
       await tx.classReportReview.create({ data: { report_id: report.id, decision: DECIDED[stage][request.command], comment: request.comment, report_version: report.version + 1, actor_id: principal.user.id } });
     });
   }

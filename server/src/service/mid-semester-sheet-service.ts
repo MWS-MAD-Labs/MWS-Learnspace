@@ -1,10 +1,10 @@
-import { ClassReportErrorMessage } from "../constants/class-report";
+import { ClassReportErrorMessage, ClassReportStatus } from "../constants/class-report";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import { mediaStorage } from "../lib/media-storage";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { MidSemesterSheetResponse } from "../model/mid-semester-report-model";
+import type { MidSemesterSheetResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
 import { Permission } from "../permissions";
 import { formatIsoDate } from "../utils/date";
 import { CIRCLE, midSemesterFileName, renderMidSemesterPdf } from "../utils/mid-semester-pdf";
@@ -18,6 +18,17 @@ export class MidSemesterSheetService {
   static async forStudent(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal): Promise<MidSemesterSheetResponse> {
     if (!principal.user.permissions.includes(Permission.REPORT_READ)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     const report = await MidSemesterReportService.student(classId, semesterId, studentId, principal);
+    return MidSemesterSheetService.assemble(classId, studentId, report);
+  }
+
+  // The sheet made from what is kept, with no one asking: for the copy that is kept when the report is shared with the guardians.
+  static async build(reportId: string, studentId: string): Promise<MidSemesterSheetResponse> {
+    const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { class_id: true, semester_id: true } });
+    const context = await MidSemesterReportService.contextOf(report.class_id, report.semester_id!);
+    return MidSemesterSheetService.assemble(report.class_id, studentId, await MidSemesterReportService.compose(report.class_id, studentId, context, null));
+  }
+
+  private static async assemble(classId: string, studentId: string, report: MidStudentReportResponse): Promise<MidSemesterSheetResponse> {
     const row = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId }, select: { birth_date: true, address: true, class: { select: { name: true } } } });
     if (!row) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
     // The father and the mother with the number of each; the first of each kind, the primary one first.
@@ -38,7 +49,7 @@ export class MidSemesterSheetService {
   }
 
   // The bytes of the photos of the gallery as JPEG for the PDF, which has no WebP, at the size the page shows them. One gone from the storage is left out.
-  private static async photos(sheet: MidSemesterSheetResponse): Promise<Map<string, Uint8Array>> {
+  static async photos(sheet: MidSemesterSheetResponse): Promise<Map<string, Uint8Array>> {
     const photos = new Map<string, Uint8Array>();
     const ids = [...(sheet.main_photo ? [sheet.main_photo] : []), ...(sheet.formal_photo ? [sheet.formal_photo] : []), ...sheet.pillars.flatMap((group) => group.activities.flatMap((activity) => activity.photos))];
     for (const photo of ids) {
@@ -55,8 +66,15 @@ export class MidSemesterSheetService {
     return photos;
   }
 
-  static async pdf(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal, inline = false): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
-    const sheet = await MidSemesterSheetService.forStudent(classId, semesterId, studentId, principal);
+  // The PDF of a copy kept as it was, for the guardian who reads it.
+  static async pdfOf(sheet: MidSemesterSheetResponse, inline = false): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
+    return { bytes: await renderMidSemesterPdf(sheet, await MidSemesterSheetService.photos(sheet)), headers: pdfHeaders(midSemesterFileName(sheet), inline) };
+  }
+
+  // `family` is the sheet as the guardians get it: never marked a draft.
+  static async pdf(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal, inline = false, family = false): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
+    const found = await MidSemesterSheetService.forStudent(classId, semesterId, studentId, principal);
+    const sheet = family ? { ...found, status: ClassReportStatus.APPROVED } : found;
     return { bytes: await renderMidSemesterPdf(sheet, await MidSemesterSheetService.photos(sheet)), headers: pdfHeaders(midSemesterFileName(sheet), inline) };
   }
 }
