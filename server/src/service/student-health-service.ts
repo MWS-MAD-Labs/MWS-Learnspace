@@ -16,10 +16,19 @@ const healthSchema = z.object({
     height_cm: z.number().nullable().default(null),
     weight_kg: z.number().nullable().default(null),
     vaccines: z.array(z.object({ vaccine_type: z.enum(VACCINES), received: z.boolean() })).default([]),
+    notes: z.array(z.object({ category: z.string(), description: z.string(), status: z.string() })).default([]),
   }),
 });
 
-export type StudentMeasures = { height_cm: number | null; weight_kg: number | null; vaccines: { vaccine_type: VaccineKey; received: boolean }[] };
+// `health_info` and `dietary_habits` are the active notes of Central of each kind, one to a line.
+export type StudentMeasures = { height_cm: number | null; weight_kg: number | null; vaccines: { vaccine_type: VaccineKey; received: boolean }[]; health_info: string; dietary_habits: string };
+
+const activeNotes = (notes: { category: string; description: string; status: string }[], category: string) =>
+  notes
+    .filter((note) => note.category === category && note.status === "ACTIVE")
+    .map((note) => note.description.trim())
+    .filter((text) => text !== "")
+    .join("\n");
 export type MidAttendance = { with_permission: number; without_permission: number; sick: number };
 
 // The health of a student for the Mid Semester report: read from Central, which keeps it, and held for a little while so the page of a student does not ask
@@ -32,7 +41,7 @@ export class StudentHealthService {
     try {
       const parsed = healthSchema.safeParse(await CentralHttpClient.get(studentHealthPath(studentCentralId)));
       if (!parsed.success) return null;
-      const measures: StudentMeasures = { height_cm: parsed.data.data.height_cm, weight_kg: parsed.data.data.weight_kg, vaccines: VACCINES.map((vaccine_type) => ({ vaccine_type, received: parsed.data.data.vaccines.some((row) => row.vaccine_type === vaccine_type && row.received) })) };
+      const measures: StudentMeasures = { height_cm: parsed.data.data.height_cm, weight_kg: parsed.data.data.weight_kg, vaccines: VACCINES.map((vaccine_type) => ({ vaccine_type, received: parsed.data.data.vaccines.some((row) => row.vaccine_type === vaccine_type && row.received) })), health_info: activeNotes(parsed.data.data.notes, "HEALTH_INFO"), dietary_habits: activeNotes(parsed.data.data.notes, "DIETARY_HABITS") };
       await Cache.set(key, measures, HEALTH_TTL_SECONDS);
       return measures;
     } catch (error) {

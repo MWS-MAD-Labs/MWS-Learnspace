@@ -66,8 +66,9 @@ const student = (canWrite: boolean, extra = {}) => ({
   semester: { id: SEMESTER, name: "Semester 1", position: 1 },
   status: "DRAFT",
   can_write: canWrite,
-  health: { height_cm: 150, weight_kg: 40, bmi: 17.8, measures_known: true, attendance: { with_permission: 1, without_permission: 0, sick: 2 }, vaccines: [{ vaccine_type: "POLIO", received: true }, { vaccine_type: "BCG", received: false }], health_info: "", dietary_habits: "", version: 0, can_write: canWrite },
+  health: { height_cm: 150, weight_kg: 40, bmi: 17.8, measures_known: true, attendance: { with_permission: 1, without_permission: 0, sick: 2 }, vaccines: [{ vaccine_type: "POLIO", received: true }, { vaccine_type: "BCG", received: false }], health_info: "Wears glasses.", dietary_habits: "" },
   main_photo: null,
+  can_write_main_photo: canWrite,
   pillars: [
     { pillar: "PASSION", activities: [studentActivity(DANCE, "Dance", canWrite)] },
     { pillar: "INTELLECT", activities: [studentActivity(MATH, "Math", false, { learning_focus: "Fractions.", accomplishments: "Solves problems." })] },
@@ -218,10 +219,11 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByText("17.8")).toBeInTheDocument();
     expect(screen.getByText("Polio")).toBeInTheDocument();
     expect(screen.getByText("Main Photo")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit Section: Health" })).toBeInTheDocument();
+    expect(screen.getByText("Wears glasses.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Upload|Add Photo/ })).toBeNull();
   });
 
-  it("gives no way to write the health to one who is not the homeroom teacher", async () => {
+  it("shows no way to add the main photo to one who is not the homeroom teacher", async () => {
     mockApi(routes(false));
     render(StudentPage);
     await screen.findByText("Info Related to Health");

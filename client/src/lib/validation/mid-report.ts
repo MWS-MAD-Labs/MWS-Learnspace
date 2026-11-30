@@ -53,8 +53,6 @@ export const midHealthSchema = z.object({
   vaccines: z.array(z.object({ vaccine_type: z.enum(Vaccine), received: z.boolean() })).max(LIMITS.VACCINES_MAX),
   health_info: text,
   dietary_habits: text,
-  version: z.number().int().min(0),
-  can_write: z.boolean(),
 });
 
 export const midStudentResponseSchema = z.object({
@@ -67,6 +65,7 @@ export const midStudentResponseSchema = z.object({
     can_write: z.boolean(),
     health: midHealthSchema,
     main_photo: z.object({ id: z.uuid(), name: z.string().max(255) }).nullable(),
+    can_write_main_photo: z.boolean(),
     pillars: z.array(z.object({ pillar, activities: z.array(midStudentActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
   }),
 });

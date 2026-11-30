@@ -74,7 +74,6 @@ classRouter.get(MID, readLimiterMiddleware, authMiddleware, requirePermission(Pe
 classRouter.get(`${MID}/overview`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.overview(c));
 classRouter.put(`${MID}/activities/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveFocus(c));
 classRouter.get(`${MID}/students/:student_id`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.student(c));
-classRouter.put(`${MID}/students/:student_id/health`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveHealth(c));
 classRouter.post(
   `${MID}/students/:student_id/photo`,
   writeLimiterMiddleware,

@@ -274,7 +274,10 @@ export class DevWorld {
       height_cm: 140 + (at % 12) * 2.5,
       weight_kg: 32 + (at % 9) * 2.5,
       vaccines: ["POLIO", "DPT", "MEASLES", "HEPATITIS_B", "BCG", "MMR", "COVID_1", "COVID_2"].map((vaccine_type, index) => ({ vaccine_type, received: index < 6 })),
-      notes: [],
+      notes: [
+        { category: "HEALTH_INFO", description: "Wears glasses for reading.", status: "ACTIVE" },
+        { category: "DIETARY_HABITS", description: "Brings snacks and rarely a main lunch.", status: "ACTIVE" },
+      ],
     };
   }
 

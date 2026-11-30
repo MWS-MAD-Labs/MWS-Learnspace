@@ -122,7 +122,6 @@ export enum MidSemesterErrorMessage {
   ACTIVITY_NOT_FOUND = "The activity is not in this report",
   NOT_ACTIVITY_WRITER = "Only the teacher of this activity, or the homeroom teacher when it has none, writes it",
   PHOTO_MAIN_NOT_FOUND = "The student has no main photo yet",
-  NOT_HOMEROOM_HEALTH = "Only the homeroom teacher of the class writes the health of a student",
   GALLERY_FULL = "The activity has the most photos already",
   NOT_READY = "Every student must be done in every activity before the report is sent",
 }
@@ -140,6 +139,3 @@ export const VACCINE_LABEL: Record<VaccineKey, string> = {
   COVID_1: "Covid-19 Vaccine 1",
   COVID_2: "Covid-19 Vaccine 2",
 };
-
-// The texts of the health part of a Mid Semester report.
-export const MID_HEALTH_FIELDS = ["health_info", "dietary_habits"] as const;

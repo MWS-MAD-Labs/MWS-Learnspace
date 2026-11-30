@@ -381,7 +381,6 @@ export const midReportStudentPath = (classId: string, semesterId: string, studen
 export const midReportStudentActivityPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/activities/${encodeURIComponent(subjectId)}`;
 export const midReportPhotosPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentActivityPath(classId, semesterId, studentId, subjectId)}/photos`;
 export const midReportPhotoPath = (classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string): MidReportPath => `${midReportPhotosPath(classId, semesterId, studentId, subjectId)}/${encodeURIComponent(photoId)}`;
-export const midReportHealthPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/health`;
 export const midReportMainPhotoPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/photo`;
 export const midReportSheetPdfPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf`;
 export const midReportSubmitPath = (classId: string, semesterId: string): MidReportPath => `${midReportPath(classId, semesterId)}/submit`;

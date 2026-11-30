@@ -23,11 +23,5 @@ export class MidSemesterReportValidation {
     .strict();
 }
 
-export class MidHealthValidation {
-  // What the homeroom teacher says of the health of one student; the version is 0 the first time.
-  static readonly SAVE = z.object({ expected_version: z.number().int().min(0), health_info: text(), dietary_habits: text() }).strict();
-}
-
-export type SaveMidHealthRequest = z.infer<typeof MidHealthValidation.SAVE>;
 export type SaveMidFocusRequest = z.infer<typeof MidSemesterReportValidation.SAVE_FOCUS>;
 export type SaveMidStudentRequest = z.infer<typeof MidSemesterReportValidation.SAVE_STUDENT>;

@@ -37,7 +37,7 @@ export type MidStudentActivityResponse = {
   photos: { id: string; name: string }[];
 };
 
-// The health of a student in the report: what Central keeps (height, weight, vaccines), what the school counts (days away), and what the homeroom teacher says.
+// The health of a student in the report: what Central keeps (height, weight, vaccines), what the school counts (days away), and the health notes Central keeps (read only here).
 export type MidHealthResponse = {
   height_cm: number | null;
   weight_kg: number | null;
@@ -48,8 +48,6 @@ export type MidHealthResponse = {
   vaccines: { vaccine_type: VaccineKey; received: boolean }[];
   health_info: string;
   dietary_habits: string;
-  version: number;
-  can_write: boolean;
 };
 
 export type MidStudentReportResponse = {
@@ -62,6 +60,8 @@ export type MidStudentReportResponse = {
   health: MidHealthResponse;
   // The photo of the student on the cover and on the Life @ Millennia WS page; none until the homeroom teacher adds one.
   main_photo: { id: string; name: string } | null;
+  // The homeroom teacher adds or takes away the main photo while the report is a draft.
+  can_write_main_photo: boolean;
   pillars: MidPillarResponse<MidStudentActivityResponse>[];
 };
 
@@ -77,7 +77,7 @@ export type MidSemesterSheetResponse = {
   semester: { id: string; name: string; position: number };
   status: ClassReportStatus;
   profile: { birth_date: string | null; father: string | null; mother: string | null; phone: string | null; address: string | null };
-  health: Omit<MidHealthResponse, "can_write" | "version">;
+  health: MidHealthResponse;
   main_photo: { id: string; name: string } | null;
   mtss: MtssSnapshot;
   pillars: MidPillarResponse<MidStudentActivityResponse>[];

@@ -450,7 +450,7 @@ export enum MidHealthText {
   BMI = "BMI",
   NOT_MEASURED = "Not measured",
   NOT_KNOWN = "Central could not be asked for the measures.",
-  MEASURES_NOTE = "Height, weight and vaccines come from Central. The days away are counted from the attendance of the semester.",
+  MEASURES_NOTE = "The health notes, height, weight and vaccines come from Central. The days away are counted from the attendance of the semester.",
   ATTENDANCE = "Attendance",
   WITH_PERMISSION = "With Permission",
   WITHOUT_PERMISSION = "Without Permission",
@@ -458,7 +458,6 @@ export enum MidHealthText {
   VACCINES = "Vaccination Checklist",
   HAD = "Yes",
   NOT_HAD = "No",
-  EDITING = "Writing the health",
 }
 
 export enum MidProgress {

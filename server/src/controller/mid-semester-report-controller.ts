@@ -7,7 +7,7 @@ import { MidSemesterSheetService } from "../service/mid-semester-sheet-service";
 import { MidSemesterReviewService } from "../service/mid-semester-review-service";
 import type { AuthVariables } from "../type/hono-context";
 import { ClassReportValidation } from "../validation/class-report-validation";
-import { MidHealthValidation, MidSemesterReportValidation } from "../validation/mid-semester-report-validation";
+import { MidSemesterReportValidation } from "../validation/mid-semester-report-validation";
 import { Validation } from "../validation/validation";
 
 type Ctx = Context<{ Variables: AuthVariables }>;
@@ -45,12 +45,6 @@ export class MidSemesterReportController {
     const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
     const file = await MidSemesterSheetService.pdf(p.id, p.semester_id, p.student_id, c.get("principal"));
     return c.body(file.bytes as unknown as ArrayBuffer, 200, file.headers);
-  }
-
-  static async saveHealth(c: Ctx) {
-    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
-    const request = Validation.validate(MidHealthValidation.SAVE, await body(c));
-    return c.json({ data: await MidSemesterReportService.saveHealth(p.id, p.semester_id, p.student_id, request, c.get("principal")) });
   }
 
   static async uploadMain(c: Ctx) {

@@ -1,4 +1,4 @@
-import { MID_HEALTH_FIELDS, MID_REQUIRED_TEXTS, MID_TEXT_FIELDS, VACCINES, MidSemesterErrorMessage, REPORT_PILLAR_ORDER, ReportProgress, EDITABLE_STATUSES, ClassReportErrorMessage } from "../constants/class-report";
+import { MID_REQUIRED_TEXTS, MID_TEXT_FIELDS, VACCINES, MidSemesterErrorMessage, REPORT_PILLAR_ORDER, ReportProgress, EDITABLE_STATUSES, ClassReportErrorMessage } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import type { ReportPillar } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -7,7 +7,7 @@ import type { MidActivityResponse, MidHealthResponse, MidOverviewResponse, MidPi
 import { Permission } from "../permissions";
 import { formatIsoDate } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
-import type { SaveMidFocusRequest, SaveMidHealthRequest, SaveMidStudentRequest } from "../validation/mid-semester-report-validation";
+import type { SaveMidFocusRequest, SaveMidStudentRequest } from "../validation/mid-semester-report-validation";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportReviewService } from "./class-report-review-service";
 import { ClassSubjectService } from "./class-subject-service";
@@ -163,7 +163,7 @@ export class MidSemesterReportService {
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, focus: true } });
     const own = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } },
-      select: { version: true, health_texts: true, subjects: { select: { subject_id: true, texts: true, version: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true } } },
+      select: { subjects: { select: { subject_id: true, texts: true, version: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true } } },
     });
     const draft = EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE);
     const activities = context.activities
@@ -184,8 +184,6 @@ export class MidSemesterReportService {
     const meta = await reportSheetMeta(prismaClient, studentId);
     const measures = await StudentHealthService.measures(student.central_id);
     const attendance = await StudentHealthService.attendance(studentId, context.semester.start_date, context.semester.half_end_date);
-    const homeroom = draft && (await ClassAccessService.isHomeroom(classId, principal));
-    const written = (own?.health_texts ?? {}) as Partial<Record<(typeof MID_HEALTH_FIELDS)[number], string>>;
     const health: MidHealthResponse = {
       height_cm: measures?.height_cm ?? null,
       weight_kg: measures?.weight_kg ?? null,
@@ -193,10 +191,8 @@ export class MidSemesterReportService {
       measures_known: measures !== null,
       attendance,
       vaccines: measures?.vaccines ?? VACCINES.map((vaccine_type) => ({ vaccine_type, received: false })),
-      health_info: written.health_info ?? "",
-      dietary_habits: written.dietary_habits ?? "",
-      version: own?.version ?? 0,
-      can_write: homeroom,
+      health_info: measures?.health_info ?? "",
+      dietary_habits: measures?.dietary_habits ?? "",
     };
     const main = (own?.photos ?? []).find((photo) => photo.subject_id === null);
     const { central_id: _centralId, ...person } = student;
@@ -209,6 +205,7 @@ export class MidSemesterReportService {
       can_write: draft,
       health,
       main_photo: main ? { id: main.id, name: main.original_name } : null,
+      can_write_main_photo: draft && (await ClassAccessService.isHomeroom(classId, principal)),
       pillars: groupByPillar(activities).map((group) => ({ pillar: group.pillar, activities: group.activities.map(({ pillar: _pillar, ...rest }) => rest) })),
     };
   }
@@ -231,25 +228,6 @@ export class MidSemesterReportService {
       if ((current?.version ?? 0) !== expected) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { texts, version: { increment: 1 }, updated_by_id: principal.user.id } });
       else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, texts, version: 1, updated_by_id: principal.user.id } });
-    });
-    return MidSemesterReportService.student(classId, semesterId, studentId, principal);
-  }
-
-  // What the homeroom teacher says of the health of one student, while the report is a draft. The row of the student is made when it is not there, as the
-  // activities do, and its version is the one of this part.
-  static async saveHealth(classId: string, semesterId: string, studentId: string, request: SaveMidHealthRequest, principal: AuthPrincipal): Promise<MidStudentReportResponse> {
-    const context = await MidSemesterReportService.context(classId, semesterId, principal);
-    if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(await ClassAccessService.isHomeroom(classId, principal))) throw new ResponseError(403, MidSemesterErrorMessage.NOT_HOMEROOM_HEALTH);
-    const student = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId, is_active: true }, select: { id: true } });
-    if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
-    const { expected_version: expected, ...texts } = request;
-    await serializable(async (tx) => {
-      const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true } });
-      if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
-      const current = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } }, select: { id: true, version: true } });
-      if ((current?.version ?? 0) !== expected) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (current) await tx.studentReport.update({ where: { id: current.id }, data: { health_texts: texts, version: { increment: 1 }, updated_by_id: principal.user.id } });
-      else await tx.studentReport.create({ data: { report_id: context.reportId, student_id: studentId, health_texts: texts, version: 1, updated_by_id: principal.user.id } });
     });
     return MidSemesterReportService.student(classId, semesterId, studentId, principal);
   }

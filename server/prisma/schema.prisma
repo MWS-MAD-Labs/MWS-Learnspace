@@ -523,8 +523,6 @@ model StudentReport {
   updated_by        User?                  @relation("StudentReportEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
   subjects          StudentReportSubject[]
   photos            ClassReportPhoto[]
-  // What the homeroom teacher says of the health of the student in the Mid Semester report: health_info and dietary_habits. Empty for a monthly report.
-  health_texts      Json                   @default("{}")
   created_at        DateTime               @default(now())
   updated_at        DateTime               @updatedAt
 

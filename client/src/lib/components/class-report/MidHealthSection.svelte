@@ -1,21 +1,16 @@
 <script lang="ts">
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import MidGallery from "#lib/components/class-report/MidGallery.svelte";
-  import { ActionBar, Textarea } from "#lib/components/ui/index.ts";
   import { midReportMainPhotoPath } from "#lib/constants/api.ts";
   import { MidHealthText, MidReportText, VACCINE_LABEL } from "#lib/constants/class-report.ts";
-  import { LIMITS } from "#lib/constants/limits.ts";
   import { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
-  import { MidHealthState } from "#lib/stores/mid-health.svelte.ts";
 
   // The two parts of a student that are not an activity: the main photo of the cover, and the health with its measures, days away and vaccines.
   let { document }: { document: MidDocumentState } = $props();
 
   // svelte-ignore state_referenced_locally
-  const health = new MidHealthState(document);
-  // svelte-ignore state_referenced_locally
-  const photoState = new MidGalleryState(document.classId, document.semesterId, document.studentId, null, () => (document.student?.main_photo ? [document.student.main_photo] : []), () => (document.student?.health.can_write ?? false) && document.editing === null && !health.editing, (student) => document.applyStudent(student));
+  const photoState = new MidGalleryState(document.classId, document.semesterId, document.studentId, null, () => (document.student?.main_photo ? [document.student.main_photo] : []), () => (document.student?.can_write_main_photo ?? false) && document.editing === null, (student) => document.applyStudent(student));
   const data = $derived(document.student!.health);
   const main = $derived(document.student!.main_photo ? [document.student!.main_photo] : []);
   const measure = (value: number | null, unit: string) => (value === null ? (data.measures_known ? MidHealthText.NOT_MEASURED : "-") : `${value} ${unit}`);
@@ -23,19 +18,14 @@
 
 <IepDocSection plain id="mid-main-photo" number={1} title={MidHealthText.MAIN_PHOTO}>
   <p class="muted">{MidHealthText.MAIN_NOTE}</p>
-  <MidGallery photos={main} {photoState} editable={data.can_write} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId) + `?v=${photo.id}`} />
+  <MidGallery photos={main} {photoState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId) + `?v=${photo.id}`} />
 </IepDocSection>
 
-<IepDocSection plain id="mid-health" number={2} title={MidHealthText.TITLE} editing={health.editing} canEdit={health.canEdit} formId="mid-health-form" refusal={health.editing ? health.refusal : null} onedit={() => health.edit()} onsubmit={() => health.save()}>
-  {#if health.editing}
-    <Textarea id="mid-health-info" label={MidHealthText.INFO} rows={5} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={health.info} />
-    <Textarea id="mid-health-diet" label={MidHealthText.DIET} rows={5} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={health.diet} />
-  {:else}
-    <p class="sub">{MidHealthText.INFO}</p>
-    {#if data.health_info.trim() !== ""}<p class="text">{data.health_info}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
-    <p class="sub">{MidHealthText.DIET}</p>
-    {#if data.dietary_habits.trim() !== ""}<p class="text">{data.dietary_habits}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
-  {/if}
+<IepDocSection plain id="mid-health" number={2} title={MidHealthText.TITLE}>
+  <p class="sub">{MidHealthText.INFO}</p>
+  {#if data.health_info.trim() !== ""}<p class="text">{data.health_info}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
+  <p class="sub">{MidHealthText.DIET}</p>
+  {#if data.dietary_habits.trim() !== ""}<p class="text">{data.dietary_habits}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
   <dl class="facts">
     <div><dt>{MidHealthText.HEIGHT}</dt><dd>{measure(data.height_cm, "cm")}</dd></div>
     <div><dt>{MidHealthText.WEIGHT}</dt><dd>{measure(data.weight_kg, "kg")}</dd></div>
@@ -53,12 +43,6 @@
   </ul>
   <p class="muted">{MidHealthText.MEASURES_NOTE}</p>
 </IepDocSection>
-
-{#if health.editing}
-  <ActionBar label={MidHealthText.EDITING} cancelLabel={MidReportText.CANCEL} saveLabel={MidReportText.SAVE} form="mid-health-form" saving={health.saving} disabled={!health.canSave} oncancel={() => health.cancel()}>
-    {MidHealthText.TITLE}
-  </ActionBar>
-{/if}
 
 <style lang="scss">
   .sub {

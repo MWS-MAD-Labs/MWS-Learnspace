@@ -188,19 +188,21 @@ describe("the Mid Semester report of a class", () => {
     expect(unknown).toMatchObject({ measures_known: false, height_cm: null, bmi: null, attendance: { with_permission: 1, without_permission: 0, sick: 2 } });
     expect(unknown.vaccines).toHaveLength(8);
 
-    FakeCentral.health(row.central_id, { status: 200, body: { data: { height_cm: 153.5, weight_kg: 57, vaccines: [{ vaccine_type: "POLIO", received: true }, { vaccine_type: "BCG", received: false }] } } });
+    const notes = [
+      { category: "HEALTH_INFO", description: " Wears glasses. ", status: "ACTIVE" },
+      { category: "HEALTH_INFO", description: "Asthma plan", status: "ACTIVE" },
+      { category: "HEALTH_INFO", description: "Old cast", status: "RESOLVED" },
+      { category: "DIETARY_HABITS", description: "Brings snacks only.", status: "ACTIVE" },
+      { category: "SPECIAL_NEEDS", description: "Never in the report", status: "ACTIVE" },
+    ];
+    FakeCentral.health(row.central_id, { status: 200, body: { data: { height_cm: 153.5, weight_kg: 57, vaccines: [{ vaccine_type: "POLIO", received: true }, { vaccine_type: "BCG", received: false }], notes } } });
     const known = (await student(ana)).health;
-    expect(known).toMatchObject({ measures_known: true, height_cm: 153.5, weight_kg: 57, bmi: 24.2, health_info: "", dietary_habits: "", can_write: true, version: 0 });
+    // The active notes of Central of each kind are the two texts, one to a line; a resolved note and a special needs note are not in them.
+    expect(known).toMatchObject({ measures_known: true, height_cm: 153.5, weight_kg: 57, bmi: 24.2, health_info: "Wears glasses.\nAsthma plan", dietary_habits: "Brings snacks only." });
     expect(known.vaccines.map((entry) => [entry.vaccine_type, entry.received]).slice(0, 3)).toEqual([["POLIO", true], ["DPT", false], ["MEASLES", false]]);
 
-    const written = await call<MidStudentReportResponse>("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { expected_version: known.version, health_info: "  Keep a balanced diet.  ", dietary_habits: "Brings snacks." });
-    expect(written.status).toBe(200);
-    expect(written.body.data!.health).toMatchObject({ health_info: "Keep a balanced diet.", dietary_habits: "Brings snacks.", version: 1 });
-    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { expected_version: 0, health_info: "x", dietary_habits: "y" })).status).toBe(409);
-    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(danceTeacher), { expected_version: 1, health_info: "x", dietary_habits: "y" })).status).toBe(403);
-    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { expected_version: 1, health_info: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1), dietary_habits: "y" })).status).toBe(400);
-    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { expected_version: 1, health_info: "x", dietary_habits: "y", extra: 1 })).status).toBe(400);
-    expect((await student(ana, danceTeacher)).health.can_write).toBe(false);
+    // The texts are not written here any more.
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { health_info: "x", dietary_habits: "y" })).status).toBe(404);
   });
 
   it("keeps one main photo for the student, replaced by the next one, added by the homeroom teacher, and printed on the cover and on its own page", async () => {
