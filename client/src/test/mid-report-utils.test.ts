@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { ClassReportStatus, MidProgress } from "#lib/constants/class-report.ts";
+import { StageLevel } from "#lib/utils/iep-week-panel.ts";
+import { midActivityNeeds, midNotReadyRows, midPhotoIssue, midRailRows, midSemesters, midStudentsDone, readSemester } from "#lib/utils/mid-report.ts";
+import { validAcademicYear } from "./academic-fixtures.ts";
+
+const YEAR = validAcademicYear();
+const [first, second] = YEAR.semesters;
+
+describe("the semesters of a Mid Semester report", () => {
+  it("are those of the year of the class that have a mid semester date, in order", () => {
+    expect(midSemesters([YEAR], YEAR.id).map((semester) => semester.name)).toEqual(["Semester 1", "Semester 2"]);
+    expect(midSemesters([{ ...YEAR, semesters: [{ ...second!, half_end_date: null }, first!] }], YEAR.id).map((semester) => semester.name)).toEqual(["Semester 1"]);
+    expect(midSemesters([YEAR], "another-year")).toEqual([]);
+  });
+
+  it("are read from the address when it is one of them, else the one going on, else the first", () => {
+    const semesters = midSemesters([YEAR], YEAR.id);
+    expect(readSemester(second!.id, semesters, "2026-08-01")).toBe(second!.id);
+    expect(readSemester("nonsense", semesters, "2027-01-15")).toBe(second!.id);
+    expect(readSemester(null, semesters, "2026-07-15")).toBe(first!.id);
+    expect(readSemester(null, semesters, "2030-01-01")).toBe(first!.id);
+    expect(readSemester(null, [], "2026-07-15")).toBe("");
+  });
+
+  it("say where the report of the one looked at stands on the card, and that the others have a Mid Semester", () => {
+    const rows = midRailRows(midSemesters([YEAR], YEAR.id), first!.id, ClassReportStatus.APPROVED);
+
+    expect(rows.map((row) => [row.label, row.word, row.stages])).toEqual([["Semester 1", "Approved", [StageLevel.FULL]], ["Semester 2", "Mid Semester", [StageLevel.NONE]]]);
+  });
+});
+
+describe("what is still to write of a Mid Semester report", () => {
+  const overview = {
+    activities: [{ id: "a", name: "Dance", pillar: "PASSION" }, { id: "b", name: "Math", pillar: "INTELLECT" }],
+    students: [
+      { id: "1", full_name: "Ana", nick_name: "Ana", activities: { a: MidProgress.DONE, b: MidProgress.DONE } },
+      { id: "2", full_name: "Budi", nick_name: "Budi", activities: { a: MidProgress.PARTIAL, b: MidProgress.EMPTY } },
+    ],
+  } as never;
+
+  it("lists each student who is not done with the activities that are not, and leaves out who is done", () => {
+    expect(midNotReadyRows(overview)).toEqual([{ id: "2", name: "Budi", missing: ["Dance", "Math"] }]);
+  });
+
+  it("counts the whole class: none, some, or all done", () => {
+    expect(midStudentsDone(overview)).toBe(StageLevel.HALF);
+    expect(midStudentsDone({ activities: [], students: [] } as never)).toBe(StageLevel.NONE);
+    expect(midStudentsDone({ activities: [{ id: "a" }], students: [{ activities: { a: MidProgress.DONE } }] } as never)).toBe(StageLevel.FULL);
+  });
+
+  it("needs an activity of a student while the focus or one of the four texts is empty, and not for the closing line", () => {
+    const written = { learning_focus: "f", accomplishments: "a", areas_of_growth: "g", classroom_support: "c", parental_support: "p", closing: "" };
+    expect(midActivityNeeds(written)).toBe(false);
+    expect(midActivityNeeds({ ...written, learning_focus: " " })).toBe(true);
+    expect(midActivityNeeds({ ...written, parental_support: "" })).toBe(true);
+  });
+});
+
+describe("a photo for a gallery", () => {
+  it("is refused when the gallery is full, empty, too big, or not a picture", () => {
+    const picture = { size: 1000, type: "image/jpeg" };
+    expect(midPhotoIssue(picture, 0)).toBeNull();
+    expect(midPhotoIssue(picture, 4)).toBe("The gallery has the most photos.");
+    expect(midPhotoIssue({ ...picture, size: 0 }, 0)).not.toBeNull();
+    expect(midPhotoIssue({ ...picture, type: "application/pdf" }, 0)).not.toBeNull();
+  });
+});

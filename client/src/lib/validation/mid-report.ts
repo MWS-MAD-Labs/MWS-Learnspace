@@ -1,0 +1,70 @@
+import { z } from "zod";
+import { ClassReportDecision, ClassReportStatus, MidProgress, ReportPillar, ReportSubjectSource } from "#lib/constants/class-report.ts";
+import { Gender } from "#lib/constants/academic.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { studentWordsSchema } from "./iep-report.ts";
+
+// Shapes from docs/server/api-mid-semester-reports.md.
+const subject = z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX) });
+const writer = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX) });
+const pillar = z.enum(ReportPillar);
+const text = z.string().max(LIMITS.REPORT_TEXT_MAX);
+
+export const midActivitySchema = z.object({ subject, learning_focus: text, version: z.number().int().min(1), source: z.enum(ReportSubjectSource), writers: z.array(writer).max(LIMITS.ROSTER_LIST_MAX) });
+
+export const midReportResponseSchema = z.object({
+  data: z.object({
+    id: z.uuid(),
+    class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX) }),
+    semester: z.object({ id: z.uuid(), name: z.string().max(LIMITS.SEMESTER_NAME_MAX), position: z.number().int(), start_date: z.string(), mid_date: z.string() }),
+    status: z.enum(ClassReportStatus),
+    version: z.number().int(),
+    pillars: z.array(z.object({ pillar, activities: z.array(midActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
+    can_send: z.boolean(),
+    can_submit: z.boolean(),
+    can_review: z.boolean(),
+    not_ready_students: z.number().int().min(0),
+    reviews: z.array(z.object({ decision: z.enum(ClassReportDecision), comment: z.string().max(LIMITS.REPORT_COMMENT_MAX), actor_name: z.string().max(LIMITS.MEMBER_NAME_MAX), created_at: z.string() })).max(LIMITS.REPORT_REVIEWS_MAX),
+    // The Mid Semester report is not sent to the guardians yet.
+    delivery: z.null().default(null),
+    can_resend: z.boolean().default(false),
+  }),
+});
+
+export const midStudentActivitySchema = z.object({
+  subject,
+  learning_focus: text,
+  accomplishments: text,
+  areas_of_growth: text,
+  classroom_support: text,
+  parental_support: text,
+  closing: text,
+  version: z.number().int().min(0),
+  can_write: z.boolean(),
+  photos: z.array(z.object({ id: z.uuid(), name: z.string().max(255) })).max(LIMITS.MID_GALLERY_PHOTOS_MAX),
+});
+
+export const midStudentResponseSchema = z.object({
+  data: z.object({
+    student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string(), gender: z.enum(Gender) }),
+    class_label: z.string().nullable(),
+    student_words: studentWordsSchema,
+    semester: z.object({ id: z.uuid(), name: z.string(), position: z.number().int() }),
+    status: z.enum(ClassReportStatus),
+    can_write: z.boolean(),
+    pillars: z.array(z.object({ pillar, activities: z.array(midStudentActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
+  }),
+});
+
+export const midOverviewResponseSchema = z.object({
+  data: z.object({
+    activities: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), pillar })).max(LIMITS.REPORT_SUBJECTS_MAX),
+    students: z.array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), activities: z.record(z.string(), z.enum(MidProgress)) })).max(LIMITS.ROSTER_LIST_MAX),
+  }),
+});
+
+export type MidReport = z.infer<typeof midReportResponseSchema>["data"];
+export type MidActivity = z.infer<typeof midActivitySchema>;
+export type MidStudentReport = z.infer<typeof midStudentResponseSchema>["data"];
+export type MidStudentActivity = z.infer<typeof midStudentActivitySchema>;
+export type MidOverview = z.infer<typeof midOverviewResponseSchema>["data"];

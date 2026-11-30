@@ -1,22 +1,18 @@
 <script lang="ts">
   import { Button, Dialog } from "#lib/components/ui/index.ts";
   import { ReportReviewText } from "#lib/constants/class-report.ts";
-  import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { notReadyRows } from "#lib/utils/class-report.ts";
-  import type { ReportOverview } from "#lib/validation/class-report.ts";
+  import type { NotReadyRow } from "#lib/stores/class-report-review.svelte.ts";
 
   // Why the report cannot be sent yet: each student who is not done, with the subjects and parts still to write, each a way to that student.
-  let { overview, classId, month, onclose }: { overview: ReportOverview | null; classId: string; month: string; onclose: () => void } = $props();
-
-  const rows = $derived(overview ? notReadyRows(overview) : []);
+  let { rows, classId, month, studentRoute, onclose }: { rows: NotReadyRow[] | null; classId: string; month: string; studentRoute: (classId: string, studentId: string, key: string) => string; onclose: () => void } = $props();
 </script>
 
-<Dialog id="report-not-ready" title={ReportReviewText.NOT_READY_TITLE} open={overview !== null} {onclose}>
+<Dialog id="report-not-ready" title={ReportReviewText.NOT_READY_TITLE} open={rows !== null} {onclose}>
   <p class="intro">{ReportReviewText.NOT_READY_INTRO}</p>
   <ul class="rows">
-    {#each rows as row (row.id)}
-      <li><a href={classMonthlyReportStudentRoute(classId, row.id, month)}>{row.name}</a><span class="missing">{row.missing.join(", ")}</span></li>
+    {#each rows ?? [] as row (row.id)}
+      <li><a href={studentRoute(classId, row.id, month)}>{row.name}</a><span class="missing">{row.missing.join(", ")}</span></li>
     {/each}
   </ul>
   {#snippet footer()}

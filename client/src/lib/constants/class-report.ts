@@ -337,3 +337,91 @@ export enum ClassReportText {
   NO_REPORT = "No report",
   EDITING_NOTE = "Learning Focus and Objectives are the same for every student of the class.",
 }
+
+// The pillars of the philosophy of the school, in the order the Mid Semester report has them.
+export enum ReportPillar {
+  ARTISTIC_ABILITY = "ARTISTIC_ABILITY",
+  PRACTICAL_SKILLS = "PRACTICAL_SKILLS",
+  PASSION = "PASSION",
+  INTELLECT = "INTELLECT",
+  NATURALISTIC_ABILITY = "NATURALISTIC_ABILITY",
+  EXCELLENCE = "EXCELLENCE",
+  SOCIAL_RESPONSIBILITY = "SOCIAL_RESPONSIBILITY",
+  SPIRITUAL_WELL_BEING = "SPIRITUAL_WELL_BEING",
+}
+
+export const PILLAR_LABEL: Record<ReportPillar, string> = {
+  [ReportPillar.ARTISTIC_ABILITY]: "Artistic Ability",
+  [ReportPillar.PRACTICAL_SKILLS]: "Practical Skills",
+  [ReportPillar.PASSION]: "Passion",
+  [ReportPillar.INTELLECT]: "Intellect",
+  [ReportPillar.NATURALISTIC_ABILITY]: "Naturalistic Ability",
+  [ReportPillar.EXCELLENCE]: "Excellence",
+  [ReportPillar.SOCIAL_RESPONSIBILITY]: "Social Responsibility",
+  [ReportPillar.SPIRITUAL_WELL_BEING]: "Spiritual Well-Being",
+};
+
+// What the teacher says of a student in an activity, in the order of the report; the first four count for it to be done.
+export enum MidTextField {
+  ACCOMPLISHMENTS = "accomplishments",
+  AREAS_OF_GROWTH = "areas_of_growth",
+  CLASSROOM_SUPPORT = "classroom_support",
+  PARENTAL_SUPPORT = "parental_support",
+  CLOSING = "closing",
+}
+
+export const MID_REQUIRED_TEXTS: readonly MidTextField[] = [MidTextField.ACCOMPLISHMENTS, MidTextField.AREAS_OF_GROWTH, MidTextField.CLASSROOM_SUPPORT, MidTextField.PARENTAL_SUPPORT];
+
+export enum MidReportText {
+  TITLE = "Mid Semester Report",
+  LOADING = "Loading the report...",
+  FAILED = "The report could not be loaded.",
+  SEMESTERS = "Semesters",
+  SEMESTER = "Semester",
+  MID = "Mid Semester",
+  NO_SEMESTER = "There is no semester with a mid semester date yet.",
+  NO_ACTIVITIES = "No subject is under a pillar for this class yet. A subject is placed under a pillar in Central.",
+  ACTIVITIES = "Activities",
+  LEARNING_FOCUS = "Learning Focus",
+  FOCUS_NOTE = "The learning focus is the same for every student of the class.",
+  ACCOMPLISHMENTS = "Accomplishments",
+  AREAS_OF_GROWTH = "Areas of Growth",
+  CLASSROOM_SUPPORT = "Classroom Support",
+  PARENTAL_SUPPORT = "Parental Support",
+  CLOSING = "Closing Line",
+  GALLERY = "Gallery",
+  PHOTO_ADD = "Add Photo",
+  PHOTO_NONE = "No photo yet.",
+  PHOTO_FULL = "The gallery has the most photos.",
+  PHOTO_REMOVE = "Remove Photo",
+  PHOTO_REMOVE_TITLE = "Remove This Photo?",
+  PHOTO_REMOVE_MESSAGE = "The photo is taken out of the gallery of this activity.",
+  PHOTO_ADDED = "Photo added.",
+  PHOTO_REMOVED = "Photo removed.",
+  PHOTO_NOTE = "The gallery shows up to four photos of the student in this activity.",
+  WRITTEN_BY = "Written by",
+  EDIT = "Edit Section",
+  SAVED = "Saved.",
+  SAVE_FAILED = "It could not be saved.",
+  CONFLICT = "Someone changed this meanwhile. It was loaded again.",
+  NOT_WRITTEN = "Not written yet.",
+  STUDENTS = "Students",
+  STUDENT = "Student",
+  STATUS = "Status",
+  EDITING = "Writing the activity",
+  CANCEL = "Cancel",
+  SAVE = "Save",
+  LOCKED = "The report is with the reviewers and cannot be changed.",
+}
+
+export enum MidProgress {
+  EMPTY = "EMPTY",
+  PARTIAL = "PARTIAL",
+  DONE = "DONE",
+}
+
+// Who writes an activity: its subject teacher in the class, or the homeroom teacher when it has none.
+export enum ReportSubjectSource {
+  SUBJECT_TEACHER = "SUBJECT_TEACHER",
+  HOMEROOM = "HOMEROOM",
+}

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -22,6 +22,7 @@ import {
   type ReportOverview,
   type StudentReport,
 } from "#lib/validation/class-report.ts";
+import { midOverviewResponseSchema, midReportResponseSchema, midStudentResponseSchema, type MidOverview, type MidReport, type MidStudentReport } from "#lib/validation/mid-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -130,4 +131,42 @@ export async function deleteClassReportPhoto(classId: string, month: string, stu
 
 export async function makeMainClassReportPhoto(classId: string, month: string, studentId: string, photoId: string): Promise<ChangeResult<StudentReport>> {
   return change(await putJsonWithRefresh(classReportMainPhotoPath(classId, month, studentId, photoId), {}), [HttpStatus.OK], parseStudent);
+}
+
+// ---- The Mid Semester report of a class
+
+const parseMid = (body: unknown): MidReport | null => midReportResponseSchema.safeParse(body).data?.data ?? null;
+const parseMidStudent = (body: unknown): MidStudentReport | null => midStudentResponseSchema.safeParse(body).data?.data ?? null;
+
+export const fetchMidReport = (classId: string, semesterId: string): Promise<ApiResult<MidReport>> => read(midReportPath(classId, semesterId), midReportResponseSchema);
+export const fetchMidOverview = (classId: string, semesterId: string): Promise<ApiResult<MidOverview>> => read(midReportOverviewPath(classId, semesterId), midOverviewResponseSchema);
+export const fetchMidStudent = (classId: string, semesterId: string, studentId: string): Promise<ApiResult<MidStudentReport>> => read(midReportStudentPath(classId, semesterId, studentId), midStudentResponseSchema);
+
+export type MidFocusBody = { expected_version: number; learning_focus: string };
+export type MidStudentBody = { expected_version: number; accomplishments: string; areas_of_growth: string; classroom_support: string; parental_support: string; closing: string };
+
+export async function saveMidFocus(classId: string, semesterId: string, subjectId: string, body: MidFocusBody): Promise<ChangeResult<MidReport>> {
+  return change(await putJsonWithRefresh(midReportActivityPath(classId, semesterId, subjectId), body), [HttpStatus.OK], parseMid);
+}
+
+export async function saveMidStudent(classId: string, semesterId: string, studentId: string, subjectId: string, body: MidStudentBody): Promise<ChangeResult<MidStudentReport>> {
+  return change(await putJsonWithRefresh(midReportStudentActivityPath(classId, semesterId, studentId, subjectId), body), [HttpStatus.OK], parseMidStudent);
+}
+
+export async function uploadMidPhoto(classId: string, semesterId: string, studentId: string, subjectId: string, file: File): Promise<ChangeResult<MidStudentReport>> {
+  const form = new FormData();
+  form.set("file", file);
+  return change(await postFormWithRefresh(midReportPhotosPath(classId, semesterId, studentId, subjectId), form), [HttpStatus.CREATED], parseMidStudent);
+}
+
+export async function deleteMidPhoto(classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string): Promise<ChangeResult<MidStudentReport>> {
+  return change(await deleteJsonWithRefresh(midReportPhotoPath(classId, semesterId, studentId, subjectId, photoId)), [HttpStatus.OK], parseMidStudent);
+}
+
+export async function submitMidReport(classId: string, semesterId: string, version: number): Promise<ChangeResult<MidReport>> {
+  return change(await postJsonWithRefresh(midReportSubmitPath(classId, semesterId), { expected_version: version }), [HttpStatus.OK], parseMid);
+}
+
+export async function decideMidReport(classId: string, semesterId: string, stage: string, body: DecideBody): Promise<ChangeResult<MidReport>> {
+  return change(await postJsonWithRefresh(midReportDecisionPath(classId, semesterId, stage), body), [HttpStatus.OK], parseMid);
 }

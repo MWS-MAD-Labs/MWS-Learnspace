@@ -30,9 +30,10 @@ describe("class tabs", () => {
   });
 
   it("shows Overview first, before Students, to everyone, and Monthly Report last, to whoever reads the reports", () => {
-    expect(labels([Permission.USE, Permission.REPORT_READ])).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.MONTHLY_REPORT]);
+    expect(labels([Permission.USE, Permission.REPORT_READ])).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.MONTHLY_REPORT, ClassTabLabel.MID_SEMESTER]);
     expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.MONTHLY_REPORT);
-    expect(visibleClassTabs([Permission.REPORT_READ], "abc").map((tab) => tab.href)).toEqual(["/classes/abc/overview", "/classes/abc", "/classes/abc/teachers", "/classes/abc/monthly-report"]);
+    expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.MID_SEMESTER);
+    expect(visibleClassTabs([Permission.REPORT_READ], "abc").map((tab) => tab.href)).toEqual(["/classes/abc/overview", "/classes/abc", "/classes/abc/teachers", "/classes/abc/monthly-report", "/classes/abc/mid-semester"]);
   });
 
   it("hides Interventions from someone without MTSS read", () => {

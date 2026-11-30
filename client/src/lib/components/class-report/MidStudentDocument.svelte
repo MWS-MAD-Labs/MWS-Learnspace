@@ -1,0 +1,135 @@
+<script lang="ts">
+  import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import MidActivityGallery from "#lib/components/class-report/MidActivityGallery.svelte";
+  import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
+  import { ActionBar, Textarea } from "#lib/components/ui/index.ts";
+  import { MidReportText, MidTextField, PILLAR_LABEL, ReportReviewText } from "#lib/constants/class-report.ts";
+  import { LIMITS } from "#lib/constants/limits.ts";
+  import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
+  import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
+  import { midActivityNeeds, midSectionId } from "#lib/utils/mid-report.ts";
+  import { reportTrail } from "#lib/utils/class-report-review.ts";
+  import { REPORT_TRAIL_ID } from "#lib/utils/class-report.ts";
+
+  // One student for the Mid Semester report as a document of numbered sections, the same card as the month of the IEP: a section for each activity, grouped under
+  // the pillar of the philosophy of the school, read as it was saved and written in place with the pencil, then the gallery of the activity.
+  let { document, review }: { document: MidDocumentState; review: ClassReportReviewState } = $props();
+
+  const student = $derived(document.student!);
+  const activities = $derived(student.pillars.flatMap((group) => group.activities.map((activity) => ({ pillar: group.pillar, activity }))));
+  const FIELDS: { field: MidTextField; label: MidReportText; required: boolean }[] = [
+    { field: MidTextField.ACCOMPLISHMENTS, label: MidReportText.ACCOMPLISHMENTS, required: true },
+    { field: MidTextField.AREAS_OF_GROWTH, label: MidReportText.AREAS_OF_GROWTH, required: true },
+    { field: MidTextField.CLASSROOM_SUPPORT, label: MidReportText.CLASSROOM_SUPPORT, required: true },
+    { field: MidTextField.PARENTAL_SUPPORT, label: MidReportText.PARENTAL_SUPPORT, required: true },
+    { field: MidTextField.CLOSING, label: MidReportText.CLOSING, required: false },
+  ];
+  const reviews = $derived(review.report?.reviews ?? []);
+  const editingName = $derived(document.editing ? (document.activity(document.editing)?.subject.name ?? "") : "");
+  const showPillar = (index: number) => index === 0 || activities[index - 1]!.pillar !== activities[index]!.pillar;
+</script>
+
+<section class="document" aria-label={student.student.full_name}>
+  {#each activities as { pillar, activity: entry }, index (entry.subject.id)}
+    {@const editing = document.isEditing(entry.subject.id)}
+    {#if showPillar(index)}<h2 class="pillar">{PILLAR_LABEL[pillar]}</h2>{/if}
+    <div class="wrap" class:dim={document.dimmed(entry.subject.id)}>
+      <IepDocSection
+        plain
+        id={midSectionId(entry.subject.id)}
+        number={index + 1}
+        title={entry.subject.name}
+        needed={document.canEdit(entry.subject.id) && midActivityNeeds(entry)}
+        {editing}
+        canEdit={document.canEdit(entry.subject.id) && document.editing === null}
+        formId="mid-form"
+        refusal={editing ? document.refusal : null}
+        onedit={() => document.edit(entry.subject.id)}
+        onsubmit={() => document.save()}
+      >
+        {#if editing}
+          <Textarea id="mid-focus" label={MidReportText.LEARNING_FOCUS} required rows={5} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.focus} />
+          <p class="muted">{MidReportText.FOCUS_NOTE}</p>
+          {#each FIELDS as item (item.field)}
+            <Textarea id="mid-{item.field}" label={item.label} required={item.required} rows={item.field === MidTextField.CLOSING ? 2 : 5} maxlength={item.field === MidTextField.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX} bind:value={document.texts[item.field]} />
+          {/each}
+        {:else}
+          <p class="sub">{MidReportText.LEARNING_FOCUS}</p>
+          {#if entry.learning_focus.trim() !== ""}<p class="text">{entry.learning_focus}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
+          {#each FIELDS as item (item.field)}
+            {#if item.required || entry[item.field].trim() !== ""}
+              <p class="sub">{item.label}</p>
+              {#if entry[item.field].trim() !== ""}<p class="text">{entry[item.field]}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
+            {/if}
+          {/each}
+        {/if}
+        <p class="sub">{MidReportText.GALLERY}</p>
+        <MidActivityGallery {document} subjectId={entry.subject.id} />
+        {#if document.dimmed(entry.subject.id) && document.activity(entry.subject.id)}
+          <p class="muted by">{MidReportText.WRITTEN_BY}</p>
+          <ul class="lines">{#each document.activity(entry.subject.id)!.writers as writer (writer.person_id)}<li>{writer.name}</li>{/each}</ul>
+        {/if}
+      </IepDocSection>
+    </div>
+  {/each}
+
+  <IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + 1} title={ReportReviewText.TRAIL}>
+    <ReviewTrail steps={reportTrail(reviews)} empty={ReportReviewText.TRAIL_NONE} />
+  </IepDocSection>
+
+  {#if document.editing}
+    <ActionBar label={MidReportText.EDITING} cancelLabel={MidReportText.CANCEL} saveLabel={MidReportText.SAVE} form="mid-form" saving={document.saving} disabled={!document.canSave} oncancel={() => document.cancel()}>
+      {editingName}
+    </ActionBar>
+  {/if}
+</section>
+
+<style lang="scss">
+  .document {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  // The pillar is told once above its first activity.
+  .pillar {
+    margin: var(--space-2) 0 0;
+    padding-bottom: var(--space-1);
+    border-bottom: 2px solid var(--color-primary);
+    color: var(--color-primary);
+    font-size: var(--text-md);
+    font-weight: 700;
+  }
+
+  // An activity that is not the reader's to write, while the report is a draft.
+  .dim {
+    opacity: 0.55;
+  }
+
+  .sub {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .text {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .by {
+    font-style: italic;
+  }
+
+  .lines {
+    margin: 0;
+    padding-left: var(--space-5);
+  }
+</style>

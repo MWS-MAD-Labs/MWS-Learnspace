@@ -1,0 +1,112 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
+  import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
+  import MidOverview from "#lib/components/class-report/MidOverview.svelte";
+  import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
+  import ReportShell from "#lib/components/class-report/ReportShell.svelte";
+  import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { LoadStatus } from "#lib/constants/academic.ts";
+  import { MidReportText, PILLAR_LABEL } from "#lib/constants/class-report.ts";
+  import { ClassText } from "#lib/constants/copy.ts";
+  import { classMidReportRoute, classMidReportStudentRoute } from "#lib/constants/routes.ts";
+  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
+  import { midReviewDriver } from "#lib/stores/mid-report-driver.ts";
+  import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
+  import { midRailRows, midStudentsDone } from "#lib/utils/mid-report.ts";
+
+  const classId = $derived(page.params.id ?? "");
+  const asked = $derived(page.url.searchParams.get("semester"));
+  const report = $derived(new MidReportState(classId, schoolToday()));
+  // The review of the semester: its bar is at the top. Send to Coordinator is on the page of a student, where the report is opened.
+  const review = new ClassReportReviewState(midReviewDriver);
+
+  $effect(() => {
+    const current = report;
+    const wanted = asked;
+    void review.changes;
+    untrack(() => void current.load(wanted));
+  });
+  $effect(() => {
+    if (report.semesterId) void review.point(classId, report.semesterId);
+  });
+</script>
+
+{#snippet side()}
+  <IepMonthPanel title={MidReportText.SEMESTERS} split={false} rows={midRailRows(report.semesters, report.semesterId, report.report?.status ?? null, report.overview ? midStudentsDone(report.overview) : undefined)} selected={report.semesterId} onselect={(next) => goto(classMidReportRoute(classId, next), { replaceState: true })} />
+{/snippet}
+
+{#if report.status === LoadStatus.OK && report.semesters.length === 0}
+  <EmptyState title={MidReportText.NO_SEMESTER} />
+{:else if report.status === LoadStatus.OK && report.report && report.overview}
+  <ReportShell {side}>
+    <ClassReportReviewBar {review} studentRoute={classMidReportStudentRoute} />
+    <IepDocSection plain id="mid-overview" number={1} title={MidReportText.STUDENTS}>
+      <MidOverview {classId} semesterId={report.semesterId} overview={report.overview} />
+    </IepDocSection>
+    <IepDocSection plain id="mid-activities" number={2} title={MidReportText.ACTIVITIES}>
+      {#if report.report.pillars.length === 0}
+        <p class="muted">{MidReportText.NO_ACTIVITIES}</p>
+      {:else}
+        <dl class="read">
+          {#each report.report.pillars as group (group.pillar)}
+            {#each group.activities as activity (activity.subject.id)}
+              <div>
+                <dt>{activity.subject.name}</dt>
+                <dd>
+                  <span class="sub">{PILLAR_LABEL[group.pillar]}</span>
+                  <ul class="lines">{#each activity.writers as writer (writer.person_id)}<li>{writer.name}</li>{/each}</ul>
+                </dd>
+              </div>
+            {/each}
+          {/each}
+        </dl>
+      {/if}
+    </IepDocSection>
+  </ReportShell>
+{:else if report.status === LoadStatus.FORBIDDEN || report.status === LoadStatus.NOT_FOUND}
+  <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
+{:else if report.status === LoadStatus.UNAVAILABLE}
+  <ErrorState title={MidReportText.FAILED} onretry={() => report.load(asked)} />
+{:else}
+  <InlineLoader label={MidReportText.LOADING} />
+{/if}
+
+<ReportRevisionDialog {review} />
+
+<style lang="scss">
+  .muted {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .read {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .sub {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .lines {
+    margin: 0;
+    padding-left: var(--space-5);
+  }
+</style>

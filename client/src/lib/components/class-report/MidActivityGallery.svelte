@@ -1,0 +1,15 @@
+<script lang="ts">
+  import MidGallery from "#lib/components/class-report/MidGallery.svelte";
+  import { midReportPhotoPath } from "#lib/constants/api.ts";
+  import { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
+  import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
+
+  // The Gallery of one activity of the student in the document, with the state that adds and removes its photos as they are asked, with no Save.
+  let { document, subjectId }: { document: MidDocumentState; subjectId: string } = $props();
+
+  // svelte-ignore state_referenced_locally
+  const state = new MidGalleryState(document.classId, document.semesterId, document.studentId, subjectId, () => document.entry(subjectId)?.photos ?? [], () => document.canEdit(subjectId) && document.editing === null, (student) => document.applyStudent(student));
+  const photos = $derived(document.entry(subjectId)?.photos ?? []);
+</script>
+
+<MidGallery {photos} photoState={state} editable={document.canEdit(subjectId)} src={(photo) => midReportPhotoPath(document.classId, document.semesterId, document.studentId, subjectId, photo.id)} />

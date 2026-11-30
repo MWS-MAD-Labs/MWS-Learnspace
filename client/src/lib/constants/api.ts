@@ -285,6 +285,7 @@ export type ApiUrl =
   | ClassReportProgressPath
   | GradeSubjectsPath
   | ClassReportQueuePath
+  | MidReportPath
   | ClassReportTextPath
   | SubjectMergePath
   | MtssPath
@@ -371,6 +372,18 @@ export const classReportTextsPath = (): ClassReportTextPath => `${ApiPath.CLASS_
 export const classReportTextPath = (level: number): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts/${String(level)}`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
+// The Mid Semester report of a class: the report of the first half of a semester, by the pillars of the philosophy of the school.
+export type MidReportPath = `${ApiPath.CLASSES}/${string}/mid-semester-reports/${string}`;
+export const midReportPath = (classId: string, semesterId: string): MidReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/mid-semester-reports/${encodeURIComponent(semesterId)}`;
+export const midReportOverviewPath = (classId: string, semesterId: string): MidReportPath => `${midReportPath(classId, semesterId)}/overview`;
+export const midReportActivityPath = (classId: string, semesterId: string, subjectId: string): MidReportPath => `${midReportPath(classId, semesterId)}/activities/${encodeURIComponent(subjectId)}`;
+export const midReportStudentPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportPath(classId, semesterId)}/students/${encodeURIComponent(studentId)}`;
+export const midReportStudentActivityPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/activities/${encodeURIComponent(subjectId)}`;
+export const midReportPhotosPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentActivityPath(classId, semesterId, studentId, subjectId)}/photos`;
+export const midReportPhotoPath = (classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string): MidReportPath => `${midReportPhotosPath(classId, semesterId, studentId, subjectId)}/${encodeURIComponent(photoId)}`;
+export const midReportSubmitPath = (classId: string, semesterId: string): MidReportPath => `${midReportPath(classId, semesterId)}/submit`;
+export const midReportDecisionPath = (classId: string, semesterId: string, stage: string): MidReportPath => `${midReportPath(classId, semesterId)}/${stage}-decision`;
+
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
 export const classReportSheetPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/sheet`;
 export const classReportSheetPdfPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportSheetPath(classId, month, studentId)}/pdf`;
