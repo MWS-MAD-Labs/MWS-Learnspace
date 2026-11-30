@@ -127,7 +127,7 @@ describe("the sections of the monthly report of a class", () => {
     const cookie = await signIn(mathTeacher);
     expect((await report(cookie, "2026-13")).status).toBe(400);
     expect((await report(cookie, "26-11")).status).toBe(400);
-    await prismaClient.classReport.update({ where: { class_id_month: { class_id: await classId(), month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status: ClassReportStatus.COORDINATOR_REVIEW } });
+    await prismaClient.classReport.update({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: await classId(), month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status: ClassReportStatus.COORDINATOR_REVIEW } });
 
     expect((await save(cookie, "Math", { expected_version: 3, focus: "late", objectives: [] })).status).toBe(409);
     expect(ofSubject((await report(cookie)).body.data!, "Math").can_write).toBe(false);

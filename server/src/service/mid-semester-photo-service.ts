@@ -1,0 +1,88 @@
+import { createHash } from "node:crypto";
+import { AuthErrorMessage } from "../constants/auth";
+import { ClassReportErrorMessage, EDITABLE_STATUSES, MidSemesterErrorMessage } from "../constants/class-report";
+import { LIMITS } from "../constants/limits";
+import { ResponseError } from "../error/response-error";
+import { IepAttachmentType } from "../generated/prisma/client";
+import { mediaStorage, newMediaKey } from "../lib/media-storage";
+import { prismaClient } from "../lib/prisma";
+import type { AuthPrincipal } from "../model/auth-model";
+import { Permission } from "../permissions";
+import { MEDIA_TYPE, sniffAttachmentType } from "../utils/file-type";
+import { serializable } from "../utils/iep-transaction";
+import { PhotoError, processEvidencePhoto } from "../utils/image-processing";
+import { cleanFileName } from "./iep-attachment-service";
+import { MidSemesterReportService } from "./mid-semester-report-service";
+
+// The Gallery of an activity for a student of the Mid Semester report: up to a few photos, added by the teacher of the activity while the report can be
+// written. A photo is kept as every photo of the school is: turned the right way up, cut to 4:3 and kept as WebP, with nothing of the camera in it.
+export class MidSemesterPhotoService {
+  private static async normalize(bytes: Uint8Array): Promise<Uint8Array> {
+    try {
+      return await processEvidencePhoto(bytes);
+    } catch (error) {
+      if (!(error instanceof PhotoError)) throw error;
+      throw new ResponseError(400, error.reason === "TOO_SMALL" ? ClassReportErrorMessage.PHOTO_TOO_SMALL : ClassReportErrorMessage.PHOTO_UNREADABLE);
+    }
+  }
+
+  private static async student(classId: string, studentId: string) {
+    const student = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId, is_active: true }, select: { id: true } });
+    if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
+  }
+
+  static async upload(classId: string, semesterId: string, studentId: string, subjectId: string, file: File, principal: AuthPrincipal): Promise<void> {
+    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+    MidSemesterReportService.assertWriter(context.writers.get(subjectId), principal);
+    await MidSemesterPhotoService.student(classId, studentId);
+    if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    if (file.size === 0) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
+    if (file.size > LIMITS.IEP_ATTACHMENT_BYTES_MAX) throw new ResponseError(413, ClassReportErrorMessage.PHOTO_TOO_BIG);
+    const original = new Uint8Array(await file.arrayBuffer());
+    if (!sniffAttachmentType(original)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_TYPE);
+    const bytes = await MidSemesterPhotoService.normalize(original);
+    const key = newMediaKey(studentId);
+    await mediaStorage.put(key, bytes);
+    try {
+      await serializable(async (tx) => {
+        const current = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true } });
+        if (!EDITABLE_STATUSES.includes(current.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+        const existing = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } }, select: { id: true } });
+        const row = existing ?? (await tx.studentReport.create({ data: { report_id: context.reportId, student_id: studentId, version: 0 }, select: { id: true } }));
+        const count = await tx.classReportPhoto.count({ where: { student_report_id: row.id, subject_id: subjectId } });
+        if (count >= LIMITS.MID_GALLERY_PHOTOS_MAX) throw new ResponseError(409, MidSemesterErrorMessage.GALLERY_FULL);
+        await tx.classReportPhoto.create({
+          data: { student_report_id: row.id, subject_id: subjectId, uploaded_by_id: principal.user.id, original_name: cleanFileName(file.name), size_bytes: bytes.length, checksum_sha256: createHash("sha256").update(bytes).digest("hex"), storage_key: key, is_main: false },
+        });
+      });
+    } catch (error) {
+      await mediaStorage.delete(key);
+      throw error;
+    }
+  }
+
+  private static async photoOf(reportId: string, studentId: string, subjectId: string, photoId: string) {
+    const photo = await prismaClient.classReportPhoto.findFirst({ where: { id: photoId, subject_id: subjectId, student_report: { report_id: reportId, student_id: studentId } }, select: { id: true, storage_key: true } });
+    if (!photo) throw new ResponseError(404, ClassReportErrorMessage.PHOTO_NOT_FOUND);
+    return photo;
+  }
+
+  static async remove(classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, principal: AuthPrincipal): Promise<void> {
+    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+    MidSemesterReportService.assertWriter(context.writers.get(subjectId), principal);
+    const photo = await MidSemesterPhotoService.photoOf(context.reportId, studentId, subjectId, photoId);
+    if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    await prismaClient.classReportPhoto.delete({ where: { id: photo.id } });
+    await mediaStorage.delete(photo.storage_key);
+  }
+
+  // The file, for the staff who may read the report; it goes out inline and is kept by no cache.
+  static async download(classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+    if (!principal.user.permissions.includes(Permission.REPORT_READ)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    const photo = await MidSemesterPhotoService.photoOf(context.reportId, studentId, subjectId, photoId);
+    const bytes = await mediaStorage.get(photo.storage_key);
+    if (!bytes) throw new ResponseError(404, ClassReportErrorMessage.PHOTO_NOT_FOUND);
+    return { bytes, contentType: MEDIA_TYPE[IepAttachmentType.WEBP] };
+  }
+}

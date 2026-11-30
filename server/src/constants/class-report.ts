@@ -107,3 +107,20 @@ export enum ClassReportErrorMessage {
   MERGE_SAME_SUBJECT = "A subject cannot be merged into itself",
   MERGE_INTO_REQUIRED = "The subject to merge into is required",
 }
+
+// The pillars of the philosophy of the school, in the order the Mid Semester report has them.
+export const REPORT_PILLAR_ORDER = ["ARTISTIC_ABILITY", "PRACTICAL_SKILLS", "PASSION", "INTELLECT", "NATURALISTIC_ABILITY", "EXCELLENCE", "SOCIAL_RESPONSIBILITY", "SPIRITUAL_WELL_BEING"] as const;
+
+// What the teacher says of a student in an activity; the first four count for the activity to be done, the closing line is free.
+export const MID_REQUIRED_TEXTS = ["accomplishments", "areas_of_growth", "classroom_support", "parental_support"] as const;
+export const MID_TEXT_FIELDS = [...MID_REQUIRED_TEXTS, "closing"] as const;
+
+export enum MidSemesterErrorMessage {
+  INVALID_SEMESTER_ID = "Invalid semester id",
+  SEMESTER_NOT_FOUND = "The semester is not one of this class",
+  NO_MID_DATE = "The semester has no mid semester date yet",
+  ACTIVITY_NOT_FOUND = "The activity is not in this report",
+  NOT_ACTIVITY_WRITER = "Only the teacher of this activity, or the homeroom teacher when it has none, writes it",
+  GALLERY_FULL = "The activity has the most photos already",
+  NOT_READY = "Every student must be done in every activity before the report is sent",
+}

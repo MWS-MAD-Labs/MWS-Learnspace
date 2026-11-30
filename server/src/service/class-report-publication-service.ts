@@ -31,7 +31,7 @@ export class ClassReportPublicationService {
 
   // The one path every sending takes: Send Now, and the day that was scheduled. `expectedVersion` is null for the schedule, which asks no one.
   static async issue(classId: string, month: string, userId: string, expectedVersion: number | null): Promise<void> {
-    const report = await prismaClient.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true } });
+    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     // The students with a guardian who can read it, and the sheet of each as it is now: read before the transaction, as the report is locked once approved.
     const guardians = await prismaClient.guardian.findMany({ where: { is_active: true, student: { class_id: classId, is_active: true } }, select: { student_id: true } });
@@ -79,7 +79,7 @@ export class ClassReportPublicationService {
   // The notice again to the guardians who did not get it, for every student of the report.
   static async resendNotices(classId: string, month: string, principal: AuthPrincipal): Promise<void> {
     await ClassReportPublicationService.assertMaySend(classId, principal);
-    const report = await prismaClient.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true } });
+    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     const current = await ClassReportPublicationService.current(report.id);
     let sent = 0;

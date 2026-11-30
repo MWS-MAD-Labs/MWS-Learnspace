@@ -17,14 +17,14 @@ import { StudentReportService } from "./student-report-service";
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 
 // The permission each stage needs, and the status in which a report waits for it.
-const PERMISSION: Record<ClassReportStage, Permission> = { [ClassReportStage.COORDINATOR]: Permission.REPORT_MANAGE, [ClassReportStage.DIRECTOR]: Permission.REPORT_APPROVE };
-const WAITING: Record<ClassReportStage, ClassReportStatus> = { [ClassReportStage.COORDINATOR]: ClassReportStatus.COORDINATOR_REVIEW, [ClassReportStage.DIRECTOR]: ClassReportStatus.DIRECTOR_REVIEW };
+export const PERMISSION: Record<ClassReportStage, Permission> = { [ClassReportStage.COORDINATOR]: Permission.REPORT_MANAGE, [ClassReportStage.DIRECTOR]: Permission.REPORT_APPROVE };
+export const WAITING: Record<ClassReportStage, ClassReportStatus> = { [ClassReportStage.COORDINATOR]: ClassReportStatus.COORDINATOR_REVIEW, [ClassReportStage.DIRECTOR]: ClassReportStatus.DIRECTOR_REVIEW };
 // What the trail calls a decision, which tells the stage it was made in.
-const DECIDED: Record<ClassReportStage, Record<ClassReportCommand, ClassReportDecision>> = {
+export const DECIDED: Record<ClassReportStage, Record<ClassReportCommand, ClassReportDecision>> = {
   [ClassReportStage.COORDINATOR]: { [ClassReportCommand.APPROVE]: ClassReportDecision.COORDINATOR_APPROVED, [ClassReportCommand.REQUEST_REVISION]: ClassReportDecision.COORDINATOR_REVISION_REQUESTED },
   [ClassReportStage.DIRECTOR]: { [ClassReportCommand.APPROVE]: ClassReportDecision.DIRECTOR_APPROVED, [ClassReportCommand.REQUEST_REVISION]: ClassReportDecision.DIRECTOR_REVISION_REQUESTED },
 };
-const AFTER_APPROVAL: Record<ClassReportStage, ClassReportStatus> = { [ClassReportStage.COORDINATOR]: ClassReportStatus.DIRECTOR_REVIEW, [ClassReportStage.DIRECTOR]: ClassReportStatus.APPROVED };
+export const AFTER_APPROVAL: Record<ClassReportStage, ClassReportStatus> = { [ClassReportStage.COORDINATOR]: ClassReportStatus.DIRECTOR_REVIEW, [ClassReportStage.DIRECTOR]: ClassReportStatus.APPROVED };
 
 // The review of the monthly report of a class: the homeroom teacher sends it once every student is done, the coordinator and then the principal
 // approve it or send it back with the reason. Sending it locks what was written; sending it back opens it again.
@@ -85,7 +85,7 @@ export class ClassReportReviewService {
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(await ClassReportReviewService.isHomeroom(classId, principal))) throw new ResponseError(403, ClassReportErrorMessage.NOT_HOMEROOM);
     if (!(await ClassReportReviewService.readiness(classId, month, principal)).ready) throw new ResponseError(409, ClassReportErrorMessage.NOT_READY);
     await serializable(async (tx) => {
-      const report = await tx.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true, status: true, version: true } });
+      const report = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true, version: true } });
       if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       if (report.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
@@ -99,7 +99,7 @@ export class ClassReportReviewService {
     await ClassAccessService.assertCanSee(classId, principal);
     if (!principal.user.permissions.includes(PERMISSION[stage])) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     await serializable(async (tx) => {
-      const report = await tx.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true, status: true, version: true } });
+      const report = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true, version: true } });
       if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       if (report.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (report.status !== WAITING[stage]) throw new ResponseError(409, ClassReportErrorMessage.NOT_WAITING);

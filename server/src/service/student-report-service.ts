@@ -99,7 +99,7 @@ export class StudentReportService {
   // The report of the month must exist; the writers of each subject and the homeroom teachers are those of now.
   private static async open(classId: string, month: string, principal: AuthPrincipal) {
     const subjects = await ClassSubjectService.forClass(classId, principal);
-    const report = await prismaClient.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
+    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     const homeroom = (await prismaClient.teachingAssignment.findMany({ where: { class_id: classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true } })).map((row) => row.member_person_id);
     const writers = new Map(subjects.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)]));

@@ -182,21 +182,22 @@ model AcademicYear {
 }
 
 model Semester {
-  id               String       @id @default(uuid()) @db.Uuid
-  central_id       String       @unique @db.VarChar(64)
-  academic_year_id String       @db.Uuid
-  academic_year    AcademicYear @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
-  name             String       @db.VarChar(50)
+  id               String        @id @default(uuid()) @db.Uuid
+  central_id       String        @unique @db.VarChar(64)
+  academic_year_id String        @db.Uuid
+  academic_year    AcademicYear  @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  name             String        @db.VarChar(50)
   position         Int
-  start_date       DateTime     @db.Date
-  end_date         DateTime     @db.Date
+  start_date       DateTime      @db.Date
+  end_date         DateTime      @db.Date
   // Last day of the first half; null until Central sends it.
-  half_end_date    DateTime?    @db.Date
+  half_end_date    DateTime?     @db.Date
   synced_at        DateTime
-  created_at       DateTime     @default(now())
-  updated_at       DateTime     @updatedAt
+  created_at       DateTime      @default(now())
+  updated_at       DateTime      @updatedAt
   iep_weeks        IepWeek[]
   iep_programs     IepProgram[]
+  class_reports    ClassReport[]
 
   @@unique([academic_year_id, position])
   @@map("semesters")
@@ -316,6 +317,7 @@ model Subject {
   grades                  GradeSubject[]
   report_sections         ClassReportSubject[]
   student_report_subjects StudentReportSubject[]
+  gallery_photos          ClassReportPhoto[]
   synced_at               DateTime
   created_at              DateTime               @default(now())
   updated_at              DateTime               @updatedAt
@@ -381,12 +383,22 @@ enum ClassReportDecision {
 }
 
 // The monthly report of a class: what each subject taught and aimed at in the month, and the report of each student.
+enum ClassReportKind {
+  MONTHLY
+  MID_SEMESTER
+}
+
 model ClassReport {
   id             String                    @id @default(uuid()) @db.Uuid
   class_id       String                    @db.Uuid
   class          Class                     @relation(fields: [class_id], references: [id], onDelete: Restrict)
-  // The first day of the month.
+  // MONTHLY is the report of a month; MID_SEMESTER is the report of the first half of a semester.
+  kind           ClassReportKind           @default(MONTHLY)
+  // The first day of the month, or the first day of the semester for a Mid Semester report.
   month          DateTime                  @db.Date
+  // The semester of a Mid Semester report.
+  semester_id    String?                   @db.Uuid
+  semester       Semester?                 @relation(fields: [semester_id], references: [id], onDelete: Restrict)
   status         ClassReportStatus         @default(DRAFT)
   version        Int                       @default(1)
   created_by_id  String                    @db.Uuid
@@ -402,7 +414,7 @@ model ClassReport {
   created_at     DateTime                  @default(now())
   updated_at     DateTime                  @updatedAt
 
-  @@unique([class_id, month])
+  @@unique([class_id, kind, month])
   @@index([delivery_state, send_on])
   @@map("class_reports")
 }
@@ -530,9 +542,13 @@ model ClassReportPhoto {
   checksum_sha256   String        @db.Char(64)
   storage_key       String        @unique @db.VarChar(120)
   is_main           Boolean       @default(false)
+  // The activity whose Gallery the photo is in, for a Mid Semester report; empty for the highlights of a monthly report.
+  subject_id        String?       @db.Uuid
+  subject           Subject?      @relation(fields: [subject_id], references: [id], onDelete: Restrict)
   created_at        DateTime      @default(now())
 
   @@index([student_report_id, created_at])
+  @@index([subject_id])
   @@map("class_report_photos")
 }
 
@@ -544,6 +560,8 @@ model StudentReportSubject {
   subject_id        String        @db.Uuid
   subject           Subject       @relation(fields: [subject_id], references: [id], onDelete: Restrict)
   highlight         String        @default("") @db.VarChar(4000)
+  // What the teacher says of the student in an activity of the Mid Semester report: accomplishments, areas_of_growth, classroom_support, parental_support, closing. Empty for a monthly report.
+  texts             Json          @default("{}")
   // { objectiveId: 1 to 3 }
   levels            Json          @default("{}")
   version           Int           @default(1)

@@ -25,7 +25,7 @@ export class ClassReportService {
     const subjects = await ClassSubjectService.forClass(classId, principal);
     const first = monthStart(month);
     await serializable(async (tx) => {
-      const found = await tx.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: first } }, select: { id: true } });
+      const found = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } }, select: { id: true } });
       const report = found ?? (await tx.classReport.create({ data: { class_id: classId, month: first, created_by_id: principal.user.id }, select: { id: true } }));
       const have = new Set((await tx.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true } })).map((row) => row.subject_id));
       const missing = subjects.filter((row) => !have.has(row.subject.id));
@@ -41,7 +41,7 @@ export class ClassReportService {
     const writers = (await ClassSubjectService.forClass(classId, principal)).find((row) => row.subject.id === subjectId)?.writers ?? [];
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !writers.some((writer) => writer.person_id === principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
     await serializable(async (tx) => {
-      const report = await tx.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
+      const report = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
       if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
       const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: report.id, subject_id: subjectId } }, select: { id: true, version: true, objectives: true } });
@@ -58,7 +58,7 @@ export class ClassReportService {
 
   private static async read(classId: string, month: string, principal: AuthPrincipal): Promise<ClassReportResponse> {
     const report = await prismaClient.classReport.findUniqueOrThrow({
-      where: { class_id_month: { class_id: classId, month: monthStart(month) } },
+      where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } },
       select: { id: true, status: true, version: true, month: true, delivery_state: true, send_on: true, delivery_note: true, class: { select: { id: true, name: true } } },
     });
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true } });

@@ -13,7 +13,7 @@ export class ClassReportSheetService {
   static async forStudent(classId: string, month: string, studentId: string, principal: AuthPrincipal): Promise<ClassReportSheetResponse> {
     // The access, and that the student is in the class and the report exists, are asked of the student's own report.
     await StudentReportService.get(classId, month, studentId, principal);
-    const report = await prismaClient.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: new Date(`${month}-01T00:00:00.000Z`) } }, select: { id: true } });
+    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: new Date(`${month}-01T00:00:00.000Z`) } }, select: { id: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     return ClassReportSheetService.build(report.id, studentId);
   }

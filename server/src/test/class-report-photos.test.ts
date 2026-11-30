@@ -57,7 +57,7 @@ const upload = async (student: string, cookie: string, bytes: Uint8Array | Buffe
 };
 const send = async (method: "GET" | "PUT" | "DELETE", url: string, cookie: string) => web.request(url, { method, headers: { cookie, ...(method === "GET" ? {} : { origin: env.APP_BASE_URL }) } });
 const studentReport = async (student: string, cookie: string) => ((await (await send("GET", base(student), cookie)).json()) as { data: StudentReportResponse }).data;
-const setStatus = (status: ClassReportStatus) => prismaClient.classReport.update({ where: { class_id_month: { class_id: classId, month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status } });
+const setStatus = (status: ClassReportStatus) => prismaClient.classReport.update({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status } });
 
 async function guardianSignIn(email: string) {
   testOutbox.length = 0;

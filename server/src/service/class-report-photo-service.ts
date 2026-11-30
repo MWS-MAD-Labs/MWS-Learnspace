@@ -24,7 +24,7 @@ const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 export class ClassReportPhotoService {
   // The photos of a student's report as the sheet lists them: the main one first, then the oldest.
   private static async context(classId: string, month: string, studentId: string) {
-    const report = await prismaClient.classReport.findUnique({ where: { class_id_month: { class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
+    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     const student = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId, is_active: true }, select: { id: true } });
     if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);

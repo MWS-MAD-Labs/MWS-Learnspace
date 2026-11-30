@@ -1,0 +1,211 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import sharp from "sharp";
+import { web } from "../application/web";
+import { ClassReportStatus } from "../constants/class-report";
+import { LIMITS } from "../constants/limits";
+import { TeacherRole } from "../generated/prisma/client";
+import { env } from "../lib/env";
+import { prismaClient } from "../lib/prisma";
+import type { MidOverviewResponse, MidSemesterReportResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
+import { Permission } from "../permissions";
+import { ClassSyncService } from "../service/class-sync-service";
+import { StudentSyncService } from "../service/student-sync-service";
+import { centralId } from "./academic-fixtures";
+import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
+import { FakeCentral, hubCookie } from "./fake-hub";
+import { centralStudent, findTestStudents } from "./student-fixtures";
+import { createPersonTracker, type TestPerson } from "./test-utils";
+
+const people = createPersonTracker();
+const homeroom = people.create("mid-homeroom");
+const danceTeacher = people.create("mid-dance");
+const mathTeacher = people.create("mid-math");
+const coordinator = people.create("mid-coordinator");
+const principal = people.create("mid-principal");
+const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
+const COORDINATOR = [Permission.STUDENTS_READ_ALL, Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION];
+const PRINCIPAL = [Permission.STUDENTS_READ_ALL, Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.SCOPE_ORGANIZATION];
+const TEXTS = { accomplishments: "Moves well.", areas_of_growth: "Keeps the tempo.", classroom_support: "Cues.", parental_support: "Practise.", closing: "Keep going!" };
+
+const signIn = (person: TestPerson, permissions: Permission[] = WRITER) => {
+  FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });
+  return hubCookie(person);
+};
+async function call<T>(method: "GET" | "PUT" | "POST" | "DELETE", url: string, cookie: string, body?: unknown) {
+  const res = await web.request(url, { method, headers: { cookie, ...(method === "GET" ? {} : { "content-type": "application/json" }) }, ...(method === "GET" ? {} : { body: JSON.stringify(body ?? {}) }) });
+  return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
+}
+const picture = () => sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 200, g: 120, b: 60 } } }).jpeg().toBuffer();
+
+let classId = "";
+let semester = "";
+let ana = "";
+let budi = "";
+let dance = "";
+let math = "";
+const base = () => `/api/classes/${classId}/mid-semester-reports/${semester}`;
+const report = async (person: TestPerson = homeroom, permissions: Permission[] = WRITER) => (await call<MidSemesterReportResponse>("GET", base(), await signIn(person, permissions))).body.data!;
+const student = async (id: string, person: TestPerson = homeroom, permissions: Permission[] = WRITER) => (await call<MidStudentReportResponse>("GET", `${base()}/students/${id}`, await signIn(person, permissions))).body.data!;
+const saveStudent = async (id: string, subject: string, person: TestPerson, body: Record<string, unknown>) => call<MidStudentReportResponse>("PUT", `${base()}/students/${id}/activities/${subject}`, await signIn(person), body);
+const saveFocus = async (subject: string, person: TestPerson, body: Record<string, unknown>) => call<MidSemesterReportResponse>("PUT", `${base()}/activities/${subject}`, await signIn(person), body);
+const upload = async (id: string, subject: string, person: TestPerson) => {
+  const form = new FormData();
+  form.set("file", new File([(await picture()) as BlobPart], "gallery.jpg", { type: "image/jpeg" }));
+  const res = await web.request(`${base()}/students/${id}/activities/${subject}/photos`, { method: "POST", headers: { cookie: await signIn(person), origin: env.APP_BASE_URL }, body: form });
+  return { status: res.status, body: (await res.json()) as { data?: MidStudentReportResponse; errors?: string } };
+};
+
+describe("the Mid Semester report of a class", () => {
+  beforeAll(async () => {
+    await deleteAllTestData();
+    await syncTestYear();
+    FakeCentral.classes([centralClass("1a")]);
+    const placed = (name: string, pillar: string | null) => ({ subject: testSubject(name), subject_id: centralId(`mid-${name}`), subject_name: testSubject(name), subject_pillar: pillar });
+    FakeCentral.assignments([
+      centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "mid-homeroom", homeroom.sub) }),
+      centralAssignment("1a", { ...placed("Dance", "PASSION"), workforce_member: memberFor(danceTeacher.email, "mid-dance", danceTeacher.sub) }),
+      centralAssignment("1a", { ...placed("Math", "INTELLECT"), workforce_member: memberFor(mathTeacher.email, "mid-math", mathTeacher.sub) }),
+      // A subject that is under no pillar is not an activity of this report.
+      centralAssignment("1a", { ...placed("Loose", null), workforce_member: memberFor("loose@millennia21.id", "mid-loose") }),
+    ]);
+    await ClassSyncService.syncClasses();
+    classId = (await findTestClasses()).find((row) => row.name === "Class 1a")!.id;
+    FakeCentral.students([centralStudent("ana", { current_class_id: centralId("1a"), full_name: "Ana Lestari" }), centralStudent("budi", { current_class_id: centralId("1a"), full_name: "Budi Santoso" })]);
+    await StudentSyncService.syncStudents();
+    const students = await findTestStudents();
+    ana = students.find((row) => row.full_name === "Ana Lestari")!.id;
+    budi = students.find((row) => row.full_name === "Budi Santoso")!.id;
+    semester = (await prismaClient.semester.findFirstOrThrow({ where: { central_id: { endsWith: "-s1" } }, orderBy: { created_at: "desc" } })).id;
+    dance = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Dance") } })).id;
+    math = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Math") } })).id;
+  });
+
+  afterAll(async () => {
+    FakeCentral.resetClasses();
+    await deleteAllTestData();
+    await people.cleanup();
+  });
+
+  it("is made with an activity for each subject under a pillar, grouped by pillar in the order of the philosophy, each with who writes it", async () => {
+    const res = await report();
+
+    expect(res.status).toBe(ClassReportStatus.DRAFT);
+    expect(res.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["PASSION", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
+    expect(res.pillars[0]!.activities[0]).toMatchObject({ learning_focus: "", version: 1, source: "SUBJECT_TEACHER", writers: [{ person_id: danceTeacher.sub }] });
+    expect(res.semester).toMatchObject({ position: 1, mid_date: "2026-09-30" });
+    expect(res.can_send).toBe(true);
+    expect(res.can_submit).toBe(false);
+  });
+
+  it("keeps the monthly report apart: both live in the same class and month without meeting", async () => {
+    const monthly = await call("GET", `/api/classes/${classId}/monthly-reports/2026-07`, await signIn(homeroom));
+    expect(monthly.status).toBe(200);
+    expect(await prismaClient.classReport.count({ where: { class_id: classId } })).toBe(2);
+  });
+
+  it("has the teacher of an activity write its learning focus, with a version, and no one else", async () => {
+    const before = (await report()).pillars[0]!.activities[0]!;
+
+    expect((await saveFocus(dance, mathTeacher, { expected_version: before.version, learning_focus: "x" })).status).toBe(403);
+    expect((await saveFocus(dance, homeroom, { expected_version: before.version, learning_focus: "x" })).status).toBe(403);
+    const written = await saveFocus(dance, danceTeacher, { expected_version: before.version, learning_focus: "  Basic steps.  " });
+    expect(written.body.data!.pillars[0]!.activities[0]).toMatchObject({ learning_focus: "Basic steps.", version: 2 });
+    expect((await saveFocus(dance, danceTeacher, { expected_version: 1, learning_focus: "late" })).status).toBe(409);
+    expect((await saveFocus(dance, danceTeacher, { expected_version: 2, learning_focus: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1) })).status).toBe(400);
+    expect((await saveFocus(dance, danceTeacher, { expected_version: 2, learning_focus: "x", extra: 1 })).status).toBe(400);
+  });
+
+  it("has the teacher of an activity write the texts about a student, once for each version, and refuses the rest", async () => {
+    const first = await saveStudent(ana, dance, danceTeacher, { expected_version: 0, ...TEXTS });
+
+    expect(first.status).toBe(200);
+    const row = first.body.data!.pillars.flatMap((group) => group.activities).find((activity) => activity.subject.id === dance)!;
+    expect(row).toMatchObject({ ...TEXTS, version: 1, learning_focus: "Basic steps.", can_write: true });
+    expect((await saveStudent(ana, dance, danceTeacher, { expected_version: 0, ...TEXTS })).status).toBe(409);
+    expect((await saveStudent(ana, dance, mathTeacher, { expected_version: 1, ...TEXTS })).status).toBe(403);
+    expect((await saveStudent(ana, dance, danceTeacher, { expected_version: 1, ...TEXTS, accomplishments: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1) })).status).toBe(400);
+    expect((await saveStudent(ana, dance, danceTeacher, { expected_version: 1, ...TEXTS, extra: "no" })).status).toBe(400);
+    expect((await saveStudent(crypto.randomUUID(), dance, danceTeacher, { expected_version: 0, ...TEXTS })).status).toBe(404);
+    // Another activity is another row, and the teacher of one does not see the other as writable.
+    const seen = await student(ana, danceTeacher);
+    expect(seen.pillars.flatMap((group) => group.activities).map((activity) => [activity.subject.name, activity.can_write])).toEqual([[testSubject("Dance"), true], [testSubject("Math"), false]]);
+    expect(seen.class_label).toBe("Grade 1 Class 1a");
+  });
+
+  it("counts a student done in an activity only with the focus and the four texts, and the closing line is free", async () => {
+    await saveStudent(budi, dance, danceTeacher, { expected_version: 0, ...TEXTS, closing: "" });
+    const overview = (await call<MidOverviewResponse>("GET", `${base()}/overview`, await signIn(homeroom))).body.data!;
+
+    expect(overview.activities.map((activity) => [activity.name, activity.pillar])).toEqual([[testSubject("Dance"), "PASSION"], [testSubject("Math"), "INTELLECT"]]);
+    const by = Object.fromEntries(overview.students.map((row) => [row.full_name, row.activities]));
+    expect(by["Ana Lestari"]).toEqual({ [dance]: "DONE", [math]: "EMPTY" });
+    expect(by["Budi Santoso"]![dance]).toBe("DONE");
+    await saveStudent(budi, dance, danceTeacher, { expected_version: 1, ...TEXTS, parental_support: "" });
+    const partial = (await call<MidOverviewResponse>("GET", `${base()}/overview`, await signIn(homeroom))).body.data!;
+    expect(partial.students.find((row) => row.full_name === "Budi Santoso")!.activities[dance]).toBe("PARTIAL");
+    await saveStudent(budi, dance, danceTeacher, { expected_version: 2, ...TEXTS });
+  });
+
+  it("keeps a Gallery for each activity of a student, up to the most photos, written by the teacher of the activity", async () => {
+    expect((await upload(ana, dance, mathTeacher)).status).toBe(403);
+    for (let count = 1; count <= LIMITS.MID_GALLERY_PHOTOS_MAX; count += 1) {
+      const added = await upload(ana, dance, danceTeacher);
+      expect(added.status).toBe(201);
+      expect(added.body.data!.pillars.flatMap((group) => group.activities).find((activity) => activity.subject.id === dance)!.photos).toHaveLength(count);
+    }
+    expect((await upload(ana, dance, danceTeacher)).status).toBe(409);
+    // The Gallery of another activity is its own.
+    expect((await upload(ana, math, mathTeacher)).status).toBe(201);
+    const seen = await student(ana, danceTeacher);
+    expect(seen.pillars.flatMap((group) => group.activities).map((activity) => activity.photos.length)).toEqual([LIMITS.MID_GALLERY_PHOTOS_MAX, 1]);
+
+    const photo = seen.pillars[0]!.activities[0]!.photos[0]!;
+    const shown = await web.request(`${base()}/students/${ana}/activities/${dance}/photos/${photo.id}`, { headers: { cookie: await signIn(homeroom) } });
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("content-type")).toBe("image/webp");
+    expect((await web.request(`${base()}/students/${ana}/activities/${math}/photos/${photo.id}`, { headers: { cookie: await signIn(homeroom) } })).status).toBe(404);
+    const removed = await call<MidStudentReportResponse>("DELETE", `${base()}/students/${ana}/activities/${dance}/photos/${photo.id}`, await signIn(danceTeacher));
+    expect(removed.status).toBe(200);
+    expect(removed.body.data!.pillars[0]!.activities[0]!.photos).toHaveLength(LIMITS.MID_GALLERY_PHOTOS_MAX - 1);
+  });
+
+  it("is sent by the homeroom teacher only when every student is done in every activity, then reviewed like the monthly report", async () => {
+    const early = await call("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: (await report()).version });
+    expect(early.status).toBe(409);
+    expect((await report()).not_ready_students).toBe(2);
+
+    // Everything is written: the math focus, and the math texts of both students.
+    const mathActivity = (await report()).pillars.flatMap((group) => group.activities).find((activity) => activity.subject.id === math)!;
+    await saveFocus(math, mathTeacher, { expected_version: mathActivity.version, learning_focus: "Fractions." });
+    for (const id of [ana, budi]) await saveStudent(id, math, mathTeacher, { expected_version: 0, ...TEXTS });
+    const ready = await report();
+    expect(ready).toMatchObject({ can_submit: true, not_ready_students: 0 });
+
+    expect((await call("POST", `${base()}/submit`, await signIn(mathTeacher), { expected_version: ready.version })).status).toBe(403);
+    expect((await call("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: ready.version + 5 })).status).toBe(409);
+    const sent = await call<MidSemesterReportResponse>("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: ready.version });
+    expect(sent.status).toBe(200);
+    expect(sent.body.data!.status).toBe(ClassReportStatus.COORDINATOR_REVIEW);
+    // Sent, it is locked.
+    expect((await saveStudent(ana, math, mathTeacher, { expected_version: 1, ...TEXTS })).status).toBe(409);
+    expect((await upload(ana, math, mathTeacher)).status).toBe(409);
+
+    const version = sent.body.data!.version;
+    expect((await call("POST", `${base()}/coordinator-decision`, await signIn(danceTeacher, WRITER), { command: "APPROVE", comment: "", expected_version: version })).status).toBe(403);
+    const first = await call<MidSemesterReportResponse>("POST", `${base()}/coordinator-decision`, await signIn(coordinator, COORDINATOR), { command: "APPROVE", comment: "", expected_version: version });
+    expect(first.body.data!.status).toBe(ClassReportStatus.DIRECTOR_REVIEW);
+    const back = await call<MidSemesterReportResponse>("POST", `${base()}/director-decision`, await signIn(principal, PRINCIPAL), { command: "REQUEST_REVISION", comment: "Add more.", expected_version: first.body.data!.version });
+    expect(back.body.data!.status).toBe(ClassReportStatus.REVISION_REQUESTED);
+    expect(back.body.data!.reviews.map((review) => review.decision)).toEqual(["DIRECTOR_REVISION_REQUESTED", "COORDINATOR_APPROVED", "SUBMITTED"]);
+    // Sent back, it can be written again.
+    expect((await saveStudent(ana, math, mathTeacher, { expected_version: 1, ...TEXTS, closing: "Again" })).status).toBe(200);
+  });
+
+  it("refuses a semester that is not the class's, has no mid date, or is not a uuid", async () => {
+    expect((await call("GET", `/api/classes/${classId}/mid-semester-reports/not-a-uuid`, await signIn(homeroom))).status).toBe(400);
+    expect((await call("GET", `/api/classes/${classId}/mid-semester-reports/${crypto.randomUUID()}`, await signIn(homeroom))).status).toBe(404);
+    await prismaClient.semester.update({ where: { id: semester }, data: { half_end_date: null } });
+    expect((await call("GET", base(), await signIn(homeroom))).status).toBe(409);
+    await prismaClient.semester.update({ where: { id: semester }, data: { half_end_date: new Date("2026-09-30") } });
+  });
+});
