@@ -254,3 +254,16 @@ export const writerInitials = (name: string): string =>
 
 // How far the class is on one subject of the month.
 export const reportSubjectProgress = (overview: ReportOverview, subjectId: string) => progressCounts(overview.students.map((row) => ({ id: row.id, state: row.subjects[subjectId] ?? ReportProgress.EMPTY })));
+
+// The writers a card names: the first few, and how many more there are, which a count opens in full.
+export function visibleWriters<T>(writers: readonly T[], max = 2): { shown: T[]; rest: T[] } {
+  return writers.length <= max + 1 ? { shown: [...writers], rest: [] } : { shown: writers.slice(0, max), rest: writers.slice(max) };
+}
+
+export const MANY_SUBJECTS = 12;
+
+// Which groups of subjects are open at first: what the person writes and what Homeroom holds always, the pillars unless there are many subjects.
+export function defaultOpenGroups(groups: readonly { key: string; items: readonly unknown[] }[]): Record<string, boolean> {
+  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  return Object.fromEntries(groups.map((group) => [group.key, group.key === "mine" || group.key === "homeroom" || total <= MANY_SUBJECTS]));
+}

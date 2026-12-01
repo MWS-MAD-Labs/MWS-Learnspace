@@ -102,8 +102,24 @@ describe("the monthly report tab of a class", () => {
     mockApi(routes(true));
     render(ReportPage);
 
-    expect(await screen.findByRole("heading", { name: "Yours" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Yours/ })).toBeInTheDocument();
     expect(screen.getAllByText("Yours").length).toBeGreaterThan(1);
+  });
+
+  it("folds the groups of pillars when the class has many subjects, keeps Yours open, and opens a group with its button", async () => {
+    const many = Array.from({ length: 14 }, (_, index) => section(index === 0, { subject: { id: `5b000000-0000-4000-8000-${String(index).padStart(12, "0")}`, name: `Subject ${index}`, pillar: null } }));
+    mockApi({ ...routes(true), [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { subjects: many }))] });
+    render(ReportPage);
+
+    const yours = await screen.findByRole("button", { name: /^Yours/ });
+    expect(yours).toHaveAttribute("aria-expanded", "true");
+    const pillar = screen.getByRole("button", { name: /^Other Subjects/ });
+    expect(pillar).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Subject 5")).toBeNull();
+
+    await userEvent.click(pillar);
+    expect(pillar).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Subject 5")).toBeInTheDocument();
   });
 
   it("shows how far each subject is and the way to where it is written, in the report of the first student still to write", async () => {

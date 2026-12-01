@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ClassReportStatus, MidProgress } from "#lib/constants/class-report.ts";
 import { ReportPillar } from "#lib/constants/class-report.ts";
-import { reportGroups } from "#lib/utils/class-report.ts";
+import { defaultOpenGroups, reportGroups, visibleWriters } from "#lib/utils/class-report.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import { midActivityNeeds, midActivityProgress, midWrittenSentence, writerInitials, midNotReadyRows, midPhotoIssue, midRailRows, midSemesters, midStudentsDone, readSemester } from "#lib/utils/mid-report.ts";
 import { validAcademicYear } from "./academic-fixtures.ts";
@@ -105,5 +105,18 @@ describe("the groups of a report", () => {
 
   it("has no group for what nobody has", () => {
     expect(reportGroups([item("math", ReportPillar.INTELLECT, false, false)], () => false, (row) => row.pillar).map((group) => group.key)).toEqual(["INTELLECT"]);
+  });
+});
+
+describe("many subjects on the page of a class", () => {
+  it("names the first two writers and counts the rest, unless only one more would be hidden", () => {
+    expect(visibleWriters(["a", "b", "c"])).toEqual({ shown: ["a", "b", "c"], rest: [] });
+    expect(visibleWriters(["a", "b", "c", "d"])).toEqual({ shown: ["a", "b"], rest: ["c", "d"] });
+  });
+
+  it("opens Yours and Held by Homeroom always, and the pillars only while the subjects are few", () => {
+    const groups = (count: number) => [{ key: "mine", items: [1] }, { key: "homeroom", items: [1] }, { key: "INTELLECT", items: Array.from({ length: count }, () => 1) }];
+    expect(defaultOpenGroups(groups(5))).toEqual({ mine: true, homeroom: true, INTELLECT: true });
+    expect(defaultOpenGroups(groups(11))).toEqual({ mine: true, homeroom: true, INTELLECT: false });
   });
 });

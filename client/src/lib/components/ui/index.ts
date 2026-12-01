@@ -42,3 +42,4 @@ export { default as TabRow } from "./TabRow.svelte";
 export { default as Textarea } from "./Textarea.svelte";
 export { default as TextInput } from "./TextInput.svelte";
 export { default as Toaster } from "./Toaster.svelte";
+export { default as CollapsibleGroup } from "./CollapsibleGroup.svelte";

@@ -122,6 +122,18 @@ describe("the Mid Semester tab of a class", () => {
     expect(screen.getByText(/written inside the report of every student/)).toBeInTheDocument();
   });
 
+  it("folds the pillars when the class has many activities, keeps the ones the person writes open, and shows the rest with its button", async () => {
+    const many = Array.from({ length: 14 }, (_, index) => activity(`5c000000-0000-4000-8000-${String(index).padStart(12, "0")}`, `Activity ${index}`, { can_write: index === 0 }));
+    mockApi({ ...routes(), [midReportPath(CLASS_ID, SEMESTER)]: [ok(report({ pillars: [{ pillar: "INTELLECT", activities: many }] }))] });
+    render(ClassPage);
+
+    expect(await screen.findByRole("button", { name: /^Yours/ })).toHaveAttribute("aria-expanded", "true");
+    const pillar = screen.getByRole("button", { name: /^Intellect/ });
+    expect(pillar).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(pillar);
+    expect(await screen.findByText("Activity 7")).toBeInTheDocument();
+  });
+
   it("says so when no semester of the year has a mid semester date", async () => {
     mockApi({ [ApiPath.CLASSES]: [ok([klass])], [ApiPath.ACADEMIC_YEARS]: [ok([{ ...YEAR, semesters: YEAR.semesters.map((semester) => ({ ...semester, half_end_date: null })) }])] });
     render(ClassPage);

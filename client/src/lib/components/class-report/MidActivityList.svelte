@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Avatar, Badge } from "#lib/components/ui/index.ts";
+  import { Avatar, Badge, CollapsibleGroup, ListPopover } from "#lib/components/ui/index.ts";
   import { HOMEROOM_BADGE, MidReportText, YOURS_LABEL } from "#lib/constants/class-report.ts";
   import { classMidReportStudentRoute } from "#lib/constants/routes.ts";
-  import { reportGroups } from "#lib/utils/class-report.ts";
+  import { defaultOpenGroups, reportGroups, visibleWriters } from "#lib/utils/class-report.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { midActivityItems, midActivityProgress, midSectionId, midWrittenSentence, writerInitials } from "#lib/utils/mid-report.ts";
   import type { MidOverview, MidReport } from "#lib/validation/mid-report.ts";
@@ -11,14 +11,19 @@
   let { classId, semesterId, pillars, overview }: { classId: string; semesterId: string; pillars: MidReport["pillars"]; overview: MidOverview } = $props();
 
   const href = (studentId: string, subjectId: string) => `${classMidReportStudentRoute(classId, studentId, semesterId)}#${midSectionId(subjectId)}`;
+  const groups = $derived(reportGroups(midActivityItems(pillars), (item) => item.can_write, (item) => item.pillar));
+  // What is folded: set by the person; until they choose, the first view of the groups.
+  let folded = $state<Record<string, boolean>>({});
+  const openOf = (key: string) => folded[key] ?? defaultOpenGroups(groups)[key] ?? true;
   const share = (count: number, total: number) => (total === 0 ? 0 : Math.round((count / total) * 100));
 </script>
 
 <p class="hint">{MidReportText.ACTIVITIES_HINT}</p>
-{#each reportGroups(midActivityItems(pillars), (item) => item.can_write, (item) => item.pillar) as group (group.key)}
-  <h3 class="pillar">{group.label}</h3>
+{#each groups as group (group.key)}
+  <CollapsibleGroup id="activities-{group.key}" title={group.label} count={group.items.length} open={openOf(group.key)} ontoggle={(next) => (folded[group.key] = next)}>
   <ul class="cards">
     {#each group.items as activity (activity.subject.id)}
+      {@const names = visibleWriters(activity.writers)}
       {@const progress = midActivityProgress(overview, activity.subject.id)}
       <li class="card" class:mine={activity.can_write}>
         <div class="top">
@@ -31,9 +36,12 @@
         <div class="writers">
           <span class="sub">{MidReportText.WRITTEN_BY}</span>
           <ul class="chips">
-            {#each activity.writers as writer (writer.person_id)}
+            {#each names.shown as writer (writer.person_id)}
               <li class="chip"><Avatar text={writerInitials(writer.name)} />{writer.name}</li>
             {/each}
+            {#if names.rest.length > 0}
+              <li><ListPopover id="writers-{activity.subject.id}" label="+{names.rest.length}" dialogLabel="{MidReportText.WRITTEN_BY}: {activity.subject.name}" groups={[{ items: activity.writers.map((writer) => ({ label: writer.name })) }]} /></li>
+            {/if}
           </ul>
         </div>
         <div class="progress">
@@ -50,6 +58,7 @@
       </li>
     {/each}
   </ul>
+  </CollapsibleGroup>
 {/each}
 
 <style lang="scss">
@@ -60,14 +69,6 @@
     font-size: var(--text-sm);
   }
 
-  .pillar {
-    margin: var(--space-4) 0 var(--space-2);
-    padding-bottom: var(--space-1);
-    border-bottom: 2px solid var(--color-primary);
-    color: var(--color-primary);
-    font-size: var(--text-md);
-    font-weight: 700;
-  }
 
   .cards {
     display: grid;
@@ -81,8 +82,8 @@
   .card {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);

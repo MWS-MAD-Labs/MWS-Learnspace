@@ -1,23 +1,28 @@
 <script lang="ts">
-  import { Avatar, Badge } from "#lib/components/ui/index.ts";
+  import { Avatar, Badge, CollapsibleGroup, ListPopover } from "#lib/components/ui/index.ts";
   import { ClassReportText, HOMEROOM_BADGE, SCALE_LABEL, SCALE_LEVEL_NAMES, YOURS_LABEL } from "#lib/constants/class-report.ts";
   import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
-  import { reportGroups, reportSectionId, reportSubjectProgress, sectionReady, writtenSentence, writerInitials } from "#lib/utils/class-report.ts";
+  import { defaultOpenGroups, reportGroups, reportSectionId, reportSubjectProgress, sectionReady, visibleWriters, writtenSentence, writerInitials } from "#lib/utils/class-report.ts";
   import type { ReportOverview, ReportSection } from "#lib/validation/class-report.ts";
 
   // The subjects of the month by pillar: a card for each with its scale, who writes it, how far the class is, and the way to where it is written, in the report of a student.
   let { classId, sections, overview }: { classId: string; sections: readonly ReportSection[]; overview: ReportOverview } = $props();
 
   const href = (studentId: string, subjectId: string) => `${classMonthlyReportStudentRoute(classId, studentId, overview.month)}#${reportSectionId(subjectId)}`;
+  const groups = $derived(reportGroups(sections, (item) => item.can_write, (item) => item.subject.pillar));
+  // What is folded: set by the person; until they choose, the first view of the groups.
+  let folded = $state<Record<string, boolean>>({});
+  const openOf = (key: string) => folded[key] ?? defaultOpenGroups(groups)[key] ?? true;
   const share = (count: number, total: number) => (total === 0 ? 0 : Math.round((count / total) * 100));
 </script>
 
 <p class="hint">{ClassReportText.SUBJECTS_HINT}</p>
-{#each reportGroups(sections, (item) => item.can_write, (item) => item.subject.pillar) as group (group.key)}
-  <h3 class="pillar">{group.label}</h3>
+{#each groups as group (group.key)}
+  <CollapsibleGroup id="subjects-{group.key}" title={group.label} count={group.items.length} open={openOf(group.key)} ontoggle={(next) => (folded[group.key] = next)}>
   <ul class="cards">
     {#each group.items as section (section.subject.id)}
+      {@const names = visibleWriters(section.writers)}
       {@const progress = reportSubjectProgress(overview, section.subject.id)}
       <li class="card" class:mine={section.can_write}>
         <div class="top">
@@ -37,11 +42,14 @@
         <div class="writers">
           <span class="sub">{ClassReportText.WRITTEN_BY}</span>
           <ul class="chips">
-            {#each section.writers as writer (writer.person_id)}
+            {#each names.shown as writer (writer.person_id)}
               <li class="chip"><Avatar text={writerInitials(writer.name)} />{writer.name}</li>
             {:else}
               <li class="sub">{ClassReportText.NO_REPORT}</li>
             {/each}
+            {#if names.rest.length > 0}
+              <li><ListPopover id="writers-{section.subject.id}" label="+{names.rest.length}" dialogLabel="{ClassReportText.WRITTEN_BY}: {section.subject.name}" groups={[{ items: section.writers.map((writer) => ({ label: writer.name })) }]} /></li>
+            {/if}
           </ul>
         </div>
         <div class="progress">
@@ -58,6 +66,7 @@
       </li>
     {/each}
   </ul>
+  </CollapsibleGroup>
 {/each}
 
 <style lang="scss">
@@ -68,14 +77,6 @@
     font-size: var(--text-sm);
   }
 
-  .pillar {
-    margin: var(--space-4) 0 var(--space-2);
-    padding-bottom: var(--space-1);
-    border-bottom: 2px solid var(--color-primary);
-    color: var(--color-primary);
-    font-size: var(--text-md);
-    font-weight: 700;
-  }
 
   .cards {
     display: grid;
@@ -89,8 +90,8 @@
   .card {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -127,7 +128,7 @@
   .progress {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 2px;
   }
 
   .levels,

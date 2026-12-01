@@ -101,9 +101,18 @@ const CLASS_SPECS: readonly ClassSpec[] = [
 ];
 
 // The subjects of every grade and the pillar of each. Mindfulness, Universal Support and PBL are held by the homeroom teachers: no subject teacher has them.
-const SUBJECTS_OF_GRADE = ["Mathematics", "English", "Science", "Mindfulness", "Universal Support", "PBL"] as const;
-const HOMEROOM_HELD = new Set<string>(["Mindfulness", "Universal Support", "PBL"]);
-const PILLARS: Record<string, string> = { Science: "NATURALISTIC_ABILITY", Mindfulness: "SPIRITUAL_WELL_BEING", "Universal Support": "SOCIAL_RESPONSIBILITY", PBL: "PASSION" };
+// MANY_SUBJECTS=24 adds that many electives to every grade, under every pillar, every fifth held by Homeroom, to see how the pages of a class look with many subjects.
+const MANY_PILLARS = ["ARTISTIC_ABILITY", "PRACTICAL_SKILLS", "PASSION", "INTELLECT", "NATURALISTIC_ABILITY", "EXCELLENCE", "SOCIAL_RESPONSIBILITY", "SPIRITUAL_WELL_BEING"];
+const ELECTIVES = Array.from({ length: Math.min(Number(process.env.MANY_SUBJECTS ?? 0) || 0, 36) }, (_, index) => `Elective ${index + 1}`);
+const SUBJECTS_OF_GRADE = ["Mathematics", "English", "Science", "Mindfulness", "Universal Support", "PBL", ...ELECTIVES];
+const HOMEROOM_HELD = new Set<string>(["Mindfulness", "Universal Support", "PBL", ...ELECTIVES.filter((_, index) => index % 5 === 4)]);
+const PILLARS: Record<string, string> = {
+  Science: "NATURALISTIC_ABILITY",
+  Mindfulness: "SPIRITUAL_WELL_BEING",
+  "Universal Support": "SOCIAL_RESPONSIBILITY",
+  PBL: "PASSION",
+  ...Object.fromEntries(ELECTIVES.map((name, index) => [name, MANY_PILLARS[index % MANY_PILLARS.length]!])),
+};
 
 const FIRST_NAMES = ["Alya", "Budi", "Citra", "Dimas", "Eka", "Farah", "Galih", "Hana", "Indra", "Jihan", "Kirana", "Lukman", "Maya", "Nadia", "Oka", "Putri", "Raka", "Salsa", "Tegar", "Umar", "Vina", "Wulan", "Xavier", "Yuni", "Zaki"];
 const LAST_NAMES = ["Pratama", "Santoso", "Wijaya", "Lestari", "Hidayat", "Kusuma", "Permata", "Saputra"];
@@ -223,6 +232,11 @@ function build(today: string): Data {
     { class_id: kindergarten.class_id, role: "SUBJECT_TEACHER", subject: "English", subject_id: subjectId("English"), subject_name: "English", subject_pillar: pillarOf("English"), workforce_member: member(actorById("guru-mapel-tk")!) },
     { class_id: juniorHigh.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", subject_id: subjectId("Mathematics"), subject_name: "Mathematics", subject_pillar: pillarOf("Mathematics"), workforce_member: member(actorById("guru-mapel-smp")!) },
   );
+  // The electives of Grade 1 Alpha that are not held by Homeroom are taught by the three subject teachers of the class in turn.
+  const teachers = ["guru-math", "guru-english", "guru-mapel"];
+  ELECTIVES.filter((name) => !HOMEROOM_HELD.has(name)).forEach((name, index) => {
+    assignments.push({ class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: name, subject_id: subjectId(name), subject_name: name, subject_pillar: pillarOf(name), workforce_member: member(actorById(teachers[index % teachers.length]!)!) });
+  });
   const beta = classes.find((klass) => klass.key === "g1-beta")!;
   assignments.push({ class_id: beta.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", subject_id: subjectId("Mathematics"), subject_name: "Mathematics", subject_pillar: pillarOf("Mathematics"), workforce_member: member(actorById("guru-mapel")!) });
 
