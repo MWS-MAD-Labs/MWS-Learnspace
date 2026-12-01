@@ -39,12 +39,20 @@ const ACTIVITIES = [
 ] as const;
 const PHOTOS = [3, 2, 4, 1];
 
+// The texts speak of the half of the semester or of the whole of it, as the report does.
+const WHOLE = KIND === "SEMESTER";
 const texts = (first: string, activity: (typeof ACTIVITIES)[number]) => ({
-  accomplishments: `${first} has shown steady and thoughtful progress in ${activity.name}. ${first} joins the lessons with curiosity, asks a question when an idea is unclear, and uses ${activity.skill} with growing confidence. Recent work shows careful planning, attention to detail and a willingness to try again after feedback. ${first} also helps classmates kindly when they are stuck.`,
-  areas_of_growth: `${first} can keep growing by slowing down at the start of a task to plan the steps, and by checking the finished work against what was asked. Sharing ideas aloud more often in discussion will help ${first} practise explaining reasoning clearly.`,
+  accomplishments: WHOLE
+    ? `Over the whole semester ${first} has shown steady and thoughtful progress in ${activity.name}. ${first} joined the lessons with curiosity, asked a question when an idea was unclear, and used ${activity.skill} with growing confidence from the first weeks to the last. The work of the semester shows careful planning, attention to detail and a willingness to try again after feedback, and ${first} often helped classmates kindly when they were stuck.`
+    : `${first} has shown steady and thoughtful progress in ${activity.name}. ${first} joins the lessons with curiosity, asks a question when an idea is unclear, and uses ${activity.skill} with growing confidence. Recent work shows careful planning, attention to detail and a willingness to try again after feedback. ${first} also helps classmates kindly when they are stuck.`,
+  areas_of_growth: WHOLE
+    ? `In the next semester ${first} can keep growing by slowing down at the start of a task to plan the steps, and by checking the finished work against what was asked. Sharing ideas aloud more often in discussion will help ${first} practise explaining reasoning clearly.`
+    : `${first} can keep growing by slowing down at the start of a task to plan the steps, and by checking the finished work against what was asked. Sharing ideas aloud more often in discussion will help ${first} practise explaining reasoning clearly.`,
   classroom_support: `In class we give ${first} short checklists, worked examples and time to rehearse before sharing. Quiet check-ins during independent work help ${first} feel safe to ask for help, and partner work lets ${first} learn by explaining to others.`,
-  parental_support: `At home, please invite ${first} to talk about what was practised in ${activity.name} each week and to show one example. About fifteen minutes of regular practice helps more than one long session, and praising effort and strategies keeps motivation high.`,
-  closing: `Keep your spirit, ${first}! We are proud of your effort in ${activity.name}.`,
+  parental_support: WHOLE
+    ? `During the break and in the next semester, please invite ${first} to talk about what was practised in ${activity.name} and to show one example. About fifteen minutes of regular practice helps more than one long session, and praising effort and strategies keeps motivation high.`
+    : `At home, please invite ${first} to talk about what was practised in ${activity.name} each week and to show one example. About fifteen minutes of regular practice helps more than one long session, and praising effort and strategies keeps motivation high.`,
+  closing: WHOLE ? `A wonderful semester, ${first}! We are proud of your effort in ${activity.name}.` : `Keep your spirit, ${first}! We are proud of your effort in ${activity.name}.`,
 });
 
 // A picture of the size a camera gives, a colour and a label, so the photos can be told apart.
@@ -75,7 +83,7 @@ try {
     const row = report.pillars.flatMap((group) => group.activities).find((item) => item.subject.name === activity.name);
     if (!row) throw new Error(`${activity.name} is not an activity of the class: is it under a pillar? Run bun run uat:sync`);
     subjectIds.set(activity.name, row.subject.id);
-    report = await MidSemesterReportService.saveFocus(KIND, klass.id, semester.id, row.subject.id, { expected_version: row.version, learning_focus: `Up until mid-semester, students have been exploring ${activity.topic}. They practised ${activity.skill} through guided tasks, small group work and short projects, and explained their choices to classmates.` }, writers.get(activity.writer)!);
+    report = await MidSemesterReportService.saveFocus(KIND, klass.id, semester.id, row.subject.id, { expected_version: row.version, learning_focus: `${WHOLE ? "Throughout the semester" : "Up until mid-semester"}, students have been exploring ${activity.topic}. They practised ${activity.skill} through guided tasks, small group work and short projects, and explained their choices to classmates.` }, writers.get(activity.writer)!);
   }
 
   const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true, full_name: true, nick_name: true } });

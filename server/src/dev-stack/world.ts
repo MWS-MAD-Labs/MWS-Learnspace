@@ -314,16 +314,17 @@ export class DevWorld {
     return this.data.supports;
   }
 
-  // A mother for every student, plus a father shared by the first two students (one parent of two children) and a
-  // guardian with the same address as that father's. The last student has none, so a student without a guardian shows.
+  // A mother and a father for every student, the father shared by the first two students (one parent of two children). The last student has none,
+  // so a student without a guardian shows.
   guardians(): CentralGuardianRow[] {
     const students = this.data.students;
     const shared = students.slice(0, 2);
     return students.slice(0, -1).flatMap((student, index): CentralGuardianRow[] => [
       { id: `dev-guardian-mother-${student.id}`, student_id: student.id, full_name: `Ibu ${student.nick_name}`, email: `ibu.${student.nick_name.toLowerCase()}.${index + 1}@parents.dev.local`, type: "MOTHER", is_primary: true, phone: `0812-5550-${String(index + 1).padStart(4, "0")}` },
-      ...(shared.includes(student)
-        ? [{ id: `dev-guardian-father-${student.id}`, student_id: student.id, full_name: "Ayah Bersama", email: "ayah.bersama@parents.dev.local", type: "FATHER" as const, is_primary: false, phone: "0813-7770-0001" }]
-        : []),
+      // The first two students share a father; every other student has a father of their own.
+      shared.includes(student)
+        ? { id: `dev-guardian-father-${student.id}`, student_id: student.id, full_name: "Ayah Bersama", email: "ayah.bersama@parents.dev.local", type: "FATHER" as const, is_primary: false, phone: "0813-7770-0001" }
+        : { id: `dev-guardian-father-${student.id}`, student_id: student.id, full_name: `Ayah ${student.nick_name}`, email: `ayah.${student.nick_name.toLowerCase()}.${index + 1}@parents.dev.local`, type: "FATHER" as const, is_primary: false, phone: `0813-6660-${String(index + 1).padStart(4, "0")}` },
     ]);
   }
 
