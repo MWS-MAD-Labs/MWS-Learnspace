@@ -111,6 +111,20 @@ describe("the Mid Semester tab of a class", () => {
     expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester?semester=${SECOND}`, { replaceState: true });
   });
 
+  it("has a card for each activity with who writes it, how far the class is, and the way to the report of the first student still to write", async () => {
+    mockApi(routes());
+    render(ClassPage);
+
+    expect(await screen.findByText("1 of 2 students written")).toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: "Write in Student Report" });
+    // Dance: Ana is done, so Budi is the first still to write; Math: Ana is in progress, so she is.
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      `/classes/${CLASS_ID}/mid-semester/students/${BUDI}?semester=${SEMESTER}#mid-activity-${DANCE}`,
+      `/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}#mid-activity-${MATH}`,
+    ]);
+    expect(screen.getByText(/written inside the report of every student/)).toBeInTheDocument();
+  });
+
   it("says so when no semester of the year has a mid semester date", async () => {
     mockApi({ [ApiPath.CLASSES]: [ok([klass])], [ApiPath.ACADEMIC_YEARS]: [ok([{ ...YEAR, semesters: YEAR.semesters.map((semester) => ({ ...semester, half_end_date: null })) }])] });
     render(ClassPage);

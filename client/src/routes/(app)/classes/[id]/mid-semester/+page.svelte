@@ -5,12 +5,13 @@
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
+  import MidActivityList from "#lib/components/class-report/MidActivityList.svelte";
   import MidOverview from "#lib/components/class-report/MidOverview.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { MidReportText, PILLAR_LABEL } from "#lib/constants/class-report.ts";
+  import { MidReportText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMidReportRoute, classMidReportStudentRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -52,20 +53,7 @@
       {#if report.report.pillars.length === 0}
         <p class="muted">{MidReportText.NO_ACTIVITIES}</p>
       {:else}
-        {#each report.report.pillars as group (group.pillar)}
-          <h3 class="pillar">{PILLAR_LABEL[group.pillar]}</h3>
-          <dl class="read">
-            {#each group.activities as activity (activity.subject.id)}
-              <div>
-                <dt>{activity.subject.name}</dt>
-                <dd>
-                  <span class="sub">{MidReportText.WRITTEN_BY}</span>
-                  <ul class="lines">{#each activity.writers as writer (writer.person_id)}<li>{writer.name}</li>{/each}</ul>
-                </dd>
-              </div>
-            {/each}
-          </dl>
-        {/each}
+        <MidActivityList {classId} semesterId={report.semesterId} pillars={report.report.pillars} overview={report.overview} />
       {/if}
     </IepDocSection>
   </ReportShell>
@@ -84,39 +72,5 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  .pillar {
-    margin: var(--space-3) 0 var(--space-2);
-    padding-bottom: var(--space-1);
-    border-bottom: 2px solid var(--color-primary);
-    color: var(--color-primary);
-    font-size: var(--text-md);
-    font-weight: 700;
-  }
-
-  .read {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    gap: var(--space-4);
-    margin: 0;
-  }
-
-  dt {
-    font-weight: 600;
-  }
-
-  dd {
-    margin: 0;
-  }
-
-  .sub {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .lines {
-    margin: 0;
-    padding-left: var(--space-5);
   }
 </style>

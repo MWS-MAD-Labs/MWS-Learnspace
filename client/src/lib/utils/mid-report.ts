@@ -28,6 +28,25 @@ export function midRailRows(semesters: readonly Semester[], selected: string, st
 
 export const midSectionId = (subjectId: string) => `mid-activity-${subjectId}`;
 
+// How far the class is on one activity: the students done, in progress and not started, and the first one still to write (or the first of all).
+export function midActivityProgress(overview: MidOverview, subjectId: string): { done: number; partial: number; empty: number; total: number; openStudentId: string | null } {
+  const states = overview.students.map((row) => ({ id: row.id, state: row.activities[subjectId] ?? MidProgress.EMPTY }));
+  const count = (wanted: MidProgress) => states.filter((row) => row.state === wanted).length;
+  const open = states.find((row) => row.state !== MidProgress.DONE) ?? states[0];
+  return { done: count(MidProgress.DONE), partial: count(MidProgress.PARTIAL), empty: count(MidProgress.EMPTY), total: states.length, openStudentId: open?.id ?? null };
+}
+
+export const midWrittenSentence = (done: number, total: number): string => `${done} of ${total} ${total === 1 ? "student" : "students"} written`;
+
+// The two letters on the chip of a writer.
+export const writerInitials = (name: string): string =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
+
 // An activity of a student has something to write while the learning focus or one of the four texts is empty.
 export const midActivityNeeds = (entry: Pick<MidStudentActivity, "learning_focus" | MidTextField>): boolean => entry.learning_focus.trim() === "" || MID_REQUIRED_TEXTS.some((field) => entry[field].trim() === "");
 

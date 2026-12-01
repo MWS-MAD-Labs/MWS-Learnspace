@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ClassReportStatus, MidProgress } from "#lib/constants/class-report.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
-import { midActivityNeeds, midNotReadyRows, midPhotoIssue, midRailRows, midSemesters, midStudentsDone, readSemester } from "#lib/utils/mid-report.ts";
+import { midActivityNeeds, midActivityProgress, midWrittenSentence, writerInitials, midNotReadyRows, midPhotoIssue, midRailRows, midSemesters, midStudentsDone, readSemester } from "#lib/utils/mid-report.ts";
 import { validAcademicYear } from "./academic-fixtures.ts";
 
 const YEAR = validAcademicYear();
@@ -64,5 +64,30 @@ describe("a photo for a gallery", () => {
     expect(midPhotoIssue(picture, 4)).toBe("The gallery has the most photos.");
     expect(midPhotoIssue({ ...picture, size: 0 }, 0)).not.toBeNull();
     expect(midPhotoIssue({ ...picture, type: "application/pdf" }, 0)).not.toBeNull();
+  });
+});
+
+describe("the progress of an activity", () => {
+  const overview = {
+    activities: [{ id: "a1", name: "Math", pillar: "INTELLECT" }],
+    students: [
+      { id: "s1", full_name: "Ana", nick_name: "Ana", activities: { a1: "DONE" } },
+      { id: "s2", full_name: "Budi", nick_name: "Budi", activities: { a1: "PARTIAL" } },
+      { id: "s3", full_name: "Cici", nick_name: "Cici", activities: {} },
+    ],
+  } as unknown as Parameters<typeof midActivityProgress>[0];
+
+  it("counts the students by state and points at the first one still to write, or the first of all when everyone is done", () => {
+    expect(midActivityProgress(overview, "a1")).toEqual({ done: 1, partial: 1, empty: 1, total: 3, openStudentId: "s2" });
+    const finished = { ...overview, students: overview.students.map((row) => ({ ...row, activities: { a1: "DONE" } })) } as typeof overview;
+    expect(midActivityProgress(finished, "a1")).toMatchObject({ done: 3, openStudentId: "s1" });
+    expect(midActivityProgress({ ...overview, students: [] }, "a1")).toEqual({ done: 0, partial: 0, empty: 0, total: 0, openStudentId: null });
+  });
+
+  it("says it in words and gives two letters for a writer", () => {
+    expect(midWrittenSentence(1, 1)).toBe("1 of 1 student written");
+    expect(midWrittenSentence(2, 5)).toBe("2 of 5 students written");
+    expect(writerInitials("Guru English Rina")).toBe("GE");
+    expect(writerInitials("  wali ")).toBe("W");
   });
 });
