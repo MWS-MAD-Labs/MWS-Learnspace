@@ -209,3 +209,24 @@ export const queueStages = (permissions: readonly string[]): ClassReportQueueSta
   ...(permissions.includes(Permission.REPORT_MANAGE) ? [ClassReportQueueStage.COORDINATOR] : []),
   ...(permissions.includes(Permission.REPORT_APPROVE) ? [ClassReportQueueStage.DIRECTOR] : []),
 ];
+
+// How many students are done, in progress and not started for one part of a report, and the first one still to write (or the first of all).
+export function progressCounts(rows: readonly { id: string; state: ReportProgress }[]): { done: number; partial: number; empty: number; total: number; openStudentId: string | null } {
+  const count = (wanted: ReportProgress) => rows.filter((row) => row.state === wanted).length;
+  const open = rows.find((row) => row.state !== ReportProgress.DONE) ?? rows[0];
+  return { done: count(ReportProgress.DONE), partial: count(ReportProgress.PARTIAL), empty: count(ReportProgress.EMPTY), total: rows.length, openStudentId: open?.id ?? null };
+}
+
+export const writtenSentence = (done: number, total: number): string => `${done} of ${total} ${total === 1 ? "student" : "students"} written`;
+
+// The two letters on the chip of a writer.
+export const writerInitials = (name: string): string =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
+
+// How far the class is on one subject of the month.
+export const reportSubjectProgress = (overview: ReportOverview, subjectId: string) => progressCounts(overview.students.map((row) => ({ id: row.id, state: row.subjects[subjectId] ?? ReportProgress.EMPTY })));

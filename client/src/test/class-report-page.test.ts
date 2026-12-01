@@ -97,6 +97,15 @@ describe("the monthly report tab of a class", () => {
     expect(screen.queryByText(/Exploring, Emerging/)).toBeNull();
     expect(screen.getByText("Learning Focus and Objectives")).toBeInTheDocument();
   });
+
+  it("shows how far each subject is and the way to where it is written, in the report of the first student still to write", async () => {
+    mockApi(routes(true));
+    render(ReportPage);
+
+    expect(await screen.findByText("0 of 1 student written")).toBeInTheDocument();
+    expect(screen.getByText(/written inside the report of every student/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Write in Student Report" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}#report-subject-${MATH}`);
+  });
 });
 
 const progressPath = classReportProgressPath(CLASS_ID);

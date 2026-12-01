@@ -1,0 +1,175 @@
+<script lang="ts">
+  import { Avatar, Badge } from "#lib/components/ui/index.ts";
+  import { ClassReportText, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+  import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
+  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { groupByPillar, reportSectionId, reportSubjectProgress, sectionReady, writtenSentence, writerInitials } from "#lib/utils/class-report.ts";
+  import type { ReportOverview, ReportSection } from "#lib/validation/class-report.ts";
+
+  // The subjects of the month by pillar: a card for each with its scale, who writes it, how far the class is, and the way to where it is written, in the report of a student.
+  let { classId, sections, overview }: { classId: string; sections: readonly ReportSection[]; overview: ReportOverview } = $props();
+
+  const href = (studentId: string, subjectId: string) => `${classMonthlyReportStudentRoute(classId, studentId, overview.month)}#${reportSectionId(subjectId)}`;
+  const share = (count: number, total: number) => (total === 0 ? 0 : Math.round((count / total) * 100));
+</script>
+
+<p class="hint">{ClassReportText.SUBJECTS_HINT}</p>
+{#each groupByPillar(sections) as group (group.pillar ?? "none")}
+  <h3 class="pillar">{group.label}</h3>
+  <ul class="cards">
+    {#each group.items as section (section.subject.id)}
+      {@const progress = reportSubjectProgress(overview, section.subject.id)}
+      <li class="card">
+        <div class="top">
+          <h4>{section.subject.name}</h4>
+          <Badge label={ClassReportText.FOCUS_SAVED} tone={sectionReady(section) ? BadgeTone.SUCCESS : BadgeTone.NEUTRAL} />
+        </div>
+        <div class="scale">
+          <span class="sub">{SCALE_LABEL[section.scale]}</span>
+          <ul class="levels">
+            {#each SCALE_LEVEL_NAMES[section.scale] as level (level)}<li class="level">{level}</li>{/each}
+          </ul>
+        </div>
+        <div class="writers">
+          <span class="sub">{ClassReportText.WRITTEN_BY}</span>
+          <ul class="chips">
+            {#each section.writers as writer (writer.person_id)}
+              <li class="chip"><Avatar text={writerInitials(writer.name)} />{writer.name}</li>
+            {:else}
+              <li class="sub">{ClassReportText.NO_REPORT}</li>
+            {/each}
+          </ul>
+        </div>
+        <div class="progress">
+          <span class="sub">{writtenSentence(progress.done, progress.total)}</span>
+          <span class="bar" aria-hidden="true">
+            <span class="done" style:width="{share(progress.done, progress.total)}%"></span>
+            <span class="partial" style:width="{share(progress.partial, progress.total)}%"></span>
+          </span>
+        </div>
+        {#if progress.openStudentId}
+          <a class="go" href={href(progress.openStudentId, section.subject.id)}>{progress.done === progress.total ? ClassReportText.OPEN_STUDENT : ClassReportText.WRITE_IN_STUDENT}</a>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/each}
+
+<style lang="scss">
+  .hint,
+  .sub {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .pillar {
+    margin: var(--space-4) 0 var(--space-2);
+    padding-bottom: var(--space-1);
+    border-bottom: 2px solid var(--color-primary);
+    color: var(--color-primary);
+    font-size: var(--text-md);
+    font-weight: 700;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+
+    h4 {
+      margin: 0;
+      font-size: var(--text-md);
+      font-weight: 700;
+    }
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .scale,
+  .writers,
+  .progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .levels,
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .level {
+    padding: 2px var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-accent);
+    font-size: var(--text-sm);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+
+  .chip :global(.avatar) {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .bar {
+    display: flex;
+    height: 0.375rem;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--color-accent);
+  }
+
+  .done {
+    background: var(--color-success);
+  }
+
+  .partial {
+    background: var(--color-warning);
+  }
+
+  .go {
+    margin-top: auto;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+</style>
