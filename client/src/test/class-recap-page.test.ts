@@ -22,9 +22,7 @@ const todayRecap = attendanceRecap(
 );
 const WEEK = recapPath(TODAY, TODAY);
 
-const headers = () => within(screen.getByRole("table")).getAllByRole("columnheader").map((header) => header.textContent?.trim());
-const bodyRow = (index = 0) => within(screen.getByRole("table")).getAllByRole("row")[index + 1]!;
-const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
+const summary = () => screen.getByLabelText(RecapText.SUMMARY);
 const SEMESTER_CHOICE = /^(Semester|Mid Semester|After Mid Semester) \d/;
 const tab = (name: string) => screen.getByRole("radio", { name });
 const tabNames = () => screen.getAllByRole("radio").map((radio) => radio.parentElement?.textContent?.trim());
@@ -48,15 +46,14 @@ describe("the attendance part of the class Overview", () => {
     vi.unstubAllGlobals();
   });
 
-  it("starts with five stable weekday slots for this week", async () => {
+  it("starts with this week and tells the class in a few numbers, with no table of the students", async () => {
     mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)] });
     render(RecapPage);
 
-    await screen.findByRole("table");
-    expect(headers()).toEqual(["No.", "NIS", "Student", "Mon 2 Nov", "Tue 3 Nov", "Wed 4 Nov", "Thu 5 Nov", "Fri 6 Nov", "Present", "Late", "Sick", "Excused", "Unexcused", RecapText.RATE]);
-    expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "P", "-", "-", "-", "-", "1", "0", "0", "0", "0", "100%"]);
-    expect(screen.getAllByLabelText("Future date")).toHaveLength(4);
-    expect(screen.getByText(RecapText.LEGEND)).toBeInTheDocument();
+    await screen.findByLabelText(RecapText.SUMMARY);
+    expect(summary()).toHaveTextContent("100%");
+    expect(within(summary()).getByText("Present").nextElementSibling).toHaveTextContent("1");
+    expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText(RecapText.THIS_WEEK)).toBeInTheDocument();
   });
 
@@ -64,12 +61,12 @@ describe("the attendance part of the class Overview", () => {
     const lastWeek = recapPath("2026-10-26", "2026-10-30");
     const fetch = mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)], [lastWeek]: [ok(attendanceRecap())] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
     expect(screen.getByRole("button", { name: RecapText.NEXT })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: RecapText.PREVIOUS }));
 
-    await vi.waitFor(() => expect(headers()).toContain("Fri 30 Oct"));
+    await vi.waitFor(() => expect(requested(fetch)).toContain(lastWeek));
     expect(requested(fetch)).toEqual([WEEK, lastWeek]);
     expect(screen.getByText(RecapText.LAST_WEEK)).toHaveAttribute("title", expect.stringContaining("Monday, 26 October 2026"));
     expect(screen.getByRole("button", { name: RecapText.NEXT })).not.toBeDisabled();
@@ -79,39 +76,32 @@ describe("the attendance part of the class Overview", () => {
     const month = recapPath("2026-11-01", TODAY);
     mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)], [month]: [ok(todayRecap)] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
 
     await choose(RecapText.MONTH);
 
     await vi.waitFor(() => expect(screen.getByText(RecapText.THIS_MONTH)).toBeInTheDocument());
-    expect(headers()).toEqual(["No.", "NIS", "Student", "Present", "Late", "Sick", "Excused", "Unexcused", RecapText.NOT_RECORDED, RecapText.RATE]);
-    expect(screen.queryByText(RecapText.LEGEND)).toBeNull();
   });
 
-  it("shows a day as one full status column", async () => {
+  it("shows a day", async () => {
     mockApi({ ...YEARS, [WEEK]: [ok(todayRecap), ok(todayRecap)] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
 
     await choose(RecapText.DAY);
 
-    await vi.waitFor(() => expect(headers()).toEqual(["No.", "NIS", "Student", RecapText.STATUS]));
-    expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "Present"]);
     expect(screen.getByText(RecapText.TODAY)).toHaveAttribute("title", "Monday, 2 November 2026");
   });
 
-  it("shows a semester as totals only, clamped to today", async () => {
+  it("shows a semester as numbers, clamped to today", async () => {
     const semester = recapPath("2026-07-01", "2026-10-01");
     const fetch = mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)], [semester]: [ok(attendanceRecap([recapStudent()], { from: "2026-07-01", to: "2026-10-01" }))] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
 
     await choose("Semester 1");
 
-    await vi.waitFor(() => expect(headers()).toContain(RecapText.NOT_RECORDED));
-    expect(headers()).toEqual(["No.", "NIS", "Student", "Present", "Late", "Sick", "Excused", "Unexcused", RecapText.NOT_RECORDED, RecapText.RATE]);
-    expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "2", "1", "1", "0", "0", "1", "75%"]);
-    expect(screen.queryByText(RecapText.LEGEND)).toBeNull();
+    await vi.waitFor(() => expect(summary()).toHaveTextContent("75%"));
     expect(screen.getByText(RecapText.TRUNCATED)).toBeInTheDocument();
     expect(requested(fetch).at(-1)).toBe(semester);
   });
@@ -120,19 +110,19 @@ describe("the attendance part of the class Overview", () => {
     const half = recapPath("2026-07-01", "2026-09-30");
     const fetch = mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)], [half]: [ok(attendanceRecap())] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
 
     await choose("Mid Semester 1");
 
     await vi.waitFor(() => expect(requested(fetch)).toContain(half));
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
     expect(screen.queryByText(RecapText.TRUNCATED)).toBeNull();
   });
 
   it("says a period has not started and asks the server for nothing", async () => {
     const fetch = mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
 
     await choose("Semester 2");
 
@@ -145,7 +135,7 @@ describe("the attendance part of the class Overview", () => {
     const range = recapPath("2026-10-01", "2026-10-31");
     const fetch = mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)], [range]: [ok(attendanceRecap())] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
 
     await choose(RecapText.CUSTOM);
     expect(await screen.findByText(RecapText.PICK_RANGE)).toBeInTheDocument();
@@ -165,7 +155,7 @@ describe("the attendance part of the class Overview", () => {
   it("offers the whole academic year when there are no semesters", async () => {
     mockApi({ [ApiPath.ACADEMIC_YEARS]: [ok([validAcademicYear({ semesters: [] })])], [WEEK]: [ok(todayRecap)] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
 
     expect(tabNames()).toEqual(["Day", "Week", "Month", RecapText.ACADEMIC_YEAR, "Custom Range"]);
   });
@@ -173,7 +163,7 @@ describe("the attendance part of the class Overview", () => {
   it("leaves out the halves of a semester without a mid semester date", async () => {
     mockApi({ [ApiPath.ACADEMIC_YEARS]: [ok([validAcademicYear({ semesters: [validSemester({ half_end_date: null })] })])], [WEEK]: [ok(todayRecap)] });
     render(RecapPage);
-    await screen.findByRole("table");
+    await screen.findByLabelText(RecapText.SUMMARY);
 
     expect(tabNames()).toEqual(["Day", "Week", "Month", RecapText.SEMESTER, "Custom Range"]);
     await userEvent.click(tab(RecapText.SEMESTER));
@@ -208,7 +198,7 @@ describe("the attendance part of the class Overview", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: ButtonLabel.TRY_AGAIN }));
 
-    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(await screen.findByLabelText(RecapText.SUMMARY)).toBeInTheDocument();
   });
 
   it("keeps the newest pick when an older answer arrives late", async () => {
@@ -229,12 +219,12 @@ describe("the attendance part of the class Overview", () => {
     await choose("Semester 1");
     await vi.waitFor(() => expect(pending.has(semester)).toBe(true));
     pending.get(semester)!(json({ data: attendanceRecap([recapStudent()], { from: "2026-07-01", to: "2026-10-01" }) }));
-    await vi.waitFor(() => expect(headers()).toContain(RecapText.NOT_RECORDED));
+    await vi.waitFor(() => expect(summary()).toHaveTextContent("75%"));
     pending.get(WEEK)!(json({ data: todayRecap }));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    // The columns follow the pick, so the rows are what shows which answer is on screen.
-    expect(cells(bodyRow())).toEqual(["1", "2400123", "Ana", "2", "1", "1", "0", "0", "1", "75%"]);
+    // The numbers are those of the pick, not of the older answer that came late.
+    expect(summary()).toHaveTextContent("75%");
   });
 
   describe("export", () => {
@@ -262,7 +252,7 @@ describe("the attendance part of the class Overview", () => {
     it("downloads what is on screen as a CSV named after the period", async () => {
       mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)] });
       render(RecapPage);
-      await screen.findByRole("table");
+      await screen.findByLabelText(RecapText.SUMMARY);
 
       await userEvent.click(screen.getByRole("button", { name: RecapText.EXPORT }));
 
@@ -279,9 +269,9 @@ describe("the attendance part of the class Overview", () => {
       const semester = recapPath("2026-07-01", "2026-10-01");
       mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)], [semester]: [ok(attendanceRecap([recapStudent()], { from: "2026-07-01", to: "2026-10-01" }))] });
       render(RecapPage);
-      await screen.findByRole("table");
+      await screen.findByLabelText(RecapText.SUMMARY);
       await choose("Semester 1");
-      await vi.waitFor(() => expect(headers()).toContain(RecapText.NOT_RECORDED));
+      await vi.waitFor(() => expect(summary()).toHaveTextContent("75%"));
 
       await userEvent.click(screen.getByRole("button", { name: RecapText.EXPORT }));
 
@@ -302,7 +292,7 @@ describe("the attendance part of the class Overview", () => {
     it("is off when the period can not be shown", async () => {
       mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)] });
       render(RecapPage);
-      await screen.findByRole("table");
+      await screen.findByLabelText(RecapText.SUMMARY);
 
       await choose("Custom Range");
 
@@ -314,7 +304,7 @@ describe("the attendance part of the class Overview", () => {
     it("draws the daily rate and the status breakdown above the table, for the period shown", async () => {
       mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)] });
       render(RecapPage);
-      await screen.findByRole("table");
+      await screen.findByLabelText(RecapText.SUMMARY);
 
       expect(screen.getByText(ChartText.TREND_TITLE)).toBeInTheDocument();
       expect(screen.getByText(ChartText.COMPOSITION_TITLE)).toBeInTheDocument();
@@ -326,7 +316,7 @@ describe("the attendance part of the class Overview", () => {
       const blank = attendanceRecap([recapStudent({ days: [null], totals: { PRESENT: 0, LATE: 0, SICK: 0, EXCUSED_ABSENCE: 0, UNEXCUSED_ABSENCE: 0, NOT_RECORDED: 1 }, attendance_rate: null })], { from: TODAY, to: TODAY, school_days: [TODAY] });
       mockApi({ ...YEARS, [WEEK]: [ok(blank)] });
       render(RecapPage);
-      await screen.findByRole("table");
+      await screen.findByLabelText(RecapText.SUMMARY);
 
       expect(screen.getByText(ChartText.NO_DATA)).toBeInTheDocument();
       expect(screen.queryByText(ChartText.TREND_TITLE)).toBeNull();
@@ -346,7 +336,7 @@ describe("the attendance part of the class Overview", () => {
       const longer = attendanceRecap([recapStudent({ days: [AttendanceStatus.PRESENT, AttendanceStatus.SICK] })], { from: "2026-07-01", to: "2026-10-01", school_days: ["2026-07-01", "2026-07-02"] });
       mockApi({ ...YEARS, [WEEK]: [ok(todayRecap)], [semester]: [ok(longer)] });
       render(RecapPage);
-      await screen.findByRole("table");
+      await screen.findByLabelText(RecapText.SUMMARY);
       expect(screen.getAllByRole("img", { name: new RegExp(`${TODAY} to ${TODAY}`) })).toHaveLength(2);
 
       await choose("Semester 1");

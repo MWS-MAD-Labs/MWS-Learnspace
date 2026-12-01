@@ -1,8 +1,8 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classRosterPath, classSubjectsPath, classTeachersPath, type ApiUrl, type RosterQuery } from "#lib/constants/api.ts";
+import { classAttentionPath, classRosterPath, classSubjectsPath, classTeachersPath, type ApiUrl, type RosterQuery } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { classSubjectsResponseSchema, classTeachersResponseSchema, rosterResponseSchema, type ClassSubject, type ClassTeacher, type RosterList } from "#lib/validation/roster.ts";
+import { classAttentionResponseSchema, classSubjectsResponseSchema, classTeachersResponseSchema, rosterResponseSchema, type ClassAttention, type ClassSubject, type ClassTeacher, type RosterList } from "#lib/validation/roster.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { otherStatus } from "./change-result.ts";
 import { getJsonWithRefresh } from "./http.ts";
@@ -19,5 +19,7 @@ export type RosterParams = Partial<Record<RosterQuery, string>>;
 export type RosterSource = (params: RosterParams) => Promise<ApiResult<RosterList>>;
 
 export const fetchClassRoster = (classId: string): RosterSource => (params) => read(classRosterPath(classId, params), rosterResponseSchema);
+export const fetchClassAttention = (classId: string): Promise<ApiResult<ClassAttention>> =>
+  read(classAttentionPath(classId), classAttentionResponseSchema).then((result) => (result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.students } : result));
 export const fetchClassSubjects = (classId: string): Promise<ApiResult<ClassSubject[]>> => read(classSubjectsPath(classId), classSubjectsResponseSchema);
 export const fetchClassTeachers = (classId: string): Promise<ApiResult<ClassTeacher[]>> => read(classTeachersPath(classId), classTeachersResponseSchema);

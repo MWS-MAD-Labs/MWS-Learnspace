@@ -20,12 +20,12 @@ afterEach(() => {
 });
 
 describe("the Overview of a class", () => {
-  it("has a heading for each part when there are several, in the order reports, monthly trend, attendance, interventions", () => {
+  it("has a heading for each part when there are several, in the order attention, reports, monthly trend, attendance, interventions", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.REPORT_READ, Permission.MTSS_READ] });
     mockApi({ [ApiPath.ACADEMIC_YEARS]: [ok([])] });
     render(Overview);
 
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Reports", "Monthly Trend", "Attendance", "Interventions"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Needs Attention", "Reports", "Monthly Trend", "Attendance", "Interventions"]);
   });
 
   it("has no heading, and only the attendance, for someone who has no say in the rest", () => {
@@ -37,6 +37,7 @@ describe("the Overview of a class", () => {
     expect(screen.queryByRole("heading", { name: "Attendance" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Interventions" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Reports" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Needs Attention" })).toBeNull();
     expect(CLASS_ID).toBeTruthy();
   });
 });

@@ -24,14 +24,19 @@
     margin: 0;
   }
 
+  // The way to the list is a button, not a line of text.
   a {
+    @include button-base;
+    display: inline-flex;
+    padding: 0 var(--space-5);
+    border: 1px solid var(--color-primary);
+    background: transparent;
     color: var(--color-primary);
-    font-weight: 600;
     text-decoration: none;
 
     &:hover,
     &:focus-visible {
-      text-decoration: underline;
+      background: var(--color-primary-soft);
     }
   }
 </style>

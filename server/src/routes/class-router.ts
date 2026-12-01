@@ -109,6 +109,7 @@ for (const periodKind of PERIOD_KINDS) {
 
 classRouter.get("/:id/roster", readLimiterMiddleware, ...canUse, (c) => ClassController.roster(c));
 
+classRouter.get("/:id/attention", readLimiterMiddleware, ...canUse, (c) => ClassController.attention(c));
 classRouter.get("/:id/subjects", readLimiterMiddleware, ...canUse, (c) => ClassController.subjects(c));
 classRouter.get("/:id/teachers", readLimiterMiddleware, ...canUse, (c) => ClassController.teachers(c));
 

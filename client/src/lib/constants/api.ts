@@ -282,6 +282,7 @@ export type ApiUrl =
   | ClassStudentsPath
   | ClassRosterPath
   | ClassTeachersPath
+  | ClassAttentionPath
   | ClassSubjectsPath
   | ClassReportPath
   | ClassReportProgressPath
@@ -373,6 +374,7 @@ export const iepEvidenceDiscardPath = (planId: string, week: string, version: nu
 
 export type ClassRosterPath = `${ApiPath.CLASSES}/${string}/roster${string}`;
 export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
+export type ClassAttentionPath = `${ApiPath.CLASSES}/${string}/attention`;
 export type ClassSubjectsPath = `${ApiPath.CLASSES}/${string}/subjects`;
 export type SubjectMergePath = `/api/subjects/${string}/merge`;
 export const subjectMergePath = (subjectId: string): SubjectMergePath => `/api/subjects/${encodeURIComponent(subjectId)}/merge`;
@@ -457,6 +459,7 @@ export enum RosterQuery {
 const rosterQuery = (params: Partial<Record<RosterQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 
 export const classRosterPath = (classId: string, params: Partial<Record<RosterQuery, string>> = {}): ClassRosterPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/roster?${rosterQuery(params)}`;
+export const classAttentionPath = (classId: string): ClassAttentionPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/attention`;
 export const classTeachersPath = (classId: string): ClassTeachersPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/teachers`;
 export const classSubjectsPath = (classId: string): ClassSubjectsPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/subjects`;
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Gender, TeacherRole } from "#lib/constants/academic.ts";
-import { ReportPillar, ReportSubjectSource } from "#lib/constants/class-report.ts";
+import { AttentionKind, ReportPillar, ReportSubjectSource } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-mtss.md (the student list and the teachers of a class). Read, not written.
@@ -32,6 +32,15 @@ export const classSubjectSchema = z.object({
 });
 export const classSubjectsResponseSchema = z.object({ data: z.array(classSubjectSchema).max(LIMITS.REPORT_SUBJECTS_MAX) });
 export type ClassSubject = z.infer<typeof classSubjectSchema>;
+
+export const classAttentionResponseSchema = z.object({
+  data: z.object({
+    students: z
+      .array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), reasons: z.array(z.object({ kind: z.enum(AttentionKind), count: z.number().int().min(1), detail: z.string().max(LIMITS.REPORT_ATTENTION_DETAIL_MAX) })).max(3) }))
+      .max(LIMITS.ROSTER_LIST_MAX),
+  }),
+});
+export type ClassAttention = z.infer<typeof classAttentionResponseSchema>["data"]["students"];
 
 export const classTeachersResponseSchema = z.object({ data: z.array(classTeacherSchema).max(LIMITS.ROSTER_LIST_MAX) });
 

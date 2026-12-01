@@ -479,6 +479,25 @@ export enum MidTextField {
 
 export const MID_REQUIRED_TEXTS: readonly MidTextField[] = [MidTextField.ACCOMPLISHMENTS, MidTextField.AREAS_OF_GROWTH, MidTextField.CLASSROOM_SUPPORT, MidTextField.PARENTAL_SUPPORT];
 
+// Why a student is on the list of the Overview that needs a look.
+export enum AttentionKind {
+  LOW_LEVEL = "LOW_LEVEL",
+  ABSENCE = "ABSENCE",
+  MTSS = "MTSS",
+}
+
+export enum AttentionText {
+  TITLE = "Needs Attention",
+  NONE = "No student needs attention now.",
+  FAILED = "The students who need attention could not be loaded.",
+  LOADING = "Loading the students who need attention",
+  LOW_LEVEL = "Low Level",
+  ABSENCE = "Unexcused Absences",
+  MTSS = "Active Interventions",
+  HINT = "Students at the first level in several subjects, with several unexcused absences in the last 30 days, or with an intervention going.",
+  OPEN = "Open",
+}
+
 export enum ReportsOverviewText {
   NONE = "No report is running for this class now.",
   ALL_DONE = "All students are done.",
@@ -488,7 +507,6 @@ export enum ReportsOverviewText {
   SENT = "Sent",
   NOT_DONE_TITLE = "Not done yet",
   STILL_TO_WRITE = "Still to write",
-  STUDENTS_NOT_DONE = "students not done",
   OPENS_FIRST = "Opens the first student without",
   MISSING = "Missing",
   OPEN = "Open",

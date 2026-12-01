@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { page } from "$app/state";
-  import { Badge, EmptyState, ListPopover } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { PeriodKind, ReportsOverviewText, STATUS_LABEL } from "#lib/constants/class-report.ts";
   import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
@@ -63,7 +63,6 @@
                 <li><a class="part" href={part.href} title="{ReportsOverviewText.OPENS_FIRST} {part.name}">{part.name}<span class="n">{part.count}</span></a></li>
               {/each}
             </ul>
-            <ListPopover id="reports-students-{row.key}" label="{row.notDone.length} {ReportsOverviewText.STUDENTS_NOT_DONE}" dialogLabel="{row.title}: {ReportsOverviewText.NOT_DONE_TITLE}" groups={[{ items: row.notDone.map((student) => ({ label: student.name, hint: student.missing.join(", ") })) }]} />
           </div>
         {/if}
       </li>

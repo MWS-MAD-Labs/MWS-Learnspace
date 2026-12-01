@@ -74,3 +74,17 @@ export function compositionSummary(days: readonly DailyComposition[]): string {
   const text = totals.map(({ status, count }) => `${ATTENDANCE_STATUS_LABEL[status]} ${count}`).join(", ");
   return `${ChartText.COMPOSITION_TITLE}, ${days[0]?.date ?? ""} to ${days.at(-1)?.date ?? ""}. ${text}.`;
 }
+
+// The class over the period in a few numbers: the mean of the rates of its students, and how many days of each kind there were in all.
+export function recapSummary(recap: AttendanceRecap): { rate: number | null; present: number; late: number; sick: number; excused: number; unexcused: number } {
+  const rates = recap.students.map((row) => row.attendance_rate).filter((rate): rate is number => rate !== null);
+  const sum = (status: AttendanceStatus) => recap.students.reduce((total, row) => total + row.totals[status], 0);
+  return {
+    rate: rates.length === 0 ? null : Math.round(rates.reduce((total, rate) => total + rate, 0) / rates.length),
+    present: sum(AttendanceStatus.PRESENT),
+    late: sum(AttendanceStatus.LATE),
+    sick: sum(AttendanceStatus.SICK),
+    excused: sum(AttendanceStatus.EXCUSED_ABSENCE),
+    unexcused: sum(AttendanceStatus.UNEXCUSED_ABSENCE),
+  };
+}

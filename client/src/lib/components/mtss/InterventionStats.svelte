@@ -12,7 +12,7 @@
 {#if list.counts}
   <dl class="stats" aria-label={InterventionText.STATS}>
     {#each tiles as status (status)}
-      <div class="stat">
+      <div class="stat {status.toLowerCase()}">
         <dt>{STATUS_LABEL[status]}</dt>
         <dd>{list.counts[status]}</dd>
       </div>
@@ -34,8 +34,21 @@
     gap: var(--space-1);
     padding: var(--space-4);
     border: 1px solid var(--color-border-subtle);
+    border-inline-start: 4px solid var(--accent, var(--color-border));
     border-radius: var(--radius-lg);
     background: var(--color-surface-card);
+  }
+
+  .active {
+    --accent: var(--color-success);
+  }
+
+  .paused {
+    --accent: var(--color-warning);
+  }
+
+  .completed {
+    --accent: var(--color-primary);
   }
 
   dt {

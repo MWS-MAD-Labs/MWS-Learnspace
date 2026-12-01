@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { ClassService } from "../service/class-service";
 import { StudentService } from "../service/student-service";
 import type { AuthVariables } from "../type/hono-context";
+import { ClassAttentionService } from "../service/class-attention-service";
 import { ClassSubjectService } from "../service/class-subject-service";
 import { ClassValidation } from "../validation/class-validation";
 import { RosterValidation } from "../validation/roster-validation";
@@ -22,6 +23,11 @@ export class ClassController {
   static async teachers(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassValidation.CLASS_PARAMS, c.req.param());
     return c.json({ data: await StudentService.teachersOfClass(params.id, c.get("principal")) });
+  }
+
+  static async attention(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassValidation.CLASS_PARAMS, c.req.param());
+    return c.json({ data: await ClassAttentionService.forClass(params.id, c.get("principal")) });
   }
 
   static async subjects(c: Context<{ Variables: AuthVariables }>) {

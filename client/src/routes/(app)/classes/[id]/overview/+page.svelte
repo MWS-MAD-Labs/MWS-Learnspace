@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ClassAttentionOverview from "#lib/components/classes/ClassAttentionOverview.svelte";
   import ClassReportsOverview from "#lib/components/class-report/ClassReportsOverview.svelte";
   import ClassMonthlyOverview from "#lib/components/class-report/ClassMonthlyOverview.svelte";
   import OverviewGroup from "#lib/components/classes/OverviewGroup.svelte";
@@ -15,7 +16,9 @@
 
 <div class="overview">
   {#each sections as section (section)}
-    {#if section === OverviewSection.MONTHLY_REPORT}
+    {#if section === OverviewSection.ATTENTION}
+      <OverviewGroup id="overview-attention" title={ClassOverviewText.ATTENTION} {titled}><ClassAttentionOverview /></OverviewGroup>
+    {:else if section === OverviewSection.MONTHLY_REPORT}
       <OverviewGroup id="overview-monthly" title={ClassOverviewText.MONTHLY_REPORT} {titled}><ClassMonthlyOverview /></OverviewGroup>
     {:else if section === OverviewSection.REPORTS}
       <OverviewGroup id="overview-reports" title={ClassOverviewText.REPORTS} {titled}><ClassReportsOverview /></OverviewGroup>

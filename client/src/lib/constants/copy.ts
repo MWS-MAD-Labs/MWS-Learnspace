@@ -139,6 +139,7 @@ export enum ClassTableText {
 
 // The parts of the Overview of a class.
 export enum ClassOverviewText {
+  ATTENTION = "Needs Attention",
   REPORTS = "Reports",
   MONTHLY_REPORT = "Monthly Trend",
   ATTENDANCE = "Attendance",
@@ -303,6 +304,8 @@ export enum AttendanceColumnLabel {
 }
 
 export enum RecapText {
+  SUMMARY = "Attendance of the class in the period",
+  CLASS_RATE = "Mean Attendance Rate",
   LOADING = "Loading recap...",
   PERIOD_LABEL = "Period",
   FROM_LABEL = "From",
