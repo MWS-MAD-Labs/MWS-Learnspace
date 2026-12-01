@@ -63,10 +63,8 @@
     {:else}
       <div class="pick">
         <SegmentedControl id="text-kind" legend={LevelTextText.KIND} options={kinds} value={texts.kind} onchange={(value) => void texts.pickKind(value)} />
-        <Select id="text-subject" label={LevelTextText.SUBJECT} options={subjectOptions} value={texts.subjectId ?? ""} onchange={(value) => void texts.pickSubject(value === "" ? null : value)} />
-        {#if texts.subjectId !== null && texts.gradesOfSubject.length > 0}
-          <Select id="text-grade" label={LevelTextText.GRADE} options={gradeOptions} value={texts.gradeId ?? ""} onchange={(value) => void texts.pickGrade(value === "" ? null : value)} />
-        {/if}
+        <Select id="text-subject" label={LevelTextText.SUBJECT} hideLabel options={subjectOptions} value={texts.subjectId ?? ""} onchange={(value) => void texts.pickSubject(value === "" ? null : value)} />
+        <Select id="text-grade" label={LevelTextText.GRADE} hideLabel disabled={texts.subjectId === null} options={gradeOptions} value={texts.gradeId ?? ""} onchange={(value) => void texts.pickGrade(value === "" ? null : value)} />
       </div>
       <p class="muted">{LevelTextText.SUBJECT_HINT}</p>
       {#each texts.parts as part (part.field)}

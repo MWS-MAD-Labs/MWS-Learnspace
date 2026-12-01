@@ -99,7 +99,7 @@ export enum LevelTextText {
   KIND = "Report",
   SUBJECT = "Subject",
   ALL_SUBJECTS = "All Subjects",
-  SUBJECT_HINT = "Words for one subject are used first in that subject; the words for All Subjects are used for the others.",
+  SUBJECT_HINT = "Words for one subject are used first in that subject; the words for All Subjects are used for the others. Choose a subject to keep words for one of its grades.",
   PART_HINT = "This part is about the whole student, so it is the same for every subject.",
   INSERT_PART_HINT = "Your text for this part replaces what is written, and can be changed before it is saved.",
   FOR_SUBJECT = "For this subject",

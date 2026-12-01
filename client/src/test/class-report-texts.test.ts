@@ -325,15 +325,17 @@ describe("the words for a subject in one grade", () => {
     const fetchMock = mockApi({
       [LIST]: [ok({ items: [] })],
       [SUBJECTS]: [ok({ items: [{ id: MATH, name: "Mathematics", grades: [{ id: G1, name: "Grade 1" }, { id: G2, name: "Grade 2" }] }] })],
-      [classReportTextPath("MONTHLY", "focus", 0, MATH, G1)]: [ok({ ...at("Grade 1 focus.", MATH, G1), version: 1 })],
+      [classReportTextPath("MONTHLY", "focus", 0, MATH, G1)]: [ok(at("Grade 1 focus.", MATH, G1))],
     });
     render(TextsPage);
     await screen.findByLabelText("Text", { selector: "#level-text-input-focus-0" });
-    expect(screen.queryByRole("button", { name: /^Grade/ })).toBeNull();
+    // The pick of the grade is there from the start, and off until a subject is chosen.
+    expect(screen.getByRole("button", { name: /Grade/ })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: /Subject/ }));
     await userEvent.click(await screen.findByRole("option", { name: "Mathematics" }));
-    await userEvent.click(await screen.findByRole("button", { name: /^Grade/ }));
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /Grade/ })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: /Grade/ }));
     await userEvent.click(await screen.findByRole("option", { name: "Grade 1" }));
     await userEvent.type(screen.getByLabelText("Text", { selector: "#level-text-input-focus-0" }), "Grade 1 focus.");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
