@@ -322,6 +322,7 @@ export enum GuardianApiPath {
   REPORTS = "/api/guardian/reports",
   MONTHLY_REPORTS = "/api/guardian/monthly-reports",
   MID_REPORTS = "/api/guardian/mid-semester-reports",
+  SEMESTER_REPORTS = "/api/guardian/semester-reports",
 }
 
 export type GuardianUrl =
@@ -331,7 +332,9 @@ export type GuardianUrl =
   | `${GuardianApiPath.MONTHLY_REPORTS}/${string}`
   | `${GuardianApiPath.MONTHLY_REPORTS}?${string}`
   | `${GuardianApiPath.MID_REPORTS}/${string}`
-  | `${GuardianApiPath.MID_REPORTS}?${string}`;
+  | `${GuardianApiPath.MID_REPORTS}?${string}`
+  | `${GuardianApiPath.SEMESTER_REPORTS}/${string}`
+  | `${GuardianApiPath.SEMESTER_REPORTS}?${string}`;
 
 export const guardianReportsPath = (studentId?: string): GuardianUrl =>
   studentId ? `${GuardianApiPath.REPORTS}?${new URLSearchParams({ student_id: studentId })}` : GuardianApiPath.REPORTS;
@@ -345,13 +348,14 @@ export const guardianMonthlyReportPath = (id: string): GuardianUrl => `${Guardia
 export const guardianMonthlyReportPdfPath = (id: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}/pdf`;
 export const guardianMonthlyAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}/acknowledge`;
 export const guardianMonthlyPhotoPath = (id: string, photoId: string): GuardianUrl => `${GuardianApiPath.MONTHLY_REPORTS}/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`;
-// The Mid Semester report of the class of a child, in its own copy: the PDF of the school is what the guardian reads.
-export const guardianMidReportsPath = (studentId?: string): GuardianUrl =>
-  studentId ? `${GuardianApiPath.MID_REPORTS}?${new URLSearchParams({ student_id: studentId })}` : GuardianApiPath.MID_REPORTS;
-export const guardianMidReportPath = (id: string): GuardianUrl => `${GuardianApiPath.MID_REPORTS}/${encodeURIComponent(id)}`;
-export const guardianMidReportPdfPath = (id: string): GuardianUrl => `${GuardianApiPath.MID_REPORTS}/${encodeURIComponent(id)}/pdf`;
-export const guardianMidReportViewPath = (id: string): string => `${guardianMidReportPdfPath(id)}?inline=1#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
-export const guardianMidAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.MID_REPORTS}/${encodeURIComponent(id)}/acknowledge`;
+// The Mid Semester or the Semester report of the class of a child, in its own copy: the PDF of the school is what the guardian reads.
+const guardianPeriodBase = (kind: PeriodKind) => (kind === PeriodKind.SEMESTER ? GuardianApiPath.SEMESTER_REPORTS : GuardianApiPath.MID_REPORTS);
+export const guardianMidReportsPath = (studentId?: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): GuardianUrl =>
+  studentId ? `${guardianPeriodBase(kind)}?${new URLSearchParams({ student_id: studentId })}` : guardianPeriodBase(kind);
+export const guardianMidReportPath = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): GuardianUrl => `${guardianPeriodBase(kind)}/${encodeURIComponent(id)}`;
+export const guardianMidReportPdfPath = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): GuardianUrl => `${guardianPeriodBase(kind)}/${encodeURIComponent(id)}/pdf`;
+export const guardianMidReportViewPath = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): string => `${guardianMidReportPdfPath(id, kind)}?inline=1#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
+export const guardianMidAcknowledgePath = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): GuardianUrl => `${guardianPeriodBase(kind)}/${encodeURIComponent(id)}/acknowledge`;
 export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;
 
 export const iepReportNoticesResendPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/notices/resend`;

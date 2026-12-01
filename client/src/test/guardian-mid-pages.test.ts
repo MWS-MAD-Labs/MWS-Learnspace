@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { guardianMidAcknowledgePath, guardianMidReportPath, guardianMidReportPdfPath, guardianMidReportViewPath, GuardianApiPath } from "#lib/constants/api.ts";
 import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
+import { PeriodKind } from "#lib/constants/class-report.ts";
 import { guardianListItems } from "#lib/utils/guardian.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -14,6 +15,7 @@ vi.mock("#lib/utils/download.ts", () => ({ downloadFromUrl: download }));
 
 const { default: ListPage } = await import("../routes/guardian/+page.svelte");
 const { default: MidPage } = await import("../routes/guardian/mid-semester/[id]/+page.svelte");
+const { default: SemesterPage } = await import("../routes/guardian/semester/[id]/+page.svelte");
 const { guardianSession } = await import("#lib/stores/guardian-session.svelte.ts");
 
 const ANA = "11111111-1111-4111-8111-111111111111";
@@ -59,6 +61,25 @@ describe("the Mid Semester report of the class in the portal of a guardian", () 
     await userEvent.click(screen.getByRole("button", { name: "Mark as Read" }));
     expect(await screen.findByText(/You read this on/)).toBeInTheDocument();
     expect((fetch.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([url, init]) => String(url).endsWith(guardianMidAcknowledgePath(MID)) && init?.method === "POST")).toBe(true);
+  });
+
+  it("lists the Semester report beside the Mid Semester one, and opens it by its own address with its own title", async () => {
+    mockApi({
+      [GuardianApiPath.REPORTS]: [ok({ items: [] })],
+      [GuardianApiPath.MONTHLY_REPORTS]: [ok({ items: [] })],
+      [GuardianApiPath.MID_REPORTS]: [ok({ items: [] })],
+      [GuardianApiPath.SEMESTER_REPORTS]: [ok({ items: [midItem()] })],
+    });
+    render(ListPage);
+    expect(await screen.findByText("Semester Report")).toBeInTheDocument();
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([`/guardian/semester/${MID}`]);
+    cleanup();
+
+    pageState.params = { id: MID };
+    mockApi({ [guardianMidReportPath(MID, PeriodKind.SEMESTER)]: [ok(detail())] });
+    render(SemesterPage);
+    expect(await screen.findByTitle("Semester Report")).toHaveAttribute("src", guardianMidReportViewPath(MID, PeriodKind.SEMESTER));
+    expect(guardianMidReportPdfPath(MID, PeriodKind.SEMESTER)).toBe(`/api/guardian/semester-reports/${MID}/pdf`);
   });
 
   it("says a report that was replaced was, and does not offer to mark it read", async () => {

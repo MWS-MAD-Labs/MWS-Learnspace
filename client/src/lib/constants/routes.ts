@@ -112,7 +112,7 @@ export enum GuardianRoute {
   SIGN_IN = "/guardian/sign-in",
 }
 
-export const guardianMidReportRoute = (id: string) => `${GuardianRoute.HOME}/mid-semester/${encodeURIComponent(id)}`;
+export const guardianMidReportRoute = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) => `${GuardianRoute.HOME}/${PERIOD_KIND_CONFIG[kind].routeSegment}/${encodeURIComponent(id)}`;
 export const guardianMonthlyReportRoute = (id: string) => `${GuardianRoute.HOME}/monthly/${encodeURIComponent(id)}`;
 export const guardianReportRoute = (id: string) => `${GuardianRoute.HOME}/reports/${encodeURIComponent(id)}`;
 export const guardianReportPrintRoute = (id: string) => `${guardianReportRoute(id)}/print`;

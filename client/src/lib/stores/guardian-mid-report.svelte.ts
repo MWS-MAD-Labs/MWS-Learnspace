@@ -1,5 +1,6 @@
 import { acknowledgeGuardianMidReport, fetchGuardianMidReport } from "#lib/api/guardian-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
+import { PeriodKind } from "#lib/constants/class-report.ts";
 import { GuardianText } from "#lib/constants/copy.ts";
 import type { GuardianMidReport } from "#lib/validation/guardian.ts";
 import { guardianSession } from "./guardian-session.svelte.ts";
@@ -11,11 +12,14 @@ export class GuardianMidReportState {
   report = $state<GuardianMidReport | null>(null);
   saving = $state(false);
 
-  constructor(readonly id: string) {}
+  constructor(
+    readonly id: string,
+    readonly kind: PeriodKind = PeriodKind.MID_SEMESTER,
+  ) {}
 
   async load() {
     this.status = LoadStatus.LOADING;
-    const result = await fetchGuardianMidReport(this.id);
+    const result = await fetchGuardianMidReport(this.id, this.kind);
     if (result.status === LoadStatus.OK) {
       this.report = result.data;
       this.status = LoadStatus.OK;
@@ -30,7 +34,7 @@ export class GuardianMidReportState {
 
   async markAsRead() {
     this.saving = true;
-    const result = await acknowledgeGuardianMidReport(this.id);
+    const result = await acknowledgeGuardianMidReport(this.id, this.kind);
     this.saving = false;
     if (result.status === LoadStatus.OK) {
       this.report = result.data;
