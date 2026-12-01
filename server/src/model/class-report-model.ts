@@ -7,12 +7,12 @@ export type ReportWriterResponse = { person_id: string; name: string };
 // A subject of a class for its monthly report, the scale it is marked on, and who writes it: the subject teachers of the class for it, or its homeroom teachers.
 export type ClassReportSubjectResponse = { subject: { id: string; name: string }; scale: ReportScale; source: ReportSubjectSource; writers: ReportWriterResponse[] };
 
-export type GradeSubjectsResponse = { grade: { id: string; name: string }; subjects: { id: string; name: string; scale: ReportScale }[] };
+export type GradeSubjectsResponse = { grade: { id: string; name: string; from_central: boolean }; subjects: { id: string; name: string; scale: ReportScale }[] };
 
 // What the screen that sets the subjects of the grades needs: the grades the person manages with the subjects each has, and every subject that can be chosen.
 export type GradeSetupResponse = {
   subjects: { id: string; name: string }[];
-  grades: { id: string; name: string; unit: { id: string; name: string } | null; subjects: { id: string; name: string; scale: ReportScale }[] }[];
+  grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; scale: ReportScale }[] }[];
 };
 
 export type ReportObjective = { id: string; text: string };

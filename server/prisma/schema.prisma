@@ -251,6 +251,8 @@ model Grade {
   additional_classes ClassAdditionalGrade[]
   students           Student[]
   subjects           GradeSubject[]
+  // The last time Central listed the subjects of the grade. From then on the subjects of the grade are Central's, and only their scale is chosen here.
+  subjects_central_at DateTime?
   synced_at          DateTime
   created_at         DateTime               @default(now())
   updated_at         DateTime               @updatedAt
@@ -312,6 +314,8 @@ model Subject {
   name                    String                 @db.VarChar(100)
   // Null while Central has not placed the subject under a pillar: it is not in the Mid Semester report then.
   pillar                  ReportPillar?
+  // Held by the homeroom teachers and the supporting homeroom teachers of a class (Universal Support, PBL): they write it, whatever teachers the class has.
+  homeroom_held           Boolean                @default(false)
   aliases                 SubjectAlias[]
   teaching_assignments    TeachingAssignment[]
   grades                  GradeSubject[]

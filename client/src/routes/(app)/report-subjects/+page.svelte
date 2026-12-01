@@ -42,15 +42,16 @@
         </div>
       </IepDocSection>
       <IepDocSection plain id="report-subjects-section" number={2} title={ReportSubjectsText.SUBJECTS_TITLE} refusal={admin.refusal}>
-        {#if admin.setup.subjects.length === 0}
+        {#if admin.fromCentral}<p class="muted">{ReportSubjectsText.FROM_CENTRAL}</p>{/if}
+        {#if admin.shown.length === 0}
           <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
         {:else}
           <dl class="read">
-            {#each admin.setup.subjects as subject (subject.id)}
+            {#each admin.shown as subject (subject.id)}
               <div>
                 <dt>{subject.name}</dt>
                 <dd class="subject">
-                  <Checkbox id="report-in-{subject.id}" label="{ReportSubjectsText.IN_REPORT}: {subject.name}" checked={subject.id in admin.chosen} onchange={(on) => admin.toggle(subject.id, on)} />
+                  {#if !admin.fromCentral}<Checkbox id="report-in-{subject.id}" label="{ReportSubjectsText.IN_REPORT}: {subject.name}" checked={subject.id in admin.chosen} onchange={(on) => admin.toggle(subject.id, on)} />{/if}
                   {#if subject.id in admin.chosen}
                     <Select id="report-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel options={scaleOptions} value={admin.chosen[subject.id]} onchange={(value) => admin.setScale(subject.id, value)} />
                   {/if}

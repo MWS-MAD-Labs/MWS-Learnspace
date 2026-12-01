@@ -31,6 +31,7 @@ export const centralGradeSubjectSchema = z.object({
   subject_id: z.string().trim().min(1).max(64),
   subject_name: label(LIMITS.SUBJECT_NAME_MAX),
   subject_pillar: z.enum(ReportPillar).nullable().optional(),
+  subject_homeroom_held: z.boolean().optional(),
 });
 
 export const centralAssignmentSchema = z.object({
@@ -42,6 +43,8 @@ export const centralAssignmentSchema = z.object({
   subject_name: label(LIMITS.SUBJECT_NAME_MAX).nullish().transform((value) => (value ? value : null)),
   // The pillar Central places the subject under; left out by an older Central, then none.
   subject_pillar: z.enum(ReportPillar).nullable().optional(),
+  // Held by the homeroom teachers of the class; left out by an older Central, then not.
+  subject_homeroom_held: z.boolean().optional(),
   workforce_member: z.object({
     type: z.enum(WorkforceMemberType),
     id: centralId(),

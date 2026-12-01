@@ -94,6 +94,7 @@ export enum ClassReportErrorMessage {
   INVALID_SCALE = "The scale must be one of the scales",
   INVALID_GRADE_ID = "Invalid grade id",
   GRADE_NOT_FOUND = "Grade not found",
+  GRADE_SUBJECTS_FROM_CENTRAL = "The subjects of this grade are set in Central: only their scale can be chosen here",
   SUBJECT_NOT_FOUND = "A subject was not found",
   SUBJECT_REPEATED = "A subject is listed twice",
   SUBJECTS_REQUIRED = "The subjects are required",

@@ -22,6 +22,17 @@ export class ReportSubjectsAdminState {
   readonly #baseline = new Baseline(() => this.chosen);
 
   readonly grade = $derived(this.setup?.grades.find((row) => row.id === this.gradeId) ?? null);
+  // The subjects of the grade are Central's: they are shown, and only their scale is chosen.
+  get fromCentral() {
+    return this.grade?.from_central ?? false;
+  }
+
+  // The subjects shown for the grade: its own when Central lists them, else every one that can be chosen.
+  get shown() {
+    const all = this.setup?.subjects ?? [];
+    return this.fromCentral ? all.filter((row) => row.id in this.chosen) : all;
+  }
+
   // Something differs from what is saved, so the bar that saves is shown.
   get dirty() {
     return this.grade !== null && this.#baseline.dirty;

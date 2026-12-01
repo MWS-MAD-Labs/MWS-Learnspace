@@ -107,6 +107,8 @@ export const gradeSetupResponseSchema = z.object({
         z.object({
           id: z.uuid(),
           name: z.string().max(LIMITS.GRADE_NAME_MAX),
+          // Central lists the subjects of the grade: they are not chosen here, only their scale.
+          from_central: z.boolean().default(false),
           unit: z.object({ id: z.uuid(), name: z.string() }).nullable(),
           subjects: z.array(subject.extend({ scale: z.enum(ReportScale) })).max(LIMITS.REPORT_SUBJECTS_MAX),
         }),

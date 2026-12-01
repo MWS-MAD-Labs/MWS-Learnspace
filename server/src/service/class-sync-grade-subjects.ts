@@ -16,7 +16,7 @@ export async function syncGradeSubjects(): Promise<{ linked: number; unlinked: n
     const rows = await fetchAllPages(CentralPath.GRADE_SUBJECTS, centralGradeSubjectSchema);
     if (rows.length === 0) return { linked: 0, unlinked: 0 };
 
-    const subjects = new Map<string, IncomingSubject>(rows.map((row) => [row.subject_id, { centralId: row.subject_id, name: row.subject_name, pillar: row.subject_pillar }]));
+    const subjects = new Map<string, IncomingSubject>(rows.map((row) => [row.subject_id, { centralId: row.subject_id, name: row.subject_name, pillar: row.subject_pillar, homeroomHeld: row.subject_homeroom_held }]));
     const wanted = new Map<string, Set<string>>();
     for (const row of rows) wanted.set(row.grade_id, (wanted.get(row.grade_id) ?? new Set()).add(row.subject_id));
 
@@ -36,6 +36,7 @@ export async function syncGradeSubjects(): Promise<{ linked: number; unlinked: n
           const add = keep.filter((id) => !haveIds.has(id));
           if (add.length > 0) await tx.gradeSubject.createMany({ data: add.map((subject_id) => ({ grade_id: grade.id, subject_id })), skipDuplicates: true });
           const gone = await tx.gradeSubject.deleteMany({ where: { grade_id: grade.id, subject_id: { notIn: keep } } });
+          await tx.grade.update({ where: { id: grade.id }, data: { subjects_central_at: syncedAt } });
           linked += add.length;
           unlinked += gone.count;
         }

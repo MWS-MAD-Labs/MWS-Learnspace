@@ -140,6 +140,7 @@ export const STATUS_LABEL: Record<ClassReportStatus, string> = {
 };
 
 export enum ReportSubjectsText {
+  FROM_CENTRAL = "The subjects of this grade are set in Central, in Master Data, Academic, Grades. Only the scale of each is chosen here.",
   TITLE = "Report Subjects",
   LOADING = "Loading the grades...",
   FAILED = "The grades could not be loaded.",

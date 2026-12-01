@@ -20,7 +20,7 @@ export type IncomingAssignment = {
 };
 
 // `pillar` is undefined when Central does not send it (an older Central), and null when Central has not placed the subject.
-export type IncomingSubject = { centralId: string | null; name: string; pillar?: ReportPillar | null };
+export type IncomingSubject = { centralId: string | null; name: string; pillar?: ReportPillar | null; homeroomHeld?: boolean };
 
 // Everything one class sync writes, keyed by Central id or natural key.
 export type ClassCatalog = {
@@ -98,7 +98,7 @@ export function buildClassCatalog(classes: CentralClass[], assignments: CentralA
     const subjectName = item.subject_name ?? item.subject;
     if (token !== null && !catalog.subjects.has(token)) {
       if (subjectName === null) throw new AcademicSyncValidationError(`Subject ${item.subject_id} has no name`);
-      catalog.subjects.set(token, { centralId: item.subject_id, name: collapseSpaces(subjectName), pillar: item.subject_pillar });
+      catalog.subjects.set(token, { centralId: item.subject_id, name: collapseSpaces(subjectName), pillar: item.subject_pillar, homeroomHeld: item.subject_homeroom_held });
     }
 
     const incoming: IncomingAssignment = {

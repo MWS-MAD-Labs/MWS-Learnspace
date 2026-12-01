@@ -51,6 +51,18 @@ describe("the report subjects page", () => {
     expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: ART, scale: "BEGINNER" }] });
   });
 
+  it("shows only the subjects Central lists for the grade, with no tick to add or take one away, and lets the scale be chosen", async () => {
+    const fromCentral = { ...setup([{ id: MATH, name: "Mathematics", scale: "EXPLORING" }]), grades: [{ ...setup().grades[0], from_central: true, subjects: [{ id: MATH, name: "Mathematics", scale: "EXPLORING" }] }] };
+    mockApi({ [ApiPath.GRADES]: [ok(fromCentral)] });
+    render(Page);
+
+    expect(await screen.findByText(/set in Central/)).toBeInTheDocument();
+    expect(screen.getByText("Mathematics")).toBeInTheDocument();
+    expect(screen.queryByText("Art")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: /Exploring Scale/ })).toBeInTheDocument();
+  });
+
   it("merges a subject into another one after saying which goes into which, and reloads the subjects", async () => {
     const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup()), ok({ subjects: [{ id: MATH, name: "Mathematics" }], grades: setup().grades })], [subjectMergePath(ART)]: [ok({})] });
     render(Page);
