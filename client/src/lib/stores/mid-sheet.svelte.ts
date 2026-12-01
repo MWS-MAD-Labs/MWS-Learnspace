@@ -1,3 +1,4 @@
+import { PeriodKind } from "#lib/constants/class-report.ts";
 import { fetchMidStudent } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import type { MidStudentReport } from "#lib/validation/mid-report.ts";
@@ -11,11 +12,12 @@ export class MidSheetState {
     readonly classId: string,
     readonly semesterId: string,
     readonly studentId: string,
+    readonly kind: PeriodKind = PeriodKind.MID_SEMESTER,
   ) {}
 
   async load() {
     this.status = LoadStatus.LOADING;
-    const result = await fetchMidStudent(this.classId, this.semesterId, this.studentId);
+    const result = await fetchMidStudent(this.classId, this.semesterId, this.studentId, this.kind);
     if (result.status !== LoadStatus.OK) return void (this.status = result.status);
     this.student = result.data;
     this.status = LoadStatus.OK;

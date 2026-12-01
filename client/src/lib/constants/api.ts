@@ -1,3 +1,4 @@
+import { PERIOD_KIND_CONFIG, PeriodKind } from "#lib/constants/class-report.ts";
 export enum ApiPath {
   AUTH_ME = "/api/auth/me",
   AUTH_SSO = "/api/auth/sso",
@@ -389,31 +390,31 @@ export const classReportTextPath = (kind: string, field: string, level: number, 
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 // The Mid Semester report of a class: the report of the first half of a semester, by the pillars of the philosophy of the school.
-export type MidReportPath = `${ApiPath.CLASSES}/${string}/mid-semester-reports/${string}`;
-export const midReportPath = (classId: string, semesterId: string): MidReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/mid-semester-reports/${encodeURIComponent(semesterId)}`;
-export const midReportOverviewPath = (classId: string, semesterId: string): MidReportPath => `${midReportPath(classId, semesterId)}/overview`;
-export const midReportActivityPath = (classId: string, semesterId: string, subjectId: string): MidReportPath => `${midReportPath(classId, semesterId)}/activities/${encodeURIComponent(subjectId)}`;
-export const midReportStudentPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportPath(classId, semesterId)}/students/${encodeURIComponent(studentId)}`;
-export const midReportStudentActivityPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/activities/${encodeURIComponent(subjectId)}`;
-export const midReportPhotosPath = (classId: string, semesterId: string, studentId: string, subjectId: string): MidReportPath => `${midReportStudentActivityPath(classId, semesterId, studentId, subjectId)}/photos`;
-export const midReportPhotoPath = (classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string): MidReportPath => `${midReportPhotosPath(classId, semesterId, studentId, subjectId)}/${encodeURIComponent(photoId)}`;
+export type MidReportPath = `${ApiPath.CLASSES}/${string}/${string}/${string}`;
+export const midReportPath = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/${PERIOD_KIND_CONFIG[kind].apiSegment}/${encodeURIComponent(semesterId)}`;
+export const midReportOverviewPath = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/overview`;
+export const midReportActivityPath = (classId: string, semesterId: string, subjectId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/activities/${encodeURIComponent(subjectId)}`;
+export const midReportStudentPath = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/students/${encodeURIComponent(studentId)}`;
+export const midReportStudentActivityPath = (classId: string, semesterId: string, studentId: string, subjectId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId, kind)}/activities/${encodeURIComponent(subjectId)}`;
+export const midReportPhotosPath = (classId: string, semesterId: string, studentId: string, subjectId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportStudentActivityPath(classId, semesterId, studentId, subjectId, kind)}/photos`;
+export const midReportPhotoPath = (classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPhotosPath(classId, semesterId, studentId, subjectId, kind)}/${encodeURIComponent(photoId)}`;
 // The two photos of a student in the Mid Semester report that are not in a gallery: the one of the cover, and the one of the Life @ Millennia WS page.
 export enum MidPhotoSlot {
   FORMAL = "formal",
   SIGNATURE = "signature",
 }
-export const midReportDeliveryPath = (classId: string, semesterId: string): MidReportPath => `${midReportPath(classId, semesterId)}/delivery`;
-export const midReportResendPath = (classId: string, semesterId: string): MidReportPath => `${midReportPath(classId, semesterId)}/notices/resend`;
-export const midReportPublicationsPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/publications`;
-export const midReportMainPhotoPath = (classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/photos/${slot}`;
+export const midReportDeliveryPath = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/delivery`;
+export const midReportResendPath = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/notices/resend`;
+export const midReportPublicationsPath = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId, kind)}/publications`;
+export const midReportMainPhotoPath = (classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId, kind)}/photos/${slot}`;
 // The same PDF, for the page that shows it.
-export const midReportSheetPreviewPath = (classId: string, semesterId: string, studentId: string): string => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf?inline=1#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
+export const midReportSheetPreviewPath = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): string => `${midReportStudentPath(classId, semesterId, studentId, kind)}/sheet/pdf?inline=1#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
 // The PDF as the guardians get it (never marked a draft), for the staff to look at in the page.
-export const midReportGuardianPreviewPath = (classId: string, semesterId: string, studentId: string): string => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf?inline=1&family=1#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
-export const midReportGuardianPdfPath = (classId: string, semesterId: string, studentId: string): string => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf?family=1`;
-export const midReportSheetPdfPath = (classId: string, semesterId: string, studentId: string): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId)}/sheet/pdf`;
-export const midReportSubmitPath = (classId: string, semesterId: string): MidReportPath => `${midReportPath(classId, semesterId)}/submit`;
-export const midReportDecisionPath = (classId: string, semesterId: string, stage: string): MidReportPath => `${midReportPath(classId, semesterId)}/${stage}-decision`;
+export const midReportGuardianPreviewPath = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): string => `${midReportStudentPath(classId, semesterId, studentId, kind)}/sheet/pdf?inline=1&family=1#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
+export const midReportGuardianPdfPath = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): string => `${midReportStudentPath(classId, semesterId, studentId, kind)}/sheet/pdf?family=1`;
+export const midReportSheetPdfPath = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId, kind)}/sheet/pdf`;
+export const midReportSubmitPath = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/submit`;
+export const midReportDecisionPath = (classId: string, semesterId: string, stage: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/${stage}-decision`;
 
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
 export const classReportSheetPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/sheet`;

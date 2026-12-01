@@ -153,6 +153,7 @@ export enum ClassTabLabel {
   INTERVENTIONS = "Interventions",
   MONTHLY_REPORT = "Monthly Report",
   MID_SEMESTER = "Mid Semester",
+  SEMESTER = "Semester Report",
   NAVIGATION = "Class sections",
 }
 

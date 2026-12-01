@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import type { ReportTextField, ReportTextKind } from "#lib/constants/class-report.ts";
+import { PeriodKind, type ReportTextField, type ReportTextKind } from "#lib/constants/class-report.ts";
 import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportTextsPath, classReportTextSubjectsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
@@ -151,59 +151,59 @@ export async function makeMainClassReportPhoto(classId: string, month: string, s
 const parseMid = (body: unknown): MidReport | null => midReportResponseSchema.safeParse(body).data?.data ?? null;
 const parseMidStudent = (body: unknown): MidStudentReport | null => midStudentResponseSchema.safeParse(body).data?.data ?? null;
 
-export const fetchMidReport = (classId: string, semesterId: string): Promise<ApiResult<MidReport>> => read(midReportPath(classId, semesterId), midReportResponseSchema);
-export const fetchMidOverview = (classId: string, semesterId: string): Promise<ApiResult<MidOverview>> => read(midReportOverviewPath(classId, semesterId), midOverviewResponseSchema);
-export const fetchMidStudent = (classId: string, semesterId: string, studentId: string): Promise<ApiResult<MidStudentReport>> => read(midReportStudentPath(classId, semesterId, studentId), midStudentResponseSchema);
+export const fetchMidReport = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidReport>> => read(midReportPath(classId, semesterId, kind), midReportResponseSchema);
+export const fetchMidOverview = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidOverview>> => read(midReportOverviewPath(classId, semesterId, kind), midOverviewResponseSchema);
+export const fetchMidStudent = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidStudentReport>> => read(midReportStudentPath(classId, semesterId, studentId, kind), midStudentResponseSchema);
 
 export type MidFocusBody = { expected_version: number; learning_focus: string };
 export type MidStudentBody = { expected_version: number; accomplishments: string; areas_of_growth: string; classroom_support: string; parental_support: string; closing: string };
 
-export async function saveMidFocus(classId: string, semesterId: string, subjectId: string, body: MidFocusBody): Promise<ChangeResult<MidReport>> {
-  return change(await putJsonWithRefresh(midReportActivityPath(classId, semesterId, subjectId), body), [HttpStatus.OK], parseMid);
+export async function saveMidFocus(classId: string, semesterId: string, subjectId: string, body: MidFocusBody, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {
+  return change(await putJsonWithRefresh(midReportActivityPath(classId, semesterId, subjectId, kind), body), [HttpStatus.OK], parseMid);
 }
 
-export async function saveMidStudent(classId: string, semesterId: string, studentId: string, subjectId: string, body: MidStudentBody): Promise<ChangeResult<MidStudentReport>> {
-  return change(await putJsonWithRefresh(midReportStudentActivityPath(classId, semesterId, studentId, subjectId), body), [HttpStatus.OK], parseMidStudent);
+export async function saveMidStudent(classId: string, semesterId: string, studentId: string, subjectId: string, body: MidStudentBody, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
+  return change(await putJsonWithRefresh(midReportStudentActivityPath(classId, semesterId, studentId, subjectId, kind), body), [HttpStatus.OK], parseMidStudent);
 }
 
-export async function uploadMidPhoto(classId: string, semesterId: string, studentId: string, subjectId: string, file: File): Promise<ChangeResult<MidStudentReport>> {
+export async function uploadMidPhoto(classId: string, semesterId: string, studentId: string, subjectId: string, file: File, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
   const form = new FormData();
   form.set("file", file);
-  return change(await postFormWithRefresh(midReportPhotosPath(classId, semesterId, studentId, subjectId), form), [HttpStatus.CREATED], parseMidStudent);
+  return change(await postFormWithRefresh(midReportPhotosPath(classId, semesterId, studentId, subjectId, kind), form), [HttpStatus.CREATED], parseMidStudent);
 }
 
-export async function deleteMidPhoto(classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string): Promise<ChangeResult<MidStudentReport>> {
-  return change(await deleteJsonWithRefresh(midReportPhotoPath(classId, semesterId, studentId, subjectId, photoId)), [HttpStatus.OK], parseMidStudent);
+export async function deleteMidPhoto(classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
+  return change(await deleteJsonWithRefresh(midReportPhotoPath(classId, semesterId, studentId, subjectId, photoId, kind)), [HttpStatus.OK], parseMidStudent);
 }
 
-export async function submitMidReport(classId: string, semesterId: string, version: number): Promise<ChangeResult<MidReport>> {
-  return change(await postJsonWithRefresh(midReportSubmitPath(classId, semesterId), { expected_version: version }), [HttpStatus.OK], parseMid);
+export async function submitMidReport(classId: string, semesterId: string, version: number, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {
+  return change(await postJsonWithRefresh(midReportSubmitPath(classId, semesterId, kind), { expected_version: version }), [HttpStatus.OK], parseMid);
 }
 
-export async function decideMidReport(classId: string, semesterId: string, stage: string, body: DecideBody): Promise<ChangeResult<MidReport>> {
-  return change(await postJsonWithRefresh(midReportDecisionPath(classId, semesterId, stage), body), [HttpStatus.OK], parseMid);
+export async function decideMidReport(classId: string, semesterId: string, stage: string, body: DecideBody, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {
+  return change(await postJsonWithRefresh(midReportDecisionPath(classId, semesterId, stage, kind), body), [HttpStatus.OK], parseMid);
 }
 
 
 // The main photo of the student: adding one replaces the one there is.
 // Sending the approved Mid Semester report to the guardians now, instead of on its day, and the notice again to those who did not get it.
-export async function sendMidReportNow(classId: string, semesterId: string, version: number): Promise<ChangeResult<MidReport>> {
-  return change(await putJsonWithRefresh(midReportDeliveryPath(classId, semesterId), { action: "SEND_NOW", expected_version: version }), [HttpStatus.OK], parseMid);
+export async function sendMidReportNow(classId: string, semesterId: string, version: number, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {
+  return change(await putJsonWithRefresh(midReportDeliveryPath(classId, semesterId, kind), { action: "SEND_NOW", expected_version: version }), [HttpStatus.OK], parseMid);
 }
 
-export async function resendMidReportNotices(classId: string, semesterId: string): Promise<ChangeResult<MidReport>> {
-  return change(await postJsonWithRefresh(midReportResendPath(classId, semesterId), {}), [HttpStatus.OK], parseMid);
+export async function resendMidReportNotices(classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {
+  return change(await postJsonWithRefresh(midReportResendPath(classId, semesterId, kind), {}), [HttpStatus.OK], parseMid);
 }
 
-export const fetchMidPublications = (classId: string, semesterId: string, studentId: string): Promise<ApiResult<StudentPublications>> =>
-  read(midReportPublicationsPath(classId, semesterId, studentId), studentPublicationsResponseSchema);
+export const fetchMidPublications = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<StudentPublications>> =>
+  read(midReportPublicationsPath(classId, semesterId, studentId, kind), studentPublicationsResponseSchema);
 
-export async function uploadMidMainPhoto(classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot, file: File): Promise<ChangeResult<MidStudentReport>> {
+export async function uploadMidMainPhoto(classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot, file: File, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
   const form = new FormData();
   form.set("file", file);
-  return change(await postFormWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId, slot), form), [HttpStatus.CREATED], parseMidStudent);
+  return change(await postFormWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId, slot, kind), form), [HttpStatus.CREATED], parseMidStudent);
 }
 
-export async function deleteMidMainPhoto(classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot): Promise<ChangeResult<MidStudentReport>> {
-  return change(await deleteJsonWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId, slot)), [HttpStatus.OK], parseMidStudent);
+export async function deleteMidMainPhoto(classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
+  return change(await deleteJsonWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId, slot, kind)), [HttpStatus.OK], parseMidStudent);
 }

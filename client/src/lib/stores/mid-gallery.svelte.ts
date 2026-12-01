@@ -1,7 +1,7 @@
 import { deleteMidMainPhoto, deleteMidPhoto, uploadMidMainPhoto, uploadMidPhoto } from "#lib/api/class-report-api.ts";
 import type { MidPhotoSlot } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MidReportText } from "#lib/constants/class-report.ts";
+import { MidReportText, PeriodKind } from "#lib/constants/class-report.ts";
 import { IepEvidenceText, ToastMessage } from "#lib/constants/copy.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { PhotoCropState } from "#lib/stores/photo-crop.svelte.ts";
@@ -40,6 +40,7 @@ export class MidGalleryState {
     private readonly photos: () => readonly Photo[],
     private readonly allowed: () => boolean,
     private readonly changed: (student: MidStudentReport) => void,
+    private readonly kind: PeriodKind = PeriodKind.MID_SEMESTER,
   ) {}
 
   get canAdd(): boolean {
@@ -83,7 +84,7 @@ export class MidGalleryState {
   async #add(file: File) {
     if (!this.canAdd) return;
     this.busy = true;
-    const result = this.target.slot !== undefined ? await uploadMidMainPhoto(this.classId, this.semesterId, this.studentId, this.target.slot, file) : await uploadMidPhoto(this.classId, this.semesterId, this.studentId, this.target.subjectId, file);
+    const result = this.target.slot !== undefined ? await uploadMidMainPhoto(this.classId, this.semesterId, this.studentId, this.target.slot, file, this.kind) : await uploadMidPhoto(this.classId, this.semesterId, this.studentId, this.target.subjectId, file, this.kind);
     this.busy = false;
     if (await this.#settle(result, MidReportText.PHOTO_ADDED)) this.choose(null);
   }
@@ -93,7 +94,7 @@ export class MidGalleryState {
     const sure = await confirm.ask({ title: MidReportText.PHOTO_REMOVE_TITLE, message: MidReportText.PHOTO_REMOVE_MESSAGE, confirmLabel: MidReportText.PHOTO_REMOVE });
     if (!sure) return;
     this.busy = true;
-    const result = this.target.slot !== undefined ? await deleteMidMainPhoto(this.classId, this.semesterId, this.studentId, this.target.slot) : await deleteMidPhoto(this.classId, this.semesterId, this.studentId, this.target.subjectId, photo.id);
+    const result = this.target.slot !== undefined ? await deleteMidMainPhoto(this.classId, this.semesterId, this.studentId, this.target.slot, this.kind) : await deleteMidPhoto(this.classId, this.semesterId, this.studentId, this.target.subjectId, photo.id, this.kind);
     this.busy = false;
     await this.#settle(result, MidReportText.PHOTO_REMOVED);
   }

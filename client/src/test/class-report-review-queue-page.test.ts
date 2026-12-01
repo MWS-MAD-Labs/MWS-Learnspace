@@ -36,6 +36,17 @@ describe("the queue of class reports of a reviewer", () => {
     expect(screen.queryByRole("combobox", { name: "Review stage" })).toBeNull();
   });
 
+  it("opens a Mid Semester or a Semester report at its own page, by its semester, and names the kind instead of a month", async () => {
+    const SEMESTER = "5e000000-0000-4000-8000-000000000001";
+    mockApi({ [waiting("COORDINATOR")]: [ok(list([{ ...item, kind: "SEMESTER", semester_id: SEMESTER }, { ...item, class: { ...item.class, id: "c2000000-0000-4000-8000-000000000002", name: "Class 2b" }, kind: "MID_SEMESTER", semester_id: SEMESTER }]))] });
+    render(Page);
+
+    expect(await screen.findByRole("link", { name: "Class 1a" })).toHaveAttribute("href", `/classes/${CLASS}/semester?semester=${SEMESTER}`);
+    expect(screen.getByRole("link", { name: "Class 2b" })).toHaveAttribute("href", "/classes/c2000000-0000-4000-8000-000000000002/mid-semester?semester=" + SEMESTER);
+    expect(screen.getByText("Semester")).toBeInTheDocument();
+    expect(screen.getByText("Mid Semester")).toBeInTheDocument();
+  });
+
   it("says when nothing is waiting, and asks for the other lists when they are chosen", async () => {
     const sent = classReportQueuePath({ [ClassReportQueueQuery.QUEUE]: "APPROVED", [ClassReportQueueQuery.STAGE]: "COORDINATOR", [ClassReportQueueQuery.PAGE]: "1", [ClassReportQueueQuery.SIZE]: "10" });
     const fetchMock = mockApi({ [waiting("COORDINATOR")]: [ok(list())], [sent]: [ok(list())] });

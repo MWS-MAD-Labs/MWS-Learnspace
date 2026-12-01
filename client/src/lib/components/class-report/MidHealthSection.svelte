@@ -11,7 +11,7 @@
 
   // A photo that is not in a gallery: one of its slot, added and taken away by the homeroom teacher while the report is a draft.
   const photoState = (slot: MidPhotoSlot) =>
-    new MidGalleryState(document.classId, document.semesterId, document.studentId, { slot }, () => { const photo = slot === MidPhotoSlot.FORMAL ? document.student?.formal_photo : document.student?.main_photo; return photo ? [photo] : []; }, () => (document.student?.can_write_main_photo ?? false) && document.editing === null, (student) => document.applyStudent(student));
+    new MidGalleryState(document.classId, document.semesterId, document.studentId, { slot }, () => { const photo = slot === MidPhotoSlot.FORMAL ? document.student?.formal_photo : document.student?.main_photo; return photo ? [photo] : []; }, () => (document.student?.can_write_main_photo ?? false) && document.editing === null, (student) => document.applyStudent(student), document.kind);
   // svelte-ignore state_referenced_locally
   const formalState = photoState(MidPhotoSlot.FORMAL);
   // svelte-ignore state_referenced_locally
@@ -23,11 +23,11 @@
 </script>
 
 <IepDocSection plain id="mid-formal-photo" number={1} title={MidHealthText.FORMAL_PHOTO}>
-  <MidGallery photos={formal} photoState={formalState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.FORMAL) + `?v=${photo.id}`} />
+  <MidGallery photos={formal} photoState={formalState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.FORMAL, document.kind) + `?v=${photo.id}`} />
 </IepDocSection>
 
 <IepDocSection plain id="mid-signature-photo" number={2} title={MidHealthText.SIGNATURE_PHOTO}>
-  <MidGallery photos={signature} photoState={signatureState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.SIGNATURE) + `?v=${photo.id}`} />
+  <MidGallery photos={signature} photoState={signatureState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.SIGNATURE, document.kind) + `?v=${photo.id}`} />
 </IepDocSection>
 
 <IepDocSection plain id="mid-health" number={3} title={MidHealthText.TITLE}>

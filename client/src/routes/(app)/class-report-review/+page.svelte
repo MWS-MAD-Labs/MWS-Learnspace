@@ -6,7 +6,8 @@
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { ClassReportQueueText, ClassReportQueueStage, STATUS_LABEL } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { classMonthlyReportRoute, Route } from "#lib/constants/routes.ts";
+  import { classMidReportRoute, classMonthlyReportRoute, Route } from "#lib/constants/routes.ts";
+  import { PERIOD_KIND_CONFIG, PeriodKind } from "#lib/constants/class-report.ts";
   import { ClassReportQueueState } from "#lib/stores/class-report-queue.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { monthLabel, QUEUE_COLUMNS, QUEUE_EMPTY, QUEUE_STAGE_LABEL, QUEUE_TABS, queueStages, statusTone } from "#lib/utils/class-report.ts";
@@ -39,13 +40,13 @@
       {#if queue.slice.total === 0}
         <EmptyState title={QUEUE_EMPTY[queue.queue]} />
       {:else}
-        <Table columns={QUEUE_COLUMNS} rows={queue.data.items} rowKey={(item) => `${item.class.id}-${item.month}`} caption={ClassReportQueueText.CAPTION}>
+        <Table columns={QUEUE_COLUMNS} rows={queue.data.items} rowKey={(item) => `${item.class.id}-${item.kind}-${item.month}`} caption={ClassReportQueueText.CAPTION}>
           {#snippet cell(item, column)}
             {#if column.key === "class"}
-              <a class="link" href={classMonthlyReportRoute(item.class.id, item.month)}>{item.class.name}</a>
+              <a class="link" href={item.kind === "MONTHLY" || !item.semester_id ? classMonthlyReportRoute(item.class.id, item.month) : classMidReportRoute(item.class.id, item.semester_id, PeriodKind[item.kind])}>{item.class.name}</a>
               <span class="muted">{item.class.grade_name}</span>
             {:else if column.key === "month"}
-              {monthLabel(item.month)}
+              {item.kind === "MONTHLY" ? monthLabel(item.month) : PERIOD_KIND_CONFIG[PeriodKind[item.kind]].title}
             {:else if column.key === "status"}
               <Badge label={STATUS_LABEL[item.status]} tone={statusTone(item.status)} />
             {:else}

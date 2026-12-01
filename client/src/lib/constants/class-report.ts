@@ -110,9 +110,10 @@ export enum LevelTextText {
 export enum ReportTextKind {
   MONTHLY = "MONTHLY",
   MID_SEMESTER = "MID_SEMESTER",
+  SEMESTER = "SEMESTER",
 }
 
-export const REPORT_TEXT_KIND_LABEL: Record<ReportTextKind, string> = { [ReportTextKind.MONTHLY]: "Monthly", [ReportTextKind.MID_SEMESTER]: "Mid Semester" };
+export const REPORT_TEXT_KIND_LABEL: Record<ReportTextKind, string> = { [ReportTextKind.MONTHLY]: "Monthly", [ReportTextKind.MID_SEMESTER]: "Mid Semester", [ReportTextKind.SEMESTER]: "Semester" };
 
 export enum ReportTextField {
   FOCUS = "focus",
@@ -149,6 +150,14 @@ export const REPORT_TEXT_PARTS: Record<ReportTextKind, ReportTextPart[]> = {
     { field: ReportTextField.CLOSING, leveled: false, perSubject: false },
   ],
   [ReportTextKind.MID_SEMESTER]: [
+    { field: ReportTextField.FOCUS, leveled: false, perSubject: true },
+    { field: ReportTextField.ACCOMPLISHMENTS, leveled: false, perSubject: true },
+    { field: ReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: true },
+    { field: ReportTextField.CLASSROOM_SUPPORT, leveled: false, perSubject: true },
+    { field: ReportTextField.PARENTAL_SUPPORT, leveled: false, perSubject: true },
+    { field: ReportTextField.CLOSING, leveled: false, perSubject: true },
+  ],
+  [ReportTextKind.SEMESTER]: [
     { field: ReportTextField.FOCUS, leveled: false, perSubject: true },
     { field: ReportTextField.ACCOMPLISHMENTS, leveled: false, perSubject: true },
     { field: ReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: true },
@@ -466,6 +475,7 @@ export enum MidReportText {
   SEMESTER = "Semester",
   MID = "Mid Semester",
   NO_SEMESTER = "There is no semester with a mid semester date yet.",
+  NO_SEMESTER_FULL = "There is no semester in the academic year of this class yet.",
   NO_ACTIVITIES = "No subject is under a pillar for this class yet. A subject is placed under a pillar in Central.",
   ACTIVITIES = "Activities",
   FOCUS_BADGE = "Learning Focus",
@@ -588,3 +598,15 @@ export enum ReportSubjectSource {
   SUBJECT_TEACHER = "SUBJECT_TEACHER",
   HOMEROOM = "HOMEROOM",
 }
+
+// The two reports of a semester, written the same way: the one up to the middle of it and the one up to its end.
+export enum PeriodKind {
+  MID_SEMESTER = "MID_SEMESTER",
+  SEMESTER = "SEMESTER",
+}
+
+// What differs between them: the word in the address of the API and of the pages, and the name shown.
+export const PERIOD_KIND_CONFIG: Record<PeriodKind, { apiSegment: string; routeSegment: string; title: string }> = {
+  [PeriodKind.MID_SEMESTER]: { apiSegment: "mid-semester-reports", routeSegment: "mid-semester", title: "Mid Semester" },
+  [PeriodKind.SEMESTER]: { apiSegment: "semester-reports", routeSegment: "semester", title: "Semester" },
+};

@@ -250,6 +250,7 @@ describe("the words for a part of a report, for a kind of report and a subject",
     await userEvent.click(within(screen.getByRole("heading", { name: /^Highlight: Level 1/ }).closest("form")!).getByRole("button", { name: "Save" }));
     expect(String(calls(fetchMock, "PUT")[0]![0])).toContain(classReportTextPath("MONTHLY", "highlight", 1, MATH));
 
+    expect(screen.getByRole("radio", { name: "Semester" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Mid Semester" }));
     expect(await screen.findByRole("heading", { name: "Accomplishments" })).toBeInTheDocument();
     expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("kind=MID_SEMESTER");

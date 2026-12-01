@@ -3,14 +3,14 @@ import { IepEvidenceText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
-import type { ReportPillar, ReportProgress } from "#lib/constants/class-report.ts";
+import { PERIOD_KIND_CONFIG, PeriodKind, type ReportPillar, type ReportProgress } from "#lib/constants/class-report.ts";
 import { progressCounts, statusLevel } from "#lib/utils/class-report.ts";
 import type { AcademicYear, Semester } from "#lib/validation/academic.ts";
 import type { MidOverview, MidStudentActivity } from "#lib/validation/mid-report.ts";
 
 // The semesters of the academic year of the class that have a mid semester date: only they have a Mid Semester report.
-export const midSemesters = (years: readonly AcademicYear[], academicYearId: string): Semester[] =>
-  (years.find((year) => year.id === academicYearId)?.semesters ?? []).filter((semester) => semester.half_end_date !== null).sort((a, b) => a.position - b.position);
+export const midSemesters = (years: readonly AcademicYear[], academicYearId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Semester[] =>
+  (years.find((year) => year.id === academicYearId)?.semesters ?? []).filter((semester) => kind === PeriodKind.SEMESTER || semester.half_end_date !== null).sort((a, b) => a.position - b.position);
 
 // The semester asked for in the address when it is one of them, else the one that is going on, else the first.
 export function readSemester(asked: string | null, semesters: readonly Semester[], today: string): string {
@@ -19,10 +19,10 @@ export function readSemester(asked: string | null, semesters: readonly Semester[
 }
 
 // The card of semesters beside the report, as the card of months is beside the monthly one: the one looked at says where its report stands.
-export function midRailRows(semesters: readonly Semester[], selected: string, status: ClassReportStatus | null, studentsDone: StageLevel = StageLevel.NONE): MonthPanelRow[] {
+export function midRailRows(semesters: readonly Semester[], selected: string, status: ClassReportStatus | null, studentsDone: StageLevel = StageLevel.NONE, kind: PeriodKind = PeriodKind.MID_SEMESTER): MonthPanelRow[] {
   return semesters.map((semester) => {
     const here = semester.id === selected && status !== null;
-    const word = here ? STATUS_LABEL[status] : MidReportText.MID;
+    const word = here ? STATUS_LABEL[status] : PERIOD_KIND_CONFIG[kind].title;
     return { month: semester.id, label: semester.name, item: null, word, stages: [here ? (status === ClassReportStatus.DRAFT ? studentsDone : statusLevel(status)) : StageLevel.NONE], title: `${semester.name}: ${word}`, hasPlan: true };
   });
 }

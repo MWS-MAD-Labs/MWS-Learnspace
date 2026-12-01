@@ -1,6 +1,6 @@
 import { fetchMidOverview, fetchMidPublications, fetchMidReport, fetchMidStudent, saveMidFocus, saveMidStudent } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { MidReportText, MidTextField } from "#lib/constants/class-report.ts";
+import { MidReportText, MidTextField, PeriodKind } from "#lib/constants/class-report.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -32,25 +32,26 @@ export class MidDocumentState {
     readonly classId: string,
     readonly semesterId: string,
     readonly studentId: string,
+    readonly kind: PeriodKind = PeriodKind.MID_SEMESTER,
   ) {}
 
   async load() {
     this.status = LoadStatus.LOADING;
     // Reading the report first makes it for a semester that has none.
-    const report = await fetchMidReport(this.classId, this.semesterId);
+    const report = await fetchMidReport(this.classId, this.semesterId, this.kind);
     if (report.status !== LoadStatus.OK) return void (this.status = report.status);
-    const student = await fetchMidStudent(this.classId, this.semesterId, this.studentId);
+    const student = await fetchMidStudent(this.classId, this.semesterId, this.studentId, this.kind);
     if (student.status !== LoadStatus.OK) return void (this.status = student.status);
     this.report = report.data;
     this.student = student.data;
     await this.refreshOverview();
-    const publications = await fetchMidPublications(this.classId, this.semesterId, this.studentId);
+    const publications = await fetchMidPublications(this.classId, this.semesterId, this.studentId, this.kind);
     this.publications = publications.status === LoadStatus.OK ? publications.data.items : [];
     this.status = LoadStatus.OK;
   }
 
   async refreshOverview() {
-    const overview = await fetchMidOverview(this.classId, this.semesterId);
+    const overview = await fetchMidOverview(this.classId, this.semesterId, this.kind);
     if (overview.status === LoadStatus.OK) this.overview = overview.data;
   }
 
@@ -122,17 +123,17 @@ export class MidDocumentState {
     const entry = this.entry(subjectId);
     if (!activity || !entry) return { status: LoadStatus.UNAVAILABLE };
     if (this.focus !== entry.learning_focus) {
-      const saved = await saveMidFocus(this.classId, this.semesterId, subjectId, { expected_version: activity.version, learning_focus: this.focus });
+      const saved = await saveMidFocus(this.classId, this.semesterId, subjectId, { expected_version: activity.version, learning_focus: this.focus }, this.kind);
       if (saved.status !== LoadStatus.OK) return saved as Refusal;
       this.report = saved.data;
     }
     const texts = entry.accomplishments !== this.texts.accomplishments || entry.areas_of_growth !== this.texts.areas_of_growth || entry.classroom_support !== this.texts.classroom_support || entry.parental_support !== this.texts.parental_support || entry.closing !== this.texts.closing;
     if (texts) {
-      const saved = await saveMidStudent(this.classId, this.semesterId, this.studentId, subjectId, { expected_version: entry.version, ...this.texts });
+      const saved = await saveMidStudent(this.classId, this.semesterId, this.studentId, subjectId, { expected_version: entry.version, ...this.texts }, this.kind);
       if (saved.status !== LoadStatus.OK) return saved as Refusal;
       this.student = saved.data;
     } else {
-      const reread = await fetchMidStudent(this.classId, this.semesterId, this.studentId);
+      const reread = await fetchMidStudent(this.classId, this.semesterId, this.studentId, this.kind);
       if (reread.status === LoadStatus.OK) this.student = reread.data;
     }
     return null;

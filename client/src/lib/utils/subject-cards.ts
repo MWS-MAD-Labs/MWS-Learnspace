@@ -1,4 +1,4 @@
-import { ClassReportText, MidReportText, type ReportPillar, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+import { ClassReportText, MidReportText, PeriodKind, type ReportPillar, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { classMidReportStudentRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
 import { midActivityItems, midActivityProgress, midSectionId } from "#lib/utils/mid-report.ts";
 import { reportSectionId, reportSubjectProgress, sectionReady } from "#lib/utils/class-report.ts";
@@ -41,7 +41,7 @@ export const monthlyCards = (sections: readonly ReportSection[], overview: Repor
     linkLabels: LINKS,
   }));
 
-export const midCards = (pillars: MidReport["pillars"], overview: MidOverview, classId: string, semesterId: string): SubjectCardData[] =>
+export const midCards = (pillars: MidReport["pillars"], overview: MidOverview, classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): SubjectCardData[] =>
   midActivityItems(pillars).map((activity) => ({
     id: activity.subject.id,
     name: activity.subject.name,
@@ -52,6 +52,6 @@ export const midCards = (pillars: MidReport["pillars"], overview: MidOverview, c
     scale: null,
     writers: activity.writers,
     progress: midActivityProgress(overview, activity.subject.id),
-    hrefOf: (studentId) => `${classMidReportStudentRoute(classId, studentId, semesterId)}#${midSectionId(activity.subject.id)}`,
+    hrefOf: (studentId) => `${classMidReportStudentRoute(classId, studentId, semesterId, kind)}#${midSectionId(activity.subject.id)}`,
     linkLabels: LINKS,
   }));

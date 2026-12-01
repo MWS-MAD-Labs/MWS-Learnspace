@@ -1,3 +1,4 @@
+import { PERIOD_KIND_CONFIG, PeriodKind } from "#lib/constants/class-report.ts";
 import { IEP_VIEW_PARAM, IepViewMode } from "./iep.ts";
 
 export enum Route {
@@ -55,6 +56,7 @@ export enum ClassTab {
   ATTENDANCE = "attendance",
   MONTHLY_REPORT = "monthly-report",
   MID_SEMESTER = "mid-semester",
+  SEMESTER = "semester",
 }
 
 export const classAttendanceRoute = (classId: string, date?: string) =>
@@ -82,17 +84,17 @@ export const classOverviewRoute = (classId: string, month?: string) => `${classR
 export const classMonthlyReportRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.MONTHLY_REPORT}${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
 // The Mid Semester report of a class, for a semester, and one student of it.
-export const classMidReportRoute = (classId: string, semesterId?: string) => `${classRoute(classId)}/${ClassTab.MID_SEMESTER}${semesterId ? `?${new URLSearchParams({ semester: semesterId })}` : ""}`;
-export const classMidReportStudentRoute = (classId: string, studentId: string, semesterId: string) =>
-  `${classRoute(classId)}/${ClassTab.MID_SEMESTER}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ semester: semesterId })}`;
+export const classMidReportRoute = (classId: string, semesterId?: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) => `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}${semesterId ? `?${new URLSearchParams({ semester: semesterId })}` : ""}`;
+export const classMidReportStudentRoute = (classId: string, studentId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) =>
+  `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ semester: semesterId })}`;
 
 // The report of one student as the PDF it will be, shown before it is kept.
-export const classMidReportSheetRoute = (classId: string, studentId: string, semesterId: string) =>
-  `${classRoute(classId)}/${ClassTab.MID_SEMESTER}/students/${encodeURIComponent(studentId)}/sheet?${new URLSearchParams({ semester: semesterId })}`;
+export const classMidReportSheetRoute = (classId: string, studentId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) =>
+  `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}/students/${encodeURIComponent(studentId)}/sheet?${new URLSearchParams({ semester: semesterId })}`;
 
 // The same report as the family sees it, for the staff to look at before and after it is shared.
-export const classMidReportGuardianRoute = (classId: string, studentId: string, semesterId: string) =>
-  `${classRoute(classId)}/${ClassTab.MID_SEMESTER}/students/${encodeURIComponent(studentId)}/guardian-view?${new URLSearchParams({ semester: semesterId })}`;
+export const classMidReportGuardianRoute = (classId: string, studentId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) =>
+  `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}/students/${encodeURIComponent(studentId)}/guardian-view?${new URLSearchParams({ semester: semesterId })}`;
 export const classMonthlyReportGuardianRoute = (classId: string, studentId: string, month: string) =>
   `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}/guardian-view?${new URLSearchParams({ month })}`;
 
