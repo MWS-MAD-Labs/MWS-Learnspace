@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Avatar, Badge, ListPopover } from "#lib/components/ui/index.ts";
-  import { HOMEROOM_BADGE, YOURS_LABEL } from "#lib/constants/class-report.ts";
+  import { ClassReportText, HOMEROOM_BADGE, YOURS_LABEL } from "#lib/constants/class-report.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { visibleWriters, writtenSentence, writerInitials } from "#lib/utils/class-report.ts";
   import type { SubjectCardData } from "#lib/utils/subject-cards.ts";
@@ -53,7 +53,7 @@
     </span>
   </div>
   {#if href}
-    <a class="go" {href}>{card.progress.done === card.progress.total ? card.linkLabels.open : card.linkLabels.write}</a>
+    <a class="go" {href} title="{ClassReportText.LINK_TITLE} {card.progress.openStudentName}: {card.name}">{card.progress.done === card.progress.total ? card.linkLabels.open : card.linkLabels.write} {card.progress.openStudentName}</a>
   {/if}
 </li>
 

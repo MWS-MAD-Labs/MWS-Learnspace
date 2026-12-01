@@ -235,10 +235,10 @@ export const queueStages = (permissions: readonly string[]): ClassReportQueueSta
 ];
 
 // How many students are done, in progress and not started for one part of a report, and the first one still to write (or the first of all).
-export function progressCounts(rows: readonly { id: string; state: ReportProgress }[]): { done: number; partial: number; empty: number; total: number; openStudentId: string | null } {
+export function progressCounts(rows: readonly { id: string; name: string; state: ReportProgress }[]): { done: number; partial: number; empty: number; total: number; openStudentId: string | null; openStudentName: string } {
   const count = (wanted: ReportProgress) => rows.filter((row) => row.state === wanted).length;
   const open = rows.find((row) => row.state !== ReportProgress.DONE) ?? rows[0];
-  return { done: count(ReportProgress.DONE), partial: count(ReportProgress.PARTIAL), empty: count(ReportProgress.EMPTY), total: rows.length, openStudentId: open?.id ?? null };
+  return { done: count(ReportProgress.DONE), partial: count(ReportProgress.PARTIAL), empty: count(ReportProgress.EMPTY), total: rows.length, openStudentId: open?.id ?? null, openStudentName: open?.name ?? "" };
 }
 
 export const writtenSentence = (done: number, total: number): string => `${done} of ${total} ${total === 1 ? "student" : "students"} written`;
@@ -253,7 +253,7 @@ export const writerInitials = (name: string): string =>
     .join("");
 
 // How far the class is on one subject of the month.
-export const reportSubjectProgress = (overview: ReportOverview, subjectId: string) => progressCounts(overview.students.map((row) => ({ id: row.id, state: row.subjects[subjectId] ?? ReportProgress.EMPTY })));
+export const reportSubjectProgress = (overview: ReportOverview, subjectId: string) => progressCounts(overview.students.map((row) => ({ id: row.id, name: row.full_name, state: row.subjects[subjectId] ?? ReportProgress.EMPTY })));
 
 // The writers a card names: the first few, and how many more there are, which a count opens in full.
 export function visibleWriters<T>(writers: readonly T[], max = 2): { shown: T[]; rest: T[] } {

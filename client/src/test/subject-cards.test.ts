@@ -7,8 +7,8 @@ const MATH = "5a000000-0000-4000-8000-000000000001";
 const ANA = "a0000000-0000-4000-8000-000000000001";
 const BUDI = "a0000000-0000-4000-8000-000000000002";
 
-const monthlyOverview = { month: "2026-11", status: "DRAFT", subjects: [], students: [{ id: ANA, subjects: { [MATH]: "DONE" } }, { id: BUDI, subjects: { [MATH]: "EMPTY" } }] } as never;
-const midOverview = { activities: [], students: [{ id: ANA, activities: { [MATH]: "DONE" } }, { id: BUDI, activities: { [MATH]: "EMPTY" } }] } as never;
+const monthlyOverview = { month: "2026-11", status: "DRAFT", subjects: [], students: [{ id: ANA, full_name: "Ana Lestari", subjects: { [MATH]: "DONE" } }, { id: BUDI, full_name: "Budi Santoso", subjects: { [MATH]: "EMPTY" } }] } as never;
+const midOverview = { activities: [], students: [{ id: ANA, full_name: "Ana Lestari", activities: { [MATH]: "DONE" } }, { id: BUDI, full_name: "Budi Santoso", activities: { [MATH]: "EMPTY" } }] } as never;
 const writers = [{ person_id: "p1", name: "Rina Wulan" }];
 
 describe("the cards of the subjects of a class report", () => {
@@ -21,7 +21,7 @@ describe("the cards of the subjects of a class report", () => {
     expect(month!.ready).toEqual({ label: "Learning Focus and Objectives", ok: true });
     expect(mid!.scale).toBeNull();
     expect(mid!.ready).toEqual({ label: "Learning Focus", ok: false });
-    expect(month!.progress).toMatchObject({ done: 1, total: 2, openStudentId: BUDI });
+    expect(month!.progress).toMatchObject({ done: 1, total: 2, openStudentId: BUDI, openStudentName: "Budi Santoso" });
     expect(month!.hrefOf(BUDI)).toBe(`/classes/c1/monthly-report/students/${BUDI}?month=2026-11#report-subject-${MATH}`);
     expect(mid!.hrefOf(BUDI)).toBe(`/classes/c1/mid-semester/students/${BUDI}?semester=s1#mid-activity-${MATH}`);
   });
@@ -37,9 +37,9 @@ describe("the card of a subject", () => {
     ready: { label: "Learning Focus", ok: false },
     scale: null,
     writers,
-    progress: { done: 0, partial: 0, total: 12, openStudentId: ANA },
+    progress: { done: 0, partial: 0, total: 12, openStudentId: ANA, openStudentName: "Ana Lestari" },
     hrefOf: (id) => `/to/${id}`,
-    linkLabels: { write: "Write in Student Report", open: "Open Student Report" },
+    linkLabels: { write: "Write for", open: "Open" },
     ...overrides,
   });
 
@@ -49,7 +49,7 @@ describe("the card of a subject", () => {
     unmount();
 
     render(SubjectCard, { card: card({ can_write: true }), writtenBy: "Written by", idPrefix: "t" });
-    expect(screen.getByRole("link", { name: "Write in Student Report" })).toHaveAttribute("href", `/to/${ANA}`);
+    expect(screen.getByRole("link", { name: "Write for Ana Lestari" })).toHaveAttribute("href", `/to/${ANA}`);
   });
 
   it("names two writers and counts the rest", () => {

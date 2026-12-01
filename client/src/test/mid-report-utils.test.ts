@@ -80,10 +80,10 @@ describe("the progress of an activity", () => {
   } as unknown as Parameters<typeof midActivityProgress>[0];
 
   it("counts the students by state and points at the first one still to write, or the first of all when everyone is done", () => {
-    expect(midActivityProgress(overview, "a1")).toEqual({ done: 1, partial: 1, empty: 1, total: 3, openStudentId: "s2" });
+    expect(midActivityProgress(overview, "a1")).toEqual({ done: 1, partial: 1, empty: 1, total: 3, openStudentId: "s2", openStudentName: "Budi" });
     const finished = { ...overview, students: overview.students.map((row) => ({ ...row, activities: { a1: "DONE" } })) } as typeof overview;
     expect(midActivityProgress(finished, "a1")).toMatchObject({ done: 3, openStudentId: "s1" });
-    expect(midActivityProgress({ ...overview, students: [] }, "a1")).toEqual({ done: 0, partial: 0, empty: 0, total: 0, openStudentId: null });
+    expect(midActivityProgress({ ...overview, students: [] }, "a1")).toEqual({ done: 0, partial: 0, empty: 0, total: 0, openStudentId: null, openStudentName: "" });
   });
 
   it("says it in words and gives two letters for a writer", () => {

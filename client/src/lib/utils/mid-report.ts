@@ -33,7 +33,7 @@ export const midActivityItems = <T>(pillars: readonly { pillar: ReportPillar; ac
 export const midSectionId = (subjectId: string) => `mid-activity-${subjectId}`;
 
 // How far the class is on one activity: the students done, in progress and not started, and the first one still to write (or the first of all).
-export const midActivityProgress = (overview: MidOverview, subjectId: string) => progressCounts(overview.students.map((row) => ({ id: row.id, state: (row.activities[subjectId] ?? MidProgress.EMPTY) as unknown as ReportProgress })));
+export const midActivityProgress = (overview: MidOverview, subjectId: string) => progressCounts(overview.students.map((row) => ({ id: row.id, name: row.full_name, state: (row.activities[subjectId] ?? MidProgress.EMPTY) as unknown as ReportProgress })));
 
 export { writtenSentence as midWrittenSentence, writerInitials } from "#lib/utils/class-report.ts";
 

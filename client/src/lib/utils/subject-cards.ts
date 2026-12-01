@@ -18,13 +18,13 @@ export type SubjectCardData = {
   // The scale the subject is marked on, for the kinds of report that mark on one.
   scale: { label: string; levels: readonly string[] } | null;
   writers: { person_id: string; name: string }[];
-  progress: { done: number; partial: number; total: number; openStudentId: string | null };
+  progress: { done: number; partial: number; total: number; openStudentId: string | null; openStudentName: string };
   // Where each student's part is written: the report of a student at the part of this subject.
   hrefOf: (studentId: string) => string;
   linkLabels: { write: string; open: string };
 };
 
-const LINKS = { write: ClassReportText.WRITE_IN_STUDENT, open: ClassReportText.OPEN_STUDENT };
+const LINKS = { write: ClassReportText.WRITE_FOR, open: ClassReportText.OPEN_FOR };
 
 export const monthlyCards = (sections: readonly ReportSection[], overview: ReportOverview, classId: string): SubjectCardData[] =>
   sections.map((section) => ({
