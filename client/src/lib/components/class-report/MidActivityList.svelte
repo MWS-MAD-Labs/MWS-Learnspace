@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { Avatar } from "#lib/components/ui/index.ts";
-  import { MidReportText, PILLAR_LABEL } from "#lib/constants/class-report.ts";
+  import { Avatar, Badge } from "#lib/components/ui/index.ts";
+  import { HOMEROOM_BADGE, MidReportText, YOURS_LABEL } from "#lib/constants/class-report.ts";
   import { classMidReportStudentRoute } from "#lib/constants/routes.ts";
-  import { midActivityProgress, midSectionId, midWrittenSentence, writerInitials } from "#lib/utils/mid-report.ts";
+  import { reportGroups } from "#lib/utils/class-report.ts";
+  import { BadgeTone } from "#lib/constants/ui.ts";
+  import { midActivityItems, midActivityProgress, midSectionId, midWrittenSentence, writerInitials } from "#lib/utils/mid-report.ts";
   import type { MidOverview, MidReport } from "#lib/validation/mid-report.ts";
 
   // The activities of the semester by pillar: a card for each with who writes it, how far the class is, and the way to where it is written, in the report of a student.
@@ -13,13 +15,19 @@
 </script>
 
 <p class="hint">{MidReportText.ACTIVITIES_HINT}</p>
-{#each pillars as group (group.pillar)}
-  <h3 class="pillar">{PILLAR_LABEL[group.pillar]}</h3>
+{#each reportGroups(midActivityItems(pillars), (item) => item.can_write, (item) => item.pillar) as group (group.key)}
+  <h3 class="pillar">{group.label}</h3>
   <ul class="cards">
-    {#each group.activities as activity (activity.subject.id)}
+    {#each group.items as activity (activity.subject.id)}
       {@const progress = midActivityProgress(overview, activity.subject.id)}
-      <li class="card">
-        <h4>{activity.subject.name}</h4>
+      <li class="card" class:mine={activity.can_write}>
+        <div class="top">
+          <h4>{activity.subject.name}</h4>
+          <span class="badges">
+            {#if activity.can_write}<Badge label={YOURS_LABEL} tone={BadgeTone.INFO} />{/if}
+            {#if activity.homeroom_held}<Badge label={HOMEROOM_BADGE} tone={BadgeTone.NEUTRAL} />{/if}
+          </span>
+        </div>
         <div class="writers">
           <span class="sub">{MidReportText.WRITTEN_BY}</span>
           <ul class="chips">
@@ -83,6 +91,26 @@
       font-size: var(--text-md);
       font-weight: 700;
     }
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  // A subject the person writes stands out: an accent on its edge and a soft ground.
+  .mine {
+    border-inline-start: 4px solid var(--color-primary);
+    background: var(--color-primary-soft);
   }
 
   .writers,

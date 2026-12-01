@@ -11,7 +11,7 @@ const writer = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX
 const pillar = z.enum(ReportPillar);
 const text = z.string().max(LIMITS.REPORT_TEXT_MAX);
 
-export const midActivitySchema = z.object({ subject, learning_focus: text, version: z.number().int().min(1), source: z.enum(ReportSubjectSource), writers: z.array(writer).max(LIMITS.ROSTER_LIST_MAX) });
+export const midActivitySchema = z.object({ subject, homeroom_held: z.boolean().default(false), can_write: z.boolean().default(false), learning_focus: text, version: z.number().int().min(1), source: z.enum(ReportSubjectSource), writers: z.array(writer).max(LIMITS.ROSTER_LIST_MAX) });
 
 export const midReportResponseSchema = z.object({
   data: z.object({
@@ -33,6 +33,7 @@ export const midReportResponseSchema = z.object({
 
 export const midStudentActivitySchema = z.object({
   subject,
+  homeroom_held: z.boolean().default(false),
   learning_focus: text,
   accomplishments: text,
   areas_of_growth: text,

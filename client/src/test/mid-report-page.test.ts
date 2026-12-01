@@ -145,7 +145,8 @@ describe("the document of a student for the Mid Semester report", () => {
     render(StudentPage);
 
     expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Passion" })).toBeInTheDocument();
+    // The activity the person writes is first, under Yours; the rest sit under their pillars.
+    expect(screen.getByRole("heading", { name: "Yours" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Intellect" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Dance/ })).toBeInTheDocument();
     expect(screen.getByText("Fractions.")).toBeInTheDocument();

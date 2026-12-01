@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Avatar, Badge } from "#lib/components/ui/index.ts";
-  import { ClassReportText, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+  import { ClassReportText, HOMEROOM_BADGE, SCALE_LABEL, SCALE_LEVEL_NAMES, YOURS_LABEL } from "#lib/constants/class-report.ts";
   import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
-  import { groupByPillar, reportSectionId, reportSubjectProgress, sectionReady, writtenSentence, writerInitials } from "#lib/utils/class-report.ts";
+  import { reportGroups, reportSectionId, reportSubjectProgress, sectionReady, writtenSentence, writerInitials } from "#lib/utils/class-report.ts";
   import type { ReportOverview, ReportSection } from "#lib/validation/class-report.ts";
 
   // The subjects of the month by pillar: a card for each with its scale, who writes it, how far the class is, and the way to where it is written, in the report of a student.
@@ -14,15 +14,19 @@
 </script>
 
 <p class="hint">{ClassReportText.SUBJECTS_HINT}</p>
-{#each groupByPillar(sections) as group (group.pillar ?? "none")}
+{#each reportGroups(sections, (item) => item.can_write, (item) => item.subject.pillar) as group (group.key)}
   <h3 class="pillar">{group.label}</h3>
   <ul class="cards">
     {#each group.items as section (section.subject.id)}
       {@const progress = reportSubjectProgress(overview, section.subject.id)}
-      <li class="card">
+      <li class="card" class:mine={section.can_write}>
         <div class="top">
           <h4>{section.subject.name}</h4>
-          <Badge label={ClassReportText.FOCUS_SAVED} tone={sectionReady(section) ? BadgeTone.SUCCESS : BadgeTone.NEUTRAL} />
+          <span class="badges">
+            {#if section.can_write}<Badge label={YOURS_LABEL} tone={BadgeTone.INFO} />{/if}
+            {#if section.homeroom_held}<Badge label={HOMEROOM_BADGE} tone={BadgeTone.NEUTRAL} />{/if}
+            <Badge label={ClassReportText.FOCUS_SAVED} tone={sectionReady(section) ? BadgeTone.SUCCESS : BadgeTone.NEUTRAL} />
+          </span>
         </div>
         <div class="scale">
           <span class="sub">{SCALE_LABEL[section.scale]}</span>
@@ -103,6 +107,18 @@
     gap: var(--space-2);
     align-items: flex-start;
     justify-content: space-between;
+  }
+
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  // A subject the person writes stands out: an accent on its edge and a soft ground.
+  .mine {
+    border-inline-start: 4px solid var(--color-primary);
+    background: var(--color-primary-soft);
   }
 
   .scale,

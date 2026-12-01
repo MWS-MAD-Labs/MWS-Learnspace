@@ -114,7 +114,7 @@ export class StudentReportService {
 
   private static async read(context: Awaited<ReturnType<typeof StudentReportService.open>>, student: { id: string; full_name: string; nick_name: string; gender: string }, principal: AuthPrincipal): Promise<StudentReportResponse> {
     const draft = EDITABLE_STATUSES.includes(context.status) && StudentReportService.mayWrite(principal);
-    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, objectives: true, subject: { select: { pillar: true } } } });
+    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, objectives: true, subject: { select: { pillar: true, homeroom_held: true } } } });
     const row = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } },
       select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, version: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
@@ -124,6 +124,7 @@ export class StudentReportService {
         const own = row?.subjects.find((subject) => subject.subject_id === section.subject_id);
         return {
           subject: { id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar },
+          homeroom_held: section.subject.homeroom_held,
           scale: section.scale,
           objectives: section.objectives as unknown as ReportObjective[],
           highlight: own?.highlight ?? "",

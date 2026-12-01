@@ -62,7 +62,8 @@ export class ClassSubjectService {
     return [...subjects.values()].sort(byName).map((subject) => {
       const own = held.has(subject.id) ? undefined : writers.get(subject.id);
       const scale = scales.get(subject.id) ?? ReportScale.BEGINNER;
-      return own ? { subject, scale, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own } : { subject, scale, source: ReportSubjectSource.HOMEROOM, writers: held.has(subject.id) ? heldWriters : homeroomWriters };
+      const homeroom_held = held.has(subject.id);
+      return own ? { subject, scale, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own, homeroom_held } : { subject, scale, source: ReportSubjectSource.HOMEROOM, writers: homeroom_held ? heldWriters : homeroomWriters, homeroom_held };
     });
   }
 

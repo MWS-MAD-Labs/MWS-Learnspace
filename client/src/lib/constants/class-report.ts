@@ -369,6 +369,10 @@ export enum ReportPillar {
 
 // What a subject that is under no pillar is grouped under.
 export const NO_PILLAR_LABEL = "Other Subjects";
+// The groups a teacher sees first: what they write, then what the homeroom teachers hold.
+export const YOURS_LABEL = "Yours";
+export const HOMEROOM_GROUP_LABEL = "Held by Homeroom";
+export const HOMEROOM_BADGE = "Homeroom";
 
 export const PILLAR_LABEL: Record<ReportPillar, string> = {
   [ReportPillar.ARTISTIC_ABILITY]: "Artistic Ability",

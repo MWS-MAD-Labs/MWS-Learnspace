@@ -114,12 +114,12 @@ export class MidSemesterReportService {
       select: { id: true, status: true, version: true, delivery_state: true, send_on: true, delivery_note: true, class: { select: { id: true, name: true } }, subjects: { select: { subject_id: true, focus: true, version: true } } },
     });
     const sections = new Map(report.subjects.map((row) => [row.subject_id, row]));
-    const activities: (MidActivityResponse & { pillar: ReportPillar })[] = context.activities
-      .filter((row) => sections.has(row.subject.id))
-      .map((row) => ({ pillar: row.pillar, subject: row.subject, learning_focus: sections.get(row.subject.id)!.focus, version: sections.get(row.subject.id)!.version, source: row.source, writers: row.writers }))
-      .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
     const permissions = principal.user.permissions;
     const editable = EDITABLE_STATUSES.includes(report.status);
+    const activities: (MidActivityResponse & { pillar: ReportPillar })[] = context.activities
+      .filter((row) => sections.has(row.subject.id))
+      .map((row) => ({ pillar: row.pillar, subject: row.subject, learning_focus: sections.get(row.subject.id)!.focus, version: sections.get(row.subject.id)!.version, source: row.source, writers: row.writers, homeroom_held: row.homeroom_held, can_write: editable && permissions.includes(Permission.REPORT_WRITE) && row.writers.some((writer) => writer.person_id === principal.claims.sub) }))
+      .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
     const homeroom = editable && permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal));
     const readiness = editable ? await MidSemesterReportService.readiness(context.reportId, classId) : { ready: false, notReady: 0 };
     const sending = await ClassReportDeliveryService.responseOf(report, classId, principal);
@@ -188,6 +188,7 @@ export class MidSemesterReportService {
         return {
           pillar: row.pillar,
           subject: row.subject,
+          homeroom_held: row.homeroom_held,
           learning_focus: sections.find((section) => section.subject_id === row.subject.id)!.focus,
           ...textsOf(entry?.texts),
           version: entry?.version ?? 0,

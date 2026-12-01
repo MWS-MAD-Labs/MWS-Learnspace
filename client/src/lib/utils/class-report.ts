@@ -1,4 +1,4 @@
-import { NO_PILLAR_LABEL, PILLAR_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
+import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
@@ -54,6 +54,30 @@ export function groupByPillar<T extends { subject: { pillar: ReportPillar | null
     const inGroup = items.filter((item) => item.subject.pillar === pillar);
     return inGroup.length === 0 ? [] : [{ pillar, label: pillar === null ? NO_PILLAR_LABEL : PILLAR_LABEL[pillar], items: inGroup }];
   });
+}
+
+// What a subject asks for in the editor, saying whose it is: the focus is for the class, the highlight (or the texts of an activity) for one student.
+export const focusNotice = (subject: string): string => `In ${subject}, this is the focus of the whole class. It is the same for every student.`;
+export const studentTextNotice = (subject: string, student: string): string => `In ${subject}, write only about ${student}. The focus above is for the whole class.`;
+
+export type ReportGroup<T> = { key: string; label: string; items: T[] };
+
+// The subjects of a report in the order a teacher wants them: the ones they write first, then the ones the homeroom teachers hold, then the rest under their pillars.
+export function reportGroups<T extends { homeroom_held: boolean }>(items: readonly T[], mine: (item: T) => boolean, pillarOf: (item: T) => ReportPillar | null): ReportGroup<T>[] {
+  const own = items.filter(mine);
+  const rest = items.filter((item) => !mine(item));
+  const held = rest.filter((item) => item.homeroom_held);
+  const others = rest.filter((item) => !item.homeroom_held);
+  const order: (ReportPillar | null)[] = [...Object.values(ReportPillar), null];
+  const pillars = order.flatMap((pillar): ReportGroup<T>[] => {
+    const inGroup = others.filter((item) => pillarOf(item) === pillar);
+    return inGroup.length === 0 ? [] : [{ key: pillar ?? "none", label: pillar === null ? NO_PILLAR_LABEL : PILLAR_LABEL[pillar], items: inGroup }];
+  });
+  return [
+    ...(own.length > 0 ? [{ key: "mine", label: YOURS_LABEL, items: own }] : []),
+    ...(held.length > 0 ? [{ key: "homeroom", label: HOMEROOM_GROUP_LABEL, items: held }] : []),
+    ...pillars,
+  ];
 }
 
 export const REPORT_TRAIL_ID = "report-trail";

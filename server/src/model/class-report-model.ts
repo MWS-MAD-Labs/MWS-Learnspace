@@ -5,7 +5,7 @@ import type { IepStudentWords } from "./iep-report-model";
 export type ReportWriterResponse = { person_id: string; name: string };
 
 // A subject of a class for its monthly report, the scale it is marked on, and who writes it: the subject teachers of the class for it, or its homeroom teachers.
-export type ClassReportSubjectResponse = { subject: { id: string; name: string }; scale: ReportScale; source: ReportSubjectSource; writers: ReportWriterResponse[] };
+export type ClassReportSubjectResponse = { subject: { id: string; name: string }; scale: ReportScale; source: ReportSubjectSource; writers: ReportWriterResponse[]; homeroom_held: boolean };
 
 export type GradeSubjectsResponse = { grade: { id: string; name: string; from_central: boolean }; subjects: { id: string; name: string; scale: ReportScale }[] };
 
@@ -21,6 +21,8 @@ export type ReportObjective = { id: string; text: string };
 export type ClassReportSectionResponse = {
   // The pillar of the philosophy of the school the subject is under, the same subject as in the Mid Semester report; null while Central has not placed it.
   subject: { id: string; name: string; pillar: ReportPillar | null };
+  // The homeroom teachers hold the subject (such as PBL), written by them whatever subject teachers the class has.
+  homeroom_held: boolean;
   scale: ReportScale;
   focus: string;
   objectives: ReportObjective[];
@@ -78,6 +80,7 @@ export type ClassReportResponse = {
 
 export type StudentReportSubjectResponse = {
   subject: { id: string; name: string; pillar: ReportPillar | null };
+  homeroom_held: boolean;
   scale: ReportScale;
   objectives: ReportObjective[];
   highlight: string;

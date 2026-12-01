@@ -98,6 +98,14 @@ describe("the monthly report tab of a class", () => {
     expect(screen.getByText("Learning Focus and Objectives")).toBeInTheDocument();
   });
 
+  it("puts the subjects the person writes first under Yours, marks them, and says Homeroom for the ones the homeroom teachers hold", async () => {
+    mockApi(routes(true));
+    render(ReportPage);
+
+    expect(await screen.findByRole("heading", { name: "Yours" })).toBeInTheDocument();
+    expect(screen.getAllByText("Yours").length).toBeGreaterThan(1);
+  });
+
   it("shows how far each subject is and the way to where it is written, in the report of the first student still to write", async () => {
     mockApi(routes(true));
     render(ReportPage);

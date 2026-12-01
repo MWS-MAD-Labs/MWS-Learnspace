@@ -6,7 +6,8 @@ import type { MtssSnapshot } from "../service/mid-semester-mtss-service";
 import type { MidAttendance } from "../service/student-health-service";
 import type { IepStudentWords } from "./iep-report-model";
 
-export type MidActivityResponse = { subject: { id: string; name: string }; learning_focus: string; version: number; source: ReportSubjectSource; writers: ReportWriterResponse[] };
+// `homeroom_held`: the homeroom teachers hold the activity. `can_write`: the person writes it now.
+export type MidActivityResponse = { subject: { id: string; name: string }; learning_focus: string; version: number; source: ReportSubjectSource; writers: ReportWriterResponse[]; homeroom_held: boolean; can_write: boolean };
 export type MidPillarResponse<T> = { pillar: ReportPillar; activities: T[] };
 
 export type MidSemesterReportResponse = {
@@ -29,6 +30,7 @@ export type MidSemesterReportResponse = {
 
 export type MidStudentActivityResponse = {
   subject: { id: string; name: string };
+  homeroom_held: boolean;
   learning_focus: string;
   accomplishments: string;
   areas_of_growth: string;

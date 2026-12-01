@@ -14,6 +14,7 @@ const writer = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX
 
 export const reportSectionSchema = z.object({
   subject: reportSubject,
+  homeroom_held: z.boolean().default(false),
   scale: z.enum(ReportScale),
   focus: z.string().max(LIMITS.REPORT_FOCUS_MAX),
   objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
@@ -80,6 +81,7 @@ export const studentReportResponseSchema = z.object({
     subjects: z.array(
       z.object({
         subject: reportSubject,
+        homeroom_held: z.boolean().default(false),
         scale: z.enum(ReportScale),
         objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
         highlight: z.string().max(LIMITS.REPORT_TEXT_MAX),

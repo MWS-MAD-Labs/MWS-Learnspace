@@ -3,7 +3,7 @@ import { IepEvidenceText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
-import type { ReportProgress } from "#lib/constants/class-report.ts";
+import type { ReportPillar, ReportProgress } from "#lib/constants/class-report.ts";
 import { progressCounts, statusLevel } from "#lib/utils/class-report.ts";
 import type { AcademicYear, Semester } from "#lib/validation/academic.ts";
 import type { MidOverview, MidStudentActivity } from "#lib/validation/mid-report.ts";
@@ -26,6 +26,9 @@ export function midRailRows(semesters: readonly Semester[], selected: string, st
     return { month: semester.id, label: semester.name, item: null, word, stages: [here ? (status === ClassReportStatus.DRAFT ? studentsDone : statusLevel(status)) : StageLevel.NONE], title: `${semester.name}: ${word}`, hasPlan: true };
   });
 }
+
+// The activities of the semester as one list, each with the pillar it is under, for the groups a teacher sees: theirs, the homeroom ones, then the pillars.
+export const midActivityItems = <T>(pillars: readonly { pillar: ReportPillar; activities: readonly T[] }[]): (T & { pillar: ReportPillar })[] => pillars.flatMap((group) => group.activities.map((activity) => ({ ...activity, pillar: group.pillar })));
 
 export const midSectionId = (subjectId: string) => `mid-activity-${subjectId}`;
 

@@ -6,7 +6,7 @@
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
-  import { HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportSectionId, subjectNeeds, suggestedLevel } from "#lib/utils/class-report.ts";
+  import { focusNotice, HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportGroups, reportSectionId, studentTextNotice, subjectNeeds, suggestedLevel } from "#lib/utils/class-report.ts";
   import type { ReportObjective } from "#lib/validation/class-report.ts";
   import DeliveryPanel from "#lib/components/review/DeliveryPanel.svelte";
   import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
@@ -34,6 +34,9 @@
   const guardians = $derived(document.publications.find((item) => item.status === "PUBLISHED")?.guardians ?? []);
 
   const student = $derived(document.student!);
+  // The subjects as a teacher wants them: the ones they write first, then the homeroom ones, then the pillars.
+  const ordered = $derived(reportGroups(student.subjects, (item) => document.canEditSubject(item.subject.id), (item) => item.subject.pillar).flatMap((group) => group.items.map((entry) => ({ key: group.key, label: group.label, entry }))));
+  const showGroup = (index: number) => index === 0 || ordered[index - 1]!.key !== ordered[index]!.key;
   const fields = Object.values(ReportHomeroomField);
   const numberOf = (index: number) => student.subjects.length + index + 1;
   const editingName = $derived(
@@ -42,10 +45,11 @@
 </script>
 
 <section class="document" aria-label={student.student.full_name}>
-  {#each student.subjects as entry, index (entry.subject.id)}
+  {#each ordered as { label, entry }, index (entry.subject.id)}
     {@const part = { kind: "subject", subjectId: entry.subject.id } as const}
     {@const section = document.section(entry.subject.id)}
     {@const editing = document.isEditing(part)}
+    {#if showGroup(index)}<h2 class="group">{label}</h2>{/if}
     <div class="wrap" class:dim={document.dimmed(part)}>
     <IepDocSection
       plain
@@ -62,7 +66,7 @@
     >
       {#if editing}
         <Textarea id="report-focus" label={ClassReportText.LEARNING_FOCUS} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} bind:value={document.focus} />
-        <p class="muted">{ClassReportText.EDITING_NOTE}</p>
+        <p class="muted">{focusNotice(entry.subject.name)}</p>
         {#each document.objectives as row, position (row.key)}
           <div class="objective">
             <Textarea id="report-objective-{row.key}" label="{ClassReportText.OBJECTIVE} {position + 1}" rows={2} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} bind:value={row.text} />
@@ -80,6 +84,7 @@
         {#if document.canAdd}
           <div class="insert"><IconButton label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} onclick={() => document.addObjective()} /></div>
         {/if}
+        <p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>
         <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} required rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
         <div class="insert"><ReportLevelTextInsert suggested={suggestedLevel(document.levels)} values={classTextValues(student)} current={document.highlight} oninsert={(words) => (document.highlight = words)} /><ClearTextButton current={document.highlight} onclear={() => (document.highlight = "")} /></div>
       {:else}
@@ -173,6 +178,16 @@
 </section>
 
 <style lang="scss">
+  // A group is told once above its first subject: the ones the person writes, the homeroom ones, then the pillars.
+  .group {
+    margin: var(--space-3) 0 var(--space-1);
+    padding-bottom: var(--space-1);
+    border-bottom: 2px solid var(--color-primary);
+    color: var(--color-primary);
+    font-size: var(--text-md);
+    font-weight: 700;
+  }
+
   .insert {
     display: flex;
     justify-content: flex-end;

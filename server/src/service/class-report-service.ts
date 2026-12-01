@@ -61,7 +61,7 @@ export class ClassReportService {
       where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } },
       select: { id: true, status: true, version: true, month: true, delivery_state: true, send_on: true, delivery_note: true, class: { select: { id: true, name: true } } },
     });
-    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true, subject: { select: { pillar: true } } } });
+    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true, subject: { select: { pillar: true, homeroom_held: true } } } });
     const live = new Map((await ClassSubjectService.forClass(classId, principal)).map((row) => [row.subject.id, row]));
     const writes = principal.user.permissions.includes(Permission.REPORT_WRITE) && EDITABLE_STATUSES.includes(report.status);
     const subjects = sections
@@ -70,6 +70,7 @@ export class ClassReportService {
         const writers = row?.writers ?? [];
         return {
           subject: { id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar },
+          homeroom_held: section.subject.homeroom_held,
           scale: section.scale,
           focus: section.focus,
           objectives: section.objectives as unknown as ReportObjective[],
