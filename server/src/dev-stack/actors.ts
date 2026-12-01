@@ -91,6 +91,10 @@ export const DEV_ACTORS: readonly DevActor[] = [
   spec({ n: 24, code: "T-7A", id: "guru-7a", name: "Guru 7A Eko", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Grade 7 Alpha" }),
   spec({ n: 26, code: "T-EN", id: "guru-english", name: "Guru English Rina", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "English of Grade 1 Alpha" }),
   spec({ n: 27, code: "T-MA", id: "guru-math", name: "Guru Math Dimas", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Mathematics of Grade 1 Alpha" }),
+  // Subject teachers of the other units, and one who is put in no class or subject yet, to try the warning of Central and the first sign in of a new teacher.
+  spec({ n: 28, code: "T-NEW", id: "guru-mapel-baru", name: "Guru Mapel Baru", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Guru mapel tanpa kelas atau mapel" }),
+  spec({ n: 29, code: "T-MTK", id: "guru-mapel-tk", name: "Guru Mapel TK Ayu", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.KINDERGARTEN, entitled: true, covers: "English of Kindergarten A1" }),
+  spec({ n: 30, code: "T-MSM", id: "guru-mapel-smp", name: "Guru Mapel SMP Bayu", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Mathematics of Grade 7 Alpha" }),
   spec({ n: 25, code: "T-1S", id: "guru-pendamping", name: "Guru Pendamping Sari", role: "Supporting Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Wali pendamping Grade 1 Alpha" }),
 ];
 

@@ -216,7 +216,7 @@ describe("the dev stack over HTTP", () => {
     it("serves the classes, assignments and supports the same way", async () => {
       for (const [path, total] of [
         [StackPath.CLASSES, 5],
-        [StackPath.ASSIGNMENTS, 10],
+        [StackPath.ASSIGNMENTS, 12],
         [StackPath.SUPPORTS, 4],
       ] as const) {
         const body = (await (await central(`${path}?page=1&size=100`)).json()) as { data: unknown[]; paging: { total_item: number; total_page: number } };
@@ -235,7 +235,7 @@ describe("the dev stack over HTTP", () => {
     it("lists every person to sign in as, with a link that comes back to the app", async () => {
       const page = await text(`${StackPath.HOME}?return=${encodeURIComponent(`${APP_ORIGIN}/classes`)}`);
 
-      for (const name of ["Guru Mapel", "Wali Kelas", "Kepala Sekolah", "Auditor", "Tanpa Akses", "Super Admin"]) expect(page).toContain(name);
+      for (const name of ["Guru Mapel", "Guru Mapel Baru", "Guru Mapel TK Ayu", "Guru Mapel SMP Bayu", "Wali Kelas", "Kepala Sekolah", "Auditor", "Tanpa Akses", "Super Admin"]) expect(page).toContain(name);
       expect(page).toContain("login?actor=wali-kelas&amp;return=http%3A%2F%2Flocalhost%3A5181%2Fclasses");
       expect(page).toContain("no Learnspace access");
     });

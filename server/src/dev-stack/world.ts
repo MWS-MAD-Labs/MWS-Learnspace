@@ -23,8 +23,8 @@ export type CentralClassRow = {
   unit_name: string;
   academic_year_id: string;
 };
-export type CentralGradeSubjectRow = { grade_id: string; grade_name: string; subject_id: string; subject_name: string; subject_pillar: string | null };
-export type CentralAssignmentRow = { class_id: string; role: "HOMEROOM" | "SUPPORTING_HOMEROOM" | "SUBJECT_TEACHER"; subject: string | null; subject_id: string | null; subject_name: string | null; subject_pillar: string | null; workforce_member: CentralMember };
+export type CentralGradeSubjectRow = { grade_id: string; grade_name: string; subject_id: string; subject_name: string; subject_pillar: string | null; subject_homeroom_held: boolean };
+export type CentralAssignmentRow = { class_id: string; role: "HOMEROOM" | "SUPPORTING_HOMEROOM" | "SUBJECT_TEACHER"; subject: string | null; subject_id: string | null; subject_name: string | null; subject_pillar: string | null; subject_homeroom_held?: boolean; workforce_member: CentralMember };
 export type CentralStudentRow = {
   id: string;
   person_id: string;
@@ -99,6 +99,11 @@ const CLASS_SPECS: readonly ClassSpec[] = [
   { key: "g2-alpha", name: "Grade 2 Alpha", grade: "G2", students: 5, homeroom: "guru-2a" },
   { key: "g7-alpha", name: "Grade 7 Alpha", grade: "G7", students: 5, homeroom: "guru-7a" },
 ];
+
+// The subjects of every grade and the pillar of each. Mindfulness, Universal Support and PBL are held by the homeroom teachers: no subject teacher has them.
+const SUBJECTS_OF_GRADE = ["Mathematics", "English", "Science", "Mindfulness", "Universal Support", "PBL"] as const;
+const HOMEROOM_HELD = new Set<string>(["Mindfulness", "Universal Support", "PBL"]);
+const PILLARS: Record<string, string> = { Science: "NATURALISTIC_ABILITY", Mindfulness: "SPIRITUAL_WELL_BEING", "Universal Support": "SOCIAL_RESPONSIBILITY", PBL: "PASSION" };
 
 const FIRST_NAMES = ["Alya", "Budi", "Citra", "Dimas", "Eka", "Farah", "Galih", "Hana", "Indra", "Jihan", "Kirana", "Lukman", "Maya", "Nadia", "Oka", "Putri", "Raka", "Salsa", "Tegar", "Umar", "Vina", "Wulan", "Xavier", "Yuni", "Zaki"];
 const LAST_NAMES = ["Pratama", "Santoso", "Wijaya", "Lestari", "Hidayat", "Kusuma", "Permata", "Saputra"];
@@ -194,7 +199,7 @@ function build(today: string): Data {
   // Central gives each subject an id that stays when it is renamed.
   const subjectId = (name: string) => `subject-${name.toLowerCase()}`;
   // The pillar of the philosophy of the school each subject is under.
-  const pillarOf = (name: string) => (name === "Science" ? "NATURALISTIC_ABILITY" : "INTELLECT");
+  const pillarOf = (name: string) => PILLARS[name] ?? "INTELLECT";
   const assignments: CentralAssignmentRow[] = classes.map((klass) => ({
     class_id: klass.class_id,
     role: "HOMEROOM",
@@ -211,6 +216,13 @@ function build(today: string): Data {
     { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "English", subject_id: subjectId("English"), subject_name: "English", subject_pillar: pillarOf("English"), workforce_member: member(actorById("guru-english")!) },
     { class_id: alpha.class_id, role: "SUBJECT_TEACHER", subject: "Science", subject_id: subjectId("Science"), subject_name: "Science", subject_pillar: pillarOf("Science"), workforce_member: member(actorById("guru-mapel")!) },
   );
+  // The subject teachers of the kindergarten and the junior high, one subject each, so every unit has a subject teacher to sign in as.
+  const kindergarten = classes.find((klass) => klass.key === "kg-a1")!;
+  const juniorHigh = classes.find((klass) => klass.key === "g7-alpha")!;
+  assignments.push(
+    { class_id: kindergarten.class_id, role: "SUBJECT_TEACHER", subject: "English", subject_id: subjectId("English"), subject_name: "English", subject_pillar: pillarOf("English"), workforce_member: member(actorById("guru-mapel-tk")!) },
+    { class_id: juniorHigh.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", subject_id: subjectId("Mathematics"), subject_name: "Mathematics", subject_pillar: pillarOf("Mathematics"), workforce_member: member(actorById("guru-mapel-smp")!) },
+  );
   const beta = classes.find((klass) => klass.key === "g1-beta")!;
   assignments.push({ class_id: beta.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", subject_id: subjectId("Mathematics"), subject_name: "Mathematics", subject_pillar: pillarOf("Mathematics"), workforce_member: member(actorById("guru-mapel")!) });
 
@@ -220,9 +232,9 @@ function build(today: string): Data {
     return plan.positions.map((position) => ({ student_id: inClass[position]!.id, role: "SPECIAL_ED" as const, workforce_member: member(actorById(plan.teacher)!) }));
   });
 
-  // The subjects of each grade: the three that have a subject teacher, and Mindfulness, which no subject teacher has, so the homeroom teacher holds it.
+  // The subjects of each grade: the three that have a subject teacher, and the ones the homeroom teachers hold (Mindfulness, Universal Support, PBL).
   const gradeSubjects: CentralGradeSubjectRow[] = [...new Map(classes.map((klass) => [klass.grade_id, klass.grade_name])).entries()].flatMap(([grade_id, grade_name]) =>
-    ["Mathematics", "English", "Science", "Mindfulness"].map((name) => ({ grade_id, grade_name, subject_id: subjectId(name), subject_name: name, subject_pillar: name === "Mindfulness" ? "SPIRITUAL_WELL_BEING" : pillarOf(name) })),
+    SUBJECTS_OF_GRADE.map((name) => ({ grade_id, grade_name, subject_id: subjectId(name), subject_name: name, subject_pillar: pillarOf(name), subject_homeroom_held: HOMEROOM_HELD.has(name) })),
   );
 
   return { year, classes, assignments, gradeSubjects, students, supports, withoutPermissions: new Map() };
