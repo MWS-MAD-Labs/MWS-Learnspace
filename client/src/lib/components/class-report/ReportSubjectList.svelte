@@ -51,7 +51,8 @@
             <span class="partial" style:width="{share(progress.partial, progress.total)}%"></span>
           </span>
         </div>
-        {#if progress.openStudentId}
+        <!-- Only who writes the subject is led to where it is written. -->
+        {#if section.can_write && progress.openStudentId}
           <a class="go" href={href(progress.openStudentId, section.subject.id)}>{progress.done === progress.total ? ClassReportText.OPEN_STUDENT : ClassReportText.WRITE_IN_STUDENT}</a>
         {/if}
       </li>

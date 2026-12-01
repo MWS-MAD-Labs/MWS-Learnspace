@@ -43,7 +43,8 @@
             <span class="partial" style:width="{share(progress.partial, progress.total)}%"></span>
           </span>
         </div>
-        {#if progress.openStudentId}
+        <!-- Only who writes the activity is led to where it is written. -->
+        {#if activity.can_write && progress.openStudentId}
           <a class="go" href={href(progress.openStudentId, activity.subject.id)}>{progress.done === progress.total ? MidReportText.OPEN_STUDENT : MidReportText.WRITE_IN_STUDENT}</a>
         {/if}
       </li>

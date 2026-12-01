@@ -45,7 +45,7 @@ const report = (extra = {}) => ({
   status: "DRAFT",
   version: 1,
   pillars: [
-    { pillar: "PASSION", activities: [activity(DANCE, "Dance")] },
+    { pillar: "PASSION", activities: [activity(DANCE, "Dance", { can_write: true })] },
     { pillar: "INTELLECT", activities: [activity(MATH, "Math", { learning_focus: "Fractions." })] },
   ],
   ...review,
@@ -117,11 +117,8 @@ describe("the Mid Semester tab of a class", () => {
 
     expect(await screen.findByText("1 of 2 students written")).toBeInTheDocument();
     const links = screen.getAllByRole("link", { name: "Write in Student Report" });
-    // Dance: Ana is done, so Budi is the first still to write; Math: Ana is in progress, so she is.
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      `/classes/${CLASS_ID}/mid-semester/students/${BUDI}?semester=${SEMESTER}#mid-activity-${DANCE}`,
-      `/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}#mid-activity-${MATH}`,
-    ]);
+    // Only the activity the person writes (Dance) has the way: Ana is done, so Budi is the first still to write. Math is another teacher's and has none.
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([`/classes/${CLASS_ID}/mid-semester/students/${BUDI}?semester=${SEMESTER}#mid-activity-${DANCE}`]);
     expect(screen.getByText(/written inside the report of every student/)).toBeInTheDocument();
   });
 
