@@ -140,6 +140,8 @@ export enum ClassTableText {
 // The parts of the Overview of a class.
 export enum ClassOverviewText {
   MONTHLY_REPORT = "Monthly Report",
+  MID_SEMESTER = "Mid Semester Report",
+  SEMESTER = "Semester Report",
   ATTENDANCE = "Attendance",
   INTERVENTIONS = "Interventions",
 }

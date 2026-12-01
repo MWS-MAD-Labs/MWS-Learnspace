@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ClassReportStatus, MidProgress } from "#lib/constants/class-report.ts";
 import { ReportPillar } from "#lib/constants/class-report.ts";
+import { midStudentsComplete } from "#lib/utils/mid-report.ts";
 import { defaultOpenGroups, reportGroups, visibleWriters } from "#lib/utils/class-report.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import { midActivityNeeds, midActivityProgress, midWrittenSentence, writerInitials, midNotReadyRows, midPhotoIssue, midRailRows, midSemesters, midStudentsDone, readSemester } from "#lib/utils/mid-report.ts";
@@ -118,5 +119,14 @@ describe("many subjects on the page of a class", () => {
     const groups = (count: number) => [{ key: "mine", items: [1] }, { key: "homeroom", items: [1] }, { key: "INTELLECT", items: Array.from({ length: count }, () => 1) }];
     expect(defaultOpenGroups(groups(5))).toEqual({ mine: true, homeroom: true, INTELLECT: true });
     expect(defaultOpenGroups(groups(11))).toEqual({ mine: true, homeroom: true, INTELLECT: false });
+  });
+});
+
+describe("the students who have every activity done", () => {
+  const overview = (rows: Record<string, string>[]) => ({ activities: [{ id: "a", name: "A", pillar: "INTELLECT" }, { id: "b", name: "B", pillar: "PASSION" }], students: rows.map((activities, index) => ({ id: `s${index}`, full_name: "x", nick_name: "x", activities })) }) as never;
+
+  it("counts a student only when all of them are done, and none without activities", () => {
+    expect(midStudentsComplete(overview([{ a: "DONE", b: "DONE" }, { a: "DONE", b: "PARTIAL" }, { a: "DONE" }]))).toBe(1);
+    expect(midStudentsComplete({ activities: [], students: [{ id: "s", full_name: "x", nick_name: "x", activities: {} }] } as never)).toBe(0);
   });
 });

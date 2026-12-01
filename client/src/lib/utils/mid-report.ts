@@ -54,6 +54,10 @@ export function midStudentsDone(overview: MidOverview): StageLevel {
   return states.every((state) => state === MidProgress.DONE) ? StageLevel.FULL : states.every((state) => state === MidProgress.EMPTY) ? StageLevel.NONE : StageLevel.HALF;
 }
 
+// The students who have every activity done.
+export const midStudentsComplete = (overview: MidOverview): number =>
+  overview.activities.length === 0 ? 0 : overview.students.filter((row) => overview.activities.every((activity) => row.activities[activity.id] === MidProgress.DONE)).length;
+
 export const MID_GALLERY_MAX = LIMITS.MID_GALLERY_PHOTOS_MAX;
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];

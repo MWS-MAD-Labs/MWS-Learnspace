@@ -480,6 +480,11 @@ export enum MidTextField {
 export const MID_REQUIRED_TEXTS: readonly MidTextField[] = [MidTextField.ACCOMPLISHMENTS, MidTextField.AREAS_OF_GROWTH, MidTextField.CLASSROOM_SUPPORT, MidTextField.PARENTAL_SUPPORT];
 
 export enum MidReportText {
+  OVERVIEW_OPEN = "Open",
+  OVERVIEW_NOTE = "How far the students are in each activity. The report has no marks, so there is no chart of marks.",
+  STUDENTS_COMPLETE = "Students Done",
+  ACTIVITIES_COUNT = "Activities",
+  OVERVIEW_SEMESTER = "Semester",
   TITLE = "Mid Semester Report",
   DOWNLOAD = "Download PDF",
   LOADING = "Loading the report...",
