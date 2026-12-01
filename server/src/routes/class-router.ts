@@ -106,6 +106,7 @@ classRouter.post(`${MID}/director-decision`, writeLimiterMiddleware, authMiddlew
 
 classRouter.get("/:id/roster", readLimiterMiddleware, ...canUse, (c) => ClassController.roster(c));
 
+classRouter.get("/:id/subjects", readLimiterMiddleware, ...canUse, (c) => ClassController.subjects(c));
 classRouter.get("/:id/teachers", readLimiterMiddleware, ...canUse, (c) => ClassController.teachers(c));
 
 classRouter.get("/:id/attendance", readLimiterMiddleware, ...canUse, (c) => AttendanceController.getDay(c));

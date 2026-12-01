@@ -149,6 +149,7 @@ export enum ClassTabLabel {
   STUDENTS = "Students",
   ATTENDANCE = "Attendance",
   TEACHERS = "Teachers",
+  SUBJECTS = "Subjects",
   INTERVENTIONS = "Interventions",
   MONTHLY_REPORT = "Monthly Report",
   MID_SEMESTER = "Mid Semester",
@@ -2197,6 +2198,28 @@ export enum RosterText {
   COLUMN_SUBJECT = "Subject",
   SEARCH_TEACHERS = "Search Teacher",
   SEARCH_TEACHERS_PLACEHOLDER = "Search by name, role or subject",
+}
+
+// The Subjects tab of a class: the subjects of the class from Central and who teaches each.
+export enum ClassSubjectsText {
+  TITLE = "Subjects",
+  CAPTION = "Subjects of the class and who teaches them",
+  NONE = "No subject is set for this class yet. Subjects come from Central.",
+  NO_MATCH = "No subject matches your search.",
+  FAILED = "The subjects could not be loaded",
+  LOADING = "Loading subjects",
+  COLUMN_SUBJECT = "Subject",
+  COLUMN_PILLAR = "Pillar",
+  COLUMN_TYPE = "Type",
+  COLUMN_TEACHERS = "Teachers",
+  SEARCH = "Search Subject",
+  SEARCH_PLACEHOLDER = "Search by subject, pillar or teacher",
+  NOT_PLACED = "Not Placed",
+  TYPE_SUBJECT_TEACHER = "Subject Teacher",
+  TYPE_HOMEROOM_HELD = "Held by Homeroom",
+  TYPE_HOMEROOM = "Homeroom",
+  NO_TEACHER = "No teacher",
+  TEACHERS_LIST = "Teachers of",
 }
 
 export enum RosterDurationText {

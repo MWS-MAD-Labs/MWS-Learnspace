@@ -239,6 +239,8 @@ function build(today: string): Data {
   });
   const beta = classes.find((klass) => klass.key === "g1-beta")!;
   assignments.push({ class_id: beta.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", subject_id: subjectId("Mathematics"), subject_name: "Mathematics", subject_pillar: pillarOf("Mathematics"), workforce_member: member(actorById("guru-mapel")!) });
+  // Mathematics of Grade 1 Beta has a second teacher, to see a subject with several teachers on the Subjects tab of a class.
+  assignments.push({ class_id: beta.class_id, role: "SUBJECT_TEACHER", subject: "Mathematics", subject_id: subjectId("Mathematics"), subject_name: "Mathematics", subject_pillar: pillarOf("Mathematics"), workforce_member: member(actorById("guru-math")!) });
 
   const supports: CentralSupportRow[] = SUPPORT_PLAN.flatMap((plan) => {
     const klass = classes.find((item) => item.key === plan.class)!;

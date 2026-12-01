@@ -281,6 +281,7 @@ export type ApiUrl =
   | ClassStudentsPath
   | ClassRosterPath
   | ClassTeachersPath
+  | ClassSubjectsPath
   | ClassReportPath
   | ClassReportProgressPath
   | GradeSubjectsPath
@@ -367,6 +368,7 @@ export const iepEvidenceDiscardPath = (planId: string, week: string, version: nu
 
 export type ClassRosterPath = `${ApiPath.CLASSES}/${string}/roster${string}`;
 export type ClassTeachersPath = `${ApiPath.CLASSES}/${string}/teachers`;
+export type ClassSubjectsPath = `${ApiPath.CLASSES}/${string}/subjects`;
 export type SubjectMergePath = `/api/subjects/${string}/merge`;
 export const subjectMergePath = (subjectId: string): SubjectMergePath => `/api/subjects/${encodeURIComponent(subjectId)}/merge`;
 export enum ClassReportQueueQuery {
@@ -451,6 +453,7 @@ const rosterQuery = (params: Partial<Record<RosterQuery, string>>) => new URLSea
 
 export const classRosterPath = (classId: string, params: Partial<Record<RosterQuery, string>> = {}): ClassRosterPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/roster?${rosterQuery(params)}`;
 export const classTeachersPath = (classId: string): ClassTeachersPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/teachers`;
+export const classSubjectsPath = (classId: string): ClassSubjectsPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/subjects`;
 
 // MTSS: the interventions of a class, the goals and strategies to choose from, and the focus areas.
 export type MtssPath =

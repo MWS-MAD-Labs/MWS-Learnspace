@@ -216,7 +216,7 @@ describe("the dev stack over HTTP", () => {
     it("serves the classes, assignments and supports the same way", async () => {
       for (const [path, total] of [
         [StackPath.CLASSES, 5],
-        [StackPath.ASSIGNMENTS, 12],
+        [StackPath.ASSIGNMENTS, 13],
         [StackPath.SUPPORTS, 4],
       ] as const) {
         const body = (await (await central(`${path}?page=1&size=100`)).json()) as { data: unknown[]; paging: { total_item: number; total_page: number } };

@@ -89,6 +89,20 @@ describe("the subjects of a class for its monthly report", () => {
     expect((await call("GET", "/api/class-reports/texts/subjects", await signIn(outsider, [Permission.REPORT_READ]))).status).toBe(403);
   });
 
+  it("lists the subjects of a class for the Subjects tab with the pillar and the role of each teacher, for whoever sees the class, with no permission of the reports", async () => {
+    const asMath = await signIn(mathTeacher);
+    const own = await call<{ subject: { id: string; name: string; pillar: string | null }; homeroom_held: boolean; source: string; writers: { person_id: string; name: string; role: string }[] }[]>("GET", `/api/classes/${await classId("Class 1a")}/subjects`, asMath);
+
+    expect(own.status).toBe(200);
+    const math = own.body.data!.find((row) => row.subject.name === testSubject("Math"))!;
+    expect(math).toMatchObject({ homeroom_held: false, source: ReportSubjectSource.SUBJECT_TEACHER, subject: { pillar: null }, writers: [{ person_id: mathTeacher.sub, role: "SUBJECT_TEACHER" }] });
+    const art = own.body.data!.find((row) => row.subject.name === testSubject("Art"))!;
+    expect(art.source).toBe(ReportSubjectSource.HOMEROOM);
+    expect(art.writers).toEqual([{ person_id: homeroom.sub, name: "Test Teacher", role: "HOMEROOM" }]);
+    // Someone who does not see the class is refused.
+    expect((await call("GET", `/api/classes/${await classId("Class 7a")}/subjects`, asMath)).status).toBe(403);
+  });
+
   it("lets only who may manage the reports change the subjects of a grade, in their own unit, with subjects that exist and each once", async () => {
     const grade = await gradeId("Class 1a");
     const math = await subjectId("Math");

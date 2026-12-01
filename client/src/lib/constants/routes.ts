@@ -50,6 +50,7 @@ export const classRoute = (classId: string) => `${Route.CLASSES}/${encodeURIComp
 export enum ClassTab {
   OVERVIEW = "overview",
   TEACHERS = "teachers",
+  SUBJECTS = "subjects",
   INTERVENTIONS = "interventions",
   ATTENDANCE = "attendance",
   MONTHLY_REPORT = "monthly-report",
@@ -60,6 +61,7 @@ export const classAttendanceRoute = (classId: string, date?: string) =>
   `${classRoute(classId)}/${ClassTab.ATTENDANCE}${date ? `?${new URLSearchParams({ date })}` : ""}`;
 
 export const classTeachersRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.TEACHERS}`;
+export const classSubjectsRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.SUBJECTS}`;
 
 export const classInterventionsRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.INTERVENTIONS}`;
 

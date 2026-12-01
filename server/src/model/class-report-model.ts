@@ -1,11 +1,19 @@
 import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
-import type { ReportPillar } from "../generated/prisma/client";
+import type { ReportPillar, TeacherRole } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
 
 export type ReportWriterResponse = { person_id: string; name: string };
 
 // A subject of a class for its monthly report, the scale it is marked on, and who writes it: the subject teachers of the class for it, or its homeroom teachers.
 export type ClassReportSubjectResponse = { subject: { id: string; name: string }; scale: ReportScale; source: ReportSubjectSource; writers: ReportWriterResponse[]; homeroom_held: boolean };
+
+// A subject of a class as the Subjects tab shows it: the pillar it is under (none while Central has not placed it), who teaches it and as what.
+export type ClassSubjectListItem = {
+  subject: { id: string; name: string; pillar: ReportPillar | null };
+  homeroom_held: boolean;
+  source: ReportSubjectSource;
+  writers: { person_id: string; name: string; role: TeacherRole }[];
+};
 
 export type GradeSubjectsResponse = { grade: { id: string; name: string; from_central: boolean }; subjects: { id: string; name: string; scale: ReportScale }[] };
 

@@ -4,7 +4,7 @@ import { ResponseError } from "../error/response-error";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ClassReportSubjectResponse, GradeSetupResponse, GradeSubjectsResponse, ReportWriterResponse } from "../model/class-report-model";
+import type { ClassReportSubjectResponse, ClassSubjectListItem, GradeSetupResponse, GradeSubjectsResponse, ReportWriterResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
 import type { SetGradeSubjectsRequest } from "../validation/class-report-validation";
 import { ClassAccessService } from "./class-access-service";
@@ -21,6 +21,22 @@ export class ClassSubjectService {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
     return ClassSubjectService.compose(classId);
+  }
+
+  // The subjects of a class for the person who sees it, with the pillar and the role of each teacher: for the Subjects tab, which needs no permission of the reports.
+  static async listForClass(classId: string, principal: AuthPrincipal): Promise<ClassSubjectListItem[]> {
+    await ClassAccessService.assertActiveClass(classId);
+    await ClassAccessService.assertCanSee(classId, principal);
+    const rows = await ClassSubjectService.compose(classId);
+    const pillars = new Map((await prismaClient.subject.findMany({ where: { id: { in: rows.map((row) => row.subject.id) } }, select: { id: true, pillar: true } })).map((row) => [row.id, row.pillar]));
+    const homeroom = await prismaClient.teachingAssignment.findMany({ where: { class_id: classId, role: { in: [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM] } }, select: { member_person_id: true, role: true } });
+    const roleOf = (personId: string, source: ReportSubjectSource) => (source === ReportSubjectSource.SUBJECT_TEACHER ? TeacherRole.SUBJECT_TEACHER : (homeroom.find((row) => row.member_person_id === personId)?.role ?? TeacherRole.HOMEROOM));
+    return rows.map((row) => ({
+      subject: { ...row.subject, pillar: pillars.get(row.subject.id) ?? null },
+      homeroom_held: row.homeroom_held,
+      source: row.source,
+      writers: row.writers.map((writer) => ({ ...writer, role: roleOf(writer.person_id, row.source) })),
+    }));
   }
 
   // The same without asking who is looking.
