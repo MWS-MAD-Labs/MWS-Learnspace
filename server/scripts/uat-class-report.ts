@@ -21,13 +21,17 @@ const name = new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname
 if (!NAME_PATTERN.test(name)) throw new Error(`Refusing to write to database "${name}": its name must contain "uat".`);
 
 const MONTHS = ["2026-09", "2026-10", "2026-11"] as const;
-// Who writes each subject, and the scale it is marked on. Character Building has no subject teacher, so the homeroom teacher writes it.
+// Who writes each subject, and the scale it is marked on. Mindfulness, Universal Support and PBL are held by the homeroom teacher, so the homeroom teacher writes it.
 const SUBJECTS = [
   { name: "Mathematics", writer: "guru-math", scale: ReportScale.EXPLORING, objectives: ["Identify the parts of a circle", "Calculate the area and circumference of a circle", "Find the volume of cubes and cuboids"] },
   { name: "English", writer: "guru-english", scale: ReportScale.BEGINNER, objectives: ["Develop dialogue that shows character and emotion", "Use tone and pacing to convey meaning"] },
   { name: "Science", writer: "guru-mapel", scale: ReportScale.BEGINNER, objectives: ["Describe the parts of a plant", "Explain what plants need to grow", "Record observations of a plant over a week"] },
-  { name: "Character Building", writer: "wali-kelas", scale: ReportScale.BEGINNER, objectives: ["Recognize the five principles of Pancasila", "Explain the meaning of each principle"] },
+  { name: "Mindfulness", writer: "wali-kelas", scale: ReportScale.BEGINNER, objectives: ["Name feelings and where they are felt in the body", "Use a breathing routine to calm down before reacting"] },
+  { name: "Universal Support", writer: "wali-kelas", scale: ReportScale.BEGINNER, objectives: ["Ask for help in words when a task is hard", "Offer help kindly to a classmate"] },
+  { name: "PBL", writer: "wali-kelas", scale: ReportScale.BEGINNER, objectives: ["Plan the steps of a small project with the group", "Present what the group made and what was learned"] },
 ] as const;
+// The student of the full UAT (see uat:full-student) has the photos of the highlights in every month too.
+const FULL_STUDENT = "Kirana Kusuma";
 // Students at the first level in the subjects of November, counting from the top of the list.
 const STRUGGLING = [3, 9];
 
@@ -67,19 +71,26 @@ try {
   const teachers = new Map<string, Awaited<ReturnType<typeof principal>>>();
   for (const subject of SUBJECTS) teachers.set(subject.writer, await principal(subject.writer));
 
-  // The subjects of Grade 1. A subject that no teacher has been assigned yet is made here.
-  for (const subject of SUBJECTS) {
-    const key = subject.name.toLowerCase();
-    await prismaClient.subject.upsert({ where: { name_key: key }, update: {}, create: { name_key: key, name: subject.name, synced_at: new Date() } });
+  // The subjects of Grade 1. A grade whose subjects Central lists keeps them (only the scale of each is set, and what Central does not list is left out of the report);
+  // for another grade, a subject that no teacher has been assigned yet is made here.
+  const grade = await prismaClient.grade.findUniqueOrThrow({ where: { id: klass.grade_id }, select: { subjects_central_at: true, subjects: { select: { subject: { select: { id: true, name: true } } } } } });
+  let rows = grade.subjects.map((row) => row.subject);
+  if (!grade.subjects_central_at) {
+    for (const subject of SUBJECTS) {
+      const key = subject.name.toLowerCase();
+      await prismaClient.subject.upsert({ where: { name_key: key }, update: {}, create: { name_key: key, name: subject.name, synced_at: new Date() } });
+    }
+    rows = await prismaClient.subject.findMany({ where: { name_key: { in: SUBJECTS.map((subject) => subject.name.toLowerCase()) } }, select: { id: true, name: true } });
   }
-  const known = await prismaClient.subject.findMany({ where: { name_key: { in: SUBJECTS.map((subject) => subject.name.toLowerCase()) } }, select: { id: true, name: true } });
-  await ClassSubjectService.setForGrade(klass.grade_id, { subjects: known.map((row) => ({ subject_id: row.id, scale: SUBJECTS.find((subject) => subject.name === row.name)!.scale })) }, coordinator);
+  await ClassSubjectService.setForGrade(klass.grade_id, { subjects: rows.map((row) => ({ subject_id: row.id, scale: SUBJECTS.find((subject) => subject.name === row.name)?.scale ?? ReportScale.BEGINNER })) }, coordinator);
+  const listed = new Set(rows.map((row) => row.name));
 
   const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true, full_name: true, nick_name: true } });
   let written = 0;
   for (const [monthIndex, month] of MONTHS.entries()) {
     const report = await ClassReportService.get(klass.id, month, homeroom);
     for (const [subjectIndex, subject] of SUBJECTS.entries()) {
+      if (!listed.has(subject.name)) continue;
       const section = report.subjects.find((row) => row.subject.name === subject.name)!;
       const writer = teachers.get(subject.writer)!;
       const saved = await ClassReportService.saveSubject(klass.id, month, section.subject.id, { expected_version: section.version, focus: FOCUS(subject.name, month), objectives: subject.objectives.map((text) => ({ text })) }, writer);
@@ -94,7 +105,7 @@ try {
       }
     }
     // The highlights of the month: photos of the first two students, five of the first one in November, the first of each being the main one.
-    for (const [studentIndex, student] of students.slice(0, 2).entries()) {
+    for (const [studentIndex, student] of students.filter((row, index) => index < 2 || row.full_name === FULL_STUDENT).entries()) {
       const count = studentIndex === 0 && monthIndex === 2 ? 5 : 3;
       for (let number = 1; number <= count; number += 1) await ClassReportPhotoService.upload(klass.id, month, student.id, await highlightPicture(`${student.nick_name} ${month} ${number}`, (monthIndex * 70 + number * 35 + studentIndex * 20) % 360), homeroom);
     }

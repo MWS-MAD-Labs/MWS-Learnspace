@@ -83,7 +83,8 @@ try {
   const plan = [
     { student: named("Indra Santoso"), activities: ACTIVITIES.map((activity) => activity.name) },
     { student: named("Jihan Lestari"), activities: ["Mathematics", "English", "Science"] },
-    { student: named("Kirana Kusuma"), activities: ["Mathematics", "English"] },
+    // Kirana is the student of the full UAT (see uat:full-student): every activity, with photos.
+    { student: named("Kirana Kusuma"), activities: ACTIVITIES.map((activity) => activity.name) },
     { student: named("Lukman Saputra"), activities: ["Mathematics"] },
   ];
   const done: Record<string, string[]> = {};
@@ -95,7 +96,7 @@ try {
       const current = (await MidSemesterReportService.student(KIND, klass.id, semester.id, row.student.id, writer)).pillars.flatMap((group) => group.activities).find((item) => item.subject.id === subjectId)!;
       if (current.accomplishments.trim() === "") await MidSemesterReportService.saveStudent(KIND, klass.id, semester.id, row.student.id, subjectId, { expected_version: current.version, ...texts(row.student.nick_name, activity) }, writer);
       // The gallery: the students with the most written have the photos.
-      if (studentIndex < 2 && current.photos.length === 0) {
+      if (studentIndex < 3 && current.photos.length === 0) {
         for (let number = 1; number <= PHOTOS[activityIndex]!; number += 1) await MidSemesterPhotoService.upload(KIND, klass.id, semester.id, row.student.id, subjectId, await picture(`${row.student.nick_name} ${activityName} ${number}`, (studentIndex * 90 + activityIndex * 60 + number * 25) % 360), writer);
       }
       (done[row.student.full_name] ??= []).push(activityName);
@@ -103,14 +104,15 @@ try {
   }
 
   // The formal and the signature photo of Indra and Jihan, by the homeroom teacher.
-  for (const [index, student] of [named("Indra Santoso"), named("Jihan Lestari")].entries()) {
+  for (const [index, student] of [named("Indra Santoso"), named("Jihan Lestari"), named("Kirana Kusuma")].entries()) {
     const view = await MidSemesterReportService.student(KIND, klass.id, semester.id, student.id, homeroom);
     if (!view.formal_photo) await MidSemesterPhotoService.uploadMain(KIND, klass.id, semester.id, student.id, ReportPhotoSlot.FORMAL, await picture(`${student.nick_name} formal`, 30 + index * 80), homeroom);
     if (!view.main_photo) await MidSemesterPhotoService.uploadMain(KIND, klass.id, semester.id, student.id, ReportPhotoSlot.SIGNATURE, await picture(`${student.nick_name} signature`, 200 + index * 80), homeroom);
   }
 
-  // Days away of Indra in the first half of the semester: three sick, one with permission, one without.
+  // Days away of Indra and of Kirana in the first half of the semester: three sick, one with permission, one without.
   const indra = named("Indra Santoso");
+  const kirana = named("Kirana Kusuma");
   const days: [string, AttendanceStatus][] = [
     ["2026-07-14", AttendanceStatus.SICK],
     ["2026-07-15", AttendanceStatus.SICK],
@@ -118,16 +120,18 @@ try {
     ["2026-08-25", AttendanceStatus.EXCUSED_ABSENCE],
     ["2026-09-08", AttendanceStatus.UNEXCUSED_ABSENCE],
   ];
-  for (const [day, status] of days) {
-    const date = new Date(`${day}T00:00:00Z`);
-    await prismaClient.attendanceRecord.upsert({
-      where: { student_id_class_id_date: { student_id: indra.id, class_id: klass.id, date } },
-      update: { status },
-      create: { student_id: indra.id, class_id: klass.id, date, status, notes: "UAT sample", recorded_by_id: homeroom.user.id },
-    });
+  for (const away of [indra, kirana]) {
+    for (const [day, status] of days) {
+      const date = new Date(`${day}T00:00:00Z`);
+      await prismaClient.attendanceRecord.upsert({
+        where: { student_id_class_id_date: { student_id: away.id, class_id: klass.id, date } },
+        update: { status },
+        create: { student_id: away.id, class_id: klass.id, date, status, notes: "UAT sample", recorded_by_id: homeroom.user.id },
+      });
+    }
   }
 
-  // Two interventions of Indra, which the MTSS pages of the report show: Mathematics (started by the coordinator, as the Mathematics rule asks) with a number to
+  // Two interventions of Indra and of Kirana, which the MTSS pages of the report show: Mathematics (started by the coordinator, as the Mathematics rule asks) with a number to
   // reach, and SEL (started by the homeroom teacher) with a level to hold.
   const CLEAR = { immediate_danger: false, safeguarding: false, self_harm_or_threat: false, medical_concern: false, developmental_need: false, formal_request: false, pathway_reference: null };
   const strategyFor = async (areaId: string) => (await prismaClient.mtssStrategy.findFirst({ where: { is_active: true, tiers: { has: MtssTier.TIER_2 }, focus_areas: { some: { focus_area_id: areaId } } }, select: { id: true } }))?.id;
@@ -136,17 +140,17 @@ try {
     { area: "SEL", by: "wali-kelas", goal: "Self-Regulation", baseline_value: null, target_value: null, baseline_signal: MtssSignal.EMERGING, criterion: MtssCriterion.CONSISTENT_TWICE_IN_ROW },
   ] as const;
   const started: string[] = [];
-  for (const spec of specs) {
+  for (const spec of specs.flatMap((item) => [indra, kirana].map((who) => ({ ...item, who })))) {
     const area = await prismaClient.mtssFocusArea.findFirstOrThrow({ where: { name: spec.area }, select: { id: true } });
     const goal = await prismaClient.mtssGoalTemplate.findFirstOrThrow({ where: { focus_area_id: area.id, title: spec.goal }, select: { id: true } });
-    const running = await prismaClient.mtssIntervention.count({ where: { student_id: indra.id, focus_area_id: area.id, status: { in: ["ACTIVE", "PAUSED"] } } });
+    const running = await prismaClient.mtssIntervention.count({ where: { student_id: spec.who.id, focus_area_id: area.id, status: { in: ["ACTIVE", "PAUSED"] } } });
     if (running > 0) continue;
     const strategy = await strategyFor(area.id);
     await MtssInterventionService.create(
-      { student_id: indra.id, focus_area_id: area.id, tier: MtssTier.TIER_2, goal_template_id: goal.id, baseline_value: spec.baseline_value, target_value: spec.target_value, baseline_signal: spec.baseline_signal, criterion: spec.criterion, duration_weeks: 8, frequency: MtssFrequency.WEEKLY, custom_schedule: false, started_on: null, strategy_ids: strategy ? [strategy] : [], safety: CLEAR },
+      { student_id: spec.who.id, focus_area_id: area.id, tier: MtssTier.TIER_2, goal_template_id: goal.id, baseline_value: spec.baseline_value, target_value: spec.target_value, baseline_signal: spec.baseline_signal, criterion: spec.criterion, duration_weeks: 8, frequency: MtssFrequency.WEEKLY, custom_schedule: false, started_on: null, strategy_ids: strategy ? [strategy] : [], safety: CLEAR },
       spec.by === "wali-kelas" ? homeroom : await principal(spec.by),
     );
-    started.push(spec.area);
+    started.push(`${spec.who.nick_name}: ${spec.area}`);
   }
 
   // The rest of the class is filled with short texts, and the report goes through the review to the guardians.
