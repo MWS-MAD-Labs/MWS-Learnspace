@@ -1,6 +1,5 @@
 <script lang="ts">
-  import ClassPeriodOverview from "#lib/components/class-report/ClassPeriodOverview.svelte";
-  import { PeriodKind } from "#lib/constants/class-report.ts";
+  import ClassReportsOverview from "#lib/components/class-report/ClassReportsOverview.svelte";
   import ClassMonthlyOverview from "#lib/components/class-report/ClassMonthlyOverview.svelte";
   import OverviewGroup from "#lib/components/classes/OverviewGroup.svelte";
   import ClassInterventionsOverview from "#lib/components/mtss/ClassInterventionsOverview.svelte";
@@ -18,10 +17,8 @@
   {#each sections as section (section)}
     {#if section === OverviewSection.MONTHLY_REPORT}
       <OverviewGroup id="overview-monthly" title={ClassOverviewText.MONTHLY_REPORT} {titled}><ClassMonthlyOverview /></OverviewGroup>
-    {:else if section === OverviewSection.MID_SEMESTER}
-      <OverviewGroup id="overview-mid-semester" title={ClassOverviewText.MID_SEMESTER} {titled}><ClassPeriodOverview kind={PeriodKind.MID_SEMESTER} /></OverviewGroup>
-    {:else if section === OverviewSection.SEMESTER}
-      <OverviewGroup id="overview-semester" title={ClassOverviewText.SEMESTER} {titled}><ClassPeriodOverview kind={PeriodKind.SEMESTER} /></OverviewGroup>
+    {:else if section === OverviewSection.REPORTS}
+      <OverviewGroup id="overview-reports" title={ClassOverviewText.REPORTS} {titled}><ClassReportsOverview /></OverviewGroup>
     {:else if section === OverviewSection.ATTENDANCE}
       <OverviewGroup id="overview-attendance" title={ClassOverviewText.ATTENDANCE} {titled}><ClassAttendanceOverview /></OverviewGroup>
     {:else}
