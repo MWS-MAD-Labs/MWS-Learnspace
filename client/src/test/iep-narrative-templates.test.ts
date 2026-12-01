@@ -27,7 +27,7 @@ const LIST = iepNarrativeTemplatesPath();
 const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const body = (fetch: ReturnType<typeof vi.fn>, method: string) => JSON.parse(String((calls(fetch, method)[0]![1] as RequestInit).body));
-const card = (score: string) => within(screen.getByRole("heading", { name: new RegExp(`^${score} `) }).closest("form")!);
+const card = (score: string) => within(screen.getByRole("heading", { name: new RegExp(`^${score} `) }).closest("section")!);
 
 afterEach(() => {
   toast.clear();
@@ -123,10 +123,11 @@ describe("the page of the texts of the teacher", () => {
     const fetch = show([ok({ items: [] }), ok({ items: [item(3, "More often.")] })], { [iepNarrativeTemplatePath(3)]: [ok(item(3, "More often."))] });
     await screen.findByRole("heading", { name: "3 (Developing)" });
 
-    expect(card("3").getByRole("button", { name: IepNarrativeText.SAVE })).toBeDisabled();
+    // Save is the one of the bar, which is there only when something was written.
+    expect(screen.queryByRole("button", { name: IepNarrativeText.SAVE })).toBeNull();
     expect(card("3").getByRole("button", { name: IepNarrativeText.CLEAR })).toBeDisabled();
     await userEvent.type(card("3").getByLabelText(IepNarrativeText.TEXT_LABEL), "More often.");
-    await userEvent.click(card("3").getByRole("button", { name: IepNarrativeText.SAVE }));
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.SAVE }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(body(fetch, "PUT")).toEqual({ text: "More often." });
@@ -137,13 +138,53 @@ describe("the page of the texts of the teacher", () => {
     const fetch = show([ok({ items: [item(1, "Old words.", 4)] }), ok({ items: [item(1, "Old words.", 5)] })], { [iepNarrativeTemplatePath(1)]: [{ status: 409, body: { errors: "The data changed, reload and try again" } }] });
     await screen.findByRole("heading", { name: "1 (Not Yet Observed)" });
 
-    expect(card("1").getByRole("button", { name: IepNarrativeText.SAVE })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: IepNarrativeText.SAVE })).toBeNull();
     await userEvent.type(card("1").getByLabelText(IepNarrativeText.TEXT_LABEL), " More.");
-    await userEvent.click(card("1").getByRole("button", { name: IepNarrativeText.SAVE }));
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.SAVE }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(body(fetch, "PUT")).toEqual({ text: "Old words. More.", expected_version: 4 });
-    await vi.waitFor(() => expect(toast.items.map((entry) => entry.message)).toContain("The data changed, reload and try again"));
+    await vi.waitFor(() => expect(toast.items.map((entry) => entry.message).join()).toContain("The data changed, reload and try again"));
+  });
+
+  it("saves every card that was changed with the one Save of the bar, each with its own version, and Cancel brings the saved words back", async () => {
+    const fetch = show([ok({ items: [item(1, "One.", 2), item(2, "Two.", 7)] }), ok({ items: [item(1, "One more.", 3), item(2, "Two more.", 8)] })], {
+      [iepNarrativeTemplatePath(1)]: [ok(item(1, "One more.", 3))],
+      [iepNarrativeTemplatePath(2)]: [ok(item(2, "Two more.", 8))],
+    });
+    await screen.findByRole("heading", { name: "2 (Emerging)" });
+
+    await userEvent.type(card("1").getByLabelText(IepNarrativeText.TEXT_LABEL), " more.");
+    await userEvent.type(card("2").getByLabelText(IepNarrativeText.TEXT_LABEL), " more.");
+    expect(screen.getByText("2 texts changed")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: IepNarrativeText.SAVE })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(card("1").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue("One.");
+    expect(screen.queryByRole("button", { name: IepNarrativeText.SAVE })).toBeNull();
+
+    await userEvent.type(card("1").getByLabelText(IepNarrativeText.TEXT_LABEL), " more.");
+    await userEvent.type(card("2").getByLabelText(IepNarrativeText.TEXT_LABEL), " more.");
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(2));
+    expect(calls(fetch, "PUT").map(([, init]) => JSON.parse(String((init as RequestInit).body)))).toEqual([{ text: "One. more.", expected_version: 2 }, { text: "Two. more.", expected_version: 7 }]);
+  });
+
+  it("keeps what was typed in a card that did not save, and says how many went", async () => {
+    show([ok({ items: [item(1, "One.", 2), item(2, "Two.", 7)] }), ok({ items: [item(1, "One!", 3), item(2, "Two.", 9)] })], {
+      [iepNarrativeTemplatePath(1)]: [ok(item(1, "One!", 3))],
+      [iepNarrativeTemplatePath(2)]: [{ status: 409, body: { errors: "The data changed, reload and try again" } }],
+    });
+    await screen.findByRole("heading", { name: "2 (Emerging)" });
+
+    await userEvent.clear(card("1").getByLabelText(IepNarrativeText.TEXT_LABEL));
+    await userEvent.type(card("1").getByLabelText(IepNarrativeText.TEXT_LABEL), "One!");
+    await userEvent.clear(card("2").getByLabelText(IepNarrativeText.TEXT_LABEL));
+    await userEvent.type(card("2").getByLabelText(IepNarrativeText.TEXT_LABEL), "Mine.");
+    await userEvent.click(screen.getByRole("button", { name: IepNarrativeText.SAVE }));
+
+    await vi.waitFor(() => expect(toast.items.map((entry) => entry.message).join()).toContain("1 saved, 1 failed"));
+    expect(card("2").getByLabelText(IepNarrativeText.TEXT_LABEL)).toHaveValue("Mine.");
   });
 
   it("clears a text that was written", async () => {

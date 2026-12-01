@@ -5,6 +5,7 @@ import { LevelTextText, REPORT_TEXT_PARTS, ReportTextKind, type ReportTextField,
 import { ToastMessage } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { classReportTextInput, type ClassReportLevelText } from "#lib/validation/class-report.ts";
+import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
 export const REPORT_LEVELS_OF_TEXT = [1, 2, 3] as const;
@@ -21,8 +22,8 @@ export class ClassReportTextState {
   subjects = $state<{ id: string; name: string }[]>([]);
   items = $state<ClassReportLevelText[]>([]);
   drafts = $state<Record<string, string>>({});
-  // The part and level being saved or cleared, so only its own buttons wait.
-  saving = $state<string | null>(null);
+  // Saving or clearing: the buttons wait.
+  saving = $state(false);
 
   readonly maxText = LIMITS.REPORT_LEVEL_TEXT_MAX;
 
@@ -46,14 +47,20 @@ export class ClassReportTextState {
     this.drafts = Object.fromEntries(this.items.filter((item) => item.subject_id === this.subjectId).map((item) => [keyOf(item.field, item.level), item.text]));
   }
 
+  // Changing the kind of report or the subject loads other words, so words that were typed and not saved are asked about first.
+  async #mayLeave(): Promise<boolean> {
+    return !this.dirty || (await confirm.ask({ title: LevelTextText.DISCARD_TITLE, message: LevelTextText.DISCARD_MESSAGE, confirmLabel: LevelTextText.DISCARD }));
+  }
+
   async pickKind(kind: ReportTextKind) {
-    if (kind === this.kind) return;
+    if (kind === this.kind || !(await this.#mayLeave())) return;
     this.kind = kind;
     this.subjectId = null;
     await this.load();
   }
 
-  pickSubject(subjectId: string | null) {
+  async pickSubject(subjectId: string | null) {
+    if (subjectId === this.subjectId || !(await this.#mayLeave())) return;
     this.subjectId = subjectId;
     this.#fill();
   }
@@ -79,35 +86,66 @@ export class ClassReportTextState {
     this.drafts[keyOf(field, level)] = text;
   }
 
-  // Save is on when the words are written within the limit and differ from the saved ones.
-  canSave(field: ReportTextField, level: number): boolean {
-    const text = this.draft(field, level).trim();
-    return this.saving === null && classReportTextInput.safeParse(text).success && text !== this.of(field, level)?.text;
+  // The cards whose words are written within the limit and differ from the saved ones: what Save sends.
+  get dirtyCards(): { field: ReportTextField; level: number }[] {
+    return this.parts.flatMap((part) =>
+      (part.leveled ? REPORT_LEVELS_OF_TEXT : ([0] as const)).flatMap((level) => {
+        const text = this.draft(part.field, level).trim();
+        return classReportTextInput.safeParse(text).success && text !== this.of(part.field, level)?.text ? [{ field: part.field, level }] : [];
+      }),
+    );
+  }
+
+  // Something was changed and not saved: the bar of the page shows.
+  get dirty(): boolean {
+    return this.dirtyCards.length > 0;
+  }
+
+  get canSaveAll(): boolean {
+    return !this.saving && this.dirty;
   }
 
   // Clear is on for a part that has a saved text.
   canClear(field: ReportTextField, level: number): boolean {
-    return this.saving === null && this.of(field, level) !== undefined;
+    return !this.saving && this.of(field, level) !== undefined;
   }
 
-  async save(field: ReportTextField, level: number) {
-    if (!this.canSave(field, level)) return;
-    this.saving = keyOf(field, level);
-    const result = await saveLevelText(this.placeOf(field, level), this.draft(field, level).trim(), this.of(field, level)?.version);
-    this.saving = null;
-    await this.#settle(result);
+  // Every changed card is saved, one after the other, each with its own version. The ones that did not go keep what was typed in them.
+  async saveAll() {
+    if (!this.canSaveAll) return;
+    const cards = this.dirtyCards;
+    this.saving = true;
+    const failed: { field: ReportTextField; level: number; text: string }[] = [];
+    let message: string | null = null;
+    for (const card of cards) {
+      const text = this.draft(card.field, card.level).trim();
+      const result = await saveLevelText(this.placeOf(card.field, card.level), text, this.of(card.field, card.level)?.version);
+      if (result.status === LoadStatus.OK) continue;
+      if (result.status === LoadStatus.REDIRECTING) {
+        this.saving = false;
+        return;
+      }
+      failed.push({ ...card, text });
+      message ??= "message" in result ? result.message : ToastMessage.FAILED;
+    }
+    await this.load();
+    for (const card of failed) this.setDraft(card.field, card.level, card.text);
+    this.saving = false;
+    if (failed.length === 0) toast.success(cards.length === 1 ? LevelTextText.SAVED : `${cards.length} ${LevelTextText.SAVED_MANY}`);
+    else toast.error(`${cards.length - failed.length} ${LevelTextText.SAVED_COUNT}, ${failed.length} ${LevelTextText.FAILED_COUNT}: ${message}`);
+  }
+
+  // Back to the saved words, everywhere.
+  discard() {
+    this.#fill();
   }
 
   async clear(field: ReportTextField, level: number) {
     if (!this.canClear(field, level)) return;
-    this.saving = keyOf(field, level);
+    this.saving = true;
     const result = await clearLevelText(this.placeOf(field, level));
-    this.saving = null;
+    this.saving = false;
     await this.#settle(result);
-  }
-
-  isSaving(field: ReportTextField, level: number): boolean {
-    return this.saving === keyOf(field, level);
   }
 
   async #settle<T>(result: ChangeResult<T>) {

@@ -3,12 +3,12 @@
   import type { Component } from "svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { ActionsMenu, Button, Card, ErrorState, InlineLoader, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionBar, ActionsMenu, Button, Card, ErrorState, InlineLoader, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepNarrativeText, IepTokenGroupText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
-  import { ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepNarrativeTemplateState, NARRATIVE_SCORES } from "#lib/stores/iep-narrative-templates.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { scoreChoiceLabel } from "#lib/utils/iep-evidence.ts";
@@ -59,14 +59,7 @@
     {:else}
       {#each NARRATIVE_SCORES as score (score)}
         <Card>
-          <form
-            class="score"
-            aria-labelledby="narrative-score-{score}"
-            onsubmit={(event) => {
-              event.preventDefault();
-              void state.save(score);
-            }}
-          >
+          <section class="score" aria-labelledby="narrative-score-{score}">
             <h2 id="narrative-score-{score}">{scoreChoiceLabel(String(score))}</h2>
             <Textarea id="narrative-text-{score}" label={IepNarrativeText.TEXT_LABEL} rows={5} maxlength={state.maxText} value={state.draft(score)} oninput={(value) => state.setDraft(score, value)} />
             <div class="tokens" role="group" aria-label={IepNarrativeText.TOKENS}>
@@ -81,11 +74,15 @@
             </div>
             <div class="actions">
               <Button label={IepNarrativeText.CLEAR} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={!state.canClear(score)} onclick={() => state.clear(score)} />
-              <Button label={IepNarrativeText.SAVE} type={ButtonType.SUBMIT} size={ButtonSize.COMPACT} loading={state.saving === score} disabled={!state.canSave(score)} />
             </div>
-          </form>
+          </section>
         </Card>
       {/each}
+      {#if state.dirty}
+        <ActionBar label={IepNarrativeText.UNSAVED} cancelLabel={IepNarrativeText.CANCEL} saveLabel={IepNarrativeText.SAVE} form="iep-narratives" saving={state.saving} disabled={!state.canSaveAll} oncancel={() => state.discard()} onsave={() => void state.saveAll()}>
+          {state.dirtyScores.length} {state.dirtyScores.length === 1 ? IepNarrativeText.TEXT_ONE : IepNarrativeText.TEXT_MANY}
+        </ActionBar>
+      {/if}
     {/if}
   </section>
 {/if}

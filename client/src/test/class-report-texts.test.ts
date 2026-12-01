@@ -30,7 +30,7 @@ const SUBJECTS = classReportTextSubjectsPath();
 const MATH = "11111111-1111-4111-8111-111111111111";
 const WRITER = [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE];
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
-const card = (level: number) => within(screen.getByRole("heading", { name: new RegExp(`^Highlight: Level ${level}:`) }).closest("form")!);
+const card = (level: number) => within(screen.getByRole("heading", { name: new RegExp(`^Highlight: Level ${level}:`) }).closest("section")!);
 const leveledProps = { kind: ReportTextKind.MONTHLY, field: ReportTextField.HIGHLIGHT, leveled: true };
 
 afterEach(() => {
@@ -57,15 +57,52 @@ describe("the page of the texts of the parts of the reports", () => {
     const second = await screen.findByLabelText("Text", { selector: "#level-text-input-highlight-2" });
     expect(second).toHaveValue("Is growing.");
     expect(card(1).getByRole("button", { name: "Clear" })).toBeDisabled();
-    expect(card(2).getByRole("button", { name: "Save" })).toBeDisabled();
+    // Save is the one of the bar of the page, there only when something was changed.
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 
     await userEvent.clear(second);
     await userEvent.type(second, "Is growing well.");
-    await userEvent.click(card(2).getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     const put = calls(fetchMock, "PUT")[0]!;
     expect(String(put[0])).toContain(classReportTextPath("MONTHLY", "highlight", 2));
     expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ text: "Is growing well.", expected_version: 3 });
+  });
+
+  it("saves every card changed with the one Save of the bar, each with its own version", async () => {
+    session.user = { ...validMe(), permissions: WRITER };
+    const fetchMock = mockApi({
+      [LIST]: [ok({ items: [item(2, "Is growing.", 3), item(0, "Focus words.", 5, "focus")] }), ok({ items: [] })],
+      [SUBJECTS]: [ok({ items: [] })],
+      [classReportTextPath("MONTHLY", "highlight", 2)]: [ok(item(2, "Is growing well.", 4))],
+      [classReportTextPath("MONTHLY", "focus", 0)]: [ok(item(0, "Focus words more.", 6, "focus"))],
+    });
+    render(TextsPage);
+    const highlight = await screen.findByLabelText("Text", { selector: "#level-text-input-highlight-2" });
+
+    await userEvent.type(highlight, " Well.");
+    await userEvent.type(screen.getByLabelText("Text", { selector: "#level-text-input-focus-0" }), " More.");
+    expect(screen.getByText("2 texts changed")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(calls(fetchMock, "PUT")).toHaveLength(2));
+    expect(calls(fetchMock, "PUT").map(([, init]) => JSON.parse(String((init as RequestInit).body)).expected_version).sort()).toEqual([3, 5]);
+  });
+
+  it("asks before leaving words that were typed and not saved, and keeps them when the answer is no", async () => {
+    session.user = { ...validMe(), permissions: WRITER };
+    mockApi({ [LIST]: [ok({ items: [] })], [SUBJECTS]: [ok({ items: [{ id: MATH, name: "Mathematics" }] })] });
+    render(TextsPage);
+    const focus = await screen.findByLabelText("Text", { selector: "#level-text-input-focus-0" });
+    await userEvent.type(focus, "Typed.");
+
+    await userEvent.click(screen.getByRole("button", { name: /Subject/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Mathematics" }));
+    await vi.waitFor(() => expect(confirm.request?.title).toBe("Discard Changes?"));
+    confirm.answer(false);
+
+    await vi.waitFor(() => expect(screen.getByLabelText("Text", { selector: "#level-text-input-focus-0" })).toHaveValue("Typed."));
   });
 
   it("limits what is typed as the server does, and shows nothing to someone who does not write the reports", async () => {
@@ -247,7 +284,7 @@ describe("the words for a part of a report, for a kind of report and a subject",
     expect(screen.queryByRole("heading", { name: "Closing Line" })).toBeNull();
     expect(screen.getByRole("heading", { name: /^Highlight: Level 1/ })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Text", { selector: "#level-text-input-highlight-1" }), "Math start.");
-    await userEvent.click(within(screen.getByRole("heading", { name: /^Highlight: Level 1/ }).closest("form")!).getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(String(calls(fetchMock, "PUT")[0]![0])).toContain(classReportTextPath("MONTHLY", "highlight", 1, MATH));
 
     expect(screen.getByRole("radio", { name: "Semester" })).toBeInTheDocument();

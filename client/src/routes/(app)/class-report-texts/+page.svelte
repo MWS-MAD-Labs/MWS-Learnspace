@@ -3,7 +3,7 @@
   import type { Component } from "svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { ActionsMenu, Button, Card, ErrorState, InlineLoader, SegmentedControl, Select, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionBar, ActionsMenu, Button, Card, ErrorState, InlineLoader, SegmentedControl, Select, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepTokenGroupText } from "#lib/constants/copy.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
@@ -11,7 +11,7 @@
   import { LEVEL_TEXT_TITLE, LevelTextText, REPORT_TEXT_FIELD_LABEL, REPORT_TEXT_KIND_LABEL, ReportTextKind, type ReportTextField } from "#lib/constants/class-report.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
-  import { ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { ClassReportTextState, REPORT_LEVELS_OF_TEXT } from "#lib/stores/class-report-texts.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
 
@@ -62,7 +62,7 @@
     {:else}
       <div class="pick">
         <SegmentedControl id="text-kind" legend={LevelTextText.KIND} options={kinds} value={texts.kind} onchange={(value) => void texts.pickKind(value)} />
-        <Select id="text-subject" label={LevelTextText.SUBJECT} options={subjectOptions} value={texts.subjectId ?? ""} onchange={(value) => texts.pickSubject(value === "" ? null : value)} />
+        <Select id="text-subject" label={LevelTextText.SUBJECT} options={subjectOptions} value={texts.subjectId ?? ""} onchange={(value) => void texts.pickSubject(value === "" ? null : value)} />
       </div>
       <p class="muted">{LevelTextText.SUBJECT_HINT}</p>
       {#each texts.parts as part (part.field)}
@@ -70,14 +70,7 @@
           {@const id = `${part.field}-${String(level)}`}
           {@const general = texts.general(part.field, level)}
           <Card>
-            <form
-              class="level"
-              aria-labelledby="level-text-{id}"
-              onsubmit={(event) => {
-                event.preventDefault();
-                void texts.save(part.field, level);
-              }}
-            >
+            <section class="level" aria-labelledby="level-text-{id}">
               <h2 id="level-text-{id}">{REPORT_TEXT_FIELD_LABEL[part.field]}{#if part.leveled}: {LEVEL_TEXT_TITLE[level]}{/if}</h2>
               <Textarea id="level-text-input-{id}" label={LevelTextText.TEXT_LABEL} rows={part.leveled ? 5 : 4} maxlength={texts.maxText} value={texts.draft(part.field, level)} oninput={(value) => texts.setDraft(part.field, level, value)} />
               {#if general && texts.of(part.field, level) === undefined}<p class="muted">{LevelTextText.FOR_ALL}: {general.text}</p>{/if}
@@ -88,12 +81,16 @@
               </div>
               <div class="actions">
                 <Button label={LevelTextText.CLEAR} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={!texts.canClear(part.field, level)} onclick={() => texts.clear(part.field, level)} />
-                <Button label={LevelTextText.SAVE} type={ButtonType.SUBMIT} size={ButtonSize.COMPACT} loading={texts.isSaving(part.field, level)} disabled={!texts.canSave(part.field, level)} />
               </div>
-            </form>
+            </section>
           </Card>
         {/each}
       {/each}
+      {#if texts.dirty}
+        <ActionBar label={LevelTextText.UNSAVED} cancelLabel={LevelTextText.CANCEL} saveLabel={LevelTextText.SAVE} form="class-report-texts" saving={texts.saving} disabled={!texts.canSaveAll} oncancel={() => texts.discard()} onsave={() => void texts.saveAll()}>
+          {texts.dirtyCards.length} {texts.dirtyCards.length === 1 ? LevelTextText.TEXT_ONE : LevelTextText.TEXT_MANY}
+        </ActionBar>
+      {/if}
     {/if}
   </section>
 {/if}

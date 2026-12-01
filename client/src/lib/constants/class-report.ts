@@ -104,6 +104,16 @@ export enum LevelTextText {
   INSERT_PART_HINT = "Your text for this part replaces what is written, and can be changed before it is saved.",
   FOR_SUBJECT = "For this subject",
   FOR_ALL = "For all subjects",
+  SAVED_MANY = "texts saved.",
+  SAVED_COUNT = "saved",
+  FAILED_COUNT = "failed",
+  DISCARD_TITLE = "Discard Changes?",
+  DISCARD_MESSAGE = "Texts you changed and did not save are lost when you switch.",
+  DISCARD = "Discard",
+  UNSAVED = "Unsaved changes",
+  CANCEL = "Cancel",
+  TEXT_ONE = "text changed",
+  TEXT_MANY = "texts changed",
 }
 
 // The kinds of report a teacher keeps words for, and the parts each has: whether a part has a text for each level, and whether it may be for one subject.
