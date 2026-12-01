@@ -56,6 +56,7 @@ describe("the reports running for a class", () => {
     const mid = periodRow(PeriodKind.MID_SEMESTER, CLASS_ID, midReport as never, midOverview as never);
     expect(mid).toMatchObject({ done: 1, total: 1, delivery: { label: "Sends on", date: "2026-12-05" } });
     expect(mid.notDone).toEqual([]);
+    expect(month.parts).toEqual([{ name: "Homeroom Parts", count: 1, href: month.notDone[0]!.href }, { name: "Mathematics", count: 1, href: month.notDone[0]!.href }]);
   });
 
   it("tells for each report its status, how many are done, and when it goes out, and names who is not done", async () => {
@@ -70,9 +71,12 @@ describe("the reports running for a class", () => {
     render(Card);
 
     const monthly = (await screen.findByRole("link", { name: "Monthly Report" })).closest("li")!;
-    expect(within(monthly).getByText("1 of 2 students done")).toBeInTheDocument();
-    expect(within(monthly).getByRole("link", { name: "Budi Santoso" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${BUDI}?month=${MONTH}`);
-    expect(within(monthly).getByText("Missing: Mathematics, Homeroom Parts")).toBeInTheDocument();
+    expect(monthly.textContent).toContain("1 of 2 students done");
+    // What is left is told by part with how many lack it, each opening the first student without it, and the students are one count away.
+    expect(within(monthly).getByText("Still to write")).toBeInTheDocument();
+    expect(within(monthly).getByRole("link", { name: /^Mathematics/ })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${BUDI}?month=${MONTH}`);
+    expect(within(monthly).getByRole("link", { name: /^Homeroom Parts/ })).toBeInTheDocument();
+    expect(within(monthly).getByRole("button", { name: "1 students not done" })).toBeInTheDocument();
     const mid = (await screen.findByRole("link", { name: "Mid Semester Report" })).closest("li")!;
     expect(within(mid).getByText("All students are done.")).toBeInTheDocument();
     expect(within(mid).getByText("Sends on 5 Dec")).toBeInTheDocument();

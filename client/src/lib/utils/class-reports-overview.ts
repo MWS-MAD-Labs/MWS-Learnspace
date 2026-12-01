@@ -18,7 +18,22 @@ export type ReportsRow = {
   delivery: { label: string; date: string | null } | null;
   href: string;
   notDone: { id: string; name: string; missing: string[]; href: string }[];
+  // What is still to write, by part: how many students lack it and the first one, for the way in.
+  parts: { name: string; count: number; href: string }[];
 };
+
+// The parts nobody has written yet, counted, each with the first student who lacks it: one line instead of the same list under every student.
+export function missingParts(notDone: ReportsRow["notDone"]): ReportsRow["parts"] {
+  const found = new Map<string, { count: number; href: string }>();
+  for (const student of notDone) {
+    for (const name of student.missing) {
+      const part = found.get(name);
+      if (part) part.count += 1;
+      else found.set(name, { count: 1, href: student.href });
+    }
+  }
+  return [...found].map(([name, part]) => ({ name, ...part })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
 
 type Delivery = { state: ClassReportDeliveryState | null; send_on: string | null; sent_at: string | null } | null;
 
@@ -39,7 +54,7 @@ export function monthlyRow(classId: string, report: ClassReport, overview: Repor
     total: overview.students.length,
     delivery: deliveryOf(report.delivery),
     href: classMonthlyReportRoute(classId, overview.month),
-    notDone: rows.map((row) => ({ ...row, href: classMonthlyReportStudentRoute(classId, row.id, overview.month) })),
+    ...withParts(rows.map((row) => ({ ...row, href: classMonthlyReportStudentRoute(classId, row.id, overview.month) }))),
   };
 }
 
@@ -54,9 +69,8 @@ export function periodRow(kind: PeriodKind, classId: string, report: MidReport, 
     total: overview.students.length,
     delivery: deliveryOf(report.delivery),
     href: classMidReportRoute(classId, report.semester.id, kind),
-    notDone: rows.map((row) => ({ ...row, href: classMidReportStudentRoute(classId, row.id, report.semester.id, kind) })),
+    ...withParts(rows.map((row) => ({ ...row, href: classMidReportStudentRoute(classId, row.id, report.semester.id, kind) }))),
   };
 }
 
-// The first few who are not done are named; the others are counted.
-export const NOT_DONE_SHOWN = 5;
+const withParts = (notDone: ReportsRow["notDone"]) => ({ notDone, parts: missingParts(notDone) });
