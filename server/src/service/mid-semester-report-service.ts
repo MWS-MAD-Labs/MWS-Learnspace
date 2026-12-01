@@ -220,6 +220,7 @@ export class MidSemesterReportService {
     return {
       student: person,
       class_label: meta.class_label,
+      grade_id: meta.grade_id,
       student_words: await reportPeople(prismaClient, studentId),
       semester: { id: context.semester.id, name: context.semester.name, position: context.semester.position, kind: context.kind },
       status: context.status,

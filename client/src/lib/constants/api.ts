@@ -389,8 +389,8 @@ export type ClassReportTextPath = `${ApiPath.CLASS_REPORTS}/texts` | `${ApiPath.
 export const classReportTextsPath = (kind: string): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts?${new URLSearchParams({ kind })}`;
 export const classReportTextSubjectsPath = (): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts/subjects`;
 // One kept text: a part of a report of a kind at a level (0 when it has none), for a subject or, left out, every subject.
-export const classReportTextPath = (kind: string, field: string, level: number, subjectId: string | null = null): ClassReportTextPath =>
-  `${ApiPath.CLASS_REPORTS}/texts/${encodeURIComponent(kind)}/${encodeURIComponent(field)}/${String(level)}${subjectId ? `?${new URLSearchParams({ subject_id: subjectId })}` : ""}`;
+export const classReportTextPath = (kind: string, field: string, level: number, subjectId: string | null = null, gradeId: string | null = null): ClassReportTextPath =>
+  `${ApiPath.CLASS_REPORTS}/texts/${encodeURIComponent(kind)}/${encodeURIComponent(field)}/${String(level)}${subjectId ? `?${new URLSearchParams({ subject_id: subjectId, ...(gradeId ? { grade_id: gradeId } : {}) })}` : ""}`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 // The Mid Semester report of a class: the report of the first half of a semester, by the pillars of the philosophy of the school.

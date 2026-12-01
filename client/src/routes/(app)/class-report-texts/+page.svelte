@@ -22,6 +22,7 @@
   const put = (field: ReportTextField, level: number, token: NarrativeToken) => texts.setDraft(field, level, `${texts.draft(field, level)}${token}`);
   const kinds = Object.values(ReportTextKind).map((value) => ({ value, label: REPORT_TEXT_KIND_LABEL[value] }));
   const subjectOptions = $derived([{ value: "", label: LevelTextText.ALL_SUBJECTS }, ...texts.subjects.map((subject) => ({ value: subject.id, label: subject.name }))]);
+  const gradeOptions = $derived([{ value: "", label: LevelTextText.ALL_GRADES }, ...texts.gradesOfSubject.map((grade) => ({ value: grade.id, label: grade.name }))]);
   const levelsOf = (leveled: boolean) => (leveled ? REPORT_LEVELS_OF_TEXT : ([0] as const));
 
   $effect(() => {
@@ -63,6 +64,9 @@
       <div class="pick">
         <SegmentedControl id="text-kind" legend={LevelTextText.KIND} options={kinds} value={texts.kind} onchange={(value) => void texts.pickKind(value)} />
         <Select id="text-subject" label={LevelTextText.SUBJECT} options={subjectOptions} value={texts.subjectId ?? ""} onchange={(value) => void texts.pickSubject(value === "" ? null : value)} />
+        {#if texts.subjectId !== null && texts.gradesOfSubject.length > 0}
+          <Select id="text-grade" label={LevelTextText.GRADE} options={gradeOptions} value={texts.gradeId ?? ""} onchange={(value) => void texts.pickGrade(value === "" ? null : value)} />
+        {/if}
       </div>
       <p class="muted">{LevelTextText.SUBJECT_HINT}</p>
       {#each texts.parts as part (part.field)}
@@ -73,7 +77,7 @@
             <section class="level" aria-labelledby="level-text-{id}">
               <h2 id="level-text-{id}">{REPORT_TEXT_FIELD_LABEL[part.field]}{#if part.leveled}: {LEVEL_TEXT_TITLE[level]}{/if}</h2>
               <Textarea id="level-text-input-{id}" label={LevelTextText.TEXT_LABEL} rows={part.leveled ? 5 : 4} maxlength={texts.maxText} value={texts.draft(part.field, level)} oninput={(value) => texts.setDraft(part.field, level, value)} />
-              {#if general && texts.of(part.field, level) === undefined}<p class="muted">{LevelTextText.FOR_ALL}: {general.text}</p>{/if}
+              {#if general && texts.of(part.field, level) === undefined}<p class="muted">{general.label}: {general.text}</p>{/if}
               <div class="tokens" role="group" aria-label={LevelTextText.TOKENS}>
                 {#each CLASS_TOKEN_GROUPS as group (group.title)}
                   <ActionsMenu id="tokens-{id}-{group.title}" label="{LevelTextText.TOKENS}: {group.title}" icon={GROUP_ICON[group.title]} items={group.tokens.map((item) => ({ label: item.label, action: () => put(part.field, level, item.token) }))} />

@@ -9,7 +9,7 @@ import { Route } from "#lib/constants/routes.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { suggestedLevel } from "#lib/utils/class-report.ts";
-import { CLASS_TOKEN_GROUPS, classTextValues } from "#lib/utils/class-report-texts.ts";
+import { CLASS_TOKEN_GROUPS, classTextValues, resolveText } from "#lib/utils/class-report-texts.ts";
 import { fillTokens, NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -291,5 +291,54 @@ describe("the words for a part of a report, for a kind of report and a subject",
     await userEvent.click(screen.getByRole("radio", { name: "Mid Semester" }));
     expect(await screen.findByRole("heading", { name: "Accomplishments" })).toBeInTheDocument();
     expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("kind=MID_SEMESTER");
+  });
+});
+
+describe("the words for a subject in one grade", () => {
+  const G1 = "6a000000-0000-4000-8000-000000000001";
+  const G2 = "6a000000-0000-4000-8000-000000000002";
+  const at = (words: string, subject: string | null, grade: string | null) => ({ ...item(0, words, 1, "focus", subject), grade_id: grade }) as never;
+
+  it("is used in this order: the subject in the grade of the student, the subject in every grade, then every subject", () => {
+    const items = [at("all subjects", null, null), at("math all grades", MATH, null), at("math grade 1", MATH, G1)];
+    const words = (grade: string | null) => resolveText(items, ReportTextField.FOCUS, 0, MATH, grade)?.text;
+
+    expect(words(G1)).toBe("math grade 1");
+    expect(words(G2)).toBe("math all grades");
+    expect(words(null)).toBe("math all grades");
+    expect(resolveText(items, ReportTextField.FOCUS, 0, "other", G1)?.text).toBe("all subjects");
+  });
+
+  it("is inserted from the template of the grade of the student before the one of the subject", async () => {
+    mockApi({ [LIST]: [ok({ items: [at("Math words.", MATH, null), at("Grade 1 math words.", MATH, G1)] })] });
+    const oninsert = vi.fn();
+    render(TemplateInsert, { kind: ReportTextKind.MONTHLY, field: ReportTextField.FOCUS, subjectId: MATH, gradeId: G1, oninsert });
+
+    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts: Learning Focus" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
+
+    expect(oninsert).toHaveBeenCalledWith("Grade 1 math words.");
+  });
+
+  it("is kept on the page by a grade chosen after the subject, sent with the grade", async () => {
+    session.user = { ...validMe(), permissions: WRITER };
+    const fetchMock = mockApi({
+      [LIST]: [ok({ items: [] })],
+      [SUBJECTS]: [ok({ items: [{ id: MATH, name: "Mathematics", grades: [{ id: G1, name: "Grade 1" }, { id: G2, name: "Grade 2" }] }] })],
+      [classReportTextPath("MONTHLY", "focus", 0, MATH, G1)]: [ok({ ...at("Grade 1 focus.", MATH, G1), version: 1 })],
+    });
+    render(TextsPage);
+    await screen.findByLabelText("Text", { selector: "#level-text-input-focus-0" });
+    expect(screen.queryByRole("button", { name: /^Grade/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /Subject/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Mathematics" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Grade/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Grade 1" }));
+    await userEvent.type(screen.getByLabelText("Text", { selector: "#level-text-input-focus-0" }), "Grade 1 focus.");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(calls(fetchMock, "PUT")).toHaveLength(1));
+    expect(String(calls(fetchMock, "PUT")[0]![0])).toContain(`subject_id=${MATH}&grade_id=${G1}`);
   });
 });

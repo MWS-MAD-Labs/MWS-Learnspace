@@ -60,6 +60,7 @@ export type MidHealthResponse = {
 export type MidStudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
   class_label: string | null;
+  grade_id: string | null;
   student_words: IepStudentWords;
   semester: { id: string; name: string; position: number; kind: PeriodKind };
   status: ClassReportStatus;

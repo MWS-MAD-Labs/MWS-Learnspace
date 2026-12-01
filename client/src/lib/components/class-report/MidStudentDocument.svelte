@@ -60,12 +60,12 @@
       >
         {#if editing}
           <Textarea id="mid-focus" label={MidReportText.LEARNING_FOCUS} required rows={5} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.focus} />
-          <div class="insert"><TemplateInsert kind={ReportTextKind[document.kind]} field={ReportTextField.FOCUS} subjectId={entry.subject.id} values={midTextValues(student)} current={document.focus} oninsert={(words) => (document.focus = words.slice(0, LIMITS.REPORT_TEXT_MAX))} /><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
+          <div class="insert"><TemplateInsert kind={ReportTextKind[document.kind]} field={ReportTextField.FOCUS} subjectId={entry.subject.id} gradeId={student.grade_id} values={midTextValues(student)} current={document.focus} oninsert={(words) => (document.focus = words.slice(0, LIMITS.REPORT_TEXT_MAX))} /><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
           <p class="muted">{focusNotice(entry.subject.name)}</p>
           <p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>
           {#each FIELDS as item (item.field)}
             <Textarea id="mid-{item.field}" label={item.label} required={item.required} rows={item.field === MidTextField.CLOSING ? 2 : 5} maxlength={item.field === MidTextField.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX} bind:value={document.texts[item.field]} />
-            <div class="insert"><TemplateInsert kind={ReportTextKind[document.kind]} field={item.field as unknown as ReportTextField} subjectId={entry.subject.id} values={midTextValues(student)} current={document.texts[item.field]} oninsert={(words) => (document.texts[item.field] = words.slice(0, item.field === MidTextField.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX))} /><ClearTextButton current={document.texts[item.field]} onclear={() => (document.texts[item.field] = "")} /></div>
+            <div class="insert"><TemplateInsert kind={ReportTextKind[document.kind]} field={item.field as unknown as ReportTextField} subjectId={entry.subject.id} gradeId={student.grade_id} values={midTextValues(student)} current={document.texts[item.field]} oninsert={(words) => (document.texts[item.field] = words.slice(0, item.field === MidTextField.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX))} /><ClearTextButton current={document.texts[item.field]} onclear={() => (document.texts[item.field] = "")} /></div>
           {/each}
         {:else}
           <p class="sub">{MidReportText.LEARNING_FOCUS}</p>

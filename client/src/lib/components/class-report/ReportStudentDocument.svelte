@@ -66,7 +66,7 @@
     >
       {#if editing}
         <Textarea id="report-focus" label={ClassReportText.LEARNING_FOCUS} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} bind:value={document.focus} />
-        <div class="insert"><TemplateInsert kind={ReportTextKind.MONTHLY} field={ReportTextField.FOCUS} subjectId={entry.subject.id} values={classTextValues(student)} current={document.focus} oninsert={(words) => (document.focus = words.slice(0, LIMITS.REPORT_FOCUS_MAX))} /><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
+        <div class="insert"><TemplateInsert kind={ReportTextKind.MONTHLY} field={ReportTextField.FOCUS} subjectId={entry.subject.id} gradeId={student.grade_id} values={classTextValues(student)} current={document.focus} oninsert={(words) => (document.focus = words.slice(0, LIMITS.REPORT_FOCUS_MAX))} /><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
         <p class="muted">{focusNotice(entry.subject.name)}</p>
         {#each document.objectives as row, position (row.key)}
           <div class="objective">
@@ -87,7 +87,7 @@
         {/if}
         <p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>
         <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} required rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
-        <div class="insert"><TemplateInsert kind={ReportTextKind.MONTHLY} field={ReportTextField.HIGHLIGHT} subjectId={entry.subject.id} leveled suggested={suggestedLevel(document.levels)} values={classTextValues(student)} current={document.highlight} oninsert={(words) => (document.highlight = words)} /><ClearTextButton current={document.highlight} onclear={() => (document.highlight = "")} /></div>
+        <div class="insert"><TemplateInsert kind={ReportTextKind.MONTHLY} field={ReportTextField.HIGHLIGHT} subjectId={entry.subject.id} gradeId={student.grade_id} leveled suggested={suggestedLevel(document.levels)} values={classTextValues(student)} current={document.highlight} oninsert={(words) => (document.highlight = words)} /><ClearTextButton current={document.highlight} onclear={() => (document.highlight = "")} /></div>
       {:else}
         <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
         {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}

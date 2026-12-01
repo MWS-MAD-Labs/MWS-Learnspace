@@ -139,6 +139,7 @@ export class StudentReportService {
     return {
       student,
       class_label: meta.class_label,
+      grade_id: meta.grade_id,
       student_words,
       month: context.month,
       status: context.status,

@@ -20,7 +20,7 @@ export class ClassReportValidation {
       level: z.coerce.number({ error: ClassReportErrorMessage.INVALID_LEVEL_TEXT }).int(ClassReportErrorMessage.INVALID_LEVEL_TEXT).min(0, ClassReportErrorMessage.INVALID_LEVEL_TEXT).max(3, ClassReportErrorMessage.INVALID_LEVEL_TEXT),
     })
     .strict();
-  static readonly TEXT_QUERY = z.object({ kind: z.enum(ClassReportKind, { error: ClassReportErrorMessage.INVALID_TEXT_PART }).default("MONTHLY"), subject_id: z.uuid({ error: ClassReportErrorMessage.INVALID_SUBJECT_ID }).optional() }).strict();
+  static readonly TEXT_QUERY = z.object({ kind: z.enum(ClassReportKind, { error: ClassReportErrorMessage.INVALID_TEXT_PART }).default("MONTHLY"), subject_id: z.uuid({ error: ClassReportErrorMessage.INVALID_SUBJECT_ID }).optional(), grade_id: z.uuid({ error: ClassReportErrorMessage.GRADE_NOT_FOUND }).optional() }).strict();
   static readonly TEXT_LIST_QUERY = z.object({ kind: z.enum(ClassReportKind, { error: ClassReportErrorMessage.INVALID_TEXT_PART }).default("MONTHLY") }).strict();
 
   static readonly SAVE_LEVEL_TEXT = z.object({ text: z.string().trim().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX), expected_version: z.number().int().min(1).optional() }).strict();

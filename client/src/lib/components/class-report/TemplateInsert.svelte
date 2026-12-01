@@ -19,12 +19,13 @@
     kind,
     field,
     subjectId = null,
+    gradeId = null,
     leveled = false,
     suggested = null,
     values,
     current = "",
     oninsert,
-  }: { kind: ReportTextKind; field: ReportTextField; subjectId?: string | null; leveled?: boolean; suggested?: number | null; values?: Partial<NarrativeValues>; current?: string; oninsert: (words: string) => void } = $props();
+  }: { kind: ReportTextKind; field: ReportTextField; subjectId?: string | null; gradeId?: string | null; leveled?: boolean; suggested?: number | null; values?: Partial<NarrativeValues>; current?: string; oninsert: (words: string) => void } = $props();
 
   const uid = $derived(`${kind}-${field}-${subjectId ?? "all"}`);
   const label = $derived(`${LevelTextText.INSERT}: ${REPORT_TEXT_FIELD_LABEL[field]}`);
@@ -33,7 +34,7 @@
   let chosen = $state("");
 
   const levels = $derived(leveled ? REPORT_LEVELS_OF_TEXT : ([0] as const));
-  const textOf = (level: number) => resolveText(items, field, level, subjectId)?.text;
+  const textOf = (level: number) => resolveText(items, field, level, subjectId, gradeId)?.text;
   const options = $derived(
     REPORT_LEVELS_OF_TEXT.map((level) => {
       const text = textOf(level);

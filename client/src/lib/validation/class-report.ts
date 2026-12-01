@@ -67,6 +67,7 @@ export const studentReportResponseSchema = z.object({
     student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string(), gender: z.enum(Gender) }),
     // "Grade 1 Alpha" and the people around the student: the words a text of a level may name.
     class_label: z.string().nullable().default(null),
+    grade_id: z.string().nullable().default(null),
     student_words: studentWordsSchema,
     month: z.string(),
     status: z.enum(ClassReportStatus),
@@ -128,11 +129,12 @@ export const classReportTextSchema = z.object({
   field: z.enum(ReportTextField),
   level: z.number().int().min(0).max(3),
   subject_id: z.uuid().nullable(),
+  grade_id: z.uuid().nullable().default(null),
   text: z.string().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX),
   version: z.number().int().positive(),
 });
 export const classReportTextsResponseSchema = z.object({ data: z.object({ items: z.array(classReportTextSchema).max(LIMITS.REPORT_TEXTS_PER_TEACHER_MAX) }) });
-export const classReportTextSubjectsResponseSchema = z.object({ data: z.object({ items: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX) })).max(LIMITS.SUBJECTS_MAX) }) });
+export const classReportTextSubjectsResponseSchema = z.object({ data: z.object({ items: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), grades: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.GRADE_NAME_MAX) })).max(LIMITS.REPORT_GRADES_PER_SUBJECT_MAX).default([]) })).max(LIMITS.SUBJECTS_MAX) }) });
 export const classReportTextResponseSchema = z.object({ data: classReportTextSchema });
 export type ClassReportLevelText = z.infer<typeof classReportTextSchema>;
 // The form checks what the server checks, with the same limit.

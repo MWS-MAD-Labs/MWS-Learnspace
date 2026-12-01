@@ -61,7 +61,7 @@ export async function saveStudentReport(classId: string, month: string, studentI
 }
 
 // Where a kept text is: a part of a report of a kind, at a level (0 when the part has none), for one subject or for every subject (null).
-export type TextPlace = { kind: ReportTextKind; field: ReportTextField; level: number; subjectId: string | null };
+export type TextPlace = { kind: ReportTextKind; field: ReportTextField; level: number; subjectId: string | null; gradeId?: string | null };
 
 // The texts of the teacher for a kind of report.
 export async function fetchLevelTexts(kind: ReportTextKind): Promise<ApiResult<ClassReportLevelText[]>> {
@@ -72,7 +72,8 @@ export async function fetchLevelTexts(kind: ReportTextKind): Promise<ApiResult<C
 }
 
 // The subjects the teacher writes, to keep words for one of them.
-export const fetchTextSubjects = async (): Promise<ApiResult<{ id: string; name: string }[]>> => {
+export type TextSubject = { id: string; name: string; grades: { id: string; name: string }[] };
+export const fetchTextSubjects = async (): Promise<ApiResult<TextSubject[]>> => {
   const response = await getJsonWithRefresh(classReportTextSubjectsPath());
   if (response.status !== HttpStatus.OK) return otherStatus(response);
   const parsed = classReportTextSubjectsResponseSchema.safeParse(response.body);
@@ -81,11 +82,11 @@ export const fetchTextSubjects = async (): Promise<ApiResult<{ id: string; name:
 
 // The version is given when the text is changed, and left out the first time it is written.
 export async function saveLevelText(place: TextPlace, text: string, expectedVersion?: number): Promise<ChangeResult<ClassReportLevelText>> {
-  return change(await putJsonWithRefresh(classReportTextPath(place.kind, place.field, place.level, place.subjectId), { text, ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) }), [HttpStatus.OK], (body) => classReportTextResponseSchema.safeParse(body).data?.data ?? null);
+  return change(await putJsonWithRefresh(classReportTextPath(place.kind, place.field, place.level, place.subjectId, place.gradeId ?? null), { text, ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) }), [HttpStatus.OK], (body) => classReportTextResponseSchema.safeParse(body).data?.data ?? null);
 }
 
 export async function clearLevelText(place: TextPlace): Promise<ChangeResult<true>> {
-  return change(await deleteJsonWithRefresh(classReportTextPath(place.kind, place.field, place.level, place.subjectId)), [HttpStatus.OK], () => true as const);
+  return change(await deleteJsonWithRefresh(classReportTextPath(place.kind, place.field, place.level, place.subjectId, place.gradeId ?? null)), [HttpStatus.OK], () => true as const);
 }
 
 export const fetchClassReportQueue = (params: Partial<Record<ClassReportQueueQuery, string>>) => read(classReportQueuePath(params), classReportQueueResponseSchema);

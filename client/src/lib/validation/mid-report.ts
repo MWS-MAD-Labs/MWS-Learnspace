@@ -66,6 +66,7 @@ export const midStudentResponseSchema = z.object({
   data: z.object({
     student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string(), gender: z.enum(Gender) }),
     class_label: z.string().nullable(),
+    grade_id: z.string().nullable().default(null),
     student_words: studentWordsSchema,
     semester: z.object({ id: z.uuid(), name: z.string(), position: z.number().int() }),
     status: z.enum(ClassReportStatus),

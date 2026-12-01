@@ -13,10 +13,11 @@ export const CLASS_TOKEN_GROUPS = NARRATIVE_TOKEN_GROUPS.map((group) => ({ ...gr
 export const classTextValues = (student: Pick<StudentReport, "student" | "class_label" | "student_words" | "month">): NarrativeValues =>
   narrativeValues({ student: student.student, class_label: student.class_label, se_teachers: [], student_words: student.student_words }, monthLabel(student.month));
 
-// The text kept for a part at a level: the one for the subject first, then the one for every subject; none when neither is written.
-export function resolveText(items: readonly ClassReportLevelText[], field: ReportTextField, level: number, subjectId: string | null): ClassReportLevelText | undefined {
+// The text kept for a part at a level: the one for the subject in the grade of the student, then the one for the subject in every grade, then the one for every subject; none when none is written.
+export function resolveText(items: readonly ClassReportLevelText[], field: ReportTextField, level: number, subjectId: string | null, gradeId: string | null = null): ClassReportLevelText | undefined {
   const same = items.filter((item) => item.field === field && item.level === level);
-  return (subjectId ? same.find((item) => item.subject_id === subjectId) : undefined) ?? same.find((item) => item.subject_id === null);
+  const forSubject = subjectId ? same.filter((item) => item.subject_id === subjectId) : [];
+  return (gradeId ? forSubject.find((item) => item.grade_id === gradeId) : undefined) ?? forSubject.find((item) => item.grade_id === null) ?? same.find((item) => item.subject_id === null);
 }
 
 // The words of the student of a Mid Semester report, for the tokens of a text.

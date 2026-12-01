@@ -175,11 +175,12 @@ function deliveryOf(report: ReportRow, published: Published, guardianCount: numb
 }
 
 // The class and the SE teachers of a student as the report names them. One query at a time.
-export async function reportSheetMeta(db: Db, studentId: string): Promise<{ class_label: string | null; se_teachers: string[] }> {
-  const classRow = await db.student.findUnique({ where: { id: studentId }, select: { class: { select: { name: true, grade: { select: { name: true } } } } } });
+export async function reportSheetMeta(db: Db, studentId: string): Promise<{ class_label: string | null; grade_id: string | null; se_teachers: string[] }> {
+  const classRow = await db.student.findUnique({ where: { id: studentId }, select: { class: { select: { name: true, grade: { select: { id: true, name: true } } } } } });
   const supports = await db.studentSupport.findMany({ where: { student_id: studentId }, orderBy: { member_name: "asc" }, select: { member_name: true } });
   return {
     class_label: classRow?.class ? (classRow.class.name.startsWith(classRow.class.grade.name) ? classRow.class.name : `${classRow.class.grade.name} ${classRow.class.name}`) : null,
+    grade_id: classRow?.class?.grade.id ?? null,
     se_teachers: supports.map((support) => support.member_name),
   };
 }

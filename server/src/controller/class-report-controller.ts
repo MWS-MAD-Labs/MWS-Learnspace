@@ -31,13 +31,13 @@ export class ClassReportController {
     const params = Validation.validate(ClassReportValidation.TEXT_PARAMS, c.req.param());
     const query = Validation.validate(ClassReportValidation.TEXT_QUERY, c.req.query());
     const request = Validation.validate(ClassReportValidation.SAVE_LEVEL_TEXT, await c.req.json().catch(() => null));
-    return c.json({ data: await ClassReportTextService.save(params.kind, params.field, params.level, query.subject_id ?? null, request, c.get("principal")) });
+    return c.json({ data: await ClassReportTextService.save(params.kind, params.field, params.level, query.subject_id ?? null, query.grade_id ?? null, request, c.get("principal")) });
   }
 
   static async clearText(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassReportValidation.TEXT_PARAMS, c.req.param());
     const query = Validation.validate(ClassReportValidation.TEXT_QUERY, c.req.query());
-    await ClassReportTextService.clear(params.kind, params.field, params.level, query.subject_id ?? null, c.get("principal"));
+    await ClassReportTextService.clear(params.kind, params.field, params.level, query.subject_id ?? null, query.grade_id ?? null, c.get("principal"));
     return c.json({ data: true });
   }
 

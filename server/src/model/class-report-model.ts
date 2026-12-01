@@ -106,6 +106,8 @@ export type StudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
   // "Grade 1 Alpha" and the people around the student, for the words a text of a level may name.
   class_label: string | null;
+  // The grade of the class of the student: the words kept for a subject may be for it.
+  grade_id: string | null;
   student_words: IepStudentWords;
   month: string;
   status: ClassReportStatus;

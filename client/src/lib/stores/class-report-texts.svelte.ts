@@ -1,5 +1,5 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { clearLevelText, fetchLevelTexts, fetchTextSubjects, saveLevelText, type TextPlace } from "#lib/api/class-report-api.ts";
+import { clearLevelText, fetchLevelTexts, fetchTextSubjects, saveLevelText, type TextPlace, type TextSubject } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { LevelTextText, REPORT_TEXT_PARTS, ReportTextKind, type ReportTextField, type ReportTextPart } from "#lib/constants/class-report.ts";
 import { ToastMessage } from "#lib/constants/copy.ts";
@@ -19,7 +19,9 @@ export class ClassReportTextState {
   kind = $state<ReportTextKind>(ReportTextKind.MONTHLY);
   // null: the words for every subject.
   subjectId = $state<string | null>(null);
-  subjects = $state<{ id: string; name: string }[]>([]);
+  // null: the words for every grade of the subject.
+  gradeId = $state<string | null>(null);
+  subjects = $state<TextSubject[]>([]);
   items = $state<ClassReportLevelText[]>([]);
   drafts = $state<Record<string, string>>({});
   // Saving or clearing: the buttons wait.
@@ -44,7 +46,7 @@ export class ClassReportTextState {
   }
 
   #fill() {
-    this.drafts = Object.fromEntries(this.items.filter((item) => item.subject_id === this.subjectId).map((item) => [keyOf(item.field, item.level), item.text]));
+    this.drafts = Object.fromEntries(this.items.filter((item) => item.subject_id === this.subjectId && item.grade_id === this.gradeId).map((item) => [keyOf(item.field, item.level), item.text]));
   }
 
   // Changing the kind of report or the subject loads other words, so words that were typed and not saved are asked about first.
@@ -56,26 +58,44 @@ export class ClassReportTextState {
     if (kind === this.kind || !(await this.#mayLeave())) return;
     this.kind = kind;
     this.subjectId = null;
+    this.gradeId = null;
     await this.load();
+  }
+
+  // The grades the teacher writes the subject in: words may be for one of them.
+  get gradesOfSubject(): { id: string; name: string }[] {
+    return this.subjects.find((subject) => subject.id === this.subjectId)?.grades ?? [];
   }
 
   async pickSubject(subjectId: string | null) {
     if (subjectId === this.subjectId || !(await this.#mayLeave())) return;
     this.subjectId = subjectId;
+    this.gradeId = null;
+    this.#fill();
+  }
+
+  async pickGrade(gradeId: string | null) {
+    if (gradeId === this.gradeId || !(await this.#mayLeave())) return;
+    this.gradeId = gradeId;
     this.#fill();
   }
 
   placeOf(field: ReportTextField, level: number): TextPlace {
-    return { kind: this.kind, field, level, subjectId: this.subjectId };
+    return { kind: this.kind, field, level, subjectId: this.subjectId, gradeId: this.gradeId };
   }
 
   of(field: ReportTextField, level: number): ClassReportLevelText | undefined {
-    return this.items.find((item) => item.field === field && item.level === level && item.subject_id === this.subjectId);
+    return this.items.find((item) => item.field === field && item.level === level && item.subject_id === this.subjectId && item.grade_id === this.gradeId);
   }
 
-  // The words for every subject, shown under a subject so the teacher sees what is used where they wrote nothing.
-  general(field: ReportTextField, level: number): ClassReportLevelText | undefined {
-    return this.subjectId === null ? undefined : this.items.find((item) => item.field === field && item.level === level && item.subject_id === null);
+  // What is used where nothing was written for this subject (and grade): the words for the subject in every grade, or for every subject. Shown under the card.
+  general(field: ReportTextField, level: number): { text: string; label: string } | undefined {
+    if (this.subjectId === null) return undefined;
+    const same = this.items.filter((item) => item.field === field && item.level === level);
+    const wide = this.gradeId === null ? undefined : same.find((item) => item.subject_id === this.subjectId && item.grade_id === null);
+    if (wide) return { text: wide.text, label: LevelTextText.FOR_ALL_GRADES };
+    const all = same.find((item) => item.subject_id === null);
+    return all ? { text: all.text, label: LevelTextText.FOR_ALL } : undefined;
   }
 
   draft(field: ReportTextField, level: number): string {
