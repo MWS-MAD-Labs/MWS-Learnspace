@@ -467,6 +467,7 @@ export enum MidReportText {
   NO_SEMESTER = "There is no semester with a mid semester date yet.",
   NO_ACTIVITIES = "No subject is under a pillar for this class yet. A subject is placed under a pillar in Central.",
   ACTIVITIES = "Activities",
+  FOCUS_BADGE = "Learning Focus",
   ACTIVITIES_HINT = "Each activity is written inside the report of every student, by the teachers named on its card.",
   WRITE_IN_STUDENT = "Write in Student Report",
   OPEN_STUDENT = "Open Student Report",
