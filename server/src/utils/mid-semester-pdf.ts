@@ -1,3 +1,4 @@
+import { PERIOD_KIND } from "../constants/class-report";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import { REPORT_PILLAR_ORDER, VACCINE_LABEL, VACCINES } from "../constants/class-report";
 import { SCHOOL_COLOR, SCHOOL_LETTERHEAD } from "../constants/school";
@@ -26,11 +27,14 @@ const dateLabel = (value: string | null) => (value ? `${Number(value.slice(8, 10
 
 export type PageKind = { kind: "cover" } | { kind: "life" } | { kind: "health" } | { kind: "mtss" } | { kind: "philosophy" } | { kind: "activity"; title: string; subtitle: string } | { kind: "gallery"; title: string; subtitle: string };
 
-export const midSemesterTitle = (sheet: Pick<MidSemesterSheetResponse, "student" | "semester">) => `Mid Semester ${sheet.semester.position} Report, ${sheet.student.full_name}`;
+// "Mid Semester" or "Semester": the copies kept before the Semester report was have no kind and are Mid Semester ones.
+const periodTitle = (sheet: Pick<MidSemesterSheetResponse, "semester">) => PERIOD_KIND[sheet.semester.kind ?? "MID_SEMESTER"].title;
+
+export const midSemesterTitle = (sheet: Pick<MidSemesterSheetResponse, "student" | "semester">) => `${periodTitle(sheet)} ${sheet.semester.position} Report, ${sheet.student.full_name}`;
 
 // The name of the file, plain letters only so every system keeps it.
 export const midSemesterFileName = (sheet: Pick<MidSemesterSheetResponse, "student" | "semester">) =>
-  `${sheet.student.full_name} - Mid Semester ${sheet.semester.position}.pdf`.replace(/[^A-Za-z0-9 ._-]/g, "").replace(/\s+/g, " ").trim();
+  `${sheet.student.full_name} - ${periodTitle(sheet)} ${sheet.semester.position}.pdf`.replace(/[^A-Za-z0-9 ._-]/g, "").replace(/\s+/g, " ").trim();
 
 // The rainbow behind every page, slanted, with a panel on it that leaves the stripes at the edge.
 const STRIPE = 150;
@@ -90,7 +94,7 @@ function cover(sheet: MidSemesterSheetResponse, circle: Uint8Array | null): Cont
     { svg: schoolLogoSvg(), width: 104, absolutePosition: { x: 44, y: 38 } } as Content,
     inBox(SCHOOL_LETTERHEAD.NAME.toUpperCase(), 0, 40, W, { bold: true, fontSize: 32, color: "#ffffff", characterSpacing: 1 }),
     inBox("KINDERGARTEN  |  ELEMENTARY  |  JUNIOR HIGH", 0, 88, W, { bold: true, fontSize: 15, color: "#ffffff", characterSpacing: 1 }),
-    inBox(`Mid Semester ${sheet.semester.position}  |  ${sheet.class.label}${sheet.status === "APPROVED" ? "" : "  |  Draft"}`, 0, 122, W, { bold: true, fontSize: 22, color: "#ffffff" }),
+    inBox(`${periodTitle(sheet)} ${sheet.semester.position}  |  ${sheet.class.label}${sheet.status === "APPROVED" ? "" : "  |  Draft"}`, 0, 122, W, { bold: true, fontSize: 22, color: "#ffffff" }),
     { text: "STUDENT PROFILE", absolutePosition: { x: 56, y: 262 }, bold: true, fontSize: 22, color: SCHOOL_COLOR, decoration: "underline" } as Content,
     { canvas: [{ type: "rect", x: 56, y: 300, w: 130, h: PROFILE_HEIGHTS.reduce((sum, height) => sum + height, 0), color: "#8b0000" }] },
     ...rows.flatMap(([name, value], index): Content[] => {

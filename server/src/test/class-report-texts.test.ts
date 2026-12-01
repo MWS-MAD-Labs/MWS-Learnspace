@@ -65,6 +65,13 @@ describe("the words each teacher keeps for the parts of the class reports", () =
     expect((await mine(one)).map((row) => row.field)).toEqual(["closing", "highlight"] as never);
   });
 
+  it("keeps a set for the Semester report too, with the parts of the Mid Semester one", async () => {
+    await save(one, 0, { text: "Semester accomplishments." }, { kind: "SEMESTER", field: "accomplishments", query: "" });
+
+    expect(await mine(one, "SEMESTER")).toEqual([text(0, "Semester accomplishments.", 1, "SEMESTER", "accomplishments")]);
+    expect((await save(one, 0, { text: "x" }, { kind: "SEMESTER", field: "goals_next_month", query: "" })).status).toBe(400);
+  });
+
   it("keeps words for a subject besides the words for every subject, and not for a part about the whole student", async () => {
     const math = await prismaClient.subject.create({ data: { name: "TEST_TEXT Math", name_key: "test_text math", synced_at: new Date() } });
     const forSubject = await save(one, 2, { text: "Math words." }, { kind: "MONTHLY", field: "highlight", query: `?subject_id=${math.id}` });

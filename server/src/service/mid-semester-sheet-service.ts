@@ -1,3 +1,4 @@
+import type { PeriodKind } from "../constants/class-report";
 import { ClassReportErrorMessage, ClassReportStatus } from "../constants/class-report";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
@@ -15,16 +16,17 @@ import sharp from "sharp";
 // The Mid Semester report of one student as it is read and printed: the profile on the cover, then the activities under their pillars with the gallery of each.
 // It is read, not made: a report that was never opened has no sheet.
 export class MidSemesterSheetService {
-  static async forStudent(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal): Promise<MidSemesterSheetResponse> {
+  static async forStudent(kind: PeriodKind, classId: string, semesterId: string, studentId: string, principal: AuthPrincipal): Promise<MidSemesterSheetResponse> {
     if (!principal.user.permissions.includes(Permission.REPORT_READ)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-    const report = await MidSemesterReportService.student(classId, semesterId, studentId, principal);
+    const report = await MidSemesterReportService.student(kind, classId, semesterId, studentId, principal);
     return MidSemesterSheetService.assemble(classId, studentId, report);
   }
 
   // The sheet made from what is kept, with no one asking: for the copy that is kept when the report is shared with the guardians.
   static async build(reportId: string, studentId: string): Promise<MidSemesterSheetResponse> {
-    const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { class_id: true, semester_id: true } });
-    const context = await MidSemesterReportService.contextOf(report.class_id, report.semester_id!);
+    const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { class_id: true, semester_id: true, kind: true } });
+    const kind = report.kind as PeriodKind;
+    const context = await MidSemesterReportService.contextOf(kind, report.class_id, report.semester_id!);
     return MidSemesterSheetService.assemble(report.class_id, studentId, await MidSemesterReportService.compose(report.class_id, studentId, context, null));
   }
 
@@ -72,8 +74,8 @@ export class MidSemesterSheetService {
   }
 
   // `family` is the sheet as the guardians get it: never marked a draft.
-  static async pdf(classId: string, semesterId: string, studentId: string, principal: AuthPrincipal, inline = false, family = false): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
-    const found = await MidSemesterSheetService.forStudent(classId, semesterId, studentId, principal);
+  static async pdf(kind: PeriodKind, classId: string, semesterId: string, studentId: string, principal: AuthPrincipal, inline = false, family = false): Promise<{ bytes: Uint8Array; headers: Record<string, string> }> {
+    const found = await MidSemesterSheetService.forStudent(kind, classId, semesterId, studentId, principal);
     const sheet = family ? { ...found, status: ClassReportStatus.APPROVED } : found;
     return { bytes: await renderMidSemesterPdf(sheet, await MidSemesterSheetService.photos(sheet)), headers: pdfHeaders(midSemesterFileName(sheet), inline) };
   }

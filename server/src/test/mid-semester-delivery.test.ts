@@ -70,7 +70,13 @@ let semester = "";
 let ana = "";
 let budi = "";
 let math = "";
-const base = () => `/api/classes/${classId}/mid-semester-reports/${semester}`;
+// The two reports of a semester go to the guardians the same way: every test below runs for each.
+const KINDS = [
+  { kind: "MID_SEMESTER", segment: "mid-semester-reports" },
+  { kind: "SEMESTER", segment: "semester-reports" },
+] as const;
+let current: (typeof KINDS)[number] = KINDS[0];
+const base = () => `/api/classes/${classId}/${current.segment}/${semester}`;
 const report = async (person: TestPerson = homeroom, permissions: Permission[] = WRITER) => (await call<MidSemesterReportResponse>("GET", base(), await signIn(person, permissions))).body.data!;
 const decide = async (stage: "coordinator" | "director", command: "APPROVE" | "REQUEST_REVISION", comment = "") => {
   const person = stage === "coordinator" ? coordinator : principal;
@@ -80,8 +86,9 @@ const decide = async (stage: "coordinator" | "director", command: "APPROVE" | "R
 };
 const picture = () => sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 60, g: 120, b: 200 } } }).jpeg().toBuffer();
 
-describe("the delivery of the Mid Semester report of a class to the guardians", () => {
+describe.each(KINDS)("the delivery of the $kind report of a class to the guardians", (which) => {
   beforeAll(async () => {
+    current = which;
     await openPortalToday();
     await deleteAllTestData();
     await syncTestYear();
@@ -133,7 +140,7 @@ describe("the delivery of the Mid Semester report of a class to the guardians", 
   it("is scheduled when the principal approves, for the day the first half of the semester ends or the day of approval when that is later, and cleared when sent back", async () => {
     const sentBack = await decide("director", "REQUEST_REVISION", "Once more.");
     expect(sentBack.body.data).toMatchObject({ status: ClassReportStatus.REVISION_REQUESTED, delivery: null });
-    expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MID_SEMESTER" } })).delivery_state).toBeNull();
+    expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: current.kind } })).delivery_state).toBeNull();
 
     const ready = await report();
     await call("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: ready.version });
@@ -160,19 +167,19 @@ describe("the delivery of the Mid Semester report of a class to the guardians", 
     expect(sent.status).toBe(200);
     expect(sent.body.data!.delivery).toMatchObject({ state: ClassReportDeliveryState.SENT, guardian_count: 2, acknowledged_count: 0, can_send: false });
     expect(testOutbox.map((mail) => mail.to).sort()).toEqual([MOM, OTHER].sort());
-    expect(await prismaClient.classReportPublication.count({ where: { report: { class_id: classId, kind: "MID_SEMESTER" } } })).toBe(2);
+    expect(await prismaClient.classReportPublication.count({ where: { report: { class_id: classId, kind: current.kind } } })).toBe(2);
     expect((await put(homeroom, WRITER, approved.version)).status).toBe(409);
   });
 
   it("is sent by the clock on its day, in the name of the principal who approved it, and the monthly reports are not touched", async () => {
-    await prismaClient.classReport.updateMany({ where: { class_id: classId, kind: "MID_SEMESTER" }, data: { delivery_state: ClassReportDeliveryState.SCHEDULED, send_on: new Date(`${TODAY}T00:00:00Z`) } });
+    await prismaClient.classReport.updateMany({ where: { class_id: classId, kind: current.kind }, data: { delivery_state: ClassReportDeliveryState.SCHEDULED, send_on: new Date(`${TODAY}T00:00:00Z`) } });
     await prismaClient.classReportPublication.deleteMany({ where: { report: { class_id: classId } } });
 
     const sent = await ClassReportDeliveryService.run(TODAY);
 
     expect(sent).toBeGreaterThanOrEqual(1);
     expect((await report()).delivery).toMatchObject({ state: ClassReportDeliveryState.SENT });
-    expect(await prismaClient.classReportPublication.count({ where: { report: { class_id: classId, kind: "MID_SEMESTER" } } })).toBe(2);
+    expect(await prismaClient.classReportPublication.count({ where: { report: { class_id: classId, kind: current.kind } } })).toBe(2);
   });
 
   it("shows the staff the guardians of a student, whether each got the notice, and whether each has read", async () => {
@@ -187,7 +194,7 @@ describe("the delivery of the Mid Semester report of a class to the guardians", 
 
   it("gives each guardian the copy of their own child, kept as it was, as the PDF of the school, and lets them say they read it", async () => {
     const cookie = await guardianSignIn(MOM);
-    const list = await guardianGet<{ items: GuardianClassReportItem[] }>("/mid-semester-reports", cookie);
+    const list = await guardianGet<{ items: GuardianClassReportItem[] }>(`/${current.segment}`, cookie);
 
     expect(list.status).toBe(200);
     expect(list.body.data!.items.map((item) => [item.student.full_name, item.class_name, item.acknowledged_at])).toEqual([["Ana Lestari", "Class 1a", null]]);
@@ -195,22 +202,22 @@ describe("the delivery of the Mid Semester report of a class to the guardians", 
     const id = list.body.data!.items[0]!.id;
     // What was written after the report was shared does not reach the copy.
     await prismaClient.studentReportSubject.updateMany({ where: { student_report: { student_id: ana } }, data: { texts: { ...TEXTS, accomplishments: "Changed afterwards." } } });
-    const opened = await guardianGet<GuardianMidReportResponse>(`/mid-semester-reports/${id}`, cookie);
+    const opened = await guardianGet<GuardianMidReportResponse>(`/${current.segment}/${id}`, cookie);
     expect(opened.body.data).toMatchObject({ is_current: true, report: { student: { full_name: "Ana Lestari" }, status: "APPROVED" } });
     expect(opened.body.data!.report.pillars[0]!.activities[0]!.accomplishments).toBe("Moves well.");
     expect(opened.body.data!.report.formal_photo).not.toBeNull();
 
-    const pdf = await web.request(`/api/guardian/mid-semester-reports/${id}/pdf`, { headers: { cookie } });
+    const pdf = await web.request(`/api/guardian/${current.segment}/${id}/pdf`, { headers: { cookie } });
     expect(new TextDecoder().decode((await pdf.arrayBuffer()).slice(0, 5))).toBe("%PDF-");
     expect(pdf.headers.get("content-disposition")).toStartWith("attachment");
-    const shown = await web.request(`/api/guardian/mid-semester-reports/${id}/pdf?inline=1`, { headers: { cookie } });
+    const shown = await web.request(`/api/guardian/${current.segment}/${id}/pdf?inline=1`, { headers: { cookie } });
     expect(shown.headers.get("content-disposition")).toStartWith("inline");
     const photo = opened.body.data!.report.pillars[0]!.activities[0]!.photos[0]!;
-    expect((await web.request(`/api/guardian/mid-semester-reports/${id}/photos/${photo.id}`, { headers: { cookie } })).status).toBe(200);
-    expect((await web.request(`/api/guardian/mid-semester-reports/${id}/photos/${crypto.randomUUID()}`, { headers: { cookie } })).status).toBe(404);
-    expect((await guardianGet<GuardianMidReportResponse>(`/mid-semester-reports/${id}`, cookie)).body.data!.acknowledged_at).toBeNull();
+    expect((await web.request(`/api/guardian/${current.segment}/${id}/photos/${photo.id}`, { headers: { cookie } })).status).toBe(200);
+    expect((await web.request(`/api/guardian/${current.segment}/${id}/photos/${crypto.randomUUID()}`, { headers: { cookie } })).status).toBe(404);
+    expect((await guardianGet<GuardianMidReportResponse>(`/${current.segment}/${id}`, cookie)).body.data!.acknowledged_at).toBeNull();
 
-    const read = await web.request(`/api/guardian/mid-semester-reports/${id}/acknowledge`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}" });
+    const read = await web.request(`/api/guardian/${current.segment}/${id}/acknowledge`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}" });
     expect(((await read.json()) as { data: GuardianMidReportResponse }).data.acknowledged_at).not.toBeNull();
     expect((await report()).delivery!.acknowledged_count).toBe(1);
     // A Mid Semester copy is not a monthly one, and the other way round.
@@ -221,16 +228,16 @@ describe("the delivery of the Mid Semester report of a class to the guardians", 
   it("does not show a guardian the report of a child who is not theirs", async () => {
     const mom = await guardianSignIn(MOM);
     const other = await guardianSignIn(OTHER);
-    const budiCopy = (await guardianGet<{ items: GuardianClassReportItem[] }>("/mid-semester-reports", other)).body.data!.items[0]!;
+    const budiCopy = (await guardianGet<{ items: GuardianClassReportItem[] }>(`/${current.segment}`, other)).body.data!.items[0]!;
 
     expect(budiCopy.student.full_name).toBe("Budi Santoso");
-    expect((await guardianGet(`/mid-semester-reports/${budiCopy.id}`, mom)).status).toBe(404);
-    expect((await guardianGet(`/mid-semester-reports/${budiCopy.id}/pdf`, mom)).status).toBe(404);
-    expect((await guardianGet("/mid-semester-reports", "")).status).toBe(401);
+    expect((await guardianGet(`/${current.segment}/${budiCopy.id}`, mom)).status).toBe(404);
+    expect((await guardianGet(`/${current.segment}/${budiCopy.id}/pdf`, mom)).status).toBe(404);
+    expect((await guardianGet(`/${current.segment}`, "")).status).toBe(401);
   });
 
   it("is sent again to the guardians who did not get the notice", async () => {
-    await prismaClient.classReportNotice.updateMany({ where: { publication: { report: { class_id: classId, kind: "MID_SEMESTER" } } }, data: { state: "FAILED" } });
+    await prismaClient.classReportNotice.updateMany({ where: { publication: { report: { class_id: classId, kind: current.kind } } }, data: { state: "FAILED" } });
     expect((await report()).can_resend).toBe(true);
     testOutbox.length = 0;
 

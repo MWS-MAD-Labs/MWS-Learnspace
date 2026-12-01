@@ -1,4 +1,4 @@
-import { ClassReportErrorMessage, ClassReportStage } from "../constants/class-report";
+import { ClassReportErrorMessage, ClassReportStage, PERIOD_KIND, PERIOD_KINDS } from "../constants/class-report";
 import { LIMITS } from "../constants/limits";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -69,40 +69,43 @@ classRouter.put("/:id/monthly-reports/:month/students/:student_id", writeLimiter
 classRouter.put("/:id/monthly-reports/:month/students/:student_id/subjects/:subject_id", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.saveStudentSubject(c));
 
 // The Mid Semester report of a class: the same review as the monthly one, by the pillars of the philosophy of the school.
-const MID = "/:id/mid-semester-reports/:semester_id";
-classRouter.get(MID, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.get(c));
-classRouter.get(`${MID}/overview`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.overview(c));
-classRouter.put(`${MID}/activities/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveFocus(c));
-classRouter.get(`${MID}/students/:student_id`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.student(c));
-classRouter.post(
-  `${MID}/students/:student_id/photos/:slot`,
-  writeLimiterMiddleware,
-  bodyLimit({ maxSize: LIMITS.IEP_ATTACHMENT_BYTES_MAX + 16 * 1024, onError: (c) => c.json({ errors: ClassReportErrorMessage.PHOTO_TOO_BIG }, 413) }),
-  authMiddleware,
-  requirePermission(Permission.REPORT_WRITE),
-  (c) => MidSemesterReportController.uploadMain(c),
-);
-classRouter.delete(`${MID}/students/:student_id/photos/:slot`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.removeMain(c));
-classRouter.get(`${MID}/students/:student_id/photos/:slot`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.mainPhoto(c));
-classRouter.get(`${MID}/students/:student_id/sheet`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.sheet(c));
-classRouter.get(`${MID}/students/:student_id/sheet/pdf`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.sheetPdf(c));
-classRouter.put(`${MID}/students/:student_id/activities/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveStudent(c));
-classRouter.post(
-  `${MID}/students/:student_id/activities/:subject_id/photos`,
-  writeLimiterMiddleware,
-  bodyLimit({ maxSize: LIMITS.IEP_ATTACHMENT_BYTES_MAX + 16 * 1024, onError: (c) => c.json({ errors: ClassReportErrorMessage.PHOTO_TOO_BIG }, 413) }),
-  authMiddleware,
-  requirePermission(Permission.REPORT_WRITE),
-  (c) => MidSemesterReportController.uploadPhoto(c),
-);
-classRouter.delete(`${MID}/students/:student_id/activities/:subject_id/photos/:photo_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.removePhoto(c));
-classRouter.get(`${MID}/students/:student_id/activities/:subject_id/photos/:photo_id`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.photo(c));
-classRouter.put(`${MID}/delivery`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.delivery(c));
-classRouter.post(`${MID}/notices/resend`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.resendNotices(c));
-classRouter.get(`${MID}/students/:student_id/publications`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.publications(c));
-classRouter.post(`${MID}/submit`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.submit(c));
-classRouter.post(`${MID}/coordinator-decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), MidSemesterReportController.decide(ClassReportStage.COORDINATOR));
-classRouter.post(`${MID}/director-decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_APPROVE), MidSemesterReportController.decide(ClassReportStage.DIRECTOR));
+// Mounted for both: the Mid Semester report and the Semester report are written, reviewed and shared the same way.
+for (const periodKind of PERIOD_KINDS) {
+  const MID = `/:id/${PERIOD_KIND[periodKind].segment}/:semester_id`;
+  classRouter.get(MID, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.get(c));
+  classRouter.get(`${MID}/overview`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.overview(c));
+  classRouter.put(`${MID}/activities/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveFocus(c));
+  classRouter.get(`${MID}/students/:student_id`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.student(c));
+  classRouter.post(
+    `${MID}/students/:student_id/photos/:slot`,
+    writeLimiterMiddleware,
+    bodyLimit({ maxSize: LIMITS.IEP_ATTACHMENT_BYTES_MAX + 16 * 1024, onError: (c) => c.json({ errors: ClassReportErrorMessage.PHOTO_TOO_BIG }, 413) }),
+    authMiddleware,
+    requirePermission(Permission.REPORT_WRITE),
+    (c) => MidSemesterReportController.uploadMain(c),
+  );
+  classRouter.delete(`${MID}/students/:student_id/photos/:slot`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.removeMain(c));
+  classRouter.get(`${MID}/students/:student_id/photos/:slot`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.mainPhoto(c));
+  classRouter.get(`${MID}/students/:student_id/sheet`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.sheet(c));
+  classRouter.get(`${MID}/students/:student_id/sheet/pdf`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.sheetPdf(c));
+  classRouter.put(`${MID}/students/:student_id/activities/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveStudent(c));
+  classRouter.post(
+    `${MID}/students/:student_id/activities/:subject_id/photos`,
+    writeLimiterMiddleware,
+    bodyLimit({ maxSize: LIMITS.IEP_ATTACHMENT_BYTES_MAX + 16 * 1024, onError: (c) => c.json({ errors: ClassReportErrorMessage.PHOTO_TOO_BIG }, 413) }),
+    authMiddleware,
+    requirePermission(Permission.REPORT_WRITE),
+    (c) => MidSemesterReportController.uploadPhoto(c),
+  );
+  classRouter.delete(`${MID}/students/:student_id/activities/:subject_id/photos/:photo_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.removePhoto(c));
+  classRouter.get(`${MID}/students/:student_id/activities/:subject_id/photos/:photo_id`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.photo(c));
+  classRouter.put(`${MID}/delivery`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.delivery(c));
+  classRouter.post(`${MID}/notices/resend`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.resendNotices(c));
+  classRouter.get(`${MID}/students/:student_id/publications`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.publications(c));
+  classRouter.post(`${MID}/submit`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.submit(c));
+  classRouter.post(`${MID}/coordinator-decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), MidSemesterReportController.decide(ClassReportStage.COORDINATOR));
+  classRouter.post(`${MID}/director-decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_APPROVE), MidSemesterReportController.decide(ClassReportStage.DIRECTOR));
+}
 
 classRouter.get("/:id/roster", readLimiterMiddleware, ...canUse, (c) => ClassController.roster(c));
 

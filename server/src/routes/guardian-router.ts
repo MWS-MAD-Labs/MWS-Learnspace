@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { PERIOD_KIND, PERIOD_KINDS } from "../constants/class-report";
 import { GuardianClassReportController } from "../controller/guardian-class-report-controller";
 import { GuardianReportController } from "../controller/guardian-report-controller";
 import { guardianAuthMiddleware } from "../middleware/guardian-auth-middleware";
@@ -23,9 +24,12 @@ guardianRouter.get("/monthly-reports/:id/pdf", readLimiterMiddleware, (c) => Gua
 guardianRouter.get("/monthly-reports/:id/photos/:photo_id", readLimiterMiddleware, (c) => GuardianClassReportController.photo(c));
 guardianRouter.post("/monthly-reports/:id/acknowledge", writeLimiterMiddleware, (c) => GuardianClassReportController.acknowledge(c));
 
-// The Mid Semester report of the class of a child, in its own copy.
-guardianRouter.get("/mid-semester-reports", readLimiterMiddleware, (c) => GuardianClassReportController.listMid(c));
-guardianRouter.get("/mid-semester-reports/:id", readLimiterMiddleware, (c) => GuardianClassReportController.getMid(c));
-guardianRouter.get("/mid-semester-reports/:id/pdf", readLimiterMiddleware, (c) => GuardianClassReportController.pdfMid(c));
-guardianRouter.get("/mid-semester-reports/:id/photos/:photo_id", readLimiterMiddleware, (c) => GuardianClassReportController.photoMid(c));
-guardianRouter.post("/mid-semester-reports/:id/acknowledge", writeLimiterMiddleware, (c) => GuardianClassReportController.acknowledgeMid(c));
+// The Mid Semester report and the Semester report of the class of a child, each in its own copy.
+for (const periodKind of PERIOD_KINDS) {
+  const base = `/${PERIOD_KIND[periodKind].segment}`;
+  guardianRouter.get(`${base}`, readLimiterMiddleware, (c) => GuardianClassReportController.listMid(c));
+  guardianRouter.get(`${base}/:id`, readLimiterMiddleware, (c) => GuardianClassReportController.getMid(c));
+  guardianRouter.get(`${base}/:id/pdf`, readLimiterMiddleware, (c) => GuardianClassReportController.pdfMid(c));
+  guardianRouter.get(`${base}/:id/photos/:photo_id`, readLimiterMiddleware, (c) => GuardianClassReportController.photoMid(c));
+  guardianRouter.post(`${base}/:id/acknowledge`, writeLimiterMiddleware, (c) => GuardianClassReportController.acknowledgeMid(c));
+}

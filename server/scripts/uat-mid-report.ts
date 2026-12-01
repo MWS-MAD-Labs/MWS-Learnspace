@@ -23,6 +23,9 @@ import { MtssInterventionService } from "../src/service/mtss-intervention-servic
 //   bun run uat:mid-report --approve  also writes the texts of every other student, sends the report for review and has the coordinator and the principal
 //                                     approve it, so it is scheduled for the guardians
 //   bun run uat:mid-report --send     with --approve, sends it to the guardians now
+//   bun run uat:semester-report       the same for the Semester report (every flag above works with it)
+// --semester writes the Semester report (up to the end of the semester) instead of the Mid Semester one; everything else is the same.
+const KIND = process.argv.includes("--semester") ? ("SEMESTER" as const) : ("MID_SEMESTER" as const);
 const NAME_PATTERN = /^[a-z0-9_]*uat[a-z0-9_]*$/;
 const name = new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname.slice(1);
 if (!NAME_PATTERN.test(name)) throw new Error(`Refusing to write to database "${name}": its name must contain "uat".`);
@@ -58,21 +61,21 @@ try {
     return principalOf(actor, unitCentralId.get(actor.unit)!);
   };
   const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true } });
-  const semester = await prismaClient.semester.findFirstOrThrow({ where: { position: 1, half_end_date: { not: null } }, orderBy: { start_date: "asc" }, select: { id: true, start_date: true, half_end_date: true } });
-  if (process.argv.includes("--reset")) await prismaClient.classReport.deleteMany({ where: { class_id: klass.id, kind: "MID_SEMESTER", semester_id: semester.id } });
+  const semester = await prismaClient.semester.findFirstOrThrow({ where: { position: 1, ...(KIND === "MID_SEMESTER" ? { half_end_date: { not: null } } : {}) }, orderBy: { start_date: "asc" }, select: { id: true, start_date: true, half_end_date: true } });
+  if (process.argv.includes("--reset")) await prismaClient.classReport.deleteMany({ where: { class_id: klass.id, kind: KIND, semester_id: semester.id } });
 
   const homeroom = await principal("wali-kelas");
   const writers = new Map<string, Awaited<ReturnType<typeof principal>>>();
   for (const activity of ACTIVITIES) writers.set(activity.writer, await principal(activity.writer));
 
   // The Learning Focus of each activity, by the one who writes it.
-  let report = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+  let report = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
   const subjectIds = new Map<string, string>();
   for (const activity of ACTIVITIES) {
     const row = report.pillars.flatMap((group) => group.activities).find((item) => item.subject.name === activity.name);
     if (!row) throw new Error(`${activity.name} is not an activity of the class: is it under a pillar? Run bun run uat:sync`);
     subjectIds.set(activity.name, row.subject.id);
-    report = await MidSemesterReportService.saveFocus(klass.id, semester.id, row.subject.id, { expected_version: row.version, learning_focus: `Up until mid-semester, students have been exploring ${activity.topic}. They practised ${activity.skill} through guided tasks, small group work and short projects, and explained their choices to classmates.` }, writers.get(activity.writer)!);
+    report = await MidSemesterReportService.saveFocus(KIND, klass.id, semester.id, row.subject.id, { expected_version: row.version, learning_focus: `Up until mid-semester, students have been exploring ${activity.topic}. They practised ${activity.skill} through guided tasks, small group work and short projects, and explained their choices to classmates.` }, writers.get(activity.writer)!);
   }
 
   const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true, full_name: true, nick_name: true } });
@@ -89,11 +92,11 @@ try {
       const activity = ACTIVITIES.find((item) => item.name === activityName)!;
       const writer = writers.get(activity.writer)!;
       const subjectId = subjectIds.get(activityName)!;
-      const current = (await MidSemesterReportService.student(klass.id, semester.id, row.student.id, writer)).pillars.flatMap((group) => group.activities).find((item) => item.subject.id === subjectId)!;
-      if (current.accomplishments.trim() === "") await MidSemesterReportService.saveStudent(klass.id, semester.id, row.student.id, subjectId, { expected_version: current.version, ...texts(row.student.nick_name, activity) }, writer);
+      const current = (await MidSemesterReportService.student(KIND, klass.id, semester.id, row.student.id, writer)).pillars.flatMap((group) => group.activities).find((item) => item.subject.id === subjectId)!;
+      if (current.accomplishments.trim() === "") await MidSemesterReportService.saveStudent(KIND, klass.id, semester.id, row.student.id, subjectId, { expected_version: current.version, ...texts(row.student.nick_name, activity) }, writer);
       // The gallery: the students with the most written have the photos.
       if (studentIndex < 2 && current.photos.length === 0) {
-        for (let number = 1; number <= PHOTOS[activityIndex]!; number += 1) await MidSemesterPhotoService.upload(klass.id, semester.id, row.student.id, subjectId, await picture(`${row.student.nick_name} ${activityName} ${number}`, (studentIndex * 90 + activityIndex * 60 + number * 25) % 360), writer);
+        for (let number = 1; number <= PHOTOS[activityIndex]!; number += 1) await MidSemesterPhotoService.upload(KIND, klass.id, semester.id, row.student.id, subjectId, await picture(`${row.student.nick_name} ${activityName} ${number}`, (studentIndex * 90 + activityIndex * 60 + number * 25) % 360), writer);
       }
       (done[row.student.full_name] ??= []).push(activityName);
     }
@@ -101,9 +104,9 @@ try {
 
   // The formal and the signature photo of Indra and Jihan, by the homeroom teacher.
   for (const [index, student] of [named("Indra Santoso"), named("Jihan Lestari")].entries()) {
-    const view = await MidSemesterReportService.student(klass.id, semester.id, student.id, homeroom);
-    if (!view.formal_photo) await MidSemesterPhotoService.uploadMain(klass.id, semester.id, student.id, ReportPhotoSlot.FORMAL, await picture(`${student.nick_name} formal`, 30 + index * 80), homeroom);
-    if (!view.main_photo) await MidSemesterPhotoService.uploadMain(klass.id, semester.id, student.id, ReportPhotoSlot.SIGNATURE, await picture(`${student.nick_name} signature`, 200 + index * 80), homeroom);
+    const view = await MidSemesterReportService.student(KIND, klass.id, semester.id, student.id, homeroom);
+    if (!view.formal_photo) await MidSemesterPhotoService.uploadMain(KIND, klass.id, semester.id, student.id, ReportPhotoSlot.FORMAL, await picture(`${student.nick_name} formal`, 30 + index * 80), homeroom);
+    if (!view.main_photo) await MidSemesterPhotoService.uploadMain(KIND, klass.id, semester.id, student.id, ReportPhotoSlot.SIGNATURE, await picture(`${student.nick_name} signature`, 200 + index * 80), homeroom);
   }
 
   // Days away of Indra in the first half of the semester: three sick, one with permission, one without.
@@ -153,24 +156,24 @@ try {
       for (const activity of ACTIVITIES) {
         const writer = writers.get(activity.writer)!;
         const subjectId = subjectIds.get(activity.name)!;
-        const current = (await MidSemesterReportService.student(klass.id, semester.id, student.id, writer)).pillars.flatMap((group) => group.activities).find((item) => item.subject.id === subjectId)!;
-        if (current.accomplishments.trim() === "") await MidSemesterReportService.saveStudent(klass.id, semester.id, student.id, subjectId, { expected_version: current.version, ...texts(student.nick_name, activity) }, writer);
+        const current = (await MidSemesterReportService.student(KIND, klass.id, semester.id, student.id, writer)).pillars.flatMap((group) => group.activities).find((item) => item.subject.id === subjectId)!;
+        if (current.accomplishments.trim() === "") await MidSemesterReportService.saveStudent(KIND, klass.id, semester.id, student.id, subjectId, { expected_version: current.version, ...texts(student.nick_name, activity) }, writer);
       }
     }
     const coordinator = await principal("koordinator-se");
     const director = await principal("kepala-sekolah");
-    let current = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+    let current = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
     if (current.status === "DRAFT" || current.status === "REVISION_REQUESTED") {
-      await MidSemesterReviewService.submit(klass.id, semester.id, { expected_version: current.version }, homeroom);
-      current = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+      await MidSemesterReviewService.submit(KIND, klass.id, semester.id, { expected_version: current.version }, homeroom);
+      current = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
     }
     if (current.status === "COORDINATOR_REVIEW") {
-      await MidSemesterReviewService.decide(klass.id, semester.id, ClassReportStage.COORDINATOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: current.version }, coordinator);
-      current = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+      await MidSemesterReviewService.decide(KIND, klass.id, semester.id, ClassReportStage.COORDINATOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: current.version }, coordinator);
+      current = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
     }
     if (current.status === "DIRECTOR_REVIEW") {
-      await MidSemesterReviewService.decide(klass.id, semester.id, ClassReportStage.DIRECTOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: current.version }, director);
-      current = await MidSemesterReportService.get(klass.id, semester.id, homeroom);
+      await MidSemesterReviewService.decide(KIND, klass.id, semester.id, ClassReportStage.DIRECTOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: current.version }, director);
+      current = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
     }
     approved = current.status === "APPROVED";
     if (approved && process.argv.includes("--send") && current.delivery?.state !== "SENT") await ClassReportPublicationService.issueReport(current.id, director.user.id, current.version);

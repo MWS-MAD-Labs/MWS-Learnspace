@@ -1,7 +1,7 @@
 import { ClassReportDeliveryState, ClassReportErrorMessage, ClassReportStatus } from "../constants/class-report";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
-import { IepPublicationStatus } from "../generated/prisma/client";
+import { IepPublicationStatus, type ClassReportKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassReportPublicationResponse } from "../model/class-report-model";
@@ -46,7 +46,7 @@ export class ClassReportPublicationService {
     const studentIds = [...new Set(guardians.map((row) => row.student_id))];
     if (studentIds.length === 0) throw new ResponseError(409, ClassReportErrorMessage.NO_GUARDIAN);
     const sheets = new Map<string, object>();
-    for (const studentId of studentIds) sheets.set(studentId, report.kind === "MID_SEMESTER" ? await MidSemesterSheetService.build(report.id, studentId) : await ClassReportSheetService.build(report.id, studentId));
+    for (const studentId of studentIds) sheets.set(studentId, report.kind !== "MONTHLY" ? await MidSemesterSheetService.build(report.id, studentId) : await ClassReportSheetService.build(report.id, studentId));
 
     const created = await serializable(async (tx) => {
       const current = await tx.classReport.findUniqueOrThrow({ where: { id: report.id }, select: { status: true, version: true, delivery_state: true } });
@@ -118,7 +118,7 @@ export class ClassReportPublicationService {
   }
 
   // The publications of a student for the report named (its class, kind and first day).
-  static async listOf(report: { class_id: string; kind: "MONTHLY" | "MID_SEMESTER"; month: Date }, studentId: string): Promise<{ items: ClassReportPublicationResponse[] }> {
+  static async listOf(report: { class_id: string; kind: ClassReportKind; month: Date }, studentId: string): Promise<{ items: ClassReportPublicationResponse[] }> {
     const publications = await prismaClient.classReportPublication.findMany({
       where: { student_id: studentId, report: { class_id: report.class_id, kind: report.kind, month: report.month } },
       orderBy: { number: "desc" },

@@ -1,3 +1,4 @@
+import type { PeriodKind } from "../constants/class-report";
 import { GuardianAuthMessage } from "../constants/guardian-auth";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
@@ -9,7 +10,7 @@ import type { MidSemesterSheetResponse } from "../model/mid-semester-report-mode
 import { mediaStorage } from "../lib/media-storage";
 import { GuardianReportService } from "./guardian-report-service";
 
-export type ReportKind = "MONTHLY" | "MID_SEMESTER";
+export type ReportKind = "MONTHLY" | PeriodKind;
 
 export type GuardianClassReportItem = {
   id: string;
@@ -64,8 +65,8 @@ export class GuardianClassReportService {
     return (await GuardianClassReportService.read(guardian, publicationId, "MONTHLY")) as GuardianClassReportResponse;
   }
 
-  static async getMid(guardian: GuardianPrincipal, publicationId: string): Promise<GuardianMidReportResponse> {
-    return (await GuardianClassReportService.read(guardian, publicationId, "MID_SEMESTER")) as GuardianMidReportResponse;
+  static async getMid(guardian: GuardianPrincipal, publicationId: string, kind: PeriodKind = "MID_SEMESTER"): Promise<GuardianMidReportResponse> {
+    return (await GuardianClassReportService.read(guardian, publicationId, kind)) as GuardianMidReportResponse;
   }
 
   private static async read(guardian: GuardianPrincipal, publicationId: string, kind: ReportKind) {
@@ -88,8 +89,8 @@ export class GuardianClassReportService {
     return (await GuardianClassReportService.own(guardian, publicationId, "MONTHLY")).snapshot as unknown as ClassReportSheetResponse;
   }
 
-  static async copyMid(guardian: GuardianPrincipal, publicationId: string): Promise<MidSemesterSheetResponse> {
-    return (await GuardianClassReportService.own(guardian, publicationId, "MID_SEMESTER")).snapshot as unknown as MidSemesterSheetResponse;
+  static async copyMid(guardian: GuardianPrincipal, publicationId: string, kind: PeriodKind = "MID_SEMESTER"): Promise<MidSemesterSheetResponse> {
+    return (await GuardianClassReportService.own(guardian, publicationId, kind)).snapshot as unknown as MidSemesterSheetResponse;
   }
 
   // A photo of the report, only one that is in the copy this guardian reads: any other one looks like it does not exist. It is shown in the sheet, so it
@@ -100,8 +101,8 @@ export class GuardianClassReportService {
   }
 
   // The same for a photo of a Mid Semester report: the formal and the signature one, or one of a gallery.
-  static async photoMid(guardian: GuardianPrincipal, publicationId: string, photoId: string): Promise<{ bytes: Uint8Array }> {
-    const copy = await GuardianClassReportService.copyMid(guardian, publicationId);
+  static async photoMid(guardian: GuardianPrincipal, publicationId: string, photoId: string, kind: PeriodKind = "MID_SEMESTER"): Promise<{ bytes: Uint8Array }> {
+    const copy = await GuardianClassReportService.copyMid(guardian, publicationId, kind);
     const ids = [copy.formal_photo?.id, copy.main_photo?.id, ...copy.pillars.flatMap((group) => group.activities.flatMap((activity) => activity.photos.map((photo) => photo.id)))];
     return GuardianClassReportService.bytesOf(ids.includes(photoId), photoId);
   }
@@ -119,9 +120,9 @@ export class GuardianClassReportService {
     return GuardianClassReportService.get(guardian, publicationId);
   }
 
-  static async acknowledgeMid(guardian: GuardianPrincipal, publicationId: string): Promise<GuardianMidReportResponse> {
-    await GuardianClassReportService.mark(guardian, publicationId, "MID_SEMESTER");
-    return GuardianClassReportService.getMid(guardian, publicationId);
+  static async acknowledgeMid(guardian: GuardianPrincipal, publicationId: string, kind: PeriodKind = "MID_SEMESTER"): Promise<GuardianMidReportResponse> {
+    await GuardianClassReportService.mark(guardian, publicationId, kind);
+    return GuardianClassReportService.getMid(guardian, publicationId, kind);
   }
 
   private static async mark(guardian: GuardianPrincipal, publicationId: string, kind: ReportKind): Promise<void> {

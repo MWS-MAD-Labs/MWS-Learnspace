@@ -21,8 +21,17 @@ export enum ClassReportTextField {
   CLOSING = "closing",
 }
 
+// The two reports of a semester, written the same way: the one up to the middle of it (its mid semester date) and the one up to its end.
+export type PeriodKind = "MID_SEMESTER" | "SEMESTER";
+export const PERIOD_KINDS: readonly PeriodKind[] = ["MID_SEMESTER", "SEMESTER"];
+// Where the report of each kind ends in the semester, and the words for it.
+export const PERIOD_KIND: Record<PeriodKind, { segment: string; title: string; endField: "half_end_date" | "end_date" }> = {
+  MID_SEMESTER: { segment: "mid-semester-reports", title: "Mid Semester", endField: "half_end_date" },
+  SEMESTER: { segment: "semester-reports", title: "Semester", endField: "end_date" },
+};
+
 // Which parts each kind of report has, and whether the words may be for one subject: the parts about the whole student (the homeroom parts of the month) are not for a subject.
-export const TEXT_FIELDS: Record<"MONTHLY" | "MID_SEMESTER", { field: ClassReportTextField; leveled: boolean; perSubject: boolean }[]> = {
+export const TEXT_FIELDS: Record<"MONTHLY" | "MID_SEMESTER" | "SEMESTER", { field: ClassReportTextField; leveled: boolean; perSubject: boolean }[]> = {
   MONTHLY: [
     { field: ClassReportTextField.FOCUS, leveled: false, perSubject: true },
     { field: ClassReportTextField.HIGHLIGHT, leveled: true, perSubject: true },
@@ -33,6 +42,14 @@ export const TEXT_FIELDS: Record<"MONTHLY" | "MID_SEMESTER", { field: ClassRepor
     { field: ClassReportTextField.CLOSING, leveled: false, perSubject: false },
   ],
   MID_SEMESTER: [
+    { field: ClassReportTextField.FOCUS, leveled: false, perSubject: true },
+    { field: ClassReportTextField.ACCOMPLISHMENTS, leveled: false, perSubject: true },
+    { field: ClassReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: true },
+    { field: ClassReportTextField.CLASSROOM_SUPPORT, leveled: false, perSubject: true },
+    { field: ClassReportTextField.PARENTAL_SUPPORT, leveled: false, perSubject: true },
+    { field: ClassReportTextField.CLOSING, leveled: false, perSubject: true },
+  ],
+  SEMESTER: [
     { field: ClassReportTextField.FOCUS, leveled: false, perSubject: true },
     { field: ClassReportTextField.ACCOMPLISHMENTS, leveled: false, perSubject: true },
     { field: ClassReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: true },

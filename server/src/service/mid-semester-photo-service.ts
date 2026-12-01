@@ -1,3 +1,4 @@
+import type { PeriodKind } from "../constants/class-report";
 import { ReportPhotoSlot } from "../generated/prisma/client";
 import { createHash } from "node:crypto";
 import { AuthErrorMessage } from "../constants/auth";
@@ -33,8 +34,8 @@ export class MidSemesterPhotoService {
     if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
   }
 
-  static async upload(classId: string, semesterId: string, studentId: string, subjectId: string, file: File, principal: AuthPrincipal): Promise<void> {
-    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+  static async upload(kind: PeriodKind, classId: string, semesterId: string, studentId: string, subjectId: string, file: File, principal: AuthPrincipal): Promise<void> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     MidSemesterReportService.assertWriter(context.writers.get(subjectId), principal);
     await MidSemesterPhotoService.student(classId, studentId);
     if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
@@ -69,8 +70,8 @@ export class MidSemesterPhotoService {
     return photo;
   }
 
-  static async remove(classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, principal: AuthPrincipal): Promise<void> {
-    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+  static async remove(kind: PeriodKind, classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, principal: AuthPrincipal): Promise<void> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     MidSemesterReportService.assertWriter(context.writers.get(subjectId), principal);
     const photo = await MidSemesterPhotoService.photoOf(context.reportId, studentId, subjectId, photoId);
     if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
@@ -79,8 +80,8 @@ export class MidSemesterPhotoService {
   }
 
   // The file, for the staff who may read the report; it goes out inline and is kept by no cache.
-  static async download(classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; contentType: string }> {
-    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+  static async download(kind: PeriodKind, classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     if (!principal.user.permissions.includes(Permission.REPORT_READ)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     const photo = await MidSemesterPhotoService.photoOf(context.reportId, studentId, subjectId, photoId);
     const bytes = await mediaStorage.get(photo.storage_key);
@@ -94,8 +95,8 @@ export class MidSemesterPhotoService {
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(await ClassAccessService.isHomeroom(classId, principal))) throw new ResponseError(403, ClassReportErrorMessage.NOT_HOMEROOM);
   }
 
-  static async uploadMain(classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, file: File, principal: AuthPrincipal): Promise<void> {
-    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+  static async uploadMain(kind: PeriodKind, classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, file: File, principal: AuthPrincipal): Promise<void> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     await MidSemesterPhotoService.assertHomeroom(classId, principal);
     await MidSemesterPhotoService.student(classId, studentId);
     if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
@@ -133,8 +134,8 @@ export class MidSemesterPhotoService {
     return photo;
   }
 
-  static async removeMain(classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, principal: AuthPrincipal): Promise<void> {
-    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+  static async removeMain(kind: PeriodKind, classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, principal: AuthPrincipal): Promise<void> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     await MidSemesterPhotoService.assertHomeroom(classId, principal);
     const photo = await MidSemesterPhotoService.mainOf(context.reportId, studentId, slot);
     if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
@@ -142,8 +143,8 @@ export class MidSemesterPhotoService {
     await mediaStorage.delete(photo.storage_key);
   }
 
-  static async downloadMain(classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; contentType: string }> {
-    const context = await MidSemesterReportService.context(classId, semesterId, principal);
+  static async downloadMain(kind: PeriodKind, classId: string, semesterId: string, studentId: string, slot: ReportPhotoSlot, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     if (!principal.user.permissions.includes(Permission.REPORT_READ)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     const photo = await MidSemesterPhotoService.mainOf(context.reportId, studentId, slot);
     const bytes = await mediaStorage.get(photo.storage_key);

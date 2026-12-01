@@ -1,3 +1,4 @@
+import type { ClassReportKind } from "../generated/prisma/client";
 import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
 import type { ReportPillar, TeacherRole } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
@@ -141,7 +142,7 @@ export type ReportProgressSubject = {
 };
 
 // One report in the queue of a reviewer: which class and month, where it stands and when it last changed.
-export type ClassReportQueueItem = { class: { id: string; name: string; grade_name: string }; month: string; status: ClassReportStatus; updated_at: string };
+export type ClassReportQueueItem = { kind: ClassReportKind; semester_id: string | null; class: { id: string; name: string; grade_name: string }; month: string; status: ClassReportStatus; updated_at: string };
 export type ClassReportQueueResponse = { items: ClassReportQueueItem[]; paging: { page: number; size: number; total: number; total_pages: number } };
 
 // How a class stands over the months of its reports, and for one month how far it is written and who needs attention.

@@ -45,7 +45,13 @@ let ana = "";
 let budi = "";
 let dance = "";
 let math = "";
-const base = () => `/api/classes/${classId}/mid-semester-reports/${semester}`;
+// The two reports of a semester are written, reviewed and shared the same way: every test below runs for each.
+const KINDS = [
+  { kind: "MID_SEMESTER", segment: "mid-semester-reports", end: "2026-09-30", endField: "half_end_date" },
+  { kind: "SEMESTER", segment: "semester-reports", end: "2026-12-18", endField: "end_date" },
+] as const;
+let current: (typeof KINDS)[number] = KINDS[0];
+const base = () => `/api/classes/${classId}/${current.segment}/${semester}`;
 const report = async (person: TestPerson = homeroom, permissions: Permission[] = WRITER) => (await call<MidSemesterReportResponse>("GET", base(), await signIn(person, permissions))).body.data!;
 const student = async (id: string, person: TestPerson = homeroom, permissions: Permission[] = WRITER) => (await call<MidStudentReportResponse>("GET", `${base()}/students/${id}`, await signIn(person, permissions))).body.data!;
 const saveStudent = async (id: string, subject: string, person: TestPerson, body: Record<string, unknown>) => call<MidStudentReportResponse>("PUT", `${base()}/students/${id}/activities/${subject}`, await signIn(person), body);
@@ -57,8 +63,9 @@ const upload = async (id: string, subject: string, person: TestPerson) => {
   return { status: res.status, body: (await res.json()) as { data?: MidStudentReportResponse; errors?: string } };
 };
 
-describe("the Mid Semester report of a class", () => {
+describe.each(KINDS)("the $kind report of a class", (which) => {
   beforeAll(async () => {
+    current = which;
     await deleteAllTestData();
     await syncTestYear();
     FakeCentral.classes([centralClass("1a")]);
@@ -95,7 +102,7 @@ describe("the Mid Semester report of a class", () => {
     expect(res.status).toBe(ClassReportStatus.DRAFT);
     expect(res.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["PASSION", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
     expect(res.pillars[0]!.activities[0]).toMatchObject({ learning_focus: "", version: 1, source: "SUBJECT_TEACHER", writers: [{ person_id: danceTeacher.sub }] });
-    expect(res.semester).toMatchObject({ position: 1, mid_date: "2026-09-30" });
+    expect(res.semester).toMatchObject({ position: 1, period_end: current.end, kind: current.kind });
     expect(res.can_send).toBe(true);
     expect(res.can_submit).toBe(false);
   });
@@ -185,7 +192,7 @@ describe("the Mid Semester report of a class", () => {
 
     // Central cannot say: the measures are not known, and the page still reads.
     const unknown = (await student(ana)).health;
-    expect(unknown).toMatchObject({ measures_known: false, height_cm: null, bmi: null, attendance: { with_permission: 1, without_permission: 0, sick: 2 } });
+    expect(unknown).toMatchObject({ measures_known: false, height_cm: null, bmi: null, attendance: { with_permission: 1, without_permission: 0, sick: current.kind === "MID_SEMESTER" ? 2 : 3 } });
     expect(unknown.vaccines).toHaveLength(8);
 
     const notes = [
@@ -212,7 +219,7 @@ describe("the Mid Semester report of a class", () => {
       const res = await web.request(`${base()}/students/${ana}/photos/${slot}`, { method: "POST", headers: { cookie: await signIn(person), origin: env.APP_BASE_URL }, body: form });
       return { status: res.status, body: (await res.json()) as { data?: MidStudentReportResponse } };
     };
-    const slots = () => prismaClient.classReportPhoto.count({ where: { slot: { not: null }, student_report: { student_id: ana, report: { class_id: classId, kind: "MID_SEMESTER" } } } });
+    const slots = () => prismaClient.classReportPhoto.count({ where: { slot: { not: null }, student_report: { student_id: ana, report: { class_id: classId, kind: current.kind } } } });
     const seen = await student(ana);
     expect(seen.main_photo).toBeNull();
     expect(seen.formal_photo).toBeNull();
@@ -238,7 +245,8 @@ describe("the Mid Semester report of a class", () => {
     expect(sheet.main_photo).not.toBeNull();
     expect(sheet.formal_photo).not.toBeNull();
     expect(sheet.mtss).toMatchObject({ plan: [], next_check_in: null });
-    expect(sheet.health.attendance.sick).toBe(2);
+    // The days away are counted up to the end of the report: a sick day after the mid semester date is in the Semester report only.
+    expect(sheet.health.attendance.sick).toBe(current.kind === "MID_SEMESTER" ? 2 : 3);
     expect((await student(ana)).mtss).toMatchObject({ plan: [], next_check_in: null });
     // The file to keep, and the same file shown in the page of the preview.
     const kept = await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } });
@@ -282,7 +290,7 @@ describe("the Mid Semester report of a class", () => {
     const pdf = await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } });
     expect(pdf.status).toBe(200);
     expect(pdf.headers.get("content-type")).toBe("application/pdf");
-    expect(pdf.headers.get("content-disposition")).toContain("Ana Lestari - Mid Semester 1.pdf");
+    expect(pdf.headers.get("content-disposition")).toContain(`Ana Lestari - ${current.kind === "MID_SEMESTER" ? "Mid Semester" : "Semester"} 1.pdf`);
     expect(pdf.headers.get("cache-control")).toContain("no-store");
     const bytes = new Uint8Array(await pdf.arrayBuffer());
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
@@ -328,11 +336,12 @@ describe("the Mid Semester report of a class", () => {
     expect((await saveStudent(ana, math, mathTeacher, { expected_version: 1, ...TEXTS, closing: "Again" })).status).toBe(200);
   });
 
-  it("refuses a semester that is not the class's, has no mid date, or is not a uuid", async () => {
-    expect((await call("GET", `/api/classes/${classId}/mid-semester-reports/not-a-uuid`, await signIn(homeroom))).status).toBe(400);
-    expect((await call("GET", `/api/classes/${classId}/mid-semester-reports/${crypto.randomUUID()}`, await signIn(homeroom))).status).toBe(404);
+  it("refuses a semester that is not the class's, has no end date for this report, or is not a uuid", async () => {
+    expect((await call("GET", `/api/classes/${classId}/${current.segment}/not-a-uuid`, await signIn(homeroom))).status).toBe(400);
+    expect((await call("GET", `/api/classes/${classId}/${current.segment}/${crypto.randomUUID()}`, await signIn(homeroom))).status).toBe(404);
+    // The Mid Semester report needs the mid semester date of the semester; the Semester report does not, and needs only its end.
     await prismaClient.semester.update({ where: { id: semester }, data: { half_end_date: null } });
-    expect((await call("GET", base(), await signIn(homeroom))).status).toBe(409);
+    expect((await call("GET", base(), await signIn(homeroom))).status).toBe(current.kind === "MID_SEMESTER" ? 409 : 200);
     await prismaClient.semester.update({ where: { id: semester }, data: { half_end_date: new Date("2026-09-30") } });
   });
 });

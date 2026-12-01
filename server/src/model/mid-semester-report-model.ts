@@ -1,3 +1,4 @@
+import type { PeriodKind } from "../constants/class-report";
 import type { ClassReportStatus, ReportPillar } from "../generated/prisma/client";
 import type { ReportSubjectSource } from "../constants/class-report";
 import type { ClassReportDeliveryResponse, ClassReportReviewResponse, ReportWriterResponse } from "./class-report-model";
@@ -13,7 +14,7 @@ export type MidPillarResponse<T> = { pillar: ReportPillar; activities: T[] };
 export type MidSemesterReportResponse = {
   id: string;
   class: { id: string; name: string };
-  semester: { id: string; name: string; position: number; start_date: string; mid_date: string };
+  semester: { id: string; name: string; position: number; start_date: string; mid_date: string; period_end: string; kind: PeriodKind };
   status: ClassReportStatus;
   version: number;
   pillars: MidPillarResponse<MidActivityResponse>[];
@@ -60,7 +61,7 @@ export type MidStudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
   class_label: string | null;
   student_words: IepStudentWords;
-  semester: { id: string; name: string; position: number };
+  semester: { id: string; name: string; position: number; kind: PeriodKind };
   status: ClassReportStatus;
   can_write: boolean;
   health: MidHealthResponse;
@@ -84,7 +85,8 @@ export type MidOverviewResponse = {
 export type MidSemesterSheetResponse = {
   student: { id: string; full_name: string; nick_name: string };
   class: { name: string; label: string };
-  semester: { id: string; name: string; position: number };
+  // `kind` is missing from the copies kept before the Semester report was, which are all Mid Semester ones.
+  semester: { id: string; name: string; position: number; kind?: PeriodKind };
   status: ClassReportStatus;
   profile: { birth_date: string | null; father: string | null; mother: string | null; father_phone: string | null; mother_phone: string | null; address: string | null };
   health: MidHealthResponse;

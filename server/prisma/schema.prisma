@@ -390,6 +390,8 @@ enum ClassReportDecision {
 enum ClassReportKind {
   MONTHLY
   MID_SEMESTER
+  // The report of a whole semester, written as the Mid Semester one is, up to the end of the semester.
+  SEMESTER
 }
 
 model ClassReport {

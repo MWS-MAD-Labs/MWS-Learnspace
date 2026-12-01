@@ -63,13 +63,13 @@ export class ClassReportReviewService {
     const total = await prismaClient.classReport.count({ where });
     const rows = await prismaClient.classReport.findMany({
       where,
-      select: { month: true, status: true, updated_at: true, class: { select: { id: true, name: true, grade: { select: { name: true } } } } },
+      select: { kind: true, semester_id: true, month: true, status: true, updated_at: true, class: { select: { id: true, name: true, grade: { select: { name: true } } } } },
       orderBy: [{ updated_at: "asc" }, { id: "asc" }],
       skip: (query.page - 1) * query.size,
       take: query.size,
     });
     return {
-      items: rows.map((row) => ({ class: { id: row.class.id, name: row.class.name, grade_name: row.class.grade.name }, month: row.month.toISOString().slice(0, 7), status: row.status, updated_at: row.updated_at.toISOString() })),
+      items: rows.map((row) => ({ kind: row.kind, semester_id: row.semester_id, class: { id: row.class.id, name: row.class.name, grade_name: row.class.grade.name }, month: row.month.toISOString().slice(0, 7), status: row.status, updated_at: row.updated_at.toISOString() })),
       paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) },
     };
   }
