@@ -72,8 +72,8 @@ export enum ClassReportQueueText {
 
 // The words a teacher keeps for each level, and putting one into what is written of a student.
 export enum LevelTextText {
-  TITLE = "My Level Texts",
-  INTRO = "Your own text for each level, used for all your students. Insert one into what you write of a student in a subject, then change it there before saving. The name, class, month and teachers of the student can be written as words in braces, which are replaced when you insert the text. Changing a text here does not change what was already written.",
+  TITLE = "My Texts",
+  INTRO = "Your own text for each part of a report, used for all your students. Insert one into what you write of a student, then change it there before saving. The name, class, month and teachers of the student can be written as words in braces, which are replaced when you insert the text. Changing a text here does not change what was already written.",
   LEVEL_ONE = "Level 1: Exploring or Beginner",
   LEVEL_TWO = "Level 2: Emerging or Developing",
   LEVEL_THREE = "Level 3: Thriving or Achieved",
@@ -96,7 +96,67 @@ export enum LevelTextText {
   SUGGESTED = "Suggested",
   NOT_WRITTEN = "Not written yet",
   CLOSE = "Close",
+  KIND = "Report",
+  SUBJECT = "Subject",
+  ALL_SUBJECTS = "All Subjects",
+  SUBJECT_HINT = "Words for one subject are used first in that subject; the words for All Subjects are used for the others.",
+  PART_HINT = "This part is about the whole student, so it is the same for every subject.",
+  INSERT_PART_HINT = "Your text for this part replaces what is written, and can be changed before it is saved.",
+  FOR_SUBJECT = "For this subject",
+  FOR_ALL = "For all subjects",
 }
+
+// The kinds of report a teacher keeps words for, and the parts each has: whether a part has a text for each level, and whether it may be for one subject.
+export enum ReportTextKind {
+  MONTHLY = "MONTHLY",
+  MID_SEMESTER = "MID_SEMESTER",
+}
+
+export const REPORT_TEXT_KIND_LABEL: Record<ReportTextKind, string> = { [ReportTextKind.MONTHLY]: "Monthly", [ReportTextKind.MID_SEMESTER]: "Mid Semester" };
+
+export enum ReportTextField {
+  FOCUS = "focus",
+  HIGHLIGHT = "highlight",
+  ACCOMPLISHMENTS = "accomplishments",
+  AREAS_OF_GROWTH = "areas_of_growth",
+  GOALS_NEXT_MONTH = "goals_next_month",
+  CLASSROOM_SUPPORT = "classroom_support",
+  PARENTAL_SUPPORT = "parental_support",
+  CLOSING = "closing",
+}
+
+export const REPORT_TEXT_FIELD_LABEL: Record<ReportTextField, string> = {
+  [ReportTextField.FOCUS]: "Learning Focus",
+  [ReportTextField.HIGHLIGHT]: "Highlight",
+  [ReportTextField.ACCOMPLISHMENTS]: "Accomplishments",
+  [ReportTextField.AREAS_OF_GROWTH]: "Areas of Growth",
+  [ReportTextField.GOALS_NEXT_MONTH]: "Goals for Next Month",
+  [ReportTextField.CLASSROOM_SUPPORT]: "Classroom Support",
+  [ReportTextField.PARENTAL_SUPPORT]: "Parental Support",
+  [ReportTextField.CLOSING]: "Closing Line",
+};
+
+export type ReportTextPart = { field: ReportTextField; leveled: boolean; perSubject: boolean };
+
+export const REPORT_TEXT_PARTS: Record<ReportTextKind, ReportTextPart[]> = {
+  [ReportTextKind.MONTHLY]: [
+    { field: ReportTextField.FOCUS, leveled: false, perSubject: true },
+    { field: ReportTextField.HIGHLIGHT, leveled: true, perSubject: true },
+    { field: ReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: false },
+    { field: ReportTextField.GOALS_NEXT_MONTH, leveled: false, perSubject: false },
+    { field: ReportTextField.CLASSROOM_SUPPORT, leveled: false, perSubject: false },
+    { field: ReportTextField.PARENTAL_SUPPORT, leveled: false, perSubject: false },
+    { field: ReportTextField.CLOSING, leveled: false, perSubject: false },
+  ],
+  [ReportTextKind.MID_SEMESTER]: [
+    { field: ReportTextField.FOCUS, leveled: false, perSubject: true },
+    { field: ReportTextField.ACCOMPLISHMENTS, leveled: false, perSubject: true },
+    { field: ReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: true },
+    { field: ReportTextField.CLASSROOM_SUPPORT, leveled: false, perSubject: true },
+    { field: ReportTextField.PARENTAL_SUPPORT, leveled: false, perSubject: true },
+    { field: ReportTextField.CLOSING, leveled: false, perSubject: true },
+  ],
+};
 
 export const LEVEL_TEXT_TITLE: Record<number, LevelTextText> = { 1: LevelTextText.LEVEL_ONE, 2: LevelTextText.LEVEL_TWO, 3: LevelTextText.LEVEL_THREE };
 

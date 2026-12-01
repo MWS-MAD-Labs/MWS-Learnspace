@@ -2,7 +2,7 @@
   import { Check, Plus, Trash2 } from "@lucide/svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import { ActionBar, ClearTextButton, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
-  import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, ReportReviewText, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+  import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, ReportReviewText, ReportTextField, ReportTextKind, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
@@ -16,7 +16,7 @@
   import { REPORT_DELIVERY_ID, REPORT_PHOTOS_ID, REPORT_TRAIL_ID } from "#lib/utils/class-report.ts";
   import ClassReportPhotos from "./ClassReportPhotos.svelte";
   import { classTextValues } from "#lib/utils/class-report-texts.ts";
-  import ReportLevelTextInsert from "./ReportLevelTextInsert.svelte";
+  import TemplateInsert from "./TemplateInsert.svelte";
   import { ClassReportPhotosState } from "#lib/stores/class-report-photos.svelte.ts";
   import { classReportPhotoPath } from "#lib/constants/api.ts";
 
@@ -66,6 +66,7 @@
     >
       {#if editing}
         <Textarea id="report-focus" label={ClassReportText.LEARNING_FOCUS} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} bind:value={document.focus} />
+        <div class="insert"><TemplateInsert kind={ReportTextKind.MONTHLY} field={ReportTextField.FOCUS} subjectId={entry.subject.id} values={classTextValues(student)} current={document.focus} oninsert={(words) => (document.focus = words.slice(0, LIMITS.REPORT_FOCUS_MAX))} /><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
         <p class="muted">{focusNotice(entry.subject.name)}</p>
         {#each document.objectives as row, position (row.key)}
           <div class="objective">
@@ -86,7 +87,7 @@
         {/if}
         <p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>
         <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} required rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
-        <div class="insert"><ReportLevelTextInsert suggested={suggestedLevel(document.levels)} values={classTextValues(student)} current={document.highlight} oninsert={(words) => (document.highlight = words)} /><ClearTextButton current={document.highlight} onclear={() => (document.highlight = "")} /></div>
+        <div class="insert"><TemplateInsert kind={ReportTextKind.MONTHLY} field={ReportTextField.HIGHLIGHT} subjectId={entry.subject.id} leveled suggested={suggestedLevel(document.levels)} values={classTextValues(student)} current={document.highlight} oninsert={(words) => (document.highlight = words)} /><ClearTextButton current={document.highlight} onclear={() => (document.highlight = "")} /></div>
       {:else}
         <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
         {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
@@ -134,6 +135,7 @@
     >
       {#if editing}
         <Textarea id="report-text-{field}" label={HOMEROOM_LABEL[field]} required rows={field === ReportHomeroomField.CLOSING ? 2 : 6} maxlength={HOMEROOM_MAX[field]} bind:value={document.home[field]} />
+        <div class="insert"><TemplateInsert kind={ReportTextKind.MONTHLY} field={field as unknown as ReportTextField} values={classTextValues(student)} current={document.home[field]} oninsert={(words) => (document.home[field] = words.slice(0, HOMEROOM_MAX[field]))} /><ClearTextButton current={document.home[field]} onclear={() => (document.home[field] = "")} /></div>
       {:else if student[field].trim() !== ""}
         <p class="text">{student[field]}</p>
       {:else}

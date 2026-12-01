@@ -3,12 +3,12 @@
   import type { Component } from "svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { ActionsMenu, Button, Card, ErrorState, InlineLoader, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, Button, Card, ErrorState, InlineLoader, SegmentedControl, Select, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepTokenGroupText } from "#lib/constants/copy.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
   import { SUBJECT_TEACHER_EXAMPLE, type NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
-  import { LEVEL_TEXT_TITLE, LevelTextText } from "#lib/constants/class-report.ts";
+  import { LEVEL_TEXT_TITLE, LevelTextText, REPORT_TEXT_FIELD_LABEL, REPORT_TEXT_KIND_LABEL, ReportTextKind, type ReportTextField } from "#lib/constants/class-report.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
@@ -19,7 +19,10 @@
   const allowed = $derived(session.user?.permissions.includes(Permission.REPORT_WRITE) ?? false);
   const texts = new ClassReportTextState();
   const GROUP_ICON: Record<IepTokenGroupText, Component> = { [IepTokenGroupText.STUDENT]: User, [IepTokenGroupText.SCHOOL]: GraduationCap, [IepTokenGroupText.FAMILY]: Users };
-  const put = (level: number, token: NarrativeToken) => texts.setDraft(level, `${texts.draft(level)}${token}`);
+  const put = (field: ReportTextField, level: number, token: NarrativeToken) => texts.setDraft(field, level, `${texts.draft(field, level)}${token}`);
+  const kinds = Object.values(ReportTextKind).map((value) => ({ value, label: REPORT_TEXT_KIND_LABEL[value] }));
+  const subjectOptions = $derived([{ value: "", label: LevelTextText.ALL_SUBJECTS }, ...texts.subjects.map((subject) => ({ value: subject.id, label: subject.name }))]);
+  const levelsOf = (leveled: boolean) => (leveled ? REPORT_LEVELS_OF_TEXT : ([0] as const));
 
   $effect(() => {
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
@@ -57,29 +60,39 @@
     {:else if texts.status !== LoadStatus.OK}
       <ErrorState title={LevelTextText.FAILED} onretry={() => texts.load()} />
     {:else}
-      {#each REPORT_LEVELS_OF_TEXT as level (level)}
-        <Card>
-          <form
-            class="level"
-            aria-labelledby="level-text-{level}"
-            onsubmit={(event) => {
-              event.preventDefault();
-              void texts.save(level);
-            }}
-          >
-            <h2 id="level-text-{level}">{LEVEL_TEXT_TITLE[level]}</h2>
-            <Textarea id="level-text-input-{level}" label={LevelTextText.TEXT_LABEL} rows={5} maxlength={texts.maxText} value={texts.draft(level)} oninput={(value) => texts.setDraft(level, value)} />
-            <div class="tokens" role="group" aria-label={LevelTextText.TOKENS}>
-              {#each CLASS_TOKEN_GROUPS as group (group.title)}
-                <ActionsMenu id="tokens-{level}-{group.title}" label="{LevelTextText.TOKENS}: {group.title}" icon={GROUP_ICON[group.title]} items={group.tokens.map((item) => ({ label: item.label, action: () => put(level, item.token) }))} />
-              {/each}
-            </div>
-            <div class="actions">
-              <Button label={LevelTextText.CLEAR} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={!texts.canClear(level)} onclick={() => texts.clear(level)} />
-              <Button label={LevelTextText.SAVE} type={ButtonType.SUBMIT} size={ButtonSize.COMPACT} loading={texts.saving === level} disabled={!texts.canSave(level)} />
-            </div>
-          </form>
-        </Card>
+      <div class="pick">
+        <SegmentedControl id="text-kind" legend={LevelTextText.KIND} options={kinds} value={texts.kind} onchange={(value) => void texts.pickKind(value)} />
+        <Select id="text-subject" label={LevelTextText.SUBJECT} options={subjectOptions} value={texts.subjectId ?? ""} onchange={(value) => texts.pickSubject(value === "" ? null : value)} />
+      </div>
+      <p class="muted">{LevelTextText.SUBJECT_HINT}</p>
+      {#each texts.parts as part (part.field)}
+        {#each levelsOf(part.leveled) as level (level)}
+          {@const id = `${part.field}-${String(level)}`}
+          {@const general = texts.general(part.field, level)}
+          <Card>
+            <form
+              class="level"
+              aria-labelledby="level-text-{id}"
+              onsubmit={(event) => {
+                event.preventDefault();
+                void texts.save(part.field, level);
+              }}
+            >
+              <h2 id="level-text-{id}">{REPORT_TEXT_FIELD_LABEL[part.field]}{#if part.leveled}: {LEVEL_TEXT_TITLE[level]}{/if}</h2>
+              <Textarea id="level-text-input-{id}" label={LevelTextText.TEXT_LABEL} rows={part.leveled ? 5 : 4} maxlength={texts.maxText} value={texts.draft(part.field, level)} oninput={(value) => texts.setDraft(part.field, level, value)} />
+              {#if general && texts.of(part.field, level) === undefined}<p class="muted">{LevelTextText.FOR_ALL}: {general.text}</p>{/if}
+              <div class="tokens" role="group" aria-label={LevelTextText.TOKENS}>
+                {#each CLASS_TOKEN_GROUPS as group (group.title)}
+                  <ActionsMenu id="tokens-{id}-{group.title}" label="{LevelTextText.TOKENS}: {group.title}" icon={GROUP_ICON[group.title]} items={group.tokens.map((item) => ({ label: item.label, action: () => put(part.field, level, item.token) }))} />
+                {/each}
+              </div>
+              <div class="actions">
+                <Button label={LevelTextText.CLEAR} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={!texts.canClear(part.field, level)} onclick={() => texts.clear(part.field, level)} />
+                <Button label={LevelTextText.SAVE} type={ButtonType.SUBMIT} size={ButtonSize.COMPACT} loading={texts.isSaving(part.field, level)} disabled={!texts.canSave(part.field, level)} />
+              </div>
+            </form>
+          </Card>
+        {/each}
       {/each}
     {/if}
   </section>
@@ -133,6 +146,13 @@
 
   code {
     color: var(--color-primary);
+  }
+
+  .pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    align-items: flex-end;
   }
 
   .tokens {

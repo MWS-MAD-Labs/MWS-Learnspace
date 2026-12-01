@@ -13,5 +13,6 @@ classReportRouter.get("/queue", readLimiterMiddleware, authMiddleware, requireAn
 
 // The words a teacher keeps for each level, for the ones who write the reports.
 classReportRouter.get("/texts", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.texts(c));
-classReportRouter.put("/texts/:level", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.saveText(c));
-classReportRouter.delete("/texts/:level", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.clearText(c));
+classReportRouter.get("/texts/subjects", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.textSubjects(c));
+classReportRouter.put("/texts/:kind/:field/:level", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.saveText(c));
+classReportRouter.delete("/texts/:kind/:field/:level", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.clearText(c));

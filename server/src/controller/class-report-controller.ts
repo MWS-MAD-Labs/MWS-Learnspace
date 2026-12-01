@@ -19,18 +19,25 @@ import { Validation } from "../validation/validation";
 
 export class ClassReportController {
   static async texts(c: Context<{ Variables: AuthVariables }>) {
-    return c.json({ data: await ClassReportTextService.list(c.get("principal")) });
+    const query = Validation.validate(ClassReportValidation.TEXT_LIST_QUERY, c.req.query());
+    return c.json({ data: await ClassReportTextService.list(query.kind, c.get("principal")) });
+  }
+
+  static async textSubjects(c: Context<{ Variables: AuthVariables }>) {
+    return c.json({ data: await ClassReportTextService.subjects(c.get("principal")) });
   }
 
   static async saveText(c: Context<{ Variables: AuthVariables }>) {
-    const params = Validation.validate(ClassReportValidation.LEVEL_PARAMS, c.req.param());
+    const params = Validation.validate(ClassReportValidation.TEXT_PARAMS, c.req.param());
+    const query = Validation.validate(ClassReportValidation.TEXT_QUERY, c.req.query());
     const request = Validation.validate(ClassReportValidation.SAVE_LEVEL_TEXT, await c.req.json().catch(() => null));
-    return c.json({ data: await ClassReportTextService.save(params.level, request, c.get("principal")) });
+    return c.json({ data: await ClassReportTextService.save(params.kind, params.field, params.level, query.subject_id ?? null, request, c.get("principal")) });
   }
 
   static async clearText(c: Context<{ Variables: AuthVariables }>) {
-    const params = Validation.validate(ClassReportValidation.LEVEL_PARAMS, c.req.param());
-    await ClassReportTextService.clear(params.level, c.get("principal"));
+    const params = Validation.validate(ClassReportValidation.TEXT_PARAMS, c.req.param());
+    const query = Validation.validate(ClassReportValidation.TEXT_QUERY, c.req.query());
+    await ClassReportTextService.clear(params.kind, params.field, params.level, query.subject_id ?? null, c.get("principal"));
     return c.json({ data: true });
   }
 

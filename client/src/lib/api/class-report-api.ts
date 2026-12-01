@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportTextsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import type { ReportTextField, ReportTextKind } from "#lib/constants/class-report.ts";
+import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportTextsPath, classReportTextSubjectsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -8,6 +9,7 @@ import {
   classReportQueueResponseSchema,
   classReportTextResponseSchema,
   classReportTextsResponseSchema,
+  classReportTextSubjectsResponseSchema,
   type ClassReportLevelText,
   reportProgressResponseSchema,
   reportSheetResponseSchema,
@@ -58,21 +60,32 @@ export async function saveStudentReport(classId: string, month: string, studentI
   return change(await putJsonWithRefresh(classReportStudentPath(classId, month, studentId), body), [HttpStatus.OK], parseStudent);
 }
 
-// The texts of the teacher, one for each level they have written.
-export async function fetchLevelTexts(): Promise<ApiResult<ClassReportLevelText[]>> {
-  const response = await getJsonWithRefresh(classReportTextsPath());
+// Where a kept text is: a part of a report of a kind, at a level (0 when the part has none), for one subject or for every subject (null).
+export type TextPlace = { kind: ReportTextKind; field: ReportTextField; level: number; subjectId: string | null };
+
+// The texts of the teacher for a kind of report.
+export async function fetchLevelTexts(kind: ReportTextKind): Promise<ApiResult<ClassReportLevelText[]>> {
+  const response = await getJsonWithRefresh(classReportTextsPath(kind));
   if (response.status !== HttpStatus.OK) return otherStatus(response);
   const parsed = classReportTextsResponseSchema.safeParse(response.body);
   return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data.items } : { status: LoadStatus.UNAVAILABLE };
 }
 
+// The subjects the teacher writes, to keep words for one of them.
+export const fetchTextSubjects = async (): Promise<ApiResult<{ id: string; name: string }[]>> => {
+  const response = await getJsonWithRefresh(classReportTextSubjectsPath());
+  if (response.status !== HttpStatus.OK) return otherStatus(response);
+  const parsed = classReportTextSubjectsResponseSchema.safeParse(response.body);
+  return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data.items } : { status: LoadStatus.UNAVAILABLE };
+};
+
 // The version is given when the text is changed, and left out the first time it is written.
-export async function saveLevelText(level: number, text: string, expectedVersion?: number): Promise<ChangeResult<ClassReportLevelText>> {
-  return change(await putJsonWithRefresh(classReportTextPath(level), { text, ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) }), [HttpStatus.OK], (body) => classReportTextResponseSchema.safeParse(body).data?.data ?? null);
+export async function saveLevelText(place: TextPlace, text: string, expectedVersion?: number): Promise<ChangeResult<ClassReportLevelText>> {
+  return change(await putJsonWithRefresh(classReportTextPath(place.kind, place.field, place.level, place.subjectId), { text, ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) }), [HttpStatus.OK], (body) => classReportTextResponseSchema.safeParse(body).data?.data ?? null);
 }
 
-export async function clearLevelText(level: number): Promise<ChangeResult<true>> {
-  return change(await deleteJsonWithRefresh(classReportTextPath(level)), [HttpStatus.OK], () => true as const);
+export async function clearLevelText(place: TextPlace): Promise<ChangeResult<true>> {
+  return change(await deleteJsonWithRefresh(classReportTextPath(place.kind, place.field, place.level, place.subjectId)), [HttpStatus.OK], () => true as const);
 }
 
 export const fetchClassReportQueue = (params: Partial<Record<ClassReportQueueQuery, string>>) => read(classReportQueuePath(params), classReportQueueResponseSchema);

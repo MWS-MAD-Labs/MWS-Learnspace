@@ -377,9 +377,13 @@ export enum ClassReportQueueQuery {
 }
 export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
 export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
-export type ClassReportTextPath = `${ApiPath.CLASS_REPORTS}/texts` | `${ApiPath.CLASS_REPORTS}/texts/${string}`;
-export const classReportTextsPath = (): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts`;
-export const classReportTextPath = (level: number): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts/${String(level)}`;
+export type ClassReportTextPath = `${ApiPath.CLASS_REPORTS}/texts` | `${ApiPath.CLASS_REPORTS}/texts?${string}` | `${ApiPath.CLASS_REPORTS}/texts/${string}`;
+// The kept words of a kind of report ("MONTHLY" or "MID_SEMESTER").
+export const classReportTextsPath = (kind: string): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts?${new URLSearchParams({ kind })}`;
+export const classReportTextSubjectsPath = (): ClassReportTextPath => `${ApiPath.CLASS_REPORTS}/texts/subjects`;
+// One kept text: a part of a report of a kind at a level (0 when it has none), for a subject or, left out, every subject.
+export const classReportTextPath = (kind: string, field: string, level: number, subjectId: string | null = null): ClassReportTextPath =>
+  `${ApiPath.CLASS_REPORTS}/texts/${encodeURIComponent(kind)}/${encodeURIComponent(field)}/${String(level)}${subjectId ? `?${new URLSearchParams({ subject_id: subjectId })}` : ""}`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 // The Mid Semester report of a class: the report of the first half of a semester, by the pillars of the philosophy of the school.

@@ -2025,16 +2025,22 @@ model IepCatalogItem {
 // The words a teacher keeps for each level of the class monthly report, to put into what is written of a student in a subject and then change.
 model ClassReportText {
   id         String   @id @default(uuid()) @db.Uuid
-  // 1 to 3: the first, second or third level of the scale of the subject.
-  level      Int
-  text       String   @db.VarChar(1500)
+  // The report the words are for: each kind has its own set, as the way of marking and the tone differ.
+  kind       ClassReportKind @default(MONTHLY)
+  // The part of the report they go into (focus, highlight, accomplishments, ...); see ClassReportTextField.
+  field      String   @default("highlight") @db.VarChar(40)
+  // 0 when the part has no level; 1 to 3 for the highlight, the first, second or third level of the scale of the subject.
+  level      Int      @default(0)
+  // The subject the words are for; empty is every subject, and a subject has its own words first.
+  subject_key String  @default("") @db.VarChar(40)
+  text       String   @db.VarChar(4000)
   version    Int      @default(1)
   owner_id   String   @db.Uuid
   owner      User     @relation(fields: [owner_id], references: [id], onDelete: Cascade)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
-  @@unique([owner_id, level])
+  @@unique([owner_id, kind, field, level, subject_key])
   @@map("class_report_texts")
 }
 

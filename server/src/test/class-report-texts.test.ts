@@ -23,15 +23,17 @@ const signIn = (person: TestPerson, permissions: Permission[]) => {
   FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });
   return hubCookie(person);
 };
-const save = async (person: TestPerson, level: number, body: Record<string, unknown>) => call<ClassReportTextResponse>("PUT", `${PATH}/${level}`, await signIn(person, WRITER), body);
-const mine = async (person: TestPerson) => (await call<{ items: ClassReportTextResponse[] }>("GET", PATH, await signIn(person, WRITER))).body.data!.items;
+const save = async (person: TestPerson, level: number, body: Record<string, unknown>, where: { kind: string; field: string; query: string } = { kind: "MONTHLY", field: "highlight", query: "" }) => call<ClassReportTextResponse>("PUT", `${PATH}/${where.kind}/${where.field}/${level}${where.query}`, await signIn(person, WRITER), body);
+const mine = async (person: TestPerson, kind = "MONTHLY") => (await call<{ items: (ClassReportTextResponse & { [key: string]: unknown })[] }>("GET", `${PATH}?kind=${kind}`, await signIn(person, WRITER))).body.data!.items;
+const text = (level: number, words: string, version = 1, kind: string = "MONTHLY", field = "highlight", subject_id: string | null = null) => ({ kind, field, level, subject_id, text: words, version }) as never;
 
-describe("the one text each teacher keeps for each level of the class report", () => {
+describe("the words each teacher keeps for the parts of the class reports", () => {
   afterAll(async () => {
     for (const person of [one, two]) {
       const user = await prismaClient.user.findFirst({ where: { email: person.email }, select: { id: true } });
       if (user) await prismaClient.classReportText.deleteMany({ where: { owner_id: user.id } });
     }
+    await prismaClient.subject.deleteMany({ where: { name: "TEST_TEXT Math" } });
     await people.cleanup();
   });
 
@@ -40,8 +42,8 @@ describe("the one text each teacher keeps for each level of the class report", (
     await save(one, 1, { text: "Is starting." });
     await save(two, 1, { text: "Another teacher." });
 
-    expect(await mine(one)).toEqual([{ level: 1, text: "Is starting.", version: 1 }, { level: 3, text: "Reached the goal.", version: 1 }]);
-    expect(await mine(two)).toEqual([{ level: 1, text: "Another teacher.", version: 1 }]);
+    expect(await mine(one)).toEqual([text(1, "Is starting."), text(3, "Reached the goal.")]);
+    expect(await mine(two)).toEqual([text(1, "Another teacher.")]);
   });
 
   it("is changed only with the version that was read, and cleared once", async () => {
@@ -49,14 +51,35 @@ describe("the one text each teacher keeps for each level of the class report", (
     expect((await save(one, 1, { text: "No version" })).status).toBe(409);
     expect((await save(one, 2, { text: "Late", expected_version: 1 })).status).toBe(409);
     const changed = await save(one, 1, { text: "  Changed  ", expected_version: 1 });
-    expect(changed.body.data).toEqual({ level: 1, text: "Changed", version: 2 });
+    expect(changed.body.data).toEqual(text(1, "Changed", 2));
 
-    expect((await call("DELETE", `${PATH}/1`, await signIn(one, WRITER))).status).toBe(200);
-    expect((await call("DELETE", `${PATH}/1`, await signIn(one, WRITER))).status).toBe(404);
+    expect((await call("DELETE", `${PATH}/MONTHLY/highlight/1`, await signIn(one, WRITER))).status).toBe(200);
+    expect((await call("DELETE", `${PATH}/MONTHLY/highlight/1`, await signIn(one, WRITER))).status).toBe(404);
   });
 
-  it("refuses a level outside 1 to 3, an empty or long text, and a field that is not one", async () => {
-    for (const level of [0, 4]) expect((await save(one, level, { text: "x" })).status).toBe(400);
+  it("keeps a set for each kind of report, and one for a part with no level", async () => {
+    await save(one, 0, { text: "Mid accomplishments." }, { kind: "MID_SEMESTER", field: "accomplishments", query: "" });
+    await save(one, 0, { text: "Month closing." }, { kind: "MONTHLY", field: "closing", query: "" });
+
+    expect(await mine(one, "MID_SEMESTER")).toEqual([text(0, "Mid accomplishments.", 1, "MID_SEMESTER", "accomplishments")]);
+    expect((await mine(one)).map((row) => row.field)).toEqual(["closing", "highlight"] as never);
+  });
+
+  it("keeps words for a subject besides the words for every subject, and not for a part about the whole student", async () => {
+    const math = await prismaClient.subject.create({ data: { name: "TEST_TEXT Math", name_key: "test_text math", synced_at: new Date() } });
+    const forSubject = await save(one, 2, { text: "Math words." }, { kind: "MONTHLY", field: "highlight", query: `?subject_id=${math.id}` });
+    expect(forSubject.body.data).toEqual(text(2, "Math words.", 1, "MONTHLY", "highlight", math.id));
+    expect((await mine(one)).filter((row) => row.field === "highlight" && row.level === 2).map((row) => row.subject_id)).toEqual([math.id]);
+    expect((await save(one, 0, { text: "x" }, { kind: "MONTHLY", field: "closing", query: `?subject_id=${math.id}` })).status).toBe(400);
+    expect((await save(one, 2, { text: "x" }, { kind: "MONTHLY", field: "highlight", query: "?subject_id=00000000-0000-4000-8000-000000000000" })).status).toBe(404);
+  });
+
+  it("refuses a part the kind has not, a level the part has not, an empty or long text, and a field that is not one", async () => {
+    expect((await save(one, 0, { text: "x" }, { kind: "MID_SEMESTER", field: "goals_next_month", query: "" })).status).toBe(400);
+    expect((await save(one, 0, { text: "x" })).status).toBe(400);
+    expect((await save(one, 1, { text: "x" }, { kind: "MONTHLY", field: "closing", query: "" })).status).toBe(400);
+    expect((await save(one, 4, { text: "x" })).status).toBe(400);
+    expect((await save(one, 2, { text: "x" }, { kind: "MONTHLY", field: "nope", query: "" })).status).toBe(400);
     expect((await save(one, 2, { text: "   " })).status).toBe(400);
     expect((await save(one, 2, { text: "x".repeat(LIMITS.REPORT_LEVEL_TEXT_MAX + 1) })).status).toBe(400);
     expect((await save(one, 2, { text: "x", extra: 1 })).status).toBe(400);
@@ -64,6 +87,6 @@ describe("the one text each teacher keeps for each level of the class report", (
 
   it("is for the ones who write the reports", async () => {
     expect((await call("GET", PATH, await signIn(reader, [Permission.REPORT_READ]))).status).toBe(403);
-    expect((await call("PUT", `${PATH}/1`, await signIn(reader, [Permission.REPORT_READ]), { text: "x" })).status).toBe(403);
+    expect((await call("PUT", `${PATH}/MONTHLY/highlight/1`, await signIn(reader, [Permission.REPORT_READ]), { text: "x" })).status).toBe(403);
   });
 });

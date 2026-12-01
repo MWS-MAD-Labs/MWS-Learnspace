@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ClassReportStatus, MidProgress } from "#lib/constants/class-report.ts";
+import { ReportPillar } from "#lib/constants/class-report.ts";
 import { reportGroups } from "#lib/utils/class-report.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import { midActivityNeeds, midActivityProgress, midWrittenSentence, writerInitials, midNotReadyRows, midPhotoIssue, midRailRows, midSemesters, midStudentsDone, readSemester } from "#lib/utils/mid-report.ts";
@@ -94,8 +95,8 @@ describe("the progress of an activity", () => {
 });
 
 describe("the groups of a report", () => {
-  const item = (id: string, pillar: "INTELLECT" | "PASSION" | null, homeroom_held: boolean, mine: boolean) => ({ id, pillar, homeroom_held, mine });
-  const rows = [item("math", "INTELLECT", false, false), item("pbl", "PASSION", true, false), item("dance", "PASSION", false, true), item("art", null, false, false)];
+  const item = (id: string, pillar: ReportPillar | null, homeroom_held: boolean, mine: boolean) => ({ id, pillar, homeroom_held, mine });
+  const rows = [item("math", ReportPillar.INTELLECT, false, false), item("pbl", ReportPillar.PASSION, true, false), item("dance", ReportPillar.PASSION, false, true), item("art", null, false, false)];
 
   it("puts what the person writes first, then what the homeroom teachers hold, then the pillars", () => {
     const groups = reportGroups(rows, (row) => row.mine, (row) => row.pillar);
@@ -103,6 +104,6 @@ describe("the groups of a report", () => {
   });
 
   it("has no group for what nobody has", () => {
-    expect(reportGroups([item("math", "INTELLECT", false, false)], () => false, (row) => row.pillar).map((group) => group.key)).toEqual(["INTELLECT"]);
+    expect(reportGroups([item("math", ReportPillar.INTELLECT, false, false)], () => false, (row) => row.pillar).map((group) => group.key)).toEqual(["INTELLECT"]);
   });
 });

@@ -80,6 +80,15 @@ describe("the subjects of a class for its monthly report", () => {
     expect(other.map((row) => [row.subject.name, row.source])).toEqual([[testSubject("Art"), ReportSubjectSource.HOMEROOM]]);
   });
 
+  it("lists for a teacher the subjects they write in their classes, to keep words for one of them", async () => {
+    const asMath = await signIn(mathTeacher, [Permission.REPORT_READ, Permission.REPORT_WRITE]);
+
+    const own = await call<{ items: { id: string; name: string }[] }>("GET", "/api/class-reports/texts/subjects", asMath);
+    // The teacher of a subject writes it, and not the subject the homeroom teacher writes because the class has no teacher for it.
+    expect(own.body.data!.items.map((row) => row.name)).toEqual([testSubject("Math")]);
+    expect((await call("GET", "/api/class-reports/texts/subjects", await signIn(outsider, [Permission.REPORT_READ]))).status).toBe(403);
+  });
+
   it("lets only who may manage the reports change the subjects of a grade, in their own unit, with subjects that exist and each once", async () => {
     const grade = await gradeId("Class 1a");
     const math = await subjectId("Math");

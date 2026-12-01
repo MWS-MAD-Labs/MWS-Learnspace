@@ -1,7 +1,8 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classReportTextPath, classReportTextsPath } from "#lib/constants/api.ts";
+import { classReportTextPath, classReportTextSubjectsPath, classReportTextsPath } from "#lib/constants/api.ts";
+import { ReportTextField, ReportTextKind } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
@@ -17,16 +18,20 @@ const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 
-const { default: Insert } = await import("#lib/components/class-report/ReportLevelTextInsert.svelte");
+const { default: TemplateInsert } = await import("#lib/components/class-report/TemplateInsert.svelte");
 const { default: ClearTextButton } = await import("#lib/components/ui/ClearTextButton.svelte");
 const { default: TextsPage } = await import("../routes/(app)/class-report-texts/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
-const item = (level: number, text: string, version = 1) => ({ level, text, version });
-const LIST = classReportTextsPath();
+const item = (level: number, text: string, version = 1, field = "highlight", subject_id: string | null = null, kind = "MONTHLY") => ({ kind, field, level, subject_id, text, version });
+const LIST = classReportTextsPath("MONTHLY");
+const MID_LIST = classReportTextsPath("MID_SEMESTER");
+const SUBJECTS = classReportTextSubjectsPath();
+const MATH = "11111111-1111-4111-8111-111111111111";
 const WRITER = [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE];
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
-const card = (level: number) => within(screen.getByRole("heading", { name: new RegExp(`^Level ${level}:`) }).closest("form")!);
+const card = (level: number) => within(screen.getByRole("heading", { name: new RegExp(`^Highlight: Level ${level}:`) }).closest("form")!);
+const leveledProps = { kind: ReportTextKind.MONTHLY, field: ReportTextField.HIGHLIGHT, leveled: true };
 
 afterEach(() => {
   toast.clear();
@@ -44,12 +49,12 @@ describe("the level a student was marked at", () => {
   });
 });
 
-describe("the page of the texts of the levels", () => {
-  it("shows a card for each level with the saved text, saves a changed one with its version, and clears one", async () => {
+describe("the page of the texts of the parts of the reports", () => {
+  it("shows a card for each part and level with the saved text, saves a changed one with its version, and clears one", async () => {
     session.user = { ...validMe(), permissions: WRITER };
-    const fetchMock = mockApi({ [LIST]: [ok({ items: [item(2, "Is growing.", 3)] })], [classReportTextPath(2)]: [ok(item(2, "Is growing well.", 4))] });
+    const fetchMock = mockApi({ [LIST]: [ok({ items: [item(2, "Is growing.", 3)] })], [SUBJECTS]: [ok({ items: [] })], [classReportTextPath("MONTHLY", "highlight", 2)]: [ok(item(2, "Is growing well.", 4))] });
     render(TextsPage);
-    const second = await screen.findByLabelText("Text", { selector: "#level-text-input-2" });
+    const second = await screen.findByLabelText("Text", { selector: "#level-text-input-highlight-2" });
     expect(second).toHaveValue("Is growing.");
     expect(card(1).getByRole("button", { name: "Clear" })).toBeDisabled();
     expect(card(2).getByRole("button", { name: "Save" })).toBeDisabled();
@@ -59,21 +64,21 @@ describe("the page of the texts of the levels", () => {
     await userEvent.click(card(2).getByRole("button", { name: "Save" }));
 
     const put = calls(fetchMock, "PUT")[0]!;
-    expect(String(put[0])).toContain(classReportTextPath(2));
+    expect(String(put[0])).toContain(classReportTextPath("MONTHLY", "highlight", 2));
     expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ text: "Is growing well.", expected_version: 3 });
   });
 
   it("limits what is typed as the server does, and shows nothing to someone who does not write the reports", async () => {
     session.user = { ...validMe(), permissions: WRITER };
-    mockApi({ [LIST]: [ok({ items: [] })] });
+    mockApi({ [LIST]: [ok({ items: [] })], [SUBJECTS]: [ok({ items: [] })] });
     render(TextsPage);
-    expect(await screen.findByLabelText("Text", { selector: "#level-text-input-1" })).toHaveAttribute("maxlength", String(LIMITS.REPORT_LEVEL_TEXT_MAX));
+    expect(await screen.findByLabelText("Text", { selector: "#level-text-input-highlight-1" })).toHaveAttribute("maxlength", String(LIMITS.REPORT_LEVEL_TEXT_MAX));
     cleanup();
 
     session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ] };
     render(TextsPage);
 
-    expect(screen.queryByRole("heading", { name: "My Level Texts" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "My Texts" })).toBeNull();
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
   });
 });
@@ -82,9 +87,9 @@ describe("putting the text of a level into what is written of a student", () => 
   it("offers the levels with their words, picks the level the student was marked at, and hands the text over", async () => {
     mockApi({ [LIST]: [ok({ items: [item(1, "Is starting."), item(3, "Reached the goal.")] })] });
     const oninsert = vi.fn();
-    render(Insert, { suggested: 3, oninsert });
+    render(TemplateInsert, { ...leveledProps, suggested: 3, oninsert });
 
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
 
     expect(await screen.findByText("Reached the goal.")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Level 3.*Suggested/ })).toBeChecked();
@@ -120,9 +125,9 @@ describe("the words about the student in a text of a level", () => {
   it("are put in when a text is inserted, and a word nobody knows stays as written", async () => {
     mockApi({ [LIST]: [ok({ items: [item(2, "{nick_name} is growing, {mother}.")] })] });
     const oninsert = vi.fn();
-    render(Insert, { suggested: 2, values: classTextValues(student as never), oninsert });
+    render(TemplateInsert, { ...leveledProps, suggested: 2, values: classTextValues(student as never), oninsert });
 
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
 
     expect(oninsert).toHaveBeenCalledWith("Indra is growing, {mother}.");
@@ -132,9 +137,9 @@ describe("the words about the student in a text of a level", () => {
     const long = `${"A long sentence about the month. ".repeat(40)}The end.`;
     mockApi({ [LIST]: [ok({ items: [item(2, long)] })] });
     const oninsert = vi.fn();
-    render(Insert, { suggested: 2, oninsert });
+    render(TemplateInsert, { ...leveledProps, suggested: 2, oninsert });
 
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
 
     const option = (await screen.findByRole("radio", { name: /Level 2/ })).closest("label")!;
     expect(option.querySelector(".text")).toHaveAttribute("title", long);
@@ -146,8 +151,8 @@ describe("the words about the student in a text of a level", () => {
   it("replaces what is written after asking, and goes in at once into an empty box", async () => {
     mockApi({ [LIST]: [ok({ items: [item(3, "Reached the goal.")] })] });
     const oninsert = vi.fn();
-    render(Insert, { suggested: 3, current: "Is starting.", oninsert });
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+    render(TemplateInsert, { ...leveledProps, suggested: 3, current: "Is starting.", oninsert });
+    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
 
     await vi.waitFor(() => expect(confirm.request?.title).toBe("Replace What Is Written?"));
@@ -157,8 +162,8 @@ describe("the words about the student in a text of a level", () => {
     cleanup();
 
     const again = vi.fn();
-    render(Insert, { suggested: 3, current: "", oninsert: again });
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts" }));
+    render(TemplateInsert, { ...leveledProps, suggested: 3, current: "", oninsert: again });
+    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
     expect(again).toHaveBeenCalledWith("Reached the goal.");
   });
@@ -183,11 +188,70 @@ describe("the words about the student in a text of a level", () => {
 
   it("have a menu on the page of the texts for each group of words", async () => {
     session.user = { ...validMe(), permissions: WRITER };
-    mockApi({ [LIST]: [ok({ items: [] })] });
+    mockApi({ [LIST]: [ok({ items: [] })], [SUBJECTS]: [ok({ items: [] })] });
     render(TextsPage);
 
-    expect((await screen.findAllByRole("button", { name: /Put in a word about the student: Student/ })).length).toBe(3);
+    expect((await screen.findAllByRole("button", { name: /Put in a word about the student: Student/ })).length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText("{teacher}")).toBeNull();
     expect(screen.getByText("{student_name}")).toBeInTheDocument();
+  });
+});
+
+describe("the words for a part of a report, for a kind of report and a subject", () => {
+  it("uses the words for the subject first, then the words for every subject, and has one text for a part with no level", async () => {
+    mockApi({ [LIST]: [ok({ items: [item(0, "Closing for all.", 1, "focus"), item(0, "Math focus.", 1, "focus", MATH)] })] });
+    const oninsert = vi.fn();
+    render(TemplateInsert, { kind: ReportTextKind.MONTHLY, field: ReportTextField.FOCUS, subjectId: MATH, oninsert });
+
+    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts: Learning Focus" }));
+    expect(await screen.findByText("Math focus.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Insert" }));
+
+    expect(oninsert).toHaveBeenCalledWith("Math focus.");
+    cleanup();
+
+    mockApi({ [LIST]: [ok({ items: [item(0, "Text for all.", 1, "focus")] })] });
+    const other = vi.fn();
+    render(TemplateInsert, { kind: ReportTextKind.MONTHLY, field: ReportTextField.FOCUS, subjectId: "22222222-2222-4222-8222-222222222222", oninsert: other });
+    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts: Learning Focus" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
+    expect(other).toHaveBeenCalledWith("Text for all.");
+  });
+
+  it("is asked for the kind of the report, and says Not written yet when the part has no words", async () => {
+    mockApi({ [MID_LIST]: [ok({ items: [] })] });
+    render(TemplateInsert, { kind: ReportTextKind.MID_SEMESTER, field: ReportTextField.ACCOMPLISHMENTS, oninsert: vi.fn() });
+
+    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts: Accomplishments" }));
+
+    expect(await screen.findByText("Not written yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Insert" })).toBeDisabled();
+  });
+
+  it("is kept on the page for a kind and a subject: the parts are those of the kind, and a subject has only the parts about a subject", async () => {
+    session.user = { ...validMe(), permissions: WRITER };
+    const fetchMock = mockApi({
+      [LIST]: [ok({ items: [item(0, "Closing words.", 2, "closing")] })],
+      [MID_LIST]: [ok({ items: [] })],
+      [SUBJECTS]: [ok({ items: [{ id: MATH, name: "Mathematics" }] })],
+      [classReportTextPath("MONTHLY", "highlight", 1, MATH)]: [ok(item(1, "Math start.", 1, "highlight", MATH))],
+    });
+    render(TextsPage);
+
+    expect(await screen.findByRole("heading", { name: "Closing Line" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Goals for Next Month" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Subject/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Mathematics" }));
+    // Under a subject only the parts about a subject remain.
+    expect(screen.queryByRole("heading", { name: "Closing Line" })).toBeNull();
+    expect(screen.getByRole("heading", { name: /^Highlight: Level 1/ })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Text", { selector: "#level-text-input-highlight-1" }), "Math start.");
+    await userEvent.click(within(screen.getByRole("heading", { name: /^Highlight: Level 1/ }).closest("form")!).getByRole("button", { name: "Save" }));
+    expect(String(calls(fetchMock, "PUT")[0]![0])).toContain(classReportTextPath("MONTHLY", "highlight", 1, MATH));
+
+    await userEvent.click(screen.getByRole("radio", { name: "Mid Semester" }));
+    expect(await screen.findByRole("heading", { name: "Accomplishments" })).toBeInTheDocument();
+    expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("kind=MID_SEMESTER");
   });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportQueue, ClassReportStage, ClassReportCommand, ClassReportDeliveryAction, ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
+import { ClassReportKind, ClassReportQueue, ClassReportStage, ClassReportTextField, ClassReportCommand, ClassReportDeliveryAction, ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
 import { AcademicErrorMessage } from "../constants/academic";
 import { LIMITS } from "../constants/limits";
 
@@ -13,7 +13,15 @@ const wholeNumber = (message: string, min: number, max: number) =>
 
 export class ClassReportValidation {
   // The words of a level, one text each; the version is given when the text is changed and left out the first time.
-  static readonly LEVEL_PARAMS = z.object({ level: z.coerce.number({ error: ClassReportErrorMessage.INVALID_LEVEL_TEXT }).int(ClassReportErrorMessage.INVALID_LEVEL_TEXT).min(1, ClassReportErrorMessage.INVALID_LEVEL_TEXT).max(3, ClassReportErrorMessage.INVALID_LEVEL_TEXT) }).strict();
+  static readonly TEXT_PARAMS = z
+    .object({
+      kind: z.enum(ClassReportKind, { error: ClassReportErrorMessage.INVALID_TEXT_PART }),
+      field: z.enum(ClassReportTextField, { error: ClassReportErrorMessage.INVALID_TEXT_PART }),
+      level: z.coerce.number({ error: ClassReportErrorMessage.INVALID_LEVEL_TEXT }).int(ClassReportErrorMessage.INVALID_LEVEL_TEXT).min(0, ClassReportErrorMessage.INVALID_LEVEL_TEXT).max(3, ClassReportErrorMessage.INVALID_LEVEL_TEXT),
+    })
+    .strict();
+  static readonly TEXT_QUERY = z.object({ kind: z.enum(ClassReportKind, { error: ClassReportErrorMessage.INVALID_TEXT_PART }).default("MONTHLY"), subject_id: z.uuid({ error: ClassReportErrorMessage.INVALID_SUBJECT_ID }).optional() }).strict();
+  static readonly TEXT_LIST_QUERY = z.object({ kind: z.enum(ClassReportKind, { error: ClassReportErrorMessage.INVALID_TEXT_PART }).default("MONTHLY") }).strict();
 
   static readonly SAVE_LEVEL_TEXT = z.object({ text: z.string().trim().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX), expected_version: z.number().int().min(1).optional() }).strict();
 

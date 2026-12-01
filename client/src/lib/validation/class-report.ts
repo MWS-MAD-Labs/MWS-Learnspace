@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportScale, ReportTextField, ReportTextKind } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -123,8 +123,16 @@ export type GradeSetup = z.infer<typeof gradeSetupResponseSchema>["data"];
 export type SetupGrade = GradeSetup["grades"][number];
 
 // The words a teacher keeps for a level, one text each.
-export const classReportTextSchema = z.object({ level: z.number().int().min(1).max(3), text: z.string().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX), version: z.number().int().positive() });
-export const classReportTextsResponseSchema = z.object({ data: z.object({ items: z.array(classReportTextSchema).max(3) }) });
+export const classReportTextSchema = z.object({
+  kind: z.enum(ReportTextKind),
+  field: z.enum(ReportTextField),
+  level: z.number().int().min(0).max(3),
+  subject_id: z.uuid().nullable(),
+  text: z.string().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX),
+  version: z.number().int().positive(),
+});
+export const classReportTextsResponseSchema = z.object({ data: z.object({ items: z.array(classReportTextSchema).max(LIMITS.REPORT_TEXTS_PER_TEACHER_MAX) }) });
+export const classReportTextSubjectsResponseSchema = z.object({ data: z.object({ items: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX) })).max(LIMITS.SUBJECTS_MAX) }) });
 export const classReportTextResponseSchema = z.object({ data: classReportTextSchema });
 export type ClassReportLevelText = z.infer<typeof classReportTextSchema>;
 // The form checks what the server checks, with the same limit.
