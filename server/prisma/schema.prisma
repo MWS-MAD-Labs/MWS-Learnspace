@@ -118,6 +118,11 @@ enum AttendanceStatus {
 
 model User {
   id                             String                        @id @default(uuid()) @db.Uuid
+  narratives_created             ClassNarrative[]              @relation("ClassNarrativeCreatedBy")
+  narrative_reviews              ClassNarrativeReview[]        @relation("ClassNarrativeReviewedBy")
+  narrative_edits                ClassNarrativeSubject[]       @relation("ClassNarrativeSubjectEditedBy")
+  narrative_groups_edited        ClassNarrativeGroup[]         @relation("ClassNarrativeGroupEditedBy")
+  custom_edits                   ClassReportCustomEdit[]       @relation("ClassReportCustomEditedBy")
   central_person_id              String                        @unique @db.VarChar(64)
   full_name                      String?                       @db.VarChar(150)
   email                          String                        @db.VarChar(100)
@@ -206,19 +211,20 @@ model AcademicYear {
 }
 
 model Semester {
-  id               String        @id @default(uuid()) @db.Uuid
-  central_id       String        @unique @db.VarChar(64)
-  academic_year_id String        @db.Uuid
-  academic_year    AcademicYear  @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
-  name             String        @db.VarChar(50)
+  id               String           @id @default(uuid()) @db.Uuid
+  narratives       ClassNarrative[]
+  central_id       String           @unique @db.VarChar(64)
+  academic_year_id String           @db.Uuid
+  academic_year    AcademicYear     @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  name             String           @db.VarChar(50)
   position         Int
-  start_date       DateTime      @db.Date
-  end_date         DateTime      @db.Date
+  start_date       DateTime         @db.Date
+  end_date         DateTime         @db.Date
   // Last day of the first half; null until Central sends it.
-  half_end_date    DateTime?     @db.Date
+  half_end_date    DateTime?        @db.Date
   synced_at        DateTime
-  created_at       DateTime      @default(now())
-  updated_at       DateTime      @updatedAt
+  created_at       DateTime         @default(now())
+  updated_at       DateTime         @updatedAt
   iep_weeks        IepWeek[]
   iep_programs     IepProgram[]
   class_reports    ClassReport[]
@@ -286,6 +292,7 @@ model Grade {
 
 model Class {
   id                   String                 @id @default(uuid()) @db.Uuid
+  narratives           ClassNarrative[]
   central_id           String                 @unique @db.VarChar(64)
   name                 String                 @db.VarChar(30)
   grade_id             String                 @db.Uuid
@@ -330,16 +337,19 @@ enum ReportPillar {
 }
 
 model Subject {
-  id                      String                 @id @default(uuid()) @db.Uuid
+  id                      String                  @id @default(uuid()) @db.Uuid
+  narrative_subjects      ClassNarrativeSubject[]
+  narrative_groups        ClassNarrativeGroup[]
+  narrative_members       ClassNarrativeMember[]
   // The id of the subject in Central, which stays when Central renames it. Empty for a subject Central has not sent an id for.
-  central_id              String?                @unique @db.VarChar(64)
+  central_id              String?                 @unique @db.VarChar(64)
   // The key ignores case and extra spaces. It follows the name when Central renames the subject.
-  name_key                String                 @unique @db.VarChar(100)
-  name                    String                 @db.VarChar(100)
+  name_key                String                  @unique @db.VarChar(100)
+  name                    String                  @db.VarChar(100)
   // Null while Central has not placed the subject under a pillar: it is not in the Mid Semester report then.
   pillar                  ReportPillar?
   // Held by the homeroom teachers and the supporting homeroom teachers of a class (Universal Support, PBL): they write it, whatever teachers the class has.
-  homeroom_held           Boolean                @default(false)
+  homeroom_held           Boolean                 @default(false)
   aliases                 SubjectAlias[]
   teaching_assignments    TeachingAssignment[]
   grades                  GradeSubject[]
@@ -347,8 +357,8 @@ model Subject {
   student_report_subjects StudentReportSubject[]
   gallery_photos          ClassReportPhoto[]
   synced_at               DateTime
-  created_at              DateTime               @default(now())
-  updated_at              DateTime               @updatedAt
+  created_at              DateTime                @default(now())
+  updated_at              DateTime                @updatedAt
 
   @@map("subjects")
 }
@@ -538,23 +548,24 @@ model ClassReportSubject {
 
 // What the homeroom teacher says of one student in the monthly report of the class. A row is made the first time it is written.
 model StudentReport {
-  id                String                 @id @default(uuid()) @db.Uuid
-  report_id         String                 @db.Uuid
-  report            ClassReport            @relation(fields: [report_id], references: [id], onDelete: Cascade)
-  student_id        String                 @db.Uuid
-  student           Student                @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  areas_of_growth   String                 @default("") @db.VarChar(4000)
-  goals_next_month  String                 @default("") @db.VarChar(4000)
-  classroom_support String                 @default("") @db.VarChar(4000)
-  parental_support  String                 @default("") @db.VarChar(4000)
-  closing           String                 @default("") @db.VarChar(200)
-  version           Int                    @default(1)
-  updated_by_id     String?                @db.Uuid
-  updated_by        User?                  @relation("StudentReportEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+  id                String                  @id @default(uuid()) @db.Uuid
+  custom_edits      ClassReportCustomEdit[]
+  report_id         String                  @db.Uuid
+  report            ClassReport             @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  student_id        String                  @db.Uuid
+  student           Student                 @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  areas_of_growth   String                  @default("") @db.VarChar(4000)
+  goals_next_month  String                  @default("") @db.VarChar(4000)
+  classroom_support String                  @default("") @db.VarChar(4000)
+  parental_support  String                  @default("") @db.VarChar(4000)
+  closing           String                  @default("") @db.VarChar(200)
+  version           Int                     @default(1)
+  updated_by_id     String?                 @db.Uuid
+  updated_by        User?                   @relation("StudentReportEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
   subjects          StudentReportSubject[]
   photos            ClassReportPhoto[]
-  created_at        DateTime               @default(now())
-  updated_at        DateTime               @updatedAt
+  created_at        DateTime                @default(now())
+  updated_at        DateTime                @updatedAt
 
   @@unique([report_id, student_id])
   @@map("student_reports")
@@ -640,6 +651,7 @@ model TeachingAssignment {
 // Active students from the student sync. Students who leave stay with is_active = false.
 model Student {
   id                        String                   @id @default(uuid()) @db.Uuid
+  narrative_members         ClassNarrativeMember[]
   central_id                String                   @unique @db.VarChar(64)
   central_person_id         String                   @unique @db.VarChar(64)
   nis                       String?                  @db.VarChar(30)
@@ -2189,4 +2201,126 @@ model IepRevisionItem {
   @@unique([review_id, target, ref])
   @@index([report_id])
   @@map("iep_revision_items")
+}
+
+// The narrative of a class for a month or a period, written before the reports: what each subject taught and the words for each group of students.
+// Teachers write it, an editor checks the language, and when it is approved it is put into the report of every student of the class.
+enum ClassNarrativeStatus {
+  DRAFT
+  EDITOR_REVIEW
+  REVISION_REQUESTED
+  APPROVED
+}
+
+enum ClassNarrativeDecision {
+  SUBMITTED
+  APPROVED
+  REVISION_REQUESTED
+}
+
+model ClassNarrative {
+  id            String                  @id @default(uuid()) @db.Uuid
+  class_id      String                  @db.Uuid
+  class         Class                   @relation(fields: [class_id], references: [id], onDelete: Restrict)
+  kind          ClassReportKind         @default(MONTHLY)
+  // The first day of the month, or of the semester for a Mid Semester or Semester report.
+  month         DateTime                @db.Date
+  semester_id   String?                 @db.Uuid
+  semester      Semester?               @relation(fields: [semester_id], references: [id], onDelete: Restrict)
+  status        ClassNarrativeStatus    @default(DRAFT)
+  version       Int                     @default(1)
+  created_by_id String                  @db.Uuid
+  created_by    User                    @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
+  subjects      ClassNarrativeSubject[]
+  groups        ClassNarrativeGroup[]
+  reviews       ClassNarrativeReview[]
+  created_at    DateTime                @default(now())
+  updated_at    DateTime                @updatedAt
+
+  @@unique([class_id, kind, month])
+  @@map("class_narratives")
+}
+
+// What a subject taught in the period, the same for every student.
+model ClassNarrativeSubject {
+  id            String         @id @default(uuid()) @db.Uuid
+  narrative_id  String         @db.Uuid
+  narrative     ClassNarrative @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  subject_id    String         @db.Uuid
+  subject       Subject        @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  focus         String         @default("") @db.VarChar(4000)
+  version       Int            @default(1)
+  updated_by_id String?        @db.Uuid
+  updated_by    User?          @relation("ClassNarrativeSubjectEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([narrative_id, subject_id])
+  @@map("class_narrative_subjects")
+}
+
+// The words for one group of students in a subject, by the level of the group. `is_rest` holds the students not named in another group of the subject.
+// `texts` maps a part of the report (accomplishments, areas_of_growth, ...) to its words, with #N for the name of the student.
+model ClassNarrativeGroup {
+  id            String                 @id @default(uuid()) @db.Uuid
+  narrative_id  String                 @db.Uuid
+  narrative     ClassNarrative         @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  subject_id    String                 @db.Uuid
+  subject       Subject                @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  level         Int
+  is_rest       Boolean                @default(false)
+  texts         Json                   @default("{}")
+  version       Int                    @default(1)
+  updated_by_id String?                @db.Uuid
+  updated_by    User?                  @relation("ClassNarrativeGroupEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+  members       ClassNarrativeMember[]
+
+  @@unique([narrative_id, subject_id, level])
+  @@map("class_narrative_groups")
+}
+
+// A student named in a group; one group of a subject at most, so a student is in one place for each subject.
+model ClassNarrativeMember {
+  id           String              @id @default(uuid()) @db.Uuid
+  narrative_id String              @db.Uuid
+  group_id     String              @db.Uuid
+  group        ClassNarrativeGroup @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  subject_id   String              @db.Uuid
+  subject      Subject             @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  student_id   String              @db.Uuid
+  student      Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
+
+  @@unique([narrative_id, subject_id, student_id])
+  @@map("class_narrative_members")
+}
+
+// The trail of the review of a narrative, never changed once written.
+model ClassNarrativeReview {
+  id                String                 @id @default(uuid()) @db.Uuid
+  narrative_id      String                 @db.Uuid
+  narrative         ClassNarrative         @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  decision          ClassNarrativeDecision
+  comment           String                 @default("") @db.VarChar(2000)
+  narrative_version Int
+  actor_id          String                 @db.Uuid
+  actor             User                   @relation("ClassNarrativeReviewedBy", fields: [actor_id], references: [id], onDelete: Restrict)
+  created_at        DateTime               @default(now())
+
+  @@index([narrative_id, created_at])
+  @@map("class_narrative_reviews")
+}
+
+// A part of the report of a student that was written for that student and so differs from the narrative: kept with why, and kept when the narrative is approved again.
+model ClassReportCustomEdit {
+  id                String        @id @default(uuid()) @db.Uuid
+  student_report_id String        @db.Uuid
+  student_report    StudentReport @relation(fields: [student_report_id], references: [id], onDelete: Cascade)
+  // The subject of the part; empty for a part of the whole report.
+  subject_key       String        @default("") @db.VarChar(40)
+  field             String        @db.VarChar(40)
+  reason            String        @db.VarChar(300)
+  edited_by_id      String        @db.Uuid
+  edited_by         User          @relation("ClassReportCustomEditedBy", fields: [edited_by_id], references: [id], onDelete: Restrict)
+  created_at        DateTime      @default(now())
+
+  @@unique([student_report_id, subject_key, field])
+  @@map("class_report_custom_edits")
 }
