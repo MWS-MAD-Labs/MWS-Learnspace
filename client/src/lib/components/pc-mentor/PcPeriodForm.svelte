@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PcActivityGallery from "./PcActivityGallery.svelte";
   import { Button, Card, Textarea } from "#lib/components/ui/index.ts";
   import { PcMentorText } from "#lib/constants/copy.ts";
   import { ButtonType } from "#lib/constants/ui.ts";
@@ -25,6 +26,7 @@
       {#each PERIOD_TEXT_FIELDS as field (field)}
         <Textarea id="pc-{field}-{item.subject.id}" label={LABEL[field]} rows={field === "closing" ? 2 : 5} maxlength={LIMITS.REPORT_TEXT_MAX} disabled={!report.canWrite} bind:value={report.texts[item.subject.id]![field]} />
       {/each}
+      <PcActivityGallery {report} subjectId={item.subject.id} />
       {#if report.canWrite}
         <div class="actions"><Button type={ButtonType.SUBMIT} label={PcMentorText.SAVE} loading={report.savingId === item.subject.id} disabled={!report.changed(item.subject.id)} /></div>
       {/if}

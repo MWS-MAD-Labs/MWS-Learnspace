@@ -10,6 +10,7 @@ import type { PcMentorMonthlyResponse, PcMentorPeriodResponse, PcMentorReportIte
 import { Permission } from "../permissions";
 import type { SaveStudentSubjectRequest } from "../validation/class-report-validation";
 import type { SaveMidStudentRequest } from "../validation/mid-semester-report-validation";
+import { MidSemesterPhotoService } from "./mid-semester-photo-service";
 import { MidSemesterReportService } from "./mid-semester-report-service";
 import { StudentReportService } from "./student-report-service";
 
@@ -138,7 +139,7 @@ export class PcMentorService {
     const context = await MidSemesterReportService.contextOf(kind, student.class.id, semesterId);
     const passion = context.activities.filter((row) => row.pillar === ReportPillar.PASSION);
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId, subject_id: { in: passion.map((row) => row.subject.id) } }, select: { subject_id: true, focus: true } });
-    const own = await prismaClient.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } }, select: { subjects: { select: { subject_id: true, texts: true, version: true } } } });
+    const own = await prismaClient.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } }, select: { photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true } }, subjects: { select: { subject_id: true, texts: true, version: true } } } });
     return {
       student: { id: student.id, full_name: student.full_name, nick_name: student.nick_name },
       class: student.class,
@@ -154,6 +155,7 @@ export class PcMentorService {
             learning_focus: sections.find((section) => section.subject_id === row.subject.id)!.focus,
             ...textsOf(entry?.texts),
             version: entry?.version ?? 0,
+            photos: (own?.photos ?? []).filter((photo) => photo.subject_id === row.subject.id).map((photo) => ({ id: photo.id, name: photo.original_name })),
           };
         })
         .sort((a, b) => a.subject.name.localeCompare(b.subject.name)),
@@ -167,5 +169,31 @@ export class PcMentorService {
     if (context.activities.find((row) => row.subject.id === subjectId)?.pillar !== ReportPillar.PASSION) throw new ResponseError(403, PcMentorErrorMessage.NOT_PASSION);
     await MidSemesterReportService.writeStudent(context.reportId, studentId, subjectId, request, principal.user.id);
     return PcMentorService.period(kind, semesterId, studentId, principal);
+  }
+
+  // The student, the report and the Passion subject a photo is about, for a mentor who may write it.
+  private static async photoTarget(kind: PeriodKind, semesterId: string, studentId: string, subjectId: string, principal: AuthPrincipal, write: boolean) {
+    const student = await PcMentorService.student(studentId, principal);
+    const context = await MidSemesterReportService.contextOf(kind, student.class.id, semesterId);
+    if (write && !PcMentorService.mayWrite(principal, context.status)) throw new ResponseError(403, PcMentorErrorMessage.NOT_MENTOR);
+    if (context.activities.find((row) => row.subject.id === subjectId)?.pillar !== ReportPillar.PASSION) throw new ResponseError(403, PcMentorErrorMessage.NOT_PASSION);
+    return context;
+  }
+
+  static async addPhoto(kind: PeriodKind, semesterId: string, studentId: string, subjectId: string, file: File, principal: AuthPrincipal): Promise<PcMentorPeriodResponse> {
+    const context = await PcMentorService.photoTarget(kind, semesterId, studentId, subjectId, principal, true);
+    await MidSemesterPhotoService.add(context.reportId, context.status, studentId, subjectId, file, principal.user.id);
+    return PcMentorService.period(kind, semesterId, studentId, principal);
+  }
+
+  static async removePhoto(kind: PeriodKind, semesterId: string, studentId: string, subjectId: string, photoId: string, principal: AuthPrincipal): Promise<PcMentorPeriodResponse> {
+    const context = await PcMentorService.photoTarget(kind, semesterId, studentId, subjectId, principal, true);
+    await MidSemesterPhotoService.drop(context.reportId, context.status, studentId, subjectId, photoId);
+    return PcMentorService.period(kind, semesterId, studentId, principal);
+  }
+
+  static async readPhoto(kind: PeriodKind, semesterId: string, studentId: string, subjectId: string, photoId: string, principal: AuthPrincipal) {
+    const context = await PcMentorService.photoTarget(kind, semesterId, studentId, subjectId, principal, false);
+    return MidSemesterPhotoService.read(context.reportId, studentId, subjectId, photoId);
   }
 }

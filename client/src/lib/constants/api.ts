@@ -281,6 +281,9 @@ export const pcMentorMonthlySubjectPath = (studentId: string, month: string, sub
 export const pcMentorPeriodPath = (studentId: string, period: string, semesterId: string): PcMentorPath => `/api/pc-mentor/students/${encodeURIComponent(studentId)}/${period}/${encodeURIComponent(semesterId)}`;
 export const pcMentorActivityPath = (studentId: string, period: string, semesterId: string, subjectId: string): PcMentorPath => `${pcMentorPeriodPath(studentId, period, semesterId)}/activities/${encodeURIComponent(subjectId)}`;
 
+export const pcMentorPhotosPath = (studentId: string, period: string, semesterId: string, subjectId: string): PcMentorPath => `${pcMentorActivityPath(studentId, period, semesterId, subjectId)}/photos`;
+export const pcMentorPhotoPath = (studentId: string, period: string, semesterId: string, subjectId: string, photoId: string): PcMentorPath => `${pcMentorPhotosPath(studentId, period, semesterId, subjectId)}/${encodeURIComponent(photoId)}`;
+
 export type ApiUrl =
   | PcMentorPath
   | ApiPath

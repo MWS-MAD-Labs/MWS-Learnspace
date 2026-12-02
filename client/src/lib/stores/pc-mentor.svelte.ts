@@ -79,6 +79,12 @@ export class PcReportState {
     return activity !== undefined && PERIOD_TEXT_FIELDS.some((field) => this.texts[subjectId]?.[field] !== activity[field]);
   }
 
+  // A photo was added or taken away: only the photos are read from the answer, what is being typed stays.
+  applyPhotos(data: PcPeriod) {
+    if (!this.period) return;
+    this.period = { ...this.period, status: data.status, can_write: data.can_write, activities: this.period.activities.map((item) => ({ ...item, photos: data.activities.find((row) => row.subject.id === item.subject.id)?.photos ?? item.photos })) };
+  }
+
   setLevel(subjectId: string, objectiveId: string, level: number) {
     this.levels[subjectId] = { ...this.levels[subjectId], [objectiveId]: level };
   }

@@ -69,6 +69,7 @@ export const pcPeriodResponseSchema = z.object({
           parental_support: text,
           closing: text,
           version: z.number().int().min(0),
+          photos: z.array(z.object({ id: z.uuid(), name: z.string().max(255) })).max(LIMITS.MID_GALLERY_PHOTOS_MAX).default([]),
         }),
       )
       .max(LIMITS.REPORT_SUBJECTS_MAX),

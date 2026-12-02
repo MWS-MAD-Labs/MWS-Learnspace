@@ -1,5 +1,7 @@
 import type { Context } from "hono";
 import type { PeriodKind } from "../constants/class-report";
+import { ClassReportErrorMessage } from "../constants/class-report";
+import { ResponseError } from "../error/response-error";
 import { PcMentorPeriod } from "../constants/pc-mentor";
 import { PcMentorService } from "../service/pc-mentor-service";
 import type { AuthVariables } from "../type/hono-context";
@@ -38,5 +40,26 @@ export class PcMentorController {
     const p = Validation.validate(PcMentorValidation.PERIOD_ACTIVITY_PARAMS, c.req.param());
     const request = Validation.validate(MidSemesterReportValidation.SAVE_STUDENT, await body(c));
     return c.json({ data: await PcMentorService.savePeriod(kindOf(p.period), p.semester_id, p.student_id, p.subject_id, request, c.get("principal")) });
+  }
+
+  static async addPhoto(c: Ctx) {
+    const p = Validation.validate(PcMentorValidation.PERIOD_ACTIVITY_PARAMS, c.req.param());
+    const form = await c.req.parseBody().catch(() => ({}) as Record<string, string | File>);
+    // Nothing but the file is asked for: any other field is refused.
+    const { file, ...fields } = form;
+    Validation.validate(ClassReportValidation.PHOTO_FORM, fields);
+    if (!(file instanceof File)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
+    return c.json({ data: await PcMentorService.addPhoto(kindOf(p.period), p.semester_id, p.student_id, p.subject_id, file, c.get("principal")) }, 201);
+  }
+
+  static async removePhoto(c: Ctx) {
+    const p = Validation.validate(PcMentorValidation.PERIOD_PHOTO_PARAMS, c.req.param());
+    return c.json({ data: await PcMentorService.removePhoto(kindOf(p.period), p.semester_id, p.student_id, p.subject_id, p.photo_id, c.get("principal")) });
+  }
+
+  static async photo(c: Ctx) {
+    const p = Validation.validate(PcMentorValidation.PERIOD_PHOTO_PARAMS, c.req.param());
+    const file = await PcMentorService.readPhoto(kindOf(p.period), p.semester_id, p.student_id, p.subject_id, p.photo_id, c.get("principal"));
+    return c.body(file.bytes as unknown as ArrayBuffer, 200, { "Content-Type": file.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
   }
 }

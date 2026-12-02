@@ -58,6 +58,7 @@
       {:else}
         <Select id="pc-report" label={PcMentorText.REPORT} {options} value={chosen ? reportValue({ kind: chosen.kind, key: chosen.key }) : undefined} onchange={pick} />
         {#if report}
+         {#key report}
           {#if report.status === LoadStatus.LOADING}
             <InlineLoader label={PcMentorText.LOADING_REPORT} />
           {:else if report.status !== LoadStatus.OK}
@@ -70,6 +71,7 @@
               {#if report.period.activities.length === 0}<EmptyState title={PcMentorText.REPORT} message={PcMentorText.NO_PASSION} />{:else}<PcPeriodForm {report} />{/if}
             {/if}
           {/if}
+         {/key}
         {/if}
       {/if}
     {/if}

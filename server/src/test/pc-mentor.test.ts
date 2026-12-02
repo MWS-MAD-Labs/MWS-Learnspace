@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import sharp from "sharp";
 import { web } from "../application/web";
+import { env } from "../lib/env";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { PcMentorMonthlyResponse, PcMentorPeriodResponse, PcMentorStudentsResponse } from "../model/pc-mentor-model";
@@ -111,6 +113,29 @@ describe("the mentor of a PC room writes the Passion part", () => {
     expect(saved.status).toBe(200);
     expect(saved.body.data!.activities[0]).toMatchObject({ accomplishments: "Moves well.", version: 1 });
     expect((await savePeriod(ana, dance, mentor, 0)).status).toBe(409);
+  });
+
+  it("keeps the Gallery of a Passion activity for the mentor, and not for the teacher of the class or for another subject", async () => {
+    const root = `/api/pc-mentor/students/${ana}/mid-semester/${semester}/activities`;
+    const send = async (url: string, person: TestPerson, permissions: Permission[]) => {
+      const form = new FormData();
+      form.set("file", new File([(await sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 200, g: 120, b: 60 } } }).jpeg().toBuffer()) as BlobPart], "g.jpg", { type: "image/jpeg" }));
+      FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });
+      const res = await web.request(url, { method: "POST", headers: { cookie: await hubCookie(person), origin: env.APP_BASE_URL }, body: form });
+      return { status: res.status, body: (await res.json()) as { data?: PcMentorPeriodResponse } };
+    };
+    const added = await send(`${root}/${dance}/photos`, mentor, MENTOR);
+    expect(added.status).toBe(201);
+    const photo = added.body.data!.activities[0]!.photos[0]!;
+    expect((await web.request(`${root}/${dance}/photos/${photo.id}`, { headers: { cookie: await signIn(mentor, MENTOR) } })).status).toBe(200);
+    expect((await send(`${root}/${math}/photos`, mentor, MENTOR)).status).toBe(403);
+    expect((await send(`${root}/${dance}/photos`, reader, [Permission.REPORT_READ, Permission.PC_MENTOR])).status).toBe(403);
+    // The teacher of the class no longer adds to a Passion Gallery.
+    const asTeacher = await send(`/api/classes/${classId}/mid-semester-reports/${semester}/students/${ana}/activities/${dance}/photos`, danceTeacher, WRITER);
+    expect(asTeacher.status).toBe(403);
+    const removed = await web.request(`${root}/${dance}/photos/${photo.id}`, { method: "DELETE", headers: { cookie: await signIn(mentor, MENTOR), origin: env.APP_BASE_URL } });
+    expect(removed.status).toBe(200);
+    expect(((await removed.json()) as { data: PcMentorPeriodResponse }).data.activities[0]!.photos).toHaveLength(0);
   });
 
   it("does not let the mentor write what is not Passion, a student of no room of theirs, or anything without the permission", async () => {

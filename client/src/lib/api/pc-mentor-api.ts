@@ -1,12 +1,12 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { pcMentorActivityPath, pcMentorMonthlyPath, pcMentorMonthlySubjectPath, pcMentorPeriodPath, pcMentorStudentsPath, type ApiUrl } from "#lib/constants/api.ts";
+import { pcMentorActivityPath, pcMentorPhotoPath, pcMentorPhotosPath, pcMentorMonthlyPath, pcMentorMonthlySubjectPath, pcMentorPeriodPath, pcMentorStudentsPath, type ApiUrl } from "#lib/constants/api.ts";
 import { PERIOD_KIND_CONFIG, type PeriodKind } from "#lib/constants/class-report.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { pcMonthlyResponseSchema, pcPeriodResponseSchema, pcStudentsResponseSchema, type PcMonthly, type PcPeriod, type PcStudents } from "#lib/validation/pc-mentor.ts";
 import type { z } from "zod";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -30,4 +30,16 @@ export async function savePcMonthly(studentId: string, month: string, subjectId:
 
 export async function savePcPeriod(studentId: string, kind: PeriodKind, semesterId: string, subjectId: string, body: PcPeriodBody): Promise<ChangeResult<PcPeriod>> {
   return change(await putJsonWithRefresh(pcMentorActivityPath(studentId, segment(kind), semesterId, subjectId), body), [HttpStatus.OK], (json) => pcPeriodResponseSchema.safeParse(json).data?.data ?? null);
+}
+
+const parsePeriod = (json: unknown) => pcPeriodResponseSchema.safeParse(json).data?.data ?? null;
+
+export async function addPcPhoto(studentId: string, kind: PeriodKind, semesterId: string, subjectId: string, file: File): Promise<ChangeResult<PcPeriod>> {
+  const form = new FormData();
+  form.set("file", file);
+  return change(await postFormWithRefresh(pcMentorPhotosPath(studentId, segment(kind), semesterId, subjectId), form), [HttpStatus.CREATED], parsePeriod);
+}
+
+export async function removePcPhoto(studentId: string, kind: PeriodKind, semesterId: string, subjectId: string, photoId: string): Promise<ChangeResult<PcPeriod>> {
+  return change(await deleteJsonWithRefresh(pcMentorPhotoPath(studentId, segment(kind), semesterId, subjectId, photoId)), [HttpStatus.OK], parsePeriod);
 }

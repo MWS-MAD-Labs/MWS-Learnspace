@@ -42,5 +42,6 @@ export type PcMentorPeriodResponse = Header & {
     parental_support: string;
     closing: string;
     version: number;
+    photos: { id: string; name: string }[];
   }[];
 };
