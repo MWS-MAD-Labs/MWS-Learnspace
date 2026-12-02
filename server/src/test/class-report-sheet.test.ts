@@ -114,11 +114,12 @@ describe("the sheet and the PDF of a student for the month", () => {
     expect(document.header).toBeUndefined();
     expect(JSON.stringify((document.content as unknown[]).slice(0, 2))).toContain("MILLENNIA WORLD SCHOOL");
     expect(JSON.stringify(document.content).match(/MILLENNIA WORLD SCHOOL/g)).toHaveLength(1);
-    // A subject is a card: its name, bold, heads a table with the focus and the highlight of the subject, and its objectives under them.
+    // The name of a subject stands alone, bold, and its words are the paragraph after it.
     expect(text).toContain(`"text":"${testSubject("Math")}","bold":true`);
-    expect(text).toContain('"text":"Learning Focus  "');
-    expect(text).toContain('"text":"Highlight  "');
-    // The names of the levels of both scales head their cards, and the level reached is marked with a cross.
+    expect(text).not.toContain(`"text":"${testSubject("Math")}  "`);
+    const tables = JSON.stringify(document.content).match(/"headerRows":1/g) ?? [];
+    expect(tables).toHaveLength(2);
+    // The names of the levels of both scales head their tables, and the level reached is marked with a cross.
     for (const name of ["Exploring", "Emerging", "Thriving", "Beginner", "Developing", "Achieved"]) expect(text).toContain(name);
     expect(text).toContain('"text":"X"');
   });

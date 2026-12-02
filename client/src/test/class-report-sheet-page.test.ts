@@ -66,22 +66,23 @@ describe("the sheet of a student for the month", () => {
     // One Kop, at the top of the first page.
     expect(screen.getAllByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toHaveLength(1);
     expect(screen.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
-    // A subject is a card: its name heads it, then what the class did, what the student did and the objectives.
-    const math = within(screen.getByRole("region", { name: "Mathematics" }));
-    expect(math.getByRole("heading", { name: "Mathematics", level: 3 })).toBeInTheDocument();
-    expect(math.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
-    expect(math.getByText("Good with circles.", { exact: false })).toBeInTheDocument();
+    // Under Learning Focus and under Highlights a subject is a heading of its own, and its words are the paragraph below it, not run on from the name.
+    const math = screen.getAllByRole("heading", { name: "Mathematics", level: 3 });
+    expect(math).toHaveLength(2);
+    expect(math[0]!.nextElementSibling).toHaveTextContent("Circles and volume.");
+    expect(math[1]!.nextElementSibling).toHaveTextContent("Good with circles.");
     expect(screen.getByText("Your progress is clear, Ana!")).toBeInTheDocument();
     // Art has no focus, no highlight, and the goals are empty: each says so.
     expect(screen.getAllByText("Not written yet.").length).toBe(3);
   });
 
-  it("has the names of the levels of its scale in each card, with the level of the student checked", async () => {
+  it("has a table for each scale with the level of the student checked", async () => {
     render(SheetPage);
     await screen.findByRole("heading", { name: "Ana Lestari" });
+    const first = within(screen.getAllByRole("table")[0]!);
 
     expect(screen.getAllByRole("table")).toHaveLength(2);
-    expect(within(screen.getByRole("region", { name: "Mathematics" })).getByText("Thriving")).toBeInTheDocument();
+    expect(first.getByRole("columnheader", { name: "Thriving" })).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /Identify parts of a circle/ })).getByLabelText("Thriving")).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /Identify surrealism art/ })).queryByLabelText("Achieved")).toBeNull();
   });
