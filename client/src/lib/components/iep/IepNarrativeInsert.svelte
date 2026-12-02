@@ -52,7 +52,6 @@
 
 <Dialog id="iep-narrative-insert" title={IepNarrativeText.INSERT_TITLE} {open} onclose={() => (open = false)}>
   <div class="body">
-    <p class="hint">{IepNarrativeText.INSERT_HINT}</p>
     <div class="choices">
       <RadioGroup id="iep-narrative-choice" legend={IepNarrativeText.INSERT_TITLE} {options} value={chosen} stacked showLegend={false} onchange={(value) => (chosen = value)} />
     </div>
@@ -78,9 +77,4 @@
     padding-right: var(--space-1);
   }
 
-  .hint {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
 </style>

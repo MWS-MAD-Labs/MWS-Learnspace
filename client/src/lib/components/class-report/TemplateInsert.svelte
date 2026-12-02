@@ -28,7 +28,7 @@
   }: { kind: ReportTextKind; field: ReportTextField; subjectId?: string | null; gradeId?: string | null; leveled?: boolean; suggested?: number | null; values?: Partial<NarrativeValues>; current?: string; oninsert: (words: string) => void } = $props();
 
   const uid = $derived(`${kind}-${field}-${subjectId ?? "all"}`);
-  const label = $derived(`${LevelTextText.INSERT}: ${REPORT_TEXT_FIELD_LABEL[field]}`);
+  const label = $derived(`Insert ${REPORT_TEXT_FIELD_LABEL[field]} From Narrative Texts`);
   let open = $state(false);
   let items = $state<ClassReportLevelText[]>([]);
   let chosen = $state("");
@@ -66,7 +66,6 @@
 
 <Dialog id="insert-{uid}" title={LevelTextText.INSERT_TITLE} {open} onclose={() => (open = false)}>
   <div class="body">
-    <p class="hint">{leveled ? LevelTextText.INSERT_HINT : LevelTextText.INSERT_PART_HINT}</p>
     {#if leveled}
       <div class="choices">
         <RadioGroup id="choice-{uid}" legend={LevelTextText.INSERT_TITLE} {options} value={chosen} stacked showLegend={false} onchange={(value) => (chosen = value)} />
