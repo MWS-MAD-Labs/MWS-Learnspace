@@ -72,7 +72,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     const placed = (name: string, pillar: string | null) => ({ subject: testSubject(name), subject_id: centralId(`mid-${name}`), subject_name: testSubject(name), subject_pillar: pillar });
     FakeCentral.assignments([
       centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "mid-homeroom", homeroom.sub) }),
-      centralAssignment("1a", { ...placed("Dance", "PASSION"), workforce_member: memberFor(danceTeacher.email, "mid-dance", danceTeacher.sub) }),
+      centralAssignment("1a", { ...placed("Dance", "ARTISTIC_ABILITY"), workforce_member: memberFor(danceTeacher.email, "mid-dance", danceTeacher.sub) }),
       centralAssignment("1a", { ...placed("Math", "INTELLECT"), workforce_member: memberFor(mathTeacher.email, "mid-math", mathTeacher.sub) }),
       // A subject that is under no pillar is not an activity of this report.
       centralAssignment("1a", { ...placed("Loose", null), workforce_member: memberFor("loose@millennia21.id", "mid-loose") }),
@@ -100,7 +100,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     const res = await report();
 
     expect(res.status).toBe(ClassReportStatus.DRAFT);
-    expect(res.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["PASSION", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
+    expect(res.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["ARTISTIC_ABILITY", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
     expect(res.pillars[0]!.activities[0]).toMatchObject({ learning_focus: "", version: 1, source: "SUBJECT_TEACHER", writers: [{ person_id: danceTeacher.sub }] });
     expect(res.semester).toMatchObject({ position: 1, period_end: current.end, kind: current.kind });
     expect(res.can_send).toBe(true);
@@ -146,7 +146,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     await saveStudent(budi, dance, danceTeacher, { expected_version: 0, ...TEXTS, closing: "" });
     const overview = (await call<MidOverviewResponse>("GET", `${base()}/overview`, await signIn(homeroom))).body.data!;
 
-    expect(overview.activities.map((activity) => [activity.name, activity.pillar])).toEqual([[testSubject("Dance"), "PASSION"], [testSubject("Math"), "INTELLECT"]]);
+    expect(overview.activities.map((activity) => [activity.name, activity.pillar])).toEqual([[testSubject("Dance"), "ARTISTIC_ABILITY"], [testSubject("Math"), "INTELLECT"]]);
     const by = Object.fromEntries(overview.students.map((row) => [row.full_name, row.activities]));
     expect(by["Ana Lestari"]).toEqual({ [dance]: "DONE", [math]: "EMPTY" });
     expect(by["Budi Santoso"]![dance]).toBe("DONE");
@@ -283,7 +283,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(res.status).toBe(200);
     const sheet = res.body.data!;
     expect(sheet).toMatchObject({ student: { full_name: "Ana Lestari" }, class: { name: "Class 1a", label: "Grade 1 Class 1a" }, semester: { position: 1 }, profile: { birth_date: null, father: null, mother: null } });
-    expect(sheet.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["PASSION", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
+    expect(sheet.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["ARTISTIC_ABILITY", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
     expect(sheet.pillars[0]!.activities[0]).toMatchObject({ ...TEXTS, learning_focus: "Basic steps." });
     expect((await call("GET", `${base()}/students/${crypto.randomUUID()}/sheet`, await signIn(homeroom))).status).toBe(404);
 

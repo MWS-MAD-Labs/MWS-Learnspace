@@ -1,6 +1,6 @@
 import { PERIOD_KIND, type PeriodKind, MID_REQUIRED_TEXTS, MID_TEXT_FIELDS, VACCINES, MidSemesterErrorMessage, REPORT_PILLAR_ORDER, ReportProgress, EDITABLE_STATUSES, ClassReportErrorMessage } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
-import { ReportPhotoSlot, type ReportPillar } from "../generated/prisma/client";
+import { ReportPhotoSlot, ReportPillar } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { MidActivityResponse, MidHealthResponse, MidOverviewResponse, MidPillarResponse, MidSemesterReportResponse, MidStudentActivityResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
@@ -194,7 +194,7 @@ export class MidSemesterReportService {
           learning_focus: sections.find((section) => section.subject_id === row.subject.id)!.focus,
           ...textsOf(entry?.texts),
           version: entry?.version ?? 0,
-          can_write: draft && row.writers.some((writer) => writer.person_id === principal!.claims.sub),
+          can_write: draft && row.pillar !== ReportPillar.PASSION && row.writers.some((writer) => writer.person_id === principal!.claims.sub),
           photos: (own?.photos ?? []).filter((photo) => photo.subject_id === row.subject.id).map((photo) => ({ id: photo.id, name: photo.original_name })),
         };
       })
@@ -238,21 +238,28 @@ export class MidSemesterReportService {
   static async saveStudent(kind: PeriodKind, classId: string, semesterId: string, studentId: string, subjectId: string, request: SaveMidStudentRequest, principal: AuthPrincipal): Promise<MidStudentReportResponse> {
     const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     MidSemesterReportService.assertWriter(context.writers.get(subjectId), principal);
+    // Passion is written by the mentor of the room of the student, not by the teachers of the class.
+    if (context.activities.find((row) => row.subject.id === subjectId)?.pillar === ReportPillar.PASSION) throw new ResponseError(403, MidSemesterErrorMessage.NOT_ACTIVITY_WRITER);
     const student = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId, is_active: true }, select: { id: true } });
     if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
+    await MidSemesterReportService.writeStudent(context.reportId, studentId, subjectId, request, principal.user.id);
+    return MidSemesterReportService.student(kind, classId, semesterId, studentId, principal);
+  }
+
+  // The write itself, after the caller has decided who may.
+  static async writeStudent(reportId: string, studentId: string, subjectId: string, request: SaveMidStudentRequest, userId: string) {
     const { expected_version: expected, ...texts } = request;
     await serializable(async (tx) => {
-      const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true } });
+      const report = await tx.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { status: true } });
       if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
-      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: context.reportId, subject_id: subjectId } }, select: { id: true } });
+      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: reportId, subject_id: subjectId } }, select: { id: true } });
       if (!section) throw new ResponseError(404, MidSemesterErrorMessage.ACTIVITY_NOT_FOUND);
-      const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } }, select: { id: true } });
-      const row = found ?? (await tx.studentReport.create({ data: { report_id: context.reportId, student_id: studentId, version: 0 }, select: { id: true } }));
+      const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
+      const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
       const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true } });
       if ((current?.version ?? 0) !== expected) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { texts, version: { increment: 1 }, updated_by_id: principal.user.id } });
-      else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, texts, version: 1, updated_by_id: principal.user.id } });
+      if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { texts, version: { increment: 1 }, updated_by_id: userId } });
+      else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, texts, version: 1, updated_by_id: userId } });
     });
-    return MidSemesterReportService.student(kind, classId, semesterId, studentId, principal);
   }
 }

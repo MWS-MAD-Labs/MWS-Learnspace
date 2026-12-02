@@ -1,6 +1,6 @@
 import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
-import { TeacherRole } from "../generated/prisma/client";
+import { ReportPillar, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ReportObjective, ReportOverviewResponse, StudentReportResponse, StudentReportSubjectResponse } from "../model/class-report-model";
@@ -27,22 +27,27 @@ export class StudentReportService {
     const student = await StudentReportService.studentOf(classId, studentId);
     const writers = context.writers.get(subjectId);
     if (!writers || !StudentReportService.mayWrite(principal) || !writers.includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
+    await StudentReportService.writeSubject(context.reportId, student.id, subjectId, request, principal.user.id);
+    return StudentReportService.read(context, student, principal);
+  }
+
+  // The write itself, after the caller has decided who may: the teacher of the subject, or the mentor of the room of the student for Passion.
+  static async writeSubject(reportId: string, studentId: string, subjectId: string, request: SaveStudentSubjectRequest, userId: string) {
     await serializable(async (tx) => {
-      const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true } });
+      const report = await tx.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { status: true } });
       if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
-      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: context.reportId, subject_id: subjectId } }, select: { objectives: true } });
+      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: reportId, subject_id: subjectId } }, select: { objectives: true } });
       if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       const known = new Set((section.objectives as unknown as ReportObjective[]).map((objective) => objective.id));
       if (Object.keys(request.levels).some((id) => !known.has(id))) throw new ResponseError(400, ClassReportErrorMessage.OBJECTIVE_UNKNOWN);
       // The row only holds the subjects until the homeroom teacher writes the student, so its version stays 0.
-      const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } }, select: { id: true } });
-      const row = found ?? (await tx.studentReport.create({ data: { report_id: context.reportId, student_id: student.id, version: 0 }, select: { id: true } }));
+      const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
+      const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
       const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { highlight: request.highlight, levels: request.levels, version: { increment: 1 }, updated_by_id: principal.user.id } });
-      else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: request.highlight, levels: request.levels, version: 1, updated_by_id: principal.user.id } });
+      if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { highlight: request.highlight, levels: request.levels, version: { increment: 1 }, updated_by_id: userId } });
+      else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: request.highlight, levels: request.levels, version: 1, updated_by_id: userId } });
     });
-    return StudentReportService.read(context, student, principal);
   }
 
   // What the homeroom teacher says of the student, while the report is a draft.
@@ -102,7 +107,9 @@ export class StudentReportService {
     const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     const homeroom = (await prismaClient.teachingAssignment.findMany({ where: { class_id: classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true } })).map((row) => row.member_person_id);
-    const writers = new Map(subjects.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)]));
+    // Passion is written by the mentor of the room of the student, not by the teachers of the class.
+    const passion = new Set((await prismaClient.subject.findMany({ where: { id: { in: subjects.map((row) => row.subject.id) }, pillar: ReportPillar.PASSION }, select: { id: true } })).map((row) => row.id));
+    const writers = new Map(subjects.map((row) => [row.subject.id, passion.has(row.subject.id) ? [] : row.writers.map((writer) => writer.person_id)]));
     return { reportId: report.id, status: report.status, month, homeroom, writers };
   }
 

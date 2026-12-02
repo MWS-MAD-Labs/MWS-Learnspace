@@ -17,6 +17,7 @@ import { schoolHourRouter } from "./school-hour-router";
 import { observationRouter } from "./observation-router";
 import { subjectRouter } from "./subject-router";
 import { supportStudentRouter } from "./support-student-router";
+import { pcMentorRouter } from "./pc-mentor-router";
 import { teachingAssignmentRouter } from "./teaching-assignment-router";
 
 export const apiRouter = new Hono();
@@ -34,6 +35,7 @@ apiRouter.route("/directory", directoryRouter);
 apiRouter.route("/subjects", subjectRouter);
 apiRouter.route("/teaching-assignments", teachingAssignmentRouter);
 apiRouter.route("/support-students", supportStudentRouter);
+apiRouter.route("/pc-mentor", pcMentorRouter);
 apiRouter.route("/attendance", attendanceRouter);
 apiRouter.route("/school-holidays", holidayRouter);
 apiRouter.route("/school-hours", schoolHourRouter);
