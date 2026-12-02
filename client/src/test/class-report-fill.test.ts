@@ -38,11 +38,11 @@ describe("planning the texts to put into a class", () => {
   });
 
   it("leaves out what is written, what the person does not write, no level, no text, and a text too long", () => {
-    expect(planMonthly(items, [monthly({ highlight: "Written." })]).left.get(ReportFillSkip.ALREADY_WRITTEN)).toBe(1);
+    expect(planMonthly(items, [monthly({ highlight: "Written." })]).left.get(ReportFillSkip.ALREADY_WRITTEN)).toEqual([{ label: "Ana Lestari", hint: expect.any(String) }]);
     expect(planMonthly(items, [monthly({ subjectCanWrite: false })]).entries).toEqual([]);
-    expect(planMonthly(items, [monthly({ levels: {} })]).left.get(ReportFillSkip.NO_LEVEL)).toBe(1);
-    expect(planMonthly(items, [monthly({ levels: { o1: 1 } })]).left.get(ReportFillSkip.NO_TEXT)).toBe(1);
-    expect(planMonthly([text(ReportTextField.CLOSING, 0, "x".repeat(201))], [monthly({ canWrite: true, subjectCanWrite: false })]).left.get(ReportFillSkip.TOO_LONG)).toBe(1);
+    expect(planMonthly(items, [monthly({ levels: {} })]).left.get(ReportFillSkip.NO_LEVEL)).toEqual([{ label: "Ana Lestari", hint: "Math, Highlight" }]);
+    expect(planMonthly(items, [monthly({ levels: { o1: 1 } })]).left.get(ReportFillSkip.NO_TEXT)).toEqual([{ label: "Ana Lestari", hint: expect.any(String) }]);
+    expect(planMonthly([text(ReportTextField.CLOSING, 0, "x".repeat(201))], [monthly({ canWrite: true, subjectCanWrite: false })]).left.get(ReportFillSkip.TOO_LONG)).toEqual([{ label: "Ana Lestari", hint: expect.any(String) }]);
   });
 
   it("fills the activities of a Mid Semester report except Passion", () => {
@@ -52,7 +52,7 @@ describe("planning the texts to put into a class", () => {
     const plan = planPeriod([text(ReportTextField.ACCOMPLISHMENTS, 0, "Did well, {nick_name}.", "math")], [student]);
 
     expect(plan.entries).toEqual([{ student_id: "s1", subject_id: "math", field: "accomplishments", text: "Did well, Ana." }]);
-    expect(plan.left.get(ReportFillSkip.NO_TEXT)).toBe(4);
+    expect(plan.left.get(ReportFillSkip.NO_TEXT)).toHaveLength(4);
   });
 });
 

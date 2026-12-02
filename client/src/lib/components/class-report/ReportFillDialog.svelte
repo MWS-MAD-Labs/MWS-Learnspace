@@ -14,7 +14,7 @@
     { key: "parts", label: ReportFillText.PARTS },
   ];
   const plan = $derived(fill.plan);
-  const left = $derived([...(plan?.left ?? [])].filter(([, count]) => count > 0));
+  const left = $derived([...(plan?.left ?? [])].filter(([, items]) => items.length > 0));
 </script>
 
 <Dialog id="report-fill" title={ReportFillText.TITLE} open={fill.open} onclose={() => fill.close()} wide>
@@ -42,7 +42,9 @@
         <section class="left" aria-label={ReportFillText.LEFT_OUT}>
           <h3>{ReportFillText.LEFT_OUT}</h3>
           <ul>
-            {#each left as [reason, count] (reason)}<li><span>{SKIP_LABEL[reason]}</span><strong>{count}</strong></li>{/each}
+            {#each left as [reason, items] (reason)}
+              <li><span>{SKIP_LABEL[reason]}</span><ListPopover id="fill-left-{reason}" label={String(items.length)} dialogLabel={SKIP_LABEL[reason]} groups={[{ items }]} /></li>
+            {/each}
           </ul>
         </section>
       {/if}

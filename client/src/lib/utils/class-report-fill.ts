@@ -11,7 +11,9 @@ export type FillEntry = { student_id: string; subject_id?: string; field: string
 // A part of a student: the subject it is in, and which part it is, shown as a line and a quiet line under it.
 export type FillPart = { label: string; hint: string };
 export type FillRow = { studentId: string; name: string; parts: FillPart[] };
-export type FillPlan = { entries: FillEntry[]; rows: FillRow[]; left: Map<ReportFillSkip, number> };
+// A part that is left out: the student, and the part as a subject and its name.
+export type FillLeft = { label: string; hint: string };
+export type FillPlan = { entries: FillEntry[]; rows: FillRow[]; left: Map<ReportFillSkip, FillLeft[]> };
 
 const HOMEROOM_FIELDS = [ReportTextField.AREAS_OF_GROWTH, ReportTextField.GOALS_NEXT_MONTH, ReportTextField.CLASSROOM_SUPPORT, ReportTextField.PARENTAL_SUPPORT, ReportTextField.CLOSING] as const;
 
@@ -22,18 +24,18 @@ export const mayFill = (permissions: readonly string[], status: ClassReportStatu
 class Planner {
   readonly entries: FillEntry[] = [];
   readonly rows: FillRow[] = [];
-  readonly left = new Map<ReportFillSkip, number>();
+  readonly left = new Map<ReportFillSkip, FillLeft[]>();
 
-  skip(reason: ReportFillSkip) {
-    this.left.set(reason, (this.left.get(reason) ?? 0) + 1);
+  skip(reason: ReportFillSkip, who: string, part: FillPart) {
+    this.left.set(reason, [...(this.left.get(reason) ?? []), { label: who, hint: `${part.label}, ${part.hint}` }]);
   }
 
   // One part of one student: filled only when empty, from the text kept for it, with the words of the student put in.
-  part(parts: FillPart[], base: Omit<FillEntry, "text">, written: string, label: FillPart, text: ClassReportLevelText | undefined, values: NarrativeValues, noText = ReportFillSkip.NO_TEXT) {
-    if (written.trim() !== "") return this.skip(ReportFillSkip.ALREADY_WRITTEN);
-    if (!text) return this.skip(noText);
+  part(parts: FillPart[], who: string, base: Omit<FillEntry, "text">, written: string, label: FillPart, text: ClassReportLevelText | undefined, values: NarrativeValues, noText = ReportFillSkip.NO_TEXT) {
+    if (written.trim() !== "") return this.skip(ReportFillSkip.ALREADY_WRITTEN, who, label);
+    if (!text) return this.skip(noText, who, label);
     const filled = fillTokens(text.text, values);
-    if (filled.length > textMaxOf(base.field as ReportTextField)) return this.skip(ReportFillSkip.TOO_LONG);
+    if (filled.length > textMaxOf(base.field as ReportTextField)) return this.skip(ReportFillSkip.TOO_LONG, who, label);
     this.entries.push({ ...base, text: filled });
     parts.push(label);
   }
@@ -57,11 +59,11 @@ export function planMonthly(items: readonly ClassReportLevelText[], students: re
       if (!entry.can_write) continue;
       const level = suggestedLevel(entry.levels);
       const text = level === null ? undefined : resolveText(items, ReportTextField.HIGHLIGHT, level, entry.subject.id, student.grade_id);
-      planner.part(parts, { student_id: student.student.id, subject_id: entry.subject.id, field: ReportTextField.HIGHLIGHT }, entry.highlight, { label: entry.subject.name, hint: REPORT_TEXT_FIELD_LABEL[ReportTextField.HIGHLIGHT] }, text, values, level === null ? ReportFillSkip.NO_LEVEL : ReportFillSkip.NO_TEXT);
+      planner.part(parts, student.student.full_name, { student_id: student.student.id, subject_id: entry.subject.id, field: ReportTextField.HIGHLIGHT }, entry.highlight, { label: entry.subject.name, hint: REPORT_TEXT_FIELD_LABEL[ReportTextField.HIGHLIGHT] }, text, values, level === null ? ReportFillSkip.NO_LEVEL : ReportFillSkip.NO_TEXT);
     }
     if (student.can_write) {
       for (const field of HOMEROOM_FIELDS) {
-        planner.part(parts, { student_id: student.student.id, field }, student[field], { label: ReportFillText.HOMEROOM_PART, hint: REPORT_TEXT_FIELD_LABEL[field] }, resolveText(items, field, 0, null, student.grade_id), values);
+        planner.part(parts, student.student.full_name, { student_id: student.student.id, field }, student[field], { label: ReportFillText.HOMEROOM_PART, hint: REPORT_TEXT_FIELD_LABEL[field] }, resolveText(items, field, 0, null, student.grade_id), values);
       }
     }
     planner.row(student.student.id, student.student.full_name, parts);
@@ -80,7 +82,7 @@ export function planPeriod(items: readonly ClassReportLevelText[], students: rea
       for (const activity of group.activities) {
         if (!activity.can_write) continue;
         for (const field of Object.values(MidTextField)) {
-          planner.part(parts, { student_id: student.student.id, subject_id: activity.subject.id, field }, activity[field], { label: activity.subject.name, hint: REPORT_TEXT_FIELD_LABEL[field as unknown as ReportTextField] }, resolveText(items, field as unknown as ReportTextField, 0, activity.subject.id, student.grade_id), values);
+          planner.part(parts, student.student.full_name, { student_id: student.student.id, subject_id: activity.subject.id, field }, activity[field], { label: activity.subject.name, hint: REPORT_TEXT_FIELD_LABEL[field as unknown as ReportTextField] }, resolveText(items, field as unknown as ReportTextField, 0, activity.subject.id, student.grade_id), values);
         }
       }
     }
