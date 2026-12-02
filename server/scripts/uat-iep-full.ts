@@ -1,3 +1,4 @@
+import { IepReadiness } from "../src/generated/prisma/client";
 import { SCHOOL_TIME_ZONE } from "../src/constants/attendance";
 import { actorById } from "../src/dev-stack/actors";
 import { principalOf } from "../src/dev-stack/seed-app";
@@ -42,6 +43,8 @@ try {
   // Writes the semester again over a student that has it already, after taking away what the IEP of the student held.
   if (process.argv.includes("--reset")) await resetIepOfStudent(student.id);
   const result = await seedIepFull({ today: todayIn(SCHOOL_TIME_ZONE), studentId: student.id, teacher, coordinator, director });
+  // The plan of the month that is now is ready too, so the reports are open to read: a plan that is not ready keeps them behind a page that says so.
+  await prismaClient.iepPlan.updateMany({ where: { student_id: student.id, closed_at: null }, data: { readiness: IepReadiness.READY } });
   console.log(JSON.stringify({ student: student.full_name, studentId: student.id, ...result }, null, 2));
 } catch (error) {
   console.error(`UAT IEP full failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);

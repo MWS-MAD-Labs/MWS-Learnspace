@@ -293,6 +293,7 @@
 <style lang="scss">
   // Dark on white, set for A4 like the sheets the school already uses: bordered tables, a shaded heading row, the serif for the words.
   .framed {
+    padding: 5mm;
     border: 1.2mm solid transparent;
     border-image: linear-gradient(90deg, var(--sheet-purple) 0 14.28%, var(--sheet-indigo) 0 28.56%, var(--sheet-blue) 0 42.84%, var(--sheet-green) 0 57.12%, var(--sheet-yellow) 0 71.4%, var(--sheet-orange) 0 85.68%, var(--sheet-red) 0) 1;
   }
