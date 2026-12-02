@@ -164,7 +164,7 @@ export class StudentReportService {
   }
 
   // The report of the month must exist; the writers of each subject and the homeroom teachers are those of now.
-  private static async open(classId: string, month: string, principal: AuthPrincipal) {
+  static async open(classId: string, month: string, principal: AuthPrincipal) {
     const subjects = await ClassSubjectService.forClass(classId, principal);
     const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);

@@ -1,0 +1,19 @@
+import type { ClassNarrativeStatus } from "../generated/prisma/client";
+import type { NarrativePart } from "../constants/class-narrative";
+
+export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
+
+export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; focus: string; version: number; can_write: boolean; groups: NarrativeGroupResponse[] };
+
+export type ClassNarrativeResponse = {
+  status: ClassNarrativeStatus | null;
+  version: number;
+  subjects: NarrativeSubjectResponse[];
+  can_submit: boolean;
+  can_decide: boolean;
+};
+
+export type NarrativeReviewResponse = { decision: string; comment: string; actor_name: string; created_at: string };
+
+// What approving did to the reports of the students: the parts written, and the parts left as they were or too long.
+export type NarrativeApplyResponse = { written: number; kept: number; too_long: number };

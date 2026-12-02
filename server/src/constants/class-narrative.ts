@@ -20,5 +20,12 @@ export enum ClassNarrativeErrorMessage {
   GROUP_WITHOUT_STUDENTS = "A group names at least one student, or is the rest",
   STUDENT_REPEATED = "A student is in two groups of a subject",
   CLOSING_TOO_LONG = "The closing is too long",
+  KIND_UNSUPPORTED = "Only the narrative of a monthly report is available for now",
+  NARRATIVE_NOT_FOUND = "The narrative has not been started",
+  NOT_EDITABLE = "The narrative is with the editor or approved and cannot be changed",
+  NOT_WAITING = "The narrative is not waiting for the editor",
+  NOT_COMPLETE = "Every subject must have its narrative written before it is sent",
+  PART_NOT_FOR_SUBJECT = "Only the accomplishments are written for a subject the homeroom teacher does not hold",
+  UNKNOWN_STUDENT = "A student named is not in this class",
   REASON_REQUIRED = "A reason is required to write a part for one student",
 }
