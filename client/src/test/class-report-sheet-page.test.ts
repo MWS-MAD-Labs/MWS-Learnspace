@@ -63,25 +63,39 @@ describe("the sheet of a student for the month", () => {
     render(SheetPage);
 
     expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
-    // One Kop, at the top of the first page.
+    // One head, the band of the school, at the top of the first page.
     expect(screen.getAllByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toHaveLength(1);
     expect(screen.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
-    // Under Learning Focus and under Highlights a subject is a heading of its own, and its words are the paragraph below it, not run on from the name.
-    const math = screen.getAllByRole("heading", { name: "Mathematics", level: 3 });
-    expect(math).toHaveLength(2);
-    expect(math[0]!.nextElementSibling).toHaveTextContent("Circles and volume.");
-    expect(math[1]!.nextElementSibling).toHaveTextContent("Good with circles.");
+    // The focus and the highlight of a subject are the cells of its row.
+    const math = within(within(screen.getAllByRole("table")[0]!).getByRole("row", { name: /Mathematics/ }));
+    expect(math.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
+    expect(math.getByText("Good with circles.", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Your progress is clear, Ana!")).toBeInTheDocument();
     // Art has no focus, no highlight, and the goals are empty: each says so.
     expect(screen.getAllByText("Not written yet.").length).toBe(3);
   });
 
+  it("has the profile of the student as the Mid Semester report has it, and none when the copy has none", async () => {
+    const { unmount } = render(SheetPage);
+    expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
+    expect(screen.queryByText("STUDENT PROFILE")).toBeNull();
+    unmount();
+
+    mockApi({ [classReportSheetPath(CLASS_ID, MONTH, ANA)]: [ok({ ...sheet, profile: { birth_date: "2014-03-12", father: "Budi Lestari", mother: "Sari Lestari", father_phone: "0811", mother_phone: null, address: "Jl. Melati 1" } })] });
+    render(SheetPage);
+    expect(await screen.findByText("STUDENT PROFILE")).toBeInTheDocument();
+    expect(screen.getByText("12 March 2014")).toBeInTheDocument();
+    expect(screen.getByText("Budi Lestari")).toBeInTheDocument();
+    expect(screen.getByText("Jl. Melati 1")).toBeInTheDocument();
+  });
+
   it("has a table for each scale with the level of the student checked", async () => {
     render(SheetPage);
     await screen.findByRole("heading", { name: "Ana Lestari" });
-    const first = within(screen.getAllByRole("table")[0]!);
+    const first = within(screen.getAllByRole("table")[1]!);
 
-    expect(screen.getAllByRole("table")).toHaveLength(2);
+    // The focus and highlight table, then a table of objectives for each scale.
+    expect(screen.getAllByRole("table")).toHaveLength(3);
     expect(first.getByRole("columnheader", { name: "Thriving" })).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /Identify parts of a circle/ })).getByLabelText("Thriving")).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /Identify surrealism art/ })).queryByLabelText("Achieved")).toBeNull();

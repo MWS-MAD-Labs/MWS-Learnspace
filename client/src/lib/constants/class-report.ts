@@ -259,6 +259,8 @@ export const SCALE_LABEL: Record<ReportScale, string> = {
 
 export enum ReportSheetText {
   TITLE = "Monthly Report",
+  LEVELS = "KINDERGARTEN | ELEMENTARY | JUNIOR HIGH",
+  SUBJECT = "Subject",
   ABOUT = "About this report",
   ACTIONS = "Actions on the sheet",
   PRINT = "Print",

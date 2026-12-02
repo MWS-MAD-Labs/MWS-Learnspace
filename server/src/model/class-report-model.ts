@@ -156,9 +156,14 @@ export type ClassReportProgressResponse = {
 };
 
 // One student for one month, whole, as the sheet and the PDF are made from it.
+// The profile on the cover of a report.
+export type StudentProfile = { birth_date: string | null; father: string | null; mother: string | null; father_phone: string | null; mother_phone: string | null; address: string | null };
+
 export type ClassReportSheetResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
   class: { id: string; name: string };
+  // Missing from the copies kept before the profile was on the sheet.
+  profile?: StudentProfile;
   month: string;
   status: ClassReportStatus;
   subjects: { subject: { id: string; name: string }; scale: ReportScale; focus: string; objectives: ReportObjective[]; highlight: string; levels: Record<string, number> }[];

@@ -1,3 +1,4 @@
+import type { StudentProfile } from "./class-report-model";
 import type { PeriodKind } from "../constants/class-report";
 import type { ClassReportStatus, ReportPillar } from "../generated/prisma/client";
 import type { ReportSubjectSource } from "../constants/class-report";
@@ -89,7 +90,7 @@ export type MidSemesterSheetResponse = {
   // `kind` is missing from the copies kept before the Semester report was, which are all Mid Semester ones.
   semester: { id: string; name: string; position: number; kind?: PeriodKind };
   status: ClassReportStatus;
-  profile: { birth_date: string | null; father: string | null; mother: string | null; father_phone: string | null; mother_phone: string | null; address: string | null };
+  profile: StudentProfile;
   health: MidHealthResponse;
   // The formal photo of the cover, and the signature photo of the Life @ Millennia WS page.
   formal_photo: { id: string; name: string } | null;

@@ -2,9 +2,9 @@
   import { Check } from "@lucide/svelte";
   import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
   import SchoolFooter from "#lib/components/iep/print/SchoolFooter.svelte";
-  import SchoolLetterhead from "#lib/components/iep/print/SchoolLetterhead.svelte";
-  import { ClassReportStatus, ClassReportText, ReportSheetText } from "#lib/constants/class-report.ts";
+  import { ClassReportStatus, ClassReportText, ReportSheetText, SheetPageText } from "#lib/constants/class-report.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
+  import { nameInitials, sheetDate } from "#lib/utils/mid-sheet.ts";
   import { orderedPhotos } from "#lib/utils/class-report-photos.ts";
   import { sheetTables } from "#lib/utils/class-report-sheet.ts";
   import type { ReportSheet } from "#lib/validation/class-report.ts";
@@ -19,6 +19,20 @@
   const tables = $derived(sheetTables(sheet));
   const photos = $derived(photoPath ? orderedPhotos(sheet.photos) : []);
   const draft = $derived(!forFamily && sheet.status !== ClassReportStatus.APPROVED);
+  // The profile of the student as on the cover of the Mid Semester report; a copy kept before it was on the sheet has none.
+  const profile = $derived(
+    sheet.profile
+      ? ([
+          [SheetPageText.NAME, sheet.student.full_name],
+          [SheetPageText.BIRTH, sheetDate(sheet.profile.birth_date)],
+          [SheetPageText.FATHER, sheet.profile.father ?? ""],
+          [SheetPageText.MOTHER, sheet.profile.mother ?? ""],
+          [SheetPageText.FATHER_CONTACT, sheet.profile.father_phone ?? ""],
+          [SheetPageText.MOTHER_CONTACT, sheet.profile.mother_phone ?? ""],
+          [SheetPageText.ADDRESS, sheet.profile.address ?? ""],
+        ] as const)
+      : null,
+  );
   const home = $derived([
     { title: ClassReportText.AREAS_OF_GROWTH, text: sheet.areas_of_growth },
     { title: ClassReportText.GOALS_NEXT_MONTH, text: sheet.goals_next_month },
@@ -31,27 +45,58 @@
   {#if text.trim() !== ""}<p class="words">{text}</p>{:else}<p class="words empty">{ClassReportText.NOT_WRITTEN}</p>{/if}
 {/snippet}
 
-<!-- A subject is a small heading of its own and its words are the paragraph below it. -->
-{#snippet byline(name: string, text: string)}
-  <h3>{name}</h3>
-  {@render words(text)}
+<!-- The head of the report as the Mid Semester one has it: the maroon band with the logo, the name of the school and what this is. -->
+{#snippet banner()}
+  <div class="banner">
+    <img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />
+    <div>
+      <strong>{SCHOOL_LETTERHEAD.NAME.toUpperCase()}</strong>
+      <span>{ReportSheetText.LEVELS}</span>
+      <b>{ReportSheetText.TITLE} | {sheet.class.name} | {monthLabel(sheet.month)}{draft ? ` | ${ReportSheetText.DRAFT}` : ""}</b>
+    </div>
+  </div>
+  <div class="rainbow" aria-hidden="true"></div>
+  {#if profile}
+    <div class="profile">
+      <div class="facts">
+        <h2>{SheetPageText.PROFILE.toUpperCase()}</h2>
+        <dl>
+          {#each profile as [name, value] (name)}
+            <div><dt>{name}</dt><dd>{value}</dd></div>
+          {/each}
+        </dl>
+      </div>
+      <div class="circle" aria-hidden="true"><span>{nameInitials(sheet.student.full_name)}</span></div>
+    </div>
+  {:else}
+    <h1>{sheet.student.full_name}</h1>
+  {/if}
 {/snippet}
 
 {#snippet written()}
-  <h2>{ClassReportText.LEARNING_FOCUS}</h2>
-  {#each sheet.subjects as entry (entry.subject.id)}
-    {@render byline(entry.subject.name, entry.focus)}
-  {/each}
+  <table class="focus">
+    <thead>
+      <tr><th scope="col">{ReportSheetText.SUBJECT}</th><th scope="col">{ClassReportText.LEARNING_FOCUS}</th><th scope="col">{ClassReportText.HIGHLIGHT}</th></tr>
+    </thead>
+    <tbody>
+      {#each sheet.subjects as entry (entry.subject.id)}
+        <tr>
+          <th scope="row">{entry.subject.name}</th>
+          <td class:empty={entry.focus.trim() === ""}>{entry.focus.trim() === "" ? ClassReportText.NOT_WRITTEN : entry.focus}</td>
+          <td class:empty={entry.highlight.trim() === ""}>{entry.highlight.trim() === "" ? ClassReportText.NOT_WRITTEN : entry.highlight}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
 
-  <h2>{ClassReportText.HIGHLIGHT}</h2>
-  {#each sheet.subjects as entry (entry.subject.id)}
-    {@render byline(entry.subject.name, entry.highlight)}
-  {/each}
-
-  {#each home as part (part.title)}
-    <h2>{part.title}</h2>
-    {@render words(part.text)}
-  {/each}
+  <div class="home">
+    {#each home as part (part.title)}
+      <section>
+        <h3>{part.title}</h3>
+        {@render words(part.text)}
+      </section>
+    {/each}
+  </div>
   {#if sheet.closing.trim() !== ""}<p class="closing">{sheet.closing}</p>{/if}
 {/snippet}
 
@@ -94,13 +139,7 @@
   <article class="document screen">
     <div class="ground" aria-hidden="true"></div>
     <div class="panel">
-      <header class="head">
-        <div>
-          <h1>{sheet.student.full_name}</h1>
-          <p class="about">{sheet.class.name} | {monthLabel(sheet.month)}{draft ? ` | ${ReportSheetText.DRAFT}` : ""}</p>
-        </div>
-        <img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />
-      </header>
+      {@render banner()}
       <section class="leaf">{@render written()}</section>
       {#if tables.length > 0}<section class="leaf">{@render objectives()}</section>{/if}
       {#if photoPath && photos.length > 0}<section class="leaf documentation">{@render documentation()}</section>{/if}
@@ -110,9 +149,7 @@
 {:else}
   <article class="document">
     <section class="page">
-      <SchoolLetterhead />
-      <h1>{sheet.student.full_name}</h1>
-      <p class="about">{sheet.class.name} | {monthLabel(sheet.month)}{draft ? ` | ${ReportSheetText.DRAFT}` : ""}</p>
+      {@render banner()}
       {@render written()}
     </section>
     {#if tables.length > 0}
@@ -156,12 +193,6 @@
     text-align: center;
     font-size: 16pt;
     font-weight: 700;
-  }
-
-  .about {
-    margin: 0 0 4mm;
-    text-align: center;
-    color: var(--color-text-muted);
   }
 
   h2 {
@@ -294,37 +325,6 @@
       background: var(--sheet-panel);
     }
 
-    .head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
-      padding: var(--space-3) var(--space-5);
-      border-radius: var(--radius-md);
-      background: var(--sheet-head);
-      text-align: center;
-
-      div {
-        flex: 1;
-      }
-
-      h1 {
-        margin: 0;
-        font-size: var(--text-2xl);
-        text-shadow: 2px 2px 0 var(--sheet-shadow);
-      }
-
-      .about {
-        margin: 0;
-        font-weight: 700;
-      }
-
-      img {
-        width: 3.5rem;
-        height: auto;
-      }
-    }
-
     .leaf {
       padding: var(--space-5);
       border: 1.5px solid var(--color-primary);
@@ -337,6 +337,157 @@
       color: var(--sheet-note);
       font-size: var(--text-sm);
       text-align: center;
+    }
+  }
+
+  // The head: the maroon band, the rainbow under it, and the profile, as the cover of the Mid Semester report.
+  .banner {
+    display: flex;
+    gap: var(--space-5);
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    background: var(--color-primary);
+    color: var(--color-surface);
+    font-family: var(--font-body);
+    text-align: center;
+
+    img {
+      width: 4.5rem;
+      height: auto;
+    }
+
+    div {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5mm;
+    }
+
+    strong {
+      font-size: 16pt;
+    }
+
+    span {
+      font-size: 8pt;
+    }
+  }
+
+  .rainbow {
+    height: 1.2mm;
+    margin-bottom: 4mm;
+    background: linear-gradient(90deg, var(--sheet-purple) 0 14.28%, var(--sheet-indigo) 0 28.56%, var(--sheet-blue) 0 42.84%, var(--sheet-green) 0 57.12%, var(--sheet-yellow) 0 71.4%, var(--sheet-orange) 0 85.68%, var(--sheet-red) 0);
+  }
+
+  .profile {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-5);
+    align-items: center;
+    margin-bottom: 4mm;
+
+    @media (max-width: 40rem) {
+      grid-template-columns: 1fr;
+      justify-items: center;
+    }
+  }
+
+  .facts {
+    width: 100%;
+
+    h2 {
+      margin: 0 0 2mm;
+      text-decoration: underline;
+    }
+
+    dl {
+      display: grid;
+      gap: 0.6mm;
+      margin: 0;
+    }
+
+    div {
+      display: grid;
+      grid-template-columns: 9rem 1fr;
+      gap: var(--space-3);
+      align-items: center;
+    }
+
+    dt {
+      padding: 1mm 2mm;
+      background: var(--sheet-profile);
+      color: var(--color-surface);
+      font-size: 9.5pt;
+    }
+
+    dd {
+      margin: 0;
+      color: var(--color-primary);
+      font-weight: 700;
+    }
+  }
+
+  .circle {
+    display: grid;
+    place-items: center;
+    width: 8rem;
+    height: 8rem;
+    border: 4px solid var(--sheet-gold);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--sheet-head);
+    font-family: var(--font-body);
+    font-size: var(--text-2xl);
+    font-weight: 700;
+  }
+
+  // What the class did and what the student did, a row for each subject.
+  .focus {
+    th,
+    td {
+      padding: 2mm 3mm;
+    }
+
+    thead th {
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+      text-align: center;
+    }
+
+    tbody th {
+      width: 24mm;
+      color: var(--color-primary);
+      text-align: left;
+    }
+
+    td {
+      text-align: justify;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .home {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 4mm 0;
+    border: 0.3mm solid var(--color-primary);
+    break-inside: avoid;
+
+    section {
+      padding: 2mm 3mm;
+      border: 0.15mm solid var(--color-primary);
+    }
+
+    h3 {
+      margin: 0 0 0.5mm;
+      color: var(--color-primary);
+    }
+
+    .words {
+      margin: 0;
+    }
+
+    @media (max-width: 40rem) {
+      grid-template-columns: 1fr;
     }
   }
 </style>

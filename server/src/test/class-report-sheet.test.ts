@@ -103,6 +103,9 @@ describe("the sheet and the PDF of a student for the month", () => {
   it("has the Kop at the head of the first page, the words of the teachers, and a table for each scale with the level marked", async () => {
     const sheet = (await call<ClassReportSheetResponse>("GET", sheetUrl(ana), await signIn(homeroom))).body.data!;
 
+    // The profile of the student is on the sheet, as on the cover of the Mid Semester report.
+    expect(sheet.profile).toEqual({ birth_date: null, father: null, mother: null, father_phone: null, mother_phone: null, address: null });
+
     const document = classReportDocument(sheet);
     const text = JSON.stringify(document);
 
@@ -118,7 +121,10 @@ describe("the sheet and the PDF of a student for the month", () => {
     expect(text).toContain(`"text":"${testSubject("Math")}","bold":true`);
     expect(text).not.toContain(`"text":"${testSubject("Math")}  "`);
     const tables = JSON.stringify(document.content).match(/"headerRows":1/g) ?? [];
-    expect(tables).toHaveLength(2);
+    // The focus and the highlight of the subjects in one table, then a table of objectives for each scale.
+    expect(tables).toHaveLength(3);
+    expect(text).toContain("STUDENT PROFILE");
+    expect(text).toContain('"text":"Learning Focus"');
     // The names of the levels of both scales head their tables, and the level reached is marked with a cross.
     for (const name of ["Exploring", "Emerging", "Thriving", "Beginner", "Developing", "Achieved"]) expect(text).toContain(name);
     expect(text).toContain('"text":"X"');

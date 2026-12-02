@@ -186,6 +186,8 @@ export const reportSheetResponseSchema = z.object({
   data: z.object({
     student: z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), gender: z.enum(Gender) }),
     class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX) }),
+    // Missing from the copies kept before the profile was on the sheet.
+    profile: z.object({ birth_date: z.string().nullable(), father: z.string().nullable(), mother: z.string().nullable(), father_phone: z.string().nullable(), mother_phone: z.string().nullable(), address: z.string().nullable() }).optional(),
     month: z.string(),
     status: z.enum(ClassReportStatus),
     subjects: z

@@ -6,6 +6,7 @@ import type { ClassReportSheetResponse, ReportObjective } from "../model/class-r
 import { classReportFileName, renderClassReportPdf } from "../utils/class-report-pdf";
 import { pdfHeaders } from "../utils/pdf-kit";
 import { ClassReportPhotoService } from "./class-report-photo-service";
+import { StudentProfileService } from "./student-profile-service";
 import { StudentReportService } from "./student-report-service";
 
 // One student for one month, whole, for the sheet and the PDF. The report of the month must exist; it is read, never made.
@@ -35,9 +36,11 @@ export class ClassReportSheetService {
         return { subject: { id: section.subject_id, name: section.subject_name }, scale: section.scale, focus: section.focus, objectives: section.objectives as unknown as ReportObjective[], highlight: own?.highlight ?? "", levels: (own?.levels ?? {}) as Record<string, number> };
       })
       .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
+    const found = await StudentProfileService.of(report.class.id, studentId);
     return {
       student,
       class: report.class,
+      ...(found ? { profile: found.profile } : {}),
       month: report.month.toISOString().slice(0, 7),
       status: report.status,
       subjects,

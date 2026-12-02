@@ -7,10 +7,10 @@ import { mediaStorage } from "../lib/media-storage";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { MidSemesterSheetResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
 import { Permission } from "../permissions";
-import { formatIsoDate } from "../utils/date";
 import { CIRCLE, midSemesterFileName, renderMidSemesterPdf } from "../utils/mid-semester-pdf";
 import { pdfHeaders } from "../utils/pdf-kit";
 import { MidSemesterReportService } from "./mid-semester-report-service";
+import { StudentProfileService } from "./student-profile-service";
 import sharp from "sharp";
 
 // The Mid Semester report of one student as it is read and printed: the profile on the cover, then the activities under their pillars with the gallery of each.
@@ -31,17 +31,14 @@ export class MidSemesterSheetService {
   }
 
   private static async assemble(classId: string, studentId: string, report: MidStudentReportResponse): Promise<MidSemesterSheetResponse> {
-    const row = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId }, select: { birth_date: true, address: true, class: { select: { name: true } } } });
-    if (!row) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
-    // The father and the mother with the number of each; the first of each kind, the primary one first.
-    const parents = await prismaClient.guardian.findMany({ where: { student_id: studentId, is_active: true, relationship: { in: ["FATHER", "MOTHER"] } }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }], select: { relationship: true, full_name: true, phone: true } });
-    const parent = (relationship: "FATHER" | "MOTHER") => parents.find((guardian) => guardian.relationship === relationship);
+    const found = await StudentProfileService.of(classId, studentId);
+    if (!found) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
     return {
       student: { id: report.student.id, full_name: report.student.full_name, nick_name: report.student.nick_name },
-      class: { name: row.class?.name ?? "", label: report.class_label ?? row.class?.name ?? "" },
+      class: { name: found.className, label: report.class_label ?? found.className },
       semester: report.semester,
       status: report.status,
-      profile: { birth_date: row.birth_date ? formatIsoDate(row.birth_date) : null, father: parent("FATHER")?.full_name ?? null, mother: parent("MOTHER")?.full_name ?? null, father_phone: parent("FATHER")?.phone ?? null, mother_phone: parent("MOTHER")?.phone ?? null, address: row.address },
+      profile: found.profile,
       health: { height_cm: report.health.height_cm, weight_kg: report.health.weight_kg, bmi: report.health.bmi, measures_known: report.health.measures_known, attendance: report.health.attendance, vaccines: report.health.vaccines, health_info: report.health.health_info, dietary_habits: report.health.dietary_habits },
       formal_photo: report.formal_photo,
       main_photo: report.main_photo,
