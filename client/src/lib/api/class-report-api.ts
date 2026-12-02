@@ -1,10 +1,12 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind, type ReportTextField, type ReportTextKind } from "#lib/constants/class-report.ts";
-import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportTextsPath, classReportTextSubjectsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { classReportFillPath, midReportFillPath, ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportTextsPath, classReportTextSubjectsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
+  reportFillResponseSchema,
+  type ReportFillResult,
   gradeSetupResponseSchema,
   classReportQueueResponseSchema,
   classReportTextResponseSchema,
@@ -209,4 +211,13 @@ export async function uploadMidMainPhoto(classId: string, semesterId: string, st
 
 export async function deleteMidMainPhoto(classId: string, semesterId: string, studentId: string, slot: MidPhotoSlot, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
   return change(await deleteJsonWithRefresh(midReportMainPhotoPath(classId, semesterId, studentId, slot, kind)), [HttpStatus.OK], parseMidStudent);
+}
+
+// Texts put into many students at once: the server fills only the parts that are still empty and tells what it left.
+export async function fillClassReport(classId: string, month: string, entries: readonly object[]): Promise<ChangeResult<ReportFillResult>> {
+  return change(await postJsonWithRefresh(classReportFillPath(classId, month), { entries }), [HttpStatus.OK], (body) => reportFillResponseSchema.safeParse(body).data?.data ?? null);
+}
+
+export async function fillMidReport(classId: string, semesterId: string, entries: readonly object[], kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<ReportFillResult>> {
+  return change(await postJsonWithRefresh(midReportFillPath(classId, semesterId, kind), { entries }), [HttpStatus.OK], (body) => reportFillResponseSchema.safeParse(body).data?.data ?? null);
 }

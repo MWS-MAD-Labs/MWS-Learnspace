@@ -202,6 +202,10 @@ export const LIMITS = {
   REPORT_OBJECTIVE_MAX: 300,
   REPORT_OBJECTIVES_MAX: 12,
   REPORT_TEXT_MAX: 4000,
+  // Parts put in at once for a class (the server holds the same), how many go in one request, and how many students are read together.
+  REPORT_FILL_ENTRIES_MAX: 2000,
+  REPORT_FILL_BATCH: 500,
+  REPORT_FILL_READ_PARALLEL: 4,
   REPORT_CLOSING_MAX: 200,
   REPORT_COMMENT_MAX: 2000,
   REPORT_PHOTOS_MAX: 7,

@@ -3278,3 +3278,31 @@ export enum PcMentorText {
   CONFLICT = "Someone saved this first. The report is loaded again; check it and save once more.",
   READ_ONLY = "This report can no longer be changed.",
 }
+
+// Putting the texts of Narrative Texts into the students of a class at once.
+export enum ReportFillText {
+  BUTTON = "Fill From Narrative Texts",
+  TITLE = "Fill From Narrative Texts",
+  READING = "Reading the students",
+  FAILED = "The students could not be read.",
+  SUMMARY_ONE = "part will be filled for",
+  SUMMARY_MANY = "parts will be filled for",
+  STUDENTS_ONE = "student.",
+  STUDENTS_MANY = "students.",
+  NOTHING = "Nothing to fill: every part you write is already written, or has no Narrative Text yet.",
+  LEFT_OUT = "Left out",
+  STUDENT = "Student",
+  PARTS = "Parts",
+  PARTS_OF = "Parts to fill for",
+  CONFIRM = "Fill",
+  CLOSE = "Close",
+  DONE = "parts filled.",
+  PARTIAL = "Some parts were left out by the server.",
+  SKIP_ALREADY_WRITTEN = "Already written",
+  SKIP_NO_LEVEL = "No level marked yet",
+  SKIP_NO_TEXT = "No Narrative Text for it yet",
+  SKIP_TOO_LONG = "Longer than the box holds",
+  SKIP_NOT_WRITER = "Not written by you",
+  SKIP_OTHER = "Left out by the server",
+  HOMEROOM_PART = "Homeroom Teacher",
+}

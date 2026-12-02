@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportScale, ReportTextField, ReportTextKind } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportFillSkip, ReportScale, ReportTextField, ReportTextKind } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -244,3 +244,11 @@ export type StudentPublications = z.infer<typeof studentPublicationsResponseSche
 export type ReportDelivery = NonNullable<ClassReport["delivery"]>;
 
 export type ReportPhoto = StudentReport["photos"][number];
+
+export const reportFillResponseSchema = z.object({
+  data: z.object({
+    filled: z.number().int().min(0),
+    skipped: z.array(z.object({ reason: z.enum(ReportFillSkip), count: z.number().int().min(0) })).max(Object.keys(ReportFillSkip).length),
+  }),
+});
+export type ReportFillResult = z.infer<typeof reportFillResponseSchema>["data"];

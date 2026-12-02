@@ -9,6 +9,7 @@
   import MidActivityList from "#lib/components/class-report/MidActivityList.svelte";
   import MidOverview from "#lib/components/class-report/MidOverview.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
+  import ReportFillButton from "#lib/components/class-report/ReportFillButton.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -19,6 +20,8 @@
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { periodReviewDriver } from "#lib/stores/mid-report-driver.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
+  import { session } from "#lib/stores/session.svelte.ts";
+  import { mayFill } from "#lib/utils/class-report-fill.ts";
   import { midRailRows, midStudentsDone } from "#lib/utils/mid-report.ts";
 
   // Which of the two reports of a semester the page is of.
@@ -51,6 +54,11 @@
 {:else if report.status === LoadStatus.OK && report.report && report.overview}
   <ReportShell {side}>
     <ClassReportReviewBar {review} studentRoute={(id, student, semester) => classMidReportStudentRoute(id, student, semester, kind)} />
+    {#if mayFill(session.user?.permissions ?? [], report.report.status)}
+      {#key `${classId}-${report.semesterId}`}
+        <ReportFillButton {classId} source={{ kind, semesterId: report.semesterId }} studentIds={() => report.overview?.students.map((row) => row.id) ?? []} onfilled={() => void report.load(asked)} />
+      {/key}
+    {/if}
     <IepDocSection plain id="mid-overview" number={1} title={MidReportText.STUDENTS}>
       <MidOverview {kind} {classId} semesterId={report.semesterId} overview={report.overview} />
     </IepDocSection>

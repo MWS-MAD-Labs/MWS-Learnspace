@@ -701,3 +701,14 @@ export const PERIOD_KIND_CONFIG: Record<PeriodKind, { apiSegment: string; routeS
   [PeriodKind.MID_SEMESTER]: { apiSegment: "mid-semester-reports", routeSegment: "mid-semester", title: "Mid Semester" },
   [PeriodKind.SEMESTER]: { apiSegment: "semester-reports", routeSegment: "semester", title: "Semester" },
 };
+
+// Why a part is left out when texts are put into a class at once, in the plan and in the answer of the server.
+export enum ReportFillSkip {
+  ALREADY_WRITTEN = "ALREADY_WRITTEN",
+  NO_LEVEL = "NO_LEVEL",
+  NO_TEXT = "NO_TEXT",
+  TOO_LONG = "TOO_LONG",
+  NOT_WRITER = "NOT_WRITER",
+  UNKNOWN_STUDENT = "UNKNOWN_STUDENT",
+  UNKNOWN_SUBJECT = "UNKNOWN_SUBJECT",
+}

@@ -284,6 +284,9 @@ export const pcMentorActivityPath = (studentId: string, period: string, semester
 export const pcMentorPhotosPath = (studentId: string, period: string, semesterId: string, subjectId: string): PcMentorPath => `${pcMentorActivityPath(studentId, period, semesterId, subjectId)}/photos`;
 export const pcMentorPhotoPath = (studentId: string, period: string, semesterId: string, subjectId: string, photoId: string): PcMentorPath => `${pcMentorPhotosPath(studentId, period, semesterId, subjectId)}/${encodeURIComponent(photoId)}`;
 
+export const classReportFillPath = (classId: string, month: string): ClassReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/monthly-reports/${encodeURIComponent(month)}/fill`;
+export const midReportFillPath = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/fill`;
+
 export type ApiUrl =
   | PcMentorPath
   | ApiPath
