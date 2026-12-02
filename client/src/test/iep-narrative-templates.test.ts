@@ -19,7 +19,7 @@ vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://app.test/iep/narratives") } }));
 
 const { default: Insert } = await import("#lib/components/iep/IepNarrativeInsert.svelte");
-const { default: NarrativesPage } = await import("../routes/(app)/iep/narratives/+page.svelte");
+const { default: NarrativesPage } = await import("../routes/(app)/narrative-texts/iep/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const item = (score: number, text: string, version = 1) => ({ score, text, version });

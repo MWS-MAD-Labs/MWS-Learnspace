@@ -54,7 +54,7 @@
         <div class="bar">
           <p class="summary">{summary}</p>
           <div class="tools">
-            {#if writer}<Button label={IepNarrativeText.OPEN} variant={ButtonVariant.OUTLINE} onclick={() => goto(Route.IEP_NARRATIVES)} />{/if}
+            {#if writer}<Button label={IepNarrativeText.OPEN} variant={ButtonVariant.OUTLINE} onclick={() => goto(Route.NARRATIVE_TEXTS_IEP)} />{/if}
             {#if coordinator}<Button label={IepCatalogText.OPEN} variant={ButtonVariant.OUTLINE} onclick={() => goto(Route.IEP_CATALOG)} />{/if}
             <div class="filter">
               <Select id="iep-status" label={IepListText.FILTER_STATUS} hideLabel options={statusOptions} value={list.filter} onchange={(value) => list.setFilter(value)} />

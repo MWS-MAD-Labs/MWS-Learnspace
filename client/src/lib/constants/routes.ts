@@ -13,7 +13,6 @@ export enum Route {
   OBSERVATION_AUDIT = "/observation-audit",
   IEP = "/iep",
   IEP_CATALOG = "/iep/catalog",
-  IEP_NARRATIVES = "/iep/narratives",
   IEP_REPORTS = "/iep/reports",
   DIRECTORY = "/directory",
   DIRECTORY_TEACHERS = "/directory/teachers",
@@ -23,7 +22,9 @@ export enum Route {
   MTSS_CATALOG = "/mtss-catalog",
   REPORT_SUBJECTS = "/report-subjects",
   CLASS_REPORT_REVIEW = "/class-report-review",
-  CLASS_REPORT_TEXTS = "/class-report-texts",
+  NARRATIVE_TEXTS = "/narrative-texts",
+  NARRATIVE_TEXTS_IEP = "/narrative-texts/iep",
+  NARRATIVE_TEXTS_REPORT = "/narrative-texts/report",
   PC_STUDENTS = "/pc-students",
 }
 

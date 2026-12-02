@@ -36,7 +36,6 @@
 
 {#if allowed}
   <section class="page">
-    <h1>{LevelTextText.TITLE}</h1>
     <p class="muted">{LevelTextText.INTRO}</p>
     <Card>
       <section class="info" aria-labelledby="level-tokens-title">
@@ -106,13 +105,8 @@
     gap: var(--space-4);
   }
 
-  h1,
   h2 {
     margin: 0;
-  }
-
-  h1 {
-    font-size: var(--text-lg);
   }
 
   h2 {

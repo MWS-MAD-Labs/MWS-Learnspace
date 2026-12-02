@@ -43,7 +43,6 @@ export enum NavLabel {
   HOLIDAYS = "School Holidays",
   OBSERVATIONS = "Observations",
   IEP = "IEP",
-  IEP_NARRATIVES = "Narrative Texts",
   DIRECTORY = "Directory",
   OBSERVATION_LOG = "Observation Log",
   SCHOOL_HOURS = "School Hours",
@@ -52,7 +51,7 @@ export enum NavLabel {
   MTSS_CATALOG = "MTSS Catalog",
   REPORT_SUBJECTS = "Report Subjects",
   CLASS_REPORT_REVIEW = "Class Report Review",
-  CLASS_REPORT_TEXTS = "Level Texts",
+  NARRATIVE_TEXTS = "Narrative Texts",
   PC_STUDENTS = "PC Students",
 }
 
@@ -3162,8 +3161,16 @@ export enum IepRevisionText {
   SAVED_ERROR = "The point could not be saved.",
 }
 
+export enum NarrativeTextsText {
+  TITLE = "Narrative Texts",
+  NAVIGATION = "Narrative Texts sections",
+  TAB_IEP = "IEP",
+  TAB_REPORT = "Report",
+  FORBIDDEN = "Narrative Texts are for the people who write the IEP or the class reports.",
+}
+
 export enum IepNarrativeText {
-  TITLE = "My Narrative Texts",
+  TITLE = "Narrative Texts",
   INTRO = "Your own text for each score, used for all your students. Insert one into the narrative of a student, then change it there before saving. The name, class, period and teacher of the student can be written as tokens, which are replaced when you insert the text. Changing a text here does not change a report that was already written.",
   SAVE = "Save",
   CLEAR = "Clear",
@@ -3178,8 +3185,8 @@ export enum IepNarrativeText {
   SAVED = "Saved",
   FAILED = "Your texts could not be loaded.",
   LOADING = "Loading your texts...",
-  INSERT = "Insert From My Texts",
-  INSERT_TITLE = "Insert From My Texts",
+  INSERT = "Insert From Narrative Texts",
+  INSERT_TITLE = "Insert From Narrative Texts",
   INSERT_CONFIRM = "Insert",
   INSERT_HINT = "Choose a score. Your text for it replaces what is written in this narrative, and can be changed there before it is saved.",
   SUGGESTED = "Suggested",
@@ -3195,7 +3202,7 @@ export enum IepNarrativeText {
   GREETING_GUARDIAN = "Wali",
   AND = "dan",
   CLOSE = "Close",
-  OPEN = "My Narrative Texts",
+  OPEN = "Narrative Texts",
 }
 
 export enum IepTokenGroupText {

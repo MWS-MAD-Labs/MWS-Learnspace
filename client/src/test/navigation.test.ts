@@ -113,9 +113,9 @@ describe("visibleNavSections", () => {
     expect(has([Permission.USE, Permission.REPORT_APPROVE])).toBe(true);
   });
 
-  it("shows Level Texts only to whoever writes the class reports", () => {
+  it("shows Narrative Texts only to whoever writes the class reports", () => {
     const has = (permissions: Permission[]) =>
-      visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.CLASS_REPORT_TEXTS));
+      visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.NARRATIVE_TEXTS));
 
     expect(has([Permission.USE, Permission.REPORT_READ])).toBe(false);
     expect(has([Permission.USE, Permission.REPORT_MANAGE])).toBe(false);

@@ -32,7 +32,6 @@
 
 {#if allowed}
   <section class="page">
-    <h1>{IepNarrativeText.TITLE}</h1>
     <p class="muted">{IepNarrativeText.INTRO}</p>
     <Card>
       <section class="info" aria-labelledby="narrative-tokens-title">
@@ -95,13 +94,8 @@
     gap: var(--space-4);
   }
 
-  h1,
   h2 {
     margin: 0;
-  }
-
-  h1 {
-    font-size: var(--text-lg);
   }
 
   h2 {

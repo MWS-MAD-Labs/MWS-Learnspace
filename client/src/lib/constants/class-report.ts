@@ -72,7 +72,7 @@ export enum ClassReportQueueText {
 
 // The words a teacher keeps for each level, and putting one into what is written of a student.
 export enum LevelTextText {
-  TITLE = "My Texts",
+  TITLE = "Narrative Texts",
   INTRO = "Your own text for each part of a report, used for all your students. Insert one into what you write of a student, then change it there before saving. The name, class, month and teachers of the student can be written as words in braces, which are replaced when you insert the text. Changing a text here does not change what was already written.",
   LEVEL_ONE = "Level 1: Exploring or Beginner",
   LEVEL_TWO = "Level 2: Emerging or Developing",
@@ -89,8 +89,8 @@ export enum LevelTextText {
   SUBJECT_INFO = "To name the teacher of one subject, write the subject after the colon, for example {subject_teacher:Math}.",
   TOKEN_COLUMN = "Write",
   MEANING_COLUMN = "For",
-  INSERT = "Insert From My Texts",
-  INSERT_TITLE = "Insert From My Texts",
+  INSERT = "Insert From Narrative Texts",
+  INSERT_TITLE = "Insert From Narrative Texts",
   INSERT_CONFIRM = "Insert",
   INSERT_HINT = "Choose a level. Your text for it replaces what is written, and can be changed before it is saved.",
   SUGGESTED = "Suggested",

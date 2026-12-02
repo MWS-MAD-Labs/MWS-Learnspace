@@ -20,7 +20,7 @@ vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 
 const { default: TemplateInsert } = await import("#lib/components/class-report/TemplateInsert.svelte");
 const { default: ClearTextButton } = await import("#lib/components/ui/ClearTextButton.svelte");
-const { default: TextsPage } = await import("../routes/(app)/class-report-texts/+page.svelte");
+const { default: TextsPage } = await import("../routes/(app)/narrative-texts/report/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const item = (level: number, text: string, version = 1, field = "highlight", subject_id: string | null = null, kind = "MONTHLY") => ({ kind, field, level, subject_id, text, version });
@@ -115,7 +115,7 @@ describe("the page of the texts of the parts of the reports", () => {
     session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ] };
     render(TextsPage);
 
-    expect(screen.queryByRole("heading", { name: "My Texts" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Narrative Texts" })).toBeNull();
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
   });
 });
@@ -126,7 +126,7 @@ describe("putting the text of a level into what is written of a student", () => 
     const oninsert = vi.fn();
     render(TemplateInsert, { ...leveledProps, suggested: 3, oninsert });
 
-    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Insert From Narrative Texts/ }));
 
     expect(await screen.findByText("Reached the goal.")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Level 3.*Suggested/ })).toBeChecked();
@@ -164,7 +164,7 @@ describe("the words about the student in a text of a level", () => {
     const oninsert = vi.fn();
     render(TemplateInsert, { ...leveledProps, suggested: 2, values: classTextValues(student as never), oninsert });
 
-    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Insert From Narrative Texts/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
 
     expect(oninsert).toHaveBeenCalledWith("Indra is growing, {mother}.");
@@ -176,7 +176,7 @@ describe("the words about the student in a text of a level", () => {
     const oninsert = vi.fn();
     render(TemplateInsert, { ...leveledProps, suggested: 2, oninsert });
 
-    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Insert From Narrative Texts/ }));
 
     const option = (await screen.findByRole("radio", { name: /Level 2/ })).closest("label")!;
     expect(option.querySelector(".text")).toHaveAttribute("title", long);
@@ -189,7 +189,7 @@ describe("the words about the student in a text of a level", () => {
     mockApi({ [LIST]: [ok({ items: [item(3, "Reached the goal.")] })] });
     const oninsert = vi.fn();
     render(TemplateInsert, { ...leveledProps, suggested: 3, current: "Is starting.", oninsert });
-    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Insert From Narrative Texts/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
 
     await vi.waitFor(() => expect(confirm.request?.title).toBe("Replace What Is Written?"));
@@ -200,7 +200,7 @@ describe("the words about the student in a text of a level", () => {
 
     const again = vi.fn();
     render(TemplateInsert, { ...leveledProps, suggested: 3, current: "", oninsert: again });
-    await userEvent.click(screen.getByRole("button", { name: /Insert From My Texts/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Insert From Narrative Texts/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
     expect(again).toHaveBeenCalledWith("Reached the goal.");
   });
@@ -240,7 +240,7 @@ describe("the words for a part of a report, for a kind of report and a subject",
     const oninsert = vi.fn();
     render(TemplateInsert, { kind: ReportTextKind.MONTHLY, field: ReportTextField.FOCUS, subjectId: MATH, oninsert });
 
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts: Learning Focus" }));
+    await userEvent.click(screen.getByRole("button", { name: "Insert From Narrative Texts: Learning Focus" }));
     expect(await screen.findByText("Math focus.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Insert" }));
 
@@ -250,7 +250,7 @@ describe("the words for a part of a report, for a kind of report and a subject",
     mockApi({ [LIST]: [ok({ items: [item(0, "Text for all.", 1, "focus")] })] });
     const other = vi.fn();
     render(TemplateInsert, { kind: ReportTextKind.MONTHLY, field: ReportTextField.FOCUS, subjectId: "22222222-2222-4222-8222-222222222222", oninsert: other });
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts: Learning Focus" }));
+    await userEvent.click(screen.getByRole("button", { name: "Insert From Narrative Texts: Learning Focus" }));
     await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
     expect(other).toHaveBeenCalledWith("Text for all.");
   });
@@ -259,7 +259,7 @@ describe("the words for a part of a report, for a kind of report and a subject",
     mockApi({ [MID_LIST]: [ok({ items: [] })] });
     render(TemplateInsert, { kind: ReportTextKind.MID_SEMESTER, field: ReportTextField.ACCOMPLISHMENTS, oninsert: vi.fn() });
 
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts: Accomplishments" }));
+    await userEvent.click(screen.getByRole("button", { name: "Insert From Narrative Texts: Accomplishments" }));
 
     expect(await screen.findByText("Not written yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Insert" })).toBeDisabled();
@@ -314,7 +314,7 @@ describe("the words for a subject in one grade", () => {
     const oninsert = vi.fn();
     render(TemplateInsert, { kind: ReportTextKind.MONTHLY, field: ReportTextField.FOCUS, subjectId: MATH, gradeId: G1, oninsert });
 
-    await userEvent.click(screen.getByRole("button", { name: "Insert From My Texts: Learning Focus" }));
+    await userEvent.click(screen.getByRole("button", { name: "Insert From Narrative Texts: Learning Focus" }));
     await userEvent.click(await screen.findByRole("button", { name: "Insert" }));
 
     expect(oninsert).toHaveBeenCalledWith("Grade 1 math words.");
