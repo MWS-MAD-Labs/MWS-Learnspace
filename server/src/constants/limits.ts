@@ -25,6 +25,11 @@ export const LIMITS = {
   REPORT_LEVEL_TEXT_MAX: 4000,
   REPORT_TEXTS_PER_TEACHER_MAX: 400,
   REPORT_CLOSING_MAX: 200,
+  // The groups of a subject in a narrative, one for each level, and the students one group names: a class is far smaller.
+  NARRATIVE_GROUPS_MAX: 3,
+  NARRATIVE_STUDENTS_MAX: 100,
+  // Why a part was written for one student and not taken from the narrative.
+  NARRATIVE_CUSTOM_REASON_MAX: 300,
   REPORT_COMMENT_MAX: 2000,
   REPORT_PHOTOS_MAX: 7,
   MID_GALLERY_PHOTOS_MAX: 4,

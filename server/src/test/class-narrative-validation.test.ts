@@ -1,0 +1,57 @@
+import { describe, expect, it } from "bun:test";
+import { ClassNarrativeValidation as V } from "../validation/class-narrative-validation";
+import { ClassReportCommand } from "../constants/class-report";
+import { LIMITS } from "../constants/limits";
+
+const ANA = "11111111-1111-4111-8111-111111111111";
+const BIMA = "22222222-2222-4222-8222-222222222222";
+const named = { level: 3, is_rest: false, student_ids: [ANA], texts: { accomplishments: "#N did well." } };
+const rest = { level: 2, is_rest: true, student_ids: [], texts: { accomplishments: "#N is learning." } };
+const save = (groups: unknown[], extra: object = {}) => V.SAVE_SUBJECT.safeParse({ expected_version: 0, focus: "Focus.", groups, ...extra });
+
+describe("narrative validation", () => {
+  it("accepts a named group with the rest, and a subject with no group yet", () => {
+    expect(save([named, rest]).success).toBe(true);
+    expect(save([]).success).toBe(true);
+  });
+
+  it("refuses a level twice, two groups of the rest, and a student in two groups", () => {
+    expect(save([named, { ...rest, level: 3 }]).success).toBe(false);
+    expect(save([rest, { ...rest, level: 1 }]).success).toBe(false);
+    expect(save([named, { ...named, level: 1 }]).success).toBe(false);
+    expect(save([named, { ...named, level: 1, student_ids: [BIMA] }]).success).toBe(true);
+  });
+
+  it("refuses a group of the rest that names students, a group with none, and a level out of the scale", () => {
+    expect(save([{ ...rest, student_ids: [ANA] }]).success).toBe(false);
+    expect(save([{ ...named, student_ids: [] }]).success).toBe(false);
+    expect(save([{ ...named, level: 4 }]).success).toBe(false);
+    expect(save([{ ...named, level: 0 }]).success).toBe(false);
+  });
+
+  it("holds each text to its limit, and refuses a part that is not one", () => {
+    expect(save([{ ...named, texts: { accomplishments: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1) } }]).success).toBe(false);
+    expect(save([{ ...named, texts: { closing: "x".repeat(LIMITS.REPORT_CLOSING_MAX + 1) } }]).success).toBe(false);
+    expect(save([{ ...named, texts: { closing: "x".repeat(LIMITS.REPORT_CLOSING_MAX) } }]).success).toBe(true);
+    expect(save([{ ...named, texts: { other: "Hi." } }]).success).toBe(false);
+    expect(save([{ ...named, texts: { accomplishments: "   " } }]).success).toBe(false);
+    expect(save([{ ...named, extra: 1 }]).success).toBe(false);
+    expect(save([named], { focus: "x".repeat(LIMITS.REPORT_FOCUS_MAX + 1) }).success).toBe(false);
+  });
+
+  it("holds the groups and the students of a group to their limits", () => {
+    const many = Array.from({ length: LIMITS.NARRATIVE_STUDENTS_MAX + 1 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`);
+    expect(save([{ ...named, student_ids: many }]).success).toBe(false);
+    expect(save([named, rest, { ...named, level: 1, student_ids: [BIMA] }, { ...named, level: 1, student_ids: [BIMA] }]).success).toBe(false);
+  });
+
+  it("needs the reason to send it back, not to approve, and a reason for a custom part", () => {
+    expect(V.DECIDE.safeParse({ command: ClassReportCommand.APPROVE, expected_version: 1 }).success).toBe(true);
+    expect(V.DECIDE.safeParse({ command: ClassReportCommand.REQUEST_REVISION, expected_version: 1 }).success).toBe(false);
+    expect(V.DECIDE.safeParse({ command: ClassReportCommand.REQUEST_REVISION, comment: "Fix grammar.", expected_version: 1 }).success).toBe(true);
+    expect(V.SUBMIT.safeParse({ expected_version: 0 }).success).toBe(false);
+    expect(V.CUSTOM_REASON.safeParse("  ").success).toBe(false);
+    expect(V.CUSTOM_REASON.safeParse("x".repeat(LIMITS.NARRATIVE_CUSTOM_REASON_MAX + 1)).success).toBe(false);
+    expect(V.CUSTOM_REASON.safeParse("Needs a different focus.").success).toBe(true);
+  });
+});
