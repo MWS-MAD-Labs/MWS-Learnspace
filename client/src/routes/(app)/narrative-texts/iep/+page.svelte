@@ -12,7 +12,7 @@
   import { IepNarrativeTemplateState, NARRATIVE_SCORES } from "#lib/stores/iep-narrative-templates.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { scoreChoiceLabel } from "#lib/utils/iep-evidence.ts";
-  import { NARRATIVE_TOKEN_GROUPS, SUBJECT_TEACHER_EXAMPLE, type NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
+  import { NARRATIVE_TOKEN_GROUPS, type NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
 
 
   // The text an SE teacher keeps for each score, used for all their students. Only a teacher who writes the IEP has them.
@@ -32,11 +32,9 @@
 
 {#if allowed}
   <section class="page">
-    <p class="muted">{IepNarrativeText.INTRO}</p>
     <Card>
       <section class="info" aria-labelledby="narrative-tokens-title">
         <h2 id="narrative-tokens-title">{IepNarrativeText.TOKENS_TITLE}</h2>
-        <p class="muted">{IepNarrativeText.TOKENS_INFO}</p>
         <table class="legend">
           <thead><tr><th scope="col">{IepNarrativeText.TOKEN_COLUMN}</th><th scope="col">{IepNarrativeText.MEANING_COLUMN}</th></tr></thead>
           <tbody>
@@ -48,7 +46,6 @@
             {/each}
           </tbody>
         </table>
-        <p class="muted">{IepNarrativeText.SUBJECT_INFO.replace("{subject_teacher:Math}", SUBJECT_TEACHER_EXAMPLE)}</p>
       </section>
     </Card>
     {#if state.status === LoadStatus.LOADING}
@@ -103,11 +100,6 @@
     font-weight: 600;
   }
 
-  .muted {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
 
   .info {
     display: flex;

@@ -30,7 +30,7 @@ const SUBJECTS = classReportTextSubjectsPath();
 const MATH = "11111111-1111-4111-8111-111111111111";
 const WRITER = [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE];
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
-const card = (level: number) => within(screen.getByRole("heading", { name: new RegExp(`^Highlight: Level ${level}:`) }).closest("section")!);
+const card = (level: number) => within(screen.getAllByRole("heading", { name: "Highlight" })[level - 1]!.closest("section")!);
 const leveledProps = { kind: ReportTextKind.MONTHLY, field: ReportTextField.HIGHLIGHT, leveled: true };
 
 afterEach(() => {
@@ -308,7 +308,7 @@ describe("the words for a part of a report, for a kind of report and a subject",
     await userEvent.click(await screen.findByRole("option", { name: "Mathematics" }));
     // Under a subject only the parts about a subject remain.
     expect(screen.queryByRole("heading", { name: "Closing Line" })).toBeNull();
-    expect(screen.getByRole("heading", { name: /^Highlight: Level 1/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Highlight" })).toHaveLength(3);
     await userEvent.type(screen.getByLabelText("Text", { selector: "#level-text-input-highlight-1" }), "Math start.");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(String(calls(fetchMock, "PUT")[0]![0])).toContain(classReportTextPath("MONTHLY", "highlight", 1, MATH));

@@ -7,7 +7,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepTokenGroupText } from "#lib/constants/copy.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
-  import { SUBJECT_TEACHER_EXAMPLE, type NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
+  import { type NarrativeToken } from "#lib/utils/iep-narrative-tokens.ts";
   import { LEVEL_TEXT_TITLE, LevelTextText, REPORT_TEXT_FIELD_LABEL, REPORT_TEXT_KIND_LABEL, ReportTextKind, type ReportTextField } from "#lib/constants/class-report.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
@@ -36,11 +36,9 @@
 
 {#if allowed}
   <section class="page">
-    <p class="muted">{LevelTextText.INTRO}</p>
     <Card>
       <section class="info" aria-labelledby="level-tokens-title">
         <h2 id="level-tokens-title">{LevelTextText.TOKENS_TITLE}</h2>
-        <p class="muted">{LevelTextText.TOKENS_INFO}</p>
         <table class="legend">
           <thead><tr><th scope="col">{LevelTextText.TOKEN_COLUMN}</th><th scope="col">{LevelTextText.MEANING_COLUMN}</th></tr></thead>
           <tbody>
@@ -52,7 +50,6 @@
             {/each}
           </tbody>
         </table>
-        <p class="muted">{LevelTextText.SUBJECT_INFO.replace("{subject_teacher:Math}", SUBJECT_TEACHER_EXAMPLE)}</p>
       </section>
     </Card>
     {#if texts.status === LoadStatus.LOADING}
@@ -65,16 +62,18 @@
         <Select id="text-subject" label={LevelTextText.SUBJECT} hideLabel options={subjectOptions} value={texts.subjectId ?? ""} onchange={(value) => void texts.pickSubject(value === "" ? null : value)} />
         <Select id="text-grade" label={LevelTextText.GRADE} hideLabel disabled={texts.subjectId === null} options={gradeOptions} value={texts.gradeId ?? ""} onchange={(value) => void texts.pickGrade(value === "" ? null : value)} />
       </div>
-      <p class="muted">{LevelTextText.SUBJECT_HINT}</p>
       {#each texts.parts as part (part.field)}
         {#each levelsOf(part.leveled) as level (level)}
           {@const id = `${part.field}-${String(level)}`}
           {@const general = texts.general(part.field, level)}
           <Card>
             <section class="level" aria-labelledby="level-text-{id}">
-              <h2 id="level-text-{id}">{REPORT_TEXT_FIELD_LABEL[part.field]}{#if part.leveled}: {LEVEL_TEXT_TITLE[level]}{/if}</h2>
+              <header class="head">
+                <h2 id="level-text-{id}">{REPORT_TEXT_FIELD_LABEL[part.field]}</h2>
+                {#if part.leveled}<span class="level-name">{LEVEL_TEXT_TITLE[level]}</span>{/if}
+              </header>
               <Textarea id="level-text-input-{id}" label={LevelTextText.TEXT_LABEL} rows={part.leveled ? 5 : 4} maxlength={texts.maxText} value={texts.draft(part.field, level)} oninput={(value) => texts.setDraft(part.field, level, value)} />
-              {#if general && texts.of(part.field, level) === undefined}<p class="muted">{general.label}: {general.text}</p>{/if}
+              {#if general && texts.of(part.field, level) === undefined}<p class="muted"><strong>{general.label}</strong> {general.text}</p>{/if}
               <div class="tokens" role="group" aria-label={LevelTextText.TOKENS}>
                 {#each CLASS_TOKEN_GROUPS as group (group.title)}
                   <ActionsMenu id="tokens-{id}-{group.title}" label="{LevelTextText.TOKENS}: {group.title}" icon={GROUP_ICON[group.title]} items={group.tokens.map((item) => ({ label: item.label, action: () => put(part.field, level, item.token) }))} />
@@ -107,6 +106,23 @@
 
   h2 {
     margin: 0;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .level-name {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill, 999px);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
   }
 
   h2 {

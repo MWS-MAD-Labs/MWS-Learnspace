@@ -74,9 +74,9 @@ export enum ClassReportQueueText {
 export enum LevelTextText {
   TITLE = "Narrative Texts",
   INTRO = "Your own text for each part of a report, used for all your students. Insert one into what you write of a student, then change it there before saving. The name, class, month and teachers of the student can be written as words in braces, which are replaced when you insert the text. Changing a text here does not change what was already written.",
-  LEVEL_ONE = "Level 1: Exploring or Beginner",
-  LEVEL_TWO = "Level 2: Emerging or Developing",
-  LEVEL_THREE = "Level 3: Thriving or Achieved",
+  LEVEL_ONE = "Level 1 (Exploring or Beginner)",
+  LEVEL_TWO = "Level 2 (Emerging or Developing)",
+  LEVEL_THREE = "Level 3 (Thriving or Achieved)",
   TEXT_LABEL = "Text",
   SAVE = "Save",
   CLEAR = "Clear",
