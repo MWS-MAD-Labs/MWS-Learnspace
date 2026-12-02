@@ -5,7 +5,7 @@
   import { ClassReportStatus, ClassReportText, ReportSheetText } from "#lib/constants/class-report.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
   import { orderedPhotos } from "#lib/utils/class-report-photos.ts";
-  import { sheetTables } from "#lib/utils/class-report-sheet.ts";
+  import { sheetCards } from "#lib/utils/class-report-sheet.ts";
   import type { ReportSheet } from "#lib/validation/class-report.ts";
 
   // The report of the month for one student as the school keeps it on paper: the words of the teachers on the first page, and on the next the
@@ -14,7 +14,8 @@
   // `photoPath` is where a photo is read: the staff and the family have their own. Without it the photos are not shown.
   let { sheet, forFamily = false, photoPath }: { sheet: ReportSheet; forFamily?: boolean; photoPath?: (photoId: string) => string } = $props();
 
-  const tables = $derived(sheetTables(sheet));
+  const cards = $derived(sheetCards(sheet));
+  const stripes = ["purple", "indigo", "blue", "green", "yellow", "orange", "red"] as const;
   const photos = $derived(photoPath ? orderedPhotos(sheet.photos) : []);
   const draft = $derived(!forFamily && sheet.status !== ClassReportStatus.APPROVED);
   const home = $derived([
@@ -29,62 +30,49 @@
   {#if text.trim() !== ""}<p class="words">{text}</p>{:else}<p class="words empty">{ClassReportText.NOT_WRITTEN}</p>{/if}
 {/snippet}
 
-<!-- A subject is a small heading of its own and its words are the paragraph below it. -->
-{#snippet byline(name: string, text: string)}
-  <h3>{name}</h3>
-  {@render words(text)}
-{/snippet}
-
 <article class="document">
   <section class="page">
     <SchoolLetterhead />
     <h1>{sheet.student.full_name}</h1>
     <p class="about">{sheet.class.name} | {monthLabel(sheet.month)}{draft ? ` | ${ReportSheetText.DRAFT}` : ""}</p>
 
-    <h2>{ClassReportText.LEARNING_FOCUS}</h2>
-    {#each sheet.subjects as entry (entry.subject.id)}
-      {@render byline(entry.subject.name, entry.focus)}
-    {/each}
+    <div class="stripes" aria-hidden="true">{#each stripes as stripe (stripe)}<span style:background="var(--sheet-{stripe})"></span>{/each}</div>
 
-    <h2>{ClassReportText.HIGHLIGHT}</h2>
-    {#each sheet.subjects as entry (entry.subject.id)}
-      {@render byline(entry.subject.name, entry.highlight)}
-    {/each}
-
-    {#each home as part (part.title)}
-      <h2>{part.title}</h2>
-      {@render words(part.text)}
-    {/each}
-    {#if sheet.closing.trim() !== ""}<p class="closing">{sheet.closing}</p>{/if}
-  </section>
-
-  {#if tables.length > 0}
-    <section class="page next">
-      {#each tables as table (table.scale)}
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" class="objective">{ClassReportText.OBJECTIVES}</th>
-              {#each table.levels as level (level)}<th scope="col" class="level">{level}</th>{/each}
-            </tr>
-          </thead>
-          {#each table.subjects as subject (subject.name)}
+    {#each cards as card (card.id)}
+      <section class="card" aria-label={card.name}>
+        <header>
+          <h3>{card.name}</h3>
+          {#if card.objectives.length > 0}<ul class="scale">{#each card.levels as level (level)}<li>{level}</li>{/each}</ul>{/if}
+        </header>
+        <p class="said"><strong>{ClassReportText.LEARNING_FOCUS}</strong> {card.focus.trim() !== "" ? card.focus : ClassReportText.NOT_WRITTEN}</p>
+        <p class="said"><strong>{ClassReportText.HIGHLIGHT}</strong> {card.highlight.trim() !== "" ? card.highlight : ClassReportText.NOT_WRITTEN}</p>
+        {#if card.objectives.length > 0}
+          <table aria-label="{card.name}: {ClassReportText.OBJECTIVES}">
             <tbody>
-              <tr><th scope="rowgroup" colspan="4" class="subject">{subject.name}</th></tr>
-              {#each subject.objectives as objective (objective.id)}
+              {#each card.objectives as objective (objective.id)}
                 <tr>
                   <td>{objective.text}</td>
-                  {#each table.levels as level, index (level)}
+                  {#each card.levels as level, index (level)}
                     <td class="mark">{#if objective.level === index + 1}<Check size={14} aria-label={level} />{/if}</td>
                   {/each}
                 </tr>
               {/each}
             </tbody>
-          {/each}
-        </table>
+          </table>
+        {/if}
+      </section>
+    {/each}
+
+    <div class="home">
+      {#each home as part (part.title)}
+        <section>
+          <h3>{part.title}</h3>
+          {@render words(part.text)}
+        </section>
       {/each}
-    </section>
-  {/if}
+    </div>
+    {#if sheet.closing.trim() !== ""}<p class="closing">{sheet.closing}</p>{/if}
+  </section>
   {#if photoPath && photos.length > 0}
     <section class="page next documentation">
       <h2>{ClassReportText.PHOTOS}</h2>
@@ -116,8 +104,7 @@
   }
 
   h1,
-  h2,
-  th {
+  h2 {
     font-family: var(--font-body);
   }
 
@@ -174,7 +161,6 @@
     border-collapse: collapse;
   }
 
-  th,
   td {
     padding: 1.5mm 2.5mm;
     border: 0.3mm solid var(--color-text);
@@ -182,20 +168,91 @@
     vertical-align: top;
   }
 
-  thead th {
-    background: var(--color-primary-soft);
-    color: var(--color-primary);
-    font-weight: 700;
+  .stripes {
+    display: flex;
+    height: 1.2mm;
+    margin-bottom: 4mm;
+
+    span {
+      flex: 1;
+    }
   }
 
-  .level {
-    width: 24mm;
-    text-align: center;
+  // A subject: its name over the names of its levels, what the class did and what the student did, then the objectives with the level marked.
+  .card {
+    margin-bottom: 4mm;
+    border: 0.3mm solid var(--color-text);
+    break-inside: avoid;
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+
+    h3 {
+      margin: 0;
+      padding: 1.5mm 2.5mm;
+      font-size: 11pt;
+    }
+
+    table {
+      margin: 0;
+    }
   }
 
-  .subject {
-    color: var(--color-primary);
+  .scale {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-body);
     font-weight: 700;
+
+    li {
+      width: 24mm;
+      padding: 1.5mm 0;
+      text-align: center;
+    }
+  }
+
+  .said {
+    margin: 0;
+    padding: 1.5mm 2.5mm;
+    border-top: 0.3mm solid var(--color-text);
+    text-align: justify;
+    overflow-wrap: anywhere;
+
+    strong {
+      color: var(--color-primary);
+    }
+  }
+
+  .home {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    break-inside: avoid;
+    border: 0.3mm solid var(--color-primary);
+
+    section {
+      padding: 2mm 3mm;
+      border: 0.15mm solid var(--color-primary);
+    }
+
+    h3 {
+      margin: 0 0 0.5mm;
+      color: var(--color-primary);
+    }
+
+    .words {
+      margin: 0;
+    }
+
+    @media (max-width: 40rem) {
+      grid-template-columns: 1fr;
+    }
   }
 
   // The photos as the documentation of the IEP lays them: two to a row, none split by a page; the main one across both.

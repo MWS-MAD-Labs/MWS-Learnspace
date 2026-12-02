@@ -43,7 +43,17 @@ function levelOf(student: number, month: number, subject: number, objective: num
   return STRUGGLING.includes(student) && month === 2 && subject < 3 ? 1 : level;
 }
 
-const FOCUS = (subject: string, month: string) => `In ${subject} this month (${month}) the class worked through hands-on activities, short discussions and practice tasks, building on what was learned before.`;
+const FOCUS_TEXT: Record<string, string> = {
+  Mathematics: "worked on shapes and measurement with hands-on problems, comparing strategies before checking each answer",
+  English: "read short stories aloud, practised dialogue and wrote a paragraph with a clear beginning and end",
+  Science: "observed plants over several days, recorded what changed and explained what plants need to grow",
+  Mindfulness: "practised naming feelings and a slow breathing routine before reacting",
+  PBL: "planned a small project together, shared the work and presented what the group made",
+  "Universal Support": "talked about kindness, asking for help in words and offering help to a classmate",
+};
+const MONTH_WORDS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthWord = (month: string) => MONTH_WORDS[Number(month.slice(5, 7)) - 1] ?? month;
+const FOCUS = (subject: string, month: string) => `In ${monthWord(month)} the class ${FOCUS_TEXT[subject] ?? "worked through hands-on activities, short discussions and practice tasks"} in ${subject}, building on what was learned before.`;
 const HIGHLIGHT = (first: string, subject: string, level: number) =>
   `${first} ${level === 3 ? "worked with confidence" : level === 2 ? "is making steady progress" : "is still building the first steps"} in ${subject} and took part in the activities of the month.`;
 
@@ -107,7 +117,7 @@ try {
     // The highlights of the month: photos of the first two students, five of the first one in November, the first of each being the main one.
     for (const [studentIndex, student] of students.filter((row, index) => index < 2 || row.full_name === FULL_STUDENT).entries()) {
       const count = studentIndex === 0 && monthIndex === 2 ? 5 : 3;
-      for (let number = 1; number <= count; number += 1) await ClassReportPhotoService.upload(klass.id, month, student.id, await highlightPicture(`${student.nick_name} ${month} ${number}`, (monthIndex * 70 + number * 35 + studentIndex * 20) % 360), homeroom);
+      for (let number = 1; number <= count; number += 1) await ClassReportPhotoService.upload(klass.id, month, student.id, await highlightPicture(`${student.nick_name}, ${monthWord(month)}, ${number}`, (monthIndex * 70 + number * 35 + studentIndex * 20) % 360), homeroom);
     }
     for (const [studentIndex, student] of students.entries()) {
       // In November only the first eight students have their homeroom parts.
