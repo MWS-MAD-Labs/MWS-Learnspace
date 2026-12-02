@@ -8,6 +8,12 @@ export const LIMITS = {
   UNIT_NAME_MAX: 100,
   GRADE_NAME_MAX: 30,
   CLASS_NAME_MAX: 30,
+  PC_ROOM_NAME_MAX: 150,
+  PC_DAY_MAX: 20,
+  PC_REPORT_LABEL_MAX: 160,
+  // The newest reports of a class listed to a mentor, and the rooms one mentor may have.
+  PC_REPORTS_MAX: 12,
+  PC_ROOMS_MAX: 50,
   SUBJECT_NAME_MAX: 100,
   STUDENT_NAME_MAX: 150,
   STUDENT_NICK_NAME_MAX: 50,

@@ -19,4 +19,9 @@ describe("menu items are only for the people they concern", () => {
   it("shows someone with plain access only Dashboard and Classes", () => {
     expect(labelsFor([Permission.USE])).toEqual([NavLabel.DASHBOARD, NavLabel.CLASSES]);
   });
+
+  it("shows PC Students only to the mentor of a PC room", () => {
+    expect(labelsFor([Permission.USE, Permission.REPORT_WRITE])).not.toContain(NavLabel.PC_STUDENTS);
+    expect(labelsFor([Permission.USE, Permission.PC_MENTOR])).toContain(NavLabel.PC_STUDENTS);
+  });
 });

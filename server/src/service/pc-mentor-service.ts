@@ -1,4 +1,5 @@
 import { EDITABLE_STATUSES, PERIOD_KIND, type PeriodKind } from "../constants/class-report";
+import { LIMITS } from "../constants/limits";
 import { PcMentorErrorMessage } from "../constants/pc-mentor";
 import { ResponseError } from "../error/response-error";
 import { PcMentorStatus, PcPlacementStatus, ReportPillar } from "../generated/prisma/client";
@@ -13,7 +14,7 @@ import { MidSemesterReportService } from "./mid-semester-report-service";
 import { StudentReportService } from "./student-report-service";
 
 // The newest reports of a class that are listed to a mentor.
-const REPORTS_PER_CLASS_MAX = 12;
+const REPORTS_PER_CLASS_MAX = LIMITS.PC_REPORTS_MAX;
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 const TEXT_KEYS = ["accomplishments", "areas_of_growth", "classroom_support", "parental_support", "closing"] as const;
 type Texts = Record<(typeof TEXT_KEYS)[number], string>;

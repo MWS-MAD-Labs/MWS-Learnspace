@@ -31,6 +31,8 @@ export const LIMITS = {
   PC_ROOM_NAME_MAX: 150,
   PC_ACTIVITY_NAME_MAX: 100,
   PC_PERIOD_HALF_MAX: 2,
+  // The newest reports of a class listed to a mentor.
+  PC_REPORTS_MAX: 12,
   STUDENT_NAME_MAX: 150,
   STUDENT_NICK_NAME_MAX: 50,
   NIS_MAX: 30,
