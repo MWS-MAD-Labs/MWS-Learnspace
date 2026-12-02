@@ -123,6 +123,7 @@ model User {
   narrative_edits                ClassNarrativeSubject[]       @relation("ClassNarrativeSubjectEditedBy")
   narrative_groups_edited        ClassNarrativeGroup[]         @relation("ClassNarrativeGroupEditedBy")
   custom_edits                   ClassReportCustomEdit[]       @relation("ClassReportCustomEditedBy")
+  custom_reviews                 ClassReportCustomEdit[]       @relation("ClassReportCustomReviewedBy")
   central_person_id              String                        @unique @db.VarChar(64)
   full_name                      String?                       @db.VarChar(150)
   email                          String                        @db.VarChar(100)
@@ -2320,6 +2321,10 @@ model ClassReportCustomEdit {
   edited_by_id      String        @db.Uuid
   edited_by         User          @relation("ClassReportCustomEditedBy", fields: [edited_by_id], references: [id], onDelete: Restrict)
   created_at        DateTime      @default(now())
+  // The editor has looked at it; until then the report is not sent.
+  reviewed_by_id    String?       @db.Uuid
+  reviewed_by       User?         @relation("ClassReportCustomReviewedBy", fields: [reviewed_by_id], references: [id], onDelete: SetNull)
+  reviewed_at       DateTime?
 
   @@unique([student_report_id, subject_key, field])
   @@map("class_report_custom_edits")

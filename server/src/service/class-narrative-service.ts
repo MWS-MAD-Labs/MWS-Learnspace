@@ -4,7 +4,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportKind } from "../generated/prisma/client";
+import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse } from "../model/class-narrative-model";
@@ -133,6 +133,11 @@ export class ClassNarrativeService {
       await tx.classNarrativeReview.create({
         data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: request.comment, narrative_version: narrative.version + 1, actor_id: principal.user.id },
       });
+      if (approve) {
+        const report = await tx.classReport.findFirstOrThrow({ where: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) }, select: { id: true, version: true } });
+        // The trail of the report names who approved it, as the delivery sends it in that name.
+        await tx.classReportReview.create({ data: { report_id: report.id, decision: ClassReportDecision.DIRECTOR_APPROVED, comment: ClassNarrativeErrorMessage.APPROVED_FROM_NARRATIVE, report_version: report.version + 1, actor_id: principal.user.id } });
+      }
       if (approve) await tx.classReport.updateMany({ where: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) }, data: { status: ClassReportStatus.APPROVED, version: { increment: 1 }, ...ClassReportDeliveryService.scheduled(month, todayIn(SCHOOL_TIME_ZONE)) } });
     });
     return applied;
@@ -147,7 +152,7 @@ export class ClassNarrativeService {
   }
 
   // The class must be one the person can see, and it must have a monthly report; the sections, the writers and the homeroom teachers are those of now.
-  private static async open(classId: string, month: string, principal: AuthPrincipal) {
+  static async open(classId: string, month: string, principal: AuthPrincipal) {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
     const context = await StudentReportService.open(classId, month, principal);
@@ -158,30 +163,40 @@ export class ClassNarrativeService {
   // The words of the group each student is in, for each subject, into the report of the student: a student not named takes the group of the rest, and one
   // with neither is left. The parts of the homeroom teacher come from the subjects the homeroom teacher holds. A part written for the student on its own stays.
   private static async apply(narrativeId: string, reportId: string, classId: string, userId: string): Promise<NarrativeApplyResponse> {
-    const subjects = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, subject: { select: { homeroom_held: true } } } });
-    const groups = await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrativeId }, select: { id: true, subject_id: true, is_rest: true, texts: true } });
-    const members = await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrativeId }, select: { group_id: true, student_id: true, subject_id: true } });
+    const data = await ClassNarrativeService.load(narrativeId);
     const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, nick_name: true } });
     const result: NarrativeApplyResponse = { written: 0, kept: 0, too_long: 0 };
     for (const student of students) {
-      // The texts the student is to have: the highlight of each subject, and the parts of the homeroom teacher from the first subject that holds them.
-      const highlights = new Map<string, string>();
-      const home: Partial<Record<(typeof HOMEROOM_PARTS)[number], string>> = {};
-      for (const subject of subjects) {
-        const named_ = members.find((member) => member.subject_id === subject.subject_id && member.student_id === student.id);
-        const group = named_ ? groups.find((row) => row.id === named_.group_id) : groups.find((row) => row.subject_id === subject.subject_id && row.is_rest);
-        if (!group) continue;
-        const texts = group.texts as Texts;
-        const accomplishments = texts[NarrativePart.ACCOMPLISHMENTS];
-        if (accomplishments) highlights.set(subject.subject_id, named(accomplishments, student.nick_name));
-        if (subject.subject.homeroom_held) for (const part of HOMEROOM_PARTS) if (texts[part] && home[part] === undefined) home[part] = named(texts[part]!, student.nick_name);
-      }
+      const { highlights, home } = ClassNarrativeService.resolve(data, student.nick_name, student.id);
       const done = await ClassNarrativeService.applyStudent(reportId, student.id, highlights, home, userId);
       result.written += done.written;
       result.kept += done.kept;
       result.too_long += done.tooLong;
     }
     return result;
+  }
+
+  static async load(narrativeId: string) {
+    const subjects = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, subject: { select: { homeroom_held: true } } } });
+    const groups = await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrativeId }, select: { id: true, subject_id: true, is_rest: true, texts: true } });
+    const members = await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrativeId }, select: { group_id: true, student_id: true, subject_id: true } });
+    return { subjects, groups, members };
+  }
+
+  // The texts a student is to have: the highlight of each subject, and the parts of the homeroom teacher from the first subject that holds them.
+  static resolve(data: Awaited<ReturnType<typeof ClassNarrativeService.load>>, nickName: string, studentId: string) {
+    const highlights = new Map<string, string>();
+    const home: Partial<Record<(typeof HOMEROOM_PARTS)[number], string>> = {};
+    for (const subject of data.subjects) {
+      const own = data.members.find((member) => member.subject_id === subject.subject_id && member.student_id === studentId);
+      const group = own ? data.groups.find((row) => row.id === own.group_id) : data.groups.find((row) => row.subject_id === subject.subject_id && row.is_rest);
+      if (!group) continue;
+      const texts = group.texts as Texts;
+      const accomplishments = texts[NarrativePart.ACCOMPLISHMENTS];
+      if (accomplishments) highlights.set(subject.subject_id, named(accomplishments, nickName));
+      if (subject.subject.homeroom_held) for (const part of HOMEROOM_PARTS) if (texts[part] && home[part] === undefined) home[part] = named(texts[part]!, nickName);
+    }
+    return { highlights, home };
   }
 
   private static async applyStudent(reportId: string, studentId: string, highlights: Map<string, string>, home: Partial<Record<(typeof HOMEROOM_PARTS)[number], string>>, userId: string) {

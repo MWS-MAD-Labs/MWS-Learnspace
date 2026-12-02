@@ -27,5 +27,10 @@ export enum ClassNarrativeErrorMessage {
   NOT_COMPLETE = "Every subject must have its narrative written before it is sent",
   PART_NOT_FOR_SUBJECT = "Only the accomplishments are written for a subject the homeroom teacher does not hold",
   UNKNOWN_STUDENT = "A student named is not in this class",
+  APPROVED_FROM_NARRATIVE = "Approved from the narrative",
+  ALREADY_SENT = "The report was already sent to the guardians",
+  NOT_APPROVED_YET = "The narrative must be approved before a part is written for one student",
+  EDIT_NOT_FOUND = "This part was not written for the student on its own",
+  NOT_PART_WRITER = "Only the writer of this part writes it for a student",
   REASON_REQUIRED = "A reason is required to write a part for one student",
 }

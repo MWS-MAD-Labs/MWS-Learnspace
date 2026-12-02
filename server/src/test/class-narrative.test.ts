@@ -5,6 +5,7 @@ import { prismaClient } from "../lib/prisma";
 import type { StudentReportResponse } from "../model/class-report-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
+import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { centralId } from "./academic-fixtures";
@@ -105,6 +106,11 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call("POST", `${base()}/submit`, homeroom, { expected_version: 3 })).status).toBe(200);
   });
 
+  it("cannot be written for one student before the narrative is approved", async () => {
+    const edit = (person: TestPerson) => call("PUT", `/api/classes/${classId}/monthly-reports/${MONTH}/students/${ana}/custom`, person, { field: "accomplishments", subject_id: math, text: "Own.", reason: "Needs it." });
+    expect((await edit(homeroom)).status).toBe(409);
+  });
+
   it("when approved is put into every student, except a part written for a student with a reason, and schedules the report", async () => {
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
     const budiRow = await prismaClient.studentReport.create({ data: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, select: { id: true } });
@@ -124,5 +130,38 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);
     expect(trail.body.data!.map((row) => row.decision)).toEqual(["APPROVED", "SUBMITTED", "REVISION_REQUESTED", "SUBMITTED"]);
     expect((await decide("APPROVE", "", 5)).status).toBe(409);
+  });
+
+  it("is written for one student with a reason, held back from the guardians until the editor looks, and can go back to the narrative", async () => {
+    const custom = `/api/classes/${classId}/monthly-reports/${MONTH}/students/${ana}/custom`;
+    const edit = (person: TestPerson, body: object) => call<StudentReportResponse>("PUT", custom, person, body);
+    const own = { field: "accomplishments", subject_id: math, text: "Ana did something special.", reason: "She led the project." };
+    expect((await edit(homeroom, { ...own, reason: "  " })).status).toBe(400);
+    expect((await edit(homeroom, { ...own, subject_id: undefined })).status).toBe(400);
+    expect((await edit(artTeacher, own)).status).toBe(403);
+    expect((await call("PUT", custom, editor, own, EDITOR)).status).toBe(403);
+    const done = await edit(homeroom, own);
+    expect(done.status).toBe(200);
+    expect(done.body.data!.subjects.find((row) => row.subject.id === math)!.highlight).toBe("Ana did something special.");
+
+    const pending = await call<{ id: string; reason: string; subject_name: string | null }[]>("GET", `/api/classes/${classId}/monthly-reports/${MONTH}/custom-edits`, editor, undefined, EDITOR);
+    // The edit made for Budi in the test above has not been looked at either.
+    expect(pending.body.data!.map((row) => row.reason)).toEqual(["A special closing.", "She led the project."]);
+    expect(pending.body.data![1]).toMatchObject({ subject_name: testSubject("Math") });
+    expect(await ClassReportDeliveryService.run("2999-01-01")).toBe(0);
+    expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { delivery_state: true } })).delivery_state).toBe("SCHEDULED");
+
+    const review = (person: TestPerson, ids: string[], permissions: Permission[]) => call<{ reviewed: number }>("POST", `/api/classes/${classId}/monthly-reports/${MONTH}/custom-edits/review`, person, { ids }, permissions);
+    expect((await review(homeroom, pending.body.data!.map((row) => row.id), WRITER)).status).toBe(403);
+    expect((await review(editor, pending.body.data!.map((row) => row.id), EDITOR)).body.data).toEqual({ reviewed: 2 });
+    expect((await call<unknown[]>("GET", `/api/classes/${classId}/monthly-reports/${MONTH}/custom-edits`, editor, undefined, EDITOR)).body.data).toEqual([]);
+
+    const reset = (person: TestPerson, permissions: Permission[], body: object = { field: "accomplishments", subject_id: math }) => call<StudentReportResponse>("POST", `${custom}/reset`, person, body, permissions);
+    expect((await reset(artTeacher, WRITER)).status).toBe(403);
+    expect((await reset(homeroom, WRITER, { field: "closing" })).status).toBe(404);
+    const back = await reset(editor, EDITOR);
+    expect(back.status).toBe(200);
+    expect(back.body.data!.subjects.find((row) => row.subject.id === math)!.highlight).toBe("ana does well.");
+    expect((await reset(editor, EDITOR)).status).toBe(404);
   });
 });

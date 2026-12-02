@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { ClassNarrativeEditService } from "../service/class-narrative-edit-service";
 import { ClassNarrativeService } from "../service/class-narrative-service";
 import type { AuthVariables } from "../type/hono-context";
 import { Validation } from "../validation/validation";
@@ -35,5 +36,28 @@ export class ClassNarrativeController {
   static async reviews(c: C) {
     const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
     return c.json({ data: await ClassNarrativeService.reviews(params.id, params.month, c.get("principal")) });
+  }
+
+  static async edit(c: C) {
+    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
+    const request = Validation.validate(ClassNarrativeValidation.EDIT, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeEditService.edit(params.id, params.month, params.student_id, request, c.get("principal")) });
+  }
+
+  static async reset(c: C) {
+    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
+    const request = Validation.validate(ClassNarrativeValidation.RESET, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeEditService.reset(params.id, params.month, params.student_id, request, c.get("principal")) });
+  }
+
+  static async pending(c: C) {
+    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
+    return c.json({ data: await ClassNarrativeEditService.pending(params.id, params.month, c.get("principal")) });
+  }
+
+  static async review(c: C) {
+    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
+    const request = Validation.validate(ClassNarrativeValidation.REVIEW, await c.req.json().catch(() => null));
+    return c.json({ data: { reviewed: await ClassNarrativeEditService.review(params.id, params.month, request, c.get("principal")) } });
   }
 }

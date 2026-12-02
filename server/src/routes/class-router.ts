@@ -75,6 +75,14 @@ classRouter.post("/:id/monthly-reports/:month/narrative/submit", writeLimiterMid
 
 classRouter.post("/:id/monthly-reports/:month/narrative/decision", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ClassNarrativeController.decide(c));
 
+classRouter.get("/:id/monthly-reports/:month/custom-edits", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassNarrativeController.pending(c));
+
+classRouter.post("/:id/monthly-reports/:month/custom-edits/review", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ClassNarrativeController.review(c));
+
+classRouter.put("/:id/monthly-reports/:month/students/:student_id/custom", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassNarrativeController.edit(c));
+
+classRouter.post("/:id/monthly-reports/:month/students/:student_id/custom/reset", writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => ClassNarrativeController.reset(c));
+
 classRouter.post("/:id/monthly-reports/:month/fill", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.fillMonthly(c));
 
 classRouter.put("/:id/monthly-reports/:month/students/:student_id", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.saveStudent(c));
