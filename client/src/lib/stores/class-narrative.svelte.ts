@@ -1,0 +1,182 @@
+import { decideNarrative, fetchNarrative, fetchNarrativeReviews, saveNarrativeSubject, submitNarrative } from "#lib/api/class-narrative-api.ts";
+import { fetchReportOverview } from "#lib/api/class-report-api.ts";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { ClassNarrativeText, NarrativeCommand, NarrativeProblem } from "#lib/constants/class-narrative.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
+import { toast } from "#lib/stores/toast.svelte.ts";
+import { addGroup, draftOf, leftOut, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import type { NarrativePart } from "#lib/constants/class-narrative.ts";
+import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
+
+// The narrative of one class and month: what each subject wrote, kept as drafts until saved, and what the person may do with it as a whole.
+export class ClassNarrativeState {
+  status = $state<LoadStatus>(LoadStatus.LOADING);
+  narrative = $state<ClassNarrative | null>(null);
+  students = $state<StudentRow[]>([]);
+  reviews = $state<NarrativeReview[]>([]);
+  drafts = $state<Record<string, SubjectDraft>>({});
+  saving = $state<string | null>(null);
+  working = $state(false);
+  asking = $state(false);
+  comment = $state("");
+  refusal = $state<string | null>(null);
+  readonly maxComment = LIMITS.REPORT_COMMENT_MAX;
+  // What each draft was when it was loaded or saved, to tell what changed.
+  #taken = $state<Record<string, string>>({});
+
+  constructor(
+    private readonly classId: string,
+    private readonly month: string,
+  ) {}
+
+  async load() {
+    const [narrative, overview, reviews] = await Promise.all([fetchNarrative(this.classId, this.month), fetchReportOverview(this.classId, this.month), fetchNarrativeReviews(this.classId, this.month)]);
+    if (narrative.status !== LoadStatus.OK) {
+      this.status = narrative.status;
+      return;
+    }
+    if (overview.status !== LoadStatus.OK) {
+      this.status = overview.status;
+      return;
+    }
+    this.students = overview.data.students.map((row) => ({ id: row.id, full_name: row.full_name }));
+    this.reviews = reviews.status === LoadStatus.OK ? reviews.data : [];
+    this.take(narrative.data);
+    this.status = LoadStatus.OK;
+  }
+
+  private take(narrative: ClassNarrative) {
+    this.narrative = narrative;
+    this.drafts = Object.fromEntries(narrative.subjects.map((subject) => [subject.subject_id, draftOf(subject)]));
+    this.#taken = Object.fromEntries(Object.entries(this.drafts).map(([id, draft]) => [id, JSON.stringify(draft)]));
+  }
+
+  draft(subjectId: string): SubjectDraft {
+    return this.drafts[subjectId] ?? { focus: "", groups: [] };
+  }
+
+  edit(subjectId: string, change: (draft: SubjectDraft) => SubjectDraft) {
+    this.drafts[subjectId] = change(this.draft(subjectId));
+  }
+
+  setFocus = (subjectId: string, focus: string) => this.edit(subjectId, (draft) => ({ ...draft, focus }));
+  setText = (subjectId: string, level: number, part: NarrativePart, text: string) => this.edit(subjectId, (draft) => setText(draft, level, part, text));
+  addGroup = (subjectId: string) => this.edit(subjectId, addGroup);
+  removeGroup = (subjectId: string, level: number) => this.edit(subjectId, (draft) => removeGroup(draft, level));
+  setLevel = (subjectId: string, from: number, to: number) => this.edit(subjectId, (draft) => setLevel(draft, from, to));
+  setRest = (subjectId: string, level: number, on: boolean) => this.edit(subjectId, (draft) => setRest(draft, level, on));
+  toggleStudent = (subjectId: string, level: number, studentId: string, on: boolean) => this.edit(subjectId, (draft) => toggleStudent(draft, level, studentId, on));
+
+  changed(subjectId: string) {
+    return JSON.stringify(this.draft(subjectId)) !== this.#taken[subjectId];
+  }
+
+  problems(subjectId: string): NarrativeProblem[] {
+    return problemsOf(this.draft(subjectId));
+  }
+
+  leftOut(subjectId: string) {
+    return leftOut(this.draft(subjectId), this.students);
+  }
+
+  // Save is off until there is something to save and nothing the server would refuse.
+  canSave(subjectId: string) {
+    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
+    return !!subject?.can_write && this.saving === null && this.changed(subjectId) && this.problems(subjectId).length === 0;
+  }
+
+  async save(subjectId: string) {
+    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
+    if (!subject || !this.canSave(subjectId)) return;
+    this.saving = subjectId;
+    const result = await saveNarrativeSubject(this.classId, this.month, subjectId, requestOf(this.draft(subjectId), subject.version));
+    this.saving = null;
+    if (result.status === LoadStatus.OK) {
+      // Only this subject is replaced: what others are writing in other cards stays.
+      const fresh = result.data.subjects.find((row) => row.subject_id === subjectId);
+      this.narrative = result.data;
+      if (fresh) {
+        this.drafts[subjectId] = draftOf(fresh);
+        this.#taken[subjectId] = JSON.stringify(this.drafts[subjectId]);
+      }
+      toast.success(ClassNarrativeText.SAVED);
+      return;
+    }
+    if (result.status === LoadStatus.CONFLICT) {
+      toast.error(ClassNarrativeText.CONFLICT);
+      await this.load();
+      return;
+    }
+    toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
+  }
+
+  get dirty() {
+    return Object.keys(this.drafts).some((id) => this.changed(id));
+  }
+
+  async submit() {
+    const narrative = this.narrative;
+    if (!narrative?.can_submit || this.dirty) return;
+    if (!(await confirm.ask({ title: ClassNarrativeText.SUBMIT, message: ClassNarrativeText.SUBMITTED, confirmLabel: ClassNarrativeText.SUBMIT }))) return;
+    await this.settle(async () => {
+      const result = await submitNarrative(this.classId, this.month, narrative.version);
+      return result.status === LoadStatus.OK ? { ok: true as const } : result;
+    }, ClassNarrativeText.SUBMITTED);
+  }
+
+  async approve() {
+    const narrative = this.narrative;
+    if (!narrative?.can_decide) return;
+    if (!(await confirm.ask({ title: ClassNarrativeText.APPROVE, message: ClassNarrativeText.APPLIED, confirmLabel: ClassNarrativeText.APPROVE }))) return;
+    await this.settle(async () => {
+      const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.APPROVE, comment: "", expected_version: narrative.version });
+      return result.status === LoadStatus.OK ? { ok: true as const } : result;
+    }, ClassNarrativeText.APPROVED);
+  }
+
+  get canRequestRevision() {
+    return !this.working && this.comment.trim().length > 0;
+  }
+
+  openRevision() {
+    this.comment = "";
+    this.refusal = null;
+    this.asking = this.narrative?.can_decide === true;
+  }
+
+  closeRevision() {
+    this.asking = false;
+  }
+
+  setComment(value: string) {
+    this.comment = value;
+  }
+
+  async requestRevision() {
+    const narrative = this.narrative;
+    if (!narrative?.can_decide || !this.canRequestRevision) return;
+    this.working = true;
+    const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.REQUEST_REVISION, comment: this.comment.trim(), expected_version: narrative.version });
+    this.working = false;
+    if (result.status === LoadStatus.OK) {
+      this.asking = false;
+      await this.load();
+      return;
+    }
+    this.refusal = "message" in result ? result.message : ClassNarrativeText.FAILED;
+  }
+
+  private async settle(run: () => Promise<{ ok: true } | { status: LoadStatus; message?: string }>, done: string) {
+    this.working = true;
+    const result = await run();
+    this.working = false;
+    if ("ok" in result) {
+      toast.success(done);
+      await this.load();
+      return;
+    }
+    toast.error(result.message ?? ClassNarrativeText.FAILED);
+    if (result.status === LoadStatus.CONFLICT) await this.load();
+  }
+}

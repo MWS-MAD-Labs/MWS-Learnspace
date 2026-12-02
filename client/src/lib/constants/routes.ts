@@ -55,6 +55,7 @@ export enum ClassTab {
   INTERVENTIONS = "interventions",
   ATTENDANCE = "attendance",
   MONTHLY_REPORT = "monthly-report",
+  NARRATIVE = "narrative",
   MID_SEMESTER = "mid-semester",
   SEMESTER = "semester",
 }
@@ -82,6 +83,9 @@ export const classOverviewRoute = (classId: string, month?: string) => `${classR
 
 // The monthly report of a class: the month with its students and subjects.
 export const classMonthlyReportRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.MONTHLY_REPORT}${month ? `?${new URLSearchParams({ month })}` : ""}`;
+
+// The narrative of a class for a month: written before the reports, checked by the editor, then put into every report.
+export const classNarrativeRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.NARRATIVE}${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
 // The Mid Semester report of a class, for a semester, and one student of it.
 export const classMidReportRoute = (classId: string, semesterId?: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) => `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}${semesterId ? `?${new URLSearchParams({ semester: semesterId })}` : ""}`;

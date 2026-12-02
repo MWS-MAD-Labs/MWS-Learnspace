@@ -440,6 +440,11 @@ export const midReportSubmitPath = (classId: string, semesterId: string, kind: P
 export const midReportDecisionPath = (classId: string, semesterId: string, stage: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPath(classId, semesterId, kind)}/${stage}-decision`;
 
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
+export const classNarrativePath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/narrative`;
+export const classNarrativeSubjectPath = (classId: string, month: string, subjectId: string): ClassReportPath => `${classNarrativePath(classId, month)}/subjects/${encodeURIComponent(subjectId)}`;
+export const classNarrativeSubmitPath = (classId: string, month: string): ClassReportPath => `${classNarrativePath(classId, month)}/submit`;
+export const classNarrativeDecisionPath = (classId: string, month: string): ClassReportPath => `${classNarrativePath(classId, month)}/decision`;
+export const classNarrativeReviewsPath = (classId: string, month: string): ClassReportPath => `${classNarrativePath(classId, month)}/reviews`;
 export const classReportSheetPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/sheet`;
 export const classReportSheetPdfPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportSheetPath(classId, month, studentId)}/pdf`;
 export const classReportSubmitPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/submit`;
