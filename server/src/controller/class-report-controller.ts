@@ -14,6 +14,7 @@ import { StudentReportService } from "../service/student-report-service";
 import { ClassSubjectService } from "../service/class-subject-service";
 import type { AuthVariables } from "../type/hono-context";
 import { ClassValidation } from "../validation/class-validation";
+import { ClassReportFillValidation } from "../validation/class-report-fill-validation";
 import { ClassReportValidation } from "../validation/class-report-validation";
 import { Validation } from "../validation/validation";
 
@@ -157,6 +158,12 @@ export class ClassReportController {
     const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
     const request = Validation.validate(ClassReportValidation.SAVE_STUDENT, await c.req.json().catch(() => null));
     return c.json({ data: await StudentReportService.save(params.id, params.month, params.student_id, request, c.get("principal")) });
+  }
+
+  static async fillMonthly(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
+    const request = Validation.validate(ClassReportFillValidation.MONTHLY, await c.req.json().catch(() => null));
+    return c.json({ data: await StudentReportService.fill(params.id, params.month, request, c.get("principal")) });
   }
 
   static async saveStudentSubject(c: Context<{ Variables: AuthVariables }>) {

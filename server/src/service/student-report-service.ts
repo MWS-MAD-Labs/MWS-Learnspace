@@ -7,6 +7,11 @@ import type { ReportObjective, ReportOverviewResponse, StudentReportResponse, St
 import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import type { SaveStudentReportRequest, SaveStudentSubjectRequest } from "../validation/class-report-validation";
+import { MonthlyFillField, ReportFillSkip } from "../constants/class-report-fill";
+import { LIMITS } from "../constants/limits";
+import type { ReportFillResponse } from "../model/class-report-fill-model";
+import { FillTally, groupBy } from "../utils/report-fill";
+import type { MonthlyFillRequest } from "../validation/class-report-fill-validation";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { ClassSubjectService } from "./class-subject-service";
 
@@ -47,6 +52,63 @@ export class StudentReportService {
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { highlight: request.highlight, levels: request.levels, version: { increment: 1 }, updated_by_id: userId } });
       else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: request.highlight, levels: request.levels, version: 1, updated_by_id: userId } });
+    });
+  }
+
+  // Texts put into the students of the class at once: a highlight for the subjects the person writes, and the parts of the homeroom teacher. Only a part that is
+  // still empty is filled, so what a teacher wrote is never replaced; the rest is counted and told.
+  static async fill(classId: string, month: string, request: MonthlyFillRequest, principal: AuthPrincipal): Promise<ReportFillResponse> {
+    const context = await StudentReportService.open(classId, month, principal);
+    if (!StudentReportService.mayWrite(principal)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
+    if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    const students = new Set((await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true } })).map((row) => row.id));
+    const sections = new Set((await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true } })).map((row) => row.subject_id));
+    const isHomeroom = context.homeroom.includes(principal.claims.sub);
+    const tally = new FillTally();
+    const allowed: MonthlyFillRequest["entries"] = [];
+    for (const entry of request.entries) {
+      const max = entry.field === MonthlyFillField.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX;
+      if (!students.has(entry.student_id)) tally.skip(ReportFillSkip.UNKNOWN_STUDENT);
+      else if (entry.subject_id !== undefined && !sections.has(entry.subject_id)) tally.skip(ReportFillSkip.UNKNOWN_SUBJECT);
+      else if (entry.subject_id !== undefined ? !context.writers.get(entry.subject_id)?.includes(principal.claims.sub) : !isHomeroom) tally.skip(ReportFillSkip.NOT_WRITER);
+      else if (entry.text.length > max) tally.skip(ReportFillSkip.TOO_LONG);
+      else allowed.push(entry);
+    }
+    for (const [studentId, entries] of groupBy(allowed, (entry) => entry.student_id)) {
+      tally.add(await StudentReportService.fillStudent(context.reportId, studentId, entries, principal.user.id));
+    }
+    return tally.result();
+  }
+
+  private static async fillStudent(reportId: string, studentId: string, entries: MonthlyFillRequest["entries"], userId: string): Promise<{ filled: number; skipped: ReportFillSkip[] }> {
+    return serializable(async (tx) => {
+      const report = await tx.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { status: true } });
+      if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+      const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true } });
+      const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true } }));
+      let filled = 0;
+      const skipped: ReportFillSkip[] = [];
+      const own: Partial<Record<(typeof HOMEROOM_TEXTS)[number], string>> = {};
+      for (const entry of entries.filter((item) => item.subject_id === undefined)) {
+        const field = entry.field as (typeof HOMEROOM_TEXTS)[number];
+        if (row[field].trim() !== "") skipped.push(ReportFillSkip.ALREADY_WRITTEN);
+        else {
+          own[field] = entry.text;
+          filled += 1;
+        }
+      }
+      if (Object.keys(own).length > 0) await tx.studentReport.update({ where: { id: row.id }, data: { ...own, version: { increment: 1 }, updated_by_id: userId } });
+      for (const entry of entries.filter((item) => item.subject_id !== undefined)) {
+        const subjectId = entry.subject_id!;
+        const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, highlight: true } });
+        if (current && current.highlight.trim() !== "") skipped.push(ReportFillSkip.ALREADY_WRITTEN);
+        else {
+          if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { highlight: entry.text, version: { increment: 1 }, updated_by_id: userId } });
+          else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: entry.text, levels: {}, version: 1, updated_by_id: userId } });
+          filled += 1;
+        }
+      }
+      return { filled, skipped };
     });
   }
 

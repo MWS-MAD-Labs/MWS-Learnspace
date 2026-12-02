@@ -9,6 +9,7 @@ import { MidSemesterReportService } from "../service/mid-semester-report-service
 import { MidSemesterSheetService } from "../service/mid-semester-sheet-service";
 import { MidSemesterReviewService } from "../service/mid-semester-review-service";
 import type { AuthVariables } from "../type/hono-context";
+import { ClassReportFillValidation } from "../validation/class-report-fill-validation";
 import { ClassReportValidation } from "../validation/class-report-validation";
 import { MidSemesterReportValidation } from "../validation/mid-semester-report-validation";
 import { Validation } from "../validation/validation";
@@ -107,6 +108,12 @@ export class MidSemesterReportController {
     const p = Validation.validate(MidSemesterReportValidation.STUDENT_ACTIVITY_PARAMS, c.req.param());
     const request = Validation.validate(MidSemesterReportValidation.SAVE_STUDENT, await body(c));
     return c.json({ data: await MidSemesterReportService.saveStudent(kindOf(c), p.id, p.semester_id, p.student_id, p.subject_id, request, c.get("principal")) });
+  }
+
+  static async fill(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.PARAMS, c.req.param());
+    const request = Validation.validate(ClassReportFillValidation.PERIOD, await body(c));
+    return c.json({ data: await MidSemesterReportService.fill(kindOf(c), p.id, p.semester_id, request, c.get("principal")) });
   }
 
   static async uploadPhoto(c: Ctx) {

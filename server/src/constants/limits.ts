@@ -20,6 +20,8 @@ export const LIMITS = {
   REPORT_OBJECTIVE_MAX: 300,
   REPORT_OBJECTIVES_MAX: 12,
   REPORT_TEXT_MAX: 4000,
+  // The most parts of a report put in at once for a class: a student has a few parts for each subject.
+  REPORT_FILL_ENTRIES_MAX: 2000,
   REPORT_LEVEL_TEXT_MAX: 4000,
   REPORT_TEXTS_PER_TEACHER_MAX: 400,
   REPORT_CLOSING_MAX: 200,

@@ -8,6 +8,11 @@ import { Permission } from "../permissions";
 import { formatIsoDate } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
 import type { SaveMidFocusRequest, SaveMidStudentRequest } from "../validation/mid-semester-report-validation";
+import { PeriodFillField, ReportFillSkip } from "../constants/class-report-fill";
+import { LIMITS } from "../constants/limits";
+import type { ReportFillResponse } from "../model/class-report-fill-model";
+import { FillTally, groupBy } from "../utils/report-fill";
+import type { PeriodFillRequest } from "../validation/class-report-fill-validation";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { ClassReportReviewService } from "./class-report-review-service";
@@ -244,6 +249,57 @@ export class MidSemesterReportService {
     if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
     await MidSemesterReportService.writeStudent(context.reportId, studentId, subjectId, request, principal.user.id);
     return MidSemesterReportService.student(kind, classId, semesterId, studentId, principal);
+  }
+
+  // Texts put into the students of the class at once, for the activities the person writes; a text still empty is filled and none is replaced.
+  static async fill(kind: PeriodKind, classId: string, semesterId: string, request: PeriodFillRequest, principal: AuthPrincipal): Promise<ReportFillResponse> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
+    if (!principal.user.permissions.includes(Permission.REPORT_WRITE)) throw new ResponseError(403, MidSemesterErrorMessage.NOT_ACTIVITY_WRITER);
+    if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    const students = new Set((await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true } })).map((row) => row.id));
+    const tally = new FillTally();
+    const allowed: PeriodFillRequest["entries"] = [];
+    for (const entry of request.entries) {
+      const activity = context.activities.find((row) => row.subject.id === entry.subject_id);
+      const max = entry.field === PeriodFillField.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX;
+      if (!students.has(entry.student_id)) tally.skip(ReportFillSkip.UNKNOWN_STUDENT);
+      else if (!activity) tally.skip(ReportFillSkip.UNKNOWN_SUBJECT);
+      else if (activity.pillar === ReportPillar.PASSION || !context.writers.get(entry.subject_id)?.includes(principal.claims.sub)) tally.skip(ReportFillSkip.NOT_WRITER);
+      else if (entry.text.length > max) tally.skip(ReportFillSkip.TOO_LONG);
+      else allowed.push(entry);
+    }
+    for (const [key, entries] of groupBy(allowed, (entry) => `${entry.student_id}:${entry.subject_id}`)) {
+      tally.add(await MidSemesterReportService.fillStudent(context.reportId, entries[0]!.student_id, entries[0]!.subject_id, entries, principal.user.id));
+      void key;
+    }
+    return tally.result();
+  }
+
+  private static async fillStudent(reportId: string, studentId: string, subjectId: string, entries: PeriodFillRequest["entries"], userId: string): Promise<{ filled: number; skipped: ReportFillSkip[] }> {
+    return serializable(async (tx) => {
+      const report = await tx.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { status: true } });
+      if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: reportId, subject_id: subjectId } }, select: { id: true } });
+      if (!section) throw new ResponseError(404, MidSemesterErrorMessage.ACTIVITY_NOT_FOUND);
+      const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
+      const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
+      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, texts: true } });
+      const texts = textsOf(current?.texts);
+      const skipped: ReportFillSkip[] = [];
+      let filled = 0;
+      for (const entry of entries) {
+        if (texts[entry.field].trim() !== "") skipped.push(ReportFillSkip.ALREADY_WRITTEN);
+        else {
+          texts[entry.field] = entry.text;
+          filled += 1;
+        }
+      }
+      if (filled > 0) {
+        if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { texts, version: { increment: 1 }, updated_by_id: userId } });
+        else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, texts, version: 1, updated_by_id: userId } });
+      }
+      return { filled, skipped };
+    });
   }
 
   // The write itself, after the caller has decided who may.
