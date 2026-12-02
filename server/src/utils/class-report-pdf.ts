@@ -18,7 +18,7 @@ const paragraph = (text: string): Content => (text.trim() === "" ? { text: NOT_W
 const heading = (text: string): Content => ({ text: text.toUpperCase(), bold: true, fontSize: 10.5, color: SCHOOL_COLOR, characterSpacing: 0.8, margin: [0, 8, 0, 3], headlineLevel: 1 });
 
 // The ring of the initials is 108 points high; the initials are lifted into it so the middle of the letters is the middle of the ring.
-const INITIALS_LIFT = 71;
+const INITIALS_LIFT = 63;
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((word) => word.slice(0, 1).toUpperCase()).join("");
 const birthLabel = (value: string | null) => (value ? `${Number(value.slice(8, 10))} ${MONTHS_LONG[Number(value.slice(5, 7)) - 1]} ${value.slice(0, 4)}` : "");
 
