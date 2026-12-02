@@ -3,12 +3,13 @@
 
   // The page of a sheet for print: the sheet in the middle and the cards beside it. Where the width does not hold both cards, the facts go under
   // the actions on the right; on a narrow screen the cards go above the sheet.
-  let { facts, sheet, side }: { facts: Snippet; sheet: Snippet; side: Snippet } = $props();
+  // `plain` leaves the sheet bare, the width of its place, for a sheet that has its own ground, such as the one the guardians read.
+  let { facts, sheet, side, plain = false }: { facts: Snippet; sheet: Snippet; side: Snippet; plain?: boolean } = $props();
 </script>
 
 <div class="layout">
   <div class="facts">{@render facts()}</div>
-  <div class="print-sheet">{@render sheet()}</div>
+  <div class="print-sheet" class:plain>{@render sheet()}</div>
   <div class="side">{@render side()}</div>
 </div>
 
@@ -63,5 +64,13 @@
     background: var(--color-surface-card);
     border: 1px solid var(--color-border-subtle);
     box-shadow: var(--shadow-xs);
+  }
+
+  .print-sheet.plain {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
   }
 </style>

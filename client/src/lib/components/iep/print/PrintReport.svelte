@@ -278,7 +278,7 @@
 {/snippet}
 
 {#if screen}
-  <ReportPanel note="{IepPrintText.FOOTER_FAMILY} {report.student.full_name}.">
+  <ReportPanel note={forFamily ? `${IepPrintText.FOOTER_FAMILY} ${report.student.full_name}.` : IepPrintText.FOOTER_STAFF}>
     {@render banner()}
     <section class="leaf document">{@render sheet()}</section>
   </ReportPanel>

@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IepReportQuery, iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { IepPlanText, IepPrintText, IepReportText } from "#lib/constants/copy.ts";
+import { GuardianPrintText, IepPlanText, IepPrintText, IepReportText } from "#lib/constants/copy.ts";
 import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -56,7 +56,7 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
   it("ends with a footer that names the school and says the sheet is confidential", async () => {
     await open();
 
-    expect(screen.getByText(`${SCHOOL_LETTERHEAD.NAME} | ${SCHOOL_LETTERHEAD.WEBSITE}`)).toBeInTheDocument();
+    // The sheet is set in the page as the guardians read it: the note under the panel says it is confidential.
     expect(screen.getByText(IepPrintText.FOOTER_STAFF)).toBeInTheDocument();
   });
 
@@ -130,13 +130,14 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
     expect(strengths.getAllByRole("rowheader").map((cell) => cell.textContent)).toHaveLength(2);
   });
 
-  it("prints with the print dialog", async () => {
-    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+  it("saves the report as a PDF from the server, the sheet being the one the guardians read", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     await open();
 
-    await userEvent.click(screen.getByRole("button", { name: IepPrintText.PRINT }));
+    await userEvent.click(screen.getByRole("button", { name: GuardianPrintText.DOWNLOAD_PDF }));
 
-    expect(print).toHaveBeenCalledTimes(1);
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
   });
 
   it("sets the photos of the weeks under Documentation, each in the same 4:3 frame, from the address the staff may read", async () => {
@@ -155,14 +156,14 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
     expect(screen.queryByRole("heading", { name: `E. ${IepPrintText.DOCUMENTATION}` })).toBeNull();
   });
 
-  it("has the report beside the sheet, with Print and Back to Report on the right together, and no weeks when there is no student around it", async () => {
+  it("has the report beside the sheet, with Download PDF and Back to Report on the right together, and no weeks when there is no student around it", async () => {
     await open();
 
     const facts = within(screen.getByRole("complementary", { name: IepPrintText.SHEET_ABOUT }));
     expect(facts.getByText("Weekly")).toBeInTheDocument();
     expect(facts.getByText("Generated")).toBeInTheDocument();
     const actions = within(screen.getByRole("group", { name: IepPrintText.SHEET_ACTIONS }));
-    expect(actions.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepPrintText.PRINT, IepPrintText.BACK]);
+    expect(actions.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([GuardianPrintText.DOWNLOAD_PDF, IepPrintText.BACK]);
     expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
   });
 });

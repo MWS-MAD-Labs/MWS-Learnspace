@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Printer } from "@lucide/svelte";
+  import { Download } from "@lucide/svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import IepStudentWeeks from "./IepStudentWeeks.svelte";
@@ -9,7 +9,7 @@
   import PrintSwitcher from "./print/PrintSwitcher.svelte";
   import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepPrintText, IepReportText } from "#lib/constants/copy.ts";
+  import { GuardianPrintText, IepPrintText, IepReportText } from "#lib/constants/copy.ts";
   import { IepReportType } from "#lib/constants/iep.ts";
   import { iepReportViewRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -17,7 +17,8 @@
   import { IepSemesterReportsState } from "#lib/stores/iep-semester-reports.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, REPORT_TYPE_LABEL, reportPeriodShort, sheetOfReport } from "#lib/utils/iep-report.ts";
-  import { iepAttachmentPath } from "#lib/constants/api.ts";
+  import { iepAttachmentPath, iepReportGuardianPreviewPdfPath } from "#lib/constants/api.ts";
+  import { downloadFromUrl } from "#lib/utils/download.ts";
   import { reportFacts } from "#lib/utils/iep-report-sheet.ts";
   import { reportHomeRoute, weekReportTarget } from "#lib/utils/iep.ts";
   import { PRINT_SHEET_STYLE } from "#lib/utils/print-style.ts";
@@ -70,16 +71,16 @@
 
 <section class="screen">
   {#if state.status === LoadStatus.OK && report}
-    <PrintSheetLayout>
+    <PrintSheetLayout plain>
       {#snippet facts()}
         <PrintFacts title={IepPrintText.SHEET_ABOUT} facts={[{ label: IepPrintText.SHEET_STATUS, badge: { label: REPORT_STATUS_LABEL[report.status], tone: REPORT_STATUS_TONE[report.status] } }, ...reportFacts(report)]} />
       {/snippet}
       {#snippet sheet()}
-        <PrintReport report={sheetOfReport(report)} photoPath={iepAttachmentPath} />
+        <PrintReport screen report={sheetOfReport(report)} photoPath={iepAttachmentPath} />
       {/snippet}
       {#snippet side()}
         <div class="actions" role="group" aria-label={IepPrintText.SHEET_ACTIONS}>
-          <Button label={IepPrintText.PRINT} icon={Printer} variant={ButtonVariant.DEFAULT} onclick={() => window.print()} />
+          <Button label={GuardianPrintText.DOWNLOAD_PDF} icon={Download} variant={ButtonVariant.DEFAULT} onclick={() => downloadFromUrl(iepReportGuardianPreviewPdfPath(report.id))} />
           <Button label={IepPrintText.BACK} variant={ButtonVariant.OUTLINE} onclick={() => goto(reportHomeRoute(studentId, report))} />
         </div>
         {#if student && report.report_type === IepReportType.WEEKLY}

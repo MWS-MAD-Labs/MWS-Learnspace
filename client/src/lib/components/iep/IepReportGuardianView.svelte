@@ -5,7 +5,7 @@
   import IepReportPublication from "#lib/components/iep/IepReportPublication.svelte";
   import GuardianReportPage from "#lib/components/guardian/GuardianReportPage.svelte";
   import { Badge, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
-  import { iepReportGuardianPreviewPdfPath } from "#lib/constants/api.ts";
+  import { iepAttachmentPath, iepReportGuardianPreviewPdfPath } from "#lib/constants/api.ts";
   import { IepDeliveryText, IepReportText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { iepWeeklyRoute, Route } from "#lib/constants/routes.ts";
@@ -51,7 +51,7 @@
     {#if copy}
       <div class="layout">
         <div class="sheet">
-          <GuardianReportPage report={copy} pdfPath={iepReportGuardianPreviewPdfPath(state.reportId)} preview>
+          <GuardianReportPage report={copy} pdfPath={iepReportGuardianPreviewPdfPath(state.reportId)} photoPath={iepAttachmentPath} preview>
             {#snippet lead()}
               <div class="head">
                 <IconLink href={reportHomeRoute(studentId, { id: state.reportId, report_type: copy.report_type, period_start: copy.period_start })} label={IepDeliveryText.BACK} icon={ArrowLeft} />
