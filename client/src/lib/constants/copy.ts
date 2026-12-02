@@ -3124,9 +3124,6 @@ export enum IepCatalogKindLabel {
 // The words kept for each score, for the narrative of a month or a semester.
 // The page where a report is looked at, as the sheet or as the guardians read it.
 export enum IepViewText {
-  MODE_LABEL = "View As",
-  PDF = "PDF",
-  GUARDIAN = "Guardian",
   VIEW = "View",
   IEP_SEMESTER = "IEP Semester",
   PROGRESS_REPORT = "Progress Report",

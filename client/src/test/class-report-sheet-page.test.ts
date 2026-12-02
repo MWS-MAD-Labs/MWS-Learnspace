@@ -26,7 +26,7 @@ vi.mock("$app/state", () => ({
   },
 }));
 
-const { default: SheetPage } = await import("../routes/(app)/classes/[id]/monthly-report/students/[studentId]/sheet/+page.svelte");
+const { default: SheetPage } = await import("../routes/(app)/classes/[id]/monthly-report/students/[studentId]/guardian-view/+page.svelte");
 
 const MONTH = "2026-11";
 const ANA = "a0000000-0000-4000-8000-000000000001";
@@ -54,7 +54,7 @@ const sheet: ReportSheet = {
 describe("the sheet of a student for the month", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}/sheet?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=${MONTH}`);
     mockApi({ [classReportSheetPath(CLASS_ID, MONTH, ANA)]: [ok(sheet)] });
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -62,7 +62,7 @@ describe("the sheet of a student for the month", () => {
   it("has the Kop of the IEP once, the words of the teachers, and what is not written said so", async () => {
     render(SheetPage);
 
-    expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
+    expect((await screen.findAllByRole("heading", { name: "Ana Lestari" })).length).toBeGreaterThan(0);
     // One head, the band of the school, at the top of the first page.
     expect(screen.getAllByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toHaveLength(1);
     expect(screen.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
@@ -77,7 +77,7 @@ describe("the sheet of a student for the month", () => {
 
   it("has the profile of the student as the Mid Semester report has it, and none when the copy has none", async () => {
     const { unmount } = render(SheetPage);
-    expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
+    expect((await screen.findAllByRole("heading", { name: "Ana Lestari" })).length).toBeGreaterThan(0);
     expect(screen.queryByText("STUDENT PROFILE")).toBeNull();
     unmount();
 
@@ -91,7 +91,7 @@ describe("the sheet of a student for the month", () => {
 
   it("has a table for each scale with the level of the student checked", async () => {
     render(SheetPage);
-    await screen.findByRole("heading", { name: "Ana Lestari" });
+    await screen.findAllByRole("heading", { name: "Ana Lestari" });
     const first = within(screen.getAllByRole("table")[1]!);
 
     // The focus and highlight table, then a table of objectives for each scale.
@@ -101,17 +101,14 @@ describe("the sheet of a student for the month", () => {
     expect(within(screen.getByRole("row", { name: /Identify surrealism art/ })).queryByLabelText("Achieved")).toBeNull();
   });
 
-  it("prints and downloads the PDF of the sheet, with no second way back to the document", async () => {
-    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+  it("downloads the PDF of the sheet, with no second way back to the document", async () => {
     render(SheetPage);
+    await screen.findAllByRole("heading", { name: "Ana Lestari" });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Print" }));
     await userEvent.click(screen.getByRole("button", { name: "Download PDF" }));
-    expect(screen.queryByRole("button", { name: "Back to Report" })).toBeNull();
 
-    expect(print).toHaveBeenCalled();
     expect(download).toHaveBeenCalledWith(classReportSheetPdfPath(CLASS_ID, MONTH, ANA));
-    expect(goto).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Back to Report" })).toBeNull();
   });
 });
 
@@ -122,7 +119,7 @@ describe("the photos of the highlights of the month on the sheet", () => {
 
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}/sheet?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=${MONTH}`);
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -139,7 +136,7 @@ describe("the photos of the highlights of the month on the sheet", () => {
     mockApi({ [classReportSheetPath(CLASS_ID, MONTH, ANA)]: [ok(sheet)] });
     render(SheetPage);
 
-    await screen.findByRole("heading", { name: "Ana Lestari" });
+    await screen.findAllByRole("heading", { name: "Ana Lestari" });
     expect(screen.queryByRole("heading", { name: "Highlights of This Month" })).toBeNull();
   });
 });

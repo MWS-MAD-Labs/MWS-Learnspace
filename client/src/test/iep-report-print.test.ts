@@ -2,15 +2,13 @@ import { ReportSheetText } from "#lib/constants/class-report.ts";
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { IepReportQuery, iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { GuardianPrintText, IepPlanText, IepPrintText, IepReportText } from "#lib/constants/copy.ts";
+import { iepReportGuardianPreviewPath, iepReportPath } from "#lib/constants/api.ts";
+import { GuardianPrintText, IepPrintText, IepReportText } from "#lib/constants/copy.ts";
 import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { REPORT_ID, report, reportItem, reportList, reportSnapshot } from "./iep-report-fixtures.ts";
-import { IEP_STUDENT_ID, iepDesign, iepPlanInfo } from "./iep-fixtures.ts";
-import { IepEvidenceState, IepPlanStatus, IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
+import { REPORT_ID, report, reportSnapshot } from "./iep-report-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -19,12 +17,23 @@ vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-00
 
 const { default: PrintPage } = await import("../routes/(app)/iep/students/[id]/reports/[reportId]/view/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
-const { default: Harness } = await import("./harness/IepStudentReadyHarness.svelte");
+const { default: Harness } = await import("./harness/IepStudentContextHarness.svelte");
 
+// What the guardians read of a report, made from the report the staff have.
+const previewOf = (data: ReturnType<typeof report>) => ({
+  student: { id: "5d2c0000-0000-4000-8000-000000000001", full_name: "Alya Putri" },
+  report_type: data.report_type,
+  period_start: data.period_start,
+  period_end: data.period_end,
+  published_at: "2026-09-21T03:00:00.000Z",
+  class_label: "Grade 1 Class a",
+  se_teachers: ["Bu Sari"],
+  snapshot: data.current.snapshot,
+});
 const open = async (data = report()) => {
   session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
-  mockApi({ [iepReportPath(REPORT_ID)]: [ok(data)] });
-  render(PrintPage);
+  mockApi({ [iepReportPath(REPORT_ID)]: [ok(data)], [iepReportGuardianPreviewPath(REPORT_ID)]: [ok(previewOf(data))] });
+  render(Harness, { component: PrintPage });
   await screen.findByRole("heading", { level: 1, name: "Weekly IEP Progress Report" });
 };
 const cellOf = (label: string) => screen.getByRole("rowheader", { name: label }).nextElementSibling!.textContent;
@@ -57,7 +66,7 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
     await open();
 
     // The sheet is set in the page as the guardians read it: the note under the panel says it is confidential.
-    expect(screen.getByText(IepPrintText.FOOTER_STAFF)).toBeInTheDocument();
+    expect(screen.getByText(IepPrintText.FOOTER_FAMILY, { exact: false })).toBeInTheDocument();
   });
 
   it("marks the score of a goal in its own column of a table with the five scores as its heading, and the strategy and the outcome under it", async () => {
@@ -156,59 +165,5 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
     await open();
 
     expect(screen.queryByRole("heading", { name: `E. ${IepPrintText.DOCUMENTATION}` })).toBeNull();
-  });
-
-  it("has the report beside the sheet, with Download PDF and Back to Report on the right together, and no weeks when there is no student around it", async () => {
-    await open();
-
-    const facts = within(screen.getByRole("complementary", { name: IepPrintText.SHEET_ABOUT }));
-    expect(facts.getByText("Weekly")).toBeInTheDocument();
-    expect(facts.getByText("Generated")).toBeInTheDocument();
-    const actions = within(screen.getByRole("group", { name: IepPrintText.SHEET_ACTIONS }));
-    expect(actions.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([GuardianPrintText.DOWNLOAD_PDF, IepPrintText.BACK]);
-    expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
-  });
-});
-
-describe("the weeks beside the sheet of a weekly report", () => {
-  const OTHER = "c4d10000-0000-4000-8000-0000000000b2";
-  const unit = (week_starting: string, week_number: number, id: string | null) => ({ week_starting, week_number, evidence_state: IepEvidenceState.SUBMITTED, report: id ? { id, status: "APPROVED" } : null });
-  const plan = {
-    ...iepPlanInfo({ period_start: "2026-09-01", period_end: "2026-09-30", month: "2026-09", weeks: 4 }),
-    plan_status: IepPlanStatus.READY,
-    goal_count: 1,
-    evidence_state: IepEvidenceState.SUBMITTED,
-    report: null,
-    units: [unit("2026-09-01", 1, null), unit("2026-09-14", 2, REPORT_ID), unit("2026-09-21", 3, OTHER)],
-  };
-
-  it("open the sheet of another week, and stand on the week of this one", async () => {
-    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
-    mockApi({ [iepReportPath(REPORT_ID)]: [ok(report())] });
-    render(Harness, { component: PrintPage, design: iepDesign({ plan: iepPlanInfo({ ...plan, units: undefined } as never), plan_status: IepPlanStatus.READY }), plans: [plan], today: "2026-09-16" });
-
-    const weeks = await screen.findByRole("complementary", { name: IepPlanText.SWITCH });
-    goto.mockClear();
-    await userEvent.click(within(weeks).getByRole("button", { name: /^Week 3, September 2026/ }));
-
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${OTHER}/view`));
-  });
-
-  it("moves between the reports of the semester from a report of the semester, in place of the weeks", async () => {
-    const mid = reportItem({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", period_end: "2026-09-30", status: IepReportStatus.APPROVED });
-    const whole = reportItem({ id: REPORT_ID, report_type: IepReportType.SEMESTER, period_start: "2026-07-01", period_end: "2026-12-19", status: IepReportStatus.GENERATED });
-    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
-    mockApi({
-      [iepReportPath(REPORT_ID)]: [ok(report({ report_type: IepReportType.SEMESTER, period_start: "2026-07-01", period_end: "2026-12-19"}))],
-      [iepStudentReportsPath(IEP_STUDENT_ID, { [IepReportQuery.SIZE]: "100" })]: [ok(reportList([mid, whole], { size: 100 }))],
-    });
-    render(PrintPage);
-
-    const switcher = within(await screen.findByRole("region", { name: IepPrintText.SEMESTER_REPORTS }));
-    await switcher.findAllByRole("button");
-    expect(switcher.getAllByRole("button").map((button) => button.textContent?.replace(/\s+/g, " ").trim())).toEqual([expect.stringMatching(/^Mid Semester/), expect.stringMatching(/^Semester/)]);
-    await userEvent.click(switcher.getAllByRole("button")[0]!);
-    expect(goto).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/view`);
-    expect(screen.queryByText("Weeks")).toBeNull();
   });
 });

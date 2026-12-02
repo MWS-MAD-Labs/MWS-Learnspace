@@ -12,7 +12,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { MidReportText, ReportReviewText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { classMidReportGuardianRoute, classMidReportSheetRoute, classMidReportStudentRoute } from "#lib/constants/routes.ts";
+  import { classMidReportGuardianRoute, classMidReportStudentRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
@@ -68,7 +68,7 @@
   </header>
   {#if isLocked(document.report.status)}<p class="locked" role="note">{ReportReviewText.LOCKED}</p>{/if}
   <ReportShell {side}>
-    <ClassReportReviewBar {review} studentRoute={(id, student, semester) => classMidReportStudentRoute(id, student, semester, kind)} onview={() => goto(classMidReportSheetRoute(classId, studentId, semesterId, kind))} onguardian={() => goto(classMidReportGuardianRoute(classId, studentId, semesterId, kind))} />
+    <ClassReportReviewBar {review} studentRoute={(id, student, semester) => classMidReportStudentRoute(id, student, semester, kind)} onview={() => goto(classMidReportGuardianRoute(classId, studentId, semesterId, kind))} />
     <MidStudentDocument {document} {review} />
   </ReportShell>
 {:else if semesters.status === LoadStatus.OK && semesterId === ""}

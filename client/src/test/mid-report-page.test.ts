@@ -184,13 +184,13 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(sent[1]!.body).toEqual({ expected_version: 0, accomplishments: "Moves well.", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" });
   });
 
-  it("shows the PDF before it is kept: the eye leads to the preview, and the page has no download of its own", async () => {
+  it("leads to the report as the family reads it by the eye, and the page has no download of its own", async () => {
     mockApi(routes());
     render(StudentPage);
 
     await userEvent.click(await screen.findByRole("button", { name: "View" }));
 
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}/sheet?semester=${SEMESTER}`);
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}/guardian-view?semester=${SEMESTER}`);
     expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
     expect(download).not.toHaveBeenCalled();
   });
@@ -208,12 +208,12 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByRole("link", { name: "Open Interventions" })).toHaveAttribute("href", `/classes/${CLASS_ID}/interventions`);
   });
 
-  it("leads to the report as the family sees it by its own button beside the eye", async () => {
+  it("has no second button for the family look: the eye is the one way", async () => {
     mockApi(routes());
     render(StudentPage);
-    await userEvent.click(await screen.findByRole("button", { name: "View as Guardian" }));
+    await screen.findByRole("button", { name: "View" });
 
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}/guardian-view?semester=${SEMESTER}`);
+    expect(screen.queryByRole("button", { name: "View as Guardian" })).toBeNull();
   });
 
   it("shows how the report goes to the guardians, sends it now when the person may, and says who has read it", async () => {

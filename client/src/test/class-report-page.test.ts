@@ -357,12 +357,13 @@ describe("the document of a student for the month", () => {
     expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
   });
 
-  it("leads to the sheet of the student for the month by the eye, the same eye as the report of the IEP, with no second way back", async () => {
+  it("leads to the report as the family reads it by the eye, the same eye as the report of the IEP, with no second way to look", async () => {
     mockApi(routes(true));
     render(StudentPage);
     await userEvent.click(await screen.findByRole("button", { name: "View" }));
 
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}/sheet?month=${MONTH}`);
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=${MONTH}`);
+    expect(screen.queryByRole("button", { name: "View as Guardian" })).toBeNull();
     expect(screen.queryByRole("link", { name: "View Sheet" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Back to Overview" })).toBeNull();
   });

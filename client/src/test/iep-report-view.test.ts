@@ -1,9 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/svelte";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportGuardianPreviewPath, iepReportPath } from "#lib/constants/api.ts";
-import { IepViewMode } from "#lib/constants/iep.ts";
-import { IepViewText } from "#lib/constants/copy.ts";
+import { IepDeliveryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepProgramViewRoute, iepReportViewRoute } from "#lib/constants/routes.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -48,30 +46,16 @@ afterEach(() => {
 });
 
 describe("where a report is looked at", () => {
-  it("names the page of view, as the sheet by default and as the guardians read it by a mark in the address", () => {
+  it("names the page of view, one for everyone", () => {
     expect(iepReportViewRoute(IEP_STUDENT_ID, REPORT_ID)).toBe(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/view`);
-    expect(iepReportViewRoute(IEP_STUDENT_ID, REPORT_ID, IepViewMode.GUARDIAN)).toBe(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/view?as=guardian`);
     expect(iepProgramViewRoute(IEP_STUDENT_ID)).toBe(`/iep/students/${IEP_STUDENT_ID}/program/view`);
   });
 
-  it("opens on the sheet, with the toggle on PDF, and moves to what the guardians read when Guardian is chosen, by the address", async () => {
-    show();
-
-    expect(await screen.findByRole("heading", { level: 1, name: "Weekly IEP Progress Report" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: IepViewText.PDF })).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: IepViewText.GUARDIAN }));
-
-    expect(goto).toHaveBeenCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${REPORT_ID}/view?as=guardian`, { replaceState: true });
-  });
-
-  it("opens on what the guardians read when the address says so, with the toggle on Guardian, and goes back to the sheet by PDF", async () => {
-    pageState.url = new URL("http://app.test/view?as=guardian");
+  it("shows what the guardians read, with no toggle between two looks", async () => {
     show();
 
     expect(await screen.findByText("Greeted two classmates with a prompt")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: IepViewText.GUARDIAN })).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: IepViewText.PDF }));
-
-    expect(goto).toHaveBeenCalledWith(`/iep/students/5d2c0000-0000-4000-8000-000000000001/reports/${REPORT_ID}/view`, { replaceState: true });
+    expect(screen.getByText(IepDeliveryText.PREVIEW_NOTE)).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 });

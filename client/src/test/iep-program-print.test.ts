@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepCatalogPath, iepProgramPath, iepProgramPdfPath, iepStudentProgramsPath } from "#lib/constants/api.ts";
-import { GuardianPrintText, IepPrintText, IepProgramFieldText, IepProgramText, IepViewText } from "#lib/constants/copy.ts";
+import { GuardianPrintText, IepPrintText, IepProgramFieldText, IepProgramText, IepDeliveryText } from "#lib/constants/copy.ts";
 import { IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
@@ -154,14 +154,12 @@ describe("/iep/students/[id]/program/view", () => {
     click.mockRestore();
   });
 
-  it("has a PDF and a Guardian look, the same sheet, with the note that nothing is marked as read for the guardian one", async () => {
+  it("is the look the guardians have, with the note that nothing is marked as read and no toggle between two looks", async () => {
     open();
     await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 
-    expect(screen.getByRole("radio", { name: IepViewText.PDF })).toBeChecked();
-    expect(screen.getByRole("radio", { name: IepViewText.GUARDIAN })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: IepViewText.GUARDIAN }));
-    expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith("/iep/students/x/program/view?as=guardian", { replaceState: true });
+    expect(screen.getByText(IepDeliveryText.PREVIEW_NOTE)).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 
   it("carries the band of the school above and its note below, like the sheets of the reports", async () => {

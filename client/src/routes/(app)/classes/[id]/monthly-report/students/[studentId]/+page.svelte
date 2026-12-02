@@ -10,7 +10,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassReportText, ReportReviewText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { classMonthlyReportGuardianRoute, classMonthlyReportSheetRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
+  import { classMonthlyReportGuardianRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { ClassReportProgressState } from "#lib/stores/class-report-progress.svelte.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
@@ -60,7 +60,7 @@
   </header>
   {#if isLocked(document.report.status)}<p class="locked" role="note">{ReportReviewText.LOCKED}</p>{/if}
   <ReportShell {side}>
-    <ClassReportReviewBar {review} onview={() => goto(classMonthlyReportSheetRoute(classId, studentId, month))} onguardian={() => goto(classMonthlyReportGuardianRoute(classId, studentId, month))} />
+    <ClassReportReviewBar {review} onview={() => goto(classMonthlyReportGuardianRoute(classId, studentId, month))} />
     <ReportStudentDocument {document} {review} />
   </ReportShell>
 {:else if document.status === LoadStatus.FORBIDDEN || document.status === LoadStatus.NOT_FOUND}
