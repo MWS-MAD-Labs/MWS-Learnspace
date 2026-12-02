@@ -36,8 +36,10 @@ const ACTIVITIES = [
   { name: "English", writer: "guru-english", topic: "reading short stories and writing a paragraph", skill: "organising ideas in order with a clear ending" },
   { name: "Science", writer: "guru-mapel", topic: "the parts of a plant and what a plant needs to grow", skill: "observing, recording and comparing" },
   { name: "Mindfulness", writer: "wali-kelas", topic: "naming feelings and calming the body with breathing", skill: "pausing before reacting and asking for help" },
+  { name: "Universal Support", writer: "wali-kelas", topic: "kindness, sharing and helping classmates", skill: "noticing who needs help and offering it" },
+  { name: "PBL", writer: "wali-kelas", topic: "a class project about caring for the school garden", skill: "planning together and sharing the work" },
 ] as const;
-const PHOTOS = [3, 2, 4, 1];
+const PHOTOS = [3, 2, 4, 1, 2, 3];
 
 // The texts speak of the half of the semester or of the whole of it, as the report does.
 const WHOLE = KIND === "SEMESTER";
