@@ -94,6 +94,8 @@ export enum LevelTextText {
   INSERT_CONFIRM = "Insert",
   INSERT_HINT = "Choose a level. Your text for it replaces what is written, and can be changed before it is saved.",
   SUGGESTED = "Suggested",
+  PREVIEW = "What Will Be Written",
+  TOO_LONG = "This text is longer than the box holds. Shorten it in Narrative Texts first.",
   NOT_WRITTEN = "Not written yet",
   CLOSE = "Close",
   KIND = "Report",

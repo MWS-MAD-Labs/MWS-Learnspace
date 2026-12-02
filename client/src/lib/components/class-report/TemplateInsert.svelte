@@ -6,7 +6,7 @@
   import { LEVEL_TEXT_TITLE, LevelTextText, REPORT_TEXT_FIELD_LABEL, type ReportTextField, type ReportTextKind } from "#lib/constants/class-report.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { REPORT_LEVELS_OF_TEXT } from "#lib/stores/class-report-texts.svelte.ts";
-  import { resolveText } from "#lib/utils/class-report-texts.ts";
+  import { resolveText, textMaxOf } from "#lib/utils/class-report-texts.ts";
   import { fillTokens, type NarrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { mayReplaceText } from "#lib/stores/text-confirm.ts";
   import type { ClassReportLevelText } from "#lib/validation/class-report.ts";
@@ -42,6 +42,10 @@
     }),
   );
   const picked = $derived(leveled ? (textOf(Number(chosen)) ?? null) : (textOf(0) ?? null));
+  // What the box will hold: the text with the words of the student put in, as the teacher will see it, and how it stands against the most the box holds.
+  const max = $derived(textMaxOf(field));
+  const filled = $derived(picked ? fillTokens(picked, values ?? {}) : null);
+  const tooLong = $derived(filled !== null && filled.length > max);
 
   async function show() {
     open = true;
@@ -53,7 +57,7 @@
 
   async function insert() {
     if (!picked || !(await mayReplaceText(current.trim() !== ""))) return;
-    oninsert(fillTokens(picked, values ?? {}));
+    oninsert(filled!);
     open = false;
   }
 </script>
@@ -67,13 +71,21 @@
       <div class="choices">
         <RadioGroup id="choice-{uid}" legend={LevelTextText.INSERT_TITLE} {options} value={chosen} stacked showLegend={false} onchange={(value) => (chosen = value)} />
       </div>
-    {:else}
-      <p class="text">{picked ?? LevelTextText.NOT_WRITTEN}</p>
+    {/if}
+    {#if filled !== null}
+      <section class="preview" aria-label={LevelTextText.PREVIEW}>
+        <h3>{LevelTextText.PREVIEW}</h3>
+        <p class="text">{filled}</p>
+        <p class="count" class:over={tooLong}>{filled.length}/{max}</p>
+      </section>
+      {#if tooLong}<p class="hint" role="alert">{LevelTextText.TOO_LONG}</p>{/if}
+    {:else if !leveled}
+      <p class="text">{LevelTextText.NOT_WRITTEN}</p>
     {/if}
   </div>
   {#snippet footer()}
     <Button label={LevelTextText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => (open = false)} />
-    <Button label={LevelTextText.INSERT_CONFIRM} disabled={!picked} onclick={() => void insert()} />
+    <Button label={LevelTextText.INSERT_CONFIRM} disabled={!picked || tooLong} onclick={() => void insert()} />
   {/snippet}
 </Dialog>
 
@@ -96,6 +108,34 @@
     margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-height: min(16rem, 35vh);
+    overflow-y: auto;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+
+    h3 {
+      margin: 0;
+      font-size: var(--text-sm);
+    }
+  }
+
+  .count {
+    margin: 0;
+    align-self: flex-end;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+
+    &.over {
+      color: var(--color-danger);
+    }
   }
 
   .hint {

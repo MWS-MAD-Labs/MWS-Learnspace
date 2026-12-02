@@ -128,11 +128,37 @@ describe("putting the text of a level into what is written of a student", () => 
 
     await userEvent.click(screen.getByRole("button", { name: /Insert From Narrative Texts/ }));
 
-    expect(await screen.findByText("Reached the goal.")).toBeInTheDocument();
+    const preview = await screen.findByRole("region", { name: "What Will Be Written" });
+    expect(preview).toHaveTextContent("Reached the goal.");
+    expect(preview).toHaveTextContent("17/4000");
     expect(screen.getByRole("radio", { name: /Level 3.*Suggested/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Level 2/ })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Insert" }));
     expect(oninsert).toHaveBeenCalledWith("Reached the goal.");
+  });
+});
+
+describe("a long text of a level", () => {
+  it("is shown whole with the words of the student in it, and is not put in when it passes what the box holds", async () => {
+    // Short as it is written, longer once the name of the student is put in.
+    const long = "{nick_name}".repeat(300);
+    mockApi({ [LIST]: [ok({ items: [item(3, "Hello {nick_name}."), item(1, long)] })] });
+    const oninsert = vi.fn();
+    render(TemplateInsert, { ...leveledProps, values: { [NarrativeToken.NICK_NAME]: "Indra" }, oninsert });
+
+    await userEvent.click(screen.getByRole("button", { name: /Insert From Narrative Texts/ }));
+    await vi.waitFor(() => expect(screen.getByRole("radio", { name: /Level 3/ })).toBeEnabled());
+    await userEvent.click(screen.getByRole("radio", { name: /Level 3/ }));
+    expect(screen.getByRole("region", { name: "What Will Be Written" })).toHaveTextContent("Hello Indra.");
+
+    cleanup();
+    mockApi({ [LIST]: [ok({ items: [item(1, long)] })] });
+    render(TemplateInsert, { ...leveledProps, values: { [NarrativeToken.NICK_NAME]: "a".repeat(20) }, oninsert });
+    await userEvent.click(screen.getByRole("button", { name: /Insert From Narrative Texts/ }));
+    await vi.waitFor(() => expect(screen.getByRole("radio", { name: /Level 1/ })).toBeEnabled());
+    await userEvent.click(screen.getByRole("radio", { name: /Level 1/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/longer than the box holds/);
+    expect(screen.getByRole("button", { name: "Insert" })).toBeDisabled();
   });
 });
 
