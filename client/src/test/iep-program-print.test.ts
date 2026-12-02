@@ -1,8 +1,8 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepCatalogPath, iepProgramPath, iepStudentProgramsPath } from "#lib/constants/api.ts";
-import { IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
+import { iepCatalogPath, iepProgramPath, iepProgramPdfPath, iepStudentProgramsPath } from "#lib/constants/api.ts";
+import { GuardianPrintText, IepPrintText, IepProgramFieldText, IepProgramText, IepViewText } from "#lib/constants/copy.ts";
 import { IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
@@ -56,18 +56,16 @@ describe("/iep/students/[id]/program/view", () => {
   it("holds the nine sections one after the other with their numbers, and the signatures at the end", async () => {
     open();
 
-    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE.toUpperCase() });
-    const headings = within(document.querySelector("article.document") as HTMLElement).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
+    const headings = within(document.querySelector(".document") as HTMLElement).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
     expect(headings).toEqual(["1Student Identity", "2IEP Team", "3Performance Areas", "4Services, Modifications and Accommodations", "5Annual Goals", "6Service Schedule", "7Measuring Progress", "8Partnership and Support at Home", "9Parent Consent"]);
-    const signed = Array.from(document.querySelectorAll(".sign")).map((sign) => sign.textContent);
-    expect(signed).toHaveLength(2);
-    expect(signed[0]).toContain(IepPrintText.PARENT);
-    expect(signed[1]).toContain(IepPrintText.COORDINATOR);
+    const signed = Array.from(document.querySelectorAll(".signatures th")).map((cell) => cell.textContent);
+    expect(signed).toEqual([IepPrintText.PARENT, IepPrintText.COORDINATOR]);
   });
 
   it("reads the goals with their numbers, and a strategy as its title in bold with the words under it and no colon", async () => {
     open();
-    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE.toUpperCase() });
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 
     expect(screen.getByText("Reads a page alone")).toBeInTheDocument();
     const title = screen.getByText("Read aloud");
@@ -76,20 +74,19 @@ describe("/iep/students/[id]/program/view", () => {
     expect(title.parentElement?.textContent).toBe("Read aloudReads aloud with the teacher");
   });
 
-  it("reads each scheduled service as a block of lines under its name, not a table", async () => {
+  it("reads each scheduled service as a table under its name, the label of each line on the left", async () => {
     const content = completeContent();
     content.SCHEDULE.services = [{ name: "One on one", days: ["FRIDAY" as never], modification: true, accommodation: true, duration: null, frequency: null, location: "Resource room", focus: "Reading" }];
     open(iepProgram({ content }));
-    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE.toUpperCase() });
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 
-    const block = within(screen.getByRole("heading", { level: 3, name: "One on one" }).parentElement!);
-    expect(block.queryByRole("table")).toBeNull();
-    expect(block.getAllByRole("term").map((term) => term.textContent)).toEqual(["Days", "Modification", "Accommodation", "Location", "Focus of the Session"]);
+    const block = within(screen.getByRole("columnheader", { name: "One on one" }).closest("table")!);
+    expect(block.getAllByRole("rowheader").map((term) => term.textContent)).toEqual(["Days", "Modification", "Accommodation", "Location", "Focus of the Session"]);
   });
 
   it("reads Measuring Progress as a table with the title of each of the three on the left and its words on the right, a dash for the empty one", async () => {
     open();
-    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE.toUpperCase() });
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 
     const table = within(screen.getByRole("rowheader", { name: IepProgramFieldText.METHODS }).closest("table")!);
     expect(table.getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([IepProgramFieldText.METHODS, IepProgramFieldText.OTHER, IepProgramFieldText.COMMUNICATION]);
@@ -97,38 +94,39 @@ describe("/iep/students/[id]/program/view", () => {
     expect(table.getAllByRole("row").map((row) => within(row).getByRole("cell").textContent)).toEqual(["-", "Portfolio", "-"]);
   });
 
-  it("reads the home items with the heading in bold", async () => {
+  it("reads the home items with the heading as the label of the row", async () => {
     open();
-    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE.toUpperCase() });
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 
-    expect(screen.getByText("Focus").tagName).toBe("STRONG");
+    // The heading of an item is the label of its row.
+    expect(screen.getByRole("rowheader", { name: "Focus" })).toBeInTheDocument();
   });
 
   const fact = (label: string) => screen.getByRole("rowheader", { name: label }).nextElementSibling?.textContent;
 
   it("opens with the title and a table of facts, as the report of the week does, and nothing is said twice", async () => {
     open(iepProgram({ content: completeContent(), status: IepProgramStatus.DRAFT }));
-    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE.toUpperCase() });
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 
     expect(fact(IepPrintText.STUDENT_NAME)).toBe("Alya Putri");
     expect(fact(IepProgramFieldText.NIS)).toBe("2600009");
     expect(fact(IepPrintText.STATUS)).toBe("Draft");
     expect(document.querySelector(".cover")).toBeNull();
     // The identity does not repeat the name and the NIS the table has.
-    const identity = within(screen.getByRole("heading", { level: 2, name: /Student Identity/ }).closest("section")!);
+    const identity = within(screen.getByRole("rowheader", { name: IepProgramFieldText.BIRTH_DATE }).closest("table")!);
     expect(identity.queryByText(IepProgramFieldText.NAME)).toBeNull();
     expect(identity.queryByText(IepProgramFieldText.NIS)).toBeNull();
   });
 
   it("says who approved it and when, for an approved one", async () => {
     open(iepProgram({ content: completeContent(), status: IepProgramStatus.APPROVED, approved_by: "koordinator@sekolah.test", approved_at: "2026-11-20T03:00:00.000Z" }));
-    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE.toUpperCase() });
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 
     expect(fact(IepPrintText.STATUS)).toBe("Approved");
     expect(fact(IepProgramText.APPROVED_BY)).toBe("koordinator@sekolah.test on 2026-11-20");
   });
 
-  it("has beside the sheet what it is, Print and Back, and the other semesters to move to", async () => {
+  it("has beside the sheet what it is, Download PDF and Back, and the other semesters to move to", async () => {
     const other = { id: "99999999-9999-4999-8999-999999999999", semester: { id: "88888888-8888-4888-8888-888888888888", name: "Semester 1 2025/2026", start_date: "2025-07-01", end_date: "2025-12-19" }, status: IepProgramStatus.APPROVED, version: 1, updated_at: "2026-01-02T03:00:00.000Z" };
     const list = programList();
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
@@ -140,26 +138,37 @@ describe("/iep/students/[id]/program/view", () => {
     expect(switcher.getAllByRole("button").filter((button) => button.getAttribute("aria-current") === "true")).toHaveLength(1);
     await userEvent.click(switcher.getByRole("button", { name: /Semester 1 2025\/2026/ }));
     expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/students/${IEP_STUDENT_ID}/program/view?program=99999999-9999-4999-8999-999999999999`);
-    expect(screen.getByRole("button", { name: IepPrintText.PRINT })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: GuardianPrintText.DOWNLOAD_PDF })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: IepPrintText.BACK_PROGRAM })).toBeInTheDocument();
   });
 
-  it("prints with the print dialog", async () => {
-    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+  it("saves the IEP as a PDF from the server", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     open();
-    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE.toUpperCase() });
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 
-    await userEvent.click(screen.getByRole("button", { name: IepPrintText.PRINT }));
+    await userEvent.click(screen.getByRole("button", { name: GuardianPrintText.DOWNLOAD_PDF }));
 
-    expect(print).toHaveBeenCalledTimes(1);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect((click.mock.contexts[0] as HTMLAnchorElement).getAttribute("href")).toBe(iepProgramPdfPath(PROGRAM_ID));
+    click.mockRestore();
   });
 
-  it("carries the letterhead of the school above and its footer below, like the sheets of the reports", async () => {
+  it("has a PDF and a Guardian look, the same sheet, with the note that nothing is marked as read for the guardian one", async () => {
+    open();
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
+
+    expect(screen.getByRole("radio", { name: IepViewText.PDF })).toBeChecked();
+    expect(screen.getByRole("radio", { name: IepViewText.GUARDIAN })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: IepViewText.GUARDIAN }));
+    expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith("/iep/students/x/program/view?as=guardian", { replaceState: true });
+  });
+
+  it("carries the band of the school above and its note below, like the sheets of the reports", async () => {
     open();
 
     expect(await screen.findByText(SCHOOL_LETTERHEAD.NAME.toUpperCase())).toBeInTheDocument();
     expect(screen.getByRole("img", { name: SCHOOL_LETTERHEAD.NAME }).getAttribute("src")).toBe(SCHOOL_LOGO_PATH);
-    expect(screen.getByText(`${SCHOOL_LETTERHEAD.NAME} | ${SCHOOL_LETTERHEAD.WEBSITE}`)).toBeInTheDocument();
-    expect(screen.getByText(IepPrintText.FOOTER_STAFF)).toBeInTheDocument();
+    expect(screen.getByText(IepPrintText.FOOTER_FAMILY, { exact: false })).toBeInTheDocument();
   });
 });

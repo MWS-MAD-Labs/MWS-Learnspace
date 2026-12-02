@@ -6,6 +6,8 @@ import { IepValidation } from "../validation/iep-validation";
 import { Validation } from "../validation/validation";
 import { IepCatalogService } from "../service/iep-catalog-service";
 import { IepProgramService } from "../service/iep-program-service";
+import { iepProgramFileName, renderIepProgramPdf } from "../utils/iep-program-pdf";
+import { pdfHeaders } from "../utils/pdf-kit";
 import type { AuthVariables } from "../type/hono-context";
 
 type Ctx = Context<{ Variables: AuthVariables }>;
@@ -27,6 +29,14 @@ export class IepProgramController {
   static async get(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepProgramService.get(params.id, c.get("principal")) });
+  }
+
+  // The IEP as a PDF to keep: the same words as the sheet, never shown in a page.
+  static async pdf(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const program = await IepProgramService.get(params.id, c.get("principal"));
+    const bytes = await renderIepProgramPdf(program);
+    return c.body(bytes as Uint8Array<ArrayBuffer>, 200, pdfHeaders(iepProgramFileName(program)));
   }
 
   static async saveSection(c: Ctx) {

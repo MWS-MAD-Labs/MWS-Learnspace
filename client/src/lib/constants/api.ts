@@ -190,6 +190,7 @@ export type IepPath =
 
 export const iepStudentProgramsPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/programs`;
 export const iepProgramPath = (programId: string): IepPath => `/api/iep/programs/${encodeURIComponent(programId)}`;
+export const iepProgramPdfPath = (programId: string): IepPath => `${iepProgramPath(programId)}/pdf`;
 export const iepProgramSectionPath = (programId: string, section: string): IepPath => `${iepProgramPath(programId)}/sections/${encodeURIComponent(section)}`;
 export const iepProgramCommandPath = (programId: string): IepPath => `${iepProgramPath(programId)}/commands`;
 export const iepCatalogPath = (params: { kind?: string; includeInactive?: boolean } = {}): IepPath => {

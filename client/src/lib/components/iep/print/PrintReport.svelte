@@ -36,6 +36,13 @@
   const midMonths = $derived([...new Set(midRows.flatMap((row) => Object.keys(row.byMonth)))].sort());
   const noteOf = (goalId: string) => snapshot.goal_notes?.find((item) => item.goal_id === goalId)?.text.trim() ?? "";
   const when = $derived(report.report_type === "WEEKLY" ? weekName(report.period_start) : reportPeriodLabel(report.period_start, report.period_end));
+  // Four months or more are written short ("Jul 2026"), so each fits its column in one line.
+  const monthHead = (month: string) => {
+    const label = monthYearLabel(`${month}-01`);
+    if (midMonths.length < 4) return label;
+    const [name, year] = label.split(" ");
+    return `${(name ?? "").slice(0, 3)} ${year ?? ""}`.trim();
+  };
   const points = (text: string) =>
     text
       .split(/\r?\n/)
@@ -98,14 +105,15 @@
     <table class="goal marks">
       <thead>
         <tr>
-          <th scope="col" class="goal-col">{IepPrintText.GOAL}</th>
+          <th scope="col" class="goal-col" colspan="2">{IepPrintText.GOAL}</th>
           {#each SCORES as score (score)}<th scope="col" class="score-col">{scoreChoiceLabel(score).replace(" (", "\n(")}</th>{/each}
         </tr>
       </thead>
       <tbody>
         {#each midRows as row (row.id)}
           <tr>
-            <td class="goal-col"><strong>{goalTagLabel(row.number)}</strong> {row.title}</td>
+            <th scope="row" class="tag-col">{goalTagLabel(row.number)}</th>
+            <td class="goal-col">{row.title}</td>
             {#each SCORES as score (score)}<td class="score-col">{row.score === Number(score) ? IepPrintText.MARK : ""}</td>{/each}
           </tr>
         {/each}
@@ -117,7 +125,7 @@
         <thead>
           <tr>
             <th scope="col" class="goal-col">{IepPrintText.GOAL}</th>
-            {#each midMonths as month (month)}<th scope="col" class="score-col">{monthYearLabel(`${month}-01`)}</th>{/each}
+            {#each midMonths as month (month)}<th scope="col" class="score-col month-col">{monthHead(month)}</th>{/each}
           </tr>
         </thead>
         <tbody>
@@ -135,8 +143,8 @@
     {#each midRows as row (row.id)}
       <table class="notes said">
         <tbody>
-          <tr><th scope="row"><strong>{goalTagLabel(row.number)}</strong> {row.title}</th></tr>
-          <tr><td>{#each points(noteOf(row.id)) as paragraph, index (index)}<p>{paragraph}</p>{:else}<p>-</p>{/each}</td></tr>
+          <tr><th scope="row" class="tag-col">{goalTagLabel(row.number)}</th><th scope="col">{row.title}</th></tr>
+          <tr><td colspan="2">{#each points(noteOf(row.id)) as paragraph, index (index)}<p>{paragraph}</p>{:else}<p>-</p>{/each}</td></tr>
         </tbody>
       </table>
     {/each}
@@ -168,8 +176,12 @@
         {#if position === 0 && (groups.length > 1 || group.long)}
           <table class="notes long">
             <tbody>
-              <tr><th scope="row">{group.long ? `${IepReportText.LONG_GOAL} ${group.long.number}: ${group.long.area}` : IepReportText.OTHER_GOALS}</th></tr>
-              {#if group.long}<tr><td>{group.long.statement}</td></tr>{/if}
+              {#if group.long}
+                <tr><th scope="row" class="tag-col">{IepReportText.LONG_GOAL} {group.long.number}</th><th scope="col">{group.long.area}</th></tr>
+                <tr><td colspan="2">{group.long.statement}</td></tr>
+              {:else}
+                <tr><th scope="row" colspan="2">{IepReportText.OTHER_GOALS}</th></tr>
+              {/if}
             </tbody>
           </table>
         {/if}
@@ -593,6 +605,18 @@
 
   .months td.score-col {
     vertical-align: middle;
+  }
+
+  .months .month-col {
+    width: auto;
+    min-width: 23mm;
+    padding-inline: 3mm;
+    white-space: nowrap;
+  }
+
+  .tag-col {
+    width: 26mm;
+    white-space: nowrap;
   }
 
   .said {

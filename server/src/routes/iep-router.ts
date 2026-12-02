@@ -245,6 +245,7 @@ iepRouter.get("/reports/:id/publications", readLimiterMiddleware, ...canRead, (c
 iepRouter.get("/students/:id/programs", readLimiterMiddleware, ...canRead, (c) => IepProgramController.list(c));
 iepRouter.post("/students/:id/programs", writeLimiterMiddleware, ...canWrite, (c) => IepProgramController.create(c));
 iepRouter.get("/programs/:id", readLimiterMiddleware, ...canRead, (c) => IepProgramController.get(c));
+iepRouter.get("/programs/:id/pdf", readLimiterMiddleware, ...canRead, (c) => IepProgramController.pdf(c));
 iepRouter.put("/programs/:id/sections/:section", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.saveSection(c));
 iepRouter.post("/programs/:id/commands", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.command(c));
 iepRouter.get("/narrative-templates", readLimiterMiddleware, ...canWrite, (c) => IepNarrativeController.list(c));

@@ -77,7 +77,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
     group.sections.flatMap((section, position): Content[] => {
       const heading: Content[] =
         position === 0 && (groups.length > 1 || group.long)
-          ? [grid([[label(group.long ? `Long Term Goal ${group.long.number}: ${group.long.area}` : "Other Goals")], ...(group.long ? [[{ text: group.long.statement }]] : [])], ["*"], { headerRows: 1, keepWithHeaderRows: 1 })]
+          ? [grid(group.long ? [[label(`Long Term Goal ${group.long.number}`), label(group.long.area)], [{ text: group.long.statement, colSpan: 2 }, {}]] : [[label("Other Goals", { colSpan: 2 }), {}]], [96, "*"], { headerRows: 1, keepWithHeaderRows: 1 })]
           : [];
       const mark = (score: number): TableCell => (section.latest.score === score ? checkMark(48) : "");
       const goalWords: Content[] = [...lines(section.goal.goal_text).map((text): Content => ({ text, margin: [0, 0, 0, 2] })), ...(section.goal.short_goal ? [{ text: `from ${section.goal.short_goal.number}`, italics: true, fontSize: 9 } as Content] : [])];
@@ -143,28 +143,30 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
   // parents are asked to do. The weeks and the photos are in the monthly reports.
   const sections = sheetGoals(snapshot);
   const markedAt = (score: number, at: number, width: number): TableCell => (score === at ? checkMark(width) : "");
+  // Four months or more are written short ("Jul 2026"), so each fits its column in one line.
+  const monthHead = (month: string) => (monthTitles.length < 4 ? monthTitle(month) : `${monthTitle(month).slice(0, 3)} ${month.slice(0, 4)}`);
   const monthTitles = [...new Set(snapshot.entries.map((entry) => entry.week_starting.slice(0, 7)))].sort();
   const midBody: Content[] = [
     band("A. Goals"),
     grid(sections.map((section): TableCell[] => [{ text: `Goal ${section.number}`, bold: true }, { stack: lines(section.goal.goal_text).map((text): Content => ({ text })) }]), [52, "*"]),
     band(`B. ${words.progress}`),
     grid(
-      [[label("Goal"), ...SCORES.map((score, index) => label(`${index + 1} (${score.name})`, { alignment: "center", fontSize: 7.5 }))], ...sections.map((section): TableCell[] => [{ text: `Goal ${section.number}: ${lines(section.goal.goal_text)[0] ?? ""}` }, ...SCORES.map((_, index) => markedAt(section.latest.score, index + 1, 48))])],
-      ["*", 48, 48, 48, 48, 48],
+      [[label("Goal", { colSpan: 2 }), {}, ...SCORES.map((score, index) => label(`${index + 1} (${score.name})`, { alignment: "center", fontSize: 7.5 }))], ...sections.map((section): TableCell[] => [{ text: `Goal ${section.number}`, bold: true, color: SCHOOL_COLOR }, { text: lines(section.goal.goal_text)[0] ?? "" }, ...SCORES.map((_, index) => markedAt(section.latest.score, index + 1, 48))])],
+      [50, "*", 48, 48, 48, 48, 48],
     ),
     ...(monthTitles.length > 0
       ? [
           band("Scores by Month"),
           grid(
-            [[label("Goal"), ...monthTitles.map((month) => label(monthTitle(month), { alignment: "center", fontSize: 8 }))], ...sections.map((section): TableCell[] => [{ text: `Goal ${section.number}` }, ...monthTitles.map((month) => ({ text: String(sheetMonthScore(snapshot, section.goal.goal_id, month) ?? "-"), alignment: "center" as const }))])],
-            ["*", ...monthTitles.map(() => 62)],
+            [[label("Goal"), ...monthTitles.map((month) => label(monthHead(month), { alignment: "center", fontSize: 8 }))], ...sections.map((section): TableCell[] => [{ text: `Goal ${section.number}`, bold: true, color: SCHOOL_COLOR }, ...monthTitles.map((month) => ({ text: String(sheetMonthScore(snapshot, section.goal.goal_id, month) ?? "-"), alignment: "center" as const }))])],
+            [60, ...monthTitles.map(() => "*")],
           ),
         ]
       : []),
     band(`C. ${IEP_GOAL_ACHIEVEMENT_TITLE}`, { headlineLevel: 1 }),
     ...sections.map((section): Content => {
       const said = snapshot.goal_notes?.find((note) => note.goal_id === section.goal.goal_id)?.text.trim();
-      return grid([[label(`Goal ${section.number}: ${lines(section.goal.goal_text)[0] ?? ""}`)], [{ stack: said ? lines(said).map((text): Content => ({ text, margin: [0, 0, 0, 3] })) : [{ text: "-" } as Content] }]], ["*"], { headerRows: 1, keepWithHeaderRows: 1 });
+      return grid([[label(`Goal ${section.number}`), label(lines(section.goal.goal_text)[0] ?? "")], [{ colSpan: 2, stack: said ? lines(said).map((text): Content => ({ text, margin: [0, 0, 0, 3] })) : [{ text: "-" } as Content] }, {}]], [60, "*"], { headerRows: 1, keepWithHeaderRows: 1 });
     }),
     ...(snapshot.recommendations?.length ? [band(`D. ${words.recommendations}`, { headlineLevel: 1 }), grid([[{ ul: snapshot.recommendations }]], ["*"])] : []),
     band("Scoring Guide"),

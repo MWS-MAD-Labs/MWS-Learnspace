@@ -1,0 +1,51 @@
+import { describe, expect, it } from "bun:test";
+import { IepProgramSection, IepTeamRole } from "../constants/iep-program";
+import type { IepProgramResponse } from "../model/iep-program-model";
+import { emptySections, numberGoals } from "../model/iep-program-model";
+import { iepProgramDocument, iepProgramFileName, renderIepProgramPdf } from "../utils/iep-program-pdf";
+
+const sections = emptySections();
+const program: IepProgramResponse = {
+  id: "p1",
+  student: { id: "s1", nis: "2600011", full_name: "Kirana Kusuma" },
+  semester: { id: "m1", name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-19" },
+  status: "APPROVED",
+  version: 3,
+  can_write: false,
+  can_manage: false,
+  can_record_consent: false,
+  profile: { birth_date: "2014-03-12", age: { years: 12, months: 8 }, address: "Jl. Merpati", phone: "0812", team: [{ role: IepTeamRole.PARENT, name: "Ayah Kirana", relationship: "FATHER" }] },
+  content: {
+    ...sections,
+    [IepProgramSection.GOALS]: numberGoals({
+      goals: [{ id: "g1", area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ id: "sg1", statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Every day" }] }] }],
+      learning: [],
+    } as never),
+    [IepProgramSection.SERVICES]: { ...sections.SERVICES, subjects: [{ subject: "English", adaptation: "MODIFICATION" }], non_academic: { duration: { from: 10, to: 30, unit: "MINUTES" }, frequency: null, location: "Room 2", items: [] } },
+  } as IepProgramResponse["content"],
+  submitted_at: null,
+  approved_at: "2026-07-02T00:00:00.000Z",
+  approved_by: "koordinator-se@dev.local",
+  created_by: "x",
+  created_at: "2026-07-01T00:00:00.000Z",
+  updated_at: "2026-07-01T00:00:00.000Z",
+};
+
+describe("the PDF of the IEP of a semester", () => {
+  it("has the band of the school, the numbered parts each as a table, and a drawn tick for a choice", () => {
+    const document = iepProgramDocument(program);
+    const text = JSON.stringify(document);
+
+    for (const word of ["MILLENNIA WORLD SCHOOL", "Individualized Education Program", "1. Student Identity", "5. Annual Goals", "Long Term Goal 1", "Area Membaca", "Read aloud", "10 to 30 minutes", "Ayah Kirana (Father)"]) expect(text).toContain(word);
+    expect(text).toContain('"type":"polyline"');
+    expect(text).not.toContain('"text":"X"');
+    expect(document.background).toBeTypeOf("function");
+  });
+
+  it("writes a file with the name of the student and the semester, and a real PDF", async () => {
+    expect(iepProgramFileName(program)).toBe("Kirana Kusuma - IEP Semester 1.pdf");
+    const bytes = await renderIepProgramPdf(program);
+
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+  });
+});

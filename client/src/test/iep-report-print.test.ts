@@ -106,7 +106,9 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
     const goal = { ...snapshot.goals[0]!, short_goal: { id: "e4d40000-0000-4000-8000-000000000001", number: "1.1" }, long_goal: { id: "e3c30000-0000-4000-8000-000000000001", number: "1", area: "Area Membaca", statement: "Reads a text alone" } };
     await open(report({ current: { ...report().current, snapshot: { ...snapshot, goals: [goal] } } }));
 
-    expect(screen.getByText(`${IepReportText.LONG_GOAL} 1: Area Membaca`)).toBeInTheDocument();
+    // The label and the area stand in two columns of one row, not joined by a colon.
+    const longRow = screen.getByRole("rowheader", { name: `${IepReportText.LONG_GOAL} 1` }).closest("tr")!;
+    expect(within(longRow).getByRole("columnheader", { name: "Area Membaca" })).toBeInTheDocument();
     expect(screen.getByText("Reads a text alone")).toBeInTheDocument();
     expect(screen.getByText(/from 1\.1/)).toBeInTheDocument();
     const signed = screen.getAllByRole("columnheader").filter((cell) => cell.closest(".signatures")).map((cell) => cell.textContent);
