@@ -64,9 +64,11 @@
   {/if}
 {/snippet}
 
-{#snippet sheet()}
+{#snippet banner()}
   <ReportBanner title="{REPORT_TYPE_LABEL[report.report_type]} {IepPrintText.TITLE_WORDS}" />
+{/snippet}
 
+{#snippet sheet()}
   <table class="facts">
     <tbody>
       <tr><th scope="row">{IepPrintText.STUDENT_NAME}</th><td>{report.student.full_name}</td></tr>
@@ -277,10 +279,12 @@
 
 {#if screen}
   <ReportPanel note="{IepPrintText.FOOTER_FAMILY} {report.student.full_name}.">
+    {@render banner()}
     <section class="leaf document">{@render sheet()}</section>
   </ReportPanel>
 {:else}
   <article class="document framed">
+    {@render banner()}
     {@render sheet()}
     <SchoolFooter note={forFamily ? `${IepPrintText.FOOTER_FAMILY} ${report.student.full_name}.` : IepPrintText.FOOTER_STAFF} />
   </article>

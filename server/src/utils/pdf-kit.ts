@@ -28,20 +28,21 @@ export const checkMark = (columnWidth: number): TableCell => ({
 // A thin rainbow across the page, under the head of a sheet.
 export const rainbowStrip = (): Content => ({ canvas: RAINBOW.map((color, index) => ({ type: "rect" as const, x: (index * CONTENT_WIDTH) / RAINBOW.length, y: 0, w: CONTENT_WIDTH / RAINBOW.length, h: 4, color })), margin: [0, 0, 0, 4] });
 
-// The rainbow border of a sheet, on every page: the top and the bottom in the seven colours, the left side purple and the right side red, as the border of the sheet on screen.
-const FRAME_INSET = 20;
-const FRAME_WIDTH = 3;
+// The ground of a sheet, on every page: the rainbow slanted over the whole page with a white panel on it that leaves the stripes at the edge, as the Mid Semester
+// report and the sheet on screen are.
+const FRAME_INSET = 18;
 export const rainbowFrame = (_page: number, size: { width: number; height: number }): Content => {
-  const width = size.width - 2 * FRAME_INSET;
-  const height = size.height - 2 * FRAME_INSET;
-  const run = RAINBOW.flatMap((color, index) =>
-    [FRAME_INSET, size.height - FRAME_INSET - FRAME_WIDTH].map((y) => ({ type: "rect" as const, x: FRAME_INSET + (index * width) / RAINBOW.length, y, w: width / RAINBOW.length, h: FRAME_WIDTH, color })),
-  );
+  const stripe = (size.width + size.height * 0.25) / RAINBOW.length;
+  const slant = size.height * 0.25;
   return {
     canvas: [
-      ...run,
-      { type: "rect", x: FRAME_INSET, y: FRAME_INSET, w: FRAME_WIDTH, h: height, color: RAINBOW[0]! },
-      { type: "rect", x: FRAME_INSET + width - FRAME_WIDTH, y: FRAME_INSET, w: FRAME_WIDTH, h: height, color: RAINBOW[RAINBOW.length - 1]! },
+      ...RAINBOW.map((color, index) => ({
+        type: "polyline" as const,
+        closePath: true,
+        color,
+        points: [{ x: index * stripe, y: 0 }, { x: (index + 1) * stripe, y: 0 }, { x: (index + 1) * stripe - slant, y: size.height }, { x: index * stripe - slant, y: size.height }],
+      })),
+      { type: "rect" as const, x: FRAME_INSET, y: FRAME_INSET, w: size.width - 2 * FRAME_INSET, h: size.height - 2 * FRAME_INSET, r: 10, color: "#ffffff", lineColor: SCHOOL_COLOR, lineWidth: 1.5 },
     ],
     absolutePosition: { x: 0, y: 0 },
   } as Content;
