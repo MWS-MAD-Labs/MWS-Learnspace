@@ -4,6 +4,8 @@ export enum CentralPath {
   CLASSES = "/classes",
   CLASS_TEACHER_ASSIGNMENTS = "/class-teacher-assignments",
   GRADE_SUBJECTS = "/grade-subjects",
+  PC_ACTIVITY_ROOMS = "/pc-activity-rooms",
+  PC_ASSIGNMENTS = "/pc-assignments",
   STUDENTS = "/students",
   SPECIAL_EDUCATION_STUDENTS = "/students/special-education",
   STUDENT_GUARDIANS = "/students/guardians",

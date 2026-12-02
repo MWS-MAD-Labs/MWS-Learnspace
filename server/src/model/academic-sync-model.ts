@@ -49,6 +49,20 @@ export type SupportSyncSummary = {
   supports_without_student: number;
 };
 
+export type PcSyncSummary = {
+  rooms_created: number;
+  rooms_updated: number;
+  rooms_deactivated: number;
+  mentors_created: number;
+  mentors_updated: number;
+  mentors_deleted: number;
+  placements_created: number;
+  placements_updated: number;
+  placements_deleted: number;
+  // Information only: placements for students Learnspace does not hold.
+  placements_without_student: number;
+};
+
 export type SyncResult<Summary> =
   | { status: SyncStatus.COMPLETED; dry_run: boolean; summary: Summary }
   | { status: SyncStatus.SKIPPED };
@@ -57,6 +71,7 @@ export type AcademicSyncResult = SyncResult<AcademicSyncSummary>;
 export type ClassSyncResult = SyncResult<ClassSyncSummary>;
 export type StudentSyncResult = SyncResult<StudentSyncSummary>;
 export type SupportSyncResult = SyncResult<SupportSyncSummary>;
+export type PcSyncResult = SyncResult<PcSyncSummary>;
 export type GuardianSyncResult = SyncResult<GuardianSyncSummary>;
 
 export const hasChanges = (summary: Record<string, number>) => Object.values(summary).some((count) => count > 0);

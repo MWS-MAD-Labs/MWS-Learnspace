@@ -30,6 +30,8 @@ const STUDENTS_PATH = "/api/internal/students";
 const SPECIAL_EDUCATION_PATH = "/api/internal/students/special-education";
 const GUARDIANS_PATH = "/api/internal/students/guardians";
 const SUPPORTS_PATH = "/api/internal/student-support-assignments";
+const PC_ROOMS_PATH = "/api/internal/pc-activity-rooms";
+const PC_PLACEMENTS_PATH = "/api/internal/pc-assignments";
 const emptyList = (): FakeList => ({ items: [], delayMs: 0 });
 const pagedLists = new Map<string, FakeList>([
   [CLASSES_PATH, emptyList()],
@@ -39,6 +41,8 @@ const pagedLists = new Map<string, FakeList>([
   [SPECIAL_EDUCATION_PATH, emptyList()],
   [GUARDIANS_PATH, emptyList()],
   [SUPPORTS_PATH, emptyList()],
+  [PC_ROOMS_PATH, emptyList()],
+  [PC_PLACEMENTS_PATH, emptyList()],
 ]);
 
 function servePage(list: FakeList, url: URL): Promise<Response> {
@@ -284,6 +288,14 @@ export const FakeCentral = {
   },
   resetSupports() {
     pagedLists.set(SUPPORTS_PATH, emptyList());
+  },
+  pc(rooms: unknown[], placements: unknown[]) {
+    pagedLists.set(PC_ROOMS_PATH, { items: rooms, delayMs: 0 });
+    pagedLists.set(PC_PLACEMENTS_PATH, { items: placements, delayMs: 0 });
+  },
+  resetPc() {
+    pagedLists.set(PC_ROOMS_PATH, emptyList());
+    pagedLists.set(PC_PLACEMENTS_PATH, emptyList());
   },
   resetClasses() {
     pagedLists.set(CLASSES_PATH, emptyList());

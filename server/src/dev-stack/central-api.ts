@@ -64,6 +64,10 @@ export function handleCentral(request: Request, url: URL, world: DevWorld): Resp
       return page(world.specialEducation(), url);
     case StackPath.SUPPORTS:
       return page(world.supports(), url);
+    // The dev world has no PC rooms yet.
+    case StackPath.PC_ROOMS:
+    case StackPath.PC_PLACEMENTS:
+      return page([], url);
     default:
       return notFound();
   }

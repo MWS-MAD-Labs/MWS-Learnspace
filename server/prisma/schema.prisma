@@ -32,6 +32,29 @@ enum SupportRole {
   SPECIAL_ED
 }
 
+// Same values as Central's PCDay.
+enum PcDay {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+}
+
+// Same values as Central's PcActivityMentorAssignmentStatus.
+enum PcMentorStatus {
+  ACTIVE
+  SCHEDULED
+  ENDED
+}
+
+// Same values as Central's PcActivityAssignmentStatus.
+enum PcPlacementStatus {
+  ACTIVE
+  SCHEDULED
+  EXPIRED
+  ENDED
+}
+
 // Same values as Central's ParentType.
 enum GuardianRelationship {
   FATHER
@@ -174,6 +197,7 @@ model AcademicYear {
   synced_at  DateTime
   semesters  Semester[]
   classes    Class[]
+  pc_rooms   PcRoom[]
   created_at DateTime   @default(now())
   updated_at DateTime   @updatedAt
 
@@ -241,21 +265,21 @@ model Unit {
 }
 
 model Grade {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  central_id         String                 @unique @db.VarChar(64)
-  name               String                 @db.VarChar(30)
+  id                  String                 @id @default(uuid()) @db.Uuid
+  central_id          String                 @unique @db.VarChar(64)
+  name                String                 @db.VarChar(30)
   // Null until a class brings the unit; additional grades come without one.
-  unit_id            String?                @db.Uuid
-  unit               Unit?                  @relation(fields: [unit_id], references: [id], onDelete: SetNull)
-  classes            Class[]
-  additional_classes ClassAdditionalGrade[]
-  students           Student[]
-  subjects           GradeSubject[]
+  unit_id             String?                @db.Uuid
+  unit                Unit?                  @relation(fields: [unit_id], references: [id], onDelete: SetNull)
+  classes             Class[]
+  additional_classes  ClassAdditionalGrade[]
+  students            Student[]
+  subjects            GradeSubject[]
   // The last time Central listed the subjects of the grade. From then on the subjects of the grade are Central's, and only their scale is chosen here.
   subjects_central_at DateTime?
-  synced_at          DateTime
-  created_at         DateTime               @default(now())
-  updated_at         DateTime               @updatedAt
+  synced_at           DateTime
+  created_at          DateTime               @default(now())
+  updated_at          DateTime               @updatedAt
 
   @@map("grades")
 }
@@ -544,22 +568,22 @@ enum ReportPhotoSlot {
 }
 
 model ClassReportPhoto {
-  id                String        @id @default(uuid()) @db.Uuid
-  student_report_id String        @db.Uuid
-  student_report    StudentReport @relation(fields: [student_report_id], references: [id], onDelete: Cascade)
-  uploaded_by_id    String        @db.Uuid
-  uploaded_by       User          @relation("ClassReportPhotoUploadedBy", fields: [uploaded_by_id], references: [id], onDelete: Restrict)
-  original_name     String        @db.VarChar(255)
+  id                String           @id @default(uuid()) @db.Uuid
+  student_report_id String           @db.Uuid
+  student_report    StudentReport    @relation(fields: [student_report_id], references: [id], onDelete: Cascade)
+  uploaded_by_id    String           @db.Uuid
+  uploaded_by       User             @relation("ClassReportPhotoUploadedBy", fields: [uploaded_by_id], references: [id], onDelete: Restrict)
+  original_name     String           @db.VarChar(255)
   size_bytes        Int
-  checksum_sha256   String        @db.Char(64)
-  storage_key       String        @unique @db.VarChar(120)
-  is_main           Boolean       @default(false)
+  checksum_sha256   String           @db.Char(64)
+  storage_key       String           @unique @db.VarChar(120)
+  is_main           Boolean          @default(false)
   // The activity whose Gallery the photo is in, for a Mid Semester report; empty for the highlights of a monthly report.
-  subject_id        String?       @db.Uuid
-  subject           Subject?      @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  subject_id        String?          @db.Uuid
+  subject           Subject?         @relation(fields: [subject_id], references: [id], onDelete: Restrict)
   // Set for the formal and the signature photo of a Mid Semester report; one of each for a student, kept by a unique index in the migration.
   slot              ReportPhotoSlot?
-  created_at        DateTime      @default(now())
+  created_at        DateTime         @default(now())
 
   @@index([student_report_id, created_at])
   @@index([subject_id])
@@ -644,6 +668,7 @@ model Student {
   iep_principal_name        String?                  @db.VarChar(150)
   iep_se_head_name          String?                  @db.VarChar(150)
   supports                  StudentSupport[]
+  pc_placements             PcPlacement[]
   attendance                AttendanceRecord[]
   class_periods             StudentClassPeriod[]
   observation_assignments   ObservationAssignment[]
@@ -684,6 +709,77 @@ model StudentSupport {
   @@index([member_person_id])
   @@index([student_id])
   @@map("student_supports")
+}
+
+// A PC (Passion Connection) activity room, copied from Central. A room holds students of many classes and has its own mentors.
+// A room that Central no longer lists is kept with is_active false, because reports already written refer to it.
+model PcRoom {
+  id                 String         @id @default(uuid()) @db.Uuid
+  central_id         String         @unique @db.VarChar(64)
+  name               String         @db.VarChar(150)
+  activity_id        String         @db.VarChar(64)
+  activity_name      String         @db.VarChar(100)
+  academic_year_id   String         @db.Uuid
+  academic_year      AcademicYear   @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  day                PcDay
+  period_semester_id String?        @db.VarChar(64)
+  period_half        Int?
+  start_date         DateTime       @db.Date
+  end_date           DateTime       @db.Date
+  is_active          Boolean        @default(true)
+  synced_at          DateTime
+  mentors            PcRoomMentor[]
+  placements         PcPlacement[]
+  created_at         DateTime       @default(now())
+  updated_at         DateTime       @updatedAt
+
+  @@index([academic_year_id, is_active])
+  @@map("pc_rooms")
+}
+
+// A mentor of a room, as Central lists it. An ended mentor stays so a past report names the right one.
+model PcRoomMentor {
+  id                String              @id @default(uuid()) @db.Uuid
+  central_id        String              @unique @db.VarChar(64)
+  room_id           String              @db.Uuid
+  room              PcRoom              @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  status            PcMentorStatus
+  start_date        DateTime            @db.Date
+  end_date          DateTime?           @db.Date
+  member_type       WorkforceMemberType
+  member_central_id String              @db.VarChar(64)
+  // Central person id, the same as users.central_person_id.
+  member_person_id  String              @db.VarChar(64)
+  member_email      String              @db.VarChar(100)
+  member_name       String              @db.VarChar(150)
+  synced_at         DateTime
+  created_at        DateTime            @default(now())
+  updated_at        DateTime            @updatedAt
+
+  @@index([room_id])
+  @@index([member_person_id])
+  @@map("pc_room_mentors")
+}
+
+// A student in a room, as Central places them.
+model PcPlacement {
+  id         String            @id @default(uuid()) @db.Uuid
+  central_id String            @unique @db.VarChar(64)
+  room_id    String            @db.Uuid
+  room       PcRoom            @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  student_id String            @db.Uuid
+  student    Student           @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  status     PcPlacementStatus
+  start_date DateTime          @db.Date
+  end_date   DateTime?         @db.Date
+  expires_at DateTime?         @db.Date
+  synced_at  DateTime
+  created_at DateTime          @default(now())
+  updated_at DateTime          @updatedAt
+
+  @@index([room_id])
+  @@index([student_id])
+  @@map("pc_placements")
 }
 
 // Owned by Learnspace: one row per student, class and school day. A row is submitted
@@ -2026,23 +2122,23 @@ model IepCatalogItem {
 // their students, and then changed for that student. Each teacher has their own. The narrative of a report is a copy: it holds no link back here.
 // The words a teacher keeps for each level of the class monthly report, to put into what is written of a student in a subject and then change.
 model ClassReportText {
-  id         String   @id @default(uuid()) @db.Uuid
+  id          String          @id @default(uuid()) @db.Uuid
   // The report the words are for: each kind has its own set, as the way of marking and the tone differ.
-  kind       ClassReportKind @default(MONTHLY)
+  kind        ClassReportKind @default(MONTHLY)
   // The part of the report they go into (focus, highlight, accomplishments, ...); see ClassReportTextField.
-  field      String   @default("highlight") @db.VarChar(40)
+  field       String          @default("highlight") @db.VarChar(40)
   // 0 when the part has no level; 1 to 3 for the highlight, the first, second or third level of the scale of the subject.
-  level      Int      @default(0)
+  level       Int             @default(0)
   // The subject the words are for; empty is every subject, and a subject has its own words first.
-  subject_key String  @default("") @db.VarChar(40)
+  subject_key String          @default("") @db.VarChar(40)
   // The grade the words are for, among the words for a subject; empty is every grade, and a grade has its own words first.
-  grade_key   String  @default("") @db.VarChar(40)
-  text       String   @db.VarChar(4000)
-  version    Int      @default(1)
-  owner_id   String   @db.Uuid
-  owner      User     @relation(fields: [owner_id], references: [id], onDelete: Cascade)
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
+  grade_key   String          @default("") @db.VarChar(40)
+  text        String          @db.VarChar(4000)
+  version     Int             @default(1)
+  owner_id    String          @db.Uuid
+  owner       User            @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+  created_at  DateTime        @default(now())
+  updated_at  DateTime        @updatedAt
 
   @@unique([owner_id, kind, field, level, subject_key, grade_key])
   @@map("class_report_texts")

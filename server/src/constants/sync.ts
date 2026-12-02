@@ -6,6 +6,7 @@ export enum SyncJob {
   CLASSES = "classes",
   STUDENTS = "students",
   SUPPORTS = "supports",
+  PC = "pc",
   GUARDIANS = "guardians",
 }
 
