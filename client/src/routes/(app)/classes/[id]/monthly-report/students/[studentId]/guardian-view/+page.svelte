@@ -3,7 +3,6 @@
   import { page } from "$app/state";
   import ClassReportSheet from "#lib/components/class-report/ClassReportSheet.svelte";
   import GuardianSheetPage from "#lib/components/guardian/GuardianSheetPage.svelte";
-  import GuardianSheetStage from "#lib/components/guardian/GuardianSheetStage.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { classReportPhotoPath, classReportSheetPdfPath } from "#lib/constants/api.ts";
@@ -29,16 +28,14 @@
 
 <section class="screen">
   {#if loaded.status === LoadStatus.OK && loaded.sheet}
-    <GuardianSheetPage pdfPath={classReportSheetPdfPath(classId, month, studentId)} preview replaced={false} acknowledgedAt={null}>
+    <GuardianSheetPage canPrint={false} pdfPath={classReportSheetPdfPath(classId, month, studentId)} preview replaced={false} acknowledgedAt={null}>
       {#snippet lead()}
         <div class="lead">
           <h2>{loaded.sheet!.student.full_name}</h2>
           <span class="state">{GuardianPreviewText.NOTE}</span>
         </div>
       {/snippet}
-      <GuardianSheetStage>
-        <ClassReportSheet sheet={loaded.sheet!} forFamily photoPath={(photoId) => classReportPhotoPath(classId, month, studentId, photoId)} />
-      </GuardianSheetStage>
+      <ClassReportSheet sheet={loaded.sheet!} forFamily screen photoPath={(photoId) => classReportPhotoPath(classId, month, studentId, photoId)} />
     </GuardianSheetPage>
   {:else if loaded.status === LoadStatus.FORBIDDEN || loaded.status === LoadStatus.NOT_FOUND}
     <EmptyState title={GuardianPreviewText.FAILED} />
