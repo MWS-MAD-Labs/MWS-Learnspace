@@ -355,6 +355,7 @@ export const guardianMidReportsPath = (studentId?: string, kind: PeriodKind = Pe
   studentId ? `${guardianPeriodBase(kind)}?${new URLSearchParams({ student_id: studentId })}` : guardianPeriodBase(kind);
 export const guardianMidReportPath = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): GuardianUrl => `${guardianPeriodBase(kind)}/${encodeURIComponent(id)}`;
 export const guardianMidReportPdfPath = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): GuardianUrl => `${guardianPeriodBase(kind)}/${encodeURIComponent(id)}/pdf`;
+export const guardianMidReportPhotoPath = (id: string, photoId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): GuardianUrl => `${guardianPeriodBase(kind)}/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`;
 export const guardianMidReportViewPath = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): string => `${guardianMidReportPdfPath(id, kind)}?inline=1#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
 export const guardianMidAcknowledgePath = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): GuardianUrl => `${guardianPeriodBase(kind)}/${encodeURIComponent(id)}/acknowledge`;
 export const guardianAcknowledgePath = (id: string): GuardianUrl => `${GuardianApiPath.REPORTS}/${encodeURIComponent(id)}/acknowledge`;

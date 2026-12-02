@@ -77,6 +77,19 @@
   // Only for things that float: dialogs, dropdown lists, toasts.
   --shadow-md: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
 
+  // The stripes and the panel of the Mid Semester and Semester sheet, as the PDF of the school has them.
+  --sheet-purple: #8e44ad;
+  --sheet-indigo: #3f51b5;
+  --sheet-blue: #2196f3;
+  --sheet-green: #4caf50;
+  --sheet-yellow: #ffeb3b;
+  --sheet-orange: #ff9800;
+  --sheet-red: #e53935;
+  --sheet-panel: #f1f1f1;
+  --sheet-panel-line: #c9c9c9;
+  --sheet-gold: #c9a24a;
+  --sheet-profile: #8b0000;
+
   --duration-fast: 120ms;
   --duration-normal: 200ms;
 }

@@ -24,7 +24,7 @@ import {
   type ReportOverview,
   type StudentReport,
 } from "#lib/validation/class-report.ts";
-import { midOverviewResponseSchema, midReportResponseSchema, midStudentResponseSchema, type MidOverview, type MidReport, type MidStudentReport } from "#lib/validation/mid-report.ts";
+import { midOverviewResponseSchema, midReportResponseSchema, midStudentResponseSchema, midSheetResponseSchema, type MidSheet, type MidOverview, type MidReport, type MidStudentReport } from "#lib/validation/mid-report.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -155,6 +155,8 @@ const parseMidStudent = (body: unknown): MidStudentReport | null => midStudentRe
 export const fetchMidReport = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidReport>> => read(midReportPath(classId, semesterId, kind), midReportResponseSchema);
 export const fetchMidOverview = (classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidOverview>> => read(midReportOverviewPath(classId, semesterId, kind), midOverviewResponseSchema);
 export const fetchMidStudent = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidStudentReport>> => read(midReportStudentPath(classId, semesterId, studentId, kind), midStudentResponseSchema);
+
+export const fetchMidSheet = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidSheet>> => read(`${midReportStudentPath(classId, semesterId, studentId, kind)}/sheet`, midSheetResponseSchema);
 
 export type MidFocusBody = { expected_version: number; learning_focus: string };
 export type MidStudentBody = { expected_version: number; accomplishments: string; areas_of_growth: string; classroom_support: string; parental_support: string; closing: string };

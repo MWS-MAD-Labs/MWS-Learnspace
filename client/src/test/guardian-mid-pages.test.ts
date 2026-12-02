@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { guardianMidAcknowledgePath, guardianMidReportPath, guardianMidReportPdfPath, guardianMidReportViewPath, GuardianApiPath } from "#lib/constants/api.ts";
+import { guardianMidAcknowledgePath, guardianMidReportPath, guardianMidReportPdfPath, guardianMidReportPhotoPath, GuardianApiPath } from "#lib/constants/api.ts";
+import { midSheet } from "./mid-sheet-fixtures.ts";
 import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
 import { guardianListItems } from "#lib/utils/guardian.ts";
@@ -23,7 +24,7 @@ const MID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const GUARDIAN = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 const midItem = (acknowledged_at: string | null = null) => ({ id: MID, student: { id: ANA, full_name: "Ana Lestari" }, month: "2026-07", semester_name: "Semester 1", class_name: "Grade 1 Alpha", published_at: "2026-12-01T03:00:00.000Z", acknowledged_at });
-const detail = (acknowledged_at: string | null = null, isCurrent = true) => ({ ...midItem(acknowledged_at), is_current: isCurrent, report: { student: { full_name: "Ana Lestari" } } });
+const detail = (acknowledged_at: string | null = null, isCurrent = true) => ({ ...midItem(acknowledged_at), is_current: isCurrent, report: midSheet() });
 
 describe("the Mid Semester report of the class in the portal of a guardian", () => {
   beforeEach(() => {
@@ -50,10 +51,10 @@ describe("the Mid Semester report of the class in the portal of a guardian", () 
     const fetch = mockApi({ [guardianMidReportPath(MID)]: [ok(detail())], [guardianMidAcknowledgePath(MID)]: [ok(detail("2026-12-02T03:00:00.000Z"))] });
     render(MidPage);
 
-    const frame = await screen.findByTitle("Mid Semester Report");
-    expect(frame).toHaveAttribute("src", guardianMidReportViewPath(MID));
-    expect(guardianMidReportViewPath(MID)).toContain("?inline=1#toolbar=0");
-    // A PDF in a frame is printed by its own viewer, so the page offers no Print.
+    expect(await screen.findByRole("region", { name: "Student Profile" })).toBeInTheDocument();
+    expect(screen.getByAltText("Ana Lestari")).toHaveAttribute("src", guardianMidReportPhotoPath(MID, "f0000000-0000-4000-8000-000000000001"));
+    expect(screen.queryByTitle("Mid Semester Report")).toBeNull();
+    // The PDF is printed from the file, so the page offers no Print.
     expect(screen.queryByRole("button", { name: "Print" })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Download PDF" }));
@@ -78,7 +79,7 @@ describe("the Mid Semester report of the class in the portal of a guardian", () 
     pageState.params = { id: MID };
     mockApi({ [guardianMidReportPath(MID, PeriodKind.SEMESTER)]: [ok(detail())] });
     render(SemesterPage);
-    expect(await screen.findByTitle("Semester Report")).toHaveAttribute("src", guardianMidReportViewPath(MID, PeriodKind.SEMESTER));
+    expect(await screen.findByRole("region", { name: "Student Profile" })).toBeInTheDocument();
     expect(guardianMidReportPdfPath(MID, PeriodKind.SEMESTER)).toBe(`/api/guardian/semester-reports/${MID}/pdf`);
   });
 
@@ -87,7 +88,7 @@ describe("the Mid Semester report of the class in the portal of a guardian", () 
     mockApi({ [guardianMidReportPath(MID)]: [ok(detail(null, false))] });
     render(MidPage);
 
-    expect(await screen.findByTitle("Mid Semester Report")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Student Profile" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/newer/i);
     expect(screen.queryByRole("button", { name: "Mark as Read" })).toBeNull();
   });

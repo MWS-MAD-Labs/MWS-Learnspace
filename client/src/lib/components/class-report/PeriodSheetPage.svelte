@@ -32,10 +32,10 @@
 </svelte:head>
 
 <section class="screen">
-  {#if loaded.status === LoadStatus.OK && loaded.student}
+  {#if loaded.status === LoadStatus.OK && loaded.sheet}
     <header class="head">
-      <h2>{loaded.student.student.full_name}</h2>
-      <span class="state">{loaded.student.semester.name} · {STATUS_LABEL[loaded.student.status]}</span>
+      <h2>{loaded.sheet.student.full_name}</h2>
+      <span class="state">{loaded.sheet.semester.name} · {STATUS_LABEL[loaded.sheet.status]}</span>
       <div class="actions" role="group" aria-label={MidSheetText.ACTIONS}>
         <Button label={MidSheetText.PRINT} icon={Printer} onclick={() => frame?.contentWindow?.print()} />
         <Button label={MidSheetText.DOWNLOAD} variant={ButtonVariant.OUTLINE} onclick={() => downloadFromUrl(midReportSheetPdfPath(classId, semesterId, studentId, kind))} />

@@ -1,9 +1,10 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classReportSheetPath, midReportGuardianPdfPath, midReportGuardianPreviewPath, midReportStudentPath } from "#lib/constants/api.ts";
+import { classReportSheetPath, midReportGuardianPdfPath, midReportStudentPath } from "#lib/constants/api.ts";
 import { ClassReportStatus, ReportScale } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
+import { midSheet } from "./mid-sheet-fixtures.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import type { ReportSheet } from "#lib/validation/class-report.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -32,20 +33,6 @@ const SEMESTER = "5e000000-0000-4000-8000-000000000001";
 const MATH = "5a000000-0000-4000-8000-000000000001";
 const O1 = "0b000000-0000-4000-8000-000000000001";
 
-const midStudent = {
-  student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: "FEMALE" },
-  class_label: "Grade 1 Alpha",
-  student_words: { nick_name: "Ana", homeroom_teachers: [], supporting_homeroom_teachers: [], subject_teachers: [], principal: null, se_head: null, guardians: [] },
-  semester: { id: SEMESTER, name: "Semester 1", position: 1 },
-  status: "DRAFT",
-  can_write: false,
-  health: { height_cm: null, weight_kg: null, bmi: null, measures_known: false, attendance: { with_permission: 0, without_permission: 0, sick: 0 }, vaccines: [], health_info: "", dietary_habits: "" },
-  formal_photo: null,
-  main_photo: null,
-  can_write_main_photo: false,
-  mtss: { foundational: [], plan: [], next_check_in: null },
-  pillars: [],
-};
 const sheet: ReportSheet = {
   student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: Gender.FEMALE },
   class: { id: CLASS_ID, name: "Grade 1 Alpha" },
@@ -70,11 +57,11 @@ describe("the report as the family sees it, for the staff", () => {
 
   it("shows the Mid Semester PDF without the mark of a draft, keeps it with Download, and has no second way back", async () => {
     pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/mid-semester/students/${ANA}/guardian-view?semester=${SEMESTER}`);
-    mockApi({ [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok(midStudent)] });
+    mockApi({ [`${midReportStudentPath(CLASS_ID, SEMESTER, ANA)}/sheet`]: [ok(midSheet())] });
     render(MidView);
 
-    expect(await screen.findByTitle("Mid Semester report as the family sees it")).toHaveAttribute("src", midReportGuardianPreviewPath(CLASS_ID, SEMESTER, ANA));
-    expect(midReportGuardianPreviewPath(CLASS_ID, SEMESTER, ANA)).toContain("family=1");
+    expect(await screen.findByRole("region", { name: "Student Profile" })).toBeInTheDocument();
+    expect(screen.queryByText("Draft")).toBeNull();
     expect(screen.getByText(/how the family sees the report/i)).toBeInTheDocument();
     // The family reads and marks nothing here, and the frame is printed by its own viewer.
     expect(screen.queryByRole("button", { name: "Mark as Read" })).toBeNull();

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { midReportSheetPdfPath, midReportSheetPreviewPath, midReportStudentPath } from "#lib/constants/api.ts";
 import { session } from "#lib/stores/session.svelte.ts";
+import { midSheet } from "./mid-sheet-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
 
@@ -25,28 +26,13 @@ const { default: SheetPage } = await import("../routes/(app)/classes/[id]/mid-se
 
 const ANA = "a0000000-0000-4000-8000-000000000001";
 const SEMESTER = "5e000000-0000-4000-8000-000000000001";
-const student = {
-  student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: "FEMALE" },
-  class_label: "Grade 1 Alpha",
-  student_words: { nick_name: "Ana", homeroom_teachers: [], supporting_homeroom_teachers: [], subject_teachers: [], principal: null, se_head: null, guardians: [] },
-  semester: { id: SEMESTER, name: "Semester 1", position: 1 },
-  status: "DRAFT",
-  can_write: false,
-  health: { height_cm: null, weight_kg: null, bmi: null, measures_known: false, attendance: { with_permission: 0, without_permission: 0, sick: 0 }, vaccines: [], health_info: "", dietary_habits: "" },
-  formal_photo: null,
-  main_photo: null,
-  can_write_main_photo: false,
-  mtss: { foundational: [], plan: [], next_check_in: null },
-  pillars: [],
-};
-
 describe("the page that shows the Mid Semester PDF of a student", () => {
   beforeEach(() => {
     session.user = validMe();
     goto.mockReset();
     download.mockReset();
     pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/mid-semester/students/${ANA}/sheet?semester=${SEMESTER}`);
-    mockApi({ [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok(student)] });
+    mockApi({ [`${midReportStudentPath(CLASS_ID, SEMESTER, ANA)}/sheet`]: [ok(midSheet())] });
   });
   afterEach(() => vi.unstubAllGlobals());
 

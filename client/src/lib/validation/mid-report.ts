@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportDecision, ClassReportStatus, MidProgress, ReportPillar, ReportSubjectSource, Vaccine } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportStatus, MidProgress, PeriodKind, ReportPillar, ReportSubjectSource, Vaccine } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { reportDeliverySchema } from "./class-report.ts";
@@ -61,6 +61,32 @@ export const midMtssSchema = z.object({
   plan: z.array(z.object({ area: z.string(), tier: z.string(), strategies: z.string(), short_term_goal: z.string() })).max(LIMITS.MTSS_AREAS_MAX),
   next_check_in: z.string().nullable(),
 });
+
+const photoRef = z.object({ id: z.uuid(), name: z.string().max(255) });
+
+// The Mid Semester or Semester sheet of a student, as the school keeps it: what the PDF is drawn from, and what the family reads in the page. A copy kept
+// before a part was added is read with that part empty.
+export const midSheetSchema = z.object({
+  student: z.object({ id: z.uuid(), full_name: z.string(), nick_name: z.string() }),
+  class: z.object({ name: z.string(), label: z.string() }),
+  semester: z.object({ id: z.uuid(), name: z.string(), position: z.number().int(), kind: z.enum(PeriodKind).optional() }),
+  status: z.enum(ClassReportStatus),
+  profile: z.object({
+    birth_date: z.string().nullable(),
+    father: z.string().nullable(),
+    mother: z.string().nullable(),
+    father_phone: z.string().nullable().default(null),
+    mother_phone: z.string().nullable().default(null),
+    address: z.string().nullable(),
+  }),
+  health: midHealthSchema,
+  formal_photo: photoRef.nullable(),
+  main_photo: photoRef.nullable(),
+  mtss: midMtssSchema,
+  pillars: z.array(z.object({ pillar, activities: z.array(midStudentActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
+});
+export type MidSheet = z.infer<typeof midSheetSchema>;
+export const midSheetResponseSchema = z.object({ data: midSheetSchema });
 
 export const midStudentResponseSchema = z.object({
   data: z.object({

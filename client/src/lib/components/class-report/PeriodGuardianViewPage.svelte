@@ -2,14 +2,15 @@
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { untrack } from "svelte";
   import { page } from "$app/state";
+  import MidSemesterSheet from "#lib/components/class-report/MidSemesterSheet.svelte";
   import GuardianSheetPage from "#lib/components/guardian/GuardianSheetPage.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { midReportGuardianPdfPath, midReportGuardianPreviewPath } from "#lib/constants/api.ts";
+  import { midReportGuardianPdfPath, midReportMainPhotoPath, midReportPhotoPath } from "#lib/constants/api.ts";
   import { GuardianPreviewText } from "#lib/constants/class-report.ts";
   import { MidSheetState } from "#lib/stores/mid-sheet.svelte.ts";
 
-  // The Mid Semester report of a student as the family sees it: the PDF of the school, never marked a draft, shown before the report is shared or after.
+  // The Mid Semester report of a student as the family sees it: the sheet of the school, never marked a draft, shown before the report is shared or after.
   // Which of the two reports of a semester the page is of.
   let { kind }: { kind: PeriodKind } = $props();
 
@@ -29,15 +30,15 @@
 </svelte:head>
 
 <section class="screen">
-  {#if loaded.status === LoadStatus.OK && loaded.student}
+  {#if loaded.status === LoadStatus.OK && loaded.sheet}
     <GuardianSheetPage pdfPath={midReportGuardianPdfPath(classId, semesterId, studentId, kind)} preview canPrint={false} replaced={false} acknowledgedAt={null}>
       {#snippet lead()}
         <div class="lead">
-          <h2>{loaded.student!.student.full_name}</h2>
+          <h2>{loaded.sheet!.student.full_name}</h2>
           <span class="state">{GuardianPreviewText.NOTE}</span>
         </div>
       {/snippet}
-      <iframe class="frame" title={GuardianPreviewText.FRAME} src={midReportGuardianPreviewPath(classId, semesterId, studentId, kind)}></iframe>
+      <MidSemesterSheet sheet={loaded.sheet} forFamily photoPath={(photo, part) => ("slot" in part ? midReportMainPhotoPath(classId, semesterId, studentId, part.slot, kind) : midReportPhotoPath(classId, semesterId, studentId, part.subjectId, photo.id, kind))} />
     </GuardianSheetPage>
   {:else if loaded.status === LoadStatus.FORBIDDEN || loaded.status === LoadStatus.NOT_FOUND}
     <EmptyState title={GuardianPreviewText.FAILED} />
@@ -70,13 +71,5 @@
   .state {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  .frame {
-    width: 100%;
-    height: calc(100vh - 12rem);
-    min-height: 28rem;
-    border: 0;
-    background: transparent;
   }
 </style>

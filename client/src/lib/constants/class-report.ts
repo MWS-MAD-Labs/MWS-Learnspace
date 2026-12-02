@@ -583,6 +583,46 @@ export const VACCINE_LABEL: Record<Vaccine, string> = {
 };
 
 // The page that shows the PDF of the report of a student before it is kept.
+// The words of the sheet of the Mid Semester and the Semester report in the page, as the PDF has them.
+export enum SheetPageText {
+  PROFILE = "Student Profile",
+  NAME = "Name:",
+  BIRTH = "Date of Birth",
+  FATHER = "Father's Name:",
+  MOTHER = "Mother's Name:",
+  FATHER_CONTACT = "Father's Contact:",
+  MOTHER_CONTACT = "Mother's Contact:",
+  ADDRESS = "Address:",
+  DRAFT = "Draft",
+  PHILOSOPHY_TITLE = "Our Philosophy",
+  PHILOSOPHY_WORD = "Philosophy",
+  PHILOSOPHY_NOTE = "The student report is based on the philosophy of the school. Each aspect of learning is seamlessly integrated with our philosophy.",
+  LIFE = "Life @ Millennia WS",
+  NO_PHOTO = "No photo yet.",
+  HEALTH_INFO = "Info related to health",
+  DIET = "Dietary habits and our concerns",
+  ATTENDANCE = "Attendance:",
+  VACCINATION = "Vaccination checklist",
+  NOT_KNOWN = "Not known",
+  GALLERY = "Gallery",
+  NO_GALLERY = "No photo.",
+  MTSS_BASELINE = "Summary of Baseline & Support Plan",
+  MTSS_PLAN = "MTSS Plan for this period",
+  MTSS_FOUNDATIONAL = "Foundational Skills",
+  MTSS_BAND = "Band",
+  MTSS_TIER = "MTSS Tier",
+  MTSS_FOCUS = "Focus Skill (Gaps)",
+  MTSS_CHECK = "Progress Check",
+  MTSS_STRATEGIES = "Plan",
+  MTSS_GOAL = "Short term goal",
+  MTSS_NONE = "No area yet.",
+  NEXT_CHECK_IN = "Next Check-In Meeting",
+  NOT_SET = "Not set",
+  YES = "Yes",
+  NO = "No",
+  VACCINES = "Vaccines",
+}
+
 export enum MidSheetText {
   TITLE = "Mid Semester Report",
   PRINT = "Print",
