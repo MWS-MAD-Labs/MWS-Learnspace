@@ -31,22 +31,26 @@ const copy: GuardianCopy = {
 describe("guardian report PDF", () => {
   it("lays out the sheet the staff print: the facts, each goal with its score, strategy and outcome, the guide, the notes with the special note", () => {
     const text = JSON.stringify(guardianReportDocument(copy));
-    for (const word of ["MONTHLY IEP PROGRESS REPORT", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Progress by Week", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3", "Coordinator SE", "November 2026"]) expect(text).toContain(word);
+    for (const word of ["Monthly IEP Progress Report", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Progress by Week", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3", "Coordinator SE", "November 2026"]) expect(text).toContain(word);
   });
 
   it("opens with the letterhead of the school, headings in a light ground of its colour with letters in it, and a footer on every page", () => {
     const document = guardianReportDocument(copy);
     const text = JSON.stringify(document);
-    for (const word of ["MILLENNIA WORLD SCHOOL", "Jl. Merpati Raya 103A Sawah Lama", "Ciputat, Tangerang Selatan 15411", "0821 1150 7100 | www.millenniaws.sch.id | information@millennia21.id", "<svg"]) expect(text).toContain(word);
+    for (const word of ["MILLENNIA WORLD SCHOOL", "KINDERGARTEN | ELEMENTARY | JUNIOR HIGH", "<svg"]) expect(text).toContain(word);
+    // The rainbow border is drawn behind every page.
+    expect(document.background).toBeTypeOf("function");
     expect(text).toContain('"fillColor":"#f5e7e8","color":"#7e1518"');
     const footer = JSON.stringify((document.footer as (page: number, pages: number) => unknown)(2, 3));
     for (const word of ["Millennia World School | www.millenniaws.sch.id", "Confidential: written for the family of Ana Putri.", "Page 2 of 3"]) expect(footer).toContain(word);
   });
 
   it("marks the score of the latest week in its own column", () => {
-    const goal = (guardianReportDocument(copy).content as { table?: { body: { text?: string }[][] } }[]).find((node) => node.table?.body[0]?.[0]?.text === "IEP Goal(s) addressed this period")!;
+    const goal = (guardianReportDocument(copy).content as { table?: { body: unknown[][] } }[]).find((node) => (node.table?.body[0]?.[0] as { text?: string } | undefined)?.text === "IEP Goal(s) addressed this period")!;
 
-    expect(goal.table!.body[1]!.slice(1).map((cell) => cell.text)).toEqual(["", "", "X", "", ""]);
+    // The tick is drawn (a polyline), not a letter.
+    expect(goal.table!.body[1]!.slice(1).map((cell) => (cell && typeof cell === "object" && "canvas" in cell ? "tick" : cell))).toEqual(["", "", "tick", "", ""]);
+    expect(JSON.stringify(goal.table!.body[1])).not.toContain('"text":"X"');
   });
 
   it("puts the photos under a heading of documentation only when there are photos to show", () => {
@@ -136,7 +140,7 @@ describe("guardian report PDF", () => {
 
     const text = JSON.stringify(guardianReportDocument(mid));
 
-    for (const word of ["MID SEMESTER IEP PROGRESS REPORT", "A. Goals", "Scores by Month", "Perkembangan positif.", "D. Recommendations for Parents", "Baca bersama setiap malam", "Scoring Guide"]) expect(text).toContain(word);
+    for (const word of ["Mid Semester IEP Progress Report", "A. Goals", "Scores by Month", "Perkembangan positif.", "D. Recommendations for Parents", "Baca bersama setiap malam", "Scoring Guide"]) expect(text).toContain(word);
     for (const word of ["Progress by Week", "Documentation", "Strengths Observed This Period"]) expect(text).not.toContain(word);
     expect(JSON.stringify(guardianReportDocument({ ...mid, report_type: IepReportType.MONTHLY }))).toContain("Strengths Observed This Period");
   });
@@ -145,11 +149,12 @@ describe("guardian report PDF", () => {
     const entry = (week: string, score: number) => ({ entry_id: `e${week}`, week_starting: week, goal_id: copy.snapshot.goals[0]!.goal_id, score, achievement_confirmed: false, strategy_support: "Cards", response_outcome: `Greeted in ${week}` });
     const monthly: GuardianCopy = { ...copy, report_type: IepReportType.MONTHLY, snapshot: { ...copy.snapshot, report_type: IepReportType.MONTHLY, entries: [entry("2026-09-07", 2), entry("2026-09-14", 4)] } };
 
-    const table = (guardianReportDocument(monthly).content as { table?: { body: { text?: string }[][] } }[]).flatMap((node) => (node.table ? [node.table.body] : [])).find((body) => body[0]?.some((cell) => cell.text === "Response/Outcome" && body[0]!.length === 7))!;
+    const table = (guardianReportDocument(monthly).content as { table?: { body: { text?: string; canvas?: unknown }[][] } }[]).flatMap((node) => (node.table ? [node.table.body] : [])).find((body) => body[0]?.some((cell) => cell.text === "Response/Outcome" && body[0]!.length === 7))!;
 
     expect(table[0]!.map((cell) => cell.text)).toEqual(["Period", "1", "2", "3", "4", "5", "Response/Outcome"]);
-    const marks = table.slice(1).filter((row) => row.length === 7 && row[1]!.text !== undefined).map((row) => row.slice(1, 6).map((cell) => cell.text));
-    expect(marks).toEqual([["", "X", "", "", ""], ["", "", "", "X", ""]]);
+    // The weeks are the rows of seven cells that are not a heading of a month; a drawn tick is a cell with a canvas.
+    const marks = table.slice(1).filter((row) => row.length === 7 && !(row[0] as { colSpan?: number }).colSpan).map((row) => row.slice(1, 6).map((cell) => (typeof cell === "object" && "canvas" in cell ? "tick" : "")));
+    expect(marks).toEqual([["", "tick", "", "", ""], ["", "", "", "tick", ""]]);
   });
 
   it("sets the notes of the weeks in a table for each part, a row for each week under its month with its name in a narrow column", () => {

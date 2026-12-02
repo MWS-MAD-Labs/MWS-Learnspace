@@ -1,3 +1,4 @@
+import { ReportSheetText } from "#lib/constants/class-report.ts";
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +25,7 @@ const open = async (data = report()) => {
   session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
   mockApi({ [iepReportPath(REPORT_ID)]: [ok(data)] });
   render(PrintPage);
-  await screen.findByRole("heading", { level: 1, name: "WEEKLY IEP PROGRESS REPORT" });
+  await screen.findByRole("heading", { level: 1, name: "Weekly IEP Progress Report" });
 };
 const cellOf = (label: string) => screen.getByRole("rowheader", { name: label }).nextElementSibling!.textContent;
 
@@ -44,13 +45,12 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
     expect(cellOf(IepPrintText.SE_TEACHER)).toBe("Bu Sari");
   });
 
-  it("opens with the letterhead of the school: its mark on the left, its name in the middle, and where it is and how to reach it", async () => {
+  it("opens with the maroon band of the school: its mark, its name, the levels and what the report is, and the rainbow under it", async () => {
     await open();
 
     expect(screen.getByRole("img", { name: SCHOOL_LETTERHEAD.NAME }).getAttribute("src")).toBe(SCHOOL_LOGO_PATH);
     expect(screen.getByText(SCHOOL_LETTERHEAD.NAME.toUpperCase())).toBeInTheDocument();
-    for (const line of SCHOOL_LETTERHEAD.ADDRESS_LINES) expect(screen.getByText(line)).toBeInTheDocument();
-    expect(screen.getByText(`${SCHOOL_LETTERHEAD.PHONE} | ${SCHOOL_LETTERHEAD.WEBSITE} | ${SCHOOL_LETTERHEAD.EMAIL}`)).toBeInTheDocument();
+    expect(screen.getByText(ReportSheetText.LEVELS)).toBeInTheDocument();
   });
 
   it("ends with a footer that names the school and says the sheet is confidential", async () => {

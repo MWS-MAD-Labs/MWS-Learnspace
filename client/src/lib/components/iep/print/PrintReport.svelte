@@ -7,15 +7,17 @@
   import { midSheetRows } from "#lib/utils/iep-mid.ts";
   import { monthYearLabel } from "#lib/utils/school-date.ts";
   import SchoolFooter from "./SchoolFooter.svelte";
-  import SchoolLetterhead from "./SchoolLetterhead.svelte";
+  import ReportBanner from "#lib/components/class-report/ReportBanner.svelte";
+  import ReportPanel from "#lib/components/class-report/ReportPanel.svelte";
   import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekNumberLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { REPORT_TYPE_LABEL, groupWeeksByMonth, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes, reportWords, type ReportSheet } from "#lib/utils/iep-report.ts";
 
   // A report as the school keeps it on paper: a table for the facts, a table for each goal with its score marked, the scoring guide, then
   // the notes of the weeks under their letters.
+  // `screen` sets it in the page, the whole width of it, on the rainbow of the school in a panel, as the other reports are.
   // `photoPath` is where a photo of the report is read: the staff and the family have their own.
   // `forFamily` is the sheet the guardians keep: its footer says it was written for them.
-  let { report, photoPath, forFamily = false }: { report: ReportSheet; photoPath: (attachmentId: string) => string; forFamily?: boolean } = $props();
+  let { report, photoPath, forFamily = false, screen = false }: { report: ReportSheet; photoPath: (attachmentId: string) => string; forFamily?: boolean; screen?: boolean } = $props();
 
   const snapshot = $derived(report.snapshot);
   const groups = $derived(reportGoalGroups(reportGoalSections(snapshot)));
@@ -62,10 +64,8 @@
   {/if}
 {/snippet}
 
-<article class="document">
-  <SchoolLetterhead />
-
-  <h1>{REPORT_TYPE_LABEL[report.report_type].toUpperCase()} {IepPrintText.TITLE_WORDS}</h1>
+{#snippet sheet()}
+  <ReportBanner title="{REPORT_TYPE_LABEL[report.report_type]} {IepPrintText.TITLE_WORDS}" />
 
   <table class="facts">
     <tbody>
@@ -273,11 +273,26 @@
       <tr><td class="sign-room"></td><td class="sign-room"></td></tr>
     </tbody>
   </table>
-  <SchoolFooter note={forFamily ? `${IepPrintText.FOOTER_FAMILY} ${report.student.full_name}.` : IepPrintText.FOOTER_STAFF} />
-</article>
+{/snippet}
+
+{#if screen}
+  <ReportPanel note="{IepPrintText.FOOTER_FAMILY} {report.student.full_name}.">
+    <section class="leaf document">{@render sheet()}</section>
+  </ReportPanel>
+{:else}
+  <article class="document framed">
+    {@render sheet()}
+    <SchoolFooter note={forFamily ? `${IepPrintText.FOOTER_FAMILY} ${report.student.full_name}.` : IepPrintText.FOOTER_STAFF} />
+  </article>
+{/if}
 
 <style lang="scss">
   // Dark on white, set for A4 like the sheets the school already uses: bordered tables, a shaded heading row, the serif for the words.
+  .framed {
+    border: 1.2mm solid transparent;
+    border-image: linear-gradient(90deg, var(--sheet-purple) 0 14.28%, var(--sheet-indigo) 0 28.56%, var(--sheet-blue) 0 42.84%, var(--sheet-green) 0 57.12%, var(--sheet-yellow) 0 71.4%, var(--sheet-orange) 0 85.68%, var(--sheet-red) 0) 1;
+  }
+
   .document {
     print-color-adjust: exact;
     font-family: var(--font-document);
@@ -287,19 +302,11 @@
     line-height: 1.45;
   }
 
-  h1,
   h2,
   th,
   caption,
   .long-title {
     font-family: var(--font-body);
-  }
-
-  h1 {
-    margin: 0 0 4mm;
-    text-align: center;
-    font-size: 14pt;
-    font-weight: 700;
   }
 
   h2 {

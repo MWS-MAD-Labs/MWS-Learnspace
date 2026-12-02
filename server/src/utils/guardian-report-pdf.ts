@@ -5,7 +5,7 @@ import { IEP_GOAL_ACHIEVEMENT_TITLE, IEP_REPORT_WORDS } from "../constants/iep";
 import { groupWeeksByMonth, sheetGoals, sheetGroups, sheetMonthScore, sheetPhotos, sheetWeekNotes } from "./iep-report-sheet";
 import { splitPoints } from "./iep-points";
 import { SCHOOL_COLOR } from "../constants/school";
-import { MARGIN, MARK, grid, label, pdfmake, schoolFooter, schoolKop } from "./pdf-kit";
+import { MARGIN, checkMark, grid, label, pdfmake, rainbowFrame, rainbowStrip, schoolBanner, schoolFooter } from "./pdf-kit";
 
 const TYPE_LABEL: Record<IepReportType, string> = {
   [IepReportType.WEEKLY]: "Weekly",
@@ -77,7 +77,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         position === 0 && (groups.length > 1 || group.long)
           ? [{ stack: [{ text: group.long ? `Long Term Goal ${group.long.number}: ${group.long.area}` : "Other Goals", bold: true }, ...(group.long ? [{ text: group.long.statement, italics: true }] : [])], margin: [0, 4, 0, 4] }]
           : [];
-      const mark = (score: number) => ({ text: section.latest.score === score ? MARK : "", bold: true, alignment: "center" as const });
+      const mark = (score: number): TableCell => (section.latest.score === score ? checkMark(48) : "");
       const goalWords: Content[] = [...lines(section.goal.goal_text).map((text): Content => ({ text, margin: [0, 0, 0, 2] })), ...(section.goal.short_goal ? [{ text: `from ${section.goal.short_goal.number}`, italics: true, fontSize: 9 } as Content] : [])];
       const goal: Content = grid(
         [
@@ -91,7 +91,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
         ["*", 48, 48, 48, 48, 48],
       );
       // The score of a week is marked under its number, as it is in the table of the goal above.
-      const rowOf = (entry: (typeof section.earlier)[number]): TableCell[] => [{ text: weekly ? weekShort(entry.week_starting) : weekOnly(entry.week_starting), bold: true }, ...SCORES.map((_, index) => ({ text: entry.score === index + 1 ? MARK : "", bold: true, alignment: "center" as const })), entry.response_outcome];
+      const rowOf = (entry: (typeof section.earlier)[number]): TableCell[] => [{ text: weekly ? weekShort(entry.week_starting) : weekOnly(entry.week_starting), bold: true }, ...SCORES.map((_, index): TableCell => (entry.score === index + 1 ? checkMark(22) : "")), entry.response_outcome];
       // A week says its earlier weeks; a month or a semester says every week of it, month by month, the first month first.
       const progress: TableCell[][] = weekly
         ? section.earlier.map(rowOf)
@@ -140,14 +140,14 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
   // The middle of the semester as the school writes it: the goals, a table of scores with the score marked, what was said of each goal, and what the
   // parents are asked to do. The weeks and the photos are in the monthly reports.
   const sections = sheetGoals(snapshot);
-  const markedAt = (score: number, at: number) => ({ text: score === at ? MARK : "", bold: true, alignment: "center" as const });
+  const markedAt = (score: number, at: number, width: number): TableCell => (score === at ? checkMark(width) : "");
   const monthTitles = [...new Set(snapshot.entries.map((entry) => entry.week_starting.slice(0, 7)))].sort();
   const midBody: Content[] = [
     { text: "A. Goals", bold: true, margin: [0, 4, 0, 4] },
     grid(sections.map((section): TableCell[] => [{ text: `Goal ${section.number}`, bold: true }, { stack: lines(section.goal.goal_text).map((text): Content => ({ text })) }]), [52, "*"]),
     { text: `B. ${words.progress}`, bold: true, margin: [0, 4, 0, 4] },
     grid(
-      [[label("Goal"), ...SCORES.map((score, index) => label(`${index + 1} (${score.name})`, { alignment: "center", fontSize: 7.5 }))], ...sections.map((section): TableCell[] => [{ text: `Goal ${section.number}: ${lines(section.goal.goal_text)[0] ?? ""}` }, ...SCORES.map((_, index) => markedAt(section.latest.score, index + 1))])],
+      [[label("Goal"), ...SCORES.map((score, index) => label(`${index + 1} (${score.name})`, { alignment: "center", fontSize: 7.5 }))], ...sections.map((section): TableCell[] => [{ text: `Goal ${section.number}: ${lines(section.goal.goal_text)[0] ?? ""}` }, ...SCORES.map((_, index) => markedAt(section.latest.score, index + 1, 48))])],
       ["*", 48, 48, 48, 48, 48],
     ),
     ...(monthTitles.length > 0
@@ -175,13 +175,14 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
     pageSize: "A4",
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
     defaultStyle: { font: "Times", fontSize: 10, lineHeight: 1.2 },
+    background: rainbowFrame,
     info: { title: `${guardianReportTitle(copy.report_type)}, ${copy.student.full_name}` },
     // A heading is not left alone at the foot of a page.
     pageBreakBefore: (current, queries) => current.headlineLevel === 1 && queries.getFollowingNodesOnPage().length === 0,
     footer: schoolFooter(`Confidential: written for the family of ${copy.student.full_name}.`),
     content: [
-      ...schoolKop(),
-      { text: `${TYPE_LABEL[copy.report_type].toUpperCase()} IEP PROGRESS REPORT`, bold: true, fontSize: 14, alignment: "center", margin: [0, 0, 0, 12] },
+      schoolBanner(`${TYPE_LABEL[copy.report_type]} IEP Progress Report`),
+      rainbowStrip(),
       grid(
         [
           [label("Student's Name"), copy.student.full_name],

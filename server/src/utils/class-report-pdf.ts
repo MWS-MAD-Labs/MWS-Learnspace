@@ -1,13 +1,8 @@
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { ClassReportStatus, ReportScale, SCALE_LEVEL_NAMES } from "../constants/class-report";
-import { SCHOOL_COLOR, SCHOOL_LETTERHEAD } from "../constants/school";
+import { SCHOOL_COLOR } from "../constants/school";
 import type { ClassReportSheetResponse } from "../model/class-report-model";
-import { MARGIN, MARK, grid, label, pdfmake, schoolFooter, schoolLogoSvg } from "./pdf-kit";
-
-const RAINBOW = ["#8e44ad", "#3f51b5", "#2196f3", "#4caf50", "#ffeb3b", "#ff9800", "#e53935"];
-const CONTENT_WIDTH = 595.28 - 2 * MARGIN;
-// A thin rainbow under the name of the student, as the stripes of the Mid Semester report.
-const stripes = (): Content => ({ canvas: RAINBOW.map((color, index) => ({ type: "rect" as const, x: (index * CONTENT_WIDTH) / RAINBOW.length, y: 0, w: CONTENT_WIDTH / RAINBOW.length, h: 4, color })), margin: [0, 0, 0, 4] });
+import { MARGIN, checkMark, grid, label, pdfmake, rainbowFrame, rainbowStrip, schoolBanner, schoolFooter } from "./pdf-kit";
 
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
@@ -22,23 +17,8 @@ export const classReportFileName = (sheet: Pick<ClassReportSheetResponse, "stude
 const paragraph = (text: string): Content => (text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777", margin: [0, 0, 0, 6] } : { text, alignment: "justify", margin: [0, 0, 0, 6] });
 const heading = (text: string): Content => ({ text: text.toUpperCase(), bold: true, fontSize: 10.5, color: SCHOOL_COLOR, characterSpacing: 0.8, margin: [0, 8, 0, 3], headlineLevel: 1 });
 
-// The head of the report as the Mid Semester one has it: the maroon band with the logo, the name of the school and what this is.
-function banner(sheet: ClassReportSheetResponse, draft: boolean): Content {
-  const white = { color: "#ffffff", alignment: "center" as const };
-  return {
-    table: {
-      widths: [70, "*", 70],
-      body: [[
-        { svg: schoolLogoSvg(), width: 54, margin: [8, 8, 0, 8] },
-        { stack: [{ text: SCHOOL_LETTERHEAD.NAME.toUpperCase(), bold: true, fontSize: 17, characterSpacing: 0.6, ...white }, { text: "KINDERGARTEN | ELEMENTARY | JUNIOR HIGH", fontSize: 8, margin: [0, 2, 0, 3], ...white }, { text: `Monthly Report | ${sheet.class.name} | ${monthName(sheet.month)}${draft ? " | Draft" : ""}`, bold: true, fontSize: 11.5, ...white }], margin: [0, 10, 0, 8] },
-        { text: "" },
-      ]],
-    },
-    layout: { hLineWidth: () => 0, vLineWidth: () => 0, fillColor: () => SCHOOL_COLOR, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 },
-    margin: [0, 0, 0, 0],
-  } as Content;
-}
-
+// The ring of the initials is 108 points high; the initials are lifted into it so the middle of the letters is the middle of the ring.
+const INITIALS_LIFT = 71;
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((word) => word.slice(0, 1).toUpperCase()).join("");
 const birthLabel = (value: string | null) => (value ? `${Number(value.slice(8, 10))} ${MONTHS_LONG[Number(value.slice(5, 7)) - 1]} ${value.slice(0, 4)}` : "");
 
@@ -65,7 +45,7 @@ function profile(sheet: ClassReportSheetResponse): Content {
           { table: { widths: [96, "*"], body: rows.map(([name, value]) => [{ text: name, color: "#ffffff", fillColor: "#8b0000", fontSize: 9.5, margin: [2, 3, 0, 3] }, { text: value, bold: true, color: SCHOOL_COLOR, fontSize: 10.5, margin: [6, 3, 0, 3] }]) }, layout: { hLineWidth: () => 1, vLineWidth: () => 0, hLineColor: () => "#ffffff", paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 } },
         ],
       },
-      { width: 120, stack: [{ canvas: [{ type: "ellipse", x: 60, y: 56, r1: 52, r2: 52, color: "#ffffff", lineColor: "#c9a24a", lineWidth: 4 }] }, { text: initials(sheet.student.full_name), alignment: "center", fontSize: 32, bold: true, color: "#d9d9d9", margin: [0, -80, 0, 0] }] },
+      { width: 120, stack: [{ canvas: [{ type: "ellipse", x: 60, y: 56, r1: 52, r2: 52, color: "#ffffff", lineColor: "#c9a24a", lineWidth: 4 }] }, { text: initials(sheet.student.full_name), alignment: "center", fontSize: 32, bold: true, color: "#d9d9d9", margin: [0, -INITIALS_LIFT, 0, 0] }] },
     ],
   } as Content;
 }
@@ -98,7 +78,7 @@ function objectiveTables(sheet: ClassReportSheetResponse): Content[] {
     const body: TableCell[][] = [[label("Learning Objectives"), ...names.map((name) => label(name, { alignment: "center" }))]];
     for (const entry of subjects) {
       body.push([{ text: entry.subject.name, bold: true, colSpan: 4, color: SCHOOL_COLOR }, {}, {}, {}]);
-      for (const objective of entry.objectives) body.push([objective.text, ...names.map((_, index): TableCell => ({ text: entry.levels[objective.id] === index + 1 ? MARK : "", alignment: "center", bold: true }))]);
+      for (const objective of entry.objectives) body.push([objective.text, ...names.map((_, index): TableCell => (entry.levels[objective.id] === index + 1 ? checkMark(62) : ""))]);
     }
     return [grid(body, ["*", 62, 62, 62], { headerRows: 1 })];
   });
@@ -128,12 +108,13 @@ export function classReportDocument(sheet: ClassReportSheetResponse, photos: Rea
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
     defaultStyle: { font: "Times", fontSize: 10, lineHeight: 1.2 },
     info: { title: classReportTitle(sheet) },
+    background: rainbowFrame,
     // A heading is not left alone at the foot of a page.
     pageBreakBefore: (current, queries) => current.headlineLevel === 1 && queries.getFollowingNodesOnPage().length === 0,
     footer: schoolFooter(`Confidential: written for the family of ${sheet.student.full_name}.`),
     content: [
-      banner(sheet, draft),
-      stripes(),
+      schoolBanner(`Monthly Report | ${sheet.class.name} | ${monthName(sheet.month)}${draft ? " | Draft" : ""}`),
+      rainbowStrip(),
       profile(sheet),
       focusTable(sheet),
       homeBoxes(sheet),

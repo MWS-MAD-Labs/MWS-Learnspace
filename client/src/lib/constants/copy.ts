@@ -2857,7 +2857,7 @@ export enum IepPrintText {
   APPROVED_ON = "on",
   PAGE = "Page",
   OF = "of",
-  TITLE_WORDS = "IEP PROGRESS REPORT",
+  TITLE_WORDS = "IEP Progress Report",
   GOALS_ADDRESSED_PERIOD = "IEP Goal(s) addressed this period",
   STRENGTHS_PERIOD = "Strengths Observed This Period",
   EARLIER_PERIOD = "Progress by Week",

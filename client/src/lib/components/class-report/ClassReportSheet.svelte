@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Check } from "@lucide/svelte";
-  import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
+  import ReportBanner from "./ReportBanner.svelte";
+  import ReportPanel from "./ReportPanel.svelte";
   import SchoolFooter from "#lib/components/iep/print/SchoolFooter.svelte";
   import { ClassReportStatus, ClassReportText, ReportSheetText, SheetPageText } from "#lib/constants/class-report.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
@@ -45,17 +46,8 @@
   {#if text.trim() !== ""}<p class="words">{text}</p>{:else}<p class="words empty">{ClassReportText.NOT_WRITTEN}</p>{/if}
 {/snippet}
 
-<!-- The head of the report as the Mid Semester one has it: the maroon band with the logo, the name of the school and what this is. -->
 {#snippet banner()}
-  <div class="banner">
-    <img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />
-    <div>
-      <strong>{SCHOOL_LETTERHEAD.NAME.toUpperCase()}</strong>
-      <span>{ReportSheetText.LEVELS}</span>
-      <b>{ReportSheetText.TITLE} | {sheet.class.name} | {monthLabel(sheet.month)}{draft ? ` | ${ReportSheetText.DRAFT}` : ""}</b>
-    </div>
-  </div>
-  <div class="rainbow" aria-hidden="true"></div>
+  <ReportBanner title="{ReportSheetText.TITLE} | {sheet.class.name} | {monthLabel(sheet.month)}{draft ? ` | ${ReportSheetText.DRAFT}` : ''}" />
   {#if profile}
     <div class="profile">
       <div class="facts">
@@ -136,16 +128,12 @@
 {/snippet}
 
 {#if screen}
-  <article class="document screen">
-    <div class="ground" aria-hidden="true"></div>
-    <div class="panel">
-      {@render banner()}
-      <section class="leaf">{@render written()}</section>
-      {#if tables.length > 0}<section class="leaf">{@render objectives()}</section>{/if}
-      {#if photoPath && photos.length > 0}<section class="leaf documentation">{@render documentation()}</section>{/if}
-      <p class="note">{ReportSheetText.FOOTER} {sheet.student.full_name}.</p>
-    </div>
-  </article>
+  <ReportPanel note="{ReportSheetText.FOOTER} {sheet.student.full_name}.">
+    {@render banner()}
+    <section class="leaf">{@render written()}</section>
+    {#if tables.length > 0}<section class="leaf">{@render objectives()}</section>{/if}
+    {#if photoPath && photos.length > 0}<section class="leaf documentation">{@render documentation()}</section>{/if}
+  </ReportPanel>
 {:else}
   <article class="document">
     <section class="page">
@@ -291,91 +279,6 @@
 
   tbody {
     break-inside: avoid;
-  }
-
-  // On the page: the whole width, on the rainbow, in a panel with the head of a Mid Semester page; the leaves inside are the sheet as it is on paper.
-  .screen {
-    position: relative;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 72rem;
-    margin: 0 auto;
-    overflow: hidden;
-    border: 0;
-    border-image: none;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    background: var(--sheet-panel);
-
-    .ground {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(105deg, var(--sheet-purple) 0 14.28%, var(--sheet-indigo) 0 28.56%, var(--sheet-blue) 0 42.84%, var(--sheet-green) 0 57.12%, var(--sheet-yellow) 0 71.4%, var(--sheet-orange) 0 85.68%, var(--sheet-red) 0);
-    }
-
-    .panel {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-      margin: var(--space-4);
-      padding: var(--space-5);
-      border: 1.5px solid var(--sheet-panel-line);
-      border-radius: var(--radius-lg);
-      background: var(--sheet-panel);
-    }
-
-    .leaf {
-      padding: var(--space-5);
-      border: 1.5px solid var(--color-primary);
-      border-radius: var(--radius-md);
-      background: var(--color-surface);
-    }
-
-    .note {
-      margin: 0;
-      color: var(--sheet-note);
-      font-size: var(--text-sm);
-      text-align: center;
-    }
-  }
-
-  // The head: the maroon band, the rainbow under it, and the profile, as the cover of the Mid Semester report.
-  .banner {
-    display: flex;
-    gap: var(--space-5);
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-4);
-    background: var(--color-primary);
-    color: var(--color-surface);
-    font-family: var(--font-body);
-    text-align: center;
-
-    img {
-      width: 4.5rem;
-      height: auto;
-    }
-
-    div {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5mm;
-    }
-
-    strong {
-      font-size: 16pt;
-    }
-
-    span {
-      font-size: 8pt;
-    }
-  }
-
-  .rainbow {
-    height: 1.2mm;
-    margin-bottom: 4mm;
-    background: linear-gradient(90deg, var(--sheet-purple) 0 14.28%, var(--sheet-indigo) 0 28.56%, var(--sheet-blue) 0 42.84%, var(--sheet-green) 0 57.12%, var(--sheet-yellow) 0 71.4%, var(--sheet-orange) 0 85.68%, var(--sheet-red) 0);
   }
 
   .profile {

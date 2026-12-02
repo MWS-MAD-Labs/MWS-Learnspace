@@ -388,14 +388,15 @@ describe("guardian report page", () => {
     mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
     render(ReportPage);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "WEEKLY IEP PROGRESS REPORT" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Weekly IEP Progress Report" })).toBeTruthy();
     expect(screen.getByText("Greeted two classmates")).toBeTruthy();
     expect(screen.getByText("Picture cards", { selector: "td" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: GuardianPrintText.DOWNLOAD_PDF }));
 
     expect(click).toHaveBeenCalledTimes(1);
     expect((click.mock.contexts[0] as HTMLAnchorElement).getAttribute("href")).toBe(guardianReportPdfPath(PUB_1));
-    expect(screen.getByRole("button", { name: GuardianPrintText.PRINT })).toBeTruthy();
+    // The sheet is in the page as the other reports are: it is kept as a PDF, not printed from the page.
+    expect(screen.queryByRole("button", { name: GuardianPrintText.PRINT })).toBeNull();
     click.mockRestore();
   });
 
@@ -413,7 +414,7 @@ describe("guardian report page", () => {
     mockApi({ [guardianReportPath(PUB_1)]: [ok(detail())] });
     render(ReportPage);
 
-    await screen.findByRole("heading", { level: 1, name: "WEEKLY IEP PROGRESS REPORT" });
+    await screen.findByRole("heading", { level: 1, name: "Weekly IEP Progress Report" });
     const facts = screen.getAllByRole("row").slice(0, 4).map((row) => row.textContent);
     expect(facts).toEqual(["Student's NameAna", "Grade/ClassGrade 1 Alpha", "Week/DateWeek 2, September 2026", "Special Ed. TeacherBu Sari"]);
   });

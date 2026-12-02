@@ -57,7 +57,7 @@ describe("where a report is looked at", () => {
   it("opens on the sheet, with the toggle on PDF, and moves to what the guardians read when Guardian is chosen, by the address", async () => {
     show();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "WEEKLY IEP PROGRESS REPORT" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Weekly IEP Progress Report" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: IepViewText.PDF })).toBeChecked();
     await userEvent.click(screen.getByRole("radio", { name: IepViewText.GUARDIAN }));
 

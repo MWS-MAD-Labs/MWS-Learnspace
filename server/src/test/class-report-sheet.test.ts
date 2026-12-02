@@ -127,7 +127,9 @@ describe("the sheet and the PDF of a student for the month", () => {
     expect(text).toContain('"text":"Learning Focus"');
     // The names of the levels of both scales head their tables, and the level reached is marked with a cross.
     for (const name of ["Exploring", "Emerging", "Thriving", "Beginner", "Developing", "Achieved"]) expect(text).toContain(name);
-    expect(text).toContain('"text":"X"');
+    // The level reached is a drawn tick, not a letter.
+    expect(text).toContain('"canvas":[{"type":"polyline"');
+    expect(text).not.toContain('"text":"X"');
   });
 
   it("is a PDF to keep, with a file name of plain letters, never cached", async () => {

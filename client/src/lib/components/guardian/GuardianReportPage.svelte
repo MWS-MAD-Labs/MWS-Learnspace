@@ -12,6 +12,6 @@
   const note = $derived(incompleteNote({ weeks_expected: report.report.snapshot.weeks_expected ?? null, weeks_written: report.report.snapshot.weeks_written ?? null }));
 </script>
 
-<GuardianSheetPage {pdfPath} {preview} {lead} replaced={!report.is_current} notes={note ? [note] : []} acknowledgedAt={report.acknowledged_at} saving={state?.saving ?? false} onmark={() => state?.markAsRead()}>
+<GuardianSheetPage {pdfPath} {preview} canPrint={false} {lead} replaced={!report.is_current} notes={note ? [note] : []} acknowledgedAt={report.acknowledged_at} saving={state?.saving ?? false} onmark={() => state?.markAsRead()}>
   <GuardianReportSheet {report} />
 </GuardianSheetPage>

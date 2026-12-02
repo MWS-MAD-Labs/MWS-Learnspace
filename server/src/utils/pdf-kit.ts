@@ -16,8 +16,52 @@ export { pdfmake };
 export const MARGIN = 45.35; // 16 mm, as the sheet on screen
 export const PAGE_WIDTH = 595.28;
 const LOGO = readFileSync(new URL("../assets/millennia-logo.svg", import.meta.url), "utf8");
-// The standard fonts of PDF have no check mark, so the score is marked with a cross.
-export const MARK = "X";
+export const RAINBOW = ["#8e44ad", "#3f51b5", "#2196f3", "#4caf50", "#ffeb3b", "#ff9800", "#e53935"];
+const CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN;
+
+// The standard fonts of PDF have no check mark, so it is drawn: the same tick as the page shows, in the colour of the school, in the middle of a cell of the width given.
+export const checkMark = (columnWidth: number): TableCell => ({
+  canvas: [{ type: "polyline", lineWidth: 1.6, lineColor: SCHOOL_COLOR, lineCap: "round", lineJoin: "round", points: [{ x: 0.8, y: 6.4 }, { x: 4.4, y: 10 }, { x: 11.2, y: 1.2 }] }],
+  margin: [(columnWidth - 10 - 12) / 2, 1, 0, 0],
+});
+
+// A thin rainbow across the page, under the head of a sheet.
+export const rainbowStrip = (): Content => ({ canvas: RAINBOW.map((color, index) => ({ type: "rect" as const, x: (index * CONTENT_WIDTH) / RAINBOW.length, y: 0, w: CONTENT_WIDTH / RAINBOW.length, h: 4, color })), margin: [0, 0, 0, 4] });
+
+// The rainbow border of a sheet, on every page: the top and the bottom in the seven colours, the left side purple and the right side red, as the border of the sheet on screen.
+const FRAME_INSET = 20;
+const FRAME_WIDTH = 3;
+export const rainbowFrame = (_page: number, size: { width: number; height: number }): Content => {
+  const width = size.width - 2 * FRAME_INSET;
+  const height = size.height - 2 * FRAME_INSET;
+  const run = RAINBOW.flatMap((color, index) =>
+    [FRAME_INSET, size.height - FRAME_INSET - FRAME_WIDTH].map((y) => ({ type: "rect" as const, x: FRAME_INSET + (index * width) / RAINBOW.length, y, w: width / RAINBOW.length, h: FRAME_WIDTH, color })),
+  );
+  return {
+    canvas: [
+      ...run,
+      { type: "rect", x: FRAME_INSET, y: FRAME_INSET, w: FRAME_WIDTH, h: height, color: RAINBOW[0]! },
+      { type: "rect", x: FRAME_INSET + width - FRAME_WIDTH, y: FRAME_INSET, w: FRAME_WIDTH, h: height, color: RAINBOW[RAINBOW.length - 1]! },
+    ],
+    absolutePosition: { x: 0, y: 0 },
+  } as Content;
+};
+
+// The head of a report: the maroon band with the logo, the name of the school and what the report is.
+export function schoolBanner(title: string): Content {
+  const white = { color: "#ffffff", alignment: "center" as const };
+  return {
+    table: {
+      widths: [70, "*", 70],
+      body: [[
+        { svg: LOGO, width: 54, margin: [8, 8, 0, 8] },
+        { stack: [{ text: SCHOOL_LETTERHEAD.NAME.toUpperCase(), bold: true, fontSize: 17, characterSpacing: 0.6, ...white }, { text: "KINDERGARTEN | ELEMENTARY | JUNIOR HIGH", fontSize: 8, margin: [0, 2, 0, 3], ...white }, { text: title, bold: true, fontSize: 11.5, ...white }], margin: [0, 10, 0, 8] },
+        { text: "" },
+      ]],
+    },
+    layout: { hLineWidth: () => 0, vLineWidth: () => 0, fillColor: () => SCHOOL_COLOR, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 },
+  } as Content;
+}
 
 export const label = (text: string, extra: Record<string, unknown> = {}): TableCell => ({ text, bold: true, fillColor: SCHOOL_COLOR_SOFT, color: SCHOOL_COLOR, ...extra });
 
