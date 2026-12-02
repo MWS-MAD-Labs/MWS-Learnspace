@@ -64,6 +64,11 @@
   {/if}
 {/snippet}
 
+{#snippet band(title: string)}
+  <!-- The title of a part is the heading row of a table, as the parts under it are. -->
+  <table class="band"><thead><tr><th scope="col"><h2>{title}</h2></th></tr></thead></table>
+{/snippet}
+
 {#snippet banner()}
   <ReportBanner title="{REPORT_TYPE_LABEL[report.report_type]} {IepPrintText.TITLE_WORDS}" />
 {/snippet}
@@ -80,7 +85,7 @@
 
   {#if mid}
     <!-- The middle of the semester as the school writes it: the goals, the scores marked, each goal said, and the parents asked; the weeks and the photos are in the monthly reports. -->
-    <h2>A. {IepPrintText.GOALS}</h2>
+    {@render band(`A. ${IepPrintText.GOALS}`)}
     <table class="goal-list">
       <tbody>
         {#each midRows as row (row.id)}
@@ -89,7 +94,7 @@
       </tbody>
     </table>
 
-    <h2>B. {words.progress}</h2>
+    {@render band(`B. ${words.progress}`)}
     <table class="goal marks">
       <thead>
         <tr>
@@ -126,17 +131,23 @@
       </table>
     {/if}
 
-    <h2>C. {IepPrintText.GOAL_ACHIEVEMENT}</h2>
+    {@render band(`C. ${IepPrintText.GOAL_ACHIEVEMENT}`)}
     {#each midRows as row (row.id)}
-      <div class="said">
-        <p class="said-goal"><strong>{goalTagLabel(row.number)}</strong> {row.title}</p>
-        {#each points(noteOf(row.id)) as paragraph, index (index)}<p>{paragraph}</p>{:else}<p>-</p>{/each}
-      </div>
+      <table class="notes said">
+        <tbody>
+          <tr><th scope="row"><strong>{goalTagLabel(row.number)}</strong> {row.title}</th></tr>
+          <tr><td>{#each points(noteOf(row.id)) as paragraph, index (index)}<p>{paragraph}</p>{:else}<p>-</p>{/each}</td></tr>
+        </tbody>
+      </table>
     {/each}
 
     {#if snapshot.recommendations && snapshot.recommendations.length > 0}
-      <h2>D. {IepPrintText.RECOMMENDATIONS}</h2>
-      <ul class="points">{#each snapshot.recommendations as point, index (index)}<li>{point}</li>{/each}</ul>
+      {@render band(`D. ${IepPrintText.RECOMMENDATIONS}`)}
+      <table class="notes">
+        <tbody>
+          <tr><td><ul class="points">{#each snapshot.recommendations as point, index (index)}<li>{point}</li>{/each}</ul></td></tr>
+        </tbody>
+      </table>
     {/if}
 
     <table class="guide">
@@ -148,17 +159,19 @@
       </tbody>
     </table>
   {:else}
-  <h2>A. {words.progress}</h2>
+  {@render band(`A. ${words.progress}`)}
 
   {#each groups as group (group.long?.id ?? "other")}
     {#each group.sections as section, position (section.goal.goal_id)}
       <!-- The heading of a long term goal stays with its first goal on one page. -->
       <div class="unit">
         {#if position === 0 && (groups.length > 1 || group.long)}
-          <div class="long">
-            <p class="long-title">{group.long ? `${IepReportText.LONG_GOAL} ${group.long.number}: ${group.long.area}` : IepReportText.OTHER_GOALS}</p>
-            {#if group.long}<p class="long-words">{group.long.statement}</p>{/if}
-          </div>
+          <table class="notes long">
+            <tbody>
+              <tr><th scope="row">{group.long ? `${IepReportText.LONG_GOAL} ${group.long.number}: ${group.long.area}` : IepReportText.OTHER_GOALS}</th></tr>
+              {#if group.long}<tr><td>{group.long.statement}</td></tr>{/if}
+            </tbody>
+          </table>
         {/if}
         <table class="goal">
           <thead>
@@ -252,7 +265,7 @@
 
   {#if photos.length > 0}
     <section class="documentation">
-      <h2>E. {IepPrintText.DOCUMENTATION}</h2>
+      {@render band(`E. ${IepPrintText.DOCUMENTATION}`)}
       <ul class="photos">
         {#each photos as photo (photo.attachment_id)}
           <li>
@@ -309,16 +322,30 @@
 
   h2,
   th,
-  caption,
-  .long-title {
+  caption {
     font-family: var(--font-body);
   }
 
   h2 {
-    margin: 5mm 0 2mm;
+    margin: 0;
     font-size: 11pt;
     font-weight: 700;
+  }
+
+  // The title of a part: one shaded row across the width, the table of the part under it.
+  .band {
+    margin: 5mm 0 0;
     break-after: avoid;
+
+    th {
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+
+    + table,
+    + .photos {
+      margin-top: -0.3mm;
+    }
   }
 
   table {
@@ -358,17 +385,8 @@
   }
 
   .long {
-    margin: 4mm 0 2mm;
-  }
-
-  .long-title {
-    margin: 0;
-    font-weight: 700;
-  }
-
-  .long-words {
-    margin: 0;
-    color: var(--color-text-muted);
+    margin-top: 4mm;
+    margin-bottom: 2mm;
   }
 
   .goal {
@@ -424,8 +442,13 @@
   }
 
   .earlier caption,
-  .guide caption {
-    padding-bottom: 1mm;
+  .guide caption,
+  .months caption {
+    padding: 1.5mm 2.5mm;
+    border: 0.3mm solid var(--color-text);
+    border-bottom: 0;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
     text-align: left;
     font-weight: 700;
   }
@@ -451,8 +474,9 @@
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 4mm;
-    margin: 2mm 0 0;
-    padding: 0;
+    margin: 0;
+    padding: 2.5mm;
+    border: 0.3mm solid var(--color-text);
     list-style: none;
   }
 
@@ -572,16 +596,7 @@
   }
 
   .said {
-    margin-bottom: 3mm;
     break-inside: avoid;
-  }
-
-  .said p {
-    margin: 0 0 1.5mm;
-  }
-
-  .said-goal {
-    font-family: var(--font-body);
   }
 
   .points {

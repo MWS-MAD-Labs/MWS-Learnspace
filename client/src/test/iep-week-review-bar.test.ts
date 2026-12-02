@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { IepViewText } from "#lib/constants/copy.ts";
 import { IepReportStatus } from "#lib/constants/iep.ts";
 import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
 import { REPORT_ID, report } from "./iep-report-fixtures.ts";
@@ -53,5 +54,16 @@ describe("the bar of the report at the top of the week", () => {
     await userEvent.click(screen.getByRole("button", { name: "Revision" }));
 
     expect(goto).toHaveBeenCalledWith("/iep/students/s/weekly?week=2026-09-14&revise=1");
+  });
+
+  it("gives the report of a semester a View menu that asks which of the two, without failing to draw", async () => {
+    const state = new IepReportState(REPORT_ID);
+    state.report = report({ status: IepReportStatus.COORDINATOR_REVIEW, can_submit: false, can_review: false });
+    render(Bar, { state, studentId: IEP_STUDENT_ID, sheet: { href: "/iep/students/s/program" } });
+
+    await userEvent.click(screen.getByRole("button", { name: "View" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: IepViewText.IEP_SEMESTER }));
+
+    expect(goto).toHaveBeenCalledWith("/iep/students/s/program");
   });
 });

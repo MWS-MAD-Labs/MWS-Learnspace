@@ -41,11 +41,15 @@
 {/snippet}
 
 {#if state && shown}
+  <!-- A snippet is drawn only with {@render}, so the menu of the semester is wrapped in one that takes nothing. -->
+  {#snippet viewMenu()}
+    {#if sheet}{@render sheetMenu(shown.id, sheet.href)}{/if}
+  {/snippet}
   <ReviewBar
     {labels}
     status={{ label: REPORT_STATUS_LABEL[shown.status], tone: REPORT_STATUS_TONE[shown.status] }}
     onview={() => goto(iepReportViewRoute(studentId, shown.id))}
-    view={sheet ? () => sheetMenu(shown.id, sheet.href) : undefined}
+    view={sheet ? viewMenu : undefined}
     canReview={shown.can_review}
     canSubmit={shown.can_submit}
     saving={state.saving}
