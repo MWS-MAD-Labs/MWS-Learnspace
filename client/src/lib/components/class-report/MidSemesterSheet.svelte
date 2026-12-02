@@ -1,14 +1,15 @@
 <script lang="ts">
   import { Check } from "@lucide/svelte";
+  import type { Snippet } from "svelte";
   import { MidPhotoSlot } from "#lib/constants/api.ts";
   import { ClassReportStatus, MidReportText, PERIOD_KIND_CONFIG, PILLAR_LABEL, PeriodKind, ReportPillar, SheetPageText, VACCINE_LABEL, Vaccine } from "#lib/constants/class-report.ts";
   import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
-  import { galleryLayout, nameInitials, sheetDate } from "#lib/utils/mid-sheet.ts";
+  import { CLOUDS, PROFILE_HEIGHTS, SHEET_WIDTH, STRIPES, VACCINES_PER_TABLE, at, galleryLayout, nameInitials, sheetDate, stripePolygon } from "#lib/utils/mid-sheet.ts";
   import type { MidSheet } from "#lib/validation/mid-report.ts";
 
-  // The Mid Semester or the Semester report of a student as the school keeps it on paper, in the page: the same pages as the PDF, in the same order (the cover,
-  // the philosophy, the main photo, the health, the activities with their gallery, and the MTSS), on the same stripes, each page a panel with its head and a frame.
-  // It is made from the same copy as the PDF, so what is read here is what is downloaded. A page is a landscape sheet on a wide screen and a card on a narrow one.
+  // The Mid Semester or the Semester report of a student as the school keeps it on paper, in the page: the same pages as the PDF, in the same order, drawn in
+  // the same places (the PDF is 792 by 612 points and the page scales those points to its width), so the page and the file are one design. It is made from the
+  // same copy as the PDF, so what is read here is what is downloaded. On a narrow screen the parts follow one another, as cards, with the same stripes and frames.
   // `photoPath` says where a photo is read: the formal and the main photo by their slot, those of an activity by it; the staff and the family have their own.
   type Part = { slot: MidPhotoSlot } | { subjectId: string };
   let { sheet, forFamily = false, photoPath }: { sheet: MidSheet; forFamily?: boolean; photoPath?: (photo: { id: string }, part: Part) => string } = $props();
@@ -19,7 +20,6 @@
   const draft = $derived(!forFamily && sheet.status !== ClassReportStatus.APPROVED);
   const first = $derived(sheet.student.nick_name || sheet.student.full_name.split(/\s+/)[0] || "");
   const philosophy = $derived(["Health", ...Object.values(ReportPillar).map((pillar) => PILLAR_LABEL[pillar])]);
-  const stripes = ["purple", "indigo", "blue", "green", "yellow", "orange", "red"] as const;
   const profile = $derived([
     [SheetPageText.NAME, sheet.student.full_name],
     [SheetPageText.BIRTH, sheetDate(sheet.profile.birth_date)],
@@ -32,6 +32,7 @@
   const health = $derived(sheet.health);
   const measure = (value: number | null, unit: string) => (value === null ? (health.measures_known ? "" : SheetPageText.NOT_KNOWN) : `${value} ${unit}`);
   const vaccines = Object.values(Vaccine);
+  const tables = [vaccines.slice(0, VACCINES_PER_TABLE), vaccines.slice(VACCINES_PER_TABLE)];
   const received = (type: Vaccine) => health.vaccines.find((entry) => entry.vaccine_type === type)?.received ?? false;
   const SECTIONS = [
     [MidReportText.LEARNING_FOCUS, "learning_focus"],
@@ -41,112 +42,104 @@
     [MidReportText.PARENTAL_SUPPORT, "parental_support"],
     [null, "closing"],
   ] as const;
+  const healthRows = $derived([
+    ["Height", measure(health.height_cm, "cm"), 138],
+    ["Weight", measure(health.weight_kg, "kg"), 168],
+    ["BMI", health.bmi === null ? "" : String(health.bmi), 198],
+    ["With Permission", String(health.attendance.with_permission), 262],
+    ["Without Permission", String(health.attendance.without_permission), 292],
+    ["Sick", String(health.attendance.sick), 322],
+  ] as const);
 </script>
 
+<!-- The head of a page of a pillar: the grey band with the title and the logo. -->
 {#snippet head(headline: string, subtitle: string | null)}
-  <header class="head">
+  <header class="head" class:sub={subtitle !== null}>
+    <h2>{headline}</h2>
+    {#if subtitle}<p>{subtitle}</p>{/if}
     <img src={SCHOOL_LOGO_PATH} alt="" />
-    <div class="titles">
-      <h2>{headline}</h2>
-      {#if subtitle}<p>{subtitle}</p>{/if}
-    </div>
   </header>
 {/snippet}
 
-{#snippet panel(label: string, body: import("svelte").Snippet)}
+<!-- A page: the stripes, the panel, then what the page is. A `fixed` page has every part at its place; a flowing page grows with its words. -->
+{#snippet page(label: string, flow: boolean, framed: boolean, body: Snippet)}
   <section class="page" aria-label={label}>
-    <div class="ground" aria-hidden="true">{#each stripes as stripe (stripe)}<span style:background="var(--sheet-{stripe})"></span>{/each}</div>
-    <div class="panel">{@render body()}</div>
+    <div class="ground" aria-hidden="true">{#each STRIPES as stripe, index (stripe)}<span style:background="var(--sheet-{stripe})" style:clip-path={stripePolygon(index)}></span>{/each}</div>
+    <div class="panel" aria-hidden="true"></div>
+    {#if framed}<div class="frame" aria-hidden="true"></div>{/if}
+    <div class="body" class:flow>{@render body()}</div>
   </section>
 {/snippet}
 
 <div class="sheet">
   <!-- The cover -->
   {#snippet cover()}
-    <div class="banner">
-      <img src={SCHOOL_LOGO_PATH} alt="" />
-      <div>
-        <strong>{SCHOOL_LETTERHEAD.NAME.toUpperCase()}</strong>
-        <span>KINDERGARTEN | ELEMENTARY | JUNIOR HIGH</span>
-        <b>{title} {sheet.semester.position} | {sheet.class.label}{draft ? ` | ${SheetPageText.DRAFT}` : ""}</b>
-      </div>
+    <div class="banner" aria-hidden="true"></div>
+    <svg class="clouds" viewBox="0 0 {SHEET_WIDTH} 260" aria-hidden="true">
+      {#each CLOUDS as [x, y, r] (x)}<circle cx={x} cy={y} r={r} />{/each}
+      <rect x="20" y="214" width="752" height="30" />
+    </svg>
+    <img class="abs cover-logo" style={at(44, 38, 104)} src={SCHOOL_LOGO_PATH} alt="" />
+    <strong class="abs center school" style={at(0, 40, SHEET_WIDTH, undefined, 32)}>{SCHOOL_LETTERHEAD.NAME.toUpperCase()}</strong>
+    <span class="abs center on-banner" style={at(0, 88, SHEET_WIDTH, undefined, 15)}>KINDERGARTEN | ELEMENTARY | JUNIOR HIGH</span>
+    <b class="abs center on-banner" style={at(0, 122, SHEET_WIDTH, undefined, 22)}>{title} {sheet.semester.position} | {sheet.class.label}{draft ? ` | ${SheetPageText.DRAFT}` : ""}</b>
+    <h3 class="abs profile-title" style={at(56, 262, undefined, undefined, 22)}>{SheetPageText.PROFILE.toUpperCase()}</h3>
+    <dl class="abs profile" style={at(56, 300, 484, PROFILE_HEIGHTS.reduce((sum, height) => sum + height, 0))}>
+      {#each profile as [label, value], index (label)}
+        <div style="--h:{PROFILE_HEIGHTS[index]}"><dt>{label}</dt><dd>{value}</dd></div>
+      {/each}
+    </dl>
+    <div class="abs circle" style={at(528, 278, 224, 224, 60)}>
+      {#if sheet.formal_photo && photoPath}<img src={photoPath(sheet.formal_photo, { slot: MidPhotoSlot.FORMAL })} alt={sheet.student.full_name} />{:else}<span>{nameInitials(sheet.student.full_name)}</span>{/if}
     </div>
-    <div class="profile">
-      <div class="facts">
-        <h3>{SheetPageText.PROFILE}</h3>
-        <dl>
-          {#each profile as [label, value] (label)}
-            <div><dt>{label}</dt><dd>{value}</dd></div>
-          {/each}
-        </dl>
-      </div>
-      <div class="circle">
-        {#if sheet.formal_photo && photoPath}<img src={photoPath(sheet.formal_photo, { slot: MidPhotoSlot.FORMAL })} alt={sheet.student.full_name} />{:else}<span>{nameInitials(sheet.student.full_name)}</span>{/if}
-      </div>
-    </div>
-    <footer class="footer">{SCHOOL_LETTERHEAD.ADDRESS_LINES.join(", ")} | {SCHOOL_LETTERHEAD.PHONE} | {SCHOOL_LETTERHEAD.WEBSITE}</footer>
+    <footer class="abs footer" style={at(20, 548, 752, 44, 9)}>{SCHOOL_LETTERHEAD.ADDRESS_LINES.join(", ")} | {SCHOOL_LETTERHEAD.PHONE} | {SCHOOL_LETTERHEAD.WEBSITE}</footer>
   {/snippet}
-  {@render panel(SheetPageText.PROFILE, cover)}
+  {@render page(SheetPageText.PROFILE, false, false, cover)}
 
   <!-- Our Philosophy -->
   {#snippet philosophyPage()}
     {@render head(SheetPageText.PHILOSOPHY_TITLE, null)}
-    <div class="philosophy">
-      <div class="disc"><span>{SheetPageText.PHILOSOPHY_WORD.toUpperCase()}</span></div>
-      <ul>
-        {#each philosophy as name, index (name)}
-          <li style:background="var(--sheet-{stripes[index % stripes.length]})" class:dark={stripes[index % stripes.length] === "yellow"}>{name.toUpperCase()}</li>
-        {/each}
-      </ul>
-    </div>
-    <p class="note">{SheetPageText.PHILOSOPHY_NOTE}</p>
+    <div class="abs disc" style={at(80, 220, 240, 240, 24)}><span>{SheetPageText.PHILOSOPHY_WORD.toUpperCase()}</span></div>
+    {#each philosophy as name, index (name)}
+      <div class="abs pill" class:dark={STRIPES[index % STRIPES.length] === "yellow"} style="{at(360, 150 + index * 38, 360, 30, 15)};--stripe:var(--sheet-{STRIPES[index % STRIPES.length]})">{name.toUpperCase()}</div>
+    {/each}
+    <p class="abs center note" style={at(60, 520, SHEET_WIDTH - 120, undefined, 12)}>{SheetPageText.PHILOSOPHY_NOTE}</p>
   {/snippet}
-  {@render panel(SheetPageText.PHILOSOPHY_TITLE, philosophyPage)}
+  {@render page(SheetPageText.PHILOSOPHY_TITLE, false, true, philosophyPage)}
 
   <!-- Life @ Millennia WS -->
   {#if sheet.main_photo}
     {#snippet life()}
       {@render head(SheetPageText.LIFE, null)}
-      {#if photoPath}<img class="large" src={photoPath(sheet.main_photo!, { slot: MidPhotoSlot.SIGNATURE })} alt={SheetPageText.LIFE} />{:else}<p class="note">{SheetPageText.NO_PHOTO}</p>{/if}
+      {#if photoPath}<img class="abs large" style={at(51, 140, 690, 410)} src={photoPath(sheet.main_photo!, { slot: MidPhotoSlot.SIGNATURE })} alt={SheetPageText.LIFE} />{:else}<p class="abs center note" style={at(60, 320, SHEET_WIDTH - 120, undefined, 12)}>{SheetPageText.NO_PHOTO}</p>{/if}
     {/snippet}
-    {@render panel(SheetPageText.LIFE, life)}
+    {@render page(SheetPageText.LIFE, false, true, life)}
   {/if}
 
   <!-- Health -->
   {#snippet healthPage()}
     {@render head("Health", null)}
-    <div class="health">
-      <div class="notes">
-        <h3>{SheetPageText.HEALTH_INFO}</h3>
-        <p class="box" class:empty={health.health_info.trim() === ""}>{health.health_info.trim() === "" ? MidReportText.NOT_WRITTEN : health.health_info}</p>
-        <h3>{SheetPageText.DIET}</h3>
-        <p class="box" class:empty={health.dietary_habits.trim() === ""}>{health.dietary_habits.trim() === "" ? MidReportText.NOT_WRITTEN : health.dietary_habits}</p>
-      </div>
-      <div class="numbers">
-        <dl class="rows">
-          <div><dt>Height</dt><dd>{measure(health.height_cm, "cm")}</dd></div>
-          <div><dt>Weight</dt><dd>{measure(health.weight_kg, "kg")}</dd></div>
-          <div><dt>BMI</dt><dd>{health.bmi === null ? "" : health.bmi}</dd></div>
-        </dl>
-        <h3>{SheetPageText.ATTENDANCE}</h3>
-        <dl class="rows">
-          <div><dt>With Permission</dt><dd>{health.attendance.with_permission}</dd></div>
-          <div><dt>Without Permission</dt><dd>{health.attendance.without_permission}</dd></div>
-          <div><dt>Sick</dt><dd>{health.attendance.sick}</dd></div>
-        </dl>
-        <h3>{SheetPageText.VACCINATION}</h3>
-        <table class="vaccines">
-          <thead><tr><th scope="col">{SheetPageText.VACCINES}</th><th scope="col">{SheetPageText.YES}</th><th scope="col">{SheetPageText.NO}</th></tr></thead>
-          <tbody>
-            {#each vaccines as type (type)}
-              <tr><th scope="row">{VACCINE_LABEL[type]}</th><td>{#if received(type)}<Check size={16} aria-label={SheetPageText.YES} />{/if}</td><td>{#if !received(type)}<Check size={16} aria-label={SheetPageText.NO} />{/if}</td></tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <h3 class="abs label" style={at(44, 136, undefined, undefined, 13)}>{SheetPageText.HEALTH_INFO}</h3>
+    <p class="abs box" class:empty={health.health_info.trim() === ""} style={at(44, 156, 336, 176, 10.5)}>{health.health_info.trim() === "" ? MidReportText.NOT_WRITTEN : health.health_info}</p>
+    <h3 class="abs label" style={at(44, 342, undefined, undefined, 13)}>{SheetPageText.DIET}</h3>
+    <p class="abs box" class:empty={health.dietary_habits.trim() === ""} style={at(44, 362, 336, 176, 10.5)}>{health.dietary_habits.trim() === "" ? MidReportText.NOT_WRITTEN : health.dietary_habits}</p>
+    {#each healthRows as [name, value, y] (name)}
+      <div class="abs row" style={at(396, y, 352, 26, 12)}><dt>{name}</dt><dd>{value}</dd></div>
+    {/each}
+    <h3 class="abs label" style={at(396, 238, undefined, undefined, 14)}>{SheetPageText.ATTENDANCE}</h3>
+    <h3 class="abs label" style={at(396, 352, undefined, undefined, 13)}>{SheetPageText.VACCINATION}</h3>
+    {#each tables as table, side (side)}
+      <table class="abs vaccines" style={at(396 + side * 174, 372, 156, undefined, 10)}>
+        <thead><tr><th scope="col">{SheetPageText.VACCINES}</th><th scope="col">{SheetPageText.YES}</th><th scope="col">{SheetPageText.NO}</th></tr></thead>
+        <tbody>
+          {#each table as type (type)}
+            <tr><th scope="row">{VACCINE_LABEL[type]}</th><td>{#if received(type)}<Check aria-label={SheetPageText.YES} />{/if}</td><td>{#if !received(type)}<Check aria-label={SheetPageText.NO} />{/if}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    {/each}
   {/snippet}
-  {@render panel("Health", healthPage)}
+  {@render page("Health", false, true, healthPage)}
 
   <!-- The activities, each with its gallery -->
   {#each sheet.pillars as group (group.pillar)}
@@ -163,7 +156,7 @@
           {/each}
         </div>
       {/snippet}
-      {@render panel(`${PILLAR_LABEL[group.pillar]}: ${activity.subject.name}`, activityPage)}
+      {@render page(`${PILLAR_LABEL[group.pillar]}: ${activity.subject.name}`, true, true, activityPage)}
       {#if activity.photos.length > 0 && photoPath}
         {#snippet galleryPage()}
           {@render head(SheetPageText.GALLERY, activity.subject.name)}
@@ -171,7 +164,7 @@
             {#each activity.photos as photo (photo.id)}<img src={photoPath(photo, { subjectId: activity.subject.id })} alt="{activity.subject.name}: {photo.name}" />{/each}
           </div>
         {/snippet}
-        {@render panel(`${SheetPageText.GALLERY}: ${activity.subject.name}`, galleryPage)}
+        {@render page(`${SheetPageText.GALLERY}: ${activity.subject.name}`, true, true, galleryPage)}
       {/if}
     {/each}
   {/each}
@@ -191,9 +184,9 @@
         </tbody>
       </table>
     </div>
-    <p class="note">Given below is the MTSS Support Plan for {first}</p>
+    <p class="after">Given below is the MTSS Support Plan for {first}</p>
   {/snippet}
-  {@render panel(SheetPageText.MTSS_BASELINE, baseline)}
+  {@render page(SheetPageText.MTSS_BASELINE, true, true, baseline)}
   {#snippet plan()}
     {@render head(SheetPageText.MTSS_PLAN, null)}
     <div class="scroll">
@@ -208,178 +201,205 @@
         </tbody>
       </table>
     </div>
-    <p class="note"><strong>{SheetPageText.NEXT_CHECK_IN}</strong> : {sheet.mtss.next_check_in ? sheetDate(sheet.mtss.next_check_in) : SheetPageText.NOT_SET}</p>
+    <p class="after"><strong>{SheetPageText.NEXT_CHECK_IN}</strong> : {sheet.mtss.next_check_in ? sheetDate(sheet.mtss.next_check_in) : SheetPageText.NOT_SET}</p>
   {/snippet}
-  {@render panel(SheetPageText.MTSS_PLAN, plan)}
+  {@render page(SheetPageText.MTSS_PLAN, true, true, plan)}
 </div>
 
 <style lang="scss">
+  // Every length of a page is a number of points of the PDF times `--u` (the width of the page over 792), so the page scales as the file does.
   .sheet {
+    --u: calc(100cqw / 792);
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
     color: var(--color-primary);
-    font-family: var(--font-body);
+    font-family: "Times New Roman", Times, serif;
   }
 
-  // A page: the stripes behind and a panel in front, landscape like the PDF; it grows when its words are many.
   .page {
     position: relative;
+    container-type: inline-size;
     aspect-ratio: 792 / 612;
     overflow: hidden;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
-
-    @media (max-width: 40rem) {
-      aspect-ratio: auto;
-    }
+    background: var(--sheet-panel);
   }
 
   .ground {
     position: absolute;
     inset: 0;
-    display: flex;
 
     span {
-      flex: 1;
+      position: absolute;
+      inset: 0;
     }
   }
 
   .panel {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    box-sizing: border-box;
-    min-height: calc(100% - 2 * var(--space-4));
-    margin: var(--space-4);
-    padding: var(--space-5);
+    position: absolute;
+    inset: calc(var(--u) * 20);
     border: 1.5px solid var(--sheet-panel-line);
-    border-radius: var(--radius-lg);
+    border-radius: calc(var(--u) * 16);
     background: var(--sheet-panel);
+  }
 
-    @media (max-width: 40rem) {
-      margin: var(--space-2);
-      padding: var(--space-4);
+  .frame {
+    position: absolute;
+    top: calc(var(--u) * 128);
+    right: calc(var(--u) * 32);
+    bottom: calc(var(--u) * 32);
+    left: calc(var(--u) * 32);
+    border: calc(var(--u) * 3) solid var(--color-primary);
+    border-radius: calc(var(--u) * 4);
+    background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+  }
+
+  // A fixed page lays its parts on the page; a flowing page lays them one after another inside the frame and grows with them.
+  .body {
+    position: absolute;
+    inset: 0;
+    font-size: calc(var(--u) * 11);
+    line-height: 1.2;
+
+    &.flow {
+      position: relative;
+      box-sizing: border-box;
+      min-height: calc(var(--u) * 612);
+      padding: calc(var(--u) * 140) calc(var(--u) * 52) calc(var(--u) * 52);
     }
+  }
+
+  .abs {
+    position: absolute;
+    box-sizing: border-box;
+    left: calc(var(--u) * var(--x));
+    top: calc(var(--u) * var(--y));
+    width: calc(var(--u) * var(--w));
+    height: calc(var(--u) * var(--h));
+    margin: 0;
+    font-size: calc(var(--u) * var(--fs, 11));
+  }
+
+  .center {
+    text-align: center;
   }
 
   .head {
-    display: flex;
-    gap: var(--space-4);
-    align-items: center;
-    padding-bottom: var(--space-3);
-    border-bottom: 2px solid var(--color-primary);
-
-    img {
-      width: 3.5rem;
-      height: auto;
-    }
-  }
-
-  .titles {
-    flex: 1;
+    position: absolute;
+    top: calc(var(--u) * 20);
+    right: calc(var(--u) * 20);
+    left: calc(var(--u) * 20);
+    height: calc(var(--u) * 100);
+    border-radius: calc(var(--u) * 16) calc(var(--u) * 16) 0 0;
+    background: var(--sheet-head);
     text-align: center;
 
     h2,
     p {
       margin: 0;
+      font-weight: 700;
     }
 
     h2 {
-      font-size: var(--text-xl);
+      padding-top: calc(var(--u) * 30);
+      font-size: calc(var(--u) * 32);
+      line-height: 1.1;
+      text-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 var(--sheet-shadow);
+    }
+
+    p {
+      margin-top: calc(var(--u) * 4);
+      font-size: calc(var(--u) * 20);
+    }
+
+    &.sub h2 {
+      padding-top: calc(var(--u) * 13);
+    }
+
+    img {
+      position: absolute;
+      top: calc(var(--u) * 14);
+      right: calc(var(--u) * 18);
+      width: calc(var(--u) * 54);
+      height: auto;
     }
   }
 
-  h3 {
-    margin: var(--space-2) 0 var(--space-1);
-    font-size: var(--text-md);
-  }
-
-  p {
-    margin: 0;
-  }
-
   .empty {
-    color: var(--color-text-muted);
+    color: var(--sheet-note);
     font-style: italic;
   }
 
   .note {
-    text-align: center;
-    font-size: var(--text-sm);
+    color: var(--color-primary);
   }
 
   // The cover
   .banner {
-    display: flex;
-    gap: var(--space-5);
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-5);
-    border-radius: var(--radius-lg);
+    position: absolute;
+    top: calc(var(--u) * 20);
+    right: calc(var(--u) * 20);
+    left: calc(var(--u) * 20);
+    height: calc(var(--u) * 190);
+    border-radius: calc(var(--u) * 16);
     background: var(--color-primary);
+  }
+
+  .clouds {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: calc(var(--u) * 260);
+    fill: var(--sheet-panel);
+  }
+
+  .cover-logo {
+    height: auto;
+  }
+
+  .school,
+  .on-banner {
     color: var(--color-surface);
-    text-align: center;
+  }
 
-    img {
-      width: 5rem;
-      height: auto;
-    }
+  .school {
+    line-height: 1.1;
+  }
 
-    div {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-    }
-
-    strong {
-      font-size: var(--text-xl);
-    }
+  .profile-title {
+    text-decoration: underline;
+    line-height: 1.1;
   }
 
   .profile {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: var(--space-5);
-    align-items: center;
-
-    @media (max-width: 40rem) {
-      grid-template-columns: 1fr;
-      justify-items: center;
-    }
-  }
-
-  .facts {
-    width: 100%;
-
-    h3 {
-      font-size: var(--text-lg);
-      text-decoration: underline;
-    }
-
-    dl {
-      display: grid;
-      gap: var(--space-1);
-      margin: 0;
-    }
+    display: flex;
+    flex-direction: column;
 
     div {
-      display: grid;
-      grid-template-columns: 9rem 1fr;
-      gap: var(--space-2);
-      align-items: center;
+      display: flex;
+      align-items: flex-start;
+      height: calc(var(--u) * var(--h));
+      font-size: calc(var(--u) * 13);
     }
 
     dt {
-      padding: var(--space-1) var(--space-2);
+      box-sizing: border-box;
+      flex: none;
+      align-self: stretch;
+      width: calc(var(--u) * 130);
+      padding: calc(var(--u) * 9) calc(var(--u) * 8) 0;
       background: var(--sheet-profile);
       color: var(--color-surface);
-      font-size: var(--text-sm);
+      font-size: calc(var(--u) * 11);
     }
 
     dd {
+      flex: 1;
       margin: 0;
+      padding: calc(var(--u) * 7) 0 0 calc(var(--u) * 14);
       font-weight: 700;
     }
   }
@@ -387,14 +407,11 @@
   .circle {
     display: grid;
     place-items: center;
-    width: 12rem;
-    height: 12rem;
     overflow: hidden;
-    border: 6px solid var(--sheet-gold);
+    border: calc(var(--u) * 7) solid var(--sheet-gold);
     border-radius: 50%;
     background: var(--color-surface);
-    color: var(--color-text-muted);
-    font-size: var(--text-2xl);
+    color: var(--sheet-head);
     font-weight: 700;
 
     img {
@@ -405,147 +422,142 @@
   }
 
   .footer {
-    margin-top: auto;
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0 0 calc(var(--u) * 16) calc(var(--u) * 16);
     background: var(--sheet-orange);
     color: var(--color-surface);
-    font-size: var(--text-xs);
-    text-align: center;
   }
 
   // Our Philosophy
-  .philosophy {
+  .disc {
     display: grid;
-    grid-template-columns: 1fr 1.4fr;
-    gap: var(--space-5);
-    align-items: center;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-primary);
+    box-shadow: inset 0 0 0 calc(var(--u) * 20) color-mix(in srgb, var(--color-surface) 12%, transparent);
+    color: var(--color-surface);
+    font-weight: 700;
+  }
 
-    @media (max-width: 40rem) {
-      grid-template-columns: 1fr;
-    }
+  .pill {
+    display: grid;
+    place-items: center;
+    border-radius: calc(var(--u) * 15);
+    background: color-mix(in srgb, var(--stripe) 90%, transparent);
+    color: var(--color-surface);
+    font-weight: 700;
 
-    ul {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    li {
-      padding: var(--space-2) var(--space-4);
-      border-radius: var(--radius-lg);
-      color: var(--color-surface);
-      font-weight: 700;
-      text-align: center;
-    }
-
-    .dark {
+    &.dark {
       color: var(--color-primary);
     }
   }
 
-  .disc {
-    display: grid;
-    place-items: center;
-    aspect-ratio: 1;
-    max-width: 14rem;
-    margin: 0 auto;
-    width: 100%;
-    border-radius: 50%;
-    background: var(--color-primary);
-    color: var(--color-surface);
-    font-size: var(--text-lg);
-    font-weight: 700;
-  }
-
   // Life
   .large {
-    display: block;
-    width: 100%;
-    max-height: 30rem;
-    margin: 0 auto;
     object-fit: contain;
   }
 
   // Health
-  .health {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-5);
-
-    @media (max-width: 40rem) {
-      grid-template-columns: 1fr;
-    }
+  .label {
+    color: var(--color-primary);
+    font-weight: 700;
+    line-height: 1.1;
   }
 
   .box {
-    min-height: 6rem;
-    padding: var(--space-3);
-    border: 1.2px solid var(--color-primary);
+    overflow: hidden;
+    padding: calc(var(--u) * 7);
+    border: calc(var(--u) * 1.2) solid var(--color-primary);
     background: var(--color-surface);
     color: var(--color-text);
-    font-size: var(--text-sm);
+    text-align: justify;
   }
 
-  .rows {
-    display: grid;
-    gap: var(--space-1);
-    margin: 0;
-
-    div {
-      display: grid;
-      grid-template-columns: 1fr 9rem;
-      gap: var(--space-2);
-      align-items: center;
-    }
+  .row {
+    display: flex;
+    align-items: center;
 
     dt {
+      flex: 1;
+      color: var(--color-primary);
       font-weight: 700;
     }
 
     dd {
+      box-sizing: border-box;
+      width: calc(var(--u) * 188);
+      height: 100%;
       margin: 0;
-      padding: var(--space-1) var(--space-2);
-      border: 1.2px solid var(--color-primary);
+      padding: calc(var(--u) * 6) calc(var(--u) * 6) 0;
+      border: calc(var(--u) * 1.2) solid var(--color-primary);
       background: var(--color-surface);
       color: var(--color-text);
-      font-size: var(--text-sm);
+      font-size: calc(var(--u) * 11);
     }
   }
 
   .vaccines,
   .grid {
-    width: 100%;
     border-collapse: collapse;
     background: var(--color-surface);
     color: var(--color-text);
-    font-size: var(--text-sm);
 
     th,
     td {
-      padding: var(--space-1) var(--space-2);
-      border: 1.2px solid var(--color-primary);
+      border: calc(var(--u) * 1.2) solid var(--color-primary);
       text-align: left;
     }
+  }
 
+  .vaccines {
+    table-layout: fixed;
+
+    th,
     td {
+      height: calc(var(--u) * 24);
+      padding: 0 calc(var(--u) * 5);
+      font-weight: 400;
+    }
+
+    thead th {
+      font-weight: 700;
+    }
+
+    th:not(:first-child),
+    td {
+      width: calc(var(--u) * 28);
+      padding: 0;
       text-align: center;
+      vertical-align: middle;
+    }
+
+    th:first-child {
+      width: calc(var(--u) * 100);
+    }
+
+    :global(svg) {
+      width: calc(var(--u) * 14);
+      height: calc(var(--u) * 14);
+      color: var(--color-primary);
+      stroke-width: 3;
     }
   }
 
   .grid {
+    width: 100%;
+
+    th,
     td {
-      text-align: left;
+      padding: calc(var(--u) * 6) calc(var(--u) * 5);
+      font-size: calc(var(--u) * 10);
     }
 
     thead th {
-      background: var(--sheet-red);
-      color: var(--color-surface);
+      background: var(--sheet-salmon);
+      color: var(--color-primary);
       text-align: center;
-      opacity: 0.85;
     }
   }
 
@@ -553,11 +565,23 @@
     overflow-x: auto;
   }
 
+  .after {
+    margin: calc(var(--u) * 10) 0 0;
+    font-size: calc(var(--u) * 10.5);
+  }
+
   // An activity
   .text {
-    color: var(--color-text);
+    margin-top: calc(var(--u) * 6);
+
+    h3 {
+      margin: calc(var(--u) * 6) 0 calc(var(--u) * 1);
+      font-size: calc(var(--u) * 11);
+    }
 
     p {
+      margin: 0 0 calc(var(--u) * 4);
+      color: var(--color-text);
       text-align: justify;
     }
   }
@@ -565,44 +589,216 @@
   // The gallery
   .gallery {
     display: grid;
-    gap: var(--space-2);
+    gap: calc(var(--u) * 10);
+    height: calc(var(--u) * 380);
+    margin-top: calc(var(--u) * 6);
 
     img {
       width: 100%;
       height: 100%;
+      min-height: 0;
       object-fit: cover;
-      border-radius: var(--radius-md);
     }
 
     &.one {
       grid-template-columns: 1fr;
+
+      img {
+        object-fit: contain;
+      }
     }
 
     &.two,
+    &.three,
     &.four {
       grid-template-columns: 1fr 1fr;
     }
 
-    &.three {
-      grid-template-columns: 1fr 1fr;
+    &.three img:last-child {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
 
-      img:last-child {
-        grid-column: 2;
-        grid-row: 1 / span 2;
+  // A narrow screen: the same stripes, head and frame, and the parts one after another instead of at their places.
+  @media (max-width: 40rem) {
+    .page {
+      aspect-ratio: auto;
+      container-type: normal;
+    }
+
+    .sheet {
+      --u: 0.0625rem;
+    }
+
+    .panel,
+    .frame {
+      inset: var(--space-2);
+    }
+
+    .body,
+    .body.flow {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      min-height: 0;
+      padding: var(--space-4);
+      font-size: var(--text-sm);
+    }
+
+    .abs {
+      position: static;
+      width: auto;
+      height: auto;
+      font-size: var(--text-sm);
+    }
+
+    .head {
+      position: relative;
+      top: auto;
+      right: auto;
+      left: auto;
+      height: auto;
+      padding: var(--space-3) var(--space-5);
+      border-radius: var(--radius-md);
+
+      h2,
+      &.sub h2 {
+        padding-top: 0;
+        font-size: var(--text-lg);
+      }
+
+      p {
+        font-size: var(--text-md);
+      }
+
+      img {
+        display: none;
       }
     }
 
-    @media (max-width: 40rem) {
+    .banner {
+      position: relative;
+      top: auto;
+      right: auto;
+      left: auto;
+      height: auto;
+      padding: var(--space-2);
+      border-radius: var(--radius-md);
+    }
+
+    .clouds,
+    .cover-logo,
+    .banner {
+      display: none;
+    }
+
+    .school,
+    .on-banner {
+      padding: 0 var(--space-3);
+      background: var(--color-primary);
+      font-size: var(--text-md);
+    }
+
+    .profile-title {
+      font-size: var(--text-lg);
+    }
+
+    .profile div {
+      height: auto;
+      font-size: var(--text-sm);
+
+      dt {
+        width: 8rem;
+        padding: var(--space-1) var(--space-2);
+        font-size: var(--text-sm);
+      }
+
+      dd {
+        padding: var(--space-1) var(--space-2);
+      }
+    }
+
+    .circle {
+      align-self: center;
+      width: 12rem;
+      height: 12rem;
+      font-size: var(--text-2xl);
+    }
+
+    .disc {
+      align-self: center;
+      width: 10rem;
+      height: 10rem;
+    }
+
+    .pill {
+      padding: var(--space-2);
+      border-radius: var(--radius-md);
+    }
+
+    .row dd {
+      width: 8rem;
+      height: auto;
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--text-sm);
+    }
+
+    .box {
+      padding: var(--space-3);
+    }
+
+    .vaccines {
+      width: 100%;
+
+      th,
+      td {
+        height: auto;
+        padding: var(--space-1) var(--space-2);
+      }
+
+      :global(svg) {
+        width: 1rem;
+        height: 1rem;
+      }
+    }
+
+    .grid th,
+    .grid td {
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--text-sm);
+    }
+
+    .after,
+    .text h3,
+    .text p {
+      font-size: var(--text-sm);
+    }
+
+    .gallery {
+      height: auto;
+      grid-template-columns: 1fr;
+      gap: var(--space-2);
+
       &.two,
       &.three,
       &.four {
         grid-template-columns: 1fr;
-
-        img:last-child {
-          grid-column: auto;
-          grid-row: auto;
-        }
       }
+
+      &.three img:last-child {
+        grid-column: auto;
+        grid-row: auto;
+      }
+
+      img {
+        height: auto;
+      }
+    }
+
+    .large {
+      width: 100%;
     }
   }
 </style>
