@@ -128,8 +128,9 @@ describe("the monthly report tab of a class", () => {
     render(ReportPage);
 
     expect(await screen.findByText("0 of 1 student written")).toBeInTheDocument();
-    expect(screen.getByText(/written inside the report of every student/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Write for Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}#report-subject-${MATH}`);
+    expect(screen.getByText(/written in the Narrative tab/)).toBeInTheDocument();
+    // The narrative has not been approved, so the subject is written there.
+    expect(screen.getByRole("link", { name: "Write in Narrative" })).toHaveAttribute("href", `/classes/${CLASS_ID}/narrative?month=${MONTH}`);
   });
 });
 

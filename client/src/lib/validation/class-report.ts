@@ -54,6 +54,7 @@ export const classReportResponseSchema = z.object({
 export const reportOverviewResponseSchema = z.object({
   data: z.object({
     month: z.string(),
+    narrative_approved: z.boolean().default(false),
     status: z.enum(ClassReportStatus),
     subjects: z.array(reportSubject).max(LIMITS.REPORT_SUBJECTS_MAX),
     students: z

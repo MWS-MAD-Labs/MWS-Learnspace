@@ -27,6 +27,24 @@ describe("the cards of the subjects of a class report", () => {
   });
 });
 
+describe("where a card leads", () => {
+  const section = (pillar: string) => ({ subject: { id: MATH, name: "Mathematics", pillar }, homeroom_held: false, scale: "EXPLORING", focus: "", objectives: [], version: 1, source: "SUBJECT_TEACHER", writers, can_write: true }) as never;
+  const approved = { ...(monthlyOverview as object), narrative_approved: true } as never;
+
+  it("leads a subject the narrative writes to the narrative, and to the levels of the students once it is approved", () => {
+    expect(monthlyCards([section("INTELLECT")], monthlyOverview, "c1")[0]!.narrativeHref).toBe("/classes/c1/narrative?month=2026-11");
+    const after = monthlyCards([section("INTELLECT")], approved, "c1")[0]!;
+    expect(after.narrativeHref).toBeNull();
+    expect(after.linkLabels.write).toBe("Mark Levels for");
+  });
+
+  it("leads a Passion subject to the report of the student as before", () => {
+    const [passion] = monthlyCards([section("PASSION")], monthlyOverview, "c1");
+    expect(passion!.narrativeHref).toBeNull();
+    expect(passion!.linkLabels.write).toBe("Write for");
+  });
+});
+
 describe("the card of a subject", () => {
   const card = (overrides: Partial<SubjectCardData> = {}): SubjectCardData => ({
     id: MATH,
@@ -40,6 +58,7 @@ describe("the card of a subject", () => {
     progress: { done: 0, partial: 0, total: 12, openStudentId: ANA, openStudentName: "Ana Lestari" },
     hrefOf: (id) => `/to/${id}`,
     linkLabels: { write: "Write for", open: "Open" },
+    narrativeHref: null,
     ...overrides,
   });
 

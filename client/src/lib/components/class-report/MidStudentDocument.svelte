@@ -50,9 +50,9 @@
         id={midSectionId(entry.subject.id)}
         number={index + 5}
         title={entry.subject.name}
-        needed={document.canEdit(entry.subject.id) && midActivityNeeds(entry)}
+        needed={document.canEditText(entry.subject.id) && midActivityNeeds(entry)}
         {editing}
-        canEdit={document.canEdit(entry.subject.id) && document.editing === null}
+        canEdit={document.canEditText(entry.subject.id) && document.editing === null}
         formId="mid-form"
         refusal={editing ? document.refusal : null}
         onedit={() => document.edit(entry.subject.id)}

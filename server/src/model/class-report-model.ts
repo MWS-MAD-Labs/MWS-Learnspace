@@ -128,6 +128,8 @@ export type StudentReportResponse = {
 
 export type ReportOverviewResponse = {
   month: string;
+  // The narrative of the month is approved: before that the subjects it writes are written in the narrative.
+  narrative_approved: boolean;
   status: ClassReportStatus;
   subjects: { id: string; name: string; pillar: ReportPillar | null }[];
   students: { id: string; full_name: string; nick_name: string; homeroom: ReportProgress; subjects: Record<string, ReportProgress> }[];

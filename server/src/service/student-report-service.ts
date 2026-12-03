@@ -85,8 +85,11 @@ export class StudentReportService {
     const rows = await prismaClient.studentReport.findMany({ where: { report_id: context.reportId }, select: { student_id: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } } } });
     const byStudent = new Map(rows.map((row) => [row.student_id, row]));
     const subjects = sections.map((section) => ({ id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar })).sort(byPillarThenName);
+    const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { class_id: true, month: true } });
+    const narrative = await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: report.class_id, kind: ClassReportKind.MONTHLY, month: report.month } }, select: { status: true } });
     return {
       month,
+      narrative_approved: narrative?.status === ClassNarrativeStatus.APPROVED,
       status: context.status,
       subjects,
       students: students.map((student) => {

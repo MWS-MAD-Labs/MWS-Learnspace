@@ -52,7 +52,9 @@
       <span class="partial" style:width="{share(card.progress.partial)}%"></span>
     </span>
   </div>
-  {#if href}
+  {#if card.can_write && card.narrativeHref}
+    <a class="go" href={card.narrativeHref} title="{ClassReportText.WRITE_IN_NARRATIVE}: {card.name}">{ClassReportText.WRITE_IN_NARRATIVE}</a>
+  {:else if href}
     <a class="go" {href} title="{ClassReportText.LINK_TITLE} {card.progress.openStudentName}: {card.name}">{card.progress.done === card.progress.total ? card.linkLabels.open : card.linkLabels.write} {card.progress.openStudentName}</a>
   {/if}
 </li>

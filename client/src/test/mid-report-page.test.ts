@@ -117,9 +117,9 @@ describe("the Mid Semester tab of a class", () => {
 
     expect(await screen.findByText("1 of 2 students written")).toBeInTheDocument();
     const links = screen.getAllByRole("link", { name: /^Write for / });
-    // Only the activity the person writes (Dance) has the way: Ana is done, so Budi is the first still to write. Math is another teacher's and has none.
+    // Only the activity the person writes (Dance, a Passion one) has the way: Ana is done, so Budi is the first still to write. Math is another teacher's and has none.
     expect(links.map((link) => link.getAttribute("href"))).toEqual([`/classes/${CLASS_ID}/mid-semester/students/${BUDI}?semester=${SEMESTER}#mid-activity-${DANCE}`]);
-    expect(screen.getByText(/written inside the report of every student/)).toBeInTheDocument();
+    expect(screen.getByText(/written in the Narrative tab/)).toBeInTheDocument();
   });
 
   it("folds the pillars when the class has many activities, keeps the ones the person writes open, and shows the rest with its button", async () => {

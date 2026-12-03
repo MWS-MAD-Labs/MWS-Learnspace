@@ -60,7 +60,7 @@ describe("the Semester Report tab of a class", () => {
 
     expect(await screen.findByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/semester/students/${ANA}?semester=${SEMESTER}`);
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/semester-reports/") && !String(url).includes("/mid-semester-reports/"))).toBe(true);
-    expect(screen.getByRole("link", { name: /^Write for Ana Lestari/ })).toHaveAttribute("href", `/classes/${CLASS_ID}/semester/students/${ANA}?semester=${SEMESTER}#mid-activity-${MATH}`);
+    expect(screen.getByRole("link", { name: "Write in Narrative" })).toHaveAttribute("href", `/classes/${CLASS_ID}/narrative?kind=SEMESTER&semester=${SEMESTER}`);
   });
 
   it("lists every semester of the year, also one with no mid semester date", async () => {

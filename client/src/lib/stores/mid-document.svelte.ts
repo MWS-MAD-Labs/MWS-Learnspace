@@ -75,8 +75,14 @@ export class MidDocumentState {
     return this.student?.pillars.flatMap((group) => group.activities).find((row) => row.subject.id === subjectId);
   }
 
+  // The person writes this activity: for the photos, which the narrative does not write.
   canEdit(subjectId: string) {
     return this.entry(subjectId)?.can_write ?? false;
+  }
+
+  // The words of the activity are written by the narrative unless it is a Passion one, so no pencil: only the photos are left to the person.
+  canEditText(subjectId: string) {
+    return this.canEdit(subjectId) && !this.locks.subjects.has(subjectId);
   }
 
   // A writer looks at an activity that is not theirs while the report is a draft: it is shown dimmed.
