@@ -32,7 +32,7 @@
   const key = $derived(period ? (semesters?.status === LoadStatus.OK ? semesters.semesterId : "") : month);
   const state = $derived(key === "" ? null : new ClassNarrativeState(classId, key, kind));
   const edits = $derived(state ? new ClassNarrativeEditsState(classId, key, state) : null);
-  const approved = $derived(state?.narrative?.status === NarrativeStatus.APPROVED);
+  const loaded = $derived(state?.narrative != null);
   const months = $derived(narrativeMonths(month).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
   const kinds = Object.values(NarrativeKind).map((value) => ({ value, label: NARRATIVE_KIND_LABEL[value] }));
   const semesterOptions = $derived((semesters?.semesters ?? []).map((row) => withStatus(row.id, row.name, state?.statuses[`${kind}:${row.id}`])));
@@ -44,7 +44,7 @@
   });
   $effect(() => {
     const current = edits;
-    if (current && approved) untrack(() => void current.load());
+    if (current && loaded) untrack(() => void current.load());
   });
   $effect(() => {
     const current = state;
@@ -86,7 +86,7 @@
     {#each state.narrative.subjects as subject (subject.subject_id)}
       <NarrativeSubjectCard {state} {subject} />
     {/each}
-    {#if approved && state && edits}<NarrativeEdits {state} {edits} />{/if}
+    {#if loaded && state && edits}<NarrativeEdits {state} {edits} />{/if}
     <Card>
       <section aria-labelledby="narrative-next">
         <h2 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h2>

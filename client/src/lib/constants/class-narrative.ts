@@ -91,7 +91,7 @@ export enum ClassNarrativeText {
   KIND = "Report",
   NO_SEMESTER = "This class has no semester with this report yet",
   EDITS_TITLE = "Edits for One Student",
-  EDITS_NOTE = "Change a part for one student only. It stays when the narrative is approved again, needs a reason, and is looked at by the editor before the report is sent.",
+  EDITS_NOTE = "Write a part for one student only, when it must differ from the narrative of the class. It stays when the narrative is approved, needs a reason, and is looked at by the editor before the report is sent.",
   EDIT_STUDENT = "Student",
   EDIT_SUBJECT = "Subject",
   EDIT_PART = "Part",

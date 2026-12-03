@@ -1,7 +1,7 @@
 <script lang="ts">
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import { Button, Card, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NarrativeKind, NARRATIVE_PART_LABEL, NarrativePart } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NarrativeKind, NARRATIVE_PART_LABEL, NarrativePart, NarrativeStatus } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -10,11 +10,12 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { needsSubject } from "#lib/utils/class-narrative-edits.ts";
 
-  // Once the narrative is approved: a part changed for one student only, with a reason, and what the editor has not yet looked at.
+  // From the start, with the narrative of the class, and after it is approved: a part changed for one student only, with a reason, and what the editor has not yet looked at.
   let { state, edits }: { state: ClassNarrativeState; edits: ClassNarrativeEditsState } = $props();
 
   const permissions = $derived(session.user?.permissions ?? []);
-  const writes = $derived(permissions.includes(Permission.REPORT_WRITE));
+  // The editor holds the narrative: nothing is written for a student until it is decided.
+  const writes = $derived(permissions.includes(Permission.REPORT_WRITE) && state.narrative?.status !== NarrativeStatus.EDITOR_REVIEW);
   const manages = $derived(permissions.includes(Permission.REPORT_MANAGE));
   const students = $derived([{ value: "", label: "" }, ...state.students.map((row) => ({ value: row.id, label: row.full_name }))]);
   const subjects = $derived([{ value: "", label: "" }, ...edits.subjects.filter((row) => row.can_write).map((row) => ({ value: row.subject_id, label: row.subject_name }))]);
