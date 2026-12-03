@@ -10,17 +10,6 @@ export { ClassReportDecision, ClassReportDeliveryState, ClassReportKind, ClassRe
 import type { ClassReportStatus } from "../generated/prisma/client";
 
 // The parts of a report a teacher keeps words for, and where each is written. The highlight has a text for each level; the others have one text.
-export enum ClassReportTextField {
-  FOCUS = "focus",
-  HIGHLIGHT = "highlight",
-  ACCOMPLISHMENTS = "accomplishments",
-  AREAS_OF_GROWTH = "areas_of_growth",
-  GOALS_NEXT_MONTH = "goals_next_month",
-  CLASSROOM_SUPPORT = "classroom_support",
-  PARENTAL_SUPPORT = "parental_support",
-  CLOSING = "closing",
-}
-
 // The two reports of a semester, written the same way: the one up to the middle of it (its mid semester date) and the one up to its end.
 export type PeriodKind = "MID_SEMESTER" | "SEMESTER";
 export const PERIOD_KINDS: readonly PeriodKind[] = ["MID_SEMESTER", "SEMESTER"];
@@ -28,35 +17,6 @@ export const PERIOD_KINDS: readonly PeriodKind[] = ["MID_SEMESTER", "SEMESTER"];
 export const PERIOD_KIND: Record<PeriodKind, { segment: string; title: string; endField: "half_end_date" | "end_date" }> = {
   MID_SEMESTER: { segment: "mid-semester-reports", title: "Mid Semester", endField: "half_end_date" },
   SEMESTER: { segment: "semester-reports", title: "Semester", endField: "end_date" },
-};
-
-// Which parts each kind of report has, and whether the words may be for one subject: the parts about the whole student (the homeroom parts of the month) are not for a subject.
-export const TEXT_FIELDS: Record<"MONTHLY" | "MID_SEMESTER" | "SEMESTER", { field: ClassReportTextField; leveled: boolean; perSubject: boolean }[]> = {
-  MONTHLY: [
-    { field: ClassReportTextField.FOCUS, leveled: false, perSubject: true },
-    { field: ClassReportTextField.HIGHLIGHT, leveled: true, perSubject: true },
-    { field: ClassReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: false },
-    { field: ClassReportTextField.GOALS_NEXT_MONTH, leveled: false, perSubject: false },
-    { field: ClassReportTextField.CLASSROOM_SUPPORT, leveled: false, perSubject: false },
-    { field: ClassReportTextField.PARENTAL_SUPPORT, leveled: false, perSubject: false },
-    { field: ClassReportTextField.CLOSING, leveled: false, perSubject: false },
-  ],
-  MID_SEMESTER: [
-    { field: ClassReportTextField.FOCUS, leveled: false, perSubject: true },
-    { field: ClassReportTextField.ACCOMPLISHMENTS, leveled: false, perSubject: true },
-    { field: ClassReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: true },
-    { field: ClassReportTextField.CLASSROOM_SUPPORT, leveled: false, perSubject: true },
-    { field: ClassReportTextField.PARENTAL_SUPPORT, leveled: false, perSubject: true },
-    { field: ClassReportTextField.CLOSING, leveled: false, perSubject: true },
-  ],
-  SEMESTER: [
-    { field: ClassReportTextField.FOCUS, leveled: false, perSubject: true },
-    { field: ClassReportTextField.ACCOMPLISHMENTS, leveled: false, perSubject: true },
-    { field: ClassReportTextField.AREAS_OF_GROWTH, leveled: false, perSubject: true },
-    { field: ClassReportTextField.CLASSROOM_SUPPORT, leveled: false, perSubject: true },
-    { field: ClassReportTextField.PARENTAL_SUPPORT, leveled: false, perSubject: true },
-    { field: ClassReportTextField.CLOSING, leveled: false, perSubject: true },
-  ],
 };
 
 export enum ReportLevel {
@@ -151,9 +111,7 @@ export enum ClassReportErrorMessage {
   SUBJECTS_REQUIRED = "The subjects are required",
   INVALID_SUBJECT_ID = "Invalid subject id",
   INVALID_LEVEL_TEXT = "The level must be a whole number from 1 to 3",
-  INVALID_TEXT_PART = "That part of the report has no words to keep for this kind of report, level, or subject",
   TOO_MANY_TEXTS = "There are too many kept texts: remove one first",
-  TEXT_NOT_FOUND = "Level text not found",
   INVALID_QUEUE = "The queue must be one of the queues",
   INVALID_STAGE = "The stage must be one of the review stages",
   INVALID_PAGE = "The page must be a whole number from 1",

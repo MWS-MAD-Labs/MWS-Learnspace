@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportFillSkip, ReportScale, ReportTextField, ReportTextKind } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -123,23 +123,6 @@ export const gradeSetupResponseSchema = z.object({
 export type GradeSetup = z.infer<typeof gradeSetupResponseSchema>["data"];
 export type SetupGrade = GradeSetup["grades"][number];
 
-// The words a teacher keeps for a level, one text each.
-export const classReportTextSchema = z.object({
-  kind: z.enum(ReportTextKind),
-  field: z.enum(ReportTextField),
-  level: z.number().int().min(0).max(3),
-  subject_id: z.uuid().nullable(),
-  grade_id: z.uuid().nullable().default(null),
-  text: z.string().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX),
-  version: z.number().int().positive(),
-});
-export const classReportTextsResponseSchema = z.object({ data: z.object({ items: z.array(classReportTextSchema).max(LIMITS.REPORT_TEXTS_PER_TEACHER_MAX) }) });
-export const classReportTextSubjectsResponseSchema = z.object({ data: z.object({ items: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), grades: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.GRADE_NAME_MAX) })).max(LIMITS.REPORT_GRADES_PER_SUBJECT_MAX).default([]) })).max(LIMITS.SUBJECTS_MAX) }) });
-export const classReportTextResponseSchema = z.object({ data: classReportTextSchema });
-export type ClassReportLevelText = z.infer<typeof classReportTextSchema>;
-// The form checks what the server checks, with the same limit.
-export const classReportTextInput = z.string().trim().min(1).max(LIMITS.REPORT_LEVEL_TEXT_MAX);
-
 export const classReportQueueResponseSchema = z.object({
   data: z.object({
     items: z.array(z.object({ class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX), grade_name: z.string().max(LIMITS.GRADE_NAME_MAX) }), kind: z.enum(["MONTHLY", "MID_SEMESTER", "SEMESTER"]).default("MONTHLY"), semester_id: z.uuid().nullable().default(null), month: z.string(), status: z.enum(ClassReportStatus), updated_at: z.string() })).max(LIMITS.REPORT_QUEUE_PAGE_SIZE_MAX),
@@ -245,10 +228,3 @@ export type ReportDelivery = NonNullable<ClassReport["delivery"]>;
 
 export type ReportPhoto = StudentReport["photos"][number];
 
-export const reportFillResponseSchema = z.object({
-  data: z.object({
-    filled: z.number().int().min(0),
-    skipped: z.array(z.object({ reason: z.enum(ReportFillSkip), count: z.number().int().min(0) })).max(Object.keys(ReportFillSkip).length),
-  }),
-});
-export type ReportFillResult = z.infer<typeof reportFillResponseSchema>["data"];

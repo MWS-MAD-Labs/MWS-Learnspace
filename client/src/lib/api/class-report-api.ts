@@ -1,18 +1,12 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { PeriodKind, type ReportTextField, type ReportTextKind } from "#lib/constants/class-report.ts";
-import { classReportFillPath, midReportFillPath, ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, classReportTextPath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportTextsPath, classReportTextSubjectsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { PeriodKind } from "#lib/constants/class-report.ts";
+import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, subjectMergePath, classReportQueuePath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
-  reportFillResponseSchema,
-  type ReportFillResult,
   gradeSetupResponseSchema,
   classReportQueueResponseSchema,
-  classReportTextResponseSchema,
-  classReportTextsResponseSchema,
-  classReportTextSubjectsResponseSchema,
-  type ClassReportLevelText,
   reportProgressResponseSchema,
   reportSheetResponseSchema,
   studentPublicationsResponseSchema,
@@ -60,35 +54,6 @@ export async function saveStudentSubject(classId: string, month: string, student
 
 export async function saveStudentReport(classId: string, month: string, studentId: string, body: StudentSaveBody): Promise<ChangeResult<StudentReport>> {
   return change(await putJsonWithRefresh(classReportStudentPath(classId, month, studentId), body), [HttpStatus.OK], parseStudent);
-}
-
-// Where a kept text is: a part of a report of a kind, at a level (0 when the part has none), for one subject or for every subject (null).
-export type TextPlace = { kind: ReportTextKind; field: ReportTextField; level: number; subjectId: string | null; gradeId?: string | null };
-
-// The texts of the teacher for a kind of report.
-export async function fetchLevelTexts(kind: ReportTextKind): Promise<ApiResult<ClassReportLevelText[]>> {
-  const response = await getJsonWithRefresh(classReportTextsPath(kind));
-  if (response.status !== HttpStatus.OK) return otherStatus(response);
-  const parsed = classReportTextsResponseSchema.safeParse(response.body);
-  return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data.items } : { status: LoadStatus.UNAVAILABLE };
-}
-
-// The subjects the teacher writes, to keep words for one of them.
-export type TextSubject = { id: string; name: string; grades: { id: string; name: string }[] };
-export const fetchTextSubjects = async (): Promise<ApiResult<TextSubject[]>> => {
-  const response = await getJsonWithRefresh(classReportTextSubjectsPath());
-  if (response.status !== HttpStatus.OK) return otherStatus(response);
-  const parsed = classReportTextSubjectsResponseSchema.safeParse(response.body);
-  return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data.items } : { status: LoadStatus.UNAVAILABLE };
-};
-
-// The version is given when the text is changed, and left out the first time it is written.
-export async function saveLevelText(place: TextPlace, text: string, expectedVersion?: number): Promise<ChangeResult<ClassReportLevelText>> {
-  return change(await putJsonWithRefresh(classReportTextPath(place.kind, place.field, place.level, place.subjectId, place.gradeId ?? null), { text, ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) }), [HttpStatus.OK], (body) => classReportTextResponseSchema.safeParse(body).data?.data ?? null);
-}
-
-export async function clearLevelText(place: TextPlace): Promise<ChangeResult<true>> {
-  return change(await deleteJsonWithRefresh(classReportTextPath(place.kind, place.field, place.level, place.subjectId, place.gradeId ?? null)), [HttpStatus.OK], () => true as const);
 }
 
 export const fetchClassReportQueue = (params: Partial<Record<ClassReportQueueQuery, string>>) => read(classReportQueuePath(params), classReportQueueResponseSchema);
@@ -214,10 +179,3 @@ export async function deleteMidMainPhoto(classId: string, semesterId: string, st
 }
 
 // Texts put into many students at once: the server fills only the parts that are still empty and tells what it left.
-export async function fillClassReport(classId: string, month: string, entries: readonly object[]): Promise<ChangeResult<ReportFillResult>> {
-  return change(await postJsonWithRefresh(classReportFillPath(classId, month), { entries }), [HttpStatus.OK], (body) => reportFillResponseSchema.safeParse(body).data?.data ?? null);
-}
-
-export async function fillMidReport(classId: string, semesterId: string, entries: readonly object[], kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<ReportFillResult>> {
-  return change(await postJsonWithRefresh(midReportFillPath(classId, semesterId, kind), { entries }), [HttpStatus.OK], (body) => reportFillResponseSchema.safeParse(body).data?.data ?? null);
-}

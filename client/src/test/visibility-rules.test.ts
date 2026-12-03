@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { NavLabel } from "#lib/constants/copy.ts";
 import { NAV_SECTIONS } from "#lib/constants/navigation.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { narrativeTabs } from "#lib/utils/narrative-texts.ts";
 import { visibleNavSections } from "#lib/utils/navigation.ts";
 
 // The rule in docs/rules.md: a menu item is only for people it concerns. Dashboard is for everyone, and Classes
@@ -26,13 +25,9 @@ describe("menu items are only for the people they concern", () => {
     expect(labelsFor([Permission.USE, Permission.PC_MENTOR])).toContain(NavLabel.PC_STUDENTS);
   });
 
-  it("shows Narrative Texts to who writes the IEP or the class reports, with a tab for each", () => {
+  it("shows IEP Narrative Texts only to who writes the IEP", () => {
     expect(labelsFor([Permission.USE])).not.toContain(NavLabel.NARRATIVE_TEXTS);
+    expect(labelsFor([Permission.USE, Permission.REPORT_WRITE])).not.toContain(NavLabel.NARRATIVE_TEXTS);
     expect(labelsFor([Permission.USE, Permission.IEP_WRITE])).toContain(NavLabel.NARRATIVE_TEXTS);
-    expect(labelsFor([Permission.USE, Permission.REPORT_WRITE])).toContain(NavLabel.NARRATIVE_TEXTS);
-    expect(narrativeTabs([Permission.IEP_WRITE]).map((tab) => tab.label)).toEqual(["IEP"]);
-    expect(narrativeTabs([Permission.REPORT_WRITE]).map((tab) => tab.label)).toEqual(["Report"]);
-    expect(narrativeTabs([Permission.IEP_WRITE, Permission.REPORT_WRITE]).map((tab) => tab.label)).toEqual(["IEP", "Report"]);
-    expect(narrativeTabs([Permission.USE])).toEqual([]);
   });
 });

@@ -165,7 +165,6 @@ model User {
   iep_program_changes            IepProgramChange[]
   iep_catalog_items              IepCatalogItem[]
   iep_narrative_templates        IepNarrativeTemplate[]
-  class_report_texts             ClassReportText[]
   iep_revision_resolved          IepRevisionItem[]
   iep_notes_resolved             IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications               IepReportPublication[]
@@ -2134,29 +2133,6 @@ model IepCatalogItem {
 // The words an SE teacher keeps for a score, one text for each of the five scores, for use in the narrative of a month or a semester of any of
 // their students, and then changed for that student. Each teacher has their own. The narrative of a report is a copy: it holds no link back here.
 // The words a teacher keeps for each level of the class monthly report, to put into what is written of a student in a subject and then change.
-model ClassReportText {
-  id          String          @id @default(uuid()) @db.Uuid
-  // The report the words are for: each kind has its own set, as the way of marking and the tone differ.
-  kind        ClassReportKind @default(MONTHLY)
-  // The part of the report they go into (focus, highlight, accomplishments, ...); see ClassReportTextField.
-  field       String          @default("highlight") @db.VarChar(40)
-  // 0 when the part has no level; 1 to 3 for the highlight, the first, second or third level of the scale of the subject.
-  level       Int             @default(0)
-  // The subject the words are for; empty is every subject, and a subject has its own words first.
-  subject_key String          @default("") @db.VarChar(40)
-  // The grade the words are for, among the words for a subject; empty is every grade, and a grade has its own words first.
-  grade_key   String          @default("") @db.VarChar(40)
-  text        String          @db.VarChar(4000)
-  version     Int             @default(1)
-  owner_id    String          @db.Uuid
-  owner       User            @relation(fields: [owner_id], references: [id], onDelete: Cascade)
-  created_at  DateTime        @default(now())
-  updated_at  DateTime        @updatedAt
-
-  @@unique([owner_id, kind, field, level, subject_key, grade_key])
-  @@map("class_report_texts")
-}
-
 model IepNarrativeTemplate {
   id         String   @id @default(uuid()) @db.Uuid
   // 1 (Not Yet Observed) to 5 (Independent).

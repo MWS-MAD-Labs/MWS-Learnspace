@@ -60,7 +60,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       },
       { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ, attention: [AttentionKey.IEP, AttentionKey.IEP_WORK] },
       { label: NavLabel.CLASS_REPORT_REVIEW, href: Route.CLASS_REPORT_REVIEW, icon: FileCheck, permission: [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE] },
-      { label: NavLabel.NARRATIVE_TEXTS, href: Route.NARRATIVE_TEXTS, icon: BookText, permission: [Permission.IEP_WRITE, Permission.REPORT_WRITE] },
+      { label: NavLabel.NARRATIVE_TEXTS, href: Route.NARRATIVE_TEXTS_IEP, icon: BookText, permission: Permission.IEP_WRITE },
       { label: NavLabel.PC_STUDENTS, href: Route.PC_STUDENTS, icon: Sparkles, permission: Permission.PC_MENTOR },
     ],
   },

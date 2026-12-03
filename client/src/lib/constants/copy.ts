@@ -51,7 +51,7 @@ export enum NavLabel {
   MTSS_CATALOG = "MTSS Catalog",
   REPORT_SUBJECTS = "Report Subjects",
   CLASS_REPORT_REVIEW = "Class Report Review",
-  NARRATIVE_TEXTS = "Narrative Texts",
+  NARRATIVE_TEXTS = "IEP Narrative Texts",
   PC_STUDENTS = "PC Students",
 }
 
@@ -3163,15 +3163,12 @@ export enum IepRevisionText {
 }
 
 export enum NarrativeTextsText {
-  TITLE = "Narrative Texts",
-  NAVIGATION = "Narrative Texts sections",
-  TAB_IEP = "IEP",
-  TAB_REPORT = "Report",
-  FORBIDDEN = "Narrative Texts are for the people who write the IEP or the class reports.",
+  TITLE = "IEP Narrative Texts",
+  FORBIDDEN = "IEP Narrative Texts are for the people who write the IEP.",
 }
 
 export enum IepNarrativeText {
-  TITLE = "Narrative Texts",
+  TITLE = "IEP Narrative Texts",
   INTRO = "Your own text for each score, used for all your students. Insert one into the narrative of a student, then change it there before saving. The name, class, period and teacher of the student can be written as tokens, which are replaced when you insert the text. Changing a text here does not change a report that was already written.",
   SAVE = "Save",
   CLEAR = "Clear",
@@ -3280,30 +3277,3 @@ export enum PcMentorText {
   READ_ONLY = "This report can no longer be changed.",
 }
 
-// Putting the texts of Narrative Texts into the students of a class at once.
-export enum ReportFillText {
-  BUTTON = "Fill From Narrative Texts",
-  TITLE = "Fill From Narrative Texts",
-  READING = "Reading the students",
-  FAILED = "The students could not be read.",
-  SUMMARY_ONE = "part will be filled for",
-  SUMMARY_MANY = "parts will be filled for",
-  STUDENTS_ONE = "student.",
-  STUDENTS_MANY = "students.",
-  NOTHING = "Nothing to fill: every part you write is already written, or has no Narrative Text yet.",
-  LEFT_OUT = "Left out",
-  STUDENT = "Student",
-  PARTS = "Parts",
-  PARTS_OF = "Parts to fill for",
-  CONFIRM = "Fill",
-  CLOSE = "Close",
-  DONE = "parts filled.",
-  PARTIAL = "Some parts were left out by the server.",
-  SKIP_ALREADY_WRITTEN = "Already written",
-  SKIP_NO_LEVEL = "No level marked yet",
-  SKIP_NO_TEXT = "No Narrative Text for it yet",
-  SKIP_TOO_LONG = "Longer than the box holds",
-  SKIP_NOT_WRITER = "Not written by you",
-  SKIP_OTHER = "Left out by the server",
-  HOMEROOM_PART = "Homeroom Teacher",
-}

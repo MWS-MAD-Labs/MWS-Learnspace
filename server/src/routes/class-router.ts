@@ -81,7 +81,6 @@ for (const [kind, base] of narrativeBases) {
   classRouter.post(`${base}/students/:student_id/custom/reset`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), narrative.reset);
 }
 
-classRouter.post("/:id/monthly-reports/:month/fill", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.fillMonthly(c));
 
 classRouter.put("/:id/monthly-reports/:month/students/:student_id", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.saveStudent(c));
 
@@ -107,7 +106,6 @@ for (const periodKind of PERIOD_KINDS) {
   classRouter.get(`${MID}/students/:student_id/photos/:slot`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.mainPhoto(c));
   classRouter.get(`${MID}/students/:student_id/sheet`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.sheet(c));
   classRouter.get(`${MID}/students/:student_id/sheet/pdf`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.sheetPdf(c));
-  classRouter.post(`${MID}/fill`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.fill(c));
   classRouter.put(`${MID}/students/:student_id/activities/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveStudent(c));
   classRouter.post(
     `${MID}/students/:student_id/activities/:subject_id/photos`,

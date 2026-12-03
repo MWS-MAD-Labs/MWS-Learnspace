@@ -24,7 +24,6 @@ export enum Route {
   CLASS_REPORT_REVIEW = "/class-report-review",
   NARRATIVE_TEXTS = "/narrative-texts",
   NARRATIVE_TEXTS_IEP = "/narrative-texts/iep",
-  NARRATIVE_TEXTS_REPORT = "/narrative-texts/report",
   PC_STUDENTS = "/pc-students",
 }
 

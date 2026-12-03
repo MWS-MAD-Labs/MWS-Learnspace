@@ -6,7 +6,6 @@
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import ReportSubjectList from "#lib/components/class-report/ReportSubjectList.svelte";
   import ReportOverview from "#lib/components/class-report/ReportOverview.svelte";
-  import ReportFillButton from "#lib/components/class-report/ReportFillButton.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -18,8 +17,6 @@
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
-  import { session } from "#lib/stores/session.svelte.ts";
-  import { mayFill } from "#lib/utils/class-report-fill.ts";
   import { monthRailRows, readMonth } from "#lib/utils/class-report.ts";
 
   const classId = $derived(page.params.id ?? "");
@@ -53,11 +50,6 @@
 {#if report.status === LoadStatus.OK && report.overview && report.report}
   <ReportShell {side}>
     <ClassReportReviewBar {review} />
-    {#if mayFill(session.user?.permissions ?? [], report.report.status)}
-      {#key `${classId}-${month}`}
-        <ReportFillButton {classId} source={{ kind: "MONTHLY", month }} studentIds={() => report.overview?.students.map((row) => row.id) ?? []} onfilled={() => void report.load()} />
-      {/key}
-    {/if}
     <IepDocSection plain id="report-overview" number={1} title={ClassReportText.OVERVIEW_TITLE}>
       <ReportOverview {classId} overview={report.overview} />
     </IepDocSection>

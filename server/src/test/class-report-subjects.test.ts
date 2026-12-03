@@ -80,17 +80,6 @@ describe("the subjects of a class for its monthly report", () => {
     expect(other.map((row) => [row.subject.name, row.source])).toEqual([[testSubject("Art"), ReportSubjectSource.HOMEROOM]]);
   });
 
-  it("lists for a teacher the subjects they write in their classes, to keep words for one of them", async () => {
-    const asMath = await signIn(mathTeacher, [Permission.REPORT_READ, Permission.REPORT_WRITE]);
-
-    const own = await call<{ items: { id: string; name: string; grades: { id: string; name: string }[] }[] }>("GET", "/api/class-reports/texts/subjects", asMath);
-    // The teacher of a subject writes it, and not the subject the homeroom teacher writes because the class has no teacher for it.
-    expect(own.body.data!.items.map((row) => row.name)).toEqual([testSubject("Math")]);
-    // Each subject comes with the grades the teacher writes it in, to keep words for one of them.
-    expect(own.body.data!.items[0]!.grades).toEqual([{ id: await gradeId("Class 1a"), name: expect.any(String) }]);
-    expect((await call("GET", "/api/class-reports/texts/subjects", await signIn(outsider, [Permission.REPORT_READ]))).status).toBe(403);
-  });
-
   it("lists the subjects of a class for the Subjects tab with the pillar and the role of each teacher, for whoever sees the class, with no permission of the reports", async () => {
     const asMath = await signIn(mathTeacher);
     const own = await call<{ subject: { id: string; name: string; pillar: string | null }; homeroom_held: boolean; source: string; writers: { person_id: string; name: string; role: string }[] }[]>("GET", `/api/classes/${await classId("Class 1a")}/subjects`, asMath);
