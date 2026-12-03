@@ -80,6 +80,20 @@ export enum ClassReportCommand {
   REQUEST_REVISION = "REQUEST_REVISION",
 }
 
+// The card that says whose photo is still to add.
+export enum PhotosTodoText {
+  TITLE = "Photos",
+  NOTE = "A photo is still to add for these students.",
+  ALL_DONE = "Every student has their photos.",
+  OF = "of",
+  STUDENTS = "students",
+  MISSING = "to add",
+  HIGHLIGHTS = "Highlights of This Month",
+  FORMAL = "Formal Photo",
+  SIGNATURE = "Signature Photo",
+  GALLERY = "Gallery",
+}
+
 export enum ReportHomeroomField {
   HIGHLIGHTS = "highlights",
   AREAS_OF_GROWTH = "areas_of_growth",

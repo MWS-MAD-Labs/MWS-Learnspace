@@ -5,11 +5,12 @@
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import ReportSubjectList from "#lib/components/class-report/ReportSubjectList.svelte";
+  import PhotosTodoCard from "#lib/components/class-report/PhotosTodoCard.svelte";
   import ReportOverview from "#lib/components/class-report/ReportOverview.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassReportText } from "#lib/constants/class-report.ts";
+  import { ClassReportText, PhotosTodoText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportRoute } from "#lib/constants/routes.ts";
   import { ClassReportProgressState } from "#lib/stores/class-report-progress.svelte.ts";
@@ -18,6 +19,7 @@
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { monthRailRows, readMonth } from "#lib/utils/class-report.ts";
+  import { monthlyPhotosTodo } from "#lib/utils/photos-todo.ts";
 
   const classId = $derived(page.params.id ?? "");
   const month = $derived(readMonth(page.url.searchParams.get("month")));
@@ -25,6 +27,7 @@
   const review = new ClassReportReviewState();
   const report = $derived(new ClassReportState(classId, month));
   const months = $derived(new ClassReportProgressState(classId));
+  const photos = $derived(report.overview ? monthlyPhotosTodo(report.overview) : []);
 
   $effect(() => {
     const current = report;
@@ -60,6 +63,11 @@
         <ReportSubjectList {classId} sections={report.report.subjects} overview={report.overview} />
       {/if}
     </IepDocSection>
+    {#if photos.length > 0}
+      <IepDocSection plain id="report-photos-todo" number={3} title={PhotosTodoText.TITLE}>
+        <PhotosTodoCard rows={photos} idPrefix="photos-todo" />
+      </IepDocSection>
+    {/if}
   </ReportShell>
 {:else if report.status === LoadStatus.FORBIDDEN}
   <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />

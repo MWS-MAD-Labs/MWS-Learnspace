@@ -173,6 +173,7 @@ export class MidSemesterReportService {
       photos.set(row.student_report.student_id, own);
     }
     return {
+      can_add_photos: EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal)),
       activities: sections.filter((section) => section.subject.pillar).map((section) => ({ id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar! })).sort((a, b) => a.name.localeCompare(b.name)),
       students: students.map((student) => ({ ...student, photos: photos.get(student.id) ?? { formal: false, signature: false, gallery: {} } })),
     };

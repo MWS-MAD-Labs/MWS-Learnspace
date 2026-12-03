@@ -79,6 +79,8 @@ export type MidStudentReportResponse = {
 };
 
 export type MidOverviewResponse = {
+  // The person is the homeroom teacher and the report can still be changed: the formal and the signature photo are theirs to add.
+  can_add_photos: boolean;
   activities: { id: string; name: string; pillar: ReportPillar }[];
   // `photos`: the formal and the signature photo the homeroom teacher adds, and how many photos each activity has in its Gallery.
   students: { id: string; full_name: string; nick_name: string; activities: Record<string, "EMPTY" | "PARTIAL" | "DONE">; photos: { formal: boolean; signature: boolean; gallery: Record<string, number> } }[];

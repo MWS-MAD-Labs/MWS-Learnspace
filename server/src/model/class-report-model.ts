@@ -132,6 +132,8 @@ export type ReportOverviewResponse = {
   month: string;
   // The narrative of the month is approved: before that the subjects it writes are written in the narrative.
   narrative_approved: boolean;
+  // The person is the homeroom teacher and the report can still be changed: the photos are theirs to add.
+  can_add_photos: boolean;
   status: ClassReportStatus;
   subjects: { id: string; name: string; pillar: ReportPillar | null }[];
   // `photos` is how many photos of the highlights the student has: the homeroom teacher adds them.

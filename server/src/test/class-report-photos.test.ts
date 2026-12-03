@@ -237,6 +237,10 @@ describe("the photos of the highlights of the month in the report of a student",
   it("tells the overview how many photos each student has, so the homeroom teacher sees who has none", async () => {
     const rows = async () => ((await (await send("GET", `/api/classes/${classId}/monthly-reports/${MONTH}/overview`, await signIn(homeroom))).json()) as { data: { students: { id: string; photos: number }[] } }).data.students;
     const cookie = await signIn(homeroom);
+    const flag = async (who: TestPerson) => ((await (await send("GET", `/api/classes/${classId}/monthly-reports/${MONTH}/overview`, await signIn(who))).json()) as { data: { can_add_photos: boolean } }).data.can_add_photos;
+    await setStatus(ClassReportStatus.DRAFT);
+    expect(await flag(homeroom)).toBe(true);
+    expect(await flag(mathTeacher)).toBe(false);
     for (const student of [ana, budi]) expect((await rows()).find((row) => row.id === student)!.photos).toBe((await studentReport(student, cookie)).photos.length);
   });
 });

@@ -10,6 +10,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { SaveStudentReportRequest, SaveStudentSubjectRequest } from "../validation/class-report-validation";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { ClassSubjectService } from "./class-subject-service";
+import { ClassAccessService } from "./class-access-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 const HOMEROOM_TEXTS = ["highlights", "areas_of_growth", "goals_next_month", "classroom_support", "parental_support", "closing"] as const;
@@ -93,6 +94,7 @@ export class StudentReportService {
     return {
       month,
       narrative_approved: approved,
+      can_add_photos: EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal)),
       status: context.status,
       subjects,
       students: students.map((student) => {

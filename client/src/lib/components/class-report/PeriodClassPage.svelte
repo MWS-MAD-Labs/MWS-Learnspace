@@ -6,20 +6,22 @@
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
+  import PhotosTodoCard from "#lib/components/class-report/PhotosTodoCard.svelte";
   import MidActivityList from "#lib/components/class-report/MidActivityList.svelte";
   import MidOverview from "#lib/components/class-report/MidOverview.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { MidReportText } from "#lib/constants/class-report.ts";
+  import { MidReportText, PhotosTodoText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMidReportRoute, classMidReportStudentRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { periodReviewDriver } from "#lib/stores/mid-report-driver.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
-  import { midRailRows, midStudentsDone, recallStand } from "#lib/utils/mid-report.ts";
+  import { midActivityItems, midRailRows, midStudentsDone, recallStand } from "#lib/utils/mid-report.ts";
+  import { periodPhotosTodo } from "#lib/utils/photos-todo.ts";
 
   // Which of the two reports of a semester the page is of.
   let { kind }: { kind: PeriodKind } = $props();
@@ -30,6 +32,8 @@
   // The review of the semester: its bar is at the top. Send to Coordinator is on the page of a student, where the report is opened.
   // svelte-ignore state_referenced_locally
   const review = new ClassReportReviewState(periodReviewDriver(kind));
+
+  const photos = $derived(report.overview && report.report ? periodPhotosTodo(report.overview, new Set(midActivityItems(report.report.pillars).filter((activity) => activity.can_write).map((activity) => activity.subject.id))) : []);
 
   $effect(() => {
     const current = report;
@@ -61,6 +65,11 @@
         <MidActivityList {kind} {classId} semesterId={report.semesterId} pillars={report.report.pillars} overview={report.overview} />
       {/if}
     </IepDocSection>
+    {#if photos.length > 0}
+      <IepDocSection plain id="mid-photos-todo" number={3} title={PhotosTodoText.TITLE}>
+        <PhotosTodoCard rows={photos} idPrefix="photos-todo" />
+      </IepDocSection>
+    {/if}
   </ReportShell>
 {:else if report.status === LoadStatus.FORBIDDEN || report.status === LoadStatus.NOT_FOUND}
   <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />

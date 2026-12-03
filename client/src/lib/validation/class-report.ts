@@ -55,10 +55,11 @@ export const reportOverviewResponseSchema = z.object({
   data: z.object({
     month: z.string(),
     narrative_approved: z.boolean().default(false),
+    can_add_photos: z.boolean().default(false),
     status: z.enum(ClassReportStatus),
     subjects: z.array(reportSubject).max(LIMITS.REPORT_SUBJECTS_MAX),
     students: z
-      .array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), homeroom: z.enum(ReportProgress), subjects: z.record(z.string(), z.enum(ReportProgress)) }))
+      .array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), homeroom: z.enum(ReportProgress), photos: z.number().int().min(0).default(0), subjects: z.record(z.string(), z.enum(ReportProgress)) }))
       .max(LIMITS.ROSTER_LIST_MAX),
   }),
 });
