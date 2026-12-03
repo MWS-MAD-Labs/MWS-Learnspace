@@ -1,4 +1,5 @@
 import { PERIOD_KIND, type PeriodKind, MID_REQUIRED_TEXTS, MID_TEXT_FIELDS, VACCINES, MidSemesterErrorMessage, REPORT_PILLAR_ORDER, ReportProgress, EDITABLE_STATUSES, ClassReportErrorMessage } from "../constants/class-report";
+import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
 import { ReportPhotoSlot, ReportPillar } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -256,8 +257,9 @@ export class MidSemesterReportService {
       if (!section) throw new ResponseError(404, MidSemesterErrorMessage.ACTIVITY_NOT_FOUND);
       const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
       const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
-      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true } });
+      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true, texts: true } });
       if ((current?.version ?? 0) !== expected) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      if (await ClassNarrativeLock.subjectLocked(tx, reportId, subjectId)) ClassNarrativeLock.assertSame((current?.texts ?? {}) as Record<string, string>, texts as Record<string, string>, Object.keys(texts));
       if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { texts, version: { increment: 1 }, updated_by_id: userId } });
       else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, texts, version: 1, updated_by_id: userId } });
     });

@@ -86,6 +86,18 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await save(homeroom, math, 1, [group(3, [ana], { accomplishments: "#N does well.", areas_of_growth: "#N is learning to plan.", closing: "Keep going, #N!" }), group(2, [], { accomplishments: "#N is learning.", closing: "Keep learning, #N!" }, true)])).status).toBe(200);
   });
 
+  it("makes the words of the report come from the narrative: a form with other words is refused, the rest of the form is not", async () => {
+    const student_url = `/api/classes/${classId}/monthly-reports/${MONTH}/students/${ana}`;
+    const home = { expected_version: 0, areas_of_growth: "Typed by hand.", goals_next_month: "", classroom_support: "", parental_support: "", closing: "" };
+    const refused = await call("PUT", student_url, homeroom, home);
+    expect(refused.status).toBe(400);
+    const subject = await call("PUT", `${student_url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "Typed by hand.", levels: {} });
+    expect(subject.status).toBe(400);
+    // The same words as kept, with the levels changed, are fine.
+    expect((await call("PUT", `${student_url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: {} })).status).toBe(200);
+    expect((await call("PUT", student_url, homeroom, { ...home, areas_of_growth: "" })).status).toBe(200);
+  });
+
   it("is sent only when every subject is written, by the homeroom teacher, and is then locked", async () => {
     const send = (person: TestPerson, expected_version: number) => call("POST", `${base()}/submit`, person, { expected_version });
     expect((await send(artTeacher, 1)).status).toBe(403);

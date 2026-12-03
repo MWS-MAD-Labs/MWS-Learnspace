@@ -1,4 +1,5 @@
 import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
+import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
 import { ReportPillar, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -43,8 +44,9 @@ export class StudentReportService {
       // The row only holds the subjects until the homeroom teacher writes the student, so its version stays 0.
       const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
       const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
-      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true } });
+      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true, highlight: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      if (await ClassNarrativeLock.subjectLocked(tx, reportId, subjectId)) ClassNarrativeLock.assertSame({ highlight: current?.highlight ?? "" }, { highlight: request.highlight }, ["highlight"]);
       if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { highlight: request.highlight, levels: request.levels, version: { increment: 1 }, updated_by_id: userId } });
       else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: request.highlight, levels: request.levels, version: 1, updated_by_id: userId } });
     });
@@ -61,6 +63,10 @@ export class StudentReportService {
       if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
       const current = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } }, select: { id: true, version: true } });
       if ((current?.version ?? 0) !== expected) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      if (await ClassNarrativeLock.homeroomLocked(tx, context.reportId)) {
+        const kept = current ? await tx.studentReport.findUniqueOrThrow({ where: { id: current.id }, select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true } }) : {};
+        ClassNarrativeLock.assertSame(kept as Record<string, string>, texts, HOMEROOM_TEXTS);
+      }
       if (current) await tx.studentReport.update({ where: { id: current.id }, data: { ...texts, version: { increment: 1 }, updated_by_id: principal.user.id } });
       else await tx.studentReport.create({ data: { report_id: context.reportId, student_id: student.id, ...texts, updated_by_id: principal.user.id } });
     });
