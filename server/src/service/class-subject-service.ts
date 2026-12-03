@@ -1,3 +1,4 @@
+import { ReviewChainService } from "./review-chain-service";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassReportErrorMessage, ReportScale, ReportSubjectSource } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
@@ -93,8 +94,10 @@ export class ClassSubjectService {
       select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true } } } } },
     });
     const subjects = await prismaClient.subject.findMany({ select: { id: true, name: true } });
+    const units = await prismaClient.unit.findMany({ where: { id: { in: [...new Set(grades.flatMap((grade) => (grade.unit ? [grade.unit.id] : [])))] } }, select: { id: true, name: true, review_chain: { select: { stages: true } } } });
     return {
       subjects: subjects.sort(byName),
+      units: units.map((unit) => ({ id: unit.id, name: unit.name, stages: [...ReviewChainService.read(unit.review_chain?.stages)] })).sort(byName),
       grades: grades
         .map((grade) => ({ id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null, unit: grade.unit, subjects: grade.subjects.map((row) => ({ ...row.subject, scale: row.scale })).sort(byName) }))
         .sort((a, b) => (a.unit?.name ?? "").localeCompare(b.unit?.name ?? "") || a.name.localeCompare(b.name, undefined, { numeric: true })),

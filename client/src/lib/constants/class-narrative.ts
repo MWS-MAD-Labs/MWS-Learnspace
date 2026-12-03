@@ -204,3 +204,28 @@ export enum NarrativeCommand {
   APPROVE = "APPROVE",
   REQUEST_REVISION = "REQUEST_REVISION",
 }
+
+// The stages a narrative goes through with the editor, in order; a unit chooses which it uses.
+export enum ReviewStage {
+  COORDINATOR = "COORDINATOR",
+  VICE_PRINCIPAL = "VICE_PRINCIPAL",
+  PRINCIPAL = "PRINCIPAL",
+}
+
+export const REVIEW_STAGE_ORDER: readonly ReviewStage[] = [ReviewStage.COORDINATOR, ReviewStage.VICE_PRINCIPAL, ReviewStage.PRINCIPAL];
+
+export const REVIEW_STAGE_LABEL: Record<ReviewStage, string> = {
+  [ReviewStage.COORDINATOR]: "Coordinator",
+  [ReviewStage.VICE_PRINCIPAL]: "Vice Principal",
+  [ReviewStage.PRINCIPAL]: "Principal",
+};
+
+export enum ReviewChainText {
+  TITLE = "Review Chain",
+  HINT = "Who reviews the narrative of this unit, one after the other. The coordinator always starts; the narrative reaches the report only after the last stage approves it.",
+  UNIT = "Unit",
+  SAVE = "Save Chain",
+  SAVED = "Review chain saved",
+  FAILED = "The review chain could not be saved",
+  WAITING_FOR = "Waiting for the",
+}

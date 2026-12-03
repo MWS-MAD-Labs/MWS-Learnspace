@@ -1,5 +1,6 @@
-import { fetchGradeSetup, mergeSubject, saveGradeSubjects } from "#lib/api/class-report-api.ts";
+import { fetchGradeSetup, mergeSubject, saveGradeSubjects, saveReviewChain } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
+import { REVIEW_STAGE_ORDER, ReviewChainText, ReviewStage } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSubjectsText } from "#lib/constants/class-report.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -19,7 +20,11 @@ export class ReportSubjectsAdminState {
   merging = $state(false);
   mergeRefusal = $state<string | null>(null);
   refusal = $state<string | null>(null);
+  // The stages the unit of the grade uses to review a narrative, and whether that is being saved.
+  stages = $state<ReviewStage[]>([ReviewStage.COORDINATOR]);
+  savingChain = $state(false);
   readonly #baseline = new Baseline(() => this.chosen);
+  readonly #chainBaseline = new Baseline(() => this.stages);
 
   readonly grade = $derived(this.setup?.grades.find((row) => row.id === this.gradeId) ?? null);
   // The subjects of the grade are Central's: they are shown, and only their scale is chosen.
@@ -31,6 +36,33 @@ export class ReportSubjectsAdminState {
   get shown() {
     const all = this.setup?.subjects ?? [];
     return this.fromCentral ? all.filter((row) => row.id in this.chosen) : all;
+  }
+
+  // The unit of the chosen grade, whose chain is set here.
+  get unit() {
+    const id = this.grade?.unit?.id;
+    return id ? (this.setup?.units.find((row) => row.id === id) ?? null) : null;
+  }
+
+  get chainDirty() {
+    return this.unit !== null && this.#chainBaseline.dirty;
+  }
+
+  // The coordinator starts every chain and stays; the others are on or off, always in the order of the stages.
+  toggleStage(stage: ReviewStage, on: boolean) {
+    if (stage === ReviewStage.COORDINATOR) return;
+    this.stages = REVIEW_STAGE_ORDER.filter((row) => row === ReviewStage.COORDINATOR || (row === stage ? on : this.stages.includes(row)));
+  }
+
+  async saveChain() {
+    const unit = this.unit;
+    if (!unit || !this.chainDirty || this.savingChain) return;
+    this.savingChain = true;
+    const result = await saveReviewChain(unit.id, this.stages);
+    this.savingChain = false;
+    if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReviewChainText.FAILED);
+    toast.success(ReviewChainText.SAVED);
+    await this.load();
   }
 
   // Something differs from what is saved, so the bar that saves is shown.
@@ -98,6 +130,8 @@ export class ReportSubjectsAdminState {
     this.gradeId = gradeId;
     this.chosen = Object.fromEntries((this.setup?.grades.find((row) => row.id === gradeId)?.subjects ?? []).map((row) => [row.id, row.scale]));
     this.#baseline.reset();
+    this.stages = [...(this.unit?.stages ?? [ReviewStage.COORDINATOR])];
+    this.#chainBaseline.reset();
     this.refusal = null;
   }
 

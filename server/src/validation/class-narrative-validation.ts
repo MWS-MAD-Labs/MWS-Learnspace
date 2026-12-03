@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
-import { ClassReportKind } from "../generated/prisma/client";
-import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart } from "../constants/class-narrative";
+import { ClassReportKind, ReviewStage } from "../generated/prisma/client";
+import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart, REVIEW_STAGE_ORDER } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
 const level = z.number().int().refine((value) => (NARRATIVE_LEVELS as readonly number[]).includes(value));
@@ -82,6 +82,14 @@ export class ClassNarrativeValidation {
   // Back to the words of the narrative for one part of one student.
   static readonly RESET = z.object({ field: part, subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional() }).strict();
 
+  // The stages a unit uses: the coordinator first, each stage once, in the order of the stages.
+  static readonly SET_CHAIN = z
+    .object({ stages: z.array(z.enum(ReviewStage)).min(1).max(REVIEW_STAGE_ORDER.length) })
+    .strict()
+    .refine((value) => value.stages[0] === ReviewStage.COORDINATOR && value.stages.every((stage, index) => index === 0 || REVIEW_STAGE_ORDER.indexOf(stage) > REVIEW_STAGE_ORDER.indexOf(value.stages[index - 1]!)), { message: ClassNarrativeErrorMessage.CHAIN_INVALID });
+
+  static readonly UNIT_PARAMS = z.object({ id: z.uuid() }).strict();
+
   static readonly CUSTOM_REASON = z.string().trim().min(1, ClassNarrativeErrorMessage.REASON_REQUIRED).max(LIMITS.NARRATIVE_CUSTOM_REASON_MAX);
 }
 
@@ -90,3 +98,4 @@ export type SaveNarrativeSummaryRequest = z.infer<typeof ClassNarrativeValidatio
 export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DECIDE>;
 export type EditNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.EDIT>;
 export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.RESET>;
+export type SetReviewChainRequest = z.infer<typeof ClassNarrativeValidation.SET_CHAIN>;

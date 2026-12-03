@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, gradeSubjectsPath, subjectMergePath } from "#lib/constants/api.ts";
+import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReviewChainPath } from "#lib/constants/api.ts";
 import { ClassText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -18,6 +18,7 @@ const ART = "5a000000-0000-4000-8000-000000000002";
 const UNIT = "1a000000-0000-4000-8000-000000000001";
 const setup = (chosen: { id: string; name: string; scale: string }[] = []) => ({
   subjects: [{ id: ART, name: "Art" }, { id: MATH, name: "Mathematics" }],
+  units: [{ id: UNIT, name: "Elementary", stages: ["COORDINATOR"] }],
   grades: [{ id: GRADE, name: "Grade 1", unit: { id: UNIT, name: "Elementary" }, subjects: chosen }],
 });
 const putBody = (fetchMock: ReturnType<typeof mockApi>) => {
@@ -59,7 +60,7 @@ describe("the report subjects page", () => {
     expect(await screen.findByText(/set in Central/)).toBeInTheDocument();
     expect(screen.getByText("Mathematics")).toBeInTheDocument();
     expect(screen.queryByText("Art")).toBeNull();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /In Report/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Exploring Scale/ })).toBeInTheDocument();
   });
 
@@ -88,5 +89,18 @@ describe("the report subjects page", () => {
 
     expect(await screen.findByText(ClassText.FORBIDDEN_TITLE)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sets the review chain of the unit: the coordinator stays, the order is fixed, and it saves only after a change", async () => {
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup())], [unitReviewChainPath(UNIT)]: [ok({})] });
+    render(Page);
+    expect(await screen.findByRole("checkbox", { name: "1. Coordinator" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Chain" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "3. Principal" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "2. Vice Principal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Chain" }));
+
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ stages: ["COORDINATOR", "VICE_PRINCIPAL", "PRINCIPAL"] }));
   });
 });

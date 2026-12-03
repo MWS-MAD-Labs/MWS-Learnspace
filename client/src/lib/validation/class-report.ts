@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportRailStage, ReportScale } from "#lib/constants/class-report.ts";
-import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
+import { NarrativeStatus, REVIEW_STAGE_ORDER, ReviewStage } from "#lib/constants/class-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -111,6 +111,7 @@ export type StudentReportSubject = StudentReport["subjects"][number];
 export const gradeSetupResponseSchema = z.object({
   data: z.object({
     subjects: z.array(subject).max(LIMITS.SUBJECTS_MAX),
+    units: z.array(z.object({ id: z.uuid(), name: z.string(), stages: z.array(z.enum(ReviewStage)).max(REVIEW_STAGE_ORDER.length) })).default([]),
     grades: z
       .array(
         z.object({

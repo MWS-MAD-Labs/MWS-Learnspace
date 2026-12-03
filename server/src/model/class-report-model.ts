@@ -1,4 +1,4 @@
-import type { ClassNarrativeStatus, ClassReportKind } from "../generated/prisma/client";
+import type { ClassNarrativeStatus, ClassReportKind, ReviewStage } from "../generated/prisma/client";
 import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportRailStage, ReportScale, ReportSubjectSource } from "../constants/class-report";
 import type { ReportPillar, TeacherRole } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
@@ -21,6 +21,8 @@ export type GradeSubjectsResponse = { grade: { id: string; name: string; from_ce
 // What the screen that sets the subjects of the grades needs: the grades the person manages with the subjects each has, and every subject that can be chosen.
 export type GradeSetupResponse = {
   subjects: { id: string; name: string }[];
+  // The review chain of each unit the person sees.
+  units: { id: string; name: string; stages: ReviewStage[] }[];
   grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; scale: ReportScale }[] }[];
 };
 

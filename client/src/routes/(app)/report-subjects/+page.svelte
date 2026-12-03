@@ -4,6 +4,7 @@
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import { ActionBar, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
+  import { REVIEW_STAGE_LABEL, REVIEW_STAGE_ORDER, ReviewChainText, ReviewStage } from "#lib/constants/class-narrative.ts";
   import { ReportScale, ReportSubjectsText, SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -64,6 +65,17 @@
           </dl>
         {/if}
       </IepDocSection>
+      {#if admin.unit}
+        <IepDocSection plain id="review-chain-section" number={3} title="{ReviewChainText.TITLE}: {admin.unit.name}">
+          <p class="muted">{ReviewChainText.HINT}</p>
+          <div class="chain">
+            {#each REVIEW_STAGE_ORDER as stage, index (stage)}
+              <Checkbox id="review-stage-{stage}" label="{index + 1}. {REVIEW_STAGE_LABEL[stage]}" checked={admin.stages.includes(stage)} disabled={stage === ReviewStage.COORDINATOR} onchange={(on) => admin.toggleStage(stage, on)} />
+            {/each}
+          </div>
+          <div class="row"><Button label={ReviewChainText.SAVE} disabled={!admin.chainDirty || admin.savingChain} loading={admin.savingChain} onclick={() => void admin.saveChain()} /></div>
+        </IepDocSection>
+      {/if}
     {/if}
     {#if admin.dirty}
       <ActionBar label={ReportSubjectsText.EDITING} cancelLabel={ReportSubjectsText.CANCEL} saveLabel={ReportSubjectsText.SAVE} form="report-subjects-form" saving={admin.saving} disabled={!admin.canSave} oncancel={() => admin.pick(admin.gradeId)} onsave={() => admin.save()}>
@@ -93,6 +105,17 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  .chain {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .row {
+    display: flex;
+    justify-content: flex-end;
   }
 
   .muted {

@@ -28,6 +28,7 @@ export enum Permission {
   REPORT_WRITE = "learnspace.report.write",
   REPORT_MANAGE = "learnspace.report.manage",
   REPORT_APPROVE = "learnspace.report.approve",
+  REPORT_REVIEW = "learnspace.report.review",
   SCOPE_ORGANIZATION = "learnspace.scope.organization",
 }
 
@@ -107,6 +108,11 @@ export const permissions = definePermissions({
     {
       key: Permission.REPORT_MANAGE,
       description: "Choose the subjects of each grade of your unit for the class monthly reports",
+      requires: [Permission.REPORT_READ],
+    },
+    {
+      key: Permission.REPORT_REVIEW,
+      description: "Review the class narratives as the vice principal, between the coordinator and the principal, where the unit has that stage",
       requires: [Permission.REPORT_READ],
     },
     {

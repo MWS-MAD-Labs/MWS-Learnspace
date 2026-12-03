@@ -20,6 +20,7 @@ export enum ApiPath {
   AUDIT_SUMMARY = "/api/audit-summary",
   SCHOOL_HOURS = "/api/school-hours",
   GRADES = "/api/grades",
+  UNITS = "/api/units",
   GUARDIAN_PORTAL = "/api/guardian-portal",
   GUARDIAN_PORTAL_PERIODS = "/api/guardian-portal/periods",
   DIRECTORY_STUDENTS = "/api/directory/students",
@@ -302,6 +303,7 @@ export type ApiUrl =
   | ClassReportPath
   | ClassReportProgressPath
   | GradeSubjectsPath
+  | UnitReviewChainPath
   | ClassReportQueuePath
   | MidReportPath
   | SubjectMergePath
@@ -401,6 +403,8 @@ export enum ClassReportQueueQuery {
 }
 export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
 export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
+export type UnitReviewChainPath = `${ApiPath.UNITS}/${string}/review-chain`;
+export const unitReviewChainPath = (unitId: string): UnitReviewChainPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-chain`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 // The Mid Semester report of a class: the report of the first half of a semester, by the pillars of the philosophy of the school.

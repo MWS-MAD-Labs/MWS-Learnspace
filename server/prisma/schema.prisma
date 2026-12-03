@@ -258,16 +258,36 @@ model IepWeek {
 // Units, grades, classes, subjects and teaching assignments come from the
 // class sync. Units, grades and subjects are never deleted.
 model Unit {
-  id           String       @id @default(uuid()) @db.Uuid
-  central_id   String       @unique @db.VarChar(64)
-  name         String       @db.VarChar(100)
+  id           String           @id @default(uuid()) @db.Uuid
+  central_id   String           @unique @db.VarChar(64)
+  name         String           @db.VarChar(100)
   grades       Grade[]
   school_hours SchoolHour[]
+  review_chain UnitReviewChain?
   synced_at    DateTime
-  created_at   DateTime     @default(now())
-  updated_at   DateTime     @updatedAt
+  created_at   DateTime         @default(now())
+  updated_at   DateTime         @updatedAt
 
   @@map("units")
+}
+
+// The stages a narrative of the classes of a unit goes through once it is with the editor, in this order; a unit without one has the coordinator only.
+enum ReviewStage {
+  COORDINATOR
+  VICE_PRINCIPAL
+  PRINCIPAL
+}
+
+model UnitReviewChain {
+  id            String        @id @default(uuid()) @db.Uuid
+  unit_id       String        @unique @db.Uuid
+  unit          Unit          @relation(fields: [unit_id], references: [id], onDelete: Cascade)
+  stages        ReviewStage[]
+  updated_by_id String?       @db.Uuid
+  updated_at    DateTime      @updatedAt
+  created_at    DateTime      @default(now())
+
+  @@map("unit_review_chains")
 }
 
 model Grade {
@@ -2203,6 +2223,8 @@ enum ClassNarrativeDecision {
 
 model ClassNarrative {
   id              String                  @id @default(uuid()) @db.Uuid
+  // Which stage of the review chain of the unit holds the narrative while it is with the editor (0 is the first).
+  review_stage    Int                     @default(0)
   class_id        String                  @db.Uuid
   class           Class                   @relation(fields: [class_id], references: [id], onDelete: Restrict)
   kind            ClassReportKind         @default(MONTHLY)
@@ -2291,6 +2313,8 @@ model ClassNarrativeReview {
   narrative_id      String                 @db.Uuid
   narrative         ClassNarrative         @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
   decision          ClassNarrativeDecision
+  // The stage of the review chain the decision was made at; null for a decision before the chain existed or by the writers.
+  stage             ReviewStage?
   comment           String                 @default("") @db.VarChar(2000)
   narrative_version Int
   actor_id          String                 @db.Uuid

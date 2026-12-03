@@ -226,6 +226,42 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await edit(homeroom)).status).toBe(409);
   });
 
+  it("goes through the stages of the review chain of the unit, one reviewer after the other, and goes back to the writers from any stage", async () => {
+    const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } });
+    const chain = `/api/units/${klass.grade.unit_id}/review-chain`;
+    const VICE = [Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+    const PRINCIPAL = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+    const vice = people.create("nar-vice");
+    const principal = people.create("nar-principal");
+    const as = async (person: TestPerson, permissions: Permission[], command: string, comment = "") => call("POST", `${base()}/decision`, person, { command, comment, expected_version: (await read()).version }, permissions);
+    // The chain starts with the coordinator, keeps the order and uses each stage once.
+    expect((await call("PUT", chain, editor, { stages: ["PRINCIPAL"] }, EDITOR)).status).toBe(400);
+    expect((await call("PUT", chain, editor, { stages: ["COORDINATOR", "PRINCIPAL", "VICE_PRINCIPAL"] }, EDITOR)).status).toBe(400);
+    expect((await call("PUT", chain, editor, { stages: ["COORDINATOR", "COORDINATOR"] }, EDITOR)).status).toBe(400);
+    expect((await call("PUT", chain, homeroom, { stages: ["COORDINATOR", "PRINCIPAL"] })).status).toBe(403);
+    expect((await call("PUT", chain, editor, { stages: ["COORDINATOR", "VICE_PRINCIPAL", "PRINCIPAL"] }, EDITOR)).body.data).toEqual({ unit_id: klass.grade.unit_id, stages: ["COORDINATOR", "VICE_PRINCIPAL", "PRINCIPAL"] });
+    expect((await read()).review).toEqual({ stages: ["COORDINATOR", "VICE_PRINCIPAL", "PRINCIPAL"], stage: "COORDINATOR" });
+    // Only the holder of the permission of the stage that holds the narrative may decide.
+    expect((await as(vice, VICE, "APPROVE")).status).toBe(403);
+    expect((await as(principal, PRINCIPAL, "APPROVE")).status).toBe(403);
+    expect((await as(editor, EDITOR, "APPROVE")).status).toBe(200);
+    expect(await read()).toMatchObject({ status: "EDITOR_REVIEW", review: { stage: "VICE_PRINCIPAL" } });
+    expect((await as(editor, EDITOR, "APPROVE")).status).toBe(403);
+    expect((await as(vice, VICE, "APPROVE")).status).toBe(200);
+    expect((await read()).review.stage).toBe("PRINCIPAL");
+    // The report is not approved before the last stage.
+    expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { status: true } })).status).not.toBe("APPROVED");
+    // The last stage sends it back to the writers, to start again from the first stage.
+    expect((await as(principal, PRINCIPAL, "REQUEST_REVISION", "Redo.")).status).toBe(200);
+    expect(await read()).toMatchObject({ status: "REVISION_REQUESTED", review: { stage: null } });
+    const trail = await call<{ decision: string; stage: string | null }[]>("GET", `${base()}/reviews`, homeroom);
+    expect(trail.body.data!.slice(0, 3).map((row) => [row.decision, row.stage])).toEqual([["REVISION_REQUESTED", "PRINCIPAL"], ["APPROVED", "VICE_PRINCIPAL"], ["APPROVED", "COORDINATOR"]]);
+    // Back to the coordinator alone, with the narrative with the editor again.
+    expect((await call("PUT", chain, editor, { stages: ["COORDINATOR"] }, EDITOR)).status).toBe(200);
+    await prismaClient.classNarrative.updateMany({ where: { class_id: classId, kind: "MONTHLY" }, data: { status: "EDITOR_REVIEW", review_stage: 0 } });
+    expect((await read()).review).toEqual({ stages: ["COORDINATOR"], stage: "COORDINATOR" });
+  });
+
   it("when approved is put into every student, except a part written for a student with a reason, and schedules the report", async () => {
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
     const budiRow = await prismaClient.studentReport.upsert({ where: { report_id_student_id: { report_id: report.id, student_id: budi } }, create: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, update: { closing: "Mine." }, select: { id: true } });

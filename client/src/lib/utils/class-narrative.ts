@@ -1,4 +1,4 @@
-import { ClassNarrativeText, NarrativeDoneProblem, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeDoneProblem, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, REVIEW_STAGE_LABEL, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
@@ -159,10 +159,15 @@ export function narrativeMonths(month: string, before = 6, after = 5): string[] 
 
 const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", WITHDRAWN: "Pulled Back from Editor", EDIT_REVISION_REQUESTED: "Student Edit Sent Back" };
 
+// Who the narrative waits for when the unit has more than one stage; null when one reviewer decides it or it is not with the editor.
+export function waitingFor(review: ClassNarrative["review"]): string | null {
+  return review.stage !== null && review.stages.length > 1 ? `${ReviewChainText.WAITING_FOR} ${REVIEW_STAGE_LABEL[review.stage]}` : null;
+}
+
 export function narrativeTrail(reviews: readonly NarrativeReview[]) {
   return reviews.map((entry, index) => ({
     key: `${entry.created_at}-${index}`,
-    what: DECISION_LABEL[entry.decision] ?? entry.decision,
+    what: `${DECISION_LABEL[entry.decision] ?? entry.decision}${entry.stage ? ` (${REVIEW_STAGE_LABEL[entry.stage]})` : ""}`,
     who: entry.actor_name,
     when: formatSchoolDateTime(entry.created_at, SCHOOL_TIME_ZONE),
     comment: entry.comment,
