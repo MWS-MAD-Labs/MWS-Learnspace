@@ -1,3 +1,4 @@
+import { seedHighlight } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { TeacherRole } from "../generated/prisma/client";
@@ -36,12 +37,13 @@ async function writeMonth(month: string, marks: Record<string, [number, number] 
   const cookie = await signIn(mathTeacher);
   const created = await call<ClassReportResponse>("GET", `/api/classes/${classId}/monthly-reports/${month}`, cookie);
   const math = created.body.data!.subjects[0]!;
-  const saved = await call<ClassReportResponse>("PUT", `/api/classes/${classId}/monthly-reports/${month}/subjects/${math.subject.id}`, cookie, { expected_version: math.version, focus: "f", objectives: [{ text: "One" }, { text: "Two" }] });
+  const saved = await call<ClassReportResponse>("PUT", `/api/classes/${classId}/monthly-reports/${month}/subjects/${math.subject.id}`, cookie, { expected_version: math.version, focus: "", objectives: [{ text: "One" }, { text: "Two" }] });
   const ids = saved.body.data!.subjects[0]!.objectives.map((objective) => objective.id);
   for (const [name, levels] of Object.entries(marks)) {
     if (levels === null) continue;
-    const res = await call("PUT", `/api/classes/${classId}/monthly-reports/${month}/students/${students[name]}/subjects/${math.subject.id}`, cookie, { expected_version: 0, highlight: "h", levels: { [ids[0]!]: levels[0], [ids[1]!]: levels[1] } });
+    const res = await call("PUT", `/api/classes/${classId}/monthly-reports/${month}/students/${students[name]}/subjects/${math.subject.id}`, cookie, { expected_version: 0, highlight: "", levels: { [ids[0]!]: levels[0], [ids[1]!]: levels[1] } });
     expect(res.status).toBe(200);
+    await seedHighlight(students[name]!, math.subject.id, "h");
   }
 }
 

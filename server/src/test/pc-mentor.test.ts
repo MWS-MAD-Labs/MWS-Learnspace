@@ -1,3 +1,4 @@
+
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import sharp from "sharp";
 import { web } from "../application/web";
@@ -154,7 +155,7 @@ describe("the mentor of a PC room writes the Passion part", () => {
     expect(activity.accomplishments).toBe("Moves well.");
     const attempt = await call("PUT", `/api/classes/${classId}/mid-semester-reports/${semester}/students/${ana}/activities/${dance}`, danceTeacher, { expected_version: 1, ...TEXTS }, WRITER);
     expect(attempt.status).toBe(403);
-    const math_ = await call("PUT", `/api/classes/${classId}/mid-semester-reports/${semester}/students/${ana}/activities/${math}`, homeroom, { expected_version: 0, ...TEXTS }, WRITER);
+    const math_ = await call("PUT", `/api/classes/${classId}/mid-semester-reports/${semester}/students/${ana}/activities/${math}`, homeroom, { expected_version: 0, accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" }, WRITER);
     expect(math_.status).toBe(200);
   });
 

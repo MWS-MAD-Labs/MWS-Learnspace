@@ -1,3 +1,4 @@
+import { seedHighlight } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
@@ -82,10 +83,11 @@ async function sentMonth(month: string) {
   const created = await report(month);
   const math = created.subjects[0]!;
   const cookie = await signIn(mathTeacher);
-  const saved = await call<ClassReportResponse>("PUT", `${base(month)}/subjects/${mathId}`, cookie, { expected_version: math.version, focus: `Circles in ${month}`, objectives: [{ text: "One" }, { text: "Two" }] });
+  const saved = await call<ClassReportResponse>("PUT", `${base(month)}/subjects/${mathId}`, cookie, { expected_version: math.version, focus: "", objectives: [{ text: "One" }, { text: "Two" }] });
   objectives = saved.body.data!.subjects[0]!.objectives.map((objective) => objective.id);
   for (const student of [ana, budi]) {
-    await call("PUT", `${base(month)}/students/${student}/subjects/${mathId}`, cookie, { expected_version: 0, highlight: "Good", levels: { [objectives[0]!]: 3, [objectives[1]!]: 2 } });
+    await call("PUT", `${base(month)}/students/${student}/subjects/${mathId}`, cookie, { expected_version: 0, highlight: "", levels: { [objectives[0]!]: 3, [objectives[1]!]: 2 } });
+    await seedHighlight(student, mathId, "Good");
     await call("PUT", `${base(month)}/students/${student}`, await signIn(homeroom), { expected_version: 0, areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "Well done" });
   }
   const ready = await report(month);

@@ -98,20 +98,24 @@ describe("the sections of the monthly report of a class", () => {
   it("keeps the learning focus and the objectives, gives each new objective an id, keeps the ids of the ones that stay, and counts the versions", async () => {
     const cookie = await signIn(mathTeacher);
 
-    const written = await save(cookie, "Math", { expected_version: 1, focus: "  Circles and volume.  ", objectives: [{ text: "  Identify parts of a circle  " }, { text: "Find volumes of 3D shapes" }] });
+    const written = await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [{ text: "  Identify parts of a circle  " }, { text: "Find volumes of 3D shapes" }] });
 
     expect(written.status).toBe(200);
     const math = ofSubject(written.body.data!, "Math");
-    expect(math).toMatchObject({ focus: "Circles and volume.", version: 2 });
+    expect(math).toMatchObject({ focus: "", version: 2 });
     expect(math.objectives.map((objective) => objective.text)).toEqual(["Identify parts of a circle", "Find volumes of 3D shapes"]);
     const [first, second] = math.objectives;
     // One objective is said again, one is taken away, and a new one is added.
-    const changed = await save(cookie, "Math", { expected_version: 2, focus: "Circles.", objectives: [{ id: second!.id, text: "Find volumes of prisms" }, { text: "Draw a net of a cube" }] });
+    const changed = await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [{ id: second!.id, text: "Find volumes of prisms" }, { text: "Draw a net of a cube" }] });
     const next = ofSubject(changed.body.data!, "Math");
     expect(next.version).toBe(3);
     expect(next.objectives[0]).toEqual({ id: second!.id, text: "Find volumes of prisms" });
     expect(next.objectives[1]!.id).not.toBe(first!.id);
     expect(ofSubject(changed.body.data!, "Art").version).toBe(1);
+  });
+
+  it("keeps the learning focus for the narrative: another focus is refused", async () => {
+    expect((await save(await signIn(mathTeacher), "Math", { expected_version: 3, focus: "Typed by hand.", objectives: [] })).status).toBe(400);
   });
 
   it("refuses an old version, an objective listed twice, a text over the limit, too many objectives, a field that is not allowed", async () => {

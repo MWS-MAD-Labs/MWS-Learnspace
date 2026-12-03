@@ -1,4 +1,5 @@
 import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportSubjectSource } from "../constants/class-report";
+import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -44,9 +45,10 @@ export class ClassReportService {
       const report = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
       if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
-      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: report.id, subject_id: subjectId } }, select: { id: true, version: true, objectives: true } });
+      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: report.id, subject_id: subjectId } }, select: { id: true, version: true, objectives: true, focus: true } });
       if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
       if (section.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      if (await ClassNarrativeLock.subjectLocked(tx, report.id, subjectId)) ClassNarrativeLock.assertSame({ focus: section.focus }, { focus: request.focus }, ["focus"]);
       // An id the section does not hold yet is a new objective that the client gave its id, so its level can be marked at once; an id is used once.
       const given = request.objectives.flatMap((objective) => (objective.id === undefined ? [] : [objective.id]));
       if (new Set(given).size !== given.length) throw new ResponseError(400, ClassReportErrorMessage.OBJECTIVE_REPEATED);

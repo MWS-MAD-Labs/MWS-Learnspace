@@ -1,3 +1,4 @@
+import { seedHighlight } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportStatus, ReportProgress } from "../constants/class-report";
@@ -70,7 +71,7 @@ describe("what is said of each student in the monthly report of a class", () => 
     budi = students.find((row) => row.full_name === "Budi Santoso")!.id;
     const created = await call<ClassReportResponse>("GET", base(), await signIn(mathTeacher));
     const math = created.body.data!.subjects.find((section) => section.subject.name === testSubject("Math"))!;
-    const saved = await call<ClassReportResponse>("PUT", `${base()}/subjects/${math.subject.id}`, await signIn(mathTeacher), { expected_version: 1, focus: "f", objectives: [{ text: "One" }, { text: "Two" }] });
+    const saved = await call<ClassReportResponse>("PUT", `${base()}/subjects/${math.subject.id}`, await signIn(mathTeacher), { expected_version: 1, focus: "", objectives: [{ text: "One" }, { text: "Two" }] });
     objectives = saved.body.data!.subjects[0]!.objectives.map((objective) => objective.id);
 
     const res = await overview(await signIn(homeroom));
@@ -92,10 +93,11 @@ describe("what is said of each student in the monthly report of a class", () => 
   it("lets the teacher of the subject write the highlight and the level of each objective, and shows the progress", async () => {
     const cookie = await signIn(mathTeacher);
 
-    const first = await saveMath(ana, cookie, { expected_version: 0, highlight: "  Good with circles  ", levels: { [objectives[0]!]: 3 } });
+    const first = await saveMath(ana, cookie, { expected_version: 0, highlight: "", levels: { [objectives[0]!]: 3 } });
+    await seedHighlight(ana, await subjectId("Math"), "Good with circles");
 
     expect(first.status).toBe(200);
-    expect(first.body.data!.subjects[0]).toMatchObject({ highlight: "Good with circles", levels: { [objectives[0]!]: 3 }, version: 1, can_write: true });
+    expect(first.body.data!.subjects[0]).toMatchObject({ levels: { [objectives[0]!]: 3 }, version: 1, can_write: true });
     expect((await overview(cookie)).body.data!.students[0]!.subjects[first.body.data!.subjects[0]!.subject.id]).toBe(ReportProgress.PARTIAL);
     const second = await saveMath(ana, cookie, { expected_version: 1, highlight: "Good with circles", levels: { [objectives[0]!]: 3, [objectives[1]!]: 2 } });
     expect(second.body.data!.subjects[0]!.version).toBe(2);

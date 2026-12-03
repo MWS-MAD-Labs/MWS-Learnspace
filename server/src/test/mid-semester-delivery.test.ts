@@ -1,3 +1,4 @@
+import { seedFocus, seedPeriodTexts } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
@@ -111,9 +112,11 @@ describe.each(KINDS)("the delivery of the $kind report of a class to the guardia
 
     // Everything written for both students, a photo of the gallery and the two photos each, and sent to the coordinator.
     const created = await report();
-    await call("PUT", `${base()}/activities/${math}`, await signIn(mathTeacher), { expected_version: created.pillars[0]!.activities[0]!.version, learning_focus: "Fractions." });
+    await call("PUT", `${base()}/activities/${math}`, await signIn(mathTeacher), { expected_version: created.pillars[0]!.activities[0]!.version, learning_focus: "" });
+    await seedFocus(classId, math, "Fractions.");
     for (const student of [ana, budi]) {
-      await call("PUT", `${base()}/students/${student}/activities/${math}`, await signIn(mathTeacher), { expected_version: 0, ...TEXTS });
+      await call("PUT", `${base()}/students/${student}/activities/${math}`, await signIn(mathTeacher), { expected_version: 0, accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" });
+      await seedPeriodTexts(student, math, TEXTS);
       for (const url of [`${base()}/students/${student}/activities/${math}/photos`, `${base()}/students/${student}/photos/formal`, `${base()}/students/${student}/photos/signature`]) {
         const form = new FormData();
         form.set("file", new File([(await picture()) as BlobPart], "p.jpg", { type: "image/jpeg" }));

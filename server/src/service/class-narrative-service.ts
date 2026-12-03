@@ -282,6 +282,7 @@ export class ClassNarrativeService {
     const data = await ClassNarrativeService.load(narrativeId);
     const students = await prismaClient.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
     const result: NarrativeApplyResponse = { written: 0, kept: 0, too_long: 0 };
+    await ClassNarrativeService.applyFocus(narrativeId, context.reportId, userId);
     for (const student of students) {
       const resolved = ClassNarrativeService.resolve(data, student.id, await ClassNarrativeService.valuesOf(student.id, context.period));
       const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, userId) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.highlights, resolved.home, userId);
@@ -290,6 +291,15 @@ export class ClassNarrativeService {
       result.too_long += done.tooLong;
     }
     return result;
+  }
+
+  // What each subject said it taught becomes the learning focus of the subject in the report; a subject that wrote none keeps the one it has.
+  private static async applyFocus(narrativeId: string, reportId: string, userId: string) {
+    const rows = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, focus: true } });
+    for (const row of rows) {
+      if (row.focus.trim() === "") continue;
+      await prismaClient.classReportSubject.updateMany({ where: { report_id: reportId, subject_id: row.subject_id }, data: { focus: row.focus, version: { increment: 1 }, updated_by_id: userId } });
+    }
   }
 
   private static async applyPeriodStudent(reportId: string, studentId: string, perSubject: Map<string, Texts>, userId: string) {

@@ -82,9 +82,10 @@ export class MidSemesterReportService {
     await serializable(async (tx) => {
       const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true } });
       if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
-      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: context.reportId, subject_id: subjectId } }, select: { id: true, version: true } });
+      const section = await tx.classReportSubject.findUnique({ where: { report_id_subject_id: { report_id: context.reportId, subject_id: subjectId } }, select: { id: true, version: true, focus: true } });
       if (!section) throw new ResponseError(404, MidSemesterErrorMessage.ACTIVITY_NOT_FOUND);
       if (section.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      if (await ClassNarrativeLock.subjectLocked(tx, context.reportId, subjectId)) ClassNarrativeLock.assertSame({ focus: section.focus }, { focus: request.learning_focus }, ["focus"]);
       await tx.classReportSubject.update({ where: { id: section.id }, data: { focus: request.learning_focus, version: { increment: 1 }, updated_by_id: principal.user.id } });
     });
     return MidSemesterReportService.read(kind, classId, semesterId, principal);
