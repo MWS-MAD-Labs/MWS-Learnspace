@@ -1,4 +1,4 @@
-import { NarrativeKind, NarrativePart, PERIOD_PARTS, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativePart, NarrativeStatus, PERIOD_PARTS, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
@@ -32,3 +32,6 @@ export function editProblem(form: EditForm): EditProblem | null {
   if (form.reason.trim() === "") return EditProblem.REASON;
   return null;
 }
+
+// A part is written for one student while the narrative is a draft or was sent back; not with the editor, and not once approved.
+export const isEditableNarrative = (status: NarrativeStatus | null | undefined) => status == null || status === NarrativeStatus.DRAFT || status === NarrativeStatus.REVISION_REQUESTED;

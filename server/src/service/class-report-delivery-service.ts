@@ -68,7 +68,7 @@ export class ClassReportDeliveryService {
   // and is not tried again by the clock: it is sent by hand once the cause is gone.
   static async run(today: string): Promise<number> {
     const due = await prismaClient.classReport.findMany({
-      where: { status: ClassReportStatus.APPROVED, delivery_state: ClassReportDeliveryState.SCHEDULED, send_on: { lte: parseIsoDate(today) }, students: { none: { custom_edits: { some: { reviewed_at: null } } } } },
+      where: { status: ClassReportStatus.APPROVED, delivery_state: ClassReportDeliveryState.SCHEDULED, send_on: { lte: parseIsoDate(today) } },
       select: { id: true, reviews: { where: { decision: ClassReportDecision.DIRECTOR_APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } } },
     });
     let sent = 0;

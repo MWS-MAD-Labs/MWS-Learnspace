@@ -64,7 +64,5 @@ describe("narrative validation", () => {
     expect(V.EDIT.safeParse({ ...own, reason: "" }).success).toBe(false);
     expect(V.RESET.safeParse({ field: "accomplishments", subject_id: ANA }).success).toBe(true);
     expect(V.RESET.safeParse({ field: "accomplishments" }).success).toBe(true);
-    expect(V.REVIEW.safeParse({ ids: [] }).success).toBe(false);
-    expect(V.REVIEW.safeParse({ ids: [ANA, BIMA] }).success).toBe(true);
   });
 });

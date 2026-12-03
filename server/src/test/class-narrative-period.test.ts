@@ -102,6 +102,20 @@ describe.each([
     expect((await save(artTeacher, art, 0, [group(3, [budi], { accomplishments: "#N paints." })])).status).toBe(200);
   });
 
+  it("is written for one student with a reason while the narrative is written, and goes back to the narrative", async () => {
+    const custom = `${base()}/students/${ana}/custom`;
+    const own = { field: "areas_of_growth", subject_id: math, text: "Ana leads the garden.", reason: "She started the garden." };
+    expect((await call("PUT", custom, homeroom, { ...own, subject_id: undefined })).status).toBe(400);
+    expect((await call("PUT", custom, homeroom, { ...own, field: "goals_next_month" })).status).toBe(400);
+    expect((await call("PUT", custom, artTeacher, own)).status).toBe(403);
+    expect((await call("PUT", custom, homeroom, own)).status).toBe(200);
+    expect((await textsOf(ana, math)).areas_of_growth).toBe("Ana leads the garden.");
+    const pending = await call<{ id: string; subject_name: string | null }[]>("GET", `${base()}/custom-edits`, editor, undefined, EDITOR);
+    expect(pending.body.data).toMatchObject([{ subject_name: testSubject("Math") }]);
+    const back = await call("POST", `${custom}/reset`, editor, { field: "areas_of_growth", subject_id: math }, EDITOR);
+    expect(back.status).toBe(200);
+    expect((await textsOf(ana, math)).areas_of_growth).toContain("ana grows in");
+  });
   it("goes to the editor when every activity is written, and is put into the report of each student when approved", async () => {
     const markDone = (person: TestPerson, subject: string) => call("POST", `${base()}/narrative/subjects/${subject}/done`, person);
     expect((await markDone(artTeacher, math)).status).toBe(403);
@@ -118,21 +132,8 @@ describe.each([
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" }, select: { status: true, delivery_state: true, reviews: { select: { decision: true } } } });
     expect(report).toMatchObject({ status: "APPROVED", delivery_state: "SCHEDULED" });
     expect(report.reviews.map((row) => row.decision)).toContain("DIRECTOR_APPROVED");
+    // Once approved, no part is written for one student any more.
+    expect((await call("PUT", `${base()}/students/${ana}/custom`, homeroom, { field: "areas_of_growth", subject_id: math, text: "Late.", reason: "Late." })).status).toBe(409);
   });
 
-  it("is written for one student with a reason, held back until looked at, and goes back to the narrative", async () => {
-    const custom = `${base()}/students/${ana}/custom`;
-    const own = { field: "areas_of_growth", subject_id: math, text: "Ana leads the garden.", reason: "She started the garden." };
-    expect((await call("PUT", custom, homeroom, { ...own, subject_id: undefined })).status).toBe(400);
-    expect((await call("PUT", custom, homeroom, { ...own, field: "goals_next_month" })).status).toBe(400);
-    expect((await call("PUT", custom, artTeacher, own)).status).toBe(403);
-    expect((await call("PUT", custom, homeroom, own)).status).toBe(200);
-    expect((await textsOf(ana, math)).areas_of_growth).toBe("Ana leads the garden.");
-    const pending = await call<{ id: string; subject_name: string | null }[]>("GET", `${base()}/custom-edits`, editor, undefined, EDITOR);
-    expect(pending.body.data).toMatchObject([{ subject_name: testSubject("Math") }]);
-    expect((await call("POST", `${base()}/custom-edits/review`, editor, { ids: pending.body.data!.map((row) => row.id) }, EDITOR)).status).toBe(200);
-    const back = await call("POST", `${custom}/reset`, editor, { field: "areas_of_growth", subject_id: math }, EDITOR);
-    expect(back.status).toBe(200);
-    expect((await textsOf(ana, math)).areas_of_growth).toContain("ana grows in");
-  });
 });

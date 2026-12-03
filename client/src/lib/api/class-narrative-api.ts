@@ -1,5 +1,5 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeEditsRevisionPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
+import { classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
 import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { classNarrativeResponseSchema, narrativeStatusesResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
@@ -58,7 +58,7 @@ export async function decideNarrative(classId: string, key: string, body: { comm
   });
 }
 
-// The parts written for one student on its own that the editor has not looked at.
+// The parts written for one student on its own in this narrative.
 export async function fetchCustomEdits(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ApiResult<CustomEdit[]>> {
   const response = await getJsonWithRefresh(classNarrativeEditsPath(classId, key, kind));
   if (response.status !== HttpStatus.OK) return otherStatus(response);
@@ -74,15 +74,6 @@ export async function saveCustomEdit(classId: string, key: string, studentId: st
 
 export async function resetCustomEdit(classId: string, key: string, studentId: string, body: { field: string; subject_id?: string }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
   return change(await postJsonWithRefresh(classNarrativeResetPath(classId, key, studentId, kind), body), [HttpStatus.OK], () => true as const);
-}
-
-export async function reviewCustomEdits(classId: string, key: string, ids: string[], kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
-  return change(await postJsonWithRefresh(classNarrativeEditsReviewPath(classId, key, kind), { ids }), [HttpStatus.OK], () => true as const);
-}
-
-// The editor sends a part back with the reason: it returns to the words of the narrative.
-export async function reviseCustomEdits(classId: string, key: string, ids: string[], comment: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
-  return change(await postJsonWithRefresh(classNarrativeEditsRevisionPath(classId, key, kind), { ids, comment }), [HttpStatus.OK], () => true as const);
 }
 
 // Where every narrative of the class stands, by kind and key (the month, or the semester), for the pickers.

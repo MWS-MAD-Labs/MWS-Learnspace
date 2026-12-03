@@ -95,7 +95,7 @@ describe("how a class stands over the months of its monthly reports", () => {
   });
 
   it("says how far each month is written for the card of months: nothing, begun in the narrative, or approved", async () => {
-    const months = async () => Object.fromEntries((await progress(await signIn(homeroom))).body.data!.months.map((row) => [row.month, [row.stage, row.narrative_status]]));
+    const months = async () => Object.fromEntries((await progress(await signIn(homeroom))).body.data!.months.map((row) => [row.month, [row.stage, row.narrative_status] as unknown[]]));
     const before = await months();
     expect(before["2026-10"]![0]).not.toBe("NONE");
     await prismaClient.classReport.upsert({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: new Date("2026-07-01T00:00:00Z") } }, create: { class_id: classId, kind: "MONTHLY", month: new Date("2026-07-01T00:00:00Z"), created_by_id: (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id }, update: {} });

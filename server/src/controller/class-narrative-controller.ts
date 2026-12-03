@@ -73,18 +73,6 @@ export class ClassNarrativeController {
     return c.json({ data: await ClassNarrativeEditService.reset(target, target.student_id!, request, c.get("principal")) });
   };
 
-  pending = async (c: C) => c.json({ data: await ClassNarrativeEditService.pending(this.target(c), c.get("principal")) });
-
-  reviseEdits = async (c: C) => {
-    const target = this.target(c);
-    const request = Validation.validate(ClassNarrativeValidation.REVISE_EDITS, await c.req.json().catch(() => null));
-    return c.json({ data: { revised: await ClassNarrativeEditService.reviseEdits(target, request, c.get("principal")) } });
-  };
-
-  review = async (c: C) => {
-    const target = this.target(c);
-    const request = Validation.validate(ClassNarrativeValidation.REVIEW, await c.req.json().catch(() => null));
-    return c.json({ data: { reviewed: await ClassNarrativeEditService.review(target, request, c.get("principal")) } });
-  };
+  list = async (c: C) => c.json({ data: await ClassNarrativeEditService.list(this.target(c), c.get("principal")) });
 }
 

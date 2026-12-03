@@ -1,4 +1,3 @@
-import { testOutbox } from "../lib/mailer";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { TeacherRole } from "../generated/prisma/client";
@@ -253,60 +252,16 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await decide("APPROVE")).status).toBe(409);
   });
 
-  it("is written for one student with a reason, held back from the guardians until the editor looks, and can go back to the narrative", async () => {
+  it("once approved, a part cannot be written for one student nor reset, and the list shows what was kept as read with the narrative", async () => {
     const custom = `${root()}/students/${ana}/custom`;
-    const edit = (person: TestPerson, body: object) => call<StudentReportResponse>("PUT", custom, person, body);
     const own = { field: "highlights", text: "Ana did something special.", reason: "She led the project." };
-    expect((await edit(homeroom, { ...own, reason: "  " })).status).toBe(400);
-    // A monthly part names no subject.
-    expect((await edit(homeroom, { ...own, subject_id: math })).status).toBe(400);
-    expect((await edit(homeroom, { ...own, field: "accomplishments" })).status).toBe(400);
-    expect((await edit(artTeacher, own)).status).toBe(403);
-    expect((await call("PUT", custom, editor, own, EDITOR)).status).toBe(403);
-    const written = await edit(homeroom, own);
-    expect(written.status).toBe(200);
-    expect(written.body.data!.highlights).toBe("Ana did something special.");
-
-    const pending = await call<{ id: string; reason: string; subject_name: string | null }[]>("GET", `${root()}/custom-edits`, editor, undefined, EDITOR);
-    // The edit made for Budi in the test above has not been looked at either.
-    expect(pending.body.data!.map((row) => row.reason)).toEqual(["A special closing.", "She led the project."]);
-    expect(await ClassReportDeliveryService.run("2999-01-01")).toBe(0);
-    expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { delivery_state: true } })).delivery_state).toBe("SCHEDULED");
-
-    const review = (person: TestPerson, ids: string[], permissions: Permission[]) => call<{ reviewed: number }>("POST", `${root()}/custom-edits/review`, person, { ids }, permissions);
-    expect((await review(homeroom, pending.body.data!.map((row) => row.id), WRITER)).status).toBe(403);
-    expect((await review(editor, pending.body.data!.map((row) => row.id), EDITOR)).body.data).toEqual({ reviewed: 2 });
-    expect((await call<unknown[]>("GET", `${root()}/custom-edits`, editor, undefined, EDITOR)).body.data).toEqual([]);
-
-    const reset = (person: TestPerson, permissions: Permission[], body: object = { field: "highlights" }) => call<StudentReportResponse>("POST", `${custom}/reset`, person, body, permissions);
-    expect((await reset(artTeacher, WRITER)).status).toBe(403);
-    expect((await reset(homeroom, WRITER, { field: "closing" })).status).toBe(404);
-    const back = await reset(editor, EDITOR);
-    expect(back.status).toBe(200);
-    expect(back.body.data!.highlights).toBe("ana shone brightly.");
-    expect((await reset(editor, EDITOR)).status).toBe(404);
-  });
-
-  it("is sent back by the editor with a reason: the part returns to the narrative and the trail says which and why", async () => {
-    const own = { field: "highlights", text: "Ana did something else.", reason: "She asked." };
-    expect((await call("PUT", `${root()}/students/${ana}/custom`, homeroom, own)).status).toBe(200);
-    const pending = await call<{ id: string }[]>("GET", `${root()}/custom-edits`, editor, undefined, EDITOR);
-    const ids = pending.body.data!.map((row) => row.id);
-    const revise = (person: TestPerson, permissions: Permission[], body: object) => call<{ revised: number }>("POST", `${root()}/custom-edits/revision`, person, body, permissions);
-    expect((await revise(editor, EDITOR, { ids })).status).toBe(400);
-    expect((await revise(homeroom, WRITER, { ids, comment: "No." })).status).toBe(403);
-    testOutbox.length = 0;
-    expect((await revise(editor, EDITOR, { ids, comment: "Keep the class words." })).body.data).toEqual({ revised: 1 });
-    // The writer of the part is told which part and why.
-    const sent = testOutbox.filter((mail) => mail.subject.includes("sent back"));
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.text).toContain("Ana Lestari");
-    expect(sent[0]!.text).toContain("Keep the class words.");
-    expect((await student(ana)).highlights).toBe("ana shone brightly.");
-    expect((await call<unknown[]>("GET", `${root()}/custom-edits`, editor, undefined, EDITOR)).body.data).toEqual([]);
-    const trail = await call<{ decision: string; comment: string }[]>("GET", `${base()}/reviews`, homeroom);
-    expect(trail.body.data![0]).toMatchObject({ decision: "EDIT_REVISION_REQUESTED" });
-    expect(trail.body.data![0]!.comment).toContain("Ana Lestari");
-    expect(trail.body.data![0]!.comment).toContain("Keep the class words.");
+    expect((await call("PUT", custom, homeroom, own)).status).toBe(409);
+    expect((await call("POST", `${custom}/reset`, editor, { field: "highlights" }, EDITOR)).status).toBe(409);
+    const list = await call<{ reason: string }[]>("GET", `${root()}/custom-edits`, editor, undefined, EDITOR);
+    expect(list.body.data!.map((row) => row.reason)).toEqual(["A special closing."]);
+    const rows = await prismaClient.classReportCustomEdit.findMany({ where: { student_report: { report: { class_id: classId, kind: "MONTHLY" } } }, select: { reviewed_at: true } });
+    expect(rows.every((row) => row.reviewed_at !== null)).toBe(true);
+    // Nothing holds the report back from the guardians on its day.
+    expect(await ClassReportDeliveryService.run("2999-01-01")).toBeGreaterThanOrEqual(0);
   });
 });

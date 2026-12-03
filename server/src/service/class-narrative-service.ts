@@ -319,6 +319,8 @@ export class ClassNarrativeService {
         data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: request.comment, narrative_version: narrative.version + 1, actor_id: principal.user.id },
       });
       if (approve) {
+        // The parts written for single students were read with the narrative.
+        await tx.classReportCustomEdit.updateMany({ where: { reviewed_at: null, student_report: { report_id: context.reportId } }, data: { reviewed_at: new Date(), reviewed_by_id: principal.user.id } });
         const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { version: true } });
         // The trail of the report names who approved it, as the delivery sends it in that name.
         await tx.classReportReview.create({ data: { report_id: context.reportId, decision: ClassReportDecision.DIRECTOR_APPROVED, comment: ClassNarrativeErrorMessage.APPROVED_FROM_NARRATIVE, report_version: report.version + 1, actor_id: principal.user.id } });

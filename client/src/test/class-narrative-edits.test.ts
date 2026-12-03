@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classNarrativeCustomPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeEditsRevisionPath, classNarrativeResetPath } from "#lib/constants/api.ts";
-import { NarrativeKind, NarrativePart } from "#lib/constants/class-narrative.ts";
+import { classNarrativeCustomPath, classNarrativeEditsPath, classNarrativeResetPath } from "#lib/constants/api.ts";
+import { NarrativeKind, NarrativePart, NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
-import { EditProblem, editPartsOf, editProblem } from "#lib/utils/class-narrative-edits.ts";
+import { EditProblem, editPartsOf, editProblem, isEditableNarrative } from "#lib/utils/class-narrative-edits.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -41,7 +41,7 @@ describe("the parts changed for one student", () => {
     expect(editProblem({ ...form, field: NarrativePart.CLOSING, subjectId: "", text: "x".repeat(201) })).toBe(EditProblem.TOO_LONG);
   });
 
-  it("saves the part with its reason, then reads what waits for the editor", async () => {
+  it("saves the part with its reason, then reads the list", async () => {
     const fetchMock = mockApi({
       [classNarrativeCustomPath(CLASS, "2026-11", ANA)]: [ok({})],
       [classNarrativeEditsPath(CLASS, "2026-11")]: [ok([{ id: EDIT, student: { id: ANA, full_name: "Ana Lestari" }, subject_name: null, field: "highlights", reason: "She did.", edited_by_name: "Teacher", created_at: "2026-11-02T00:00:00Z" }])],
@@ -51,47 +51,27 @@ describe("the parts changed for one student", () => {
     await edits.save();
     const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/custom"))!;
     expect(JSON.parse(String(init.body))).toEqual({ field: "highlights", text: "Ana leads.", reason: "She did." });
-    expect(edits.pending).toHaveLength(1);
+    expect(edits.rows).toHaveLength(1);
     expect(edits.text).toBe("");
   });
 
-  it("goes back to the narrative after asking, and marks everything as reviewed", async () => {
+  it("goes back to the narrative after asking, and reads the list again", async () => {
     vi.spyOn(confirm, "ask").mockResolvedValue(true);
     const fetchMock = mockApi({
       [classNarrativeResetPath(CLASS, SEMESTER, ANA, NarrativeKind.SEMESTER)]: [ok({})],
-      [classNarrativeEditsReviewPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok({})],
       [classNarrativeEditsPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok([])],
     });
     const edits = new ClassNarrativeEditsState(CLASS, SEMESTER, narrative(NarrativeKind.SEMESTER));
     const edit = { id: EDIT, student: { id: ANA, full_name: "Ana" }, subject_name: "Math", field: "closing", reason: "r", edited_by_name: "T", created_at: "" };
+    edits.rows = [edit];
     await edits.reset(edit);
     const reset = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/reset"))!;
     expect(JSON.parse(String(reset[1].body))).toEqual({ field: "closing", subject_id: MATH });
-    edits.pending = [edit];
-    await edits.reviewAll();
-    expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some(([url]) => url.endsWith("/custom-edits/review"))).toBe(true);
-    expect(edits.pending).toEqual([]);
+    expect(edits.rows).toEqual([]);
   });
 
-  it("sends a part back with a reason that must be written, and reads the list and the trail again", async () => {
-    const edit = { id: EDIT, student: { id: ANA, full_name: "Ana" }, subject_name: "Math", field: "closing", reason: "r", edited_by_name: "T", created_at: "" };
-    const load = vi.fn(async () => undefined);
-    const fetchMock = mockApi({
-      [classNarrativeEditsRevisionPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok({ revised: 1 })],
-      [classNarrativeEditsPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok([])],
-    });
-    const edits = new ClassNarrativeEditsState(CLASS, SEMESTER, { ...narrative(NarrativeKind.SEMESTER), load } as unknown as ClassNarrativeState);
-    edits.pending = [edit];
-    edits.openRevise(edit);
-    expect(edits.canRevise).toBe(false);
-    await edits.submitRevise();
-    expect(fetchMock).not.toHaveBeenCalled();
-    edits.comment = " Keep the class words. ";
-    await edits.submitRevise();
-    const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/custom-edits/revision"))!;
-    expect(JSON.parse(String(init.body))).toEqual({ ids: [EDIT], comment: "Keep the class words." });
-    expect(edits.revising).toBeNull();
-    expect(edits.pending).toEqual([]);
-    expect(load).toHaveBeenCalledOnce();
+  it("lets a part be written only while the narrative is a draft or was sent back", () => {
+    expect([undefined, null, NarrativeStatus.DRAFT, NarrativeStatus.REVISION_REQUESTED].every((status) => isEditableNarrative(status))).toBe(true);
+    expect([NarrativeStatus.EDITOR_REVIEW, NarrativeStatus.APPROVED].some((status) => isEditableNarrative(status))).toBe(false);
   });
 });
