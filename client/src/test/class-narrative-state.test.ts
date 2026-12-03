@@ -68,7 +68,8 @@ describe("the narrative of a class in a month", () => {
   });
 
   it("marks a subject as done only when it is saved and nothing is waiting, and counts the subjects done", async () => {
-    const saved = (done: boolean) => ({ ...narrative().subjects[0]!, version: 2, done });
+    const complete = { focus: "Plants.", objectives: [{ id: "o1", text: "Name the parts" }], groups: [{ level: 2, is_rest: true, student_ids: [], texts: { accomplishments: "#N did well." } }] };
+    const saved = (done: boolean) => ({ ...narrative().subjects[0]!, ...complete, version: 2, done });
     mockApi({
       [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, subjects: [saved(false)] })), ok(narrative({ status: "EDITOR_REVIEW", version: 2, subjects: [saved(true)] }))],
       [classReportOverviewPath(CLASS, MONTH)]: [overview, overview],
@@ -81,11 +82,25 @@ describe("the narrative of a class in a month", () => {
     expect(state.progress).toEqual({ done: 0, total: 1 });
     state.setFocus(SCIENCE, "Changed.");
     expect(state.canMarkDone(SCIENCE)).toBe(false);
-    state.setFocus(SCIENCE, "");
+    state.setFocus(SCIENCE, "Plants.");
     expect(state.canMarkDone(SCIENCE)).toBe(true);
     await state.markDone(SCIENCE);
     expect(state.narrative?.status).toBe("EDITOR_REVIEW");
     expect(state.progress).toEqual({ done: 1, total: 1 });
+  });
+
+  it("says what is missing before a subject can be marked as done, and does not allow it until it is complete", async () => {
+    const saved = { ...narrative().subjects[0]!, version: 1, focus: "", objectives: [], groups: [{ level: 3, is_rest: false, student_ids: [ANA], texts: { accomplishments: "" } }] };
+    mockApi({
+      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, subjects: [saved] }))],
+      [classReportOverviewPath(CLASS, MONTH)]: [overview],
+      [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([])],
+      [classNarrativesPath(CLASS)]: [ok([])],
+    });
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+    expect(state.doneProblems(SCIENCE)).toEqual(["NO_FOCUS", "NO_OBJECTIVES", "STUDENTS_LEFT_OUT", "TEXT_MISSING"]);
+    expect(state.canMarkDone(SCIENCE)).toBe(false);
   });
 
   it("locks a subject marked as done until it is reopened, and asks first when that pulls the narrative back from the editor", async () => {

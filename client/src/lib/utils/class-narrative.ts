@@ -1,4 +1,4 @@
-import { ClassNarrativeText, HOMEROOM_PARTS, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, SUBJECT_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, HOMEROOM_PARTS, NarrativeDoneProblem, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, SUBJECT_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
@@ -208,3 +208,15 @@ export const withStatus = (value: string, label: string, status: string | undefi
   tone: (status && STATUS_TONE[status]) || ("neutral" as const),
   hint: (status && STATUS_WORD[status]) || ClassNarrativeText.NOT_STARTED,
 });
+
+// What is still missing before the subject can be marked as done: the learning focus, an objective (monthly only), every student in a level or The Rest, and every text of every level.
+export function doneProblemsOf(draft: SubjectDraft, subject: Pick<NarrativeSubject, "homeroom_held">, kind: NarrativeKind, students: readonly StudentRow[]): NarrativeDoneProblem[] {
+  const found: NarrativeDoneProblem[] = [];
+  if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
+  if (!isPeriodKind(kind) && draft.objectives.filter((row) => row.text.trim() !== "").length === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
+  if (students.length > 0 && leftOut(draft, students).length > 0) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
+  if (draft.groups.length === 0 && students.length > 0 && !found.includes(NarrativeDoneProblem.STUDENTS_LEFT_OUT)) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
+  const parts = partsOf(subject, kind);
+  if (draft.groups.some((group) => parts.some((part) => (group.texts[part] ?? "").trim() === ""))) found.push(NarrativeDoneProblem.TEXT_MISSING);
+  return found;
+}

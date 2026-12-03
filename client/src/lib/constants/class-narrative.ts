@@ -53,6 +53,21 @@ export enum NarrativeProblem {
   TOO_LONG = "TOO_LONG",
 }
 
+// What a subject still needs before it can be marked as done; the same rules the server holds.
+export enum NarrativeDoneProblem {
+  NO_FOCUS = "NO_FOCUS",
+  NO_OBJECTIVES = "NO_OBJECTIVES",
+  STUDENTS_LEFT_OUT = "STUDENTS_LEFT_OUT",
+  TEXT_MISSING = "TEXT_MISSING",
+}
+
+export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
+  [NarrativeDoneProblem.NO_FOCUS]: "Write the Learning Focus",
+  [NarrativeDoneProblem.NO_OBJECTIVES]: "Add at least one objective",
+  [NarrativeDoneProblem.STUDENTS_LEFT_OUT]: "Put every student in a level, or add The Rest",
+  [NarrativeDoneProblem.TEXT_MISSING]: "Fill every text of every level",
+};
+
 export const NARRATIVE_PROBLEM_TEXT: Record<NarrativeProblem, string> = {
   [NarrativeProblem.LEVEL_REPEATED]: "Two groups have the same level",
   [NarrativeProblem.REST_REPEATED]: "Only one group can be The Rest",
@@ -123,6 +138,8 @@ export enum ClassNarrativeText {
   MARK_DONE = "Mark as Done",
   WRITTEN_BY = "Written by",
   NOT_STARTED = "Not Started",
+  BEFORE_DONE = "Before it can be marked as done:",
+  OBJECTIVE_START = "Each student starts at the level of their group for every objective. The teacher can change it per objective in Reporting once the narrative is approved.",
   REOPEN = "Reopen",
   REOPEN_PULL_TITLE = "Pull It Back from the Editor",
   REOPEN_PULL_MESSAGE = "The narrative goes back to draft and only this subject opens. It goes to the editor again once every subject is done.",

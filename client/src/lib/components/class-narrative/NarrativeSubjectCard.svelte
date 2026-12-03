@@ -2,7 +2,7 @@
   import { Plus, Trash2 } from "@lucide/svelte";
   import NarrativeGroupEditor from "./NarrativeGroupEditor.svelte";
   import { Avatar, Badge, Button, Card, IconButton, ListPopover, Textarea } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_LEVEL_NAME, NARRATIVE_PROBLEM_TEXT, NarrativeKind, NarrativeProblem } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NARRATIVE_LEVEL_NAME, NARRATIVE_PROBLEM_TEXT, NarrativeKind, NarrativeProblem } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
@@ -53,7 +53,7 @@
             {#if !disabled}<IconButton label="{ClassNarrativeText.REMOVE_OBJECTIVE} {position + 1}" icon={Trash2} variant={ButtonVariant.GHOST} onclick={() => state.removeObjective(subject.subject_id, row.id)} />{/if}
           </div>
         {/each}
-        {#if draft.objectives.length === 0 && !disabled}<p class="note">{ClassNarrativeText.NO_OBJECTIVES}</p>{/if}
+        {#if draft.objectives.length === 0 && !disabled}<p class="note">{ClassNarrativeText.NO_OBJECTIVES}</p>{:else if !disabled}<p class="note">{ClassNarrativeText.OBJECTIVE_START}</p>{/if}
       </div>
     {/if}
     {#each draft.groups as group (group.level)}
@@ -75,6 +75,12 @@
           {/each}
         </div>
       {/if}
+    {/if}
+    {#if subject.can_write && !subject.done && subject.version > 0 && state.doneProblems(subject.subject_id).length > 0}
+      <div class="before" role="status">
+        <p class="note">{ClassNarrativeText.BEFORE_DONE}</p>
+        <ul>{#each state.doneProblems(subject.subject_id) as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
+      </div>
     {/if}
     {#if subject.can_write || subject.can_reopen}
       <div class="footer">
@@ -142,6 +148,22 @@
   .chip :global(.avatar) {
     width: 1.5rem;
     height: 1.5rem;
+  }
+
+  .before {
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-accent);
+    font-size: var(--text-sm);
+
+    p {
+      margin: 0 0 var(--space-1);
+    }
+
+    ul {
+      margin: 0;
+      padding-left: var(--space-5);
+    }
   }
 
   .objectives-head {

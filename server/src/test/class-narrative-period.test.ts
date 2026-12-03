@@ -38,6 +38,13 @@ let art = "";
 
 
 const EDITOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+const FIVE = ["accomplishments", "areas_of_growth", "classroom_support", "parental_support", "closing"];
+const completed = (groups: unknown[]) => {
+  const list = (groups as { level: number; is_rest: boolean; student_ids: string[]; texts: Record<string, string> }[]).map((row) => ({ ...row, texts: { ...Object.fromEntries(FIVE.map((part) => [part, "x"])), ...row.texts } }));
+  if (list.length === 0 || list.some((row) => row.is_rest)) return list;
+  const level = [1, 2, 3].find((candidate) => !list.some((row) => row.level === candidate));
+  return level === undefined ? list : [...list, { level, is_rest: true, student_ids: [], texts: Object.fromEntries(FIVE.map((part) => [part, "x"])) }];
+};
 const group = (level: number, student_ids: string[], texts: object, is_rest = false) => ({ level, is_rest, student_ids, texts });
 
 describe.each([
@@ -45,7 +52,7 @@ describe.each([
   ["SEMESTER", "semester-reports"],
 ])("the narrative of the %s report", (kind, segment) => {
   const base = () => `/api/classes/${classId}/${segment}/${semester}`;
-  const save = (person: TestPerson, subject: string, expected_version: number, groups: unknown[]) => call<ClassNarrativeResponse>("PUT", `${base()}/narrative/subjects/${subject}`, person, { expected_version, focus: "Focus.", groups });
+  const save = (person: TestPerson, subject: string, expected_version: number, groups: unknown[]) => call<ClassNarrativeResponse>("PUT", `${base()}/narrative/subjects/${subject}`, person, { expected_version, focus: "Focus.", groups: completed(groups) });
   const textsOf = async (studentId: string, subjectId: string) =>
     (await prismaClient.studentReportSubject.findFirstOrThrow({ where: { subject_id: subjectId, student_report: { student_id: studentId, report: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" } } }, select: { texts: true } })).texts as Record<string, string>;
 
@@ -104,9 +111,9 @@ describe.each([
     const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: 2 }, EDITOR);
     expect(done.status).toBe(200);
     expect(done.body.data).toMatchObject({ kept: 0, too_long: 0 });
-    expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "" });
+    expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "x" });
     expect((await textsOf(ana, math)).areas_of_growth).toContain("ana grows in");
-    expect(await textsOf(budi, math)).toMatchObject({ accomplishments: "budi tries.", classroom_support: "We help budi.", closing: "" });
+    expect(await textsOf(budi, math)).toMatchObject({ accomplishments: "budi tries.", classroom_support: "We help budi.", closing: "x" });
     expect(await textsOf(budi, art)).toMatchObject({ accomplishments: "budi paints." });
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" }, select: { status: true, delivery_state: true, reviews: { select: { decision: true } } } });
     expect(report).toMatchObject({ status: "APPROVED", delivery_state: "SCHEDULED" });

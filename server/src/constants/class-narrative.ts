@@ -26,6 +26,7 @@ export enum ClassNarrativeErrorMessage {
   NOT_WAITING = "The narrative is not waiting for the editor",
   SUBJECT_DONE = "This subject is marked as done: reopen it to change it",
   NOT_COMPLETE = "Every subject must have its narrative written before it is sent",
+  NOT_READY = "The subject is not complete yet: the learning focus, the objectives, every student in a group and the words of every group are needed",
   PART_NOT_FOR_SUBJECT = "Only the accomplishments are written for a subject the homeroom teacher does not hold",
   UNKNOWN_STUDENT = "A student named is not in this class",
   FROM_NARRATIVE = "These words come from the narrative of the class: change them there, or for one student with a reason",
@@ -36,4 +37,12 @@ export enum ClassNarrativeErrorMessage {
   EDIT_NOT_FOUND = "This part was not written for the student on its own",
   NOT_PART_WRITER = "Only the writer of this part writes it for a student",
   REASON_REQUIRED = "A reason is required to write a part for one student",
+}
+
+// What is still missing from a subject before it can be marked as done.
+export enum NarrativeDoneProblem {
+  NO_FOCUS = "NO_FOCUS",
+  NO_OBJECTIVES = "NO_OBJECTIVES",
+  STUDENTS_LEFT_OUT = "STUDENTS_LEFT_OUT",
+  TEXT_MISSING = "TEXT_MISSING",
 }

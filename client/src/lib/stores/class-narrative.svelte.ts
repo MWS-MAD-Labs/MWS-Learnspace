@@ -2,11 +2,11 @@ import { decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrative
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ClassNarrativeText, NarrativeCommand, NarrativeKind, NarrativeProblem, NarrativeStatus, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeStatus, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, availableFor, draftOf, restCount, leftOut, problemsOf, removeGroup, requestOf, setLevel, setRest, setStudents, setText, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, restCount, leftOut, problemsOf, removeGroup, requestOf, setLevel, setRest, setStudents, setText, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
 
@@ -145,7 +145,13 @@ export class ClassNarrativeState {
   // A subject is done once it is saved and nothing in it is waiting to be saved.
   canMarkDone(subjectId: string) {
     const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
-    return !!subject?.can_write && !subject.done && subject.version > 0 && !this.changed(subjectId) && !this.working && this.saving === null;
+    return !!subject?.can_write && !subject.done && subject.version > 0 && !this.changed(subjectId) && !this.working && this.saving === null && this.doneProblems(subjectId).length === 0;
+  }
+
+  // What is still missing before the subject can be marked as done.
+  doneProblems(subjectId: string): NarrativeDoneProblem[] {
+    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
+    return subject ? doneProblemsOf(this.draft(subjectId), subject, this.kind, this.students) : [];
   }
 
   canReopen(subjectId: string) {

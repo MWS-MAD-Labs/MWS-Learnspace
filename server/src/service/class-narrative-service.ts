@@ -1,3 +1,4 @@
+import { doneProblems } from "./class-narrative-done";
 import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
 import { ClassNarrativeErrorMessage, NarrativePart } from "../constants/class-narrative";
@@ -142,6 +143,15 @@ export class ClassNarrativeService {
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const own = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true } });
       if (!own) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
+      // Saving is free while it is a draft; marking as done needs the subject to be complete.
+      const stored = await tx.classNarrativeSubject.findUniqueOrThrow({ where: { id: own.id }, select: { focus: true, objectives: true } });
+      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { id: true, is_rest: true, texts: true } });
+      const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { student_id: true } });
+      const students = await tx.student.count({ where: { class_id: context.classId, is_active: true } });
+      const named = await tx.student.count({ where: { id: { in: members.map((member) => member.student_id) }, class_id: context.classId, is_active: true } });
+      const section = context.sections.find((row) => row.subject_id === subjectId)!;
+      const problems = doneProblems({ focus: stored.focus, needsObjectives: !isPeriod(context.kind), objectives: (stored.objectives as unknown as ReportObjective[]).length, parts: partsFor(context.kind, section.homeroom_held), groups: groups.map((group) => ({ is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students, named });
+      if (problems.length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_READY);
       await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { done_at: new Date() } });
       const rows = await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, done_at: true } });
       const done = new Set(rows.filter((row) => row.done_at !== null).map((row) => row.subject_id));
@@ -275,7 +285,7 @@ export class ClassNarrativeService {
 
   static async load(narrativeId: string) {
     const subjects = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, subject: { select: { homeroom_held: true } } } });
-    const groups = await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrativeId }, select: { id: true, subject_id: true, is_rest: true, texts: true } });
+    const groups = await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrativeId }, select: { id: true, subject_id: true, is_rest: true, level: true, texts: true } });
     const members = await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrativeId }, select: { group_id: true, student_id: true, subject_id: true } });
     return { subjects, groups, members };
   }
@@ -293,6 +303,8 @@ export class ClassNarrativeService {
     const perSubject = new Map<string, Texts>();
     const highlights = new Map<string, string>();
     const home: Partial<Record<(typeof HOMEROOM_PARTS)[number], string>> = {};
+    // The level of the group that reaches the student in each subject: where the student starts at each objective.
+    const levels = new Map<string, number>();
     for (const subject of data.subjects) {
       const own = data.members.find((member) => member.subject_id === subject.subject_id && member.student_id === studentId);
       const group = own ? data.groups.find((row) => row.id === own.group_id) : data.groups.find((row) => row.subject_id === subject.subject_id && row.is_rest);
@@ -300,10 +312,11 @@ export class ClassNarrativeService {
       const filled: Texts = {};
       for (const [part, text] of Object.entries(group.texts as Texts)) if (text) filled[part as NarrativePart] = fillTokens(text, values);
       perSubject.set(subject.subject_id, filled);
+      levels.set(subject.subject_id, group.level);
       if (filled[NarrativePart.ACCOMPLISHMENTS]) highlights.set(subject.subject_id, filled[NarrativePart.ACCOMPLISHMENTS]);
       if (subject.subject.homeroom_held) for (const part of HOMEROOM_PARTS) if (filled[part] && home[part] === undefined) home[part] = filled[part];
     }
-    return { perSubject, highlights, home };
+    return { perSubject, highlights, home, levels };
   }
 
   // Into the report of every student of the class; a part written for the student on its own stays.
@@ -312,9 +325,10 @@ export class ClassNarrativeService {
     const students = await prismaClient.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
     const result: NarrativeApplyResponse = { written: 0, kept: 0, too_long: 0 };
     await ClassNarrativeService.applyFocus(narrativeId, context.reportId, userId);
+    const objectives = new Map((await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, objectives: true } })).map((row) => [row.subject_id, (row.objectives as unknown as ReportObjective[]).map((objective) => objective.id)]));
     for (const student of students) {
       const resolved = ClassNarrativeService.resolve(data, student.id, await ClassNarrativeService.valuesOf(student.id, context.period));
-      const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, userId) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.highlights, resolved.home, userId);
+      const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, userId) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.highlights, resolved.home, userId, resolved.levels, objectives);
       result.written += done.written;
       result.kept += done.kept;
       result.too_long += done.tooLong;
@@ -362,7 +376,7 @@ export class ClassNarrativeService {
     });
   }
 
-  private static async applyStudent(reportId: string, studentId: string, highlights: Map<string, string>, home: Partial<Record<(typeof HOMEROOM_PARTS)[number], string>>, userId: string) {
+  private static async applyStudent(reportId: string, studentId: string, highlights: Map<string, string>, home: Partial<Record<(typeof HOMEROOM_PARTS)[number], string>>, userId: string, levels: Map<string, number>, objectives: Map<string, string[]>) {
     return serializable(async (tx) => {
       const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
       const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
@@ -390,6 +404,18 @@ export class ClassNarrativeService {
           else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: text, levels: {}, version: 1, updated_by_id: userId } });
           out.written += 1;
         }
+      }
+      // Each objective without a level starts at the level of the group; a level the teacher marked stays.
+      for (const [subjectId, level] of levels) {
+        const ids = objectives.get(subjectId) ?? [];
+        if (ids.length === 0) continue;
+        const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, levels: true } });
+        const marked = (current?.levels ?? {}) as Record<string, number>;
+        const missing = ids.filter((id) => marked[id] === undefined);
+        if (missing.length === 0) continue;
+        const merged = { ...marked, ...Object.fromEntries(missing.map((id) => [id, level])) };
+        if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { levels: merged, version: { increment: 1 }, updated_by_id: userId } });
+        else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: "", levels: merged, version: 1, updated_by_id: userId } });
       }
       return out;
     });

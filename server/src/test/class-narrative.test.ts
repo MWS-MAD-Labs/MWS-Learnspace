@@ -41,7 +41,16 @@ let art = "";
 const EDITOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
 const base = () => `/api/classes/${classId}/monthly-reports/${MONTH}/narrative`;
 const group = (level: number, student_ids: string[], texts: object, is_rest = false) => ({ level, is_rest, student_ids, texts });
-const save = (person: TestPerson, subject: string, expected_version: number, groups: unknown[], focus = "Focus.") => call<ClassNarrativeResponse>("PUT", `${base()}/subjects/${subject}`, person, { expected_version, focus, groups });
+
+// Marking a subject as done needs it complete, so what a test saves is completed: every part the subject writes in every group, and a group of the rest for the students not named.
+const PARTS_OF = (homeroomHeld: boolean) => (homeroomHeld ? ["accomplishments", "areas_of_growth", "goals_next_month", "classroom_support", "parental_support", "closing"] : ["accomplishments"]);
+const completed = (groups: unknown[], parts: string[]) => {
+  const list = (groups as { level: number; is_rest: boolean; student_ids: string[]; texts: Record<string, string> }[]).map((row) => ({ ...row, texts: { ...Object.fromEntries(parts.map((part) => [part, "x"])), ...row.texts } }));
+  if (list.length === 0 || list.some((row) => row.is_rest)) return list;
+  const level = [1, 2, 3].find((candidate) => !list.some((row) => row.level === candidate));
+  return level === undefined ? list : [...list, { level, is_rest: true, student_ids: [], texts: Object.fromEntries(parts.map((part) => [part, "x"])) }];
+};
+const save = (person: TestPerson, subject: string, expected_version: number, groups: unknown[], focus = "Focus.") => call<ClassNarrativeResponse>("PUT", `${base()}/subjects/${subject}`, person, { expected_version, focus, objectives: [{ text: "One" }], groups: completed(groups, PARTS_OF(subject === math)) });
 const decide = (command: string, comment = "", expected_version = 3) => call<NarrativeApplyResponse>("POST", `${base()}/decision`, editor, { command, comment, expected_version }, EDITOR);
 const student = (id: string) => call<StudentReportResponse>("GET", `/api/classes/${classId}/monthly-reports/${MONTH}/students/${id}`, homeroom).then((res) => res.body.data!);
 
@@ -175,6 +184,10 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(done.status).toBe(200);
     expect(done.body.data).toEqual({ written: expect.any(Number), kept: 1, too_long: 0 });
     expect((await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { objectives: true } })).objectives).toEqual([objective]);
+    // Each student starts at the level of their group for every objective of the subject.
+    const levelsOf = async (studentId: string) => (await prismaClient.studentReportSubject.findFirstOrThrow({ where: { subject_id: math, student_report: { student_id: studentId, report_id: report.id } }, select: { levels: true } })).levels;
+    expect(await levelsOf(ana)).toEqual({ [objective.id]: 3 });
+    expect(await levelsOf(budi)).toEqual({ [objective.id]: 2 });
     const anaReport = await student(ana);
     expect(anaReport.subjects.find((row) => row.subject.id === math)!.highlight).toBe("ana does well.");
     expect(anaReport).toMatchObject({ areas_of_growth: "ana is learning to plan.", closing: "Keep going, ana!" });
