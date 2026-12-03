@@ -14,7 +14,7 @@ import { IepReportPublicationService } from "../src/service/iep-report-publicati
 
 // One student with everything written, to see how the IEP and the reports of a school year look: Kirana Kusuma of Grade 1 Alpha (the third student of guru-se).
 //   1. the IEP of the semester, every week, every month, the mid semester report and the semester report of the IEP (uat:iep-full)
-//   2. the monthly reports of September, October and November with the highlights and the photos (uat:class-report)
+//   2. the monthly reports of September, October and November with the highlights and the photos (uat:narrative)
 //   3. the Mid Semester and the Semester report of the class, written, approved and sent to the guardians (uat:mid-report and uat:semester-report)
 //   4. the PDFs of the monthly, the mid semester and the semester report of Kirana, written to a folder to open at once
 // It refuses any database that is not for UAT, and runs the scripts above, so it needs `uat:stack` running and `uat:sync` done.
@@ -46,7 +46,7 @@ try {
   else console.log("\n== the IEP of the student is written already (--reset-iep writes it again)");
   // The monthly reports are written once as well, unless they are asked again.
   const monthly = await prismaClient.classReport.count({ where: { kind: "MONTHLY", class: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, month: { in: ["2026-09-01", "2026-10-01", "2026-11-01"].map((day) => new Date(`${day}T00:00:00.000Z`)) } } });
-  if (reset || monthly < 3) await run("uat-class-report.ts", reset ? ["--reset"] : []);
+  if (reset || monthly < 3) await run("uat-narrative.ts", ["--months=2026-09,2026-10,2026-11", ...(reset ? ["--reset"] : [])]);
   else console.log("\n== the monthly reports are written already (--reset writes them again)");
   // The Mid Semester and the Semester report are written once too: one that is approved is left as it is.
   const approved = async (kind: "MID_SEMESTER" | "SEMESTER") => (await prismaClient.classReport.count({ where: { kind, status: "APPROVED", class: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } } } })) > 0;

@@ -9,14 +9,17 @@ import { ClassReportService } from "../src/service/class-report-service";
 
 // Writes a complete monthly narrative for Grade 1 Alpha in the UAT: every subject with its focus, its objectives and the level of every student at each (different from
 // one objective to the next, and one student not assessed at the last), the homeroom summary, all marked as done, then approved by the coordinator. It refuses any database that is not for UAT.
-//   bun run uat:narrative                      month 2026-12, approved
-//   bun run uat:narrative --month=2026-11      another month
-//   bun run uat:narrative --stop               stops when it waits for the editor, to approve it by hand
+//   bun run uat:narrative                                  month 2026-12, approved
+//   bun run uat:narrative --month=2026-11                  another month
+//   bun run uat:narrative --months=2026-09,2026-10,2026-11 several months, one after the other
+//   bun run uat:narrative --reset                          takes the narrative and the report of those months away first, so an approved month is written again
+//   bun run uat:narrative --stop                           stops when it waits for the editor, to approve it by hand
 const NAME_PATTERN = /^[a-z0-9_]*uat[a-z0-9_]*$/;
 const name = new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname.slice(1);
 if (!NAME_PATTERN.test(name)) throw new Error(`Refusing to write to database "${name}": its name must contain "uat".`);
 
-const month = process.argv.find((arg) => arg.startsWith("--month="))?.slice("--month=".length) ?? "2026-12";
+const months = (process.argv.find((arg) => arg.startsWith("--months="))?.slice("--months=".length) ?? process.argv.find((arg) => arg.startsWith("--month="))?.slice("--month=".length) ?? "2026-12").split(",");
+const reset = process.argv.includes("--reset");
 const stop = process.argv.includes("--stop");
 
 const WRITERS: Record<string, string> = { Mathematics: "guru-math", English: "guru-english", Science: "guru-mapel", Mindfulness: "wali-kelas", "Universal Support": "wali-kelas", PBL: "wali-kelas" };
@@ -56,53 +59,60 @@ try {
     return principalOf(actor, unitCentralId.get(actor.unit)!);
   };
   const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true } });
-  const target: NarrativeTarget = { kind: ClassReportKind.MONTHLY, classId: klass.id, key: month };
-  const homeroom = await principal("wali-kelas");
-  const coordinator = await principal("koordinator-se");
-  await ClassReportService.get(klass.id, month, homeroom);
-
-  const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true } });
-  const ids = students.map((row) => row.id);
-  const third = Math.ceil(ids.length / 3);
-  const at3 = ids.slice(0, third);
-  const at1 = ids.slice(third, third + Math.max(2, Math.floor(third / 2)));
-
-  const narrative = await ClassNarrativeService.get(target, homeroom);
-  let done = 0;
-  for (const subject of narrative.subjects) {
-    const writerId = WRITERS[subject.subject_name];
-    if (!writerId || !subject.has_writer) continue;
-    const writer = await principal(writerId);
-    const current = await ClassNarrativeService.get(target, writer);
-    if (current.status === "APPROVED") throw new Error(`The narrative of ${month} is approved already; run again with another --month.`);
-    // What the writer left marked as done is opened again, so it can be written over.
-    if (current.subjects.find((row) => row.subject_id === subject.subject_id)?.done) await ClassNarrativeService.reopen(target, subject.subject_id, writer);
-    const own = (await ClassNarrativeService.get(target, writer)).subjects.find((row) => row.subject_id === subject.subject_id)!;
-    const texts = OBJECTIVES[subject.subject_name] ?? [];
-    await ClassNarrativeService.saveSubject(
-      target,
-      subject.subject_id,
-      {
-        expected_version: own.version,
-        focus: `In ${month} the class worked on ${subject.subject_name} through hands-on activities, short discussions and practice tasks.`,
-        objectives: texts.map((text, objectiveIndex) => ({ text, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, objectiveIndex)])) })),
-        groups: [],
-      },
-      writer,
-    );
-    await ClassNarrativeService.markDone(target, subject.subject_id, writer);
-    done += 1;
+  const monthStart = (value: string) => new Date(`${value}-01T00:00:00.000Z`);
+  if (reset) {
+    await prismaClient.classNarrative.deleteMany({ where: { class_id: klass.id, kind: ClassReportKind.MONTHLY, month: { in: months.map(monthStart) } } });
+    await prismaClient.classReport.deleteMany({ where: { class_id: klass.id, kind: ClassReportKind.MONTHLY, month: { in: months.map(monthStart) } } });
   }
-  // The homeroom summary: highlights and the parts of the homeroom teacher, for the three groups.
-  const summary = (await ClassNarrativeService.get(target, homeroom)).summary!;
-  if (summary.done) await ClassNarrativeService.reopenSummary(target, homeroom);
-  const version = (await ClassNarrativeService.get(target, homeroom)).summary!.version;
-  await ClassNarrativeService.saveSummary(target, { expected_version: version, groups: [{ level: 3, is_rest: false, student_ids: at3, texts: WORDS(3) }, { level: 1, is_rest: false, student_ids: at1, texts: WORDS(1) }, { level: 2, is_rest: true, student_ids: [], texts: WORDS(2) }] }, homeroom);
-  await ClassNarrativeService.markSummaryDone(target, homeroom);
-  const after = await ClassNarrativeService.get(target, coordinator);
-  if (!stop && after.status === "EDITOR_REVIEW") await ClassNarrativeService.decide(target, { command: ClassReportCommand.APPROVE, comment: "", expected_version: after.version }, coordinator);
-  const final = await ClassNarrativeService.get(target, coordinator);
-  console.log(JSON.stringify({ class: klass.id, month, subjectsDone: done, status: final.status, level3: at3.length, level1: at1.length, rest: students.length - at3.length - at1.length }, null, 2));
+  for (const month of months) {
+    const target: NarrativeTarget = { kind: ClassReportKind.MONTHLY, classId: klass.id, key: month };
+    const homeroom = await principal("wali-kelas");
+    const coordinator = await principal("koordinator-se");
+    await ClassReportService.get(klass.id, month, homeroom);
+
+    const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true } });
+    const ids = students.map((row) => row.id);
+    const third = Math.ceil(ids.length / 3);
+    const at3 = ids.slice(0, third);
+    const at1 = ids.slice(third, third + Math.max(2, Math.floor(third / 2)));
+
+    const narrative = await ClassNarrativeService.get(target, homeroom);
+    let done = 0;
+    for (const subject of narrative.subjects) {
+      const writerId = WRITERS[subject.subject_name];
+      if (!writerId || !subject.has_writer) continue;
+      const writer = await principal(writerId);
+      const current = await ClassNarrativeService.get(target, writer);
+      if (current.status === "APPROVED") throw new Error(`The narrative of ${month} is approved already; run again with another --month.`);
+      // What the writer left marked as done is opened again, so it can be written over.
+      if (current.subjects.find((row) => row.subject_id === subject.subject_id)?.done) await ClassNarrativeService.reopen(target, subject.subject_id, writer);
+      const own = (await ClassNarrativeService.get(target, writer)).subjects.find((row) => row.subject_id === subject.subject_id)!;
+      const texts = OBJECTIVES[subject.subject_name] ?? [];
+      await ClassNarrativeService.saveSubject(
+        target,
+        subject.subject_id,
+        {
+          expected_version: own.version,
+          focus: `In ${month} the class worked on ${subject.subject_name} through hands-on activities, short discussions and practice tasks.`,
+          objectives: texts.map((text, objectiveIndex) => ({ text, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, objectiveIndex)])) })),
+          groups: [],
+        },
+        writer,
+      );
+      await ClassNarrativeService.markDone(target, subject.subject_id, writer);
+      done += 1;
+    }
+    // The homeroom summary: highlights and the parts of the homeroom teacher, for the three groups.
+    const summary = (await ClassNarrativeService.get(target, homeroom)).summary!;
+    if (summary.done) await ClassNarrativeService.reopenSummary(target, homeroom);
+    const version = (await ClassNarrativeService.get(target, homeroom)).summary!.version;
+    await ClassNarrativeService.saveSummary(target, { expected_version: version, groups: [{ level: 3, is_rest: false, student_ids: at3, texts: WORDS(3) }, { level: 1, is_rest: false, student_ids: at1, texts: WORDS(1) }, { level: 2, is_rest: true, student_ids: [], texts: WORDS(2) }] }, homeroom);
+    await ClassNarrativeService.markSummaryDone(target, homeroom);
+    const after = await ClassNarrativeService.get(target, coordinator);
+    if (!stop && after.status === "EDITOR_REVIEW") await ClassNarrativeService.decide(target, { command: ClassReportCommand.APPROVE, comment: "", expected_version: after.version }, coordinator);
+    const final = await ClassNarrativeService.get(target, coordinator);
+    console.log(JSON.stringify({ class: klass.id, month, subjectsDone: done, status: final.status, level3: at3.length, level1: at1.length, rest: students.length - at3.length - at1.length }, null, 2));
+  }
 } catch (error) {
   console.error(`UAT narrative failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
   exitCode = 1;
