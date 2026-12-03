@@ -51,6 +51,8 @@ export type ClassReportDeliveryResponse = {
   sent_at: string | null;
   guardian_count: number;
   acknowledged_count: number;
+  // The guardians of the class who did not get the email notice yet.
+  notice_waiting: number;
   note: string | null;
   can_send: boolean;
 };

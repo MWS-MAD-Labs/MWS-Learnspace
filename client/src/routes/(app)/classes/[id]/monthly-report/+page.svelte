@@ -5,12 +5,13 @@
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import ReportSubjectList from "#lib/components/class-report/ReportSubjectList.svelte";
+  import ClassDeliverySection from "#lib/components/class-report/ClassDeliverySection.svelte";
   import PhotosTodoCard from "#lib/components/class-report/PhotosTodoCard.svelte";
   import ReportOverview from "#lib/components/class-report/ReportOverview.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassReportText, PhotosTodoText } from "#lib/constants/class-report.ts";
+  import { ClassReportText, PhotosTodoText, ReportReviewText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportRoute } from "#lib/constants/routes.ts";
   import { ClassReportProgressState } from "#lib/stores/class-report-progress.svelte.ts";
@@ -66,6 +67,11 @@
     {#if photos.length > 0}
       <IepDocSection plain id="report-photos-todo" number={3} title={PhotosTodoText.TITLE}>
         <PhotosTodoCard rows={photos} idPrefix="photos-todo" />
+      </IepDocSection>
+    {/if}
+    {#if review.report}
+      <IepDocSection plain id="report-delivery-section" number={photos.length > 0 ? 4 : 3} title={ReportReviewText.DELIVERY}>
+        <ClassDeliverySection {review} id="report-delivery" />
       </IepDocSection>
     {/if}
   </ReportShell>

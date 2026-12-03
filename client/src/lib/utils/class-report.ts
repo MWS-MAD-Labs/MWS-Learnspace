@@ -79,7 +79,6 @@ export function reportGroups<T extends { homeroom_held: boolean }>(items: readon
 
 export const REPORT_TRAIL_ID = "report-trail";
 export const REPORT_PHOTOS_ID = "report-photos";
-export const REPORT_DELIVERY_ID = "report-delivery-section";
 
 // What the teacher of a subject has written of the class for the month: the focus and at least one objective.
 export const sectionReady = (section: ReportSection) => section.focus.length > 0 && section.objectives.length > 0;
@@ -184,10 +183,10 @@ export const HOMEROOM_MAX: Record<ReportHomeroomField, number> = {
 };
 
 // The sections of the document of a student, for the card of sections beside it: each subject, then each part of the homeroom teacher.
-export function reportSectionItems(student: StudentReport, reviews = 0, delivered = false): SectionItem[] {
+export function reportSectionItems(student: StudentReport, reviews = 0): SectionItem[] {
   const subjects: [string, string, boolean][] = student.subjects.map((entry) => [reportSectionId(entry.subject.id), entry.subject.name, entry.highlight.trim().length > 0 || Object.keys(entry.levels).length > 0]);
   const home: [string, string, boolean][] = Object.values(ReportHomeroomField).map((field) => [homeroomSectionId(field), HOMEROOM_LABEL[field], student[field].trim().length > 0]);
-  const closing: [string, string, boolean][] = [[REPORT_PHOTOS_ID, ClassReportText.PHOTOS, student.photos.length > 0], [REPORT_DELIVERY_ID, ReportReviewText.DELIVERY, delivered], [REPORT_TRAIL_ID, ReportReviewText.TRAIL, reviews > 0]];
+  const closing: [string, string, boolean][] = [[REPORT_PHOTOS_ID, ClassReportText.PHOTOS, student.photos.length > 0], [REPORT_TRAIL_ID, ReportReviewText.TRAIL, reviews > 0]];
   return [...subjects, ...home, ...closing].map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
 }
 

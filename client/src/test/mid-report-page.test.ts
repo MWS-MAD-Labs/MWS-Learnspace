@@ -220,7 +220,7 @@ describe("the document of a student for the Mid Semester report", () => {
     const approved = report({ status: "APPROVED", delivery: { state: "SCHEDULED", send_on: "2026-12-01", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } });
     const sent = report({ status: "APPROVED", delivery: { state: "SENT", send_on: "2026-12-01", sent_at: "2026-12-01T03:00:00.000Z", guardian_count: 2, acknowledged_count: 0, note: null, can_send: false } });
     const fetchMock = mockApi({ ...routes(), [midReportPath(CLASS_ID, SEMESTER)]: [ok(approved), ok(approved), ok(sent), ok(sent)], [midReportDeliveryPath(CLASS_ID, SEMESTER)]: [ok(sent)] });
-    render(StudentPage);
+    render(ClassPage);
 
     expect((await screen.findAllByText("Delivery to Guardians")).length).toBeGreaterThan(0);
     const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);

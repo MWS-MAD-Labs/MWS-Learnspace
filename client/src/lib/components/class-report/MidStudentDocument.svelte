@@ -5,7 +5,6 @@
   import MidHealthSection from "#lib/components/class-report/MidHealthSection.svelte";
   import MidMtssSection from "#lib/components/class-report/MidMtssSection.svelte";
   import MidActivityGallery from "#lib/components/class-report/MidActivityGallery.svelte";
-  import DeliveryPanel from "#lib/components/review/DeliveryPanel.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { ActionBar, ClearTextButton, Textarea } from "#lib/components/ui/index.ts";
   import { MidReportText, MidTextField, ReportReviewText } from "#lib/constants/class-report.ts";
@@ -13,8 +12,8 @@
   import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
   import { midActivityItems, midActivityNeeds, midSectionId } from "#lib/utils/mid-report.ts";
-  import { classDeliveryBadge, classDeliveryTrack, reportTrail } from "#lib/utils/class-report-review.ts";
-  import { REPORT_DELIVERY_ID, REPORT_TRAIL_ID, reportGroups } from "#lib/utils/class-report.ts";
+  import { reportTrail } from "#lib/utils/class-report-review.ts";
+  import { REPORT_TRAIL_ID, reportGroups } from "#lib/utils/class-report.ts";
 
   // One student for the Mid Semester report as a document of numbered sections, the same card as the month of the IEP: a section for each activity, grouped under
   // the pillar of the philosophy of the school, read as it was saved and written in place with the pencil, then the gallery of the activity.
@@ -31,9 +30,6 @@
     { field: MidTextField.CLOSING, label: MidReportText.CLOSING, required: false },
   ];
   const reviews = $derived(review.report?.reviews ?? []);
-  const delivery = $derived(review.report?.delivery ?? null);
-  // The guardians of this student, with what became of the notice to each, from the copy they have now.
-  const guardians = $derived(document.publications.find((item) => item.status === "PUBLISHED")?.guardians ?? []);
   const editingName = $derived(document.editing ? (document.activity(document.editing)?.subject.name ?? "") : "");
   const showPillar = (index: number) => index === 0 || activities[index - 1]!.pillar !== activities[index]!.pillar;
 </script>
@@ -96,25 +92,8 @@
     </div>
   {/each}
 
-  {#if review.report}
-    <IepDocSection plain id={REPORT_DELIVERY_ID} number={activities.length + 5} title={ReportReviewText.DELIVERY}>
-      <DeliveryPanel
-        bare
-        id="mid-delivery"
-        title={ReportReviewText.DELIVERY}
-        badge={classDeliveryBadge(delivery)}
-        action={delivery?.can_send ? { label: ReportReviewText.SEND_NOW, run: () => void review.sendNow() } : undefined}
-        steps={classDeliveryTrack(review.report, guardians)}
-        trackCaption={ReportReviewText.TRACK_CAPTION}
-        resendLabel={ReportReviewText.RESEND}
-        onresend={review.report.can_resend ? () => void review.resend() : undefined}
-        saving={review.saving}
-        note={ReportReviewText.RECEIVE_NOTE}
-      />
-    </IepDocSection>
-  {/if}
 
-  <IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + 6} title={ReportReviewText.TRAIL}>
+  <IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + 5} title={ReportReviewText.TRAIL}>
     <ReviewTrail steps={reportTrail(reviews)} empty={ReportReviewText.TRAIL_NONE} />
   </IepDocSection>
 

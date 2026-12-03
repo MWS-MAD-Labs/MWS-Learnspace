@@ -2,7 +2,7 @@ import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, DECIS
 import { IepDeliveryText } from "#lib/constants/copy.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { ClassReport, ReportDelivery, ReportReviewEntry } from "#lib/validation/class-report.ts";
-import { emailStep, type NoticedGuardians, type TrackStep } from "./delivery-track.ts";
+import { type TrackStep } from "./delivery-track.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -46,7 +46,19 @@ const moment = (iso: string) => formatSchoolDateTime(iso, SCHOOL_TIME_ZONE);
 
 // The four stops of an approved report on its way to the guardians: approved, sent to the portal, the email that says so, and read. Before the
 // last approval the first stop says who the report waits for.
-export function classDeliveryTrack(report: Pick<ClassReport, "status" | "delivery" | "reviews">, guardians: NoticedGuardians): TrackStep[] {
+// The email stop for the whole class: how many of its guardians have the notice, from the count of those still waiting.
+function classEmailStep(delivery: ClassReport["delivery"], sent: boolean): Pick<TrackStep, "status" | "tone" | "details"> {
+  if (!sent || !delivery) return { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, details: [IepDeliveryText.TRACK_AFTER_SENT] };
+  const total = delivery.guardian_count;
+  const delivered = Math.max(0, total - delivery.notice_waiting);
+  const line = `${delivered} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.TRACK_COUNT_SENT}`;
+  if (total === 0) return { status: IepDeliveryText.EMAIL_NONE, tone: BadgeTone.NEUTRAL, details: [] };
+  if (delivered === total) return { status: IepDeliveryText.TRACK_SUCCESS, tone: BadgeTone.SUCCESS, details: [line] };
+  if (delivered > 0) return { status: IepDeliveryText.TRACK_PARTLY, tone: BadgeTone.WARNING, details: [line] };
+  return { status: IepDeliveryText.TRACK_WAITING, tone: BadgeTone.INFO, details: [IepDeliveryText.EMAIL_SKIPPED] };
+}
+
+export function classDeliveryTrack(report: Pick<ClassReport, "status" | "delivery" | "reviews">): TrackStep[] {
   const delivery = report.delivery;
   const sent = delivery?.state === ClassReportDeliveryState.SENT;
   const approved = report.status === ClassReportStatus.APPROVED;
@@ -75,7 +87,7 @@ export function classDeliveryTrack(report: Pick<ClassReport, "status" | "deliver
   return [
     { key: "approved", title: IepDeliveryText.TRACK_APPROVED, ...first },
     { key: "portal", title: IepDeliveryText.TRACK_PORTAL, ...portal },
-    { key: "email", title: IepDeliveryText.TRACK_EMAIL, ...emailStep(guardians, sent) },
+    { key: "email", title: IepDeliveryText.TRACK_EMAIL, ...classEmailStep(delivery, sent) },
     { key: "read", title: IepDeliveryText.TRACK_READ, ...reading },
   ];
 }

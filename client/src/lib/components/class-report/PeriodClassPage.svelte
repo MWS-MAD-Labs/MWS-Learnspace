@@ -6,6 +6,7 @@
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
+  import ClassDeliverySection from "#lib/components/class-report/ClassDeliverySection.svelte";
   import PhotosTodoCard from "#lib/components/class-report/PhotosTodoCard.svelte";
   import MidActivityList from "#lib/components/class-report/MidActivityList.svelte";
   import MidOverview from "#lib/components/class-report/MidOverview.svelte";
@@ -13,7 +14,7 @@
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { MidReportText, PhotosTodoText } from "#lib/constants/class-report.ts";
+  import { MidReportText, PhotosTodoText, ReportReviewText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMidReportRoute, classMidReportStudentRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -68,6 +69,11 @@
     {#if photos.length > 0}
       <IepDocSection plain id="mid-photos-todo" number={3} title={PhotosTodoText.TITLE}>
         <PhotosTodoCard rows={photos} idPrefix="photos-todo" />
+      </IepDocSection>
+    {/if}
+    {#if review.report}
+      <IepDocSection plain id="period-delivery-section" number={photos.length > 0 ? 4 : 3} title={ReportReviewText.DELIVERY}>
+        <ClassDeliverySection {review} id="period-delivery" />
       </IepDocSection>
     {/if}
   </ReportShell>

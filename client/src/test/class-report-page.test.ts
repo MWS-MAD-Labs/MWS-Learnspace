@@ -327,12 +327,12 @@ describe("the document of a student for the month", () => {
     unmount();
   });
 
-  it("shows the delivery to the guardians before the trail: scheduled with its day, the stops, and nothing to send for the one who may not", async () => {
+  it("shows the delivery to the guardians on the page of the class: scheduled with its day, the stops, and nothing to send for the one who may not", async () => {
     mockApi({
       ...routes(true),
       [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: false } }))],
     });
-    render(StudentPage);
+    render(ReportPage);
 
     expect(await screen.findByRole("heading", { name: /Delivery to Guardians/ })).toBeInTheDocument();
     expect(screen.getAllByText("Scheduled").length).toBeGreaterThan(0);
@@ -344,10 +344,10 @@ describe("the document of a student for the month", () => {
     const sentReport = report(true, { status: "APPROVED", version: 2, delivery: { state: "SENT", send_on: "2026-11-30", sent_at: "2026-11-27T04:00:00.000Z", guardian_count: 2, acknowledged_count: 1, note: null, can_send: false } });
     const fetchMock = mockApi({
       ...routes(true),
-      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(sentReport)],
+      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } }))],
       [classReportDeliveryPath(CLASS_ID, MONTH)]: [ok(sentReport)],
     });
-    render(StudentPage);
+    render(ReportPage);
     const clicked = userEvent.click(await screen.findByRole("button", { name: "Send Now" }));
     await vi.waitFor(() => expect(confirm.request).not.toBeNull());
     confirm.answer(true);
@@ -360,13 +360,12 @@ describe("the document of a student for the month", () => {
   it("offers Resend on the stop of the email only when a guardian did not get the notice", async () => {
     mockApi({
       ...routes(true),
-      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", can_resend: true, delivery: { state: "SENT", send_on: "2026-11-30", sent_at: "2026-11-27T04:00:00.000Z", guardian_count: 1, acknowledged_count: 0, note: null, can_send: false } }))],
-      [classReportPublicationsPath(CLASS_ID, MONTH, ANA)]: [ok({ items: [{ id: "e0000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", published_at: "2026-11-27T04:00:00.000Z", published_by: { name: "Wali Kelas" }, guardians: [{ id: "f0000000-0000-4000-8000-000000000001", full_name: "Ibu Ana", relationship: "Mother", acknowledged_at: null, notice: { state: "FAILED", at: "2026-11-27T04:00:00.000Z", error: "no route" } }] }] })],
-    });
-    render(StudentPage);
+      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", can_resend: true, delivery: { state: "SENT", send_on: "2026-11-30", sent_at: "2026-11-27T04:00:00.000Z", guardian_count: 1, acknowledged_count: 0, notice_waiting: 1, note: null, can_send: false } }))],
+          });
+    render(ReportPage);
 
     expect(await screen.findByRole("button", { name: "Resend" })).toBeInTheDocument();
-    expect(screen.getByText("no route")).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting").length).toBeGreaterThan(0);
   });
 
   it("says the report has not been sent when the trail is empty", async () => {

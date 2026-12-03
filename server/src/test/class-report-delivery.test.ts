@@ -166,7 +166,7 @@ describe("the delivery of the monthly report of a class to the guardians", () =>
     const sent = await put(homeroom, WRITER, approved.version);
 
     expect(sent.status).toBe(200);
-    expect(sent.body.data!.delivery).toMatchObject({ state: ClassReportDeliveryState.SENT, guardian_count: 2, acknowledged_count: 0, can_send: false });
+    expect(sent.body.data!.delivery).toMatchObject({ state: ClassReportDeliveryState.SENT, guardian_count: 2, acknowledged_count: 0, notice_waiting: expect.any(Number), can_send: false });
     expect(sent.body.data!.delivery!.sent_at).not.toBeNull();
     expect(testOutbox.map((mail) => mail.to).sort()).toEqual([MOM, OTHER].sort());
     expect(await prismaClient.classReportPublication.count({ where: { report: { class_id: classId } } })).toBe(2);
