@@ -4,7 +4,7 @@
   import { Avatar, Badge, Button, Card, IconButton, ListPopover, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_LEVEL_NAME, NARRATIVE_PROBLEM_TEXT, NarrativeKind, NarrativeProblem } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { freeLevels, partsOf } from "#lib/utils/class-narrative.ts";
   import { visibleWriters, writerInitials } from "#lib/utils/class-report.ts";
@@ -44,7 +44,7 @@
         <div class="objectives-head">
           <h3>{ClassNarrativeText.OBJECTIVES}</h3>
           {#if !disabled && draft.objectives.length < LIMITS.REPORT_OBJECTIVES_MAX}
-            <IconButton label={ClassNarrativeText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} onclick={() => state.addObjective(subject.subject_id)} />
+            <IconButton label={ClassNarrativeText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} onclick={() => state.addObjective(subject.subject_id)} />
           {/if}
         </div>
         {#each draft.objectives as row, position (row.id)}
