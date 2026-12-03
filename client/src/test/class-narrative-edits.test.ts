@@ -53,6 +53,8 @@ describe("the parts changed for one student", () => {
     expect(JSON.parse(String(init.body))).toEqual({ field: "highlights", text: "Ana leads.", reason: "She did." });
     expect(edits.rows).toHaveLength(1);
     expect(edits.text).toBe("");
+    // The form closes once the part is saved.
+    expect(edits.open).toBe(false);
   });
 
   it("goes back to the narrative after asking, and reads the list again", async () => {
@@ -73,5 +75,15 @@ describe("the parts changed for one student", () => {
   it("lets a part be written only while the narrative is a draft or was sent back", () => {
     expect([undefined, null, NarrativeStatus.DRAFT, NarrativeStatus.REVISION_REQUESTED].every((status) => isEditableNarrative(status))).toBe(true);
     expect([NarrativeStatus.EDITOR_REVIEW, NarrativeStatus.APPROVED].some((status) => isEditableNarrative(status))).toBe(false);
+  });
+
+  it("opens the form empty and closes it without saving", () => {
+    const edits = new ClassNarrativeEditsState(CLASS, "2026-11", narrative(NarrativeKind.MONTHLY));
+    Object.assign(edits, { studentId: ANA, field: NarrativePart.CLOSING, text: "old", reason: "old" });
+    edits.openForm();
+    expect(edits.open).toBe(true);
+    expect([edits.studentId, edits.field, edits.text, edits.reason]).toEqual(["", "", "", ""]);
+    edits.closeForm();
+    expect(edits.open).toBe(false);
   });
 });

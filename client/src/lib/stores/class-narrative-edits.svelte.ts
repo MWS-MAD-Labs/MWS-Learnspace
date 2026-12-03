@@ -17,6 +17,8 @@ export class ClassNarrativeEditsState {
   text = $state("");
   reason = $state("");
   working = $state(false);
+  // The form to write a part is open.
+  open = $state(false);
   readonly maxReason = LIMITS.NARRATIVE_CUSTOM_REASON_MAX;
 
   constructor(
@@ -52,6 +54,19 @@ export class ClassNarrativeEditsState {
     this.rows = result.status === LoadStatus.OK ? result.data : [];
   }
 
+  openForm() {
+    this.studentId = "";
+    this.subjectId = "";
+    this.field = "";
+    this.text = "";
+    this.reason = "";
+    this.open = true;
+  }
+
+  closeForm() {
+    this.open = false;
+  }
+
   pick(subjectId: string) {
     this.subjectId = subjectId;
     if (this.field !== "" && !this.parts.includes(this.field)) this.field = "";
@@ -66,6 +81,7 @@ export class ClassNarrativeEditsState {
     toast.success(ClassNarrativeText.EDIT_SAVED);
     this.text = "";
     this.reason = "";
+    this.open = false;
     await this.load();
   }
 
