@@ -81,6 +81,7 @@ export enum ClassReportCommand {
 }
 
 export enum ReportHomeroomField {
+  HIGHLIGHTS = "highlights",
   AREAS_OF_GROWTH = "areas_of_growth",
   GOALS_NEXT_MONTH = "goals_next_month",
   CLASSROOM_SUPPORT = "classroom_support",
@@ -321,7 +322,6 @@ export enum ClassReportText {
   FOCUS_SAVED = "Learning Focus and Objectives",
   SUBJECTS_HINT = "The words and the objectives of a subject are written in the Narrative tab, by the teachers named on its card. Once the narrative is approved, its link opens the first student whose levels are still to mark. Passion is written in the report of each student.",
   WRITE_IN_NARRATIVE = "Write in Narrative",
-  MARK_LEVELS_FOR = "Mark Levels for",
   WRITE_FOR = "Write for",
   OPEN_FOR = "Open",
   LINK_TITLE = "Opens the report of",

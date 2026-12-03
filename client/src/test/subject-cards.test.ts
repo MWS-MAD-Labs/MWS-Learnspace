@@ -31,11 +31,9 @@ describe("where a card leads", () => {
   const section = (pillar: string) => ({ subject: { id: MATH, name: "Mathematics", pillar }, homeroom_held: false, scale: "EXPLORING", focus: "", objectives: [], version: 1, source: "SUBJECT_TEACHER", writers, can_write: true }) as never;
   const approved = { ...(monthlyOverview as object), narrative_approved: true } as never;
 
-  it("leads a subject the narrative writes to the narrative, and to the levels of the students once it is approved", () => {
+  it("leads a subject the narrative writes to the narrative, before and after it is approved", () => {
     expect(monthlyCards([section("INTELLECT")], monthlyOverview, "c1")[0]!.narrativeHref).toBe("/classes/c1/narrative?month=2026-11");
-    const after = monthlyCards([section("INTELLECT")], approved, "c1")[0]!;
-    expect(after.narrativeHref).toBeNull();
-    expect(after.linkLabels.write).toBe("Mark Levels for");
+    expect(monthlyCards([section("INTELLECT")], approved, "c1")[0]!.narrativeHref).toBe("/classes/c1/narrative?month=2026-11");
   });
 
   it("leads a Passion subject to the report of the student as before", () => {

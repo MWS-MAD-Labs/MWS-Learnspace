@@ -72,6 +72,7 @@ export const studentReportResponseSchema = z.object({
     student_words: studentWordsSchema,
     month: z.string(),
     status: z.enum(ClassReportStatus),
+    highlights: z.string().max(LIMITS.REPORT_TEXT_MAX).default(""),
     areas_of_growth: z.string().max(LIMITS.REPORT_TEXT_MAX),
     goals_next_month: z.string().max(LIMITS.REPORT_TEXT_MAX),
     classroom_support: z.string().max(LIMITS.REPORT_TEXT_MAX),

@@ -1,7 +1,7 @@
-import { fetchClassReport, fetchReportOverview, fetchStudentPublications, fetchStudentReport, saveReportSubject, saveStudentReport, saveStudentSubject } from "#lib/api/class-report-api.ts";
+import { fetchClassReport, fetchReportOverview, fetchStudentPublications, fetchStudentReport, saveReportSubject, saveStudentSubject } from "#lib/api/class-report-api.ts";
 import { NO_LOCKS, monthlyLocks } from "#lib/utils/class-narrative-lock.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ClassReportText, ReportHomeroomField } from "#lib/constants/class-report.ts";
+import { ClassReportText } from "#lib/constants/class-report.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -9,7 +9,8 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { canAddObjective, draftObjectives, levelsBody, objectivesBody, type ObjectiveDraft } from "#lib/utils/class-report.ts";
 import type { ClassReport, ReportOverview, StudentPublications, StudentReport } from "#lib/validation/class-report.ts";
 
-export type ReportPart = { kind: "subject"; subjectId: string } | { kind: "homeroom"; field: ReportHomeroomField };
+// Only a subject is written here (a Passion activity, by its mentor); everything the narrative writes is read.
+export type ReportPart = { kind: "subject"; subjectId: string };
 
 type Refusal = { status: LoadStatus; message?: string };
 const refusalText = (result: Refusal) => (result.status === LoadStatus.CONFLICT ? ClassReportText.CONFLICT : (result.message ?? ClassReportText.SAVE_FAILED));
@@ -30,8 +31,7 @@ export class ReportDocumentState {
   objectives = $state<ObjectiveDraft[]>([]);
   highlight = $state("");
   levels = $state<Record<string, number>>({});
-  home = $state({ areas_of_growth: "", goals_next_month: "", classroom_support: "", parental_support: "", closing: "" });
-  readonly #baseline = new Baseline(() => ({ focus: this.focus, objectives: this.objectives.map((row) => [row.id ?? "", row.text]), highlight: this.highlight, levels: this.levels, home: this.home }));
+  readonly #baseline = new Baseline(() => ({ focus: this.focus, objectives: this.objectives.map((row) => [row.id ?? "", row.text]), highlight: this.highlight, levels: this.levels }));
   #nextKey = 0;
 
   constructor(
@@ -78,16 +78,17 @@ export class ReportDocumentState {
     return this.student?.subjects.find((row) => row.subject.id === subjectId);
   }
 
-  // The person writes this subject: its teacher in the class, while the report is a draft.
-  // What the narrative writes waits for it: until it is approved there is nothing in the subject for the teacher to write here.
+  // The person writes this subject: its teacher in the class, while the report is a draft. What the narrative writes (every subject but a Passion activity) is
+  // never written here: it is read, and changed for one student with a reason.
   canEditSubject(subjectId: string) {
-    return (this.section(subjectId)?.can_write ?? false) && (this.entry(subjectId)?.can_write ?? false) && (!this.locks.subjects.has(subjectId) || this.narrativeApproved);
+    return (this.section(subjectId)?.can_write ?? false) && (this.entry(subjectId)?.can_write ?? false) && !this.locks.subjects.has(subjectId);
   }
 
   get narrativeApproved() {
     return this.student?.narrative_approved ?? false;
   }
 
+  // The homeroom teacher adds the photos; the words are the narrative's.
   get canEditHomeroom() {
     return this.student?.can_write ?? false;
   }
@@ -96,8 +97,7 @@ export class ReportDocumentState {
   dimmed(part: ReportPart) {
     const writes = session.user?.permissions.includes(Permission.REPORT_WRITE) ?? false;
     const draft = this.report?.status === "DRAFT";
-    const mine = part.kind === "subject" ? this.canEditSubject(part.subjectId) : this.canEditHomeroom;
-    return writes && draft && !mine;
+    return writes && draft && !this.canEditSubject(part.subjectId) && !this.locks.subjects.has(part.subjectId);
   }
 
   isEditing(part: ReportPart) {
@@ -114,18 +114,13 @@ export class ReportDocumentState {
 
   edit(part: ReportPart) {
     this.refusal = null;
-    if (part.kind === "subject") {
-      const section = this.section(part.subjectId);
-      const entry = this.entry(part.subjectId);
-      if (!section || !entry) return;
-      this.focus = section.focus;
-      this.objectives = draftObjectives(section.objectives);
-      this.highlight = entry.highlight;
-      this.levels = { ...entry.levels };
-    } else if (this.student) {
-      const { areas_of_growth, goals_next_month, classroom_support, parental_support, closing } = this.student;
-      this.home = { areas_of_growth, goals_next_month, classroom_support, parental_support, closing };
-    }
+    const section = this.section(part.subjectId);
+    const entry = this.entry(part.subjectId);
+    if (!section || !entry) return;
+    this.focus = section.focus;
+    this.objectives = draftObjectives(section.objectives);
+    this.highlight = entry.highlight;
+    this.levels = { ...entry.levels };
     this.editing = part;
     this.#baseline.reset();
   }
@@ -152,7 +147,7 @@ export class ReportDocumentState {
     if (!part || !this.canSave) return;
     this.saving = true;
     this.refusal = null;
-    const result = part.kind === "subject" ? await this.#saveSubject(part.subjectId) : await this.#saveHomeroom();
+    const result = await this.#saveSubject(part.subjectId);
     this.saving = false;
     if (result !== null) {
       this.refusal = refusalText(result);
@@ -187,14 +182,6 @@ export class ReportDocumentState {
       if (reread.status === LoadStatus.OK) this.student = reread.data;
     }
     current = this.entry(subjectId) ?? current;
-    return null;
-  }
-
-  async #saveHomeroom(): Promise<Refusal | null> {
-    if (!this.student) return { status: LoadStatus.UNAVAILABLE };
-    const saved = await saveStudentReport(this.classId, this.month, this.studentId, { expected_version: this.student.version, ...this.home });
-    if (saved.status !== LoadStatus.OK) return saved as Refusal;
-    this.student = saved.data;
     return null;
   }
 }

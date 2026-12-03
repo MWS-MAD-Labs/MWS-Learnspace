@@ -29,7 +29,6 @@ export type SubjectCardData = {
 const LINKS = { write: ClassReportText.WRITE_FOR, open: ClassReportText.OPEN_FOR };
 // Every subject but a Passion one is written by the narrative.
 const writtenByNarrative = (pillar: ReportPillar | null) => pillar !== ReportPillar.PASSION;
-const LEVEL_LINKS = { write: ClassReportText.MARK_LEVELS_FOR, open: ClassReportText.OPEN_FOR };
 
 export const monthlyCards = (sections: readonly ReportSection[], overview: ReportOverview, classId: string): SubjectCardData[] =>
   sections.map((section) => ({
@@ -43,9 +42,9 @@ export const monthlyCards = (sections: readonly ReportSection[], overview: Repor
     writers: section.writers,
     progress: reportSubjectProgress(overview, section.subject.id),
     hrefOf: (studentId) => `${classMonthlyReportStudentRoute(classId, studentId, overview.month)}#${reportSectionId(section.subject.id)}`,
-    // The narrative writes the subject until it is approved; then only the levels of the students are left for the report.
-    linkLabels: writtenByNarrative(section.subject.pillar) ? LEVEL_LINKS : LINKS,
-    narrativeHref: writtenByNarrative(section.subject.pillar) && !overview.narrative_approved ? classNarrativeRoute(classId, { month: overview.month }) : null,
+    // The narrative writes the words, the objectives and the levels of every subject but a Passion one, before and after it is approved.
+    linkLabels: LINKS,
+    narrativeHref: writtenByNarrative(section.subject.pillar) ? classNarrativeRoute(classId, { month: overview.month }) : null,
   }));
 
 export const midCards = (pillars: MidReport["pillars"], overview: MidOverview, classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): SubjectCardData[] =>

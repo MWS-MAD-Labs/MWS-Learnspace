@@ -166,6 +166,7 @@ export const reportSectionId = (subjectId: string) => `report-subject-${subjectI
 export const homeroomSectionId = (field: ReportHomeroomField) => `report-home-${field}`;
 
 export const HOMEROOM_LABEL: Record<ReportHomeroomField, ClassReportText> = {
+  [ReportHomeroomField.HIGHLIGHTS]: ClassReportText.HIGHLIGHT,
   [ReportHomeroomField.AREAS_OF_GROWTH]: ClassReportText.AREAS_OF_GROWTH,
   [ReportHomeroomField.GOALS_NEXT_MONTH]: ClassReportText.GOALS_NEXT_MONTH,
   [ReportHomeroomField.CLASSROOM_SUPPORT]: ClassReportText.CLASSROOM_SUPPORT,
@@ -174,6 +175,7 @@ export const HOMEROOM_LABEL: Record<ReportHomeroomField, ClassReportText> = {
 };
 
 export const HOMEROOM_MAX: Record<ReportHomeroomField, number> = {
+  [ReportHomeroomField.HIGHLIGHTS]: LIMITS.REPORT_TEXT_MAX,
   [ReportHomeroomField.AREAS_OF_GROWTH]: LIMITS.REPORT_TEXT_MAX,
   [ReportHomeroomField.GOALS_NEXT_MONTH]: LIMITS.REPORT_TEXT_MAX,
   [ReportHomeroomField.CLASSROOM_SUPPORT]: LIMITS.REPORT_TEXT_MAX,
@@ -183,7 +185,7 @@ export const HOMEROOM_MAX: Record<ReportHomeroomField, number> = {
 
 // The sections of the document of a student, for the card of sections beside it: each subject, then each part of the homeroom teacher.
 export function reportSectionItems(student: StudentReport, reviews = 0, delivered = false): SectionItem[] {
-  const subjects: [string, string, boolean][] = student.subjects.map((entry) => [reportSectionId(entry.subject.id), entry.subject.name, entry.highlight.trim().length > 0]);
+  const subjects: [string, string, boolean][] = student.subjects.map((entry) => [reportSectionId(entry.subject.id), entry.subject.name, entry.highlight.trim().length > 0 || Object.keys(entry.levels).length > 0]);
   const home: [string, string, boolean][] = Object.values(ReportHomeroomField).map((field) => [homeroomSectionId(field), HOMEROOM_LABEL[field], student[field].trim().length > 0]);
   const closing: [string, string, boolean][] = [[REPORT_PHOTOS_ID, ClassReportText.PHOTOS, student.photos.length > 0], [REPORT_DELIVERY_ID, ReportReviewText.DELIVERY, delivered], [REPORT_TRAIL_ID, ReportReviewText.TRAIL, reviews > 0]];
   return [...subjects, ...home, ...closing].map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
