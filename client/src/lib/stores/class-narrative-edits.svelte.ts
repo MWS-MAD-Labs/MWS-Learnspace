@@ -4,7 +4,7 @@ import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeKind, NarrativePart 
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { editPartsOf, editProblem, subjectIdOf } from "#lib/utils/class-narrative-edits.ts";
+import { editPartsOf, editProblem, needsSubject, subjectIdOf } from "#lib/utils/class-narrative-edits.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { CustomEdit } from "#lib/validation/class-narrative.ts";
 
@@ -65,7 +65,7 @@ export class ClassNarrativeEditsState {
   async save() {
     if (this.problem !== null || this.field === "") return;
     this.working = true;
-    const result = await saveCustomEdit(this.classId, this.key, this.studentId, { field: this.field, ...(this.subjectId !== "" ? { subject_id: this.subjectId } : {}), text: this.text.trim(), reason: this.reason.trim() }, this.kind);
+    const result = await saveCustomEdit(this.classId, this.key, this.studentId, { field: this.field, ...(needsSubject(this.kind, this.field) && this.subjectId !== "" ? { subject_id: this.subjectId } : {}), text: this.text.trim(), reason: this.reason.trim() }, this.kind);
     this.working = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
     toast.success(ClassNarrativeText.EDIT_SAVED);

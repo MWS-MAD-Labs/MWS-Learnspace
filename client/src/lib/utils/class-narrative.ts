@@ -1,19 +1,21 @@
-import { ClassNarrativeText, HOMEROOM_PARTS, NarrativeDoneProblem, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, SUBJECT_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeDoneProblem, NARRATIVE_LEVELS, NOT_ASSESSED, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { TrackStep } from "#lib/utils/delivery-track.ts";
 import { formatSchoolDateTime, shortDateLabel } from "#lib/utils/school-date.ts";
-import type { ClassNarrative, NarrativeReview, NarrativeSubject } from "#lib/validation/class-narrative.ts";
+import type { ClassNarrative, NarrativeReview, NarrativeSubject, NarrativeSummary } from "#lib/validation/class-narrative.ts";
 import type { NarrativeSaveBody } from "#lib/api/class-narrative-api.ts";
 
 export type GroupDraft = { level: number; is_rest: boolean; student_ids: string[]; texts: Record<NarrativePart, string> };
-export type ObjectiveRow = { id: string; text: string };
+// `levels` is the level of each student at the objective, by student: 0 is Not Assessed, and a student with no entry has none yet.
+export type ObjectiveRow = { id: string; text: string; levels: Record<string, number> };
 export type SubjectDraft = { focus: string; objectives: ObjectiveRow[]; groups: GroupDraft[] };
 export type StudentRow = { id: string; full_name: string };
 
 const emptyTexts = (): Record<NarrativePart, string> => ({
+  [NarrativePart.HIGHLIGHTS]: "",
   [NarrativePart.ACCOMPLISHMENTS]: "",
   [NarrativePart.AREAS_OF_GROWTH]: "",
   [NarrativePart.GOALS_NEXT_MONTH]: "",
@@ -22,9 +24,9 @@ const emptyTexts = (): Record<NarrativePart, string> => ({
   [NarrativePart.CLOSING]: "",
 });
 
-// The parts a subject writes. In the monthly report all of them for a subject the homeroom teacher holds and only the accomplishments for the others; in the
-// Mid Semester and Semester reports every activity has the five texts.
-export const partsOf = (subject: Pick<NarrativeSubject, "homeroom_held">, kind: NarrativeKind = NarrativeKind.MONTHLY): readonly NarrativePart[] => (isPeriodKind(kind) ? PERIOD_PARTS : subject.homeroom_held ? HOMEROOM_PARTS : SUBJECT_PARTS);
+// The parts a subject writes: in the Mid Semester and Semester reports every activity has the five texts; a monthly subject writes none (the levels of its
+// objectives instead), and the homeroom summary has its own.
+export const partsOf = (kind: NarrativeKind = NarrativeKind.MONTHLY): readonly NarrativePart[] => (isPeriodKind(kind) ? PERIOD_PARTS : []);
 
 // The kind the address names, the monthly report when it names none.
 export const readKind = (value: string | null): NarrativeKind => Object.values(NarrativeKind).find((kind) => kind === value) ?? NarrativeKind.MONTHLY;
@@ -34,23 +36,33 @@ export const partMax = (part: NarrativePart) => (part === NarrativePart.CLOSING 
 export function draftOf(subject: NarrativeSubject): SubjectDraft {
   return {
     focus: subject.focus,
-    objectives: subject.objectives.map((row) => ({ ...row })),
-    groups: subject.groups.map((group) => ({ level: group.level, is_rest: group.is_rest, student_ids: [...group.student_ids], texts: { ...emptyTexts(), ...group.texts } })),
+    objectives: subject.objectives.map((row) => ({ ...row, levels: { ...(subject.objective_levels[row.id] ?? {}) } })),
+    groups: groupsOf(subject.groups),
   };
 }
+
+const groupsOf = (groups: NarrativeSubject["groups"]): GroupDraft[] => groups.map((group) => ({ level: group.level, is_rest: group.is_rest, student_ids: [...group.student_ids], texts: { ...emptyTexts(), ...group.texts } }));
+
+// The homeroom summary as a draft: groups with words, and no focus or objectives.
+export const draftOfSummary = (summary: NarrativeSummary): SubjectDraft => ({ focus: "", objectives: [], groups: groupsOf(summary.groups) });
+
+const requestGroups = (draft: SubjectDraft) =>
+  draft.groups.map((group) => ({
+    level: group.level,
+    is_rest: group.is_rest,
+    student_ids: group.is_rest ? [] : group.student_ids,
+    texts: Object.fromEntries(Object.entries(group.texts).filter(([, text]) => text.trim() !== "").map(([part, text]) => [part, text.trim()])),
+  }));
+
+export const summaryRequestOf = (draft: SubjectDraft, version: number) => ({ expected_version: version, groups: requestGroups(draft) });
 
 // What is sent: a part with no words is left out, and the words are trimmed.
 export function requestOf(draft: SubjectDraft, version: number): NarrativeSaveBody {
   return {
     expected_version: version,
     focus: draft.focus.trim(),
-    objectives: draft.objectives.filter((row) => row.text.trim() !== "").map((row) => ({ id: row.id, text: row.text.trim() })),
-    groups: draft.groups.map((group) => ({
-      level: group.level,
-      is_rest: group.is_rest,
-      student_ids: group.is_rest ? [] : group.student_ids,
-      texts: Object.fromEntries(Object.entries(group.texts).filter(([, text]) => text.trim() !== "").map(([part, text]) => [part, text.trim()])),
-    })),
+    objectives: draft.objectives.filter((row) => row.text.trim() !== "").map((row) => ({ id: row.id, text: row.text.trim(), levels: row.levels })),
+    groups: requestGroups(draft),
   };
 }
 
@@ -165,7 +177,8 @@ export function namesOf(names: readonly string[], shown = 2): string {
 
 // Where the narrative goes next, one stop at a time: the subjects done, the editor, the reports of the students, and the guardians.
 export function narrativeTrack(narrative: ClassNarrative, reviews: readonly NarrativeReview[]): TrackStep[] {
-  const needed = narrative.subjects.filter((subject) => subject.has_writer);
+  // The subjects with a writer, and the homeroom summary of a monthly narrative that has a homeroom teacher.
+  const needed = [...narrative.subjects.filter((subject) => subject.has_writer), ...(narrative.summary?.has_writer ? [{ subject_name: ClassNarrativeText.NEXT_SUMMARY_NAME, done: narrative.summary.done }] : [])];
   const left = needed.filter((subject) => !subject.done);
   const status = narrative.status;
   const approved = status === NarrativeStatus.APPROVED;
@@ -209,14 +222,52 @@ export const withStatus = (value: string, label: string, status: string | undefi
   hint: (status && STATUS_WORD[status]) || ClassNarrativeText.NOT_STARTED,
 });
 
-// What is still missing before the subject can be marked as done: the learning focus, an objective (monthly only), every student in a level or The Rest, and every text of every level.
-export function doneProblemsOf(draft: SubjectDraft, subject: Pick<NarrativeSubject, "homeroom_held">, kind: NarrativeKind, students: readonly StudentRow[]): NarrativeDoneProblem[] {
+// The students put at a level of an objective (0 for Not Assessed), in the order of the class.
+export const studentsAt = (row: ObjectiveRow, level: number, students: readonly StudentRow[]): StudentRow[] => students.filter((student) => row.levels[student.id] === level);
+
+// The students with no level yet at the objective.
+export const withoutLevel = (row: ObjectiveRow, students: readonly StudentRow[]): StudentRow[] => students.filter((student) => row.levels[student.id] === undefined);
+
+// How many students still need a level, over every objective with words.
+export const unleveled = (draft: SubjectDraft, students: readonly StudentRow[]): number => draft.objectives.filter((row) => row.text.trim() !== "").reduce((sum, row) => sum + withoutLevel(row, students).length, 0);
+
+// The students of a level at one objective are set at once; each leaves the level they were at, so a student is in one place.
+export const setObjectiveStudents = (draft: SubjectDraft, objectiveId: string, level: number, ids: readonly string[]): SubjectDraft => ({
+  ...draft,
+  objectives: draft.objectives.map((row) => {
+    if (row.id !== objectiveId) return row;
+    const levels = Object.fromEntries(Object.entries(row.levels).filter(([id, at]) => at !== level && !ids.includes(id)));
+    return { ...row, levels: { ...levels, ...Object.fromEntries(ids.map((id) => [id, level])) } };
+  }),
+});
+
+// Every student without a level at the objective goes to the level.
+export const fillObjective = (draft: SubjectDraft, objectiveId: string, level: number, students: readonly StudentRow[]): SubjectDraft => ({
+  ...draft,
+  objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(withoutLevel(row, students).map((student) => [student.id, level])) } } : row)),
+});
+
+export { NOT_ASSESSED };
+
+const groupProblems = (draft: SubjectDraft, parts: readonly NarrativePart[], students: readonly StudentRow[]): NarrativeDoneProblem[] => {
   const found: NarrativeDoneProblem[] = [];
-  if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
-  if (!isPeriodKind(kind) && draft.objectives.filter((row) => row.text.trim() !== "").length === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
-  if (students.length > 0 && leftOut(draft, students).length > 0) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
-  if (draft.groups.length === 0 && students.length > 0 && !found.includes(NarrativeDoneProblem.STUDENTS_LEFT_OUT)) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
-  const parts = partsOf(subject, kind);
+  if (students.length > 0 && (draft.groups.length === 0 || leftOut(draft, students).length > 0)) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
   if (draft.groups.some((group) => parts.some((part) => (group.texts[part] ?? "").trim() === ""))) found.push(NarrativeDoneProblem.TEXT_MISSING);
   return found;
+};
+
+// What is still missing before the subject can be marked as done; the rules of the server. A monthly subject: the learning focus, an objective, and a level for every
+// student at every objective. A Mid Semester or Semester one: the learning focus, every student in a level or The Rest, and every text of every level.
+export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, students: readonly StudentRow[]): NarrativeDoneProblem[] {
+  const found: NarrativeDoneProblem[] = [];
+  if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
+  if (!isPeriodKind(kind)) {
+    if (draft.objectives.filter((row) => row.text.trim() !== "").length === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
+    else if (unleveled(draft, students) > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
+    return found;
+  }
+  return [...found, ...groupProblems(draft, PERIOD_PARTS, students)];
 }
+
+// What the homeroom summary still needs: every student in a level or The Rest, and every part of every level.
+export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly StudentRow[]): NarrativeDoneProblem[] => groupProblems(draft, SUMMARY_PARTS, students);

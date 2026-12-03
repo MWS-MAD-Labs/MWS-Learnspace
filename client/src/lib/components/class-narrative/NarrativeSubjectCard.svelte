@@ -1,12 +1,13 @@
 <script lang="ts">
   import { Plus, Trash2 } from "@lucide/svelte";
   import NarrativeGroupEditor from "./NarrativeGroupEditor.svelte";
+  import NarrativeObjectiveLevels from "./NarrativeObjectiveLevels.svelte";
   import { Avatar, Badge, Button, Card, IconButton, ListPopover, Textarea } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NARRATIVE_LEVEL_NAME, NARRATIVE_PROBLEM_TEXT, NarrativeKind, NarrativeProblem } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NARRATIVE_LEVEL_NAME, NARRATIVE_PROBLEM_TEXT, NarrativeKind, NarrativeProblem, PERIOD_PARTS } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
-  import { freeLevels, partsOf } from "#lib/utils/class-narrative.ts";
+  import { freeLevels } from "#lib/utils/class-narrative.ts";
   import { visibleWriters, writerInitials } from "#lib/utils/class-report.ts";
   import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
@@ -52,12 +53,14 @@
             <Textarea id="narrative-objective-{row.id}" label="{ClassNarrativeText.OBJECTIVE} {position + 1}" {disabled} rows={2} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} value={row.text} oninput={(value) => state.setObjective(subject.subject_id, row.id, value)} />
             {#if !disabled}<IconButton label="{ClassNarrativeText.REMOVE_OBJECTIVE} {position + 1}" icon={Trash2} variant={ButtonVariant.GHOST} onclick={() => state.removeObjective(subject.subject_id, row.id)} />{/if}
           </div>
+          <NarrativeObjectiveLevels {state} subjectId={subject.subject_id} {row} {disabled} />
         {/each}
         {#if draft.objectives.length === 0 && !disabled}<p class="note">{ClassNarrativeText.NO_OBJECTIVES}</p>{:else if !disabled}<p class="note">{ClassNarrativeText.OBJECTIVE_START}</p>{/if}
       </div>
     {/if}
+    {#if state.kind !== NarrativeKind.MONTHLY}
     {#each draft.groups as group (group.level)}
-      <NarrativeGroupEditor {state} subjectId={subject.subject_id} {group} parts={partsOf(subject, state.kind)} {disabled} />
+      <NarrativeGroupEditor {state} subjectId={subject.subject_id} {group} parts={PERIOD_PARTS} {disabled} />
     {/each}
     {#if draft.groups.length === 0 && !disabled}<p class="note">{ClassNarrativeText.NO_GROUPS}</p>{/if}
     {#if left.length > 0 && draft.groups.length > 0 && !disabled}
@@ -75,6 +78,7 @@
           {/each}
         </div>
       {/if}
+    {/if}
     {/if}
     {#if subject.can_write && !subject.done && subject.version > 0 && state.doneProblems(subject.subject_id).length > 0}
       <div class="before" role="status">

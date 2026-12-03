@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import NarrativeSummaryCard from "#lib/components/class-narrative/NarrativeSummaryCard.svelte";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
   import NarrativeEdits from "#lib/components/class-narrative/NarrativeEdits.svelte";
   import NarrativeWords from "#lib/components/class-narrative/NarrativeWords.svelte";
@@ -81,6 +82,7 @@
     <EmptyState title={ClassNarrativeText.NO_SUBJECTS} />
   {:else}
     <NarrativeWords />
+    {#if state.narrative.summary}<NarrativeSummaryCard {state} summary={state.narrative.summary} />{/if}
     {#each state.narrative.subjects as subject (subject.subject_id)}
       <NarrativeSubjectCard {state} {subject} />
     {/each}

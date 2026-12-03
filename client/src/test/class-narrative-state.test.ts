@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classNarrativesPath, classNarrativePath, classNarrativeReopenPath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classReportOverviewPath } from "#lib/constants/api.ts";
+import { classNarrativesPath, classNarrativePath, classNarrativeReopenPath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classReportOverviewPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { NarrativeKind, NarrativePart } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativePart, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -68,7 +68,7 @@ describe("the narrative of a class in a month", () => {
   });
 
   it("marks a subject as done only when it is saved and nothing is waiting, and counts the subjects done", async () => {
-    const complete = { focus: "Plants.", objectives: [{ id: "o1", text: "Name the parts" }], groups: [{ level: 2, is_rest: true, student_ids: [], texts: { accomplishments: "#N did well." } }] };
+    const complete = { focus: "Plants.", objectives: [{ id: "o1", text: "Name the parts" }], objective_levels: { o1: { [ANA]: 3, [BUDI]: 0 } }, groups: [] };
     const saved = (done: boolean) => ({ ...narrative().subjects[0]!, ...complete, version: 2, done });
     mockApi({
       [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, subjects: [saved(false)] })), ok(narrative({ status: "EDITOR_REVIEW", version: 2, subjects: [saved(true)] }))],
@@ -99,8 +99,15 @@ describe("the narrative of a class in a month", () => {
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
     await state.load();
-    expect(state.doneProblems(SCIENCE)).toEqual(["NO_FOCUS", "NO_OBJECTIVES", "STUDENTS_LEFT_OUT", "TEXT_MISSING"]);
+    expect(state.doneProblems(SCIENCE)).toEqual(["NO_FOCUS", "NO_OBJECTIVES"]);
     expect(state.canMarkDone(SCIENCE)).toBe(false);
+    // With an objective, the students still need a level at it, or Not Assessed.
+    state.setFocus(SCIENCE, "Plants.");
+    state.addObjective(SCIENCE);
+    state.setObjective(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, "Name the parts");
+    expect(state.doneProblems(SCIENCE)).toEqual(["LEVELS_MISSING"]);
+    state.fillObjective(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, 2);
+    expect(state.doneProblems(SCIENCE)).toEqual([]);
   });
 
   it("locks a subject marked as done until it is reopened, and asks first when that pulls the narrative back from the editor", async () => {
@@ -162,5 +169,33 @@ describe("the narrative of a class in a month", () => {
     expect(state.status).toBe(LoadStatus.OK);
     expect(state.students.map((row) => row.full_name)).toEqual(["Ana Lestari"]);
     expect((fetchMock.mock.calls as unknown as [string][]).map(([url]) => String(url))).toContain(`/api/classes/${CLASS}/semester-reports/${SEMESTER}/narrative`);
+  });
+
+  it("writes the homeroom summary like a card of its own: saved with its groups, done only when every student and every part is there, counted in the progress", async () => {
+    const summary = (version: number, done: boolean, groups: object[]) => ({ version, done, can_reopen: done, has_writer: true, writers: [], can_write: true, groups });
+    const words = { highlights: "#N shone.", areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "x" };
+    const fetchMock = mockApi({
+      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, summary: summary(0, false, []) })), ok(narrative({ status: "DRAFT", version: 1, summary: summary(1, false, []) }))],
+      [classReportOverviewPath(CLASS, MONTH)]: [overview, overview],
+      [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([]), ok([])],
+      [classNarrativesPath(CLASS)]: [ok([]), ok([])],
+      [classNarrativeSummaryPath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, summary: summary(1, false, [{ level: 2, is_rest: true, student_ids: [], texts: words }]) }))],
+      [classNarrativeSummaryDonePath(CLASS, MONTH)]: [ok(true)],
+    });
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+    expect(state.progress).toEqual({ done: 0, total: 2 });
+    expect(state.doneProblems(SUMMARY_KEY)).toEqual(["STUDENTS_LEFT_OUT"]);
+    state.addGroup(SUMMARY_KEY, 2);
+    state.setRest(SUMMARY_KEY, 2, true);
+    for (const [part, text] of Object.entries(words)) state.setText(SUMMARY_KEY, 2, part as NarrativePart, text);
+    expect(state.canSave(SUMMARY_KEY)).toBe(true);
+    await state.save(SUMMARY_KEY);
+    const put = (fetchMock.mock.calls as unknown as [string, RequestInit | undefined][]).find(([url, init]) => init?.method === "PUT" && url.endsWith("/narrative/summary"))!;
+    expect(JSON.parse(String(put[1]!.body))).toEqual({ expected_version: 0, groups: [{ level: 2, is_rest: true, student_ids: [], texts: words }] });
+    expect(state.doneProblems(SUMMARY_KEY)).toEqual([]);
+    expect(state.canMarkDone(SUMMARY_KEY)).toBe(true);
+    await state.markDone(SUMMARY_KEY);
+    expect((fetchMock.mock.calls as unknown as [string][]).some(([url]) => String(url).endsWith("/narrative/summary/done"))).toBe(true);
   });
 });

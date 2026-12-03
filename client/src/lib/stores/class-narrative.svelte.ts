@@ -1,12 +1,12 @@
-import { decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, reopenNarrative, saveNarrativeSubject } from "#lib/api/class-narrative-api.ts";
+import { decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, reopenSummary, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeStatus, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, restCount, leftOut, problemsOf, removeGroup, requestOf, setLevel, setRest, setStudents, setText, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, fillObjective, restCount, leftOut, problemsOf, removeGroup, requestOf, setLevel, setObjectiveStudents, setRest, setStudents, setText, summaryDoneProblemsOf, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
 
@@ -61,7 +61,7 @@ export class ClassNarrativeState {
 
   private take(narrative: ClassNarrative) {
     this.narrative = narrative;
-    this.drafts = Object.fromEntries(narrative.subjects.map((subject) => [subject.subject_id, draftOf(subject)]));
+    this.drafts = Object.fromEntries([...narrative.subjects.map((subject) => [subject.subject_id, draftOf(subject)] as const), ...(narrative.summary ? [[SUMMARY_KEY, draftOfSummary(narrative.summary)] as const] : [])]);
     this.#taken = Object.fromEntries(Object.entries(this.drafts).map(([id, draft]) => [id, JSON.stringify(draft)]));
   }
 
@@ -69,16 +69,25 @@ export class ClassNarrativeState {
     return this.drafts[subjectId] ?? { focus: "", objectives: [], groups: [] };
   }
 
+  // What the card of a subject (or of the homeroom summary, under SUMMARY_KEY) needs to know: may it be written, is it done, its version.
+  private unit(key: string) {
+    if (key === SUMMARY_KEY) return this.narrative?.summary ?? undefined;
+    return this.narrative?.subjects.find((row) => row.subject_id === key);
+  }
+
   edit(subjectId: string, change: (draft: SubjectDraft) => SubjectDraft) {
     // A subject marked as done is not changed until it is reopened.
-    if (this.narrative?.subjects.find((row) => row.subject_id === subjectId)?.done) return;
+    if (this.unit(subjectId)?.done) return;
     this.drafts[subjectId] = change(this.draft(subjectId));
   }
 
   setFocus = (subjectId: string, focus: string) => this.edit(subjectId, (draft) => ({ ...draft, focus }));
-  addObjective = (subjectId: string) => this.edit(subjectId, (draft) => (draft.objectives.length >= LIMITS.REPORT_OBJECTIVES_MAX ? draft : { ...draft, objectives: [...draft.objectives, { id: crypto.randomUUID(), text: "" }] }));
+  addObjective = (subjectId: string) => this.edit(subjectId, (draft) => (draft.objectives.length >= LIMITS.REPORT_OBJECTIVES_MAX ? draft : { ...draft, objectives: [...draft.objectives, { id: crypto.randomUUID(), text: "", levels: {} }] }));
   setObjective = (subjectId: string, id: string, text: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.map((row) => (row.id === id ? { ...row, text } : row)) }));
   removeObjective = (subjectId: string, id: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.filter((row) => row.id !== id) }));
+  // The level of each student at an objective is set group by group, the way the students of a level are chosen.
+  setObjectiveStudents = (subjectId: string, objectiveId: string, level: number, ids: string[]) => this.edit(subjectId, (draft) => setObjectiveStudents(draft, objectiveId, level, ids));
+  fillObjective = (subjectId: string, objectiveId: string, level: number) => this.edit(subjectId, (draft) => fillObjective(draft, objectiveId, level, this.students));
   setText = (subjectId: string, level: number, part: NarrativePart, text: string) => this.edit(subjectId, (draft) => setText(draft, level, part, text));
   addGroup = (subjectId: string, level?: number) => this.edit(subjectId, (draft) => addGroup(draft, level));
   removeGroup = (subjectId: string, level: number) => this.edit(subjectId, (draft) => removeGroup(draft, level));
@@ -109,23 +118,24 @@ export class ClassNarrativeState {
 
   // Save is off until there is something to save and nothing the server would refuse.
   canSave(subjectId: string) {
-    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
+    const subject = this.unit(subjectId);
     return !!subject?.can_write && !subject.done && this.saving === null && this.changed(subjectId) && this.problems(subjectId).length === 0;
   }
 
   async save(subjectId: string) {
-    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
+    const subject = this.unit(subjectId);
     if (!subject || !this.canSave(subjectId)) return;
     this.saving = subjectId;
-    const result = await saveNarrativeSubject(this.classId, this.month, subjectId, requestOf(this.draft(subjectId), subject.version), this.kind);
+    const result = subjectId === SUMMARY_KEY ? await saveNarrativeSummary(this.classId, this.month, summaryRequestOf(this.draft(subjectId), subject.version), this.kind) : await saveNarrativeSubject(this.classId, this.month, subjectId, requestOf(this.draft(subjectId), subject.version), this.kind);
     this.saving = null;
     if (result.status === LoadStatus.OK) {
       // Only this subject is replaced: what others are writing in other cards stays.
-      const fresh = result.data.subjects.find((row) => row.subject_id === subjectId);
+      const own = result.data.subjects.find((row) => row.subject_id === subjectId);
+      const fresh = subjectId === SUMMARY_KEY ? (result.data.summary ? draftOfSummary(result.data.summary) : null) : own ? draftOf(own) : null;
       this.narrative = result.data;
       if (fresh) {
-        this.drafts[subjectId] = draftOf(fresh);
-        this.#taken[subjectId] = JSON.stringify(this.drafts[subjectId]);
+        this.drafts[subjectId] = fresh;
+        this.#taken[subjectId] = JSON.stringify(fresh);
       }
       toast.success(ClassNarrativeText.SAVED);
       return;
@@ -144,31 +154,30 @@ export class ClassNarrativeState {
 
   // A subject is done once it is saved and nothing in it is waiting to be saved.
   canMarkDone(subjectId: string) {
-    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
+    const subject = this.unit(subjectId);
     return !!subject?.can_write && !subject.done && subject.version > 0 && !this.changed(subjectId) && !this.working && this.saving === null && this.doneProblems(subjectId).length === 0;
   }
 
   // What is still missing before the subject can be marked as done.
   doneProblems(subjectId: string): NarrativeDoneProblem[] {
-    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
-    return subject ? doneProblemsOf(this.draft(subjectId), subject, this.kind, this.students) : [];
+    if (!this.unit(subjectId)) return [];
+    return subjectId === SUMMARY_KEY ? summaryDoneProblemsOf(this.draft(subjectId), this.students) : doneProblemsOf(this.draft(subjectId), this.kind, this.students);
   }
 
   canReopen(subjectId: string) {
-    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
-    return !!subject?.can_reopen && !this.working;
+    return !!this.unit(subjectId)?.can_reopen && !this.working;
   }
 
   // How many of the subjects that have a writer are done: the narrative goes to the editor when all are.
   get progress() {
-    const needed = (this.narrative?.subjects ?? []).filter((subject) => subject.has_writer);
+    const needed = [...(this.narrative?.subjects ?? []).filter((subject) => subject.has_writer), ...(this.narrative?.summary?.has_writer ? [this.narrative.summary] : [])];
     return { done: needed.filter((subject) => subject.done).length, total: needed.length };
   }
 
   async markDone(subjectId: string) {
     if (!this.canMarkDone(subjectId)) return;
     await this.settle(async () => {
-      const result = await markNarrativeDone(this.classId, this.month, subjectId, this.kind);
+      const result = subjectId === SUMMARY_KEY ? await markSummaryDone(this.classId, this.month, this.kind) : await markNarrativeDone(this.classId, this.month, subjectId, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
     }, ClassNarrativeText.MARKED_DONE);
   }
@@ -178,7 +187,7 @@ export class ClassNarrativeState {
     // Before the editor decides, reopening pulls the whole narrative back from the editor, so it asks first.
     if (this.narrative?.status === NarrativeStatus.EDITOR_REVIEW && !(await confirm.ask({ title: ClassNarrativeText.REOPEN_PULL_TITLE, message: ClassNarrativeText.REOPEN_PULL_MESSAGE, confirmLabel: ClassNarrativeText.REOPEN_PULL_CONFIRM }))) return;
     await this.settle(async () => {
-      const result = await reopenNarrative(this.classId, this.month, subjectId, this.kind);
+      const result = subjectId === SUMMARY_KEY ? await reopenSummary(this.classId, this.month, this.kind) : await reopenNarrative(this.classId, this.month, subjectId, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
     }, ClassNarrativeText.REOPENED);
   }

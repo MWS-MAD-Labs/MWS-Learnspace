@@ -16,6 +16,7 @@ const subject = z.object({
   writers: z.array(z.object({ person_id: z.string(), name: z.string() })).default([]),
   focus: z.string(),
   objectives: z.array(z.object({ id: z.string(), text: z.string() })).default([]),
+  objective_levels: z.record(z.string(), z.record(z.string(), z.number().int().min(0).max(3))).default({}),
   version: z.number().int().min(0),
   done: z.boolean(),
   can_reopen: z.boolean().default(false),
@@ -24,11 +25,22 @@ const subject = z.object({
   groups: z.array(group),
 });
 
+const summary = z.object({
+  version: z.number().int().min(0),
+  done: z.boolean(),
+  can_reopen: z.boolean().default(false),
+  has_writer: z.boolean(),
+  writers: z.array(z.object({ person_id: z.string(), name: z.string() })).default([]),
+  can_write: z.boolean(),
+  groups: z.array(group),
+});
+
 export const classNarrativeResponseSchema = z.object({
-  data: z.object({ status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean(), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable() }).nullable().default(null) }),
+  data: z.object({ summary: summary.nullable().default(null), status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean(), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable() }).nullable().default(null) }),
 });
 export type ClassNarrative = z.infer<typeof classNarrativeResponseSchema>["data"];
 export type NarrativeSubject = ClassNarrative["subjects"][number];
+export type NarrativeSummary = NonNullable<ClassNarrative["summary"]>;
 export type NarrativeGroup = NarrativeSubject["groups"][number];
 
 export const narrativeReviewsResponseSchema = z.object({ data: z.array(z.object({ decision: z.string(), comment: z.string(), actor_name: z.string(), created_at: z.string() })) });

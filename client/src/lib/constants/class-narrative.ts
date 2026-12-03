@@ -1,5 +1,6 @@
 // The parts of a report a narrative writes for a group of students, as the server names them.
 export enum NarrativePart {
+  HIGHLIGHTS = "highlights",
   ACCOMPLISHMENTS = "accomplishments",
   AREAS_OF_GROWTH = "areas_of_growth",
   GOALS_NEXT_MONTH = "goals_next_month",
@@ -26,6 +27,7 @@ export enum NarrativeStatus {
 }
 
 export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
+  [NarrativePart.HIGHLIGHTS]: "Highlights",
   [NarrativePart.ACCOMPLISHMENTS]: "Accomplishments",
   [NarrativePart.AREAS_OF_GROWTH]: "Areas of Growth",
   [NarrativePart.GOALS_NEXT_MONTH]: "Goals for Next Month",
@@ -34,9 +36,12 @@ export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
   [NarrativePart.CLOSING]: "Positive Note",
 };
 
-// A subject the homeroom teacher does not hold writes only the accomplishments; the parts of the homeroom teacher come from the subjects the homeroom holds.
-export const HOMEROOM_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
-export const SUBJECT_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS];
+// The homeroom summary of a monthly narrative: the highlights across the subjects and the parts of the homeroom teacher, one text for each student.
+// A monthly subject writes no words, only its focus, its objectives and the level of each student at each.
+export const SUMMARY_PARTS: readonly NarrativePart[] = [NarrativePart.HIGHLIGHTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
+// The key the drafts keep the homeroom summary under, next to the subjects.
+export const SUMMARY_KEY = "summary";
+export const NOT_ASSESSED = 0;
 
 // A Mid Semester or Semester activity has the five texts of the report, with no goals for next month.
 export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
@@ -59,6 +64,7 @@ export enum NarrativeDoneProblem {
   NO_OBJECTIVES = "NO_OBJECTIVES",
   STUDENTS_LEFT_OUT = "STUDENTS_LEFT_OUT",
   TEXT_MISSING = "TEXT_MISSING",
+  LEVELS_MISSING = "LEVELS_MISSING",
 }
 
 export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
@@ -66,6 +72,7 @@ export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
   [NarrativeDoneProblem.NO_OBJECTIVES]: "Add at least one objective",
   [NarrativeDoneProblem.STUDENTS_LEFT_OUT]: "Put every student in a level, or add The Rest",
   [NarrativeDoneProblem.TEXT_MISSING]: "Fill every text of every level",
+  [NarrativeDoneProblem.LEVELS_MISSING]: "Give every student a level at every objective, or mark Not Assessed",
 };
 
 export const NARRATIVE_PROBLEM_TEXT: Record<NarrativeProblem, string> = {
@@ -126,7 +133,7 @@ export enum ClassNarrativeText {
   OBJECTIVE = "Objective",
   ADD_OBJECTIVE = "Add Objective",
   REMOVE_OBJECTIVE = "Remove Objective",
-  NO_OBJECTIVES = "No objective yet. The levels of the students are marked in Reporting once the narrative is approved.",
+  NO_OBJECTIVES = "No objective yet. Add one, then choose the level of each student at it.",
   NO_GROUPS = "No group yet. Add a level to write for the students who are at it.",
   FALL_HERE = "students fall into this group",
   REMOVE_GROUP = "Remove Group",
@@ -139,7 +146,17 @@ export enum ClassNarrativeText {
   WRITTEN_BY = "Written by",
   NOT_STARTED = "Not Started",
   BEFORE_DONE = "Before it can be marked as done:",
-  OBJECTIVE_START = "Each student starts at the level of their group for every objective. The teacher can change it per objective in Reporting once the narrative is approved.",
+  OBJECTIVE_START = "For each objective, put every student at a level, or in Not Assessed if the objective does not apply to them. The levels go into the reports when the editor approves.",
+  NOT_ASSESSED = "Not Assessed",
+  LEVELS_FOR = "Levels for",
+  ALL_PLACED = "Every student has a level",
+  FILL_THE_REST = "Fill the Rest for",
+  FILL_THE_REST_TO = "Everyone else to",
+  NO_LEVEL_YET = "Students without a level",
+  SUMMARY_TITLE = "Homeroom Summary",
+  SUMMARY_NOTE = "Written by the homeroom teacher: the highlights across the subjects and the parts about the whole student, for each group of students.",
+  SUMMARY_NO_GROUPS = "No group yet. Add a level to write for the students who are at it.",
+  NEXT_SUMMARY_NAME = "Homeroom Summary",
   REOPEN = "Reopen",
   REOPEN_PULL_TITLE = "Pull It Back from the Editor",
   REOPEN_PULL_MESSAGE = "The narrative goes back to draft and only this subject opens. It goes to the editor again once every subject is done.",

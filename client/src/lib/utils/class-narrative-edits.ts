@@ -1,14 +1,13 @@
-import { HOMEROOM_PARTS, NarrativeKind, NarrativePart, PERIOD_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativePart, PERIOD_PARTS, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
-// The parts of one student that can be changed on their own. A monthly highlight (accomplishments) names its subject and the other parts, of the homeroom
-// teacher, do not; every text of a Mid Semester or Semester activity names its activity and none is about goals.
-export const editPartsOf = (kind: NarrativeKind, subject: Pick<NarrativeSubject, "homeroom_held"> | undefined): readonly NarrativePart[] =>
-  isPeriodKind(kind) ? (subject ? PERIOD_PARTS : []) : [...(subject ? [NarrativePart.ACCOMPLISHMENTS] : []), ...HOMEROOM_PARTS.filter((part) => part !== NarrativePart.ACCOMPLISHMENTS)];
+// The parts of one student that can be changed on their own. A monthly part is about the whole student (the highlights and the parts of the homeroom
+// teacher) and names no subject; every text of a Mid Semester or Semester activity names its activity and none is about goals.
+export const editPartsOf = (kind: NarrativeKind, subject: Pick<NarrativeSubject, "subject_id"> | undefined): readonly NarrativePart[] => (isPeriodKind(kind) ? (subject ? PERIOD_PARTS : []) : SUMMARY_PARTS);
 
-// A part that is not about a subject is sent without one, in the monthly report.
-export const needsSubject = (kind: NarrativeKind, field: string) => isPeriodKind(kind) || field === NarrativePart.ACCOMPLISHMENTS;
+// Only a Mid Semester or Semester part names a subject.
+export const needsSubject = (kind: NarrativeKind, _field: string) => isPeriodKind(kind);
 
 export const subjectIdOf = (subjects: readonly NarrativeSubject[], name: string | null) => (name === null ? null : (subjects.find((subject) => subject.subject_name === name)?.subject_id ?? null));
 

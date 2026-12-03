@@ -18,17 +18,17 @@ const SEMESTER = "5e000000-0000-4000-8000-000000000001";
 
 const narrative = (kind: NarrativeKind) =>
   ({ kind, narrative: { subjects: [{ subject_id: MATH, subject_name: "Math", homeroom_held: true, can_write: true }] } }) as unknown as ClassNarrativeState;
-const form = { studentId: ANA, subjectId: MATH, field: NarrativePart.ACCOMPLISHMENTS, text: "Ana leads.", reason: "She did.", kind: NarrativeKind.MONTHLY };
+const form = { studentId: ANA, subjectId: "", field: NarrativePart.HIGHLIGHTS, text: "Ana leads.", reason: "She did.", kind: NarrativeKind.MONTHLY };
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("the parts changed for one student", () => {
-  it("names a subject for a highlight and for every text of a semester, and not for a part of the homeroom teacher", () => {
-    expect(editPartsOf(NarrativeKind.MONTHLY, { homeroom_held: true })).toContain(NarrativePart.GOALS_NEXT_MONTH);
-    expect(editPartsOf(NarrativeKind.SEMESTER, { homeroom_held: false })).not.toContain(NarrativePart.GOALS_NEXT_MONTH);
+  it("names a subject for every text of a semester, and for no part of a monthly report", () => {
+    expect(editPartsOf(NarrativeKind.MONTHLY, { subject_id: "m" })).toEqual([NarrativePart.HIGHLIGHTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING]);
+    expect(editPartsOf(NarrativeKind.SEMESTER, { subject_id: "s" })).not.toContain(NarrativePart.GOALS_NEXT_MONTH);
     expect(editPartsOf(NarrativeKind.SEMESTER, undefined)).toEqual([]);
-    expect(editProblem({ ...form, field: NarrativePart.CLOSING, subjectId: "" })).toBeNull();
-    expect(editProblem({ ...form, subjectId: "" })).toBe(EditProblem.SUBJECT);
+    expect(editProblem({ ...form, field: NarrativePart.CLOSING })).toBeNull();
+    expect(editProblem({ ...form, kind: NarrativeKind.SEMESTER, field: NarrativePart.ACCOMPLISHMENTS })).toBe(EditProblem.SUBJECT);
     expect(editProblem({ ...form, kind: NarrativeKind.SEMESTER, field: NarrativePart.CLOSING, subjectId: "" })).toBe(EditProblem.SUBJECT);
   });
 
@@ -44,13 +44,13 @@ describe("the parts changed for one student", () => {
   it("saves the part with its reason, then reads what waits for the editor", async () => {
     const fetchMock = mockApi({
       [classNarrativeCustomPath(CLASS, "2026-11", ANA)]: [ok({})],
-      [classNarrativeEditsPath(CLASS, "2026-11")]: [ok([{ id: EDIT, student: { id: ANA, full_name: "Ana Lestari" }, subject_name: "Math", field: "accomplishments", reason: "She did.", edited_by_name: "Teacher", created_at: "2026-11-02T00:00:00Z" }])],
+      [classNarrativeEditsPath(CLASS, "2026-11")]: [ok([{ id: EDIT, student: { id: ANA, full_name: "Ana Lestari" }, subject_name: null, field: "highlights", reason: "She did.", edited_by_name: "Teacher", created_at: "2026-11-02T00:00:00Z" }])],
     });
     const edits = new ClassNarrativeEditsState(CLASS, "2026-11", narrative(NarrativeKind.MONTHLY));
-    Object.assign(edits, { studentId: ANA, subjectId: MATH, field: NarrativePart.ACCOMPLISHMENTS, text: " Ana leads. ", reason: " She did. " });
+    Object.assign(edits, { studentId: ANA, subjectId: MATH, field: NarrativePart.HIGHLIGHTS, text: " Ana leads. ", reason: " She did. " });
     await edits.save();
     const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/custom"))!;
-    expect(JSON.parse(String(init.body))).toEqual({ field: "accomplishments", subject_id: MATH, text: "Ana leads.", reason: "She did." });
+    expect(JSON.parse(String(init.body))).toEqual({ field: "highlights", text: "Ana leads.", reason: "She did." });
     expect(edits.pending).toHaveLength(1);
     expect(edits.text).toBe("");
   });

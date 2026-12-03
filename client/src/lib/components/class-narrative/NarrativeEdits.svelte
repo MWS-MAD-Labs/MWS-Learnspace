@@ -1,7 +1,7 @@
 <script lang="ts">
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import { Button, Card, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativePart } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NarrativeKind, NARRATIVE_PART_LABEL, NarrativePart } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -29,7 +29,7 @@
     {#if writes}
       <p class="muted">{ClassNarrativeText.EDITS_NOTE}</p>
       <Select id="edit-student" label={ClassNarrativeText.EDIT_STUDENT} options={students} value={edits.studentId} onchange={(value) => (edits.studentId = value)} />
-      <Select id="edit-subject" label={ClassNarrativeText.EDIT_SUBJECT} options={subjects} value={edits.subjectId} onchange={(value) => edits.pick(value)} />
+      {#if edits.kind !== NarrativeKind.MONTHLY}<Select id="edit-subject" label={ClassNarrativeText.EDIT_SUBJECT} options={subjects} value={edits.subjectId} onchange={(value) => edits.pick(value)} />{/if}
       <Select id="edit-part" label={ClassNarrativeText.EDIT_PART} options={parts} value={edits.field} onchange={(value) => (edits.field = value as NarrativePart | "")} />
       {#if !withSubject}<p class="muted">{ClassNarrativeText.EDIT_PART_HOMEROOM}</p>{/if}
       <Textarea id="edit-text" label={ClassNarrativeText.EDIT_TEXT} rows={5} maxlength={max} bind:value={edits.text} />

@@ -1,29 +1,60 @@
 import { describe, expect, it } from "vitest";
-import { NarrativeKind, NarrativePart, NarrativeProblem } from "#lib/constants/class-narrative.ts";
+import { NarrativeDoneProblem, NarrativeKind, NarrativePart, NarrativeProblem } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { addGroup, availableFor, draftOf, freeLevels, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, fillObjective, freeLevels, setObjectiveStudents, summaryDoneProblemsOf, unleveled, withoutLevel, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
 const BUDI = { id: "b", full_name: "Budi Santoso" };
-const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({ subject_id: "s", subject_name: "Science", homeroom_held: false, focus: "Focus.", objectives: [], version: 2, done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [], ...overrides });
+const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({ subject_id: "s", subject_name: "Science", homeroom_held: false, focus: "Focus.", objectives: [], objective_levels: {}, version: 2, done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [], ...overrides });
 const empty: SubjectDraft = { focus: "", objectives: [], groups: [] };
 
 describe("the draft of a narrative", () => {
   it("sends the objectives with their ids, trimmed and without the empty ones, and calls too long an objective over the limit", () => {
-    const draft = { ...draftOf(subject({ objectives: [{ id: "o1", text: "  One " }, { id: "o2", text: " " }] })) };
-    expect(requestOf(draft, 2).objectives).toEqual([{ id: "o1", text: "One" }]);
-    expect(problemsOf({ ...draft, objectives: [{ id: "o1", text: "x".repeat(LIMITS.REPORT_OBJECTIVE_MAX + 1) }] })).toContain(NarrativeProblem.TOO_LONG);
+    const draft = { ...draftOf(subject({ objectives: [{ id: "o1", text: "  One " }, { id: "o2", text: " " }], objective_levels: { o1: { a: 3, b: 0 } } })) };
+    expect(requestOf(draft, 2).objectives).toEqual([{ id: "o1", text: "One", levels: { a: 3, b: 0 } }]);
+    expect(problemsOf({ ...draft, objectives: [{ id: "o1", text: "x".repeat(LIMITS.REPORT_OBJECTIVE_MAX + 1), levels: {} }] })).toContain(NarrativeProblem.TOO_LONG);
   });
 
-  it("holds all the parts for a homeroom subject and only the accomplishments for another", () => {
-    expect(partsOf({ homeroom_held: true })).toHaveLength(6);
-    expect(partsOf({ homeroom_held: false })).toEqual([NarrativePart.ACCOMPLISHMENTS]);
+  it("writes no words for a monthly subject: only its objectives and the level of each student at each", () => {
+    expect(partsOf()).toEqual([]);
+    expect(partsOf(NarrativeKind.MONTHLY)).toEqual([]);
+  });
+
+  it("puts each student at one level of an objective, moving them from the level they were at, and says who has none", () => {
+    const draft: SubjectDraft = { focus: "F", objectives: [{ id: "o1", text: "One", levels: {} }, { id: "o2", text: "Two", levels: {} }], groups: [] };
+    const students = [ANA, BUDI];
+    expect(unleveled(draft, students)).toBe(4);
+    let next = setObjectiveStudents(draft, "o1", 3, ["a"]);
+    next = setObjectiveStudents(next, "o1", 0, ["b", "a"]);
+    expect(next.objectives[0]!.levels).toEqual({ a: 0, b: 0 });
+    expect(next.objectives[1]!.levels).toEqual({});
+    expect(withoutLevel(next.objectives[1]!, students)).toEqual(students);
+    expect(unleveled(next, students)).toBe(2);
+    expect(fillObjective(next, "o2", 2, students).objectives[1]!.levels).toEqual({ a: 2, b: 2 });
+    expect(requestOf(next, 1).groups).toEqual([]);
+  });
+
+  it("is ready to mark as done once the focus, an objective and every level are there, for a monthly subject", () => {
+    const students = [ANA, BUDI];
+    const base: SubjectDraft = { focus: "F", objectives: [{ id: "o1", text: "One", levels: { a: 3 } }], groups: [] };
+    expect(doneProblemsOf({ ...base, focus: " " }, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.NO_FOCUS, NarrativeDoneProblem.LEVELS_MISSING]);
+    expect(doneProblemsOf({ ...base, objectives: [] }, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.NO_OBJECTIVES]);
+    expect(doneProblemsOf(base, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
+    expect(doneProblemsOf({ ...base, objectives: [{ id: "o1", text: "One", levels: { a: 3, b: 0 } }] }, NarrativeKind.MONTHLY, students)).toEqual([]);
+  });
+
+  it("asks the homeroom summary for every student in a level and every part of every level", () => {
+    const students = [ANA, BUDI];
+    const words = { [NarrativePart.HIGHLIGHTS]: "h", [NarrativePart.AREAS_OF_GROWTH]: "a", [NarrativePart.GOALS_NEXT_MONTH]: "g", [NarrativePart.CLASSROOM_SUPPORT]: "c", [NarrativePart.PARENTAL_SUPPORT]: "p", [NarrativePart.CLOSING]: "x", [NarrativePart.ACCOMPLISHMENTS]: "" };
+    expect(summaryDoneProblemsOf(empty, students)).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
+    expect(summaryDoneProblemsOf({ ...empty, groups: [{ level: 2, is_rest: true, student_ids: [], texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } }] }, students)).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
+    expect(summaryDoneProblemsOf({ ...empty, groups: [{ level: 2, is_rest: true, student_ids: [], texts: words }] }, students)).toEqual([]);
   });
 
   it("gives every activity of a Mid Semester or Semester report the five texts, with no goals", () => {
     for (const kind of [NarrativeKind.MID_SEMESTER, NarrativeKind.SEMESTER]) {
-      expect(partsOf({ homeroom_held: false }, kind)).toEqual([NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING]);
+      expect(partsOf(kind)).toEqual([NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING]);
     }
     expect(readKind("SEMESTER")).toBe(NarrativeKind.SEMESTER);
     expect(readKind("nonsense")).toBe(NarrativeKind.MONTHLY);

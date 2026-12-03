@@ -1,5 +1,5 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeEditsRevisionPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath } from "#lib/constants/api.ts";
+import { classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeEditsRevisionPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
 import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { classNarrativeResponseSchema, narrativeStatusesResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
@@ -23,7 +23,7 @@ export async function fetchNarrativeReviews(classId: string, key: string, kind: 
   return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
 }
 
-export type NarrativeSaveBody = { expected_version: number; focus: string; objectives: { id: string; text: string }[]; groups: { level: number; is_rest: boolean; student_ids: string[]; texts: Record<string, string> }[] };
+export type NarrativeSaveBody = { expected_version: number; focus: string; objectives: { id: string; text: string; levels: Record<string, number> }[]; groups: { level: number; is_rest: boolean; student_ids: string[]; texts: Record<string, string> }[] };
 
 export async function saveNarrativeSubject(classId: string, key: string, subjectId: string, body: NarrativeSaveBody, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<ClassNarrative>> {
   return change(await putJsonWithRefresh(classNarrativeSubjectPath(classId, key, subjectId, kind), body), [HttpStatus.OK], parse);
@@ -35,6 +35,18 @@ export async function markNarrativeDone(classId: string, key: string, subjectId:
 
 export async function reopenNarrative(classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
   return change(await postJsonWithRefresh(classNarrativeReopenPath(classId, key, subjectId, kind), {}), [HttpStatus.OK], () => true as const);
+}
+
+export async function saveNarrativeSummary(classId: string, key: string, body: { expected_version: number; groups: NarrativeSaveBody["groups"] }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<ClassNarrative>> {
+  return change(await putJsonWithRefresh(classNarrativeSummaryPath(classId, key, kind), body), [HttpStatus.OK], parse);
+}
+
+export async function markSummaryDone(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(classNarrativeSummaryDonePath(classId, key, kind), {}), [HttpStatus.OK], () => true as const);
+}
+
+export async function reopenSummary(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(classNarrativeSummaryReopenPath(classId, key, kind), {}), [HttpStatus.OK], () => true as const);
 }
 
 export type NarrativeApplied = { written: number; kept: number; too_long: number } | null;
