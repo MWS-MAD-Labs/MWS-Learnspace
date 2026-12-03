@@ -2193,6 +2193,8 @@ enum ClassNarrativeDecision {
   SUBMITTED
   APPROVED
   REVISION_REQUESTED
+  // The editor sent back parts written for single students: they went back to the words of the narrative.
+  EDIT_REVISION_REQUESTED
 }
 
 model ClassNarrative {

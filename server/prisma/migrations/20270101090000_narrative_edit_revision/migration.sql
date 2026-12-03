@@ -1,0 +1,1 @@
+ALTER TYPE "ClassNarrativeDecision" ADD VALUE 'EDIT_REVISION_REQUESTED';

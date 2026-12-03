@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classNarrativeCustomPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeResetPath } from "#lib/constants/api.ts";
+import { classNarrativeCustomPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeEditsRevisionPath, classNarrativeResetPath } from "#lib/constants/api.ts";
 import { NarrativeKind, NarrativePart } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
@@ -71,5 +71,27 @@ describe("the parts changed for one student", () => {
     await edits.reviewAll();
     expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some(([url]) => url.endsWith("/custom-edits/review"))).toBe(true);
     expect(edits.pending).toEqual([]);
+  });
+
+  it("sends a part back with a reason that must be written, and reads the list and the trail again", async () => {
+    const edit = { id: EDIT, student: { id: ANA, full_name: "Ana" }, subject_name: "Math", field: "closing", reason: "r", edited_by_name: "T", created_at: "" };
+    const load = vi.fn(async () => undefined);
+    const fetchMock = mockApi({
+      [classNarrativeEditsRevisionPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok({ revised: 1 })],
+      [classNarrativeEditsPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok([])],
+    });
+    const edits = new ClassNarrativeEditsState(CLASS, SEMESTER, { ...narrative(NarrativeKind.SEMESTER), load } as unknown as ClassNarrativeState);
+    edits.pending = [edit];
+    edits.openRevise(edit);
+    expect(edits.canRevise).toBe(false);
+    await edits.submitRevise();
+    expect(fetchMock).not.toHaveBeenCalled();
+    edits.comment = " Keep the class words. ";
+    await edits.submitRevise();
+    const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/custom-edits/revision"))!;
+    expect(JSON.parse(String(init.body))).toEqual({ ids: [EDIT], comment: "Keep the class words." });
+    expect(edits.revising).toBeNull();
+    expect(edits.pending).toEqual([]);
+    expect(load).toHaveBeenCalledOnce();
   });
 });

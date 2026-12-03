@@ -61,6 +61,12 @@ export class ClassNarrativeController {
 
   pending = async (c: C) => c.json({ data: await ClassNarrativeEditService.pending(this.target(c), c.get("principal")) });
 
+  reviseEdits = async (c: C) => {
+    const target = this.target(c);
+    const request = Validation.validate(ClassNarrativeValidation.REVISE_EDITS, await c.req.json().catch(() => null));
+    return c.json({ data: { revised: await ClassNarrativeEditService.reviseEdits(target, request, c.get("principal")) } });
+  };
+
   review = async (c: C) => {
     const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.REVIEW, await c.req.json().catch(() => null));

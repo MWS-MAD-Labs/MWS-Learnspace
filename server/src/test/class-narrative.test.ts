@@ -191,4 +191,21 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(back.body.data!.subjects.find((row) => row.subject.id === math)!.highlight).toBe("ana does well.");
     expect((await reset(editor, EDITOR)).status).toBe(404);
   });
+  it("is sent back by the editor with a reason: the part returns to the narrative and the trail says which and why", async () => {
+    const root = `/api/classes/${classId}/monthly-reports/${MONTH}`;
+    const own = { field: "accomplishments", subject_id: math, text: "Ana did something else.", reason: "She asked." };
+    expect((await call("PUT", `${root}/students/${ana}/custom`, homeroom, own)).status).toBe(200);
+    const pending = await call<{ id: string }[]>("GET", `${root}/custom-edits`, editor, undefined, EDITOR);
+    const ids = pending.body.data!.map((row) => row.id);
+    const revise = (person: TestPerson, permissions: Permission[], body: object) => call<{ revised: number }>("POST", `${root}/custom-edits/revision`, person, body, permissions);
+    expect((await revise(editor, EDITOR, { ids })).status).toBe(400);
+    expect((await revise(homeroom, WRITER, { ids, comment: "No." })).status).toBe(403);
+    expect((await revise(editor, EDITOR, { ids, comment: "Keep the class words." })).body.data).toEqual({ revised: 1 });
+    expect((await student(ana)).subjects.find((row) => row.subject.id === math)!.highlight).toBe("ana does well.");
+    expect((await call<unknown[]>("GET", `${root}/custom-edits`, editor, undefined, EDITOR)).body.data).toEqual([]);
+    const trail = await call<{ decision: string; comment: string }[]>("GET", `${base()}/reviews`, homeroom);
+    expect(trail.body.data![0]).toMatchObject({ decision: "EDIT_REVISION_REQUESTED" });
+    expect(trail.body.data![0]!.comment).toContain("Ana Lestari");
+    expect(trail.body.data![0]!.comment).toContain("Keep the class words.");
+  });
 });

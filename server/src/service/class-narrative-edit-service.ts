@@ -1,4 +1,4 @@
-import { ClassReportDeliveryState } from "../generated/prisma/client";
+import { ClassNarrativeDecision, ClassReportDeliveryState } from "../generated/prisma/client";
 import { ClassReportErrorMessage, ClassReportStatus, type PeriodKind } from "../constants/class-report";
 import { ClassNarrativeErrorMessage, NarrativePart } from "../constants/class-narrative";
 import { AuthErrorMessage } from "../constants/auth";
@@ -10,7 +10,7 @@ import type { StudentReportResponse } from "../model/class-report-model";
 import type { MidStudentReportResponse } from "../model/mid-semester-report-model";
 import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
-import type { EditNarrativePartRequest, ResetNarrativePartRequest, ReviewCustomEditsRequest } from "../validation/class-narrative-validation";
+import type { EditNarrativePartRequest, ResetNarrativePartRequest, ReviewCustomEditsRequest, ReviseCustomEditsRequest } from "../validation/class-narrative-validation";
 import { ClassNarrativeService, isPeriod, type NarrativeContext, type NarrativeTarget } from "./class-narrative-service";
 import { MidSemesterReportService } from "./mid-semester-report-service";
 import { StudentReportService } from "./student-report-service";
@@ -75,6 +75,26 @@ export class ClassNarrativeEditService {
     if (!principal.user.permissions.includes(Permission.REPORT_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     const done = await prismaClient.classReportCustomEdit.updateMany({ where: { id: { in: request.ids }, reviewed_at: null, student_report: { report_id: context.reportId } }, data: { reviewed_at: new Date(), reviewed_by_id: principal.user.id } });
     return done.count;
+  }
+
+  // The editor sends parts back: each returns to the words of the narrative and the trail of the narrative keeps who, which and why.
+  static async reviseEdits(target: NarrativeTarget, request: ReviseCustomEditsRequest, principal: AuthPrincipal): Promise<number> {
+    const context = await ClassNarrativeService.context(target, principal);
+    if (!principal.user.permissions.includes(Permission.REPORT_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    const rows = await prismaClient.classReportCustomEdit.findMany({
+      where: { id: { in: request.ids }, reviewed_at: null, student_report: { report_id: context.reportId } },
+      select: { subject_key: true, field: true, student_report: { select: { student_id: true, student: { select: { full_name: true } } } } },
+    });
+    if (rows.length === 0) throw new ResponseError(404, ClassNarrativeErrorMessage.EDIT_NOT_FOUND);
+    const names = new Map((await prismaClient.subject.findMany({ where: { id: { in: rows.map((row) => row.subject_key).filter((key) => key !== "") } }, select: { id: true, name: true } })).map((row) => [row.id, row.name]));
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, version: true } });
+    if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
+    for (const row of rows) {
+      await ClassNarrativeEditService.reset(target, row.student_report.student_id, { field: row.field as NarrativePart, ...(row.subject_key !== "" ? { subject_id: row.subject_key } : {}) }, principal);
+      const where = [row.student_report.student.full_name, names.get(row.subject_key), row.field.replace(/_/g, " ")].filter(Boolean).join(", ");
+      await prismaClient.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.EDIT_REVISION_REQUESTED, comment: `${where}: ${request.comment}`, narrative_version: narrative.version, actor_id: principal.user.id } });
+    }
+    return rows.length;
   }
 
   private static studentOf(context: NarrativeContext, studentId: string, principal: AuthPrincipal): Promise<StudentReportResponse | MidStudentReportResponse> {

@@ -138,7 +138,7 @@ export function narrativeMonths(month: string, before = 6, after = 5): string[] 
   });
 }
 
-const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested" };
+const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", EDIT_REVISION_REQUESTED: "Student Edit Sent Back" };
 
 export function narrativeTrail(reviews: readonly NarrativeReview[]) {
   return reviews.map((entry, index) => ({

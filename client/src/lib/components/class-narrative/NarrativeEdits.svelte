@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import { Button, Card, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativePart } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -47,6 +48,7 @@
             <span>{edit.reason}</span>
             <span class="muted">{edit.edited_by_name}</span>
             {#if writes || manages}<Button label={ClassNarrativeText.EDIT_RESET} variant={ButtonVariant.OUTLINE} onclick={() => void edits.reset(edit)} />{/if}
+            {#if manages}<Button label={ClassNarrativeText.EDIT_REVISE} variant={ButtonVariant.OUTLINE} onclick={() => edits.openRevise(edit)} />{/if}
           </li>
         {/each}
       </ul>
@@ -54,6 +56,23 @@
     {/if}
   </section>
 </Card>
+
+<RevisionDialog
+  id="narrative-edit-revision"
+  title={ClassNarrativeText.EDIT_REVISE_TITLE}
+  commentLabel={ClassNarrativeText.EDIT_REVISE_COMMENT}
+  closeLabel={ClassNarrativeText.CLOSE}
+  confirmLabel={ClassNarrativeText.EDIT_REVISE_CONFIRM}
+  open={edits.revising !== null}
+  comment={edits.comment}
+  maxLength={edits.maxComment}
+  refusal={edits.refusal}
+  saving={edits.working}
+  canSubmit={edits.canRevise}
+  oncomment={(value) => (edits.comment = value)}
+  onsubmit={() => void edits.submitRevise()}
+  onclose={() => edits.closeRevise()}
+/>
 
 <style lang="scss">
   .edits {

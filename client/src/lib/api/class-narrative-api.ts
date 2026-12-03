@@ -1,5 +1,5 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath } from "#lib/constants/api.ts";
+import { classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeEditsRevisionPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath } from "#lib/constants/api.ts";
 import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { classNarrativeResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
@@ -66,4 +66,9 @@ export async function resetCustomEdit(classId: string, key: string, studentId: s
 
 export async function reviewCustomEdits(classId: string, key: string, ids: string[], kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
   return change(await postJsonWithRefresh(classNarrativeEditsReviewPath(classId, key, kind), { ids }), [HttpStatus.OK], () => true as const);
+}
+
+// The editor sends a part back with the reason: it returns to the words of the narrative.
+export async function reviseCustomEdits(classId: string, key: string, ids: string[], comment: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(classNarrativeEditsRevisionPath(classId, key, kind), { ids, comment }), [HttpStatus.OK], () => true as const);
 }

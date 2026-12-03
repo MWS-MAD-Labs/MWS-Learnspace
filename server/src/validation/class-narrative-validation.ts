@@ -67,6 +67,9 @@ export class ClassNarrativeValidation {
   // The editor marks the parts written for students as looked at.
   static readonly REVIEW = z.object({ ids: z.array(z.uuid()).min(1).max(LIMITS.REPORT_FILL_ENTRIES_MAX) }).strict();
 
+  // The editor sends parts written for students back, with why: they return to the words of the narrative.
+  static readonly REVISE_EDITS = z.object({ ids: z.array(z.uuid()).min(1).max(LIMITS.REPORT_FILL_ENTRIES_MAX), comment: z.string().trim().min(1, ClassNarrativeErrorMessage.REASON_REQUIRED).max(LIMITS.REPORT_COMMENT_MAX) }).strict();
+
   static readonly CUSTOM_REASON = z.string().trim().min(1, ClassNarrativeErrorMessage.REASON_REQUIRED).max(LIMITS.NARRATIVE_CUSTOM_REASON_MAX);
 }
 
@@ -74,4 +77,5 @@ export type SaveNarrativeSubjectRequest = z.infer<typeof ClassNarrativeValidatio
 export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DECIDE>;
 export type EditNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.EDIT>;
 export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.RESET>;
+export type ReviseCustomEditsRequest = z.infer<typeof ClassNarrativeValidation.REVISE_EDITS>;
 export type ReviewCustomEditsRequest = z.infer<typeof ClassNarrativeValidation.REVIEW>;
