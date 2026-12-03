@@ -41,7 +41,6 @@ export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
 export const SUMMARY_PARTS: readonly NarrativePart[] = [NarrativePart.HIGHLIGHTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 // The key the drafts keep the homeroom summary under, next to the subjects.
 export const SUMMARY_KEY = "summary";
-export const NOT_ASSESSED = 0;
 
 // A Mid Semester or Semester activity has the five texts of the report, with no goals for next month.
 export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
@@ -72,7 +71,7 @@ export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
   [NarrativeDoneProblem.NO_OBJECTIVES]: "Add at least one objective",
   [NarrativeDoneProblem.STUDENTS_LEFT_OUT]: "Put every student in a level, or add The Rest",
   [NarrativeDoneProblem.TEXT_MISSING]: "Fill every text of every level",
-  [NarrativeDoneProblem.LEVELS_MISSING]: "Give every student a level at every objective, or mark Not Assessed",
+  [NarrativeDoneProblem.LEVELS_MISSING]: "Give every student a level at every objective",
 };
 
 export const NARRATIVE_PROBLEM_TEXT: Record<NarrativeProblem, string> = {
@@ -145,8 +144,7 @@ export enum ClassNarrativeText {
   WRITTEN_BY = "Written by",
   NOT_STARTED = "Not Started",
   BEFORE_DONE = "Before it can be marked as done:",
-  OBJECTIVE_START = "For each objective, put every student at a level, or in Not Assessed if the objective does not apply to them. The levels go into the reports when the editor approves.",
-  NOT_ASSESSED = "Not Assessed",
+  OBJECTIVE_START = "For each objective, put every student at a level. The levels go into the reports when the editor approves.",
   LEVELS_FOR = "Levels for",
   ALL_PLACED = "Every student has a level",
   FILL_THE_REST = "Fill the Rest for",

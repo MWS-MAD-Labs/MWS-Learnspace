@@ -101,7 +101,7 @@ describe("the narrative of a class in a month", () => {
     await state.load();
     expect(state.doneProblems(SCIENCE)).toEqual(["NO_FOCUS", "NO_OBJECTIVES"]);
     expect(state.canMarkDone(SCIENCE)).toBe(false);
-    // With an objective, the students still need a level at it, or Not Assessed.
+    // With an objective, the students still need a level at it.
     state.setFocus(SCIENCE, "Plants.");
     state.addObjective(SCIENCE);
     state.setObjective(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, "Name the parts");

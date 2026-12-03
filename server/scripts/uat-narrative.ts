@@ -29,10 +29,9 @@ const OBJECTIVES: Record<string, string[]> = {
   PBL: ["Plan the steps of a small project with the group", "Present what the group made and what was learned"],
 };
 
-// What a student gets at an objective: the first of the class are ahead, a few need support, one is not assessed at the last objective of each subject, and the
+// What a student gets at an objective: the first of the class are ahead, a few need support, and the
 // level differs from one objective to the next so the report shows it.
-const levelAt = (studentIndex: number, objectiveIndex: number, last: boolean, total: number) => {
-  if (last && studentIndex === total - 1) return 0;
+const levelAt = (studentIndex: number, objectiveIndex: number) => {
   const base = studentIndex < 4 ? 3 : studentIndex < 6 ? 1 : 2;
   return Math.min(3, Math.max(1, base + (((studentIndex + objectiveIndex) % 3) - 1 === 0 ? 0 : objectiveIndex % 2 === 0 ? 0 : studentIndex % 2 === 0 ? -1 : 1)));
 };
@@ -86,7 +85,7 @@ try {
       {
         expected_version: own.version,
         focus: `In ${month} the class worked on ${subject.subject_name} through hands-on activities, short discussions and practice tasks.`,
-        objectives: texts.map((text, objectiveIndex) => ({ text, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, objectiveIndex, objectiveIndex === texts.length - 1, ids.length)])) })),
+        objectives: texts.map((text, objectiveIndex) => ({ text, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, objectiveIndex)])) })),
         groups: [],
       },
       writer,

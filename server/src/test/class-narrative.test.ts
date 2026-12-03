@@ -44,7 +44,7 @@ const base = () => `${root()}/narrative`;
 const group = (level: number, student_ids: string[], texts: object, is_rest = false) => ({ level, is_rest, student_ids, texts });
 
 // A monthly subject writes its focus, its objectives and the level of every student at each (0 for a student the objective does not assess).
-const objectivesOf = (levels: [Record<string, number>, Record<string, number>] = [{ [ana]: 3, [budi]: 0 }, { [ana]: 2, [budi]: 1 }]) => [
+const objectivesOf = (levels: [Record<string, number>, Record<string, number>] = [{ [ana]: 3, [budi]: 1 }, { [ana]: 2, [budi]: 1 }]) => [
   { text: "One", levels: levels[0] },
   { text: "Two", levels: levels[1] },
 ];
@@ -93,13 +93,14 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await save(homeroom, math, 0, objectivesOf(), "Focus.", { groups: [group(3, [ana], { accomplishments: "x" })] })).status).toBe(400);
     expect((await save(homeroom, math, 0, [{ text: "One", levels: { "00000000-0000-4000-8000-000000000000": 2 } }])).status).toBe(400);
     expect((await save(homeroom, math, 0, [{ text: "One", levels: { [ana]: 4 } }])).status).toBe(400);
+    expect((await save(homeroom, math, 0, [{ text: "One", levels: { [ana]: 0 } }])).status).toBe(400);
     const first = await save(homeroom, math, 0);
     expect(first.status).toBe(200);
     expect(first.body.data!.status).toBe("DRAFT");
     const own = first.body.data!.subjects.find((row) => row.subject_id === math)!;
     expect(own).toMatchObject({ version: 1, focus: "Focus.", can_write: true });
     // The levels are kept by the id the objective was given.
-    expect(own.objective_levels).toEqual({ [own.objectives[0]!.id]: { [ana]: 3, [budi]: 0 }, [own.objectives[1]!.id]: { [ana]: 2, [budi]: 1 } });
+    expect(own.objective_levels).toEqual({ [own.objectives[0]!.id]: { [ana]: 3, [budi]: 1 }, [own.objectives[1]!.id]: { [ana]: 2, [budi]: 1 } });
     expect((await save(homeroom, math, 0)).status).toBe(409);
     expect((await save(homeroom, math, 1)).status).toBe(200);
   });
@@ -220,10 +221,10 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // The objectives the narrative wrote become the ones of the report, with the ids it gave them.
     const objectives = (await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { objectives: true } })).objectives as { id: string; text: string }[];
     expect(objectives.map((objective) => objective.text)).toEqual(["One", "Two"]);
-    // Each student has the level the narrative gave at each objective; Budi is not assessed at the first.
+    // Each student has the level the narrative gave at each objective.
     const levelsOf = async (studentId: string, subject = math) => (await prismaClient.studentReportSubject.findFirstOrThrow({ where: { subject_id: subject, student_report: { student_id: studentId, report_id: report.id } }, select: { levels: true } })).levels;
     expect(await levelsOf(ana)).toEqual({ [objectives[0]!.id]: 3, [objectives[1]!.id]: 2 });
-    expect(await levelsOf(budi)).toEqual({ [objectives[1]!.id]: 1 });
+    expect(await levelsOf(budi)).toEqual({ [objectives[0]!.id]: 1, [objectives[1]!.id]: 1 });
     const anaReport = await student(ana);
     expect(anaReport).toMatchObject({ highlights: "ana shone brightly.", areas_of_growth: "ana is learning to plan.", closing: "Keep going, ana!" });
     expect(anaReport.subjects.find((row) => row.subject.id === math)!.highlight).toBe("");

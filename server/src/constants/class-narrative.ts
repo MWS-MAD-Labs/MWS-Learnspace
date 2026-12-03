@@ -14,8 +14,6 @@ export enum NarrativePart {
 export const NARRATIVE_LEVELS = [1, 2, 3] as const;
 
 // The level of a student at an objective: one of the three, or 0 when the objective does not assess the student.
-export const OBJECTIVE_LEVELS = [0, 1, 2, 3] as const;
-export const NOT_ASSESSED = 0;
 
 export enum ClassNarrativeErrorMessage {
   INVALID_SUBJECT_ID = "Invalid subject id",

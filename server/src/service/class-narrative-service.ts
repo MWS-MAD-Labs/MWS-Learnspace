@@ -1,7 +1,7 @@
 import { doneProblems, summaryProblems } from "./class-narrative-done";
 import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
-import { ClassNarrativeErrorMessage, NarrativePart, NOT_ASSESSED } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NarrativePart, NARRATIVE_LEVELS } from "../constants/class-narrative";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
@@ -434,7 +434,7 @@ export class ClassNarrativeService {
       const own: Record<string, number> = {};
       for (const objective of subject.objectives as unknown as ReportObjective[]) {
         const level = byObjective[objective.id]?.[studentId];
-        if (level !== undefined && level !== NOT_ASSESSED) own[objective.id] = level;
+        if (level !== undefined && (NARRATIVE_LEVELS as readonly number[]).includes(level)) own[objective.id] = level;
       }
       levels.set(subject.subject_id, own);
     }

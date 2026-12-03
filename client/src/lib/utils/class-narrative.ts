@@ -1,4 +1,4 @@
-import { ClassNarrativeText, NarrativeDoneProblem, NARRATIVE_LEVELS, NOT_ASSESSED, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeDoneProblem, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
@@ -9,7 +9,7 @@ import type { ClassNarrative, NarrativeReview, NarrativeSubject, NarrativeSummar
 import type { NarrativeSaveBody } from "#lib/api/class-narrative-api.ts";
 
 export type GroupDraft = { level: number; is_rest: boolean; student_ids: string[]; texts: Record<NarrativePart, string> };
-// `levels` is the level of each student at the objective, by student: 0 is Not Assessed, and a student with no entry has none yet.
+// `levels` is the level of each student at the objective, by student; a student with no entry has none yet.
 export type ObjectiveRow = { id: string; text: string; levels: Record<string, number> };
 export type SubjectDraft = { focus: string; objectives: ObjectiveRow[]; groups: GroupDraft[] };
 export type StudentRow = { id: string; full_name: string };
@@ -222,7 +222,7 @@ export const withStatus = (value: string, label: string, status: string | undefi
   hint: (status && STATUS_WORD[status]) || ClassNarrativeText.NOT_STARTED,
 });
 
-// The students put at a level of an objective (0 for Not Assessed), in the order of the class.
+// The students put at a level of an objective in the order of the class.
 export const studentsAt = (row: ObjectiveRow, level: number, students: readonly StudentRow[]): StudentRow[] => students.filter((student) => row.levels[student.id] === level);
 
 // The students with no level yet at the objective.
@@ -247,7 +247,6 @@ export const fillObjective = (draft: SubjectDraft, objectiveId: string, level: n
   objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(withoutLevel(row, students).map((student) => [student.id, level])) } } : row)),
 });
 
-export { NOT_ASSESSED };
 
 const groupProblems = (draft: SubjectDraft, parts: readonly NarrativePart[], students: readonly StudentRow[]): NarrativeDoneProblem[] => {
   const found: NarrativeDoneProblem[] = [];

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
 import { ClassReportKind } from "../generated/prisma/client";
-import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart, OBJECTIVE_LEVELS } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
 const level = z.number().int().refine((value) => (NARRATIVE_LEVELS as readonly number[]).includes(value));
@@ -21,7 +21,7 @@ const group = z
   .refine((value) => (value.texts[NarrativePart.CLOSING]?.length ?? 0) <= LIMITS.REPORT_CLOSING_MAX, { message: ClassNarrativeErrorMessage.CLOSING_TOO_LONG, path: ["texts"] });
 
 // The level of each student at one objective, by student: 0 when the objective does not assess the student.
-const objectiveLevels = z.record(z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID), z.number().int().refine((value) => (OBJECTIVE_LEVELS as readonly number[]).includes(value)));
+const objectiveLevels = z.record(z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID), z.number().int().refine((value) => (NARRATIVE_LEVELS as readonly number[]).includes(value)));
 
 const part = z.enum(NarrativePart);
 const unique = <T>(values: T[]) => new Set(values).size === values.length;
