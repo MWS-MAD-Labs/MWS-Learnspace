@@ -8,7 +8,7 @@
 {#if steps.length === 0}
   <p class="muted">{empty}</p>
 {:else}
-  <dl class="read">
+  <dl class="trail">
     {#each steps as step (step.key)}
       <div>
         <dt>{step.when}</dt>
@@ -23,6 +23,11 @@
 {/if}
 
 <style lang="scss">
+  // The rows of a date and its words, the same wherever the trail stands, in a section of a document or on a card of its own.
+  .trail {
+    @include iep-detail-list(12rem);
+  }
+
   dd {
     display: flex;
     flex-direction: column;

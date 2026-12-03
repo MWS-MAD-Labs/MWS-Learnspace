@@ -93,10 +93,12 @@
         <DeliveryTrack steps={narrativeTrack(state.narrative, state.reviews)} caption={ClassNarrativeText.NEXT_CAPTION} resendLabel="" />
       </section>
     </Card>
-    <section aria-labelledby="narrative-trail">
-      <h2 id="narrative-trail">{ClassNarrativeText.TRAIL}</h2>
-      <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
-    </section>
+    <Card>
+      <section aria-labelledby="narrative-trail">
+        <h2 id="narrative-trail">{ClassNarrativeText.TRAIL}</h2>
+        <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
+      </section>
+    </Card>
   {/if}
 </section>
 
