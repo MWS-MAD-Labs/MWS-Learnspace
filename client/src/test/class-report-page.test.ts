@@ -223,9 +223,10 @@ describe("the document of a student for the month", () => {
       [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(true, null))],
     });
     render(StudentPage);
-    await screen.findByText(/The narrative of the class is not approved yet/);
+    await screen.findAllByText("Waiting for the narrative");
     expect(screen.queryByRole("button", { name: "Edit Section: Mathematics" })).toBeNull();
-    expect(screen.getByText(/The narrative of the class is not approved yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/not approved yet/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Narrative" })).toBeNull();
     expect(screen.getAllByText("Waiting for the narrative").length).toBeGreaterThan(0);
   });
 
@@ -238,7 +239,7 @@ describe("the document of a student for the month", () => {
     await screen.findByText("Identify parts of a circle");
     expect(screen.queryByRole("button", { name: "Edit Section: Mathematics" })).toBeNull();
     expect(screen.queryByLabelText("Highlights")).toBeNull();
-    expect(screen.getAllByRole("link", { name: "Edit for One Student" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Narrative" }).length).toBeGreaterThan(0);
     expect(screen.getAllByLabelText("Emerging")).toHaveLength(1);
   });
 

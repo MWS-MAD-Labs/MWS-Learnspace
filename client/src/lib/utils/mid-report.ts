@@ -19,11 +19,22 @@ export function readSemester(asked: string | null, semesters: readonly Semester[
 }
 
 // The card of semesters beside the report, as the card of months is beside the monthly one: the one looked at says where its report stands.
-export function midRailRows(semesters: readonly Semester[], selected: string, status: ClassReportStatus | null, studentsDone: StageLevel = StageLevel.NONE, kind: PeriodKind = PeriodKind.MID_SEMESTER): MonthPanelRow[] {
+// How far a semester stood when it was last looked at: the rail keeps it for the semesters that are not the one in view.
+export type SemesterStand = { status: ClassReportStatus; stage: StageLevel };
+const stands = new Map<string, SemesterStand>();
+const standKey = (classId: string, kind: PeriodKind, semesterId: string) => `${classId}:${kind}:${semesterId}`;
+export const rememberStand = (classId: string, kind: PeriodKind, semesterId: string, status: ClassReportStatus, studentsDone: StageLevel) =>
+  void stands.set(standKey(classId, kind, semesterId), { status, stage: status === ClassReportStatus.DRAFT ? studentsDone : statusLevel(status) });
+export const recallStand = (classId: string, kind: PeriodKind, semesterId: string): SemesterStand | undefined => stands.get(standKey(classId, kind, semesterId));
+
+export function midRailRows(semesters: readonly Semester[], selected: string, status: ClassReportStatus | null, studentsDone: StageLevel = StageLevel.NONE, kind: PeriodKind = PeriodKind.MID_SEMESTER, recall: (semesterId: string) => SemesterStand | undefined = () => undefined): MonthPanelRow[] {
   return semesters.map((semester) => {
     const here = semester.id === selected && status !== null;
-    const word = here ? STATUS_LABEL[status] : PERIOD_KIND_CONFIG[kind].title;
-    return { month: semester.id, label: semester.name, item: null, word, stages: [here ? (status === ClassReportStatus.DRAFT ? studentsDone : statusLevel(status)) : StageLevel.NONE], title: `${semester.name}: ${word}`, hasPlan: true };
+    const kept = here ? undefined : recall(semester.id);
+    const shown = here ? status : (kept?.status ?? null);
+    const word = shown ? STATUS_LABEL[shown] : PERIOD_KIND_CONFIG[kind].title;
+    const stage = here ? (status === ClassReportStatus.DRAFT ? studentsDone : statusLevel(status)) : (kept?.stage ?? StageLevel.NONE);
+    return { month: semester.id, label: semester.name, item: null, word, stages: [stage], title: `${semester.name}: ${word}`, hasPlan: true };
   });
 }
 

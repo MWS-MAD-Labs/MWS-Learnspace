@@ -66,7 +66,7 @@
           <Textarea id="mid-focus" label={MidReportText.LEARNING_FOCUS} required rows={5} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.focus} />
           <div class="insert"><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
           {/if}
-          {#if document.locks.subjects.has(entry.subject.id)}<NarrativeLockNote classId={document.classId} view={{ kind: document.kind, semester: document.semesterId }} />{/if}
+          {#if document.locks.subjects.has(entry.subject.id) && document.focus.trim() !== ""}<NarrativeLockNote classId={document.classId} view={{ kind: document.kind, semester: document.semesterId }} />{/if}
           {#each FIELDS as item (item.field)}
             {#if document.locks.subjects.has(entry.subject.id)}
               <p class="sub">{item.label}</p>

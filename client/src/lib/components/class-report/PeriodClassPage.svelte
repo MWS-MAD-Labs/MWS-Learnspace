@@ -19,7 +19,7 @@
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { periodReviewDriver } from "#lib/stores/mid-report-driver.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
-  import { midRailRows, midStudentsDone } from "#lib/utils/mid-report.ts";
+  import { midRailRows, midStudentsDone, recallStand } from "#lib/utils/mid-report.ts";
 
   // Which of the two reports of a semester the page is of.
   let { kind }: { kind: PeriodKind } = $props();
@@ -43,7 +43,7 @@
 </script>
 
 {#snippet side()}
-  <IepMonthPanel title={MidReportText.SEMESTERS} split={false} rows={midRailRows(report.semesters, report.semesterId, report.report?.status ?? null, report.overview ? midStudentsDone(report.overview) : undefined, kind)} selected={report.semesterId} onselect={(next) => goto(classMidReportRoute(classId, next, kind), { replaceState: true })} />
+  <IepMonthPanel title={MidReportText.SEMESTERS} split={false} rows={midRailRows(report.semesters, report.semesterId, report.report?.status ?? null, report.overview ? midStudentsDone(report.overview) : undefined, kind, (id) => recallStand(classId, kind, id))} selected={report.semesterId} onselect={(next) => goto(classMidReportRoute(classId, next, kind), { replaceState: true })} />
 {/snippet}
 
 {#if report.status === LoadStatus.OK && report.semesters.length === 0}

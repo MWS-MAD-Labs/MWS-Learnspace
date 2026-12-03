@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ClassReportStatus, MidProgress } from "#lib/constants/class-report.ts";
+import { ClassReportStatus, MidProgress, PeriodKind } from "#lib/constants/class-report.ts";
 import { ReportPillar } from "#lib/constants/class-report.ts";
+import { STATUS_LABEL } from "#lib/constants/class-report.ts";
 import { defaultOpenGroups, reportGroups, visibleWriters } from "#lib/utils/class-report.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
-import { midActivityNeeds, midActivityProgress, midWrittenSentence, writerInitials, midNotReadyRows, midPhotoIssue, midRailRows, midSemesters, midStudentsDone, readSemester } from "#lib/utils/mid-report.ts";
+import { midActivityNeeds, midActivityProgress, midWrittenSentence, writerInitials, midNotReadyRows, midPhotoIssue, midRailRows, midSemesters, recallStand, rememberStand, midStudentsDone, readSemester } from "#lib/utils/mid-report.ts";
 import { validAcademicYear } from "./academic-fixtures.ts";
 
 const YEAR = validAcademicYear();
@@ -29,6 +30,19 @@ describe("the semesters of a Mid Semester report", () => {
     const rows = midRailRows(midSemesters([YEAR], YEAR.id), first!.id, ClassReportStatus.APPROVED);
 
     expect(rows.map((row) => [row.label, row.word, row.stages])).toEqual([["Semester 1", "Approved", [StageLevel.FULL]], ["Semester 2", "Mid Semester", [StageLevel.NONE]]]);
+  });
+});
+
+describe("the card keeps how far a semester stood once it was looked at", () => {
+  it("shows the bar of the semester that was left, so it does not vanish when another is chosen, and is not mixed with another class or kind", () => {
+    rememberStand("c1", PeriodKind.MID_SEMESTER, first!.id, ClassReportStatus.COORDINATOR_REVIEW, StageLevel.HALF);
+    const semesters = midSemesters([YEAR], YEAR.id);
+    const rows = midRailRows(semesters, second!.id, ClassReportStatus.DRAFT, StageLevel.HALF, PeriodKind.MID_SEMESTER, (id) => recallStand("c1", PeriodKind.MID_SEMESTER, id));
+
+    expect(rows.map((row) => row.stages[0])).toEqual([StageLevel.HALF, StageLevel.HALF]);
+    expect(rows[0]!.word).toBe(STATUS_LABEL[ClassReportStatus.COORDINATOR_REVIEW]);
+    expect(recallStand("c2", PeriodKind.MID_SEMESTER, first!.id)).toBeUndefined();
+    expect(recallStand("c1", PeriodKind.SEMESTER, first!.id)).toBeUndefined();
   });
 });
 

@@ -2,7 +2,7 @@ import { PeriodKind } from "#lib/constants/class-report.ts";
 import { fetchMidOverview, fetchMidReport } from "#lib/api/class-report-api.ts";
 import { fetchAcademicYears, fetchClasses } from "#lib/api/academic-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { midSemesters, readSemester } from "#lib/utils/mid-report.ts";
+import { midStudentsDone, midSemesters, readSemester, rememberStand } from "#lib/utils/mid-report.ts";
 import type { Semester } from "#lib/validation/academic.ts";
 import type { MidOverview, MidReport } from "#lib/validation/mid-report.ts";
 
@@ -42,6 +42,7 @@ export class MidReportState {
     const overview = await fetchMidOverview(this.classId, this.semesterId, this.kind);
     if (overview.status !== LoadStatus.OK) return void (this.status = overview.status);
     this.overview = overview.data;
+    rememberStand(this.classId, this.kind, this.semesterId, report.data.status, midStudentsDone(overview.data));
     this.status = LoadStatus.OK;
   }
 }

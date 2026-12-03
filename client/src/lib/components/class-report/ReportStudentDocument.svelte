@@ -102,11 +102,10 @@
             {/snippet}
           </Table>
         {/if}
-        {#if locked && !document.narrativeApproved}<p class="muted">{ClassNarrativeText.NOT_APPROVED}</p>{/if}
         {#if !locked}
           <p class="sub">{ClassReportText.HIGHLIGHT}</p>
           {#if entry.highlight.trim() !== ""}<p class="text">{entry.highlight}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
-        {:else}
+        {:else if document.narrativeApproved}
           <NarrativeLockNote classId={document.classId} view={{ month: document.month }} />
         {/if}
       {/if}
@@ -125,7 +124,7 @@
       {:else}
         <p class="muted">{ClassNarrativeText.WAITING}</p>
       {/if}
-      {#if index === 0}<NarrativeLockNote classId={document.classId} view={{ month: document.month }} />{/if}
+      {#if index === 0 && document.narrativeApproved}<NarrativeLockNote classId={document.classId} view={{ month: document.month }} />{/if}
     </IepDocSection>
   {/each}
 
