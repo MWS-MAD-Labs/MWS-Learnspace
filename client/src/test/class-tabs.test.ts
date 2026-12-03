@@ -29,12 +29,12 @@ describe("class tabs", () => {
     expect(labels(permissions)).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.SUBJECTS, ClassTabLabel.INTERVENTIONS]);
   });
 
-  it("shows Overview first, before Students, to everyone, and Monthly Report last, to whoever reads the reports", () => {
-    expect(labels([Permission.USE, Permission.REPORT_READ])).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.SUBJECTS, ClassTabLabel.MONTHLY_REPORT, ClassTabLabel.NARRATIVE, ClassTabLabel.MID_SEMESTER, ClassTabLabel.SEMESTER]);
+  it("shows Overview first, before Students, to everyone, and the reports last, Narrative first, to whoever reads the reports", () => {
+    expect(labels([Permission.USE, Permission.REPORT_READ])).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.SUBJECTS, ClassTabLabel.NARRATIVE, ClassTabLabel.MONTHLY_REPORT, ClassTabLabel.MID_SEMESTER, ClassTabLabel.SEMESTER]);
     expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.MONTHLY_REPORT);
     expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.MID_SEMESTER);
     expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.NARRATIVE);
-    expect(visibleClassTabs([Permission.REPORT_READ], "abc").map((tab) => tab.href)).toEqual(["/classes/abc/overview", "/classes/abc", "/classes/abc/teachers", "/classes/abc/subjects", "/classes/abc/monthly-report", "/classes/abc/narrative", "/classes/abc/mid-semester", "/classes/abc/semester"]);
+    expect(visibleClassTabs([Permission.REPORT_READ], "abc").map((tab) => tab.href)).toEqual(["/classes/abc/overview", "/classes/abc", "/classes/abc/teachers", "/classes/abc/subjects", "/classes/abc/narrative", "/classes/abc/monthly-report", "/classes/abc/mid-semester", "/classes/abc/semester"]);
   });
 
   it("hides Interventions from someone without MTSS read", () => {
