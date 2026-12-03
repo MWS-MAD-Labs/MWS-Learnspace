@@ -14,7 +14,7 @@
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
   import { midActivityItems, midActivityNeeds, midSectionId } from "#lib/utils/mid-report.ts";
   import { classDeliveryBadge, classDeliveryTrack, reportTrail } from "#lib/utils/class-report-review.ts";
-  import { focusNotice, REPORT_DELIVERY_ID, REPORT_TRAIL_ID, reportGroups, studentTextNotice } from "#lib/utils/class-report.ts";
+  import { REPORT_DELIVERY_ID, REPORT_TRAIL_ID, reportGroups } from "#lib/utils/class-report.ts";
 
   // One student for the Mid Semester report as a document of numbered sections, the same card as the month of the IEP: a section for each activity, grouped under
   // the pillar of the philosophy of the school, read as it was saved and written in place with the pencil, then the gallery of the activity.
@@ -66,8 +66,7 @@
           <Textarea id="mid-focus" label={MidReportText.LEARNING_FOCUS} required rows={5} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.focus} />
           <div class="insert"><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
           {/if}
-          <p class="muted">{focusNotice(entry.subject.name)}</p>
-          {#if document.locks.subjects.has(entry.subject.id)}<NarrativeLockNote classId={document.classId} view={{ kind: document.kind, semester: document.semesterId }} />{:else}<p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>{/if}
+          {#if document.locks.subjects.has(entry.subject.id)}<NarrativeLockNote classId={document.classId} view={{ kind: document.kind, semester: document.semesterId }} />{/if}
           {#each FIELDS as item (item.field)}
             {#if document.locks.subjects.has(entry.subject.id)}
               <p class="sub">{item.label}</p>

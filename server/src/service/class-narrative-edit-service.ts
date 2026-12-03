@@ -12,6 +12,9 @@ import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import type { EditNarrativePartRequest, ResetNarrativePartRequest, ReviewCustomEditsRequest, ReviseCustomEditsRequest } from "../validation/class-narrative-validation";
 import { ClassNarrativeService, isPeriod, type NarrativeContext, type NarrativeTarget } from "./class-narrative-service";
+import { env } from "../lib/env";
+import { sendMail } from "../lib/mailer";
+import { editSentBackMail, type SentBackPart } from "./staff-mail";
 import { MidSemesterReportService } from "./mid-semester-report-service";
 import { StudentReportService } from "./student-report-service";
 
@@ -83,7 +86,7 @@ export class ClassNarrativeEditService {
     if (!principal.user.permissions.includes(Permission.REPORT_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     const rows = await prismaClient.classReportCustomEdit.findMany({
       where: { id: { in: request.ids }, reviewed_at: null, student_report: { report_id: context.reportId } },
-      select: { subject_key: true, field: true, student_report: { select: { student_id: true, student: { select: { full_name: true } } } } },
+      select: { subject_key: true, field: true, edited_by: { select: { email: true } }, student_report: { select: { student_id: true, student: { select: { full_name: true } } } } },
     });
     if (rows.length === 0) throw new ResponseError(404, ClassNarrativeErrorMessage.EDIT_NOT_FOUND);
     const names = new Map((await prismaClient.subject.findMany({ where: { id: { in: rows.map((row) => row.subject_key).filter((key) => key !== "") } }, select: { id: true, name: true } })).map((row) => [row.id, row.name]));
@@ -94,7 +97,17 @@ export class ClassNarrativeEditService {
       const where = [row.student_report.student.full_name, names.get(row.subject_key), row.field.replace(/_/g, " ")].filter(Boolean).join(", ");
       await prismaClient.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.EDIT_REVISION_REQUESTED, comment: `${where}: ${request.comment}`, narrative_version: narrative.version, actor_id: principal.user.id } });
     }
+    await ClassNarrativeEditService.tellWriters(target, rows.map((row) => ({ email: row.edited_by.email, student: row.student_report.student.full_name, part: [names.get(row.subject_key), row.field.replace(/_/g, " ")].filter(Boolean).join(", ") })), request.comment, principal);
     return rows.length;
+  }
+
+  // One mail for each writer whose parts were sent back. A mail that cannot be sent never undoes the decision.
+  private static async tellWriters(target: NarrativeTarget, items: { email: string; student: string; part: string }[], comment: string, principal: AuthPrincipal) {
+    const byWriter = new Map<string, SentBackPart[]>();
+    for (const item of items) byWriter.set(item.email, [...(byWriter.get(item.email) ?? []), { student: item.student, part: item.part }]);
+    const editor = principal.user.full_name ?? principal.user.email;
+    const appUrl = `${env.APP_BASE_URL}/classes/${target.classId}/narrative`;
+    await Promise.allSettled([...byWriter].map(([to, parts]) => sendMail(editSentBackMail({ to, editor, comment, parts, appUrl }))));
   }
 
   private static studentOf(context: NarrativeContext, studentId: string, principal: AuthPrincipal): Promise<StudentReportResponse | MidStudentReportResponse> {

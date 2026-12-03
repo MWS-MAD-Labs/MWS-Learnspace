@@ -1,3 +1,4 @@
+import { testOutbox } from "../lib/mailer";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { TeacherRole } from "../generated/prisma/client";
@@ -200,7 +201,13 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const revise = (person: TestPerson, permissions: Permission[], body: object) => call<{ revised: number }>("POST", `${root}/custom-edits/revision`, person, body, permissions);
     expect((await revise(editor, EDITOR, { ids })).status).toBe(400);
     expect((await revise(homeroom, WRITER, { ids, comment: "No." })).status).toBe(403);
+    testOutbox.length = 0;
     expect((await revise(editor, EDITOR, { ids, comment: "Keep the class words." })).body.data).toEqual({ revised: 1 });
+    // The writer of the part is told which part and why.
+    const sent = testOutbox.filter((mail) => mail.subject.includes("sent back"));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("Ana Lestari");
+    expect(sent[0]!.text).toContain("Keep the class words.");
     expect((await student(ana)).subjects.find((row) => row.subject.id === math)!.highlight).toBe("ana does well.");
     expect((await call<unknown[]>("GET", `${root}/custom-edits`, editor, undefined, EDITOR)).body.data).toEqual([]);
     const trail = await call<{ decision: string; comment: string }[]>("GET", `${base()}/reviews`, homeroom);

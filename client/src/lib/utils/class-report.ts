@@ -57,9 +57,6 @@ export function groupByPillar<T extends { subject: { pillar: ReportPillar | null
 }
 
 // What a subject asks for in the editor, saying whose it is: the focus is for the class, the highlight (or the texts of an activity) for one student.
-export const focusNotice = (subject: string): string => `In ${subject}, this is the focus of the whole class. It is the same for every student.`;
-export const studentTextNotice = (subject: string, student: string): string => `In ${subject}, write only about ${student}. The focus above is for the whole class.`;
-
 export type ReportGroup<T> = { key: string; label: string; items: T[] };
 
 // The subjects of a report in the order a teacher wants them: the ones they write first, then the ones the homeroom teachers hold, then the rest under their pillars.

@@ -8,7 +8,7 @@
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
-  import { focusNotice, HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportGroups, reportSectionId, studentTextNotice, subjectNeeds } from "#lib/utils/class-report.ts";
+  import { HOMEROOM_LABEL, HOMEROOM_MAX, homeroomSectionId, levelColumns, reportGroups, reportSectionId, subjectNeeds } from "#lib/utils/class-report.ts";
   import type { ReportObjective } from "#lib/validation/class-report.ts";
   import DeliveryPanel from "#lib/components/review/DeliveryPanel.svelte";
   import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
@@ -72,7 +72,6 @@
         <Textarea id="report-focus" label={ClassReportText.LEARNING_FOCUS} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} bind:value={document.focus} />
         <div class="insert"><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
         {/if}
-        <p class="muted">{focusNotice(entry.subject.name)}</p>
         {#each document.objectives as row, position (row.key)}
           <div class="objective">
             <Textarea id="report-objective-{row.key}" label="{ClassReportText.OBJECTIVE} {position + 1}" rows={2} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} bind:value={row.text} />
@@ -90,7 +89,6 @@
         {#if document.canAdd}
           <div class="insert"><IconButton label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} onclick={() => document.addObjective()} /></div>
         {/if}
-        <p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>
         {#if document.locks.subjects.has(entry.subject.id)}
           <p class="sub">{ClassReportText.HIGHLIGHT}</p>
           {#if document.highlight.trim() !== ""}<p class="text">{document.highlight}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
