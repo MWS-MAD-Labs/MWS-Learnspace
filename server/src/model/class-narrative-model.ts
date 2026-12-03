@@ -30,4 +30,4 @@ export type NarrativeReviewResponse = { decision: string; comment: string; stage
 export type NarrativeApplyResponse = { written: number; kept: number; too_long: number };
 
 // A part written for one student on its own, with why, that the editor has not yet looked at.
-export type CustomEditResponse = { id: string; student: { id: string; full_name: string }; subject_name: string | null; field: string; reason: string; edited_by_name: string; created_at: string };
+export type CustomEditResponse = { id: string; student: { id: string; full_name: string }; text: string; subject_name: string | null; field: string; reason: string; edited_by_name: string; created_at: string };

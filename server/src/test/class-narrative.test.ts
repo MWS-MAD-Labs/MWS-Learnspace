@@ -231,6 +231,10 @@ describe("the narrative of a class: written, checked by the editor, and put into
     await call("GET", other, homeroom);
     const own = { field: "closing", text: "Own closing.", reason: "Needs it." };
     expect((await call("PUT", `${other}/students/${ana}/custom`, homeroom, own)).status).toBe(200);
+    // The list carries the words now in the report, and the new ones after the part is written again.
+    expect((await call<{ text: string }[]>("GET", `${other}/custom-edits`, homeroom)).body.data!.map((row) => row.text)).toEqual(["Own closing."]);
+    expect((await call("PUT", `${other}/students/${ana}/custom`, homeroom, { ...own, text: "Changed closing." })).status).toBe(200);
+    expect((await call<{ text: string }[]>("GET", `${other}/custom-edits`, homeroom)).body.data!.map((row) => row.text)).toEqual(["Changed closing."]);
     const back = await call<StudentReportResponse>("POST", `${other}/students/${ana}/custom/reset`, homeroom, { field: "closing" });
     expect(back.status).toBe(200);
     expect(back.body.data!.closing).toBe("");

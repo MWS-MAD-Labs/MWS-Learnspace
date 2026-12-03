@@ -60,10 +60,20 @@ export class ClassNarrativeEditService {
     const rows = await prismaClient.classReportCustomEdit.findMany({
       where: { student_report: { report_id: context.reportId } },
       orderBy: [{ created_at: "asc" }, { id: "asc" }],
-      select: { id: true, subject_key: true, field: true, reason: true, created_at: true, edited_by: { select: { full_name: true, email: true } }, student_report: { select: { student: { select: { id: true, full_name: true } } } } },
+      select: { id: true, student_report_id: true, subject_key: true, field: true, reason: true, created_at: true, edited_by: { select: { full_name: true, email: true } }, student_report: { select: { student: { select: { id: true, full_name: true } } } } },
     });
     const names = new Map((await prismaClient.subject.findMany({ where: { id: { in: rows.map((row) => row.subject_key).filter((key) => key !== "") } }, select: { id: true, name: true } })).map((row) => [row.id, row.name]));
-    return rows.map((row) => ({ id: row.id, student: row.student_report.student, subject_name: row.subject_key === "" ? null : (names.get(row.subject_key) ?? null), field: row.field, reason: row.reason, edited_by_name: row.edited_by.full_name ?? row.edited_by.email, created_at: row.created_at.toISOString() }));
+    // The words now in the report of each student, read with one query: a monthly part is a column of the report, a Mid Semester or Semester text is in its activity.
+    const reportIds = [...new Set(rows.map((row) => row.student_report_id))];
+    const texts = new Map<string, string>();
+    if (isPeriod(context.kind)) {
+      const subjects = await prismaClient.studentReportSubject.findMany({ where: { student_report_id: { in: reportIds }, subject_id: { in: rows.map((row) => row.subject_key).filter((key) => key !== "") } }, select: { student_report_id: true, subject_id: true, texts: true } });
+      for (const row of subjects) for (const [field, value] of Object.entries((row.texts ?? {}) as Record<string, string>)) texts.set(`${row.student_report_id}:${row.subject_id}:${field}`, value);
+    } else {
+      const reports = await prismaClient.studentReport.findMany({ where: { id: { in: reportIds } }, select: { id: true, highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true } });
+      for (const row of reports) for (const field of Object.values(NarrativePart)) if (field in row) texts.set(`${row.id}::${field}`, String((row as Record<string, unknown>)[field] ?? ""));
+    }
+    return rows.map((row) => ({ id: row.id, student: row.student_report.student, text: texts.get(`${row.student_report_id}:${row.subject_key}:${row.field}`) ?? "", subject_name: row.subject_key === "" ? null : (names.get(row.subject_key) ?? null), field: row.field, reason: row.reason, edited_by_name: row.edited_by.full_name ?? row.edited_by.email, created_at: row.created_at.toISOString() }));
   }
 
   private static studentOf(context: NarrativeContext, studentId: string, principal: AuthPrincipal): Promise<StudentReportResponse | MidStudentReportResponse> {

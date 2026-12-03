@@ -48,7 +48,7 @@ export type NarrativeReview = z.infer<typeof narrativeReviewsResponseSchema>["da
 
 export const customEditsResponseSchema = z.object({
   data: z
-    .array(z.object({ id: z.uuid(), student: z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX) }), subject_name: z.string().max(LIMITS.SUBJECT_NAME_MAX).nullable(), field: z.string().max(40), reason: z.string().max(LIMITS.NARRATIVE_CUSTOM_REASON_MAX), edited_by_name: z.string().max(200), created_at: z.string() }))
+    .array(z.object({ id: z.uuid(), student: z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX) }), text: z.string().max(LIMITS.REPORT_TEXT_MAX).default(""), subject_name: z.string().max(LIMITS.SUBJECT_NAME_MAX).nullable(), field: z.string().max(40), reason: z.string().max(LIMITS.NARRATIVE_CUSTOM_REASON_MAX), edited_by_name: z.string().max(200), created_at: z.string() }))
     .max(LIMITS.ROSTER_LIST_MAX * 20),
 });
 export type CustomEdit = z.infer<typeof customEditsResponseSchema>["data"][number];

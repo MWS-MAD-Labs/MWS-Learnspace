@@ -4,7 +4,7 @@ import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeKind, NarrativePart 
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { editPartsOf, editProblem, editsByStudent, needsSubject, subjectIdOf, type StudentEdits } from "#lib/utils/class-narrative-edits.ts";
+import { editPartsOf, editProblem, editsByStudent, existingEdit, needsSubject, subjectIdOf, type StudentEdits } from "#lib/utils/class-narrative-edits.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { CustomEdit } from "#lib/validation/class-narrative.ts";
 
@@ -19,6 +19,8 @@ export class ClassNarrativeEditsState {
   working = $state(false);
   // The form to write a part is open.
   open = $state(false);
+  // The part being changed, when the form was opened from one; its student, subject and part stay as they are.
+  editing = $state<CustomEdit | null>(null);
   readonly maxReason = LIMITS.NARRATIVE_CUSTOM_REASON_MAX;
 
   constructor(
@@ -54,7 +56,47 @@ export class ClassNarrativeEditsState {
     this.rows = result.status === LoadStatus.OK ? result.data : [];
   }
 
+  // The part already written for the student, subject and part chosen, if any.
+  get existing() {
+    return existingEdit(this.rows, this.subjects, { studentId: this.studentId, subjectId: this.subjectId, field: this.field });
+  }
+
+  // Save does something: the part is new, or its text or reason differs from what is written.
+  get canSave() {
+    const existing = this.existing;
+    return this.problem === null && !this.working && (existing === null || this.text.trim() !== existing.text || this.reason.trim() !== existing.reason);
+  }
+
+  // Choosing a student and part that already have words brings them into the form, to change.
+  private fill() {
+    const existing = this.editing ? null : this.existing;
+    if (!existing) return;
+    this.text = existing.text;
+    this.reason = existing.reason;
+  }
+
+  chooseStudent(studentId: string) {
+    this.studentId = studentId;
+    this.fill();
+  }
+
+  choosePart(field: NarrativePart | "") {
+    this.field = field;
+    this.fill();
+  }
+
+  editPart(part: CustomEdit) {
+    this.editing = part;
+    this.studentId = part.student.id;
+    this.subjectId = subjectIdOf(this.subjects, part.subject_name) ?? "";
+    this.field = part.field as NarrativePart;
+    this.text = part.text;
+    this.reason = part.reason;
+    this.open = true;
+  }
+
   openForm() {
+    this.editing = null;
     this.studentId = "";
     this.subjectId = "";
     this.field = "";
@@ -70,15 +112,16 @@ export class ClassNarrativeEditsState {
   pick(subjectId: string) {
     this.subjectId = subjectId;
     if (this.field !== "" && !this.parts.includes(this.field)) this.field = "";
+    this.fill();
   }
 
   async save() {
-    if (this.problem !== null || this.field === "") return;
+    if (!this.canSave || this.field === "") return;
     this.working = true;
     const result = await saveCustomEdit(this.classId, this.key, this.studentId, { field: this.field, ...(needsSubject(this.kind, this.field) && this.subjectId !== "" ? { subject_id: this.subjectId } : {}), text: this.text.trim(), reason: this.reason.trim() }, this.kind);
     this.working = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
-    toast.success(ClassNarrativeText.EDIT_SAVED);
+    toast.success(this.editing || this.existing ? ClassNarrativeText.EDIT_UPDATED : ClassNarrativeText.EDIT_SAVED);
     this.text = "";
     this.reason = "";
     this.open = false;

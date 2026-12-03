@@ -111,7 +111,7 @@ describe.each([
     expect((await call("PUT", custom, homeroom, own)).status).toBe(200);
     expect((await textsOf(ana, math)).areas_of_growth).toBe("Ana leads the garden.");
     const pending = await call<{ id: string; subject_name: string | null }[]>("GET", `${base()}/custom-edits`, editor, undefined, EDITOR);
-    expect(pending.body.data).toMatchObject([{ subject_name: testSubject("Math") }]);
+    expect(pending.body.data).toMatchObject([{ subject_name: testSubject("Math"), text: "Ana leads the garden." }]);
     const back = await call("POST", `${custom}/reset`, editor, { field: "areas_of_growth", subject_id: math }, EDITOR);
     expect(back.status).toBe(200);
     expect((await textsOf(ana, math)).areas_of_growth).toContain("ana grows in");

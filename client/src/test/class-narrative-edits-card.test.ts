@@ -13,7 +13,7 @@ vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { default: Card } = await import("#lib/components/class-narrative/NarrativeEdits.svelte");
 
 const ANA = "a0000000-0000-4000-8000-000000000001";
-const row = { id: "e0000000-0000-4000-8000-000000000001", student: { id: ANA, full_name: "Ana Lestari" }, subject_name: null, field: "highlights", reason: "She led it.", edited_by_name: "Wali Kelas", created_at: "" };
+const row = { id: "e0000000-0000-4000-8000-000000000001", student: { id: ANA, full_name: "Ana Lestari" }, subject_name: null, field: "highlights", reason: "She led it.", text: "Ana led the project.", edited_by_name: "Wali Kelas", created_at: "" };
 
 const make = (status: NarrativeStatus | null, rows: unknown[] = [row]) => {
   const state = { kind: NarrativeKind.MONTHLY, narrative: { status, subjects: [] }, students: [{ id: ANA, full_name: "Ana Lestari" }] } as unknown as ClassNarrativeState;
@@ -34,6 +34,10 @@ describe("the card of the parts written for students", () => {
     expect(screen.getByText("Ana Lestari")).toBeInTheDocument();
     expect(screen.getByText("She led it.")).toBeInTheDocument();
     expect(screen.getByText("Wali Kelas")).toBeInTheDocument();
+    expect(screen.getByText("Ana led the project.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit: Ana Lestari, Highlights" }));
+    expect(edits.editing).not.toBeNull();
+    edits.closeForm();
     expect(screen.getByRole("button", { name: "Reset to Narrative: Ana Lestari" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add Student" }));
     expect(edits.open).toBe(true);
@@ -62,6 +66,7 @@ describe("the card of the parts written for students", () => {
       expect(screen.getByText("Ana Lestari")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Add Student" })).toBeNull();
       expect(screen.queryByRole("button", { name: /Reset to Narrative/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Edit:/ })).toBeNull();
       unmount();
     }
   });

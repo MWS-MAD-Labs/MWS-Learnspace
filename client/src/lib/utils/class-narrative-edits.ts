@@ -50,3 +50,9 @@ export function editsByStudent(rows: readonly CustomEdit[]): StudentEdits[] {
 }
 
 export const partCountLabel = (count: number) => `${count} ${count === 1 ? "part" : "parts"}`;
+
+// The part already written for this student, subject and part, if any: a second write replaces it.
+export function existingEdit(rows: readonly CustomEdit[], subjects: readonly NarrativeSubject[], form: { studentId: string; subjectId: string; field: string }): CustomEdit | null {
+  if (form.studentId === "" || form.field === "") return null;
+  return rows.find((row) => row.student.id === form.studentId && row.field === form.field && (subjectIdOf(subjects, row.subject_name) ?? "") === form.subjectId) ?? null;
+}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus, Undo2 } from "@lucide/svelte";
+  import { Pencil, Plus, Undo2 } from "@lucide/svelte";
   import { Button, Card, Dialog, IconButton, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NarrativeKind, NARRATIVE_PART_LABEL, NarrativePart } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -42,10 +42,15 @@
             {#if resets}<span class="reset"><IconButton label="{ClassNarrativeText.EDIT_RESET}: {group.student.full_name}" icon={Undo2} variant={ButtonVariant.GHOST} onclick={() => void edits.resetStudent(group)} /></span>{/if}
           </div>
           {#each group.parts as part (part.id)}
+            <div class="part">
             <dl class="rows">
               <div>
                 <dt>{ClassNarrativeText.EDIT_PART}</dt>
                 <dd>{[part.subject_name, NARRATIVE_PART_LABEL[part.field as NarrativePart] ?? part.field].filter(Boolean).join(": ")}</dd>
+              </div>
+              <div>
+                <dt>{ClassNarrativeText.EDIT_TEXT_LABEL}</dt>
+                <dd class="words">{part.text}</dd>
               </div>
               <div>
                 <dt>{ClassNarrativeText.EDIT_REASON}</dt>
@@ -56,6 +61,8 @@
                 <dd>{part.edited_by_name}</dd>
               </div>
             </dl>
+            {#if writes}<IconButton label="{ClassNarrativeText.EDIT_PART_EDIT}: {group.student.full_name}, {[part.subject_name, NARRATIVE_PART_LABEL[part.field as NarrativePart] ?? part.field].filter(Boolean).join(': ')}" icon={Pencil} variant={ButtonVariant.GHOST} onclick={() => edits.editPart(part)} />{/if}
+            </div>
           {/each}
         </div>
       {/each}
@@ -63,19 +70,20 @@
   </section>
 </Card>
 
-<Dialog id="narrative-edit-form" title={ClassNarrativeText.EDIT_DIALOG_TITLE} open={edits.open} onclose={() => edits.closeForm()}>
+<Dialog id="narrative-edit-form" title={edits.editing ? ClassNarrativeText.EDIT_DIALOG_EDIT_TITLE : ClassNarrativeText.EDIT_DIALOG_TITLE} open={edits.open} onclose={() => edits.closeForm()}>
   <div class="form">
     <p class="muted">{ClassNarrativeText.EDIT_DIALOG_NOTE}</p>
-    <Select id="edit-student" label={ClassNarrativeText.EDIT_STUDENT} required options={students} value={edits.studentId} onchange={(value) => (edits.studentId = value)} />
-    {#if edits.kind !== NarrativeKind.MONTHLY}<Select id="edit-subject" label={ClassNarrativeText.EDIT_SUBJECT} required options={subjects} value={edits.subjectId} onchange={(value) => edits.pick(value)} />{/if}
-    <Select id="edit-part" label={ClassNarrativeText.EDIT_PART} required options={parts} value={edits.field} onchange={(value) => (edits.field = value as NarrativePart | "")} />
+    <Select id="edit-student" label={ClassNarrativeText.EDIT_STUDENT} required options={students} value={edits.studentId} disabled={edits.editing !== null} onchange={(value) => edits.chooseStudent(value)} />
+    {#if edits.kind !== NarrativeKind.MONTHLY}<Select id="edit-subject" label={ClassNarrativeText.EDIT_SUBJECT} required options={subjects} value={edits.subjectId} disabled={edits.editing !== null} onchange={(value) => edits.pick(value)} />{/if}
+    <Select id="edit-part" label={ClassNarrativeText.EDIT_PART} required options={parts} value={edits.field} disabled={edits.editing !== null} onchange={(value) => edits.choosePart(value as NarrativePart | "")} />
+    {#if !edits.editing && edits.existing}<p class="muted" role="status">{ClassNarrativeText.EDIT_EXISTS_NOTE}</p>{/if}
     {#if !withSubject}<p class="muted">{ClassNarrativeText.EDIT_PART_HOMEROOM}</p>{/if}
     <Textarea id="edit-text" label={ClassNarrativeText.EDIT_TEXT} required rows={5} maxlength={max} bind:value={edits.text} />
     <TextInput id="edit-reason" label={ClassNarrativeText.EDIT_REASON} required maxlength={edits.maxReason} bind:value={edits.reason} />
   </div>
   {#snippet footer()}
     <Button label={ClassNarrativeText.EDIT_CANCEL} variant={ButtonVariant.GHOST} onclick={() => edits.closeForm()} />
-    <Button label={ClassNarrativeText.EDIT_SAVE} disabled={edits.problem !== null || edits.working} loading={edits.working} onclick={() => void edits.save()} />
+    <Button label={ClassNarrativeText.EDIT_SAVE} disabled={!edits.canSave} loading={edits.working} onclick={() => void edits.save()} />
   {/snippet}
 </Dialog>
 
@@ -130,7 +138,19 @@
     margin-left: auto;
   }
 
+  .part {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .words {
+    white-space: pre-line;
+  }
+
   .rows {
+    flex: 1;
     @include iep-detail-list(9rem);
   }
 </style>
