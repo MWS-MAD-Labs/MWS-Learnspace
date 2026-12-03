@@ -6,17 +6,15 @@
   import { progressTone } from "#lib/utils/class-report.ts";
   import type { ReportOverview } from "#lib/validation/class-report.ts";
 
-  // Every student against every subject and the homeroom part, with how far each is. A student opens the document of the month.
+  // Every student against every subject, with how far each is, as the report of a Mid Semester or a Semester shows it. A student opens the document of the month.
   let { classId, overview }: { classId: string; overview: ReportOverview } = $props();
 
   type Row = ReportOverview["students"][number];
-  const HOMEROOM = "homeroom";
   const columns = $derived<TableColumn[]>([
     { key: "student", label: ClassReportText.STUDENT },
     ...overview.subjects.map((subject) => ({ key: subject.id, label: subject.name, sublabel: subject.pillar ? PILLAR_LABEL[subject.pillar] : NO_PILLAR_LABEL, align: TableAlignment.CENTER })),
-    { key: HOMEROOM, label: ClassReportText.HOMEROOM, align: TableAlignment.CENTER },
   ]);
-  const progressOf = (row: Row, key: string): ReportProgress => (key === HOMEROOM ? row.homeroom : (row.subjects[key] ?? ReportProgress.EMPTY));
+  const progressOf = (row: Row, key: string): ReportProgress => row.subjects[key] ?? ReportProgress.EMPTY;
 </script>
 
 {#if overview.students.length === 0}

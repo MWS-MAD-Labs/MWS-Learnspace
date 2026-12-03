@@ -93,7 +93,11 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     align-items: flex-start;
-    justify-content: space-between;
+  }
+
+  .top {
+    flex-direction: column;
+    gap: var(--space-1);
   }
 
   .badges {

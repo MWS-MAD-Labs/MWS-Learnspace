@@ -18,9 +18,9 @@ describe("the cards of the subjects of a class report", () => {
     const [mid] = midCards([{ pillar: "INTELLECT", activities: [{ subject: { id: MATH, name: "Mathematics" }, homeroom_held: false, can_write: true, learning_focus: "", version: 1, source: "SUBJECT_TEACHER", writers }] }] as never, midOverview, "c1", "s1");
 
     expect(month!.scale?.levels).toEqual(["Exploring", "Emerging", "Thriving"]);
-    expect(month!.ready).toEqual({ label: "Learning Focus and Objectives", ok: true });
+    expect(month!.ready).toEqual({ label: "Focus Saved", ok: true });
     expect(mid!.scale).toBeNull();
-    expect(mid!.ready).toEqual({ label: "Learning Focus", ok: false });
+    expect(mid!.ready).toEqual({ label: "Focus Not Saved", ok: false });
     expect(month!.progress).toMatchObject({ done: 1, total: 2, openStudentId: BUDI, openStudentName: "Budi Santoso" });
     expect(month!.hrefOf(BUDI)).toBe(`/classes/c1/monthly-report/students/${BUDI}?month=2026-11#report-subject-${MATH}`);
     expect(mid!.hrefOf(BUDI)).toBe(`/classes/c1/mid-semester/students/${BUDI}?semester=s1#mid-activity-${MATH}`);

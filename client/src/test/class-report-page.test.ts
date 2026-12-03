@@ -73,7 +73,7 @@ describe("the monthly report tab of a class", () => {
 
     const row = within(await screen.findByRole("row", { name: /Ana Lestari/ }));
     expect(row.getByText("In Progress")).toBeInTheDocument();
-    expect(row.getByText("Not Started")).toBeInTheDocument();
+    expect(row.queryByText("Not Started")).toBeNull();
     expect(row.getByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
   });
 
@@ -96,7 +96,7 @@ describe("the monthly report tab of a class", () => {
     // The levels of the scale are one to a line, never joined.
     expect(screen.getByText("Thriving")).toBeInTheDocument();
     expect(screen.queryByText(/Exploring, Emerging/)).toBeNull();
-    expect(screen.getByText("Learning Focus and Objectives")).toBeInTheDocument();
+    expect(screen.getByText("Focus Saved")).toBeInTheDocument();
   });
 
   it("puts the subjects the person writes first under Yours, marks them, and says Homeroom for the ones the homeroom teachers hold", async () => {
