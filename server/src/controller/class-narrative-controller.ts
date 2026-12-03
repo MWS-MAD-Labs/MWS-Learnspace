@@ -23,6 +23,11 @@ export class ClassNarrativeController {
 
   get = async (c: C) => c.json({ data: await ClassNarrativeService.get(this.target(c), c.get("principal")) });
 
+  statuses = async (c: C) => {
+    const params = Validation.validate(ClassNarrativeValidation.CLASS_PARAMS, c.req.param());
+    return c.json({ data: await ClassNarrativeService.statuses(params.id, c.get("principal")) });
+  };
+
   saveSubject = async (c: C) => {
     const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.SAVE_SUBJECT, await c.req.json().catch(() => null));

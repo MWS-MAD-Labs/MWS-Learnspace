@@ -1,8 +1,11 @@
-import { HOMEROOM_PARTS, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, PERIOD_PARTS, SUBJECT_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, HOMEROOM_PARTS, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, SUBJECT_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
-import type { NarrativeReview, NarrativeSubject } from "#lib/validation/class-narrative.ts";
+import { IepDeliveryText } from "#lib/constants/copy.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
+import type { TrackStep } from "#lib/utils/delivery-track.ts";
+import { formatSchoolDateTime, shortDateLabel } from "#lib/utils/school-date.ts";
+import type { ClassNarrative, NarrativeReview, NarrativeSubject } from "#lib/validation/class-narrative.ts";
 import type { NarrativeSaveBody } from "#lib/api/class-narrative-api.ts";
 
 export type GroupDraft = { level: number; is_rest: boolean; student_ids: string[]; texts: Record<NarrativePart, string> };
@@ -142,7 +145,7 @@ export function narrativeMonths(month: string, before = 6, after = 5): string[] 
   });
 }
 
-const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", EDIT_REVISION_REQUESTED: "Student Edit Sent Back" };
+const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", WITHDRAWN: "Pulled Back from Editor", EDIT_REVISION_REQUESTED: "Student Edit Sent Back" };
 
 export function narrativeTrail(reviews: readonly NarrativeReview[]) {
   return reviews.map((entry, index) => ({
@@ -153,3 +156,55 @@ export function narrativeTrail(reviews: readonly NarrativeReview[]) {
     comment: entry.comment,
   }));
 }
+
+// A short list of names: the first few, then how many more ("English, Mathematics and 3 more").
+export function namesOf(names: readonly string[], shown = 2): string {
+  if (names.length <= shown + 1) return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+}
+
+// Where the narrative goes next, one stop at a time: the subjects done, the editor, the reports of the students, and the guardians.
+export function narrativeTrack(narrative: ClassNarrative, reviews: readonly NarrativeReview[]): TrackStep[] {
+  const needed = narrative.subjects.filter((subject) => subject.has_writer);
+  const left = needed.filter((subject) => !subject.done);
+  const status = narrative.status;
+  const approved = status === NarrativeStatus.APPROVED;
+  const sentToEditor = status === NarrativeStatus.EDITOR_REVIEW || approved;
+  const decision = reviews.find((entry) => entry.decision === "APPROVED");
+  const revision = reviews.find((entry) => entry.decision === "REVISION_REQUESTED");
+  const subjects: TrackStep = sentToEditor || (needed.length > 0 && left.length === 0)
+    ? { key: "subjects", title: ClassNarrativeText.NEXT_SUBJECTS, status: ClassNarrativeText.NEXT_DONE, tone: BadgeTone.SUCCESS, details: [`${needed.length} ${IepDeliveryText.OF} ${needed.length} ${ClassNarrativeText.NEXT_DONE_COUNT}`] }
+    : { key: "subjects", title: ClassNarrativeText.NEXT_SUBJECTS, status: IepDeliveryText.TRACK_WAITING, tone: BadgeTone.INFO, details: [`${needed.length - left.length} ${IepDeliveryText.OF} ${needed.length} ${ClassNarrativeText.NEXT_DONE_COUNT}`, ...(left.length > 0 ? [`${ClassNarrativeText.NEXT_LEFT} ${namesOf(left.map((subject) => subject.subject_name))}`] : [])] };
+  const editor: TrackStep =
+    status === NarrativeStatus.EDITOR_REVIEW
+      ? { key: "editor", title: ClassNarrativeText.NEXT_EDITOR, status: IepDeliveryText.TRACK_WAITING, tone: BadgeTone.INFO, details: [ClassNarrativeText.NEXT_WAITING_EDITOR] }
+      : approved
+        ? { key: "editor", title: ClassNarrativeText.NEXT_EDITOR, status: ClassNarrativeText.NEXT_APPROVED, tone: BadgeTone.SUCCESS, details: decision ? [formatSchoolDateTime(decision.created_at, SCHOOL_TIME_ZONE), decision.actor_name] : [] }
+        : status === NarrativeStatus.REVISION_REQUESTED
+          ? { key: "editor", title: ClassNarrativeText.NEXT_EDITOR, status: ClassNarrativeText.NEXT_REVISION, tone: BadgeTone.WARNING, details: revision?.comment ? [revision.comment] : [] }
+          : { key: "editor", title: ClassNarrativeText.NEXT_EDITOR, status: ClassNarrativeText.NEXT_NOT_YET, tone: BadgeTone.NEUTRAL, details: [] };
+  const reports: TrackStep = approved
+    ? { key: "reports", title: ClassNarrativeText.NEXT_REPORTS, status: ClassNarrativeText.NEXT_DONE, tone: BadgeTone.SUCCESS, details: [ClassNarrativeText.NEXT_FILLED] }
+    : { key: "reports", title: ClassNarrativeText.NEXT_REPORTS, status: ClassNarrativeText.NEXT_NOT_YET, tone: BadgeTone.NEUTRAL, details: [ClassNarrativeText.NEXT_AFTER_APPROVAL] };
+  const delivery = narrative.delivery;
+  const guardians: TrackStep =
+    delivery?.state === "SENT"
+      ? { key: "guardians", title: ClassNarrativeText.NEXT_GUARDIANS, status: ClassNarrativeText.NEXT_SENT, tone: BadgeTone.SUCCESS, details: [] }
+      : delivery?.state === "SCHEDULED"
+        ? { key: "guardians", title: ClassNarrativeText.NEXT_GUARDIANS, status: ClassNarrativeText.NEXT_SCHEDULED, tone: BadgeTone.INFO, details: delivery.send_on ? [`${ClassNarrativeText.NEXT_GOES_OUT} ${shortDateLabel(delivery.send_on)}`] : [] }
+        : delivery?.state === "FAILED"
+          ? { key: "guardians", title: ClassNarrativeText.NEXT_GUARDIANS, status: ClassNarrativeText.NEXT_FAILED, tone: BadgeTone.DANGER, details: delivery.note ? [delivery.note] : [] }
+          : { key: "guardians", title: ClassNarrativeText.NEXT_GUARDIANS, status: ClassNarrativeText.NEXT_NOT_YET, tone: BadgeTone.NEUTRAL, details: [ClassNarrativeText.NEXT_AFTER_APPROVAL] };
+  return [subjects, editor, reports, guardians];
+}
+
+const STATUS_WORD: Record<string, string> = { DRAFT: "Draft", EDITOR_REVIEW: "Editor Review", REVISION_REQUESTED: "Revision Requested", APPROVED: "Approved" };
+const STATUS_TONE: Record<string, "success" | "info" | "warning" | "danger"> = { DRAFT: "warning", EDITOR_REVIEW: "info", REVISION_REQUESTED: "danger", APPROVED: "success" };
+
+// A month or a semester in its picker with a dot of where its narrative stands; grey while there is none.
+export const withStatus = (value: string, label: string, status: string | undefined) => ({
+  value,
+  label,
+  tone: (status && STATUS_TONE[status]) || ("neutral" as const),
+  hint: (status && STATUS_WORD[status]) || ClassNarrativeText.NOT_STARTED,
+});

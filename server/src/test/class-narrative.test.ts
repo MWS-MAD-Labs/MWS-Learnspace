@@ -108,7 +108,9 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await done(homeroom, math)).status).toBe(200);
     expect(await status()).toBe("DRAFT");
     expect((await save(artTeacher, art, 0, [group(3, [budi], { accomplishments: "#N paints well." })])).status).toBe(200);
-    // Saving again takes the mark away, so the writer marks it once more when finished.
+    // A subject marked as done cannot be changed: it is reopened first, and marked once more when finished.
+    expect((await save(homeroom, math, 2, [])).status).toBe(409);
+    expect((await call("POST", `${base()}/subjects/${math}/reopen`, homeroom)).status).toBe(200);
     expect((await save(homeroom, math, 2, [group(3, [ana], { accomplishments: "#N does well.", areas_of_growth: "#N is learning to plan.", closing: "Keep going, #N!" }), group(2, [], { accomplishments: "#N is learning.", closing: "Keep learning, #N!" }, true)])).status).toBe(200);
     expect((await done(homeroom, math)).status).toBe(200);
     expect(await status()).toBe("DRAFT");
@@ -116,8 +118,6 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(last.status).toBe(200);
     expect(last.body.data).toMatchObject({ status: "EDITOR_REVIEW", version: 2 });
     expect((await save(homeroom, math, 3, [])).status).toBe(409);
-    const reopen = await call("POST", `${base()}/subjects/${math}/reopen`, homeroom);
-    expect(reopen.status).toBe(409);
   });
 
   it("is sent back with a reason only, and opens again for writing", async () => {
@@ -134,6 +134,31 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call("POST", `${base()}/subjects/${art}/done`, artTeacher)).status).toBe(200);
   });
 
+  it("lists where every narrative of the class stands, for the pickers", async () => {
+    const list = await call<{ kind: string; key: string; status: string }[]>("GET", `/api/classes/${classId}/narratives/status`, homeroom);
+    expect(list.status).toBe(200);
+    expect(list.body.data).toContainEqual({ kind: "MONTHLY", key: MONTH, status: expect.any(String) });
+    expect((await call("GET", `/api/classes/not-an-id/narratives/status`, homeroom)).status).toBe(400);
+  });
+
+  it("can be pulled back from the editor by a writer before it is decided: a draft again with only that subject open, sent again once it is done", async () => {
+    const before = (await call<ClassNarrativeResponse>("GET", base(), homeroom)).body.data!;
+    expect(before.status).toBe("EDITOR_REVIEW");
+    expect(before.subjects.find((row) => row.subject_id === math)).toMatchObject({ done: true, can_reopen: true });
+    expect((await call("POST", `${base()}/subjects/${math}/reopen`, editor, undefined, EDITOR)).status).toBe(403);
+    const pulled = await call<ClassNarrativeResponse>("POST", `${base()}/subjects/${math}/reopen`, homeroom);
+    expect(pulled.status).toBe(200);
+    expect(pulled.body.data).toMatchObject({ status: "DRAFT", version: before.version + 1 });
+    expect(pulled.body.data!.subjects.map((row) => [row.subject_id === math, row.done])).toEqual(expect.arrayContaining([[true, false], [false, true]]));
+    // The decision the editor was about to make is refused: the narrative moved on.
+    expect((await decide("APPROVE", "", before.version)).status).toBe(409);
+    const again = await call<ClassNarrativeResponse>("POST", `${base()}/subjects/${math}/done`, homeroom);
+    expect(again.body.data).toMatchObject({ status: "EDITOR_REVIEW", version: before.version + 2 });
+    const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);
+    expect(trail.body.data!.slice(0, 2).map((row) => row.decision)).toEqual(["SUBMITTED", "WITHDRAWN"]);
+    // Approved, it cannot be reopened.
+  });
+
   it("cannot be written for one student before the narrative is approved", async () => {
     const edit = (person: TestPerson) => call("PUT", `/api/classes/${classId}/monthly-reports/${MONTH}/students/${ana}/custom`, person, { field: "accomplishments", subject_id: math, text: "Own.", reason: "Needs it." });
     expect((await edit(homeroom)).status).toBe(409);
@@ -146,7 +171,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // The objectives the narrative wrote become the ones of the report, with the ids it gave them.
     const objective = { id: crypto.randomUUID(), text: "Identify parts of a circle" };
     await prismaClient.classNarrativeSubject.updateMany({ where: { subject_id: math, narrative: { class_id: classId, kind: "MONTHLY" } }, data: { objectives: [objective] } });
-    const done = await decide("APPROVE", "", 4);
+    const done = await decide("APPROVE", "", 6);
     expect(done.status).toBe(200);
     expect(done.body.data).toEqual({ written: expect.any(Number), kept: 1, too_long: 0 });
     expect((await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { objectives: true } })).objectives).toEqual([objective]);
@@ -160,8 +185,8 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const after = await prismaClient.classReport.findUniqueOrThrow({ where: { id: report.id }, select: { status: true, delivery_state: true } });
     expect(after).toEqual({ status: "APPROVED", delivery_state: "SCHEDULED" });
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);
-    expect(trail.body.data!.map((row) => row.decision)).toEqual(["APPROVED", "SUBMITTED", "REVISION_REQUESTED", "SUBMITTED"]);
-    expect((await decide("APPROVE", "", 5)).status).toBe(409);
+    expect(trail.body.data!.map((row) => row.decision)).toEqual(["APPROVED", "SUBMITTED", "WITHDRAWN", "SUBMITTED", "REVISION_REQUESTED", "SUBMITTED"]);
+    expect((await decide("APPROVE", "", 7)).status).toBe(409);
   });
 
   it("is written for one student with a reason, held back from the guardians until the editor looks, and can go back to the narrative", async () => {

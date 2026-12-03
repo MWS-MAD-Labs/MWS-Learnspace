@@ -1,8 +1,8 @@
-import { decideNarrative, fetchNarrative, fetchNarrativeReviews, markNarrativeDone, reopenNarrative, saveNarrativeSubject } from "#lib/api/class-narrative-api.ts";
+import { decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, reopenNarrative, saveNarrativeSubject } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ClassNarrativeText, NarrativeCommand, NarrativeKind, NarrativeProblem, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeCommand, NarrativeKind, NarrativeProblem, NarrativeStatus, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -39,8 +39,12 @@ export class ClassNarrativeState {
       : fetchReportOverview(this.classId, this.month);
   }
 
+  // Where each narrative of the class stands, by kind and key, for the month and semester pickers.
+  statuses = $state<Record<string, string>>({});
+
   async load() {
-    const [narrative, overview, reviews] = await Promise.all([fetchNarrative(this.classId, this.month, this.kind), this.students_(), fetchNarrativeReviews(this.classId, this.month, this.kind)]);
+    const [narrative, overview, reviews, statuses] = await Promise.all([fetchNarrative(this.classId, this.month, this.kind), this.students_(), fetchNarrativeReviews(this.classId, this.month, this.kind), fetchNarrativeStatuses(this.classId)]);
+    if (statuses.status === LoadStatus.OK) this.statuses = Object.fromEntries(statuses.data.map((row) => [`${row.kind}:${row.key}`, row.status]));
     if (narrative.status !== LoadStatus.OK) {
       this.status = narrative.status;
       return;
@@ -66,6 +70,8 @@ export class ClassNarrativeState {
   }
 
   edit(subjectId: string, change: (draft: SubjectDraft) => SubjectDraft) {
+    // A subject marked as done is not changed until it is reopened.
+    if (this.narrative?.subjects.find((row) => row.subject_id === subjectId)?.done) return;
     this.drafts[subjectId] = change(this.draft(subjectId));
   }
 
@@ -104,7 +110,7 @@ export class ClassNarrativeState {
   // Save is off until there is something to save and nothing the server would refuse.
   canSave(subjectId: string) {
     const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
-    return !!subject?.can_write && this.saving === null && this.changed(subjectId) && this.problems(subjectId).length === 0;
+    return !!subject?.can_write && !subject.done && this.saving === null && this.changed(subjectId) && this.problems(subjectId).length === 0;
   }
 
   async save(subjectId: string) {
@@ -144,7 +150,7 @@ export class ClassNarrativeState {
 
   canReopen(subjectId: string) {
     const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
-    return !!subject?.can_write && subject.done && !this.working;
+    return !!subject?.can_reopen && !this.working;
   }
 
   // How many of the subjects that have a writer are done: the narrative goes to the editor when all are.
@@ -163,6 +169,8 @@ export class ClassNarrativeState {
 
   async reopen(subjectId: string) {
     if (!this.canReopen(subjectId)) return;
+    // Before the editor decides, reopening pulls the whole narrative back from the editor, so it asks first.
+    if (this.narrative?.status === NarrativeStatus.EDITOR_REVIEW && !(await confirm.ask({ title: ClassNarrativeText.REOPEN_PULL_TITLE, message: ClassNarrativeText.REOPEN_PULL_MESSAGE, confirmLabel: ClassNarrativeText.REOPEN_PULL_CONFIRM }))) return;
     await this.settle(async () => {
       const result = await reopenNarrative(this.classId, this.month, subjectId, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;

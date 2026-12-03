@@ -432,6 +432,7 @@ export const midReportDecisionPath = (classId: string, semesterId: string, stage
 
 export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${string}`;
 // A narrative is addressed by the month of a monthly report, or by the semester of a Mid Semester or a Semester report.
+export const classNarrativesPath = (classId: string): MidReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/narratives/status` as MidReportPath;
 const narrativeBase = (classId: string, key: string, kind: NarrativeKind): MidReportPath => (kind === NarrativeKind.MONTHLY ? reportPath(classId, key) : midReportPath(classId, key, kind as unknown as PeriodKind));
 export const classNarrativePath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${narrativeBase(classId, key, kind)}/narrative`;
 export const classNarrativeSubjectPath = (classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/subjects/${encodeURIComponent(subjectId)}`;

@@ -68,6 +68,7 @@ classRouter.get("/:id/monthly-reports/:month/students/:student_id", readLimiterM
 
 // The narrative of a class, for the three kinds of report: a month, or a semester for the Mid Semester and the Semester report.
 const narrativeBases: [ClassReportKind, string][] = [[ClassReportKind.MONTHLY, "/:id/monthly-reports/:month"], ...PERIOD_KINDS.map((kind): [ClassReportKind, string] => [kind, `/:id/${PERIOD_KIND[kind].segment}/:semester_id`])];
+classRouter.get("/:id/narratives/status", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), new ClassNarrativeController(ClassReportKind.MONTHLY).statuses);
 for (const [kind, base] of narrativeBases) {
   const narrative = new ClassNarrativeController(kind);
   classRouter.get(`${base}/narrative`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.get);

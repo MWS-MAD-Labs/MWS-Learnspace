@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classNarrativePath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classReportOverviewPath } from "#lib/constants/api.ts";
+import { classNarrativesPath, classNarrativePath, classNarrativeReopenPath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classReportOverviewPath } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { NarrativeKind, NarrativePart } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -39,6 +40,7 @@ describe("the narrative of a class in a month", () => {
       [classNarrativePath(CLASS, MONTH)]: [ok(narrative())],
       [classReportOverviewPath(CLASS, MONTH)]: [overview],
       [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([])],
+      [classNarrativesPath(CLASS)]: [ok([]), ok([]), ok([])],
       [classNarrativeSubjectPath(CLASS, MONTH, SCIENCE)]: [ok(saved)],
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
@@ -71,6 +73,7 @@ describe("the narrative of a class in a month", () => {
       [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, subjects: [saved(false)] })), ok(narrative({ status: "EDITOR_REVIEW", version: 2, subjects: [saved(true)] }))],
       [classReportOverviewPath(CLASS, MONTH)]: [overview, overview],
       [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([]), ok([])],
+      [classNarrativesPath(CLASS)]: [ok([]), ok([]), ok([])],
       [classNarrativeDonePath(CLASS, MONTH, SCIENCE)]: [ok(true)],
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
@@ -85,11 +88,44 @@ describe("the narrative of a class in a month", () => {
     expect(state.progress).toEqual({ done: 1, total: 1 });
   });
 
+  it("locks a subject marked as done until it is reopened, and asks first when that pulls the narrative back from the editor", async () => {
+    const done = (status: string, can_reopen: boolean) => narrative({ status, version: 3, subjects: [{ subject_id: SCIENCE, subject_name: "Science", homeroom_held: false, focus: "Plants.", version: 1, done: true, can_reopen, has_writer: true, can_write: true, groups: [] }] });
+    const open = narrative({ status: "DRAFT", version: 4, subjects: [{ subject_id: SCIENCE, subject_name: "Science", homeroom_held: false, focus: "Plants.", version: 1, done: false, can_reopen: false, has_writer: true, can_write: true, groups: [] }] });
+    const fetchMock = mockApi({
+      [classNarrativePath(CLASS, MONTH)]: [ok(done("EDITOR_REVIEW", true)), ok(open)],
+      [classReportOverviewPath(CLASS, MONTH)]: [overview, overview],
+      [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([]), ok([])],
+      [classNarrativesPath(CLASS)]: [ok([]), ok([]), ok([])],
+      [classNarrativeReopenPath(CLASS, MONTH, SCIENCE)]: [ok(true)],
+    });
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+    state.setFocus(SCIENCE, "Changed.");
+    expect(state.draft(SCIENCE).focus).toBe("Plants.");
+    expect(state.canSave(SCIENCE)).toBe(false);
+    expect(state.canMarkDone(SCIENCE)).toBe(false);
+    expect(state.canReopen(SCIENCE)).toBe(true);
+
+    const pending = state.reopen(SCIENCE);
+    expect(confirm.request?.title).toBe("Pull It Back from the Editor");
+    confirm.answer(false);
+    await pending;
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/reopen"))).toBe(false);
+
+    const again = state.reopen(SCIENCE);
+    confirm.answer(true);
+    await again;
+    expect(state.narrative?.status).toBe("DRAFT");
+    state.setFocus(SCIENCE, "Changed.");
+    expect(state.draft(SCIENCE).focus).toBe("Changed.");
+  });
+
   it("asks for a reason to send it back, and only the editor may", async () => {
     mockApi({
       [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "EDITOR_REVIEW", version: 3 }))],
       [classReportOverviewPath(CLASS, MONTH)]: [overview],
       [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([])],
+      [classNarrativesPath(CLASS)]: [ok([]), ok([]), ok([])],
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
     await state.load();
@@ -104,6 +140,7 @@ describe("the narrative of a class in a month", () => {
       [classNarrativePath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok(narrative())],
       [midReportOverviewPath(CLASS, SEMESTER, "SEMESTER" as never)]: [ok({ activities: [], students: [{ id: ANA, full_name: "Ana Lestari", nick_name: "Ana", activities: {} }] })],
       [classNarrativeReviewsPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok([])],
+      [classNarrativesPath(CLASS)]: [ok([]), ok([]), ok([])],
     });
     const state = new ClassNarrativeState(CLASS, SEMESTER, NarrativeKind.SEMESTER);
     await state.load();

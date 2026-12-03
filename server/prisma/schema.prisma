@@ -2193,6 +2193,8 @@ enum ClassNarrativeDecision {
   SUBMITTED
   APPROVED
   REVISION_REQUESTED
+  // A writer pulled the narrative back from the editor to change a subject before it was decided.
+  WITHDRAWN
   // The editor sent back parts written for single students: they went back to the words of the narrative.
   EDIT_REVISION_REQUESTED
 }

@@ -46,6 +46,7 @@
   });
 
   const selectedLabel = $derived(optionLabel(options, value));
+  const selected = $derived(options.find((option) => option.value === value));
 </script>
 
 <svelte:window onclick={(event) => select.onWindowClick(event, root)} />
@@ -66,7 +67,9 @@
     onclick={() => select.toggle()}
     onkeydown={(event) => select.onKeydown(event)}
   >
-    <span class="value" class:placeholder={!selectedLabel}>{selectedLabel ?? placeholder}</span>
+    <span class="value" class:placeholder={!selectedLabel}>
+      {#if selected?.tone}<span class="dot {selected.tone}" title={selected.hint} role="img" aria-label={selected.hint}></span>{/if}{selectedLabel ?? placeholder}
+    </span>
     <ChevronDown size={16} aria-hidden="true" />
   </button>
 
@@ -81,7 +84,7 @@
           onclick={() => select.choose(index)}
           onkeydown={(event) => select.onKeydown(event)}
         >
-          <span>{option.label}</span>
+          <span class="text">{#if option.tone}<span class="dot {option.tone}" title={option.hint} role="img" aria-label={option.hint}></span>{/if}{option.label}</span>
           {#if option.value === value}
             <Check size={16} aria-hidden="true" />
           {/if}
@@ -194,6 +197,36 @@
     &[aria-selected="true"] {
       font-weight: 500;
     }
+  }
+
+  .dot {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-right: var(--space-2);
+    border-radius: 50%;
+    background: var(--color-border);
+
+    &.success {
+      background: var(--color-success);
+    }
+
+    &.info {
+      background: var(--color-info);
+    }
+
+    &.warning {
+      background: var(--color-warning);
+    }
+
+    &.danger {
+      background: var(--color-danger);
+    }
+  }
+
+  .text {
+    display: inline-flex;
+    align-items: center;
   }
 
   .error {

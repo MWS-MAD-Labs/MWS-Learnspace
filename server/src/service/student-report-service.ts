@@ -123,7 +123,8 @@ export class StudentReportService {
     // Passion is written by the mentor of the room of the student, not by the teachers of the class.
     const passion = new Set((await prismaClient.subject.findMany({ where: { id: { in: subjects.map((row) => row.subject.id) }, pillar: ReportPillar.PASSION }, select: { id: true } })).map((row) => row.id));
     const writers = new Map(subjects.map((row) => [row.subject.id, passion.has(row.subject.id) ? [] : row.writers.map((writer) => writer.person_id)]));
-    return { reportId: report.id, status: report.status, month, homeroom, writers };
+    const names = new Map(subjects.map((row) => [row.subject.id, passion.has(row.subject.id) ? [] : row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))]));
+    return { reportId: report.id, status: report.status, month, homeroom, writers, names };
   }
 
   private static async studentOf(classId: string, studentId: string) {

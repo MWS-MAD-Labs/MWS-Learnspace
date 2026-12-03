@@ -13,17 +13,19 @@ const subject = z.object({
   subject_id: z.string(),
   subject_name: z.string(),
   homeroom_held: z.boolean(),
+  writers: z.array(z.object({ person_id: z.string(), name: z.string() })).default([]),
   focus: z.string(),
   objectives: z.array(z.object({ id: z.string(), text: z.string() })).default([]),
   version: z.number().int().min(0),
   done: z.boolean(),
+  can_reopen: z.boolean().default(false),
   has_writer: z.boolean(),
   can_write: z.boolean(),
   groups: z.array(group),
 });
 
 export const classNarrativeResponseSchema = z.object({
-  data: z.object({ status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean() }),
+  data: z.object({ status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean(), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable() }).nullable().default(null) }),
 });
 export type ClassNarrative = z.infer<typeof classNarrativeResponseSchema>["data"];
 export type NarrativeSubject = ClassNarrative["subjects"][number];
@@ -40,3 +42,5 @@ export const customEditsResponseSchema = z.object({
 export type CustomEdit = z.infer<typeof customEditsResponseSchema>["data"][number];
 
 export const narrativeApplyResponseSchema = z.object({ data: z.object({ written: z.number().int().min(0), kept: z.number().int().min(0), too_long: z.number().int().min(0) }).nullable() });
+
+export const narrativeStatusesResponseSchema = z.object({ data: z.array(z.object({ kind: z.string(), key: z.string(), status: z.string() })) });

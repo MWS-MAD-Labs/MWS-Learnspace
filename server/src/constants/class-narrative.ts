@@ -24,6 +24,7 @@ export enum ClassNarrativeErrorMessage {
   NARRATIVE_NOT_FOUND = "The narrative has not been started",
   NOT_EDITABLE = "The narrative is with the editor or approved and cannot be changed",
   NOT_WAITING = "The narrative is not waiting for the editor",
+  SUBJECT_DONE = "This subject is marked as done: reopen it to change it",
   NOT_COMPLETE = "Every subject must have its narrative written before it is sent",
   PART_NOT_FOR_SUBJECT = "Only the accomplishments are written for a subject the homeroom teacher does not hold",
   UNKNOWN_STUDENT = "A student named is not in this class",

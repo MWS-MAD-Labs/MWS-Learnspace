@@ -1,28 +1,43 @@
 <script lang="ts">
   import { Plus, Trash2 } from "@lucide/svelte";
   import NarrativeGroupEditor from "./NarrativeGroupEditor.svelte";
-  import { Badge, Button, Card, IconButton, ListPopover, Textarea } from "#lib/components/ui/index.ts";
+  import { Avatar, Badge, Button, Card, IconButton, ListPopover, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_LEVEL_NAME, NARRATIVE_PROBLEM_TEXT, NarrativeKind, NarrativeProblem } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { freeLevels, partsOf } from "#lib/utils/class-narrative.ts";
+  import { visibleWriters, writerInitials } from "#lib/utils/class-report.ts";
   import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
   // One subject of the narrative: what it taught, and the groups with their words. Its own Save, for the teacher who writes it.
   let { state, subject }: { state: ClassNarrativeState; subject: NarrativeSubject } = $props();
 
   const draft = $derived(state.draft(subject.subject_id));
-  const disabled = $derived(!subject.can_write);
+  // A subject marked as done is read only until it is reopened.
+  const disabled = $derived(!subject.can_write || subject.done);
   // A group with no student yet says what to do inside the group, not as a warning.
   const problems = $derived(state.problems(subject.subject_id).filter((problem) => problem !== NarrativeProblem.GROUP_WITHOUT_STUDENTS));
   const free = $derived(freeLevels(draft));
   const left = $derived(state.leftOut(subject.subject_id));
+  const names = $derived(visibleWriters(subject.writers));
 </script>
 
 <Card>
   <section class="subject" aria-labelledby="narrative-{subject.subject_id}">
-    <h2 id="narrative-{subject.subject_id}">{subject.subject_name}</h2>
+    <div class="head">
+      <h2 id="narrative-{subject.subject_id}">{subject.subject_name}</h2>
+      {#if subject.writers.length > 0}
+        <ul class="writers" aria-label={ClassNarrativeText.WRITTEN_BY}>
+          {#each names.shown as writer (writer.person_id)}
+            <li class="chip"><Avatar text={writerInitials(writer.name)} />{writer.name}</li>
+          {/each}
+          {#if names.rest.length > 0}
+            <li><ListPopover id="narrative-writers-{subject.subject_id}" label="+{names.rest.length}" dialogLabel="{ClassNarrativeText.WRITTEN_BY}: {subject.subject_name}" groups={[{ items: subject.writers.map((writer) => ({ label: writer.name })) }]} /></li>
+          {/if}
+        </ul>
+      {/if}
+    </div>
     <Textarea id="narrative-focus-{subject.subject_id}" label={ClassNarrativeText.FOCUS} {disabled} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} value={draft.focus} oninput={(value) => state.setFocus(subject.subject_id, value)} />
     {#if state.kind === NarrativeKind.MONTHLY}
       <div class="objectives">
@@ -58,12 +73,17 @@
           {/each}
         </div>
       {/if}
+    {/if}
+    {#if subject.can_write || subject.can_reopen}
       <div class="footer">
         <div class="state">{#if subject.done}<Badge label={ClassNarrativeText.DONE} />{/if}</div>
         <div class="buttons">
-          {#if state.canReopen(subject.subject_id)}<Button label={ClassNarrativeText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => void state.reopen(subject.subject_id)} />{/if}
-          <Button label={ClassNarrativeText.SAVE} variant={ButtonVariant.OUTLINE} loading={state.saving === subject.subject_id} disabled={!state.canSave(subject.subject_id)} onclick={() => void state.save(subject.subject_id)} />
-          <Button label={ClassNarrativeText.MARK_DONE} disabled={!state.canMarkDone(subject.subject_id)} onclick={() => void state.markDone(subject.subject_id)} />
+          {#if subject.done}
+            <Button label={ClassNarrativeText.REOPEN} variant={ButtonVariant.OUTLINE} disabled={!state.canReopen(subject.subject_id)} onclick={() => void state.reopen(subject.subject_id)} />
+          {:else}
+            <Button label={ClassNarrativeText.SAVE} variant={ButtonVariant.OUTLINE} loading={state.saving === subject.subject_id} disabled={!state.canSave(subject.subject_id)} onclick={() => void state.save(subject.subject_id)} />
+            <Button label={ClassNarrativeText.MARK_DONE} disabled={!state.canMarkDone(subject.subject_id)} onclick={() => void state.markDone(subject.subject_id)} />
+          {/if}
         </div>
       </div>
     {/if}
@@ -87,6 +107,39 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .writers {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin: 0 0 0 auto;
+    padding: 0;
+    list-style: none;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+  }
+
+  .chip :global(.avatar) {
+    width: 1.5rem;
+    height: 1.5rem;
   }
 
   .objectives {

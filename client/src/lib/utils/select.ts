@@ -3,6 +3,9 @@ import { KeyboardKey } from "#lib/constants/ui.ts";
 export type SelectOption<T extends string = string> = {
   value: T;
   label: string;
+  // A coloured dot before the label for the state of the option, with the word for it as the hint (read aloud, and shown as the title).
+  tone?: "success" | "info" | "warning" | "danger" | "neutral";
+  hint?: string;
 };
 
 export enum SelectAction {
