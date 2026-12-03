@@ -55,16 +55,16 @@ describe("narrative validation", () => {
     expect(V.CUSTOM_REASON.safeParse("Needs a different focus.").success).toBe(true);
   });
 
-  it("writes one part of one student with a reason, the highlight naming its subject", () => {
+  it("writes one part of one student with a reason", () => {
     const own = { field: "accomplishments", subject_id: ANA, text: "Own words.", reason: "Led it." };
     expect(V.EDIT.safeParse(own).success).toBe(true);
-    expect(V.EDIT.safeParse({ ...own, subject_id: undefined }).success).toBe(false);
-    expect(V.EDIT.safeParse({ ...own, field: "closing" }).success).toBe(false);
+    // Whether the subject is named is for the kind of report to say: a highlight names it, a homeroom part does not, an activity of a semester always does.
+    expect(V.EDIT.safeParse({ ...own, field: "closing" }).success).toBe(true);
     expect(V.EDIT.safeParse({ ...own, field: "closing", subject_id: undefined }).success).toBe(true);
     expect(V.EDIT.safeParse({ ...own, field: "closing", subject_id: undefined, text: "x".repeat(LIMITS.REPORT_CLOSING_MAX + 1) }).success).toBe(false);
     expect(V.EDIT.safeParse({ ...own, reason: "" }).success).toBe(false);
     expect(V.RESET.safeParse({ field: "accomplishments", subject_id: ANA }).success).toBe(true);
-    expect(V.RESET.safeParse({ field: "accomplishments" }).success).toBe(false);
+    expect(V.RESET.safeParse({ field: "accomplishments" }).success).toBe(true);
     expect(V.REVIEW.safeParse({ ids: [] }).success).toBe(false);
     expect(V.REVIEW.safeParse({ ids: [ANA, BIMA] }).success).toBe(true);
   });

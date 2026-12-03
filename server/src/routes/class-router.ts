@@ -11,6 +11,7 @@ import { requirePermission, requireAnyPermission } from "../middleware/permissio
 import { readLimiterMiddleware, writeLimiterMiddleware } from "../middleware/rate-limiter";
 import { Permission } from "../permissions";
 import { ClassNarrativeController } from "../controller/class-narrative-controller";
+import { ClassReportKind } from "../generated/prisma/client";
 import type { AuthVariables } from "../type/hono-context";
 
 export const classRouter = new Hono<{ Variables: AuthVariables }>();
@@ -65,23 +66,20 @@ classRouter.get("/:id/monthly-reports/:month/students/:student_id/sheet/pdf", re
 
 classRouter.get("/:id/monthly-reports/:month/students/:student_id", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.student(c));
 
-classRouter.get("/:id/monthly-reports/:month/narrative", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassNarrativeController.get(c));
-
-classRouter.get("/:id/monthly-reports/:month/narrative/reviews", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassNarrativeController.reviews(c));
-
-classRouter.put("/:id/monthly-reports/:month/narrative/subjects/:subject_id", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassNarrativeController.saveSubject(c));
-
-classRouter.post("/:id/monthly-reports/:month/narrative/submit", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassNarrativeController.submit(c));
-
-classRouter.post("/:id/monthly-reports/:month/narrative/decision", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ClassNarrativeController.decide(c));
-
-classRouter.get("/:id/monthly-reports/:month/custom-edits", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassNarrativeController.pending(c));
-
-classRouter.post("/:id/monthly-reports/:month/custom-edits/review", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ClassNarrativeController.review(c));
-
-classRouter.put("/:id/monthly-reports/:month/students/:student_id/custom", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassNarrativeController.edit(c));
-
-classRouter.post("/:id/monthly-reports/:month/students/:student_id/custom/reset", writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => ClassNarrativeController.reset(c));
+// The narrative of a class, for the three kinds of report: a month, or a semester for the Mid Semester and the Semester report.
+const narrativeBases: [ClassReportKind, string][] = [[ClassReportKind.MONTHLY, "/:id/monthly-reports/:month"], ...PERIOD_KINDS.map((kind): [ClassReportKind, string] => [kind, `/:id/${PERIOD_KIND[kind].segment}/:semester_id`])];
+for (const [kind, base] of narrativeBases) {
+  const narrative = new ClassNarrativeController(kind);
+  classRouter.get(`${base}/narrative`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.get);
+  classRouter.get(`${base}/narrative/reviews`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.reviews);
+  classRouter.put(`${base}/narrative/subjects/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveSubject);
+  classRouter.post(`${base}/narrative/submit`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.submit);
+  classRouter.post(`${base}/narrative/decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), narrative.decide);
+  classRouter.get(`${base}/custom-edits`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.pending);
+  classRouter.post(`${base}/custom-edits/review`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), narrative.review);
+  classRouter.put(`${base}/students/:student_id/custom`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.edit);
+  classRouter.post(`${base}/students/:student_id/custom/reset`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), narrative.reset);
+}
 
 classRouter.post("/:id/monthly-reports/:month/fill", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.fillMonthly(c));
 

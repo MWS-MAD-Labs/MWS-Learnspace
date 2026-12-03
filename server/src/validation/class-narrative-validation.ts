@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { ClassReportCommand, ClassReportErrorMessage } from "../constants/class-report";
+import { AcademicErrorMessage } from "../constants/academic";
+import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
+import { ClassReportKind } from "../generated/prisma/client";
 import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
@@ -19,9 +21,6 @@ const group = z
   .refine((value) => (value.texts[NarrativePart.CLOSING]?.length ?? 0) <= LIMITS.REPORT_CLOSING_MAX, { message: ClassNarrativeErrorMessage.CLOSING_TOO_LONG, path: ["texts"] });
 
 const part = z.enum(NarrativePart);
-// The highlight of a subject names the subject; a part of the homeroom teacher does not.
-const subjectMatches = (value: { field: NarrativePart; subject_id?: string | undefined }) => (value.field === NarrativePart.ACCOMPLISHMENTS) === (value.subject_id !== undefined);
-
 const unique = <T>(values: T[]) => new Set(values).size === values.length;
 
 export class ClassNarrativeValidation {
@@ -36,6 +35,15 @@ export class ClassNarrativeValidation {
     .refine((value) => unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
     .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
     .refine((value) => unique(value.groups.flatMap((entry) => entry.student_ids)), { message: ClassNarrativeErrorMessage.STUDENT_REPEATED, path: ["groups"] });
+
+  // The address of a narrative: the class, and the month of a monthly report or the semester of a Mid Semester or a Semester one; a subject or a student when it names one.
+  static params(kind: ClassReportKind) {
+    const key = kind === ClassReportKind.MONTHLY ? z.object({ month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }) : z.object({ semester_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SEMESTER_ID) });
+    return key
+      .extend({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional(), student_id: z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID).optional() })
+      .strict()
+      .transform((value) => ({ id: value.id, key: "month" in value ? value.month : (value as { semester_id: string }).semester_id, subject_id: value.subject_id, student_id: value.student_id }));
+  }
 
   static readonly SUBJECT_PARAMS = z.object({ subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID) }).strict();
 
@@ -52,11 +60,10 @@ export class ClassNarrativeValidation {
   static readonly EDIT = z
     .object({ field: part, subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional(), text: words, reason: z.string().trim().min(1, ClassNarrativeErrorMessage.REASON_REQUIRED).max(LIMITS.NARRATIVE_CUSTOM_REASON_MAX) })
     .strict()
-    .refine(subjectMatches, { message: ClassReportErrorMessage.FILL_SUBJECT_MISMATCH, path: ["subject_id"] })
     .refine((value) => value.field !== NarrativePart.CLOSING || value.text.length <= LIMITS.REPORT_CLOSING_MAX, { message: ClassNarrativeErrorMessage.CLOSING_TOO_LONG, path: ["text"] });
 
   // Back to the words of the narrative for one part of one student.
-  static readonly RESET = z.object({ field: part, subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional() }).strict().refine(subjectMatches, { message: ClassReportErrorMessage.FILL_SUBJECT_MISMATCH, path: ["subject_id"] });
+  static readonly RESET = z.object({ field: part, subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional() }).strict();
 
   // The editor marks the parts written for students as looked at.
   static readonly REVIEW = z.object({ ids: z.array(z.uuid()).min(1).max(LIMITS.REPORT_FILL_ENTRIES_MAX) }).strict();

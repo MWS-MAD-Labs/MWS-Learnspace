@@ -1,40 +1,66 @@
-import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES } from "../constants/class-report";
+import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
 import { ClassNarrativeErrorMessage, NarrativePart } from "../constants/class-narrative";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind } from "../generated/prisma/client";
+import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, ReportPillar, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
-import { todayIn } from "../utils/date";
+import { formatIsoDate, todayIn } from "../utils/date";
+import { fillTokens, tokenValues, type TokenValues } from "../utils/narrative-tokens";
 import { serializable } from "../utils/iep-transaction";
 import type { DecideNarrativeRequest, SaveNarrativeSubjectRequest, SubmitNarrativeRequest } from "../validation/class-narrative-validation";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
+import { reportPeople, reportSheetMeta } from "./iep-report-query";
+import { MidSemesterReportService } from "./mid-semester-report-service";
 import { StudentReportService } from "./student-report-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 const WRITABLE: ClassNarrativeStatus[] = [ClassNarrativeStatus.DRAFT, ClassNarrativeStatus.REVISION_REQUESTED];
 const HOMEROOM_PARTS = [NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING] as const;
+const PERIOD_PARTS = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING] as const;
 const partMax = (part: NarrativePart) => (part === NarrativePart.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX);
-// #N stands for the name of the student.
-const named = (text: string, nickName: string) => text.replaceAll("#N", nickName);
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthLabel = (month: string) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 type Texts = Partial<Record<NarrativePart, string>>;
 
-// The narrative of a class for a month, written before the reports: each subject writes what it taught and the words for each group of students, an editor
-// (the coordinator) checks it, and when it is approved the words are put into the report of every student and the report is scheduled for the guardians.
+// Which narrative: of a month for the monthly report, of a semester for the Mid Semester and the Semester report.
+export type NarrativeTarget = { kind: ClassReportKind; classId: string; key: string };
+export const isPeriod = (kind: ClassReportKind) => kind !== ClassReportKind.MONTHLY;
+
+// The report behind a narrative, as far as the narrative needs it: its status, who writes each subject, the homeroom teachers, the subjects, and when the report goes out.
+export type NarrativeContext = {
+  kind: ClassReportKind;
+  classId: string;
+  reportId: string;
+  status: ClassReportStatus;
+  writers: Map<string, string[]>;
+  homeroom: string[];
+  sections: { subject_id: string; subject_name: string; homeroom_held: boolean }[];
+  monthKey: Date;
+  semesterId: string | null;
+  period: string;
+  schedule: (today: string) => object;
+};
+
+// The parts a subject writes. A monthly subject the homeroom teacher does not hold writes only the accomplishments; for the Mid Semester and the Semester report
+// every activity has the five texts, with no goals for next month.
+export const partsFor = (kind: ClassReportKind, homeroomHeld: boolean): readonly NarrativePart[] =>
+  isPeriod(kind) ? PERIOD_PARTS : homeroomHeld ? [NarrativePart.ACCOMPLISHMENTS, ...HOMEROOM_PARTS] : [NarrativePart.ACCOMPLISHMENTS];
+
+// The narrative of a class for a month or a semester, written before the reports: each subject writes what it taught and the words for each group of students,
+// an editor (the coordinator) checks it, and when it is approved the words are put into the report of every student and the report is scheduled for the guardians.
 // The parts written for one student on their own (with a reason) are kept when it is approved again.
 export class ClassNarrativeService {
-  static async get(classId: string, month: string, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
-    const context = await ClassNarrativeService.open(classId, month, principal);
-    const narrative = await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) } }, select: { id: true, status: true, version: true } });
-    const stored = narrative
-      ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, version: true } })
-      : [];
+  static async get(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
+    const context = await ClassNarrativeService.context(target, principal);
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
+    const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, version: true } }) : [];
     const groups = narrative ? await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id }, orderBy: { level: "asc" }, select: { id: true, subject_id: true, level: true, is_rest: true, texts: true } }) : [];
     const members = narrative ? await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrative.id }, select: { group_id: true, student_id: true } }) : [];
     const status = narrative?.status ?? null;
@@ -65,18 +91,21 @@ export class ClassNarrativeService {
   }
 
   // What one subject writes: its focus and its groups. Whoever writes the subject may; what was there is replaced, and a stale version is refused.
-  static async saveSubject(classId: string, month: string, subjectId: string, request: SaveNarrativeSubjectRequest, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
-    const context = await ClassNarrativeService.open(classId, month, principal);
+  static async saveSubject(target: NarrativeTarget, subjectId: string, request: SaveNarrativeSubjectRequest, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
+    const context = await ClassNarrativeService.context(target, principal);
     const section = context.sections.find((row) => row.subject_id === subjectId);
     if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(context.writers.get(subjectId) ?? []).includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
-    if (!section.homeroom_held && request.groups.some((group) => Object.keys(group.texts).some((part) => part !== NarrativePart.ACCOMPLISHMENTS))) throw new ResponseError(400, ClassNarrativeErrorMessage.PART_NOT_FOR_SUBJECT);
+    const allowed = partsFor(context.kind, section.homeroom_held);
+    if (request.groups.some((group) => Object.keys(group.texts).some((part) => !allowed.includes(part as NarrativePart)))) throw new ResponseError(400, ClassNarrativeErrorMessage.PART_NOT_FOR_SUBJECT);
     const named = request.groups.flatMap((group) => group.student_ids);
-    const found = await prismaClient.student.count({ where: { id: { in: named }, class_id: classId, is_active: true } });
+    const found = await prismaClient.student.count({ where: { id: { in: named }, class_id: target.classId, is_active: true } });
     if (found !== named.length) throw new ResponseError(400, ClassNarrativeErrorMessage.UNKNOWN_STUDENT);
     await serializable(async (tx) => {
-      const where = { class_id_kind_month: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) } };
-      const narrative = (await tx.classNarrative.findUnique({ where, select: { id: true, status: true } })) ?? (await tx.classNarrative.create({ data: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month), created_by_id: principal.user.id }, select: { id: true, status: true } }));
+      const where = ClassNarrativeService.where(context);
+      const narrative =
+        (await tx.classNarrative.findUnique({ where, select: { id: true, status: true } })) ??
+        (await tx.classNarrative.create({ data: { class_id: context.classId, kind: context.kind, month: context.monthKey, semester_id: context.semesterId, created_by_id: principal.user.id }, select: { id: true, status: true } }));
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const current = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, version: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
@@ -88,15 +117,15 @@ export class ClassNarrativeService {
         if (group.student_ids.length > 0) await tx.classNarrativeMember.createMany({ data: group.student_ids.map((studentId) => ({ narrative_id: narrative.id, group_id: created.id, subject_id: subjectId, student_id: studentId })) });
       }
     });
-    return ClassNarrativeService.get(classId, month, principal);
+    return ClassNarrativeService.get(target, principal);
   }
 
   // The homeroom teacher sends it to the editor once every subject of the report has its narrative.
-  static async submit(classId: string, month: string, request: SubmitNarrativeRequest, principal: AuthPrincipal): Promise<void> {
-    const context = await ClassNarrativeService.open(classId, month, principal);
+  static async submit(target: NarrativeTarget, request: SubmitNarrativeRequest, principal: AuthPrincipal): Promise<void> {
+    const context = await ClassNarrativeService.context(target, principal);
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !context.homeroom.includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_HOMEROOM);
     await serializable(async (tx) => {
-      const narrative = await tx.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) } }, select: { id: true, status: true, version: true } });
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
       if (narrative.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
@@ -109,22 +138,18 @@ export class ClassNarrativeService {
   }
 
   // The editor approves it or sends it back with the reason. Approving puts the words into every student's report and schedules the report for the guardians.
-  static async decide(classId: string, month: string, request: DecideNarrativeRequest, principal: AuthPrincipal): Promise<NarrativeApplyResponse | null> {
-    await ClassAccessService.assertActiveClass(classId);
-    await ClassAccessService.assertCanSee(classId, principal);
+  static async decide(target: NarrativeTarget, request: DecideNarrativeRequest, principal: AuthPrincipal): Promise<NarrativeApplyResponse | null> {
+    const context = await ClassNarrativeService.context(target, principal);
     if (!principal.user.permissions.includes(Permission.REPORT_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-    const where = { class_id_kind_month: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) } };
-    const narrative = await prismaClient.classNarrative.findUnique({ where, select: { id: true, status: true, version: true } });
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
     if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
     if (narrative.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
     if (narrative.status !== ClassNarrativeStatus.EDITOR_REVIEW) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_WAITING);
     const approve = request.command === ClassReportCommand.APPROVE;
     let applied: NarrativeApplyResponse | null = null;
     if (approve) {
-      const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) } }, select: { id: true, status: true } });
-      if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
-      if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
-      applied = await ClassNarrativeService.apply(narrative.id, report.id, classId, principal.user.id);
+      if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+      applied = await ClassNarrativeService.apply(narrative.id, context, principal.user.id);
     }
     await serializable(async (tx) => {
       const fresh = await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { status: true, version: true } });
@@ -134,46 +159,65 @@ export class ClassNarrativeService {
         data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: request.comment, narrative_version: narrative.version + 1, actor_id: principal.user.id },
       });
       if (approve) {
-        const report = await tx.classReport.findFirstOrThrow({ where: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) }, select: { id: true, version: true } });
+        const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { version: true } });
         // The trail of the report names who approved it, as the delivery sends it in that name.
-        await tx.classReportReview.create({ data: { report_id: report.id, decision: ClassReportDecision.DIRECTOR_APPROVED, comment: ClassNarrativeErrorMessage.APPROVED_FROM_NARRATIVE, report_version: report.version + 1, actor_id: principal.user.id } });
+        await tx.classReportReview.create({ data: { report_id: context.reportId, decision: ClassReportDecision.DIRECTOR_APPROVED, comment: ClassNarrativeErrorMessage.APPROVED_FROM_NARRATIVE, report_version: report.version + 1, actor_id: principal.user.id } });
+        await tx.classReport.update({ where: { id: context.reportId }, data: { status: ClassReportStatus.APPROVED, version: { increment: 1 }, ...context.schedule(todayIn(SCHOOL_TIME_ZONE)) } });
       }
-      if (approve) await tx.classReport.updateMany({ where: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) }, data: { status: ClassReportStatus.APPROVED, version: { increment: 1 }, ...ClassReportDeliveryService.scheduled(month, todayIn(SCHOOL_TIME_ZONE)) } });
     });
     return applied;
   }
 
-  static async reviews(classId: string, month: string, principal: AuthPrincipal): Promise<NarrativeReviewResponse[]> {
-    await ClassNarrativeService.open(classId, month, principal);
-    const narrative = await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(month) } }, select: { id: true } });
+  static async reviews(target: NarrativeTarget, principal: AuthPrincipal): Promise<NarrativeReviewResponse[]> {
+    const context = await ClassNarrativeService.context(target, principal);
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true } });
     if (!narrative) return [];
     const rows = await prismaClient.classNarrativeReview.findMany({ where: { narrative_id: narrative.id }, orderBy: { created_at: "desc" }, select: { decision: true, comment: true, created_at: true, actor: { select: { full_name: true, email: true } } } });
     return rows.map((row) => ({ decision: row.decision, comment: row.comment, actor_name: row.actor.full_name ?? row.actor.email, created_at: row.created_at.toISOString() }));
   }
 
-  // The class must be one the person can see, and it must have a monthly report; the sections, the writers and the homeroom teachers are those of now.
-  static async open(classId: string, month: string, principal: AuthPrincipal) {
-    await ClassAccessService.assertActiveClass(classId);
-    await ClassAccessService.assertCanSee(classId, principal);
-    const context = await StudentReportService.open(classId, month, principal);
-    const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, subject: { select: { homeroom_held: true, pillar: true } } }, orderBy: { subject_name: "asc" } });
-    return { ...context, sections: sections.map((row) => ({ subject_id: row.subject_id, subject_name: row.subject_name, homeroom_held: row.subject.homeroom_held })) };
+  static where(context: Pick<NarrativeContext, "classId" | "kind" | "monthKey">) {
+    return { class_id_kind_month: { class_id: context.classId, kind: context.kind, month: context.monthKey } };
   }
 
-  // The words of the group each student is in, for each subject, into the report of the student: a student not named takes the group of the rest, and one
-  // with neither is left. The parts of the homeroom teacher come from the subjects the homeroom teacher holds. A part written for the student on its own stays.
-  private static async apply(narrativeId: string, reportId: string, classId: string, userId: string): Promise<NarrativeApplyResponse> {
-    const data = await ClassNarrativeService.load(narrativeId);
-    const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, nick_name: true } });
-    const result: NarrativeApplyResponse = { written: 0, kept: 0, too_long: 0 };
-    for (const student of students) {
-      const { highlights, home } = ClassNarrativeService.resolve(data, student.nick_name, student.id);
-      const done = await ClassNarrativeService.applyStudent(reportId, student.id, highlights, home, userId);
-      result.written += done.written;
-      result.kept += done.kept;
-      result.too_long += done.tooLong;
+  // The class must be one the person can see, and it must have its report; the subjects, the writers and the homeroom teachers are those of now.
+  static async context(target: NarrativeTarget, principal: AuthPrincipal): Promise<NarrativeContext> {
+    await ClassAccessService.assertActiveClass(target.classId);
+    await ClassAccessService.assertCanSee(target.classId, principal);
+    if (!isPeriod(target.kind)) {
+      const context = await StudentReportService.open(target.classId, target.key, principal);
+      const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, subject: { select: { homeroom_held: true } } }, orderBy: { subject_name: "asc" } });
+      return {
+        kind: target.kind,
+        classId: target.classId,
+        reportId: context.reportId,
+        status: context.status,
+        writers: context.writers,
+        homeroom: context.homeroom,
+        sections: sections.map((row) => ({ subject_id: row.subject_id, subject_name: row.subject_name, homeroom_held: row.subject.homeroom_held })),
+        monthKey: monthStart(target.key),
+        semesterId: null,
+        period: monthLabel(target.key),
+        schedule: (today) => ClassReportDeliveryService.scheduled(target.key, today),
+      };
     }
-    return result;
+    const context = await MidSemesterReportService.context(target.kind as PeriodKind, target.classId, target.key, principal);
+    const homeroom = (await prismaClient.teachingAssignment.findMany({ where: { class_id: target.classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true } })).map((row) => row.member_person_id);
+    // Passion is written by the mentor of the room of the student, not by the teachers of the class.
+    const writers = new Map(context.activities.map((row) => [row.subject.id, row.pillar === ReportPillar.PASSION ? [] : row.writers.map((writer) => writer.person_id)]));
+    return {
+      kind: target.kind,
+      classId: target.classId,
+      reportId: context.reportId,
+      status: context.status,
+      writers,
+      homeroom,
+      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false })),
+      monthKey: context.semester.start_date,
+      semesterId: context.semester.id,
+      period: context.semester.name,
+      schedule: (today) => ClassReportDeliveryService.scheduledOn(formatIsoDate(context.semester.period_end), today),
+    };
   }
 
   static async load(narrativeId: string) {
@@ -183,20 +227,74 @@ export class ClassNarrativeService {
     return { subjects, groups, members };
   }
 
-  // The texts a student is to have: the highlight of each subject, and the parts of the homeroom teacher from the first subject that holds them.
-  static resolve(data: Awaited<ReturnType<typeof ClassNarrativeService.load>>, nickName: string, studentId: string) {
+  // The words of the student as the tokens of a text name them.
+  static async valuesOf(studentId: string, period: string): Promise<TokenValues> {
+    const student = await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { full_name: true } });
+    const meta = await reportSheetMeta(prismaClient, studentId);
+    return tokenValues({ full_name: student.full_name, class_label: meta.class_label }, await reportPeople(prismaClient, studentId), period);
+  }
+
+  // The words each subject gives a student, with the tokens put in: the group that names the student, else the group of the rest, else none. `highlights` and `home`
+  // are the same words as the monthly report keeps them: the accomplishments of each subject, and the parts of the homeroom teacher from the first subject that holds them.
+  static resolve(data: Awaited<ReturnType<typeof ClassNarrativeService.load>>, studentId: string, values: TokenValues) {
+    const perSubject = new Map<string, Texts>();
     const highlights = new Map<string, string>();
     const home: Partial<Record<(typeof HOMEROOM_PARTS)[number], string>> = {};
     for (const subject of data.subjects) {
       const own = data.members.find((member) => member.subject_id === subject.subject_id && member.student_id === studentId);
       const group = own ? data.groups.find((row) => row.id === own.group_id) : data.groups.find((row) => row.subject_id === subject.subject_id && row.is_rest);
       if (!group) continue;
-      const texts = group.texts as Texts;
-      const accomplishments = texts[NarrativePart.ACCOMPLISHMENTS];
-      if (accomplishments) highlights.set(subject.subject_id, named(accomplishments, nickName));
-      if (subject.subject.homeroom_held) for (const part of HOMEROOM_PARTS) if (texts[part] && home[part] === undefined) home[part] = named(texts[part]!, nickName);
+      const filled: Texts = {};
+      for (const [part, text] of Object.entries(group.texts as Texts)) if (text) filled[part as NarrativePart] = fillTokens(text, values);
+      perSubject.set(subject.subject_id, filled);
+      if (filled[NarrativePart.ACCOMPLISHMENTS]) highlights.set(subject.subject_id, filled[NarrativePart.ACCOMPLISHMENTS]);
+      if (subject.subject.homeroom_held) for (const part of HOMEROOM_PARTS) if (filled[part] && home[part] === undefined) home[part] = filled[part];
     }
-    return { highlights, home };
+    return { perSubject, highlights, home };
+  }
+
+  // Into the report of every student of the class; a part written for the student on its own stays.
+  private static async apply(narrativeId: string, context: NarrativeContext, userId: string): Promise<NarrativeApplyResponse> {
+    const data = await ClassNarrativeService.load(narrativeId);
+    const students = await prismaClient.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
+    const result: NarrativeApplyResponse = { written: 0, kept: 0, too_long: 0 };
+    for (const student of students) {
+      const resolved = ClassNarrativeService.resolve(data, student.id, await ClassNarrativeService.valuesOf(student.id, context.period));
+      const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, userId) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.highlights, resolved.home, userId);
+      result.written += done.written;
+      result.kept += done.kept;
+      result.too_long += done.tooLong;
+    }
+    return result;
+  }
+
+  private static async applyPeriodStudent(reportId: string, studentId: string, perSubject: Map<string, Texts>, userId: string) {
+    return serializable(async (tx) => {
+      const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
+      const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
+      const custom = await tx.classReportCustomEdit.findMany({ where: { student_report_id: row.id }, select: { subject_key: true, field: true } });
+      const out = { written: 0, kept: 0, tooLong: 0 };
+      for (const [subjectId, texts] of perSubject) {
+        const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, texts: true } });
+        const merged = { accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "", ...((current?.texts ?? {}) as Record<string, string>) };
+        let changed = 0;
+        for (const part of PERIOD_PARTS) {
+          const text = texts[part];
+          if (text === undefined) continue;
+          if (custom.some((edit) => edit.subject_key === subjectId && edit.field === part)) out.kept += 1;
+          else if (text.length > partMax(part)) out.tooLong += 1;
+          else {
+            merged[part] = text;
+            changed += 1;
+          }
+        }
+        if (changed === 0) continue;
+        if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { texts: merged, version: { increment: 1 }, updated_by_id: userId } });
+        else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, texts: merged, version: 1, updated_by_id: userId } });
+        out.written += changed;
+      }
+      return out;
+    });
   }
 
   private static async applyStudent(reportId: string, studentId: string, highlights: Map<string, string>, home: Partial<Record<(typeof HOMEROOM_PARTS)[number], string>>, userId: string) {

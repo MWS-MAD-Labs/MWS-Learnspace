@@ -1,0 +1,58 @@
+import type { IepStudentWords } from "../model/iep-report-model";
+
+// What a text of the teacher may say about a student, written between braces, put in when the narrative is approved. The same words as the page of the
+// narrative offers (and as the texts of the IEP): a word with nothing to say stays in the text, so the teacher sees what is missing.
+export enum NarrativeToken {
+  STUDENT_NAME = "{student_name}",
+  NICK_NAME = "{nick_name}",
+  CLASS = "{class}",
+  PERIOD = "{period}",
+  HOMEROOM = "{homeroom_teacher}",
+  SUPPORTING_HOMEROOM = "{supporting_homeroom_teacher}",
+  SUBJECT_TEACHERS = "{subject_teachers}",
+  PRINCIPAL = "{principal}",
+  MOTHER = "{mother}",
+  FATHER = "{father}",
+  GUARDIAN = "{guardian}",
+  PARENTS = "{parents}",
+}
+
+// #N is the short way to write the nickname, as the teachers write it in their files.
+export const NICK_NAME_SHORT = "#N";
+const SUBJECT_TEACHER_PATTERN = /\{subject_teacher:([^}]+)\}/gi;
+const GREETING = { FATHER: "Bapak", MOTHER: "Ibu", GUARDIAN: "Wali" } as const;
+const AND = "dan";
+
+export type TokenValues = Partial<Record<NarrativeToken, string>> & { subjects: Record<string, string> };
+
+// "Ibu A, Ibu B dan Bapak C".
+const joinNames = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ${AND} ${names[names.length - 1]}`);
+
+// The name with its greeting before it, unless the name already begins with it.
+const greet = (relationship: keyof typeof GREETING, name: string): string => (name.toLowerCase().startsWith(`${GREETING[relationship].toLowerCase()} `) ? name : `${GREETING[relationship]} ${name}`);
+
+export function tokenValues(student: { full_name: string; class_label: string | null }, words: IepStudentWords, period: string): TokenValues {
+  const greeted = words.guardians.map((guardian) => ({ relationship: guardian.relationship, text: greet(guardian.relationship, guardian.name) }));
+  const first = (relationship: keyof typeof GREETING) => greeted.find((item) => item.relationship === relationship)?.text ?? "";
+  return {
+    [NarrativeToken.STUDENT_NAME]: student.full_name,
+    [NarrativeToken.NICK_NAME]: words.nick_name,
+    [NarrativeToken.CLASS]: student.class_label ?? "",
+    [NarrativeToken.PERIOD]: period,
+    [NarrativeToken.HOMEROOM]: joinNames(words.homeroom_teachers),
+    [NarrativeToken.SUPPORTING_HOMEROOM]: joinNames(words.supporting_homeroom_teachers),
+    [NarrativeToken.SUBJECT_TEACHERS]: words.subject_teachers.map((item) => `${item.name} (${item.subject})`).join("\n"),
+    [NarrativeToken.PRINCIPAL]: words.principal ?? "",
+    [NarrativeToken.MOTHER]: first("MOTHER"),
+    [NarrativeToken.FATHER]: first("FATHER"),
+    [NarrativeToken.GUARDIAN]: first("GUARDIAN"),
+    [NarrativeToken.PARENTS]: joinNames(greeted.map((item) => item.text)),
+    subjects: Object.fromEntries(words.subject_teachers.map((item) => [item.subject.toLowerCase(), item.name])),
+  };
+}
+
+export function fillTokens(text: string, values: TokenValues): string {
+  const named = values[NarrativeToken.NICK_NAME] ? text.replaceAll(NICK_NAME_SHORT, values[NarrativeToken.NICK_NAME]) : text;
+  const plain = Object.values(NarrativeToken).reduce((out, token) => (values[token] ? out.replaceAll(token, values[token]) : out), named);
+  return plain.replace(SUBJECT_TEACHER_PATTERN, (whole, subject: string) => values.subjects[subject.trim().toLowerCase()] ?? whole);
+}

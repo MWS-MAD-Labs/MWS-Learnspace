@@ -1,0 +1,130 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { web } from "../application/web";
+import { TeacherRole } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { ClassNarrativeResponse, NarrativeApplyResponse } from "../model/class-narrative-model";
+import { Permission } from "../permissions";
+import { ClassSyncService } from "../service/class-sync-service";
+import { StudentSyncService } from "../service/student-sync-service";
+import { centralId } from "./academic-fixtures";
+import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
+import { FakeCentral, hubCookie } from "./fake-hub";
+import { centralStudent, findTestStudents } from "./student-fixtures";
+import { createPersonTracker, type TestPerson } from "./test-utils";
+
+const people = createPersonTracker();
+const homeroom = people.create("nar-homeroom");
+const artTeacher = people.create("nar-art");
+const editor = people.create("nar-editor");
+const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
+
+const signIn = (person: TestPerson, permissions: Permission[] = WRITER) => {
+  FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });
+  return hubCookie(person);
+};
+async function call<T>(method: "GET" | "POST" | "PUT", url: string, person: TestPerson, body?: unknown, permissions: Permission[] = WRITER) {
+  const res = await web.request(url, { method, headers: { cookie: await signIn(person, permissions), ...(method === "GET" ? {} : { "content-type": "application/json" }) }, ...(method === "GET" ? {} : { body: JSON.stringify(body ?? {}) }) });
+  return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
+}
+
+let classId = "";
+let ana = "";
+let budi = "";
+let math = "";
+let dance = "";
+let semester = "";
+let art = "";
+
+
+
+const EDITOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+const group = (level: number, student_ids: string[], texts: object, is_rest = false) => ({ level, is_rest, student_ids, texts });
+
+describe.each([
+  ["MID_SEMESTER", "mid-semester-reports"],
+  ["SEMESTER", "semester-reports"],
+])("the narrative of the %s report", (kind, segment) => {
+  const base = () => `/api/classes/${classId}/${segment}/${semester}`;
+  const save = (person: TestPerson, subject: string, expected_version: number, groups: unknown[]) => call<ClassNarrativeResponse>("PUT", `${base()}/narrative/subjects/${subject}`, person, { expected_version, focus: "Focus.", groups });
+  const textsOf = async (studentId: string, subjectId: string) =>
+    (await prismaClient.studentReportSubject.findFirstOrThrow({ where: { subject_id: subjectId, student_report: { student_id: studentId, report: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" } } }, select: { texts: true } })).texts as Record<string, string>;
+
+  beforeAll(async () => {
+    if (!classId) {
+      await deleteAllTestData();
+      await syncTestYear();
+      FakeCentral.classes([centralClass("1a")]);
+      const placed = (name: string, pillar: string) => ({ subject: testSubject(name), subject_id: centralId(`nar-${name}`), subject_name: testSubject(name), subject_pillar: pillar });
+      FakeCentral.assignments([
+        centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "nar-homeroom", homeroom.sub) }),
+        centralAssignment("1a", { ...placed("Math", "INTELLECT"), workforce_member: memberFor(homeroom.email, "nar-homeroom", homeroom.sub) }),
+        centralAssignment("1a", { ...placed("Art", "ARTISTIC_ABILITY"), workforce_member: memberFor(artTeacher.email, "nar-art", artTeacher.sub) }),
+        centralAssignment("1a", { ...placed("Dance", "PASSION"), workforce_member: memberFor(artTeacher.email, "nar-art", artTeacher.sub) }),
+      ]);
+      await ClassSyncService.syncClasses();
+      classId = (await findTestClasses()).find((row) => row.name === "Class 1a")!.id;
+      FakeCentral.students([centralStudent("ana", { current_class_id: centralId("1a"), full_name: "Ana Lestari" }), centralStudent("budi", { current_class_id: centralId("1a"), full_name: "Budi Santoso" })]);
+      await StudentSyncService.syncStudents();
+      const students = await findTestStudents();
+      ana = students.find((row) => row.full_name === "Ana Lestari")!.id;
+      budi = students.find((row) => row.full_name === "Budi Santoso")!.id;
+      semester = (await prismaClient.semester.findFirstOrThrow({ where: { central_id: { endsWith: "-s1" } }, orderBy: { created_at: "desc" } })).id;
+      math = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Math") } })).id;
+      art = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Art") } })).id;
+      dance = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Dance") } })).id;
+    }
+    await call("GET", base(), homeroom);
+  });
+
+  afterAll(async () => {
+    if (kind !== "SEMESTER") return;
+    FakeCentral.resetClasses();
+    await deleteAllTestData();
+    await people.cleanup();
+  });
+
+  it("is written for every activity but Passion, with the five texts and no goals for next month", async () => {
+    const own = [group(3, [ana], { accomplishments: "{nick_name} shines.", areas_of_growth: "#N grows in {class}.", closing: "Bye, #N!" }), group(2, [], { accomplishments: "#N tries.", classroom_support: "We help #N." }, true)];
+    expect((await save(homeroom, math, 0, [group(3, [ana], { goals_next_month: "x" })])).status).toBe(400);
+    expect((await save(artTeacher, math, 0, own)).status).toBe(403);
+    expect((await save(artTeacher, dance, 0, own)).status).toBe(403);
+    expect((await save(homeroom, math, 0, own)).status).toBe(200);
+    const read = await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, artTeacher);
+    expect(read.body.data!.subjects.find((row) => row.subject_id === math)).toMatchObject({ version: 1, can_write: false });
+    expect(read.body.data!.subjects.find((row) => row.subject_id === art)!.can_write).toBe(true);
+    expect((await save(artTeacher, art, 0, [group(3, [budi], { accomplishments: "#N paints." })])).status).toBe(200);
+  });
+
+  it("goes to the editor when every activity is written, and is put into the report of each student when approved", async () => {
+    const send = (person: TestPerson, expected_version: number) => call("POST", `${base()}/narrative/submit`, person, { expected_version });
+    expect((await send(artTeacher, 1)).status).toBe(403);
+    expect((await send(homeroom, 1)).status).toBe(200);
+    expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "REQUEST_REVISION", expected_version: 2 }, EDITOR)).status).toBe(400);
+    const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: 2 }, EDITOR);
+    expect(done.status).toBe(200);
+    expect(done.body.data).toMatchObject({ kept: 0, too_long: 0 });
+    expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "" });
+    expect((await textsOf(ana, math)).areas_of_growth).toContain("ana grows in");
+    expect(await textsOf(budi, math)).toMatchObject({ accomplishments: "budi tries.", classroom_support: "We help budi.", closing: "" });
+    expect(await textsOf(budi, art)).toMatchObject({ accomplishments: "budi paints." });
+    const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" }, select: { status: true, delivery_state: true, reviews: { select: { decision: true } } } });
+    expect(report).toMatchObject({ status: "APPROVED", delivery_state: "SCHEDULED" });
+    expect(report.reviews.map((row) => row.decision)).toContain("DIRECTOR_APPROVED");
+  });
+
+  it("is written for one student with a reason, held back until looked at, and goes back to the narrative", async () => {
+    const custom = `${base()}/students/${ana}/custom`;
+    const own = { field: "areas_of_growth", subject_id: math, text: "Ana leads the garden.", reason: "She started the garden." };
+    expect((await call("PUT", custom, homeroom, { ...own, subject_id: undefined })).status).toBe(400);
+    expect((await call("PUT", custom, homeroom, { ...own, field: "goals_next_month" })).status).toBe(400);
+    expect((await call("PUT", custom, artTeacher, own)).status).toBe(403);
+    expect((await call("PUT", custom, homeroom, own)).status).toBe(200);
+    expect((await textsOf(ana, math)).areas_of_growth).toBe("Ana leads the garden.");
+    const pending = await call<{ id: string; subject_name: string | null }[]>("GET", `${base()}/custom-edits`, editor, undefined, EDITOR);
+    expect(pending.body.data).toMatchObject([{ subject_name: testSubject("Math") }]);
+    expect((await call("POST", `${base()}/custom-edits/review`, editor, { ids: pending.body.data!.map((row) => row.id) }, EDITOR)).status).toBe(200);
+    const back = await call("POST", `${custom}/reset`, editor, { field: "areas_of_growth", subject_id: math }, EDITOR);
+    expect(back.status).toBe(200);
+    expect((await textsOf(ana, math)).areas_of_growth).toContain("ana grows in");
+  });
+});

@@ -1,63 +1,67 @@
 import type { Context } from "hono";
+import { ClassReportKind } from "../generated/prisma/client";
 import { ClassNarrativeEditService } from "../service/class-narrative-edit-service";
-import { ClassNarrativeService } from "../service/class-narrative-service";
+import { ClassNarrativeService, type NarrativeTarget } from "../service/class-narrative-service";
 import type { AuthVariables } from "../type/hono-context";
 import { Validation } from "../validation/validation";
 import { ClassNarrativeValidation } from "../validation/class-narrative-validation";
-import { ClassReportValidation } from "../validation/class-report-validation";
 
 type C = Context<{ Variables: AuthVariables }>;
 
+// The narrative of a month is addressed by its month, that of a Mid Semester or a Semester report by its semester; the kind is set by the route.
+export const narrativeTarget = (kind: ClassReportKind) => (c: C): NarrativeTarget & { subject_id?: string; student_id?: string } => {
+  const params = Validation.validate(ClassNarrativeValidation.params(kind), c.req.param());
+  return { kind, classId: params.id, key: params.key, ...(params.subject_id ? { subject_id: params.subject_id } : {}), ...(params.student_id ? { student_id: params.student_id } : {}) };
+};
+
 export class ClassNarrativeController {
-  static async get(c: C) {
-    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
-    return c.json({ data: await ClassNarrativeService.get(params.id, params.month, c.get("principal")) });
+  constructor(private readonly kind: ClassReportKind) {}
+
+  private target(c: C) {
+    return narrativeTarget(this.kind)(c);
   }
 
-  static async saveSubject(c: C) {
-    const params = Validation.validate(ClassReportValidation.SUBJECT_PARAMS, c.req.param());
+  get = async (c: C) => c.json({ data: await ClassNarrativeService.get(this.target(c), c.get("principal")) });
+
+  saveSubject = async (c: C) => {
+    const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.SAVE_SUBJECT, await c.req.json().catch(() => null));
-    return c.json({ data: await ClassNarrativeService.saveSubject(params.id, params.month, params.subject_id, request, c.get("principal")) });
-  }
+    return c.json({ data: await ClassNarrativeService.saveSubject(target, target.subject_id!, request, c.get("principal")) });
+  };
 
-  static async submit(c: C) {
-    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
+  submit = async (c: C) => {
+    const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.SUBMIT, await c.req.json().catch(() => null));
-    await ClassNarrativeService.submit(params.id, params.month, request, c.get("principal"));
+    await ClassNarrativeService.submit(target, request, c.get("principal"));
     return c.json({ data: true });
-  }
+  };
 
-  static async decide(c: C) {
-    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
+  decide = async (c: C) => {
+    const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.DECIDE, await c.req.json().catch(() => null));
-    return c.json({ data: await ClassNarrativeService.decide(params.id, params.month, request, c.get("principal")) });
-  }
+    return c.json({ data: await ClassNarrativeService.decide(target, request, c.get("principal")) });
+  };
 
-  static async reviews(c: C) {
-    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
-    return c.json({ data: await ClassNarrativeService.reviews(params.id, params.month, c.get("principal")) });
-  }
+  reviews = async (c: C) => c.json({ data: await ClassNarrativeService.reviews(this.target(c), c.get("principal")) });
 
-  static async edit(c: C) {
-    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
+  edit = async (c: C) => {
+    const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.EDIT, await c.req.json().catch(() => null));
-    return c.json({ data: await ClassNarrativeEditService.edit(params.id, params.month, params.student_id, request, c.get("principal")) });
-  }
+    return c.json({ data: await ClassNarrativeEditService.edit(target, target.student_id!, request, c.get("principal")) });
+  };
 
-  static async reset(c: C) {
-    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
+  reset = async (c: C) => {
+    const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.RESET, await c.req.json().catch(() => null));
-    return c.json({ data: await ClassNarrativeEditService.reset(params.id, params.month, params.student_id, request, c.get("principal")) });
-  }
+    return c.json({ data: await ClassNarrativeEditService.reset(target, target.student_id!, request, c.get("principal")) });
+  };
 
-  static async pending(c: C) {
-    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
-    return c.json({ data: await ClassNarrativeEditService.pending(params.id, params.month, c.get("principal")) });
-  }
+  pending = async (c: C) => c.json({ data: await ClassNarrativeEditService.pending(this.target(c), c.get("principal")) });
 
-  static async review(c: C) {
-    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
+  review = async (c: C) => {
+    const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.REVIEW, await c.req.json().catch(() => null));
-    return c.json({ data: { reviewed: await ClassNarrativeEditService.review(params.id, params.month, request, c.get("principal")) } });
-  }
+    return c.json({ data: { reviewed: await ClassNarrativeEditService.review(target, request, c.get("principal")) } });
+  };
 }
+

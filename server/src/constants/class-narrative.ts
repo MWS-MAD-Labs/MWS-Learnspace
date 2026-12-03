@@ -20,7 +20,7 @@ export enum ClassNarrativeErrorMessage {
   GROUP_WITHOUT_STUDENTS = "A group names at least one student, or is the rest",
   STUDENT_REPEATED = "A student is in two groups of a subject",
   CLOSING_TOO_LONG = "The closing is too long",
-  KIND_UNSUPPORTED = "Only the narrative of a monthly report is available for now",
+  INVALID_SEMESTER_ID = "Invalid semester id",
   NARRATIVE_NOT_FOUND = "The narrative has not been started",
   NOT_EDITABLE = "The narrative is with the editor or approved and cannot be changed",
   NOT_WAITING = "The narrative is not waiting for the editor",
