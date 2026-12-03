@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Check, Plus, Trash2 } from "@lucide/svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import NarrativeLockNote from "#lib/components/class-report/NarrativeLockNote.svelte";
   import { ActionBar, ClearTextButton, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
   import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, ReportReviewText, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -84,8 +85,14 @@
           <div class="insert"><IconButton label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} onclick={() => document.addObjective()} /></div>
         {/if}
         <p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>
-        <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} required rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
-        <div class="insert"><ClearTextButton current={document.highlight} onclear={() => (document.highlight = "")} /></div>
+        {#if document.locks.subjects.has(entry.subject.id)}
+          <p class="sub">{ClassReportText.HIGHLIGHT}</p>
+          {#if document.highlight.trim() !== ""}<p class="text">{document.highlight}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
+          <NarrativeLockNote classId={document.classId} view={{ month: document.month }} />
+        {:else}
+          <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} required rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
+          <div class="insert"><ClearTextButton current={document.highlight} onclear={() => (document.highlight = "")} /></div>
+        {/if}
       {:else}
         <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
         {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
@@ -123,9 +130,9 @@
       id={homeroomSectionId(field)}
       number={numberOf(index)}
       title={HOMEROOM_LABEL[field]}
-      needed={document.canEditHomeroom && student[field].trim() === ""}
+      needed={document.canEditHomeroom && !document.locks.homeroom && student[field].trim() === ""}
       {editing}
-      canEdit={document.canEditHomeroom && document.editing === null}
+      canEdit={document.canEditHomeroom && !document.locks.homeroom && document.editing === null}
       formId="report-form"
       refusal={editing ? document.refusal : null}
       onedit={() => document.edit(part)}
@@ -139,6 +146,7 @@
       {:else}
         <p class="muted">{ClassReportText.NOT_WRITTEN}</p>
       {/if}
+      {#if document.locks.homeroom}<NarrativeLockNote classId={document.classId} view={{ month: document.month }} />{/if}
       {#if document.dimmed(part)}<p class="muted by">{ClassReportText.WRITTEN_BY_HOMEROOM}</p>{/if}
     </IepDocSection>
     </div>

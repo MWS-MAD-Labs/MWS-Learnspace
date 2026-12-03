@@ -1,4 +1,7 @@
+import { fetchNarrative } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchMidPublications, fetchMidReport, fetchMidStudent, saveMidFocus, saveMidStudent } from "#lib/api/class-report-api.ts";
+import { NarrativeKind } from "#lib/constants/class-narrative.ts";
+import { NO_LOCKS, locksOf } from "#lib/utils/class-narrative-lock.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { MidReportText, MidTextField, PeriodKind } from "#lib/constants/class-report.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -28,6 +31,9 @@ export class MidDocumentState {
   texts = $state<Record<MidTextField, string>>(emptyTexts());
   readonly #baseline = new Baseline(() => ({ focus: this.focus, texts: this.texts }));
 
+  // What the narrative of the class writes, which is read here and changed for one student with a reason.
+  locks = $state(NO_LOCKS);
+
   constructor(
     readonly classId: string,
     readonly semesterId: string,
@@ -48,6 +54,13 @@ export class MidDocumentState {
     const publications = await fetchMidPublications(this.classId, this.semesterId, this.studentId, this.kind);
     this.publications = publications.status === LoadStatus.OK ? publications.data.items : [];
     this.status = LoadStatus.OK;
+    void this.loadLocks();
+  }
+
+  // Read after the document is shown: the words the narrative writes turn read-only when the answer comes.
+  private async loadLocks() {
+    const narrative = await fetchNarrative(this.classId, this.semesterId, this.kind as unknown as NarrativeKind);
+    this.locks = locksOf(narrative.status === LoadStatus.OK ? narrative.data : null);
   }
 
   async refreshOverview() {

@@ -1,4 +1,6 @@
+import { fetchNarrative } from "#lib/api/class-narrative-api.ts";
 import { fetchClassReport, fetchReportOverview, fetchStudentPublications, fetchStudentReport, saveReportSubject, saveStudentReport, saveStudentSubject } from "#lib/api/class-report-api.ts";
+import { NO_LOCKS, locksOf } from "#lib/utils/class-narrative-lock.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ClassReportText, ReportHomeroomField } from "#lib/constants/class-report.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
@@ -22,6 +24,8 @@ export class ReportDocumentState {
   overview = $state<ReportOverview | null>(null);
   // What the guardians of the student were given and what became of each notice; empty until the report is shared.
   publications = $state<StudentPublications["items"]>([]);
+  // What the narrative of the class writes, which is read here and changed for one student with a reason.
+  locks = $state(NO_LOCKS);
   editing = $state<ReportPart | null>(null);
   saving = $state(false);
   refusal = $state<string | null>(null);
@@ -52,6 +56,13 @@ export class ReportDocumentState {
     const publications = await fetchStudentPublications(this.classId, this.month, this.studentId);
     this.publications = publications.status === LoadStatus.OK ? publications.data.items : [];
     this.status = LoadStatus.OK;
+    void this.loadLocks();
+  }
+
+  // Read after the document is shown: the words the narrative writes turn read-only when the answer comes.
+  private async loadLocks() {
+    const narrative = await fetchNarrative(this.classId, this.month);
+    this.locks = locksOf(narrative.status === LoadStatus.OK ? narrative.data : null);
   }
 
   async refreshOverview() {
