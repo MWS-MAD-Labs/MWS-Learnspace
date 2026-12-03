@@ -36,16 +36,20 @@
     {/if}
     {#each problems as problem (problem)}<p class="note" role="alert">{NARRATIVE_PROBLEM_TEXT[problem]}</p>{/each}
     {#if !disabled}
-      <div class="actions">
-        <div class="levels">
+      {#if free.length > 0}
+        <div class="levels" role="group" aria-label={ClassNarrativeText.ADD_LEVEL}>
           {#each free as level (level)}
-            <Button label="{ClassNarrativeText.ADD_LEVEL} Level {level}" title={NARRATIVE_LEVEL_NAME[level]} icon={Plus} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => state.addGroup(subject.subject_id, level)} />
+            <Button label="{ClassNarrativeText.ADD_LEVEL} Level {level}" title={NARRATIVE_LEVEL_NAME[level]} icon={Plus} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} onclick={() => state.addGroup(subject.subject_id, level)} />
           {/each}
         </div>
-        {#if subject.done}<Badge label={ClassNarrativeText.DONE} />{/if}
-        {#if state.canReopen(subject.subject_id)}<Button label={ClassNarrativeText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => void state.reopen(subject.subject_id)} />{/if}
-        <Button label={ClassNarrativeText.SAVE} variant={ButtonVariant.OUTLINE} loading={state.saving === subject.subject_id} disabled={!state.canSave(subject.subject_id)} onclick={() => void state.save(subject.subject_id)} />
-        <Button label={ClassNarrativeText.MARK_DONE} disabled={!state.canMarkDone(subject.subject_id)} onclick={() => void state.markDone(subject.subject_id)} />
+      {/if}
+      <div class="footer">
+        <div class="state">{#if subject.done}<Badge label={ClassNarrativeText.DONE} />{/if}</div>
+        <div class="buttons">
+          {#if state.canReopen(subject.subject_id)}<Button label={ClassNarrativeText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => void state.reopen(subject.subject_id)} />{/if}
+          <Button label={ClassNarrativeText.SAVE} variant={ButtonVariant.OUTLINE} loading={state.saving === subject.subject_id} disabled={!state.canSave(subject.subject_id)} onclick={() => void state.save(subject.subject_id)} />
+          <Button label={ClassNarrativeText.MARK_DONE} disabled={!state.canMarkDone(subject.subject_id)} onclick={() => void state.markDone(subject.subject_id)} />
+        </div>
       </div>
     {/if}
   </section>
@@ -74,12 +78,25 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
   }
 
-  .actions {
+  .footer {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-left: auto;
   }
 </style>
