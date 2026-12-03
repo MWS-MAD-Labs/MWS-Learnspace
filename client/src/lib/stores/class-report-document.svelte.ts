@@ -79,8 +79,13 @@ export class ReportDocumentState {
   }
 
   // The person writes this subject: its teacher in the class, while the report is a draft.
+  // What the narrative writes waits for it: until it is approved there is nothing in the subject for the teacher to write here.
   canEditSubject(subjectId: string) {
-    return (this.section(subjectId)?.can_write ?? false) && (this.entry(subjectId)?.can_write ?? false);
+    return (this.section(subjectId)?.can_write ?? false) && (this.entry(subjectId)?.can_write ?? false) && (!this.locks.subjects.has(subjectId) || this.narrativeApproved);
+  }
+
+  get narrativeApproved() {
+    return this.student?.narrative_approved ?? false;
   }
 
   get canEditHomeroom() {

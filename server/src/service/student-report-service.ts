@@ -1,7 +1,7 @@
 import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
 import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
-import { ReportPillar, TeacherRole } from "../generated/prisma/client";
+import { ClassNarrativeStatus, ClassReportKind, ReportPillar, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ReportObjective, ReportOverviewResponse, StudentReportResponse, StudentReportSubjectResponse } from "../model/class-report-model";
@@ -44,9 +44,13 @@ export class StudentReportService {
       // The row only holds the subjects until the homeroom teacher writes the student, so its version stays 0.
       const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
       const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
-      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true, highlight: true } });
+      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true, highlight: true, levels: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (await ClassNarrativeLock.subjectLocked(tx, reportId, subjectId)) ClassNarrativeLock.assertSame({ highlight: current?.highlight ?? "" }, { highlight: request.highlight }, ["highlight"]);
+      if (await ClassNarrativeLock.subjectLocked(tx, reportId, subjectId)) {
+        ClassNarrativeLock.assertSame({ highlight: current?.highlight ?? "" }, { highlight: request.highlight }, ["highlight"]);
+        // The levels wait for the objectives of the narrative: before it is approved they stay as they were.
+        if (JSON.stringify(request.levels) !== JSON.stringify(current?.levels ?? {})) ClassNarrativeLock.assertApproved(await ClassNarrativeLock.approved(tx, reportId));
+      }
       if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { highlight: request.highlight, levels: request.levels, version: { increment: 1 }, updated_by_id: userId } });
       else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: request.highlight, levels: request.levels, version: 1, updated_by_id: userId } });
     });
@@ -147,10 +151,13 @@ export class StudentReportService {
         };
       })
       .sort((a, b) => byPillarThenName({ name: a.subject.name, pillar: a.subject.pillar }, { name: b.subject.name, pillar: b.subject.pillar }));
+    const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { class_id: true, month: true } });
+    const narrative = await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: report.class_id, kind: ClassReportKind.MONTHLY, month: report.month } }, select: { status: true } });
     const meta = await reportSheetMeta(prismaClient, student.id);
     const student_words = await reportPeople(prismaClient, student.id);
     return {
       student,
+      narrative_approved: narrative?.status === ClassNarrativeStatus.APPROVED,
       class_label: meta.class_label,
       grade_id: meta.grade_id,
       student_words,

@@ -28,6 +28,7 @@ export enum ClassNarrativeErrorMessage {
   PART_NOT_FOR_SUBJECT = "Only the accomplishments are written for a subject the homeroom teacher does not hold",
   UNKNOWN_STUDENT = "A student named is not in this class",
   FROM_NARRATIVE = "These words come from the narrative of the class: change them there, or for one student with a reason",
+  NOT_APPROVED = "The narrative of the class is not approved yet: the levels wait for it",
   APPROVED_FROM_NARRATIVE = "Approved from the narrative",
   ALREADY_SENT = "The report was already sent to the guardians",
   NOT_APPROVED_YET = "The narrative must be approved before a part is written for one student",

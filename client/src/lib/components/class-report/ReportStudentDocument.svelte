@@ -74,8 +74,12 @@
         {/if}
         {#each document.objectives as row, position (row.key)}
           <div class="objective">
-            <Textarea id="report-objective-{row.key}" label="{ClassReportText.OBJECTIVE} {position + 1}" rows={2} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} bind:value={row.text} />
-            <IconButton label="{ClassReportText.REMOVE_OBJECTIVE} {position + 1}" icon={Trash2} variant={ButtonVariant.GHOST} onclick={() => document.removeObjective(row.key)} />
+            {#if document.locks.subjects.has(entry.subject.id)}
+              <p class="text">{position + 1}. {row.text}</p>
+            {:else}
+              <Textarea id="report-objective-{row.key}" label="{ClassReportText.OBJECTIVE} {position + 1}" rows={2} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} bind:value={row.text} />
+              <IconButton label="{ClassReportText.REMOVE_OBJECTIVE} {position + 1}" icon={Trash2} variant={ButtonVariant.GHOST} onclick={() => document.removeObjective(row.key)} />
+            {/if}
             <RadioGroup
               id="report-level-{row.id}"
               legend="{ClassReportText.LEVEL}: {row.text}"
@@ -86,7 +90,7 @@
             />
           </div>
         {/each}
-        {#if document.canAdd}
+        {#if document.canAdd && !document.locks.subjects.has(entry.subject.id)}
           <div class="insert"><IconButton label={ClassReportText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} onclick={() => document.addObjective()} /></div>
         {/if}
         {#if document.locks.subjects.has(entry.subject.id)}
@@ -102,7 +106,7 @@
         {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{document.locks.subjects.has(entry.subject.id) ? ClassNarrativeText.WAITING : ClassReportText.NOT_WRITTEN}</p>{/if}
         <p class="sub">{ClassReportText.OBJECTIVES}</p>
         {#if entry.objectives.length === 0}
-          <p class="muted">{ClassReportText.NO_OBJECTIVES}</p>
+          <p class="muted">{document.locks.subjects.has(entry.subject.id) ? ClassNarrativeText.WAITING : ClassReportText.NO_OBJECTIVES}</p>
         {:else}
           <Table columns={levelColumns(entry.scale)} rows={entry.objectives} rowKey={(row: ReportObjective) => row.id} caption="{entry.subject.name}: {ClassReportText.OBJECTIVES}" stackOnMobile={false}>
             {#snippet cell(row: ReportObjective, column: TableColumn)}
@@ -114,6 +118,7 @@
             {/snippet}
           </Table>
         {/if}
+        {#if document.locks.subjects.has(entry.subject.id) && !document.narrativeApproved}<p class="muted">{ClassNarrativeText.NOT_APPROVED}</p>{/if}
         <p class="sub">{ClassReportText.HIGHLIGHT}</p>
         {#if entry.highlight.trim() !== ""}<p class="text">{entry.highlight}</p>{:else}<p class="muted">{document.locks.subjects.has(entry.subject.id) ? ClassNarrativeText.WAITING : ClassReportText.NOT_WRITTEN}</p>{/if}
       {/if}

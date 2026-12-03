@@ -78,6 +78,7 @@ export const studentReportResponseSchema = z.object({
     closing: z.string().max(LIMITS.REPORT_CLOSING_MAX),
     version: z.number().int().min(0),
     can_write: z.boolean(),
+    narrative_approved: z.boolean().default(false),
     photos,
     subjects: z.array(
       z.object({

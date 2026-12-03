@@ -59,7 +59,7 @@ describe("the narrative of a class in a month", () => {
 
     await state.save(SCIENCE);
     const put = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "PUT")!;
-    expect(JSON.parse(String(put[1]!.body))).toEqual({ expected_version: 0, focus: "Plants.", groups: [{ level: 3, is_rest: false, student_ids: [ANA], texts: { accomplishments: "#N did well." } }] });
+    expect(JSON.parse(String(put[1]!.body))).toEqual({ expected_version: 0, focus: "Plants.", objectives: [], groups: [{ level: 3, is_rest: false, student_ids: [ANA], texts: { accomplishments: "#N did well." } }] });
     expect(state.canSave(SCIENCE)).toBe(false);
     expect(state.dirty).toBe(false);
     expect(state.narrative?.status).toBe("DRAFT");

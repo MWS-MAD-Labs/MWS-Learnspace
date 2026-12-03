@@ -1,3 +1,4 @@
+import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
 import { ClassNarrativeErrorMessage, NarrativePart } from "../constants/class-narrative";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
@@ -60,7 +61,7 @@ export class ClassNarrativeService {
   static async get(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
-    const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, version: true, done_at: true } }) : [];
+    const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, version: true, done_at: true } }) : [];
     const groups = narrative ? await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id }, orderBy: { level: "asc" }, select: { id: true, subject_id: true, level: true, is_rest: true, texts: true } }) : [];
     const members = narrative ? await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrative.id }, select: { group_id: true, student_id: true } }) : [];
     const status = narrative?.status ?? null;
@@ -73,6 +74,7 @@ export class ClassNarrativeService {
         subject_name: section.subject_name,
         homeroom_held: section.homeroom_held,
         focus: own?.focus ?? "",
+        objectives: (own?.objectives ?? []) as unknown as ReportObjective[],
         version: own?.version ?? 0,
         done: own?.done_at != null,
         has_writer: (context.writers.get(section.subject_id) ?? []).length > 0,
@@ -96,6 +98,10 @@ export class ClassNarrativeService {
     const section = context.sections.find((row) => row.subject_id === subjectId);
     if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(context.writers.get(subjectId) ?? []).includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
+    if (isPeriod(context.kind) && request.objectives.length > 0) throw new ResponseError(400, ClassNarrativeErrorMessage.FROM_NARRATIVE);
+    const given = request.objectives.flatMap((objective) => (objective.id === undefined ? [] : [objective.id]));
+    if (new Set(given).size !== given.length) throw new ResponseError(400, ClassReportErrorMessage.OBJECTIVE_REPEATED);
+    const objectives: ReportObjective[] = request.objectives.map((objective) => ({ id: objective.id ?? crypto.randomUUID(), text: objective.text }));
     const allowed = partsFor(context.kind, section.homeroom_held);
     if (request.groups.some((group) => Object.keys(group.texts).some((part) => !allowed.includes(part as NarrativePart)))) throw new ResponseError(400, ClassNarrativeErrorMessage.PART_NOT_FOR_SUBJECT);
     const named = request.groups.flatMap((group) => group.student_ids);
@@ -109,8 +115,8 @@ export class ClassNarrativeService {
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const current = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, version: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (current) await tx.classNarrativeSubject.update({ where: { id: current.id }, data: { focus: request.focus, version: { increment: 1 }, done_at: null, updated_by_id: principal.user.id } });
-      else await tx.classNarrativeSubject.create({ data: { narrative_id: narrative.id, subject_id: subjectId, focus: request.focus, version: 1, updated_by_id: principal.user.id } });
+      if (current) await tx.classNarrativeSubject.update({ where: { id: current.id }, data: { focus: request.focus, objectives, version: { increment: 1 }, done_at: null, updated_by_id: principal.user.id } });
+      else await tx.classNarrativeSubject.create({ data: { narrative_id: narrative.id, subject_id: subjectId, focus: request.focus, objectives, version: 1, updated_by_id: principal.user.id } });
       await tx.classNarrativeGroup.deleteMany({ where: { narrative_id: narrative.id, subject_id: subjectId } });
       for (const group of request.groups) {
         const created = await tx.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: subjectId, level: group.level, is_rest: group.is_rest, texts: group.texts, updated_by_id: principal.user.id }, select: { id: true } });
@@ -293,12 +299,14 @@ export class ClassNarrativeService {
     return result;
   }
 
-  // What each subject said it taught becomes the learning focus of the subject in the report; a subject that wrote none keeps the one it has.
+  // What each subject said it taught becomes the learning focus and the learning objectives of the subject in the report; a subject that wrote none keeps the ones it has.
   private static async applyFocus(narrativeId: string, reportId: string, userId: string) {
-    const rows = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, focus: true } });
+    const rows = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, focus: true, objectives: true } });
     for (const row of rows) {
-      if (row.focus.trim() === "") continue;
-      await prismaClient.classReportSubject.updateMany({ where: { report_id: reportId, subject_id: row.subject_id }, data: { focus: row.focus, version: { increment: 1 }, updated_by_id: userId } });
+      const objectives = row.objectives as unknown as ReportObjective[];
+      const data = { ...(row.focus.trim() === "" ? {} : { focus: row.focus }), ...(objectives.length === 0 ? {} : { objectives }) };
+      if (Object.keys(data).length === 0) continue;
+      await prismaClient.classReportSubject.updateMany({ where: { report_id: reportId, subject_id: row.subject_id }, data: { ...data, version: { increment: 1 }, updated_by_id: userId } });
     }
   }
 

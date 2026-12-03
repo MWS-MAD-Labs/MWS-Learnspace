@@ -29,6 +29,11 @@ export class ClassNarrativeValidation {
     .object({
       expected_version: z.number().int().min(0),
       focus: z.string().trim().max(LIMITS.REPORT_FOCUS_MAX),
+      // The objectives of a monthly report, each with its id once it has one.
+      objectives: z
+        .array(z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_OBJECTIVE_ID).optional(), text: z.string().trim().min(1).max(LIMITS.REPORT_OBJECTIVE_MAX) }).strict())
+        .max(LIMITS.REPORT_OBJECTIVES_MAX)
+        .default([]),
       groups: z.array(group).max(LIMITS.NARRATIVE_GROUPS_MAX),
     })
     .strict()

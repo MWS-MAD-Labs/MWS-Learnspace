@@ -14,6 +14,7 @@ const subject = z.object({
   subject_name: z.string(),
   homeroom_held: z.boolean(),
   focus: z.string(),
+  objectives: z.array(z.object({ id: z.string(), text: z.string() })).default([]),
   version: z.number().int().min(0),
   done: z.boolean(),
   has_writer: z.boolean(),

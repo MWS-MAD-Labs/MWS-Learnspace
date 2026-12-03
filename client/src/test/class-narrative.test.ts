@@ -6,10 +6,16 @@ import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
 const BUDI = { id: "b", full_name: "Budi Santoso" };
-const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({ subject_id: "s", subject_name: "Science", homeroom_held: false, focus: "Focus.", version: 2, done: false, has_writer: true, can_write: true, groups: [], ...overrides });
-const empty: SubjectDraft = { focus: "", groups: [] };
+const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({ subject_id: "s", subject_name: "Science", homeroom_held: false, focus: "Focus.", objectives: [], version: 2, done: false, has_writer: true, can_write: true, groups: [], ...overrides });
+const empty: SubjectDraft = { focus: "", objectives: [], groups: [] };
 
 describe("the draft of a narrative", () => {
+  it("sends the objectives with their ids, trimmed and without the empty ones, and calls too long an objective over the limit", () => {
+    const draft = { ...draftOf(subject({ objectives: [{ id: "o1", text: "  One " }, { id: "o2", text: " " }] })) };
+    expect(requestOf(draft, 2).objectives).toEqual([{ id: "o1", text: "One" }]);
+    expect(problemsOf({ ...draft, objectives: [{ id: "o1", text: "x".repeat(LIMITS.REPORT_OBJECTIVE_MAX + 1) }] })).toContain(NarrativeProblem.TOO_LONG);
+  });
+
   it("holds all the parts for a homeroom subject and only the accomplishments for another", () => {
     expect(partsOf({ homeroom_held: true })).toHaveLength(6);
     expect(partsOf({ homeroom_held: false })).toEqual([NarrativePart.ACCOMPLISHMENTS]);
@@ -64,7 +70,7 @@ describe("the draft of a narrative", () => {
 
   it("is sent with the words trimmed, the empty parts left out, and no students for the rest", () => {
     const draft = setText(setText(setRest(toggleStudent(addGroup(empty), 1, ANA.id, true), 1, true), 1, NarrativePart.ACCOMPLISHMENTS, "  #N did well.  "), 1, NarrativePart.CLOSING, "   ");
-    expect(requestOf({ ...draft, focus: " Focus. " }, 2)).toEqual({ expected_version: 2, focus: "Focus.", groups: [{ level: 1, is_rest: true, student_ids: [], texts: { accomplishments: "#N did well." } }] });
+    expect(requestOf({ ...draft, focus: " Focus. " }, 2)).toEqual({ expected_version: 2, focus: "Focus.", objectives: [], groups: [{ level: 1, is_rest: true, student_ids: [], texts: { accomplishments: "#N did well." } }] });
   });
 
   it("is made from what the server holds, with every part present", () => {

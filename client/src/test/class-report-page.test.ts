@@ -216,18 +216,30 @@ describe("the document of a student for the month", () => {
     expect(puts[1]).toEqual({ expected_version: 0, highlight: "", levels: { [OBJECTIVE]: 3 } });
   });
 
-  it("reads the focus and the highlight of a subject from the narrative: no box to write them, and a line saying it is waiting", async () => {
+  it("waits for the narrative before approval: nothing to edit on a subject it writes, and a line saying why", async () => {
     mockApi({
       ...routes(true),
       [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(true, null))],
     });
     render(StudentPage);
+    await screen.findByText(/The narrative of the class is not approved yet/);
+    expect(screen.queryByRole("button", { name: "Edit Section: Mathematics" })).toBeNull();
+    expect(screen.getByText(/The narrative of the class is not approved yet/)).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting for the narrative").length).toBeGreaterThan(0);
+  });
+
+  it("reads the focus, the objectives and the highlight from the narrative once it is approved, and still marks the levels", async () => {
+    mockApi({
+      ...routes(true),
+      [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok({ ...student(true, null), narrative_approved: true })],
+    });
+    render(StudentPage);
     await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Mathematics" }));
     expect(screen.queryByLabelText("Highlights")).toBeNull();
-    expect(screen.getByText("Waiting for the narrative")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Objective 1")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add Objective" })).toBeNull();
     expect(screen.getByRole("link", { name: "Edit for One Student" })).toBeInTheDocument();
-    // What the report writes itself stays: the objectives and their levels.
-    expect(screen.getByLabelText("Objective 1")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Level: Identify parts of a circle" })).toBeInTheDocument();
   });
 
   it("adds an objective with the plus button and lets its level be marked at once, before anything is saved", async () => {

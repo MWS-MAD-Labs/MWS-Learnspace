@@ -62,7 +62,7 @@ export class ClassNarrativeState {
   }
 
   draft(subjectId: string): SubjectDraft {
-    return this.drafts[subjectId] ?? { focus: "", groups: [] };
+    return this.drafts[subjectId] ?? { focus: "", objectives: [], groups: [] };
   }
 
   edit(subjectId: string, change: (draft: SubjectDraft) => SubjectDraft) {
@@ -70,6 +70,9 @@ export class ClassNarrativeState {
   }
 
   setFocus = (subjectId: string, focus: string) => this.edit(subjectId, (draft) => ({ ...draft, focus }));
+  addObjective = (subjectId: string) => this.edit(subjectId, (draft) => (draft.objectives.length >= LIMITS.REPORT_OBJECTIVES_MAX ? draft : { ...draft, objectives: [...draft.objectives, { id: crypto.randomUUID(), text: "" }] }));
+  setObjective = (subjectId: string, id: string, text: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.map((row) => (row.id === id ? { ...row, text } : row)) }));
+  removeObjective = (subjectId: string, id: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.filter((row) => row.id !== id) }));
   setText = (subjectId: string, level: number, part: NarrativePart, text: string) => this.edit(subjectId, (draft) => setText(draft, level, part, text));
   addGroup = (subjectId: string, level?: number) => this.edit(subjectId, (draft) => addGroup(draft, level));
   removeGroup = (subjectId: string, level: number) => this.edit(subjectId, (draft) => removeGroup(draft, level));

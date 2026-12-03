@@ -16,3 +16,17 @@ export const seedPeriodTexts = async (studentId: string, subjectId: string, text
   const rows = await prismaClient.studentReportSubject.findMany({ where: { subject_id: subjectId, student_report: { student_id: studentId } }, select: { id: true, texts: true } });
   for (const row of rows) await prismaClient.studentReportSubject.update({ where: { id: row.id }, data: { texts: { ...((row.texts ?? {}) as object), ...texts } } });
 };
+
+// The objectives of a subject in the monthly report of a class, as approving the narrative writes them; the ids come back in order.
+export const seedObjectives = async (classId: string, subjectId: string, texts: string[], month: string): Promise<string[]> => {
+  const objectives = texts.map((text) => ({ id: crypto.randomUUID(), text }));
+  await prismaClient.classReportSubject.updateMany({ where: { subject_id: subjectId, report: { class_id: classId, kind: "MONTHLY", month: new Date(`${month}-01T00:00:00Z`) } }, data: { objectives } });
+  return objectives.map((objective) => objective.id);
+};
+
+// The narrative of the month is approved, so the levels of the students can be marked.
+export const approveNarrative = async (classId: string, month: string) => {
+  const key = { class_id: classId, kind: "MONTHLY" as const, month: new Date(`${month}-01T00:00:00Z`) };
+  const user = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+  await prismaClient.classNarrative.upsert({ where: { class_id_kind_month: key }, create: { ...key, status: "APPROVED", created_by_id: user.id }, update: { status: "APPROVED" } });
+};

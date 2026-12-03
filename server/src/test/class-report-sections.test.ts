@@ -1,3 +1,4 @@
+import { seedObjectives } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportStatus, ReportSubjectSource } from "../constants/class-report";
@@ -95,50 +96,36 @@ describe("the sections of the monthly report of a class", () => {
     expect((await save(await signIn(watcher, [Permission.REPORT_READ]), "Math", { expected_version: 1, focus: "x", objectives: [] })).status).toBe(403);
   });
 
-  it("keeps the learning focus and the objectives, gives each new objective an id, keeps the ids of the ones that stay, and counts the versions", async () => {
+  it("keeps the objectives for the narrative: the ones it wrote are said again, any other is refused, and the versions are counted", async () => {
     const cookie = await signIn(mathTeacher);
+    const [first, second] = (await seedObjectives(await classId(), await subjectId("Math"), ["Identify parts of a circle", "Find volumes of 3D shapes"], MONTH)) as [string, string];
+    await report(cookie);
 
-    const written = await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [{ text: "  Identify parts of a circle  " }, { text: "Find volumes of 3D shapes" }] });
+    expect((await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [{ text: "Typed by hand" }] })).status).toBe(400);
+    expect((await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [{ id: second, text: "Identify parts of a circle" }, { id: first, text: "Find volumes of 3D shapes" }] })).status).toBe(400);
+    const written = await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [{ id: first, text: "Identify parts of a circle" }, { text: "Find volumes of 3D shapes" }] });
 
     expect(written.status).toBe(200);
     const math = ofSubject(written.body.data!, "Math");
     expect(math).toMatchObject({ focus: "", version: 2 });
-    expect(math.objectives.map((objective) => objective.text)).toEqual(["Identify parts of a circle", "Find volumes of 3D shapes"]);
-    const [first, second] = math.objectives;
-    // One objective is said again, one is taken away, and a new one is added.
-    const changed = await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [{ id: second!.id, text: "Find volumes of prisms" }, { text: "Draw a net of a cube" }] });
-    const next = ofSubject(changed.body.data!, "Math");
-    expect(next.version).toBe(3);
-    expect(next.objectives[0]).toEqual({ id: second!.id, text: "Find volumes of prisms" });
-    expect(next.objectives[1]!.id).not.toBe(first!.id);
-    expect(ofSubject(changed.body.data!, "Art").version).toBe(1);
+    expect(math.objectives).toEqual([{ id: first, text: "Identify parts of a circle" }, { id: second, text: "Find volumes of 3D shapes" }]);
+    expect(ofSubject(written.body.data!, "Art").version).toBe(1);
   });
 
   it("keeps the learning focus for the narrative: another focus is refused", async () => {
-    expect((await save(await signIn(mathTeacher), "Math", { expected_version: 3, focus: "Typed by hand.", objectives: [] })).status).toBe(400);
+    expect((await save(await signIn(mathTeacher), "Math", { expected_version: 2, focus: "Typed by hand.", objectives: [] })).status).toBe(400);
   });
 
   it("refuses an old version, an objective listed twice, a text over the limit, too many objectives, a field that is not allowed", async () => {
     const cookie = await signIn(mathTeacher);
     expect((await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [] })).status).toBe(409);
     const twice = crypto.randomUUID();
-    expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [{ id: twice, text: "x" }, { id: twice, text: "y" }] })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 3, focus: "x".repeat(LIMITS.REPORT_FOCUS_MAX + 1), objectives: [] })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [{ text: "x".repeat(LIMITS.REPORT_OBJECTIVE_MAX + 1) }] })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: Array.from({ length: LIMITS.REPORT_OBJECTIVES_MAX + 1 }, () => ({ text: "x" })) })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [], extra: 1 })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 3, focus: "", objectives: [{ text: " " }] })).status).toBe(400);
-  });
-
-  it("keeps the id the client gave a new objective, so its level can be marked at once", async () => {
-    const cookie = await signIn(mathTeacher);
-    const mine = crypto.randomUUID();
-    const before = (await report(cookie)).body.data!.subjects.find((section) => section.subject.name === testSubject("Math"))!;
-
-    const saved = await save(cookie, "Math", { expected_version: before.version, focus: "", objectives: [...before.objectives.map((objective) => ({ id: objective.id, text: objective.text })), { id: mine, text: "A new one" }] });
-
-    expect(saved.status).toBe(200);
-    expect(saved.body.data!.subjects.find((section) => section.subject.name === testSubject("Math"))!.objectives.at(-1)).toEqual({ id: mine, text: "A new one" });
+    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [{ id: twice, text: "x" }, { id: twice, text: "y" }] })).status).toBe(400);
+    expect((await save(cookie, "Math", { expected_version: 2, focus: "x".repeat(LIMITS.REPORT_FOCUS_MAX + 1), objectives: [] })).status).toBe(400);
+    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [{ text: "x".repeat(LIMITS.REPORT_OBJECTIVE_MAX + 1) }] })).status).toBe(400);
+    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: Array.from({ length: LIMITS.REPORT_OBJECTIVES_MAX + 1 }, () => ({ text: "x" })) })).status).toBe(400);
+    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [], extra: 1 })).status).toBe(400);
+    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [{ text: " " }] })).status).toBe(400);
   });
 
   it("refuses a month that is not written as YYYY-MM, and a report that is no longer a draft", async () => {

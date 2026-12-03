@@ -143,9 +143,13 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
     const budiRow = await prismaClient.studentReport.create({ data: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, select: { id: true } });
     await prismaClient.classReportCustomEdit.create({ data: { student_report_id: budiRow.id, subject_key: "", field: "closing", reason: "A special closing.", edited_by_id: (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id } });
+    // The objectives the narrative wrote become the ones of the report, with the ids it gave them.
+    const objective = { id: crypto.randomUUID(), text: "Identify parts of a circle" };
+    await prismaClient.classNarrativeSubject.updateMany({ where: { subject_id: math, narrative: { class_id: classId, kind: "MONTHLY" } }, data: { objectives: [objective] } });
     const done = await decide("APPROVE", "", 4);
     expect(done.status).toBe(200);
     expect(done.body.data).toEqual({ written: expect.any(Number), kept: 1, too_long: 0 });
+    expect((await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { objectives: true } })).objectives).toEqual([objective]);
     const anaReport = await student(ana);
     expect(anaReport.subjects.find((row) => row.subject.id === math)!.highlight).toBe("ana does well.");
     expect(anaReport).toMatchObject({ areas_of_growth: "ana is learning to plan.", closing: "Keep going, ana!" });

@@ -23,7 +23,7 @@ export async function fetchNarrativeReviews(classId: string, key: string, kind: 
   return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
 }
 
-export type NarrativeSaveBody = { expected_version: number; focus: string; groups: { level: number; is_rest: boolean; student_ids: string[]; texts: Record<string, string> }[] };
+export type NarrativeSaveBody = { expected_version: number; focus: string; objectives: { id: string; text: string }[]; groups: { level: number; is_rest: boolean; student_ids: string[]; texts: Record<string, string> }[] };
 
 export async function saveNarrativeSubject(classId: string, key: string, subjectId: string, body: NarrativeSaveBody, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<ClassNarrative>> {
   return change(await putJsonWithRefresh(classNarrativeSubjectPath(classId, key, subjectId, kind), body), [HttpStatus.OK], parse);

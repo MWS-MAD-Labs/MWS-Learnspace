@@ -1,9 +1,10 @@
+import type { ReportObjective } from "./class-report-model";
 import type { ClassNarrativeStatus } from "../generated/prisma/client";
 import type { NarrativePart } from "../constants/class-narrative";
 
 export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
 
-export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; focus: string; version: number; done: boolean; has_writer: boolean; can_write: boolean; groups: NarrativeGroupResponse[] };
+export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; focus: string; objectives: ReportObjective[]; version: number; done: boolean; has_writer: boolean; can_write: boolean; groups: NarrativeGroupResponse[] };
 
 export type ClassNarrativeResponse = {
   status: ClassNarrativeStatus | null;

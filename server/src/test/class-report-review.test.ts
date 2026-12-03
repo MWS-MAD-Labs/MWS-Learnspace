@@ -1,4 +1,4 @@
-import { seedFocus, seedHighlight } from "./narrative-seed";
+import { seedFocus, seedHighlight, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportDecision, ClassReportStatus } from "../constants/class-report";
@@ -64,9 +64,9 @@ describe("the review of the monthly report of a class", () => {
     const math = created.subjects[0]!;
     mathId = math.subject.id;
     const cookie = await signIn(mathTeacher);
-    const saved = await call<ClassReportResponse>("PUT", `${base()}/subjects/${mathId}`, cookie, { expected_version: math.version, focus: "", objectives: [{ text: "One" }, { text: "Two" }] });
+    objectives = await seedObjectives(classId, mathId, ["One", "Two"], MONTH);
+    await approveNarrative(classId, MONTH);
     await seedFocus(classId, mathId, "Circles");
-    objectives = saved.body.data!.subjects[0]!.objectives.map((objective) => objective.id);
     await call("PUT", `${base()}/students/${ana}/subjects/${mathId}`, cookie, { expected_version: 0, highlight: "", levels: { [objectives[0]!]: 3, [objectives[1]!]: 2 } });
     await seedHighlight(ana, mathId, "Good");
   });

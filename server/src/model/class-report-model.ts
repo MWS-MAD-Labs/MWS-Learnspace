@@ -104,6 +104,8 @@ export type ClassReportPhotoItem = { id: string; name: string; is_main: boolean 
 
 export type StudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
+  // The narrative of the month is approved: the levels of the students wait for it.
+  narrative_approved: boolean;
   // "Grade 1 Alpha" and the people around the student, for the words a text of a level may name.
   class_label: string | null;
   // The grade of the class of the student: the words kept for a subject may be for it.

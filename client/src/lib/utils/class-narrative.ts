@@ -6,7 +6,8 @@ import type { NarrativeReview, NarrativeSubject } from "#lib/validation/class-na
 import type { NarrativeSaveBody } from "#lib/api/class-narrative-api.ts";
 
 export type GroupDraft = { level: number; is_rest: boolean; student_ids: string[]; texts: Record<NarrativePart, string> };
-export type SubjectDraft = { focus: string; groups: GroupDraft[] };
+export type ObjectiveRow = { id: string; text: string };
+export type SubjectDraft = { focus: string; objectives: ObjectiveRow[]; groups: GroupDraft[] };
 export type StudentRow = { id: string; full_name: string };
 
 const emptyTexts = (): Record<NarrativePart, string> => ({
@@ -30,6 +31,7 @@ export const partMax = (part: NarrativePart) => (part === NarrativePart.CLOSING 
 export function draftOf(subject: NarrativeSubject): SubjectDraft {
   return {
     focus: subject.focus,
+    objectives: subject.objectives.map((row) => ({ ...row })),
     groups: subject.groups.map((group) => ({ level: group.level, is_rest: group.is_rest, student_ids: [...group.student_ids], texts: { ...emptyTexts(), ...group.texts } })),
   };
 }
@@ -39,6 +41,7 @@ export function requestOf(draft: SubjectDraft, version: number): NarrativeSaveBo
   return {
     expected_version: version,
     focus: draft.focus.trim(),
+    objectives: draft.objectives.filter((row) => row.text.trim() !== "").map((row) => ({ id: row.id, text: row.text.trim() })),
     groups: draft.groups.map((group) => ({
       level: group.level,
       is_rest: group.is_rest,
@@ -58,7 +61,8 @@ export function problemsOf(draft: SubjectDraft): NarrativeProblem[] {
   const named = draft.groups.flatMap((group) => (group.is_rest ? [] : group.student_ids));
   if (new Set(named).size !== named.length) found.add(NarrativeProblem.STUDENT_REPEATED);
   const long = draft.groups.some((group) => Object.entries(group.texts).some(([part, text]) => text.trim().length > partMax(part as NarrativePart)));
-  if (long || draft.focus.trim().length > LIMITS.REPORT_FOCUS_MAX) found.add(NarrativeProblem.TOO_LONG);
+  const longObjective = draft.objectives.some((row) => row.text.trim().length > LIMITS.REPORT_OBJECTIVE_MAX);
+  if (long || longObjective || draft.focus.trim().length > LIMITS.REPORT_FOCUS_MAX) found.add(NarrativeProblem.TOO_LONG);
   return [...found];
 }
 

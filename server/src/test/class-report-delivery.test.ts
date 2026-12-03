@@ -1,4 +1,4 @@
-import { seedHighlight } from "./narrative-seed";
+import { seedHighlight, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
@@ -81,10 +81,10 @@ const decide = async (month: string, stage: "coordinator" | "director", command:
 // A month written for both students, sent, and approved by the coordinator; the principal's approval is left to the test.
 async function sentMonth(month: string) {
   const created = await report(month);
-  const math = created.subjects[0]!;
+  void created;
   const cookie = await signIn(mathTeacher);
-  const saved = await call<ClassReportResponse>("PUT", `${base(month)}/subjects/${mathId}`, cookie, { expected_version: math.version, focus: "", objectives: [{ text: "One" }, { text: "Two" }] });
-  objectives = saved.body.data!.subjects[0]!.objectives.map((objective) => objective.id);
+  objectives = await seedObjectives(classId, mathId, ["One", "Two"], month);
+  await approveNarrative(classId, month);
   for (const student of [ana, budi]) {
     await call("PUT", `${base(month)}/students/${student}/subjects/${mathId}`, cookie, { expected_version: 0, highlight: "", levels: { [objectives[0]!]: 3, [objectives[1]!]: 2 } });
     await seedHighlight(student, mathId, "Good");

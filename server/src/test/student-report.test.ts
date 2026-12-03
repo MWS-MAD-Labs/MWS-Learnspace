@@ -1,4 +1,4 @@
-import { seedHighlight } from "./narrative-seed";
+import { seedHighlight, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportStatus, ReportProgress } from "../constants/class-report";
@@ -71,8 +71,8 @@ describe("what is said of each student in the monthly report of a class", () => 
     budi = students.find((row) => row.full_name === "Budi Santoso")!.id;
     const created = await call<ClassReportResponse>("GET", base(), await signIn(mathTeacher));
     const math = created.body.data!.subjects.find((section) => section.subject.name === testSubject("Math"))!;
-    const saved = await call<ClassReportResponse>("PUT", `${base()}/subjects/${math.subject.id}`, await signIn(mathTeacher), { expected_version: 1, focus: "", objectives: [{ text: "One" }, { text: "Two" }] });
-    objectives = saved.body.data!.subjects[0]!.objectives.map((objective) => objective.id);
+    objectives = await seedObjectives(classId, math.subject.id, ["One", "Two"], MONTH);
+    await approveNarrative(classId, MONTH);
 
     const res = await overview(await signIn(homeroom));
 
@@ -107,6 +107,10 @@ describe("what is said of each student in the monthly report of a class", () => 
 
   it("refuses an old version, an objective that is not of the subject, a level out of range, a long text, and a field that is not allowed", async () => {
     const cookie = await signIn(mathTeacher);
+    // Before the narrative is approved the levels stay as they were.
+    await prismaClient.classNarrative.deleteMany({ where: { class_id: classId, kind: "MONTHLY" } });
+    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "Good with circles", levels: { [objectives[0]!]: 1 } })).status).toBe(409);
+    await approveNarrative(classId, MONTH);
     expect((await saveMath(ana, cookie, { expected_version: 1, highlight: "", levels: {} })).status).toBe(409);
     expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [crypto.randomUUID()]: 1 } })).status).toBe(400);
     expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [objectives[0]!]: 4 } })).status).toBe(400);
