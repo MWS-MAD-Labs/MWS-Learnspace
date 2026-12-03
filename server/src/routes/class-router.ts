@@ -73,7 +73,8 @@ for (const [kind, base] of narrativeBases) {
   classRouter.get(`${base}/narrative`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.get);
   classRouter.get(`${base}/narrative/reviews`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.reviews);
   classRouter.put(`${base}/narrative/subjects/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveSubject);
-  classRouter.post(`${base}/narrative/submit`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.submit);
+  classRouter.post(`${base}/narrative/subjects/:subject_id/done`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.done);
+  classRouter.post(`${base}/narrative/subjects/:subject_id/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.reopen);
   classRouter.post(`${base}/narrative/decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), narrative.decide);
   classRouter.get(`${base}/custom-edits`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.pending);
   classRouter.post(`${base}/custom-edits/review`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), narrative.review);

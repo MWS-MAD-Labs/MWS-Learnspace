@@ -29,11 +29,14 @@ export class ClassNarrativeController {
     return c.json({ data: await ClassNarrativeService.saveSubject(target, target.subject_id!, request, c.get("principal")) });
   };
 
-  submit = async (c: C) => {
+  done = async (c: C) => {
     const target = this.target(c);
-    const request = Validation.validate(ClassNarrativeValidation.SUBMIT, await c.req.json().catch(() => null));
-    await ClassNarrativeService.submit(target, request, c.get("principal"));
-    return c.json({ data: true });
+    return c.json({ data: await ClassNarrativeService.markDone(target, target.subject_id!, c.get("principal")) });
+  };
+
+  reopen = async (c: C) => {
+    const target = this.target(c);
+    return c.json({ data: await ClassNarrativeService.reopen(target, target.subject_id!, c.get("principal")) });
   };
 
   decide = async (c: C) => {

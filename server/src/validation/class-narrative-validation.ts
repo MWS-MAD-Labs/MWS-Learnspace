@@ -47,7 +47,6 @@ export class ClassNarrativeValidation {
 
   static readonly SUBJECT_PARAMS = z.object({ subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID) }).strict();
 
-  static readonly SUBMIT = z.object({ expected_version: z.number().int().min(1) }).strict();
 
   // The editor sends it back with the reason, or approves it with no words.
   static readonly DECIDE = z
@@ -72,7 +71,6 @@ export class ClassNarrativeValidation {
 }
 
 export type SaveNarrativeSubjectRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUBJECT>;
-export type SubmitNarrativeRequest = z.infer<typeof ClassNarrativeValidation.SUBMIT>;
 export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DECIDE>;
 export type EditNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.EDIT>;
 export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.RESET>;

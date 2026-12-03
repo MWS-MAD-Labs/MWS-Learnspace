@@ -12,7 +12,7 @@ import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
 import { fillTokens, tokenValues, type TokenValues } from "../utils/narrative-tokens";
 import { serializable } from "../utils/iep-transaction";
-import type { DecideNarrativeRequest, SaveNarrativeSubjectRequest, SubmitNarrativeRequest } from "../validation/class-narrative-validation";
+import type { DecideNarrativeRequest, SaveNarrativeSubjectRequest,  } from "../validation/class-narrative-validation";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
@@ -60,7 +60,7 @@ export class ClassNarrativeService {
   static async get(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
-    const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, version: true } }) : [];
+    const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, version: true, done_at: true } }) : [];
     const groups = narrative ? await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id }, orderBy: { level: "asc" }, select: { id: true, subject_id: true, level: true, is_rest: true, texts: true } }) : [];
     const members = narrative ? await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrative.id }, select: { group_id: true, student_id: true } }) : [];
     const status = narrative?.status ?? null;
@@ -74,18 +74,17 @@ export class ClassNarrativeService {
         homeroom_held: section.homeroom_held,
         focus: own?.focus ?? "",
         version: own?.version ?? 0,
+        done: own?.done_at != null,
         can_write: writable && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
         groups: groups
           .filter((group) => group.subject_id === section.subject_id)
           .map((group): NarrativeGroupResponse => ({ level: group.level, is_rest: group.is_rest, student_ids: members.filter((member) => member.group_id === group.id).map((member) => member.student_id), texts: group.texts as Texts })),
       };
     });
-    const isHomeroom = context.homeroom.includes(principal.claims.sub) && permissions.includes(Permission.REPORT_WRITE);
     return {
       status,
       version: narrative?.version ?? 0,
       subjects,
-      can_submit: writable && narrative !== null && isHomeroom,
       can_decide: status === ClassNarrativeStatus.EDITOR_REVIEW && permissions.includes(Permission.REPORT_MANAGE),
     };
   }
@@ -109,7 +108,7 @@ export class ClassNarrativeService {
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const current = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, version: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (current) await tx.classNarrativeSubject.update({ where: { id: current.id }, data: { focus: request.focus, version: { increment: 1 }, updated_by_id: principal.user.id } });
+      if (current) await tx.classNarrativeSubject.update({ where: { id: current.id }, data: { focus: request.focus, version: { increment: 1 }, done_at: null, updated_by_id: principal.user.id } });
       else await tx.classNarrativeSubject.create({ data: { narrative_id: narrative.id, subject_id: subjectId, focus: request.focus, version: 1, updated_by_id: principal.user.id } });
       await tx.classNarrativeGroup.deleteMany({ where: { narrative_id: narrative.id, subject_id: subjectId } });
       for (const group of request.groups) {
@@ -120,21 +119,43 @@ export class ClassNarrativeService {
     return ClassNarrativeService.get(target, principal);
   }
 
-  // The homeroom teacher sends it to the editor once every subject of the report has its narrative.
-  static async submit(target: NarrativeTarget, request: SubmitNarrativeRequest, principal: AuthPrincipal): Promise<void> {
-    const context = await ClassNarrativeService.context(target, principal);
-    if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !context.homeroom.includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_HOMEROOM);
+  // The writer says the subject is finished. When every subject that has a writer is, the narrative goes to the editor by itself.
+  static async markDone(target: NarrativeTarget, subjectId: string, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
+    const context = await ClassNarrativeService.writerContext(target, subjectId, principal);
     await serializable(async (tx) => {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
-      if (narrative.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
-      const written = new Set((await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true } })).map((row) => row.subject_id));
-      const writtenFor = context.sections.filter((section) => (context.writers.get(section.subject_id) ?? []).length > 0);
-      if (writtenFor.length === 0 || writtenFor.some((section) => !written.has(section.subject_id))) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
+      const own = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true } });
+      if (!own) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
+      await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { done_at: new Date() } });
+      const rows = await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, done_at: true } });
+      const done = new Set(rows.filter((row) => row.done_at !== null).map((row) => row.subject_id));
+      const needed = context.sections.filter((section) => (context.writers.get(section.subject_id) ?? []).length > 0);
+      if (needed.length === 0 || needed.some((section) => !done.has(section.subject_id))) return;
       await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.EDITOR_REVIEW, version: { increment: 1 } } });
       await tx.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.SUBMITTED, narrative_version: narrative.version + 1, actor_id: principal.user.id } });
     });
+    return ClassNarrativeService.get(target, principal);
+  }
+
+  // The writer takes the mark away to write again, as long as the narrative has not gone to the editor.
+  static async reopen(target: NarrativeTarget, subjectId: string, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
+    const context = await ClassNarrativeService.writerContext(target, subjectId, principal);
+    await serializable(async (tx) => {
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true } });
+      if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
+      if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
+      await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, data: { done_at: null } });
+    });
+    return ClassNarrativeService.get(target, principal);
+  }
+
+  private static async writerContext(target: NarrativeTarget, subjectId: string, principal: AuthPrincipal) {
+    const context = await ClassNarrativeService.context(target, principal);
+    if (!context.sections.some((row) => row.subject_id === subjectId)) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
+    if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(context.writers.get(subjectId) ?? []).includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
+    return context;
   }
 
   // The editor approves it or sends it back with the reason. Approving puts the words into every student's report and schedules the report for the guardians.
@@ -155,6 +176,8 @@ export class ClassNarrativeService {
       const fresh = await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { status: true, version: true } });
       if (fresh.status !== ClassNarrativeStatus.EDITOR_REVIEW || fresh.version !== narrative.version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: approve ? ClassNarrativeStatus.APPROVED : ClassNarrativeStatus.REVISION_REQUESTED, version: { increment: 1 } } });
+      // Sent back, every subject is open to write again.
+      if (!approve) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
       await tx.classNarrativeReview.create({
         data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: request.comment, narrative_version: narrative.version + 1, actor_id: principal.user.id },
       });

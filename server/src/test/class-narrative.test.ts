@@ -98,14 +98,25 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call("PUT", student_url, homeroom, { ...home, areas_of_growth: "" })).status).toBe(200);
   });
 
-  it("is sent only when every subject is written, by the homeroom teacher, and is then locked", async () => {
-    const send = (person: TestPerson, expected_version: number) => call("POST", `${base()}/submit`, person, { expected_version });
-    expect((await send(artTeacher, 1)).status).toBe(403);
-    expect((await send(homeroom, 1)).status).toBe(409);
+  it("goes to the editor by itself when every subject is marked done, and is then locked", async () => {
+    const done = (person: TestPerson, subject: string) => call<ClassNarrativeResponse>("POST", `${base()}/subjects/${subject}/done`, person);
+    const status = async () => (await call<ClassNarrativeResponse>("GET", base(), homeroom)).body.data!.status;
+    expect((await done(artTeacher, math)).status).toBe(403);
+    // A subject that was not written cannot be marked done.
+    expect((await done(artTeacher, art)).status).toBe(409);
+    expect((await done(homeroom, math)).status).toBe(200);
+    expect(await status()).toBe("DRAFT");
     expect((await save(artTeacher, art, 0, [group(3, [budi], { accomplishments: "#N paints well." })])).status).toBe(200);
-    expect((await send(homeroom, 1)).status).toBe(200);
-    expect((await save(homeroom, math, 2, [])).status).toBe(409);
-    expect((await send(homeroom, 2)).status).toBe(409);
+    // Saving again takes the mark away, so the writer marks it once more when finished.
+    expect((await save(homeroom, math, 2, [group(3, [ana], { accomplishments: "#N does well.", areas_of_growth: "#N is learning to plan.", closing: "Keep going, #N!" }), group(2, [], { accomplishments: "#N is learning.", closing: "Keep learning, #N!" }, true)])).status).toBe(200);
+    expect((await done(homeroom, math)).status).toBe(200);
+    expect(await status()).toBe("DRAFT");
+    const last = await done(artTeacher, art);
+    expect(last.status).toBe(200);
+    expect(last.body.data).toMatchObject({ status: "EDITOR_REVIEW", version: 2 });
+    expect((await save(homeroom, math, 3, [])).status).toBe(409);
+    const reopen = await call("POST", `${base()}/subjects/${math}/reopen`, homeroom);
+    expect(reopen.status).toBe(409);
   });
 
   it("is sent back with a reason only, and opens again for writing", async () => {
@@ -114,8 +125,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await decide("REQUEST_REVISION", "Fix the grammar.", 2)).status).toBe(200);
     const read = await call<ClassNarrativeResponse>("GET", base(), homeroom);
     expect(read.body.data!.status).toBe("REVISION_REQUESTED");
-    expect((await save(homeroom, math, 2, [group(3, [ana], { accomplishments: "#N does well.", areas_of_growth: "#N is learning to plan.", closing: "Keep going, #N!" }), group(2, [], { accomplishments: "#N is learning.", closing: "Keep learning, #N!" }, true)])).status).toBe(200);
-    expect((await call("POST", `${base()}/submit`, homeroom, { expected_version: 3 })).status).toBe(200);
+    expect((await save(homeroom, math, 3, [group(3, [ana], { accomplishments: "#N does well.", areas_of_growth: "#N is learning to plan.", closing: "Keep going, #N!" }), group(2, [], { accomplishments: "#N is learning.", closing: "Keep learning, #N!" }, true)])).status).toBe(200);
+    // Sent back, every subject is open again: marking them done sends it to the editor once more.
+    const read2 = await call<ClassNarrativeResponse>("GET", base(), homeroom);
+    expect(read2.body.data!.subjects.every((row) => !row.done)).toBe(true);
+    expect((await call("POST", `${base()}/subjects/${math}/done`, homeroom)).status).toBe(200);
+    expect((await call("POST", `${base()}/subjects/${art}/done`, artTeacher)).status).toBe(200);
   });
 
   it("cannot be written for one student before the narrative is approved", async () => {

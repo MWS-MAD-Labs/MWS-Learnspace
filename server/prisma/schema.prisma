@@ -2227,6 +2227,8 @@ model ClassNarrativeSubject {
   subject       Subject        @relation(fields: [subject_id], references: [id], onDelete: Restrict)
   focus         String         @default("") @db.VarChar(4000)
   version       Int            @default(1)
+  // When the writer marked the subject as done; the narrative goes to the editor once every subject is. Saving it again takes the mark away.
+  done_at       DateTime?
   updated_by_id String?        @db.Uuid
   updated_by    User?          @relation("ClassNarrativeSubjectEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
 

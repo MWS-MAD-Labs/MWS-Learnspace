@@ -49,7 +49,6 @@ describe("narrative validation", () => {
     expect(V.DECIDE.safeParse({ command: ClassReportCommand.APPROVE, expected_version: 1 }).success).toBe(true);
     expect(V.DECIDE.safeParse({ command: ClassReportCommand.REQUEST_REVISION, expected_version: 1 }).success).toBe(false);
     expect(V.DECIDE.safeParse({ command: ClassReportCommand.REQUEST_REVISION, comment: "Fix grammar.", expected_version: 1 }).success).toBe(true);
-    expect(V.SUBMIT.safeParse({ expected_version: 0 }).success).toBe(false);
     expect(V.CUSTOM_REASON.safeParse("  ").success).toBe(false);
     expect(V.CUSTOM_REASON.safeParse("x".repeat(LIMITS.NARRATIVE_CUSTOM_REASON_MAX + 1)).success).toBe(false);
     expect(V.CUSTOM_REASON.safeParse("Needs a different focus.").success).toBe(true);

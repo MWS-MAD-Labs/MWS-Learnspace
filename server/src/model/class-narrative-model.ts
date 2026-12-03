@@ -3,13 +3,12 @@ import type { NarrativePart } from "../constants/class-narrative";
 
 export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
 
-export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; focus: string; version: number; can_write: boolean; groups: NarrativeGroupResponse[] };
+export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; focus: string; version: number; done: boolean; can_write: boolean; groups: NarrativeGroupResponse[] };
 
 export type ClassNarrativeResponse = {
   status: ClassNarrativeStatus | null;
   version: number;
   subjects: NarrativeSubjectResponse[];
-  can_submit: boolean;
   can_decide: boolean;
 };
 

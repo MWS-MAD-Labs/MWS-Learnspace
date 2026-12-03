@@ -96,9 +96,10 @@ describe.each([
   });
 
   it("goes to the editor when every activity is written, and is put into the report of each student when approved", async () => {
-    const send = (person: TestPerson, expected_version: number) => call("POST", `${base()}/narrative/submit`, person, { expected_version });
-    expect((await send(artTeacher, 1)).status).toBe(403);
-    expect((await send(homeroom, 1)).status).toBe(200);
+    const markDone = (person: TestPerson, subject: string) => call("POST", `${base()}/narrative/subjects/${subject}/done`, person);
+    expect((await markDone(artTeacher, math)).status).toBe(403);
+    expect((await markDone(homeroom, math)).status).toBe(200);
+    expect((await markDone(artTeacher, art)).status).toBe(200);
     expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "REQUEST_REVISION", expected_version: 2 }, EDITOR)).status).toBe(400);
     const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: 2 }, EDITOR);
     expect(done.status).toBe(200);
