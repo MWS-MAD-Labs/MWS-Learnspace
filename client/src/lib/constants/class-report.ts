@@ -80,6 +80,13 @@ export enum ClassReportCommand {
   REQUEST_REVISION = "REQUEST_REVISION",
 }
 
+// How far a month is written, as the card of months draws it.
+export enum ReportRailStage {
+  NONE = "NONE",
+  HALF = "HALF",
+  FULL = "FULL",
+}
+
 // The card that says whose photo is still to add.
 export enum PhotosTodoText {
   TITLE = "Photos",

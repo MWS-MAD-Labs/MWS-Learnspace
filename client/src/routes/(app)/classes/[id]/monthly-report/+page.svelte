@@ -48,7 +48,7 @@
 </script>
 
 {#snippet side()}
-  <IepMonthPanel rows={monthRailRows(month, report.overview, months.statuses)} selected={month} onselect={(next) => goto(classMonthlyReportRoute(classId, next), { replaceState: true })} />
+  <IepMonthPanel rows={monthRailRows(month, months.stands)} selected={month} onselect={(next) => goto(classMonthlyReportRoute(classId, next), { replaceState: true })} />
 {/snippet}
 
 {#if report.status === LoadStatus.OK && report.overview && report.report}

@@ -51,6 +51,13 @@ export enum ClassReportQueue {
   ALL = "ALL",
 }
 
+// How far a month is written, as the card of months draws it.
+export enum ReportRailStage {
+  NONE = "NONE",
+  HALF = "HALF",
+  FULL = "FULL",
+}
+
 export enum ClassReportStage {
   COORDINATOR = "COORDINATOR",
   DIRECTOR = "DIRECTOR",

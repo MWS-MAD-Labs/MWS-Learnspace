@@ -1,4 +1,5 @@
-import { ATTENTION_MIN_SUBJECTS, ReportProgress } from "../constants/class-report";
+import { ATTENTION_MIN_SUBJECTS, ClassReportStatus, ReportProgress, ReportRailStage } from "../constants/class-report";
+import { ClassNarrativeStatus, ClassReportKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassReportProgressResponse, ReportObjective, ReportProgressSubject } from "../model/class-report-model";
@@ -28,6 +29,10 @@ export class ClassReportProgressService {
       },
     });
 
+    // Where the narrative of each month stands and whether any of it is done, so a month that is being written shows it before it goes to the editor.
+    const narratives = await prismaClient.classNarrative.findMany({ where: { class_id: classId, kind: ClassReportKind.MONTHLY }, select: { month: true, status: true, summary_done_at: true, subjects: { select: { done_at: true } } } });
+    const narrativeOf = new Map(narratives.map((row) => [formatIsoDate(row.month).slice(0, 7), row]));
+
     // The level of a student in a subject: the mean of the objectives marked, rounded; none when nothing is marked.
     const levelsOf = (report: (typeof reports)[number]) => {
       const byStudent = new Map<string, Map<string, number>>();
@@ -56,7 +61,11 @@ export class ClassReportProgressService {
           return { subject_id: section.subject_id, name: section.subject_name, scale: section.scale, marked_students: means.length, levels: counts, average: means.length === 0 ? null : round2(mean(means)) };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
-      return { month: formatIsoDate(report.month).slice(0, 7), status: report.status, students: students.length, subjects };
+      const key = formatIsoDate(report.month).slice(0, 7);
+      const narrative = narrativeOf.get(key) ?? null;
+      const started = narrative !== null && (narrative.status !== ClassNarrativeStatus.DRAFT || narrative.summary_done_at !== null || narrative.subjects.some((row) => row.done_at !== null));
+      const stage = report.status === ClassReportStatus.APPROVED ? ReportRailStage.FULL : started || report.status !== ClassReportStatus.DRAFT ? ReportRailStage.HALF : ReportRailStage.NONE;
+      return { month: key, status: report.status, narrative_status: narrative?.status ?? null, stage, students: students.length, subjects };
     });
 
     const chosen = month ?? months.at(-1)?.month ?? null;

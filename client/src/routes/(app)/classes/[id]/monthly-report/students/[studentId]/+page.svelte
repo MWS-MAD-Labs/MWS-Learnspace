@@ -49,7 +49,7 @@
 </script>
 
 {#snippet side()}
-  <IepMonthPanel rows={monthRailRows(month, document.overview, months.statuses)} selected={month} onselect={(next) => goto(classMonthlyReportStudentRoute(classId, studentId, next), { replaceState: true })} />
+  <IepMonthPanel rows={monthRailRows(month, months.stands)} selected={month} onselect={(next) => goto(classMonthlyReportStudentRoute(classId, studentId, next), { replaceState: true })} />
   {#if document.student}<IepSectionsIndex sections={reportSectionItems(document.student, review.report?.reviews.length ?? 0)} />{/if}
 {/snippet}
 

@@ -1,4 +1,5 @@
-import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
+import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
+import { NARRATIVE_STATUS_LABEL, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
@@ -112,16 +113,19 @@ export const progressLevel = (progress: ReportProgress) => (progress === ReportP
 // How far a report has come by its status alone, for the months that are not the one looked at: approved is whole, one with the reviewers or sent back is half.
 export const statusLevel = (status: ClassReportStatus) => (status === ClassReportStatus.APPROVED ? StageLevel.FULL : status === ClassReportStatus.DRAFT ? NONE : StageLevel.HALF);
 
-// `statuses` has the months that have a report, from the progress of the class; a month with none is open.
-export function monthRailRows(selected: string, overview: ReportOverview | null, statuses: ReadonlyMap<string, ClassReportStatus> = new Map(), now: Date = new Date()): MonthPanelRow[] {
+// What the card of months says of each month that has a report: how far it is written and the word under it, both from the progress of the class, so every
+// month is as it stands and not only the one looked at. A month with none is open.
+export type MonthStand = { stage: ReportRailStage; status: ClassReportStatus; narrative: NarrativeStatus | null };
+
+const STAGE_LEVEL: Record<ReportRailStage, StageLevel> = { [ReportRailStage.NONE]: StageLevel.NONE, [ReportRailStage.HALF]: StageLevel.HALF, [ReportRailStage.FULL]: StageLevel.FULL };
+
+export function monthRailRows(selected: string, stands: ReadonlyMap<string, MonthStand> = new Map(), now: Date = new Date()): MonthPanelRow[] {
   const last = [monthOf(now), selected].sort().at(-1)!;
   return Array.from({ length: 12 }, (_, index) => shiftMonth(last, index - 11)).map((month) => {
-    const here = month === selected && overview !== null;
-    const everyone = overview?.students.map((row) => studentProgress(row)) ?? [];
-    const known = statuses.get(month);
-    const word = here ? STATUS_LABEL[overview.status] : known ? STATUS_LABEL[known] : ClassReportText.OPEN;
-    const level = !here ? (known ? statusLevel(known) : NONE) : everyone.length === 0 ? NONE : everyone.every((value) => value === ReportProgress.DONE) ? StageLevel.FULL : everyone.every((value) => value === ReportProgress.EMPTY) ? NONE : StageLevel.HALF;
-    return { month, label: monthLabel(month), item: null, word, stages: [level], title: `${monthLabel(month)}: ${word}`, hasPlan: true };
+    const stand = stands.get(month);
+    // Once the report is sent on its way the report says where it stands; before that the narrative does.
+    const word = stand ? (stand.narrative !== null && stand.status === ClassReportStatus.DRAFT ? NARRATIVE_STATUS_LABEL[stand.narrative] : STATUS_LABEL[stand.status]) : ClassReportText.OPEN;
+    return { month, label: monthLabel(month), item: null, word, stages: [stand ? STAGE_LEVEL[stand.stage] : NONE], title: `${monthLabel(month)}: ${word}`, hasPlan: true };
   });
 }
 

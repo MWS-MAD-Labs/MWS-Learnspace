@@ -77,8 +77,8 @@ describe("the monthly report tab of a class", () => {
     expect(row.getByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
   });
 
-  it("lists the months beside the page with the status of the one looked at, and moves to another by the address", async () => {
-    mockApi(routes(true));
+  it("lists the months beside the page with where each stands from the progress of the class, and moves to another by the address", async () => {
+    mockApi({ ...routes(true), [progressPath]: [ok({ ...progress, months: [progress.months[1]!] })] });
     render(ReportPage);
     expect(await screen.findByRole("button", { name: "November 2026: Draft" })).toHaveAttribute("aria-current", "true");
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ClassReportStatus, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportStatus, ReportProgress, ReportRailStage, ReportScale } from "#lib/constants/class-report.ts";
+import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
-import { draftObjectives, notReadyRows, subjectNeeds, levelName, levelsBody, monthLabel, monthRailRows, objectivesBody, progressTone, readMonth, shiftMonth } from "#lib/utils/class-report.ts";
+import { draftObjectives, notReadyRows, subjectNeeds, levelName, levelsBody, monthLabel, monthRailRows, objectivesBody, progressTone, readMonth, shiftMonth, type MonthStand } from "#lib/utils/class-report.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import type { StudentReportSubject } from "#lib/validation/class-report.ts";
 
@@ -44,13 +45,17 @@ describe("class report levels and objectives", () => {
 
 describe("the card of months of a class report", () => {
   it("says where each month with a report stands, and that the others are open", () => {
-    const statuses = new Map([["2026-09", ClassReportStatus.APPROVED], ["2026-10", ClassReportStatus.DIRECTOR_REVIEW], ["2026-08", ClassReportStatus.DRAFT]]);
-    const rows = monthRailRows("2026-11", null, statuses, new Date(2026, 10, 15));
+    const stands = new Map<string, MonthStand>([
+      ["2026-09", { stage: ReportRailStage.FULL, status: ClassReportStatus.APPROVED, narrative: NarrativeStatus.APPROVED }],
+      ["2026-10", { stage: ReportRailStage.HALF, status: ClassReportStatus.DRAFT, narrative: NarrativeStatus.EDITOR_REVIEW }],
+      ["2026-08", { stage: ReportRailStage.NONE, status: ClassReportStatus.DRAFT, narrative: null }],
+    ]);
+    const rows = monthRailRows("2026-11", stands, new Date(2026, 10, 15));
     const by = (month: string) => rows.find((row) => row.month === month)!;
 
     expect(rows).toHaveLength(12);
     expect([by("2026-09").word, by("2026-09").stages]).toEqual(["Approved", [StageLevel.FULL]]);
-    expect(by("2026-10").stages).toEqual([StageLevel.HALF]);
+    expect([by("2026-10").word, by("2026-10").stages]).toEqual(["Editor Review", [StageLevel.HALF]]);
     expect([by("2026-08").word, by("2026-08").stages]).toEqual(["Draft", [StageLevel.NONE]]);
     expect([by("2026-07").word, by("2026-07").stages]).toEqual(["Open", [StageLevel.NONE]]);
   });

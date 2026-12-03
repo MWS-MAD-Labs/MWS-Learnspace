@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportRailStage, ReportScale } from "#lib/constants/class-report.ts";
+import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -145,6 +146,8 @@ export const reportProgressResponseSchema = z.object({
         z.object({
           month: z.string(),
           status: z.enum(ClassReportStatus),
+          narrative_status: z.enum(NarrativeStatus).nullable().default(null),
+          stage: z.enum(ReportRailStage).default(ReportRailStage.NONE),
           students: z.number().int().min(0),
           subjects: z
             .array(

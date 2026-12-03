@@ -1,5 +1,5 @@
-import type { ClassReportKind } from "../generated/prisma/client";
-import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportScale, ReportSubjectSource } from "../constants/class-report";
+import type { ClassNarrativeStatus, ClassReportKind } from "../generated/prisma/client";
+import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportRailStage, ReportScale, ReportSubjectSource } from "../constants/class-report";
 import type { ReportPillar, TeacherRole } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
 
@@ -161,7 +161,8 @@ export type ClassReportQueueResponse = { items: ClassReportQueueItem[]; paging: 
 // How a class stands over the months of its reports, and for one month how far it is written and who needs attention.
 export type ClassReportProgressResponse = {
   month: string | null;
-  months: { month: string; status: ClassReportStatus; students: number; subjects: ReportProgressSubject[] }[];
+  // `stage` is how far the month is written, from the narrative and the report; `narrative_status` is where the narrative of the month stands, if it has one.
+  months: { month: string; status: ClassReportStatus; narrative_status: ClassNarrativeStatus | null; stage: ReportRailStage; students: number; subjects: ReportProgressSubject[] }[];
   completion: { students: number; students_done: number; subjects: number; subjects_done: number; status: ClassReportStatus } | null;
   attention: { student: { id: string; full_name: string }; subjects: string[] }[];
 };
