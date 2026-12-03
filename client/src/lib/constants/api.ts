@@ -435,7 +435,8 @@ export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${st
 const narrativeBase = (classId: string, key: string, kind: NarrativeKind): MidReportPath => (kind === NarrativeKind.MONTHLY ? reportPath(classId, key) : midReportPath(classId, key, kind as unknown as PeriodKind));
 export const classNarrativePath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${narrativeBase(classId, key, kind)}/narrative`;
 export const classNarrativeSubjectPath = (classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/subjects/${encodeURIComponent(subjectId)}`;
-export const classNarrativeSubmitPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/submit`;
+export const classNarrativeDonePath = (classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeSubjectPath(classId, key, subjectId, kind)}/done`;
+export const classNarrativeReopenPath = (classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeSubjectPath(classId, key, subjectId, kind)}/reopen`;
 export const classNarrativeDecisionPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/decision`;
 export const classNarrativeEditsPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${narrativeBase(classId, key, kind)}/custom-edits`;
 export const classNarrativeEditsReviewPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeEditsPath(classId, key, kind)}/review`;

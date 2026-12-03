@@ -75,6 +75,7 @@ export class ClassNarrativeService {
         focus: own?.focus ?? "",
         version: own?.version ?? 0,
         done: own?.done_at != null,
+        has_writer: (context.writers.get(section.subject_id) ?? []).length > 0,
         can_write: writable && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
         groups: groups
           .filter((group) => group.subject_id === section.subject_id)

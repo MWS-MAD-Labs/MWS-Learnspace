@@ -60,7 +60,7 @@
     {/if}
     {#if state?.narrative}
       <Badge label={state.narrative.status ? NARRATIVE_STATUS_LABEL[state.narrative.status] : NARRATIVE_STATUS_LABEL.DRAFT} />
-      {#if state.narrative.can_submit}<Button label={ClassNarrativeText.SUBMIT} disabled={state.dirty || state.working} loading={state.working} onclick={() => void state.submit()} />{/if}
+      {#if state.narrative.status === null || state.narrative.status === NarrativeStatus.DRAFT || state.narrative.status === NarrativeStatus.REVISION_REQUESTED}<span class="muted">{state.progress.done}/{state.progress.total} {ClassNarrativeText.PROGRESS}</span>{/if}
       {#if state.narrative.can_decide}
         <Button label={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
         <Button label={ClassNarrativeText.APPROVE} disabled={state.working} loading={state.working} onclick={() => void state.approve()} />
@@ -115,6 +115,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .bar {

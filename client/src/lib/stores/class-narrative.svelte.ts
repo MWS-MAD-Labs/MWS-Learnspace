@@ -1,4 +1,4 @@
-import { decideNarrative, fetchNarrative, fetchNarrativeReviews, saveNarrativeSubject, submitNarrative } from "#lib/api/class-narrative-api.ts";
+import { decideNarrative, fetchNarrative, fetchNarrativeReviews, markNarrativeDone, reopenNarrative, saveNarrativeSubject } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
@@ -133,14 +133,37 @@ export class ClassNarrativeState {
     return Object.keys(this.drafts).some((id) => this.changed(id));
   }
 
-  async submit() {
-    const narrative = this.narrative;
-    if (!narrative?.can_submit || this.dirty) return;
-    if (!(await confirm.ask({ title: ClassNarrativeText.SUBMIT, message: ClassNarrativeText.SUBMITTED, confirmLabel: ClassNarrativeText.SUBMIT }))) return;
+  // A subject is done once it is saved and nothing in it is waiting to be saved.
+  canMarkDone(subjectId: string) {
+    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
+    return !!subject?.can_write && !subject.done && subject.version > 0 && !this.changed(subjectId) && !this.working && this.saving === null;
+  }
+
+  canReopen(subjectId: string) {
+    const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
+    return !!subject?.can_write && subject.done && !this.working;
+  }
+
+  // How many of the subjects that have a writer are done: the narrative goes to the editor when all are.
+  get progress() {
+    const needed = (this.narrative?.subjects ?? []).filter((subject) => subject.has_writer);
+    return { done: needed.filter((subject) => subject.done).length, total: needed.length };
+  }
+
+  async markDone(subjectId: string) {
+    if (!this.canMarkDone(subjectId)) return;
     await this.settle(async () => {
-      const result = await submitNarrative(this.classId, this.month, narrative.version, this.kind);
+      const result = await markNarrativeDone(this.classId, this.month, subjectId, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
-    }, ClassNarrativeText.SUBMITTED);
+    }, ClassNarrativeText.MARKED_DONE);
+  }
+
+  async reopen(subjectId: string) {
+    if (!this.canReopen(subjectId)) return;
+    await this.settle(async () => {
+      const result = await reopenNarrative(this.classId, this.month, subjectId, this.kind);
+      return result.status === LoadStatus.OK ? { ok: true as const } : result;
+    }, ClassNarrativeText.REOPENED);
   }
 
   async approve() {

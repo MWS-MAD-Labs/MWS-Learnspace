@@ -1,5 +1,5 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeSubmitPath } from "#lib/constants/api.ts";
+import { classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath } from "#lib/constants/api.ts";
 import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { classNarrativeResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
@@ -29,8 +29,12 @@ export async function saveNarrativeSubject(classId: string, key: string, subject
   return change(await putJsonWithRefresh(classNarrativeSubjectPath(classId, key, subjectId, kind), body), [HttpStatus.OK], parse);
 }
 
-export async function submitNarrative(classId: string, key: string, version: number, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
-  return change(await postJsonWithRefresh(classNarrativeSubmitPath(classId, key, kind), { expected_version: version }), [HttpStatus.OK], () => true as const);
+export async function markNarrativeDone(classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(classNarrativeDonePath(classId, key, subjectId, kind), {}), [HttpStatus.OK], () => true as const);
+}
+
+export async function reopenNarrative(classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(classNarrativeReopenPath(classId, key, subjectId, kind), {}), [HttpStatus.OK], () => true as const);
 }
 
 export type NarrativeApplied = { written: number; kept: number; too_long: number } | null;

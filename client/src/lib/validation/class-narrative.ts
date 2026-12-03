@@ -15,12 +15,14 @@ const subject = z.object({
   homeroom_held: z.boolean(),
   focus: z.string(),
   version: z.number().int().min(0),
+  done: z.boolean(),
+  has_writer: z.boolean(),
   can_write: z.boolean(),
   groups: z.array(group),
 });
 
 export const classNarrativeResponseSchema = z.object({
-  data: z.object({ status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_submit: z.boolean(), can_decide: z.boolean() }),
+  data: z.object({ status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean() }),
 });
 export type ClassNarrative = z.infer<typeof classNarrativeResponseSchema>["data"];
 export type NarrativeSubject = ClassNarrative["subjects"][number];

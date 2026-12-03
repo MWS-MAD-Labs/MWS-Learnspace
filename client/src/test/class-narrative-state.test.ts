@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classNarrativePath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeSubmitPath, classReportOverviewPath } from "#lib/constants/api.ts";
+import { classNarrativePath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classReportOverviewPath } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { NarrativeKind, NarrativePart } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
-import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -19,8 +18,7 @@ const MONTH = "2026-11";
 const narrative = (overrides: object = {}) => ({
   status: null,
   version: 0,
-  subjects: [{ subject_id: SCIENCE, subject_name: "Science", homeroom_held: false, focus: "", version: 0, can_write: true, groups: [] }],
-  can_submit: false,
+  subjects: [{ subject_id: SCIENCE, subject_name: "Science", homeroom_held: false, focus: "", version: 0, done: false, has_writer: true, can_write: true, groups: [] }],
   can_decide: false,
   ...overrides,
 });
@@ -36,7 +34,7 @@ afterEach(() => {
 
 describe("the narrative of a class in a month", () => {
   it("loads the subjects and the students, saves only what is allowed, and keeps the draft it saved", async () => {
-    const saved = narrative({ status: "DRAFT", version: 1, subjects: [{ subject_id: SCIENCE, subject_name: "Science", homeroom_held: false, focus: "Plants.", version: 1, can_write: true, groups: [{ level: 3, is_rest: false, student_ids: [ANA], texts: { accomplishments: "#N did well." } }] }] });
+    const saved = narrative({ status: "DRAFT", version: 1, subjects: [{ subject_id: SCIENCE, subject_name: "Science", homeroom_held: false, focus: "Plants.", version: 1, done: false, has_writer: true, can_write: true, groups: [{ level: 3, is_rest: false, student_ids: [ANA], texts: { accomplishments: "#N did well." } }] }] });
     const fetchMock = mockApi({
       [classNarrativePath(CLASS, MONTH)]: [ok(narrative())],
       [classReportOverviewPath(CLASS, MONTH)]: [overview],
@@ -67,23 +65,24 @@ describe("the narrative of a class in a month", () => {
     expect(state.narrative?.status).toBe("DRAFT");
   });
 
-  it("cannot be sent with something unsaved, and asks before sending", async () => {
+  it("marks a subject as done only when it is saved and nothing is waiting, and counts the subjects done", async () => {
+    const saved = (done: boolean) => ({ ...narrative().subjects[0]!, version: 2, done });
     mockApi({
-      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 2, can_submit: true })), ok(narrative({ status: "EDITOR_REVIEW", version: 3 }))],
+      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, subjects: [saved(false)] })), ok(narrative({ status: "EDITOR_REVIEW", version: 2, subjects: [saved(true)] }))],
       [classReportOverviewPath(CLASS, MONTH)]: [overview, overview],
       [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([]), ok([])],
-      [classNarrativeSubmitPath(CLASS, MONTH)]: [ok(true)],
+      [classNarrativeDonePath(CLASS, MONTH, SCIENCE)]: [ok(true)],
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
     await state.load();
+    expect(state.progress).toEqual({ done: 0, total: 1 });
     state.setFocus(SCIENCE, "Changed.");
-    const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
-    await state.submit();
-    expect(ask).not.toHaveBeenCalled();
+    expect(state.canMarkDone(SCIENCE)).toBe(false);
     state.setFocus(SCIENCE, "");
-    await state.submit();
-    expect(ask).toHaveBeenCalledOnce();
+    expect(state.canMarkDone(SCIENCE)).toBe(true);
+    await state.markDone(SCIENCE);
     expect(state.narrative?.status).toBe("EDITOR_REVIEW");
+    expect(state.progress).toEqual({ done: 1, total: 1 });
   });
 
   it("asks for a reason to send it back, and only the editor may", async () => {

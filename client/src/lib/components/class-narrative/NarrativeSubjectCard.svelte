@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Plus } from "@lucide/svelte";
   import NarrativeGroupEditor from "./NarrativeGroupEditor.svelte";
-  import { Button, Card, ListPopover, Textarea } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Card, ListPopover, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_LEVEL_NAME, NARRATIVE_PROBLEM_TEXT, NarrativeProblem } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
@@ -42,7 +42,10 @@
             <Button label="{ClassNarrativeText.ADD_LEVEL} Level {level}" title={NARRATIVE_LEVEL_NAME[level]} icon={Plus} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => state.addGroup(subject.subject_id, level)} />
           {/each}
         </div>
-        <Button label={ClassNarrativeText.SAVE} loading={state.saving === subject.subject_id} disabled={!state.canSave(subject.subject_id)} onclick={() => void state.save(subject.subject_id)} />
+        {#if subject.done}<Badge label={ClassNarrativeText.DONE} />{/if}
+        {#if state.canReopen(subject.subject_id)}<Button label={ClassNarrativeText.REOPEN} variant={ButtonVariant.OUTLINE} onclick={() => void state.reopen(subject.subject_id)} />{/if}
+        <Button label={ClassNarrativeText.SAVE} variant={ButtonVariant.OUTLINE} loading={state.saving === subject.subject_id} disabled={!state.canSave(subject.subject_id)} onclick={() => void state.save(subject.subject_id)} />
+        <Button label={ClassNarrativeText.MARK_DONE} disabled={!state.canMarkDone(subject.subject_id)} onclick={() => void state.markDone(subject.subject_id)} />
       </div>
     {/if}
   </section>
