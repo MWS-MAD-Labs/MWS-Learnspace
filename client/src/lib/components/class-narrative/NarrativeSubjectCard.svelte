@@ -4,7 +4,7 @@
   import { Avatar, Badge, Button, Card, IconButton, ListPopover, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_LEVEL_NAME, NARRATIVE_PROBLEM_TEXT, NarrativeKind, NarrativeProblem } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { freeLevels, partsOf } from "#lib/utils/class-narrative.ts";
   import { visibleWriters, writerInitials } from "#lib/utils/class-report.ts";
@@ -41,7 +41,12 @@
     <Textarea id="narrative-focus-{subject.subject_id}" label={ClassNarrativeText.FOCUS} {disabled} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} value={draft.focus} oninput={(value) => state.setFocus(subject.subject_id, value)} />
     {#if state.kind === NarrativeKind.MONTHLY}
       <div class="objectives">
-        <h3>{ClassNarrativeText.OBJECTIVES}</h3>
+        <div class="objectives-head">
+          <h3>{ClassNarrativeText.OBJECTIVES}</h3>
+          {#if !disabled && draft.objectives.length < LIMITS.REPORT_OBJECTIVES_MAX}
+            <IconButton label={ClassNarrativeText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.DEFAULT} size={IconButtonSize.COMPACT} onclick={() => state.addObjective(subject.subject_id)} />
+          {/if}
+        </div>
         {#each draft.objectives as row, position (row.id)}
           <div class="objective">
             <Textarea id="narrative-objective-{row.id}" label="{ClassNarrativeText.OBJECTIVE} {position + 1}" {disabled} rows={2} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} value={row.text} oninput={(value) => state.setObjective(subject.subject_id, row.id, value)} />
@@ -49,9 +54,6 @@
           </div>
         {/each}
         {#if draft.objectives.length === 0 && !disabled}<p class="note">{ClassNarrativeText.NO_OBJECTIVES}</p>{/if}
-        {#if !disabled && draft.objectives.length < LIMITS.REPORT_OBJECTIVES_MAX}
-          <div><Button label={ClassNarrativeText.ADD_OBJECTIVE} icon={Plus} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} onclick={() => state.addObjective(subject.subject_id)} /></div>
-        {/if}
       </div>
     {/if}
     {#each draft.groups as group (group.level)}
@@ -140,6 +142,13 @@
   .chip :global(.avatar) {
     width: 1.5rem;
     height: 1.5rem;
+  }
+
+  .objectives-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
 
   .objectives {
