@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { NO_LOCKS, locksOf } from "#lib/utils/class-narrative-lock.ts";
+import { ReportPillar } from "#lib/constants/class-report.ts";
+import { monthlyLocks, periodLocks } from "#lib/utils/class-narrative-lock.ts";
 
-const subject = (id: string, version: number, homeroom_held = false) => ({ subject_id: id, homeroom_held, version });
+const section = (id: string, pillar: ReportPillar | null, homeroom_held = false) => ({ subject: { id, pillar }, homeroom_held });
 
 describe("what the narrative writes into the report", () => {
-  it("locks nothing while there is no narrative or nothing is saved in it", () => {
-    expect(locksOf(null)).toEqual(NO_LOCKS);
-    expect(locksOf({ subjects: [subject("a", 0, true)] } as never)).toEqual({ subjects: new Set(), homeroom: false });
+  it("locks every subject of a monthly report but a Passion one, and the homeroom parts when the homeroom teacher holds a subject", () => {
+    const locks = monthlyLocks([section("a", null), section("b", ReportPillar.PASSION), section("c", ReportPillar.INTELLECT, true)]);
+    expect([...locks.subjects]).toEqual(["a", "c"]);
+    expect(locks.homeroom).toBe(true);
+    expect(monthlyLocks([section("a", null)]).homeroom).toBe(false);
   });
 
-  it("locks a subject once it is saved, and the homeroom parts once a subject of the homeroom teacher is", () => {
-    const locks = locksOf({ subjects: [subject("a", 2), subject("b", 1, true), subject("c", 0)] } as never);
-    expect([...locks.subjects]).toEqual(["a", "b"]);
-    expect(locks.homeroom).toBe(true);
-    expect(locksOf({ subjects: [subject("a", 2)] } as never).homeroom).toBe(false);
+  it("locks the activities of a Mid Semester or Semester report but the Passion ones", () => {
+    const locks = periodLocks([
+      { pillar: ReportPillar.INTELLECT, activities: [{ subject: { id: "a" } }] },
+      { pillar: ReportPillar.PASSION, activities: [{ subject: { id: "p" } }] },
+    ]);
+    expect([...locks.subjects]).toEqual(["a"]);
+    expect(locks.homeroom).toBe(false);
   });
 });

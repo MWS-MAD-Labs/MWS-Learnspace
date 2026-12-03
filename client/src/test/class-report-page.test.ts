@@ -40,10 +40,11 @@ const overview = {
   month: MONTH, status: "DRAFT", subjects: [{ id: MATH, name: "Mathematics" }],
   students: [{ id: ANA, full_name: "Ana Lestari", nick_name: "Ana", homeroom: "EMPTY", subjects: { [MATH]: "PARTIAL" } }],
 };
-const student = (canWrite: boolean) => ({
+// A Passion subject is written by the mentor, so its form is not read from the narrative; `pillar: null` is one the narrative writes.
+const student = (canWrite: boolean, pillar: string | null = "PASSION") => ({
   student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: "FEMALE" }, month: MONTH, status: "DRAFT",
   areas_of_growth: "", goals_next_month: "", classroom_support: "", parental_support: "", closing: "", version: 0, can_write: canWrite, photos: [],
-  subjects: [{ subject: { id: MATH, name: "Mathematics" }, scale: "EXPLORING", objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }], highlight: "", levels: {}, version: 0, can_write: canWrite }],
+  subjects: [{ subject: { id: MATH, name: "Mathematics", pillar }, scale: "EXPLORING", objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }], highlight: "", levels: {}, version: 0, can_write: canWrite }],
 });
 
 // The body of the PUT the page sent.
@@ -213,6 +214,20 @@ describe("the document of a student for the month", () => {
     const puts = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init!.body)));
     expect(puts[0]).toEqual({ expected_version: 2, focus: "Circles and volume", objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }] });
     expect(puts[1]).toEqual({ expected_version: 0, highlight: "", levels: { [OBJECTIVE]: 3 } });
+  });
+
+  it("reads the focus and the highlight of a subject from the narrative: no box to write them, and a line saying it is waiting", async () => {
+    mockApi({
+      ...routes(true),
+      [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(true, null))],
+    });
+    render(StudentPage);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Mathematics" }));
+    expect(screen.queryByLabelText("Highlights")).toBeNull();
+    expect(screen.getByText("Waiting for the narrative")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edit for One Student" })).toBeInTheDocument();
+    // What the report writes itself stays: the objectives and their levels.
+    expect(screen.getByLabelText("Objective 1")).toBeInTheDocument();
   });
 
   it("adds an objective with the plus button and lets its level be marked at once, before anything is saved", async () => {

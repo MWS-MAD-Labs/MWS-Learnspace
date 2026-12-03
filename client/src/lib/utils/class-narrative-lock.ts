@@ -1,12 +1,19 @@
-import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
+import { ReportPillar } from "#lib/constants/class-report.ts";
 
-// What the narrative of the class writes into the report, as the server keeps it: a subject once its part of the narrative is saved, and the parts of
-// the homeroom teacher once a subject the homeroom teacher holds is in it. Nothing is locked while there is no narrative.
+// What the narrative of the class writes into a report, as the server keeps it, narrative or not: every subject but a Passion activity (the mentor writes
+// that one), and the parts of the homeroom teacher when the report has a subject the homeroom teacher holds.
 export type NarrativeLocks = { subjects: ReadonlySet<string>; homeroom: boolean };
 
 export const NO_LOCKS: NarrativeLocks = { subjects: new Set(), homeroom: false };
 
-export function locksOf(narrative: Pick<ClassNarrative, "subjects"> | null): NarrativeLocks {
-  const written = (narrative?.subjects ?? []).filter((subject) => subject.version > 0);
-  return { subjects: new Set(written.map((subject) => subject.subject_id)), homeroom: written.some((subject) => subject.homeroom_held) };
-}
+type Section = { subject: { id: string; pillar: ReportPillar | null }; homeroom_held: boolean };
+
+export const monthlyLocks = (sections: readonly Section[]): NarrativeLocks => ({
+  subjects: new Set(sections.filter((section) => section.subject.pillar !== ReportPillar.PASSION).map((section) => section.subject.id)),
+  homeroom: sections.some((section) => section.homeroom_held),
+});
+
+export const periodLocks = (pillars: readonly { pillar: ReportPillar; activities: readonly { subject: { id: string } }[] }[]): NarrativeLocks => ({
+  subjects: new Set(pillars.filter((group) => group.pillar !== ReportPillar.PASSION).flatMap((group) => group.activities.map((activity) => activity.subject.id))),
+  homeroom: false,
+});

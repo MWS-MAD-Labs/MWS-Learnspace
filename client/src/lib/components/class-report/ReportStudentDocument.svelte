@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Check, Plus, Trash2 } from "@lucide/svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
   import NarrativeLockNote from "#lib/components/class-report/NarrativeLockNote.svelte";
   import { ActionBar, ClearTextButton, IconButton, RadioGroup, Table, Textarea } from "#lib/components/ui/index.ts";
   import { ClassReportText, REPORT_LEVELS, ReportHomeroomField, ReportReviewText, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
@@ -64,8 +65,13 @@
       onsubmit={() => document.save()}
     >
       {#if editing}
+        {#if document.locks.subjects.has(entry.subject.id)}
+          <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
+          {#if document.focus.trim() !== ""}<p class="text">{document.focus}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
+        {:else}
         <Textarea id="report-focus" label={ClassReportText.LEARNING_FOCUS} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} bind:value={document.focus} />
         <div class="insert"><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
+        {/if}
         <p class="muted">{focusNotice(entry.subject.name)}</p>
         {#each document.objectives as row, position (row.key)}
           <div class="objective">
@@ -87,7 +93,7 @@
         <p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>
         {#if document.locks.subjects.has(entry.subject.id)}
           <p class="sub">{ClassReportText.HIGHLIGHT}</p>
-          {#if document.highlight.trim() !== ""}<p class="text">{document.highlight}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
+          {#if document.highlight.trim() !== ""}<p class="text">{document.highlight}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
           <NarrativeLockNote classId={document.classId} view={{ month: document.month }} />
         {:else}
           <Textarea id="report-highlight" label={ClassReportText.HIGHLIGHT} required rows={6} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.highlight} />
@@ -95,7 +101,7 @@
         {/if}
       {:else}
         <p class="sub">{ClassReportText.LEARNING_FOCUS}</p>
-        {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
+        {#if section && section.focus.trim() !== ""}<p class="text">{section.focus}</p>{:else}<p class="muted">{document.locks.subjects.has(entry.subject.id) ? ClassNarrativeText.WAITING : ClassReportText.NOT_WRITTEN}</p>{/if}
         <p class="sub">{ClassReportText.OBJECTIVES}</p>
         {#if entry.objectives.length === 0}
           <p class="muted">{ClassReportText.NO_OBJECTIVES}</p>
@@ -111,7 +117,7 @@
           </Table>
         {/if}
         <p class="sub">{ClassReportText.HIGHLIGHT}</p>
-        {#if entry.highlight.trim() !== ""}<p class="text">{entry.highlight}</p>{:else}<p class="muted">{ClassReportText.NOT_WRITTEN}</p>{/if}
+        {#if entry.highlight.trim() !== ""}<p class="text">{entry.highlight}</p>{:else}<p class="muted">{document.locks.subjects.has(entry.subject.id) ? ClassNarrativeText.WAITING : ClassReportText.NOT_WRITTEN}</p>{/if}
       {/if}
       {#if document.dimmed(part) && section}
         <p class="muted by">{ClassReportText.WRITTEN_BY}</p>
@@ -144,7 +150,7 @@
       {:else if student[field].trim() !== ""}
         <p class="text">{student[field]}</p>
       {:else}
-        <p class="muted">{ClassReportText.NOT_WRITTEN}</p>
+        <p class="muted">{document.locks.homeroom ? ClassNarrativeText.WAITING : ClassReportText.NOT_WRITTEN}</p>
       {/if}
       {#if document.locks.homeroom}<NarrativeLockNote classId={document.classId} view={{ month: document.month }} />{/if}
       {#if document.dimmed(part)}<p class="muted by">{ClassReportText.WRITTEN_BY_HOMEROOM}</p>{/if}

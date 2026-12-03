@@ -1,5 +1,6 @@
 <script lang="ts">
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
+  import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
   import NarrativeLockNote from "#lib/components/class-report/NarrativeLockNote.svelte";
   import MidHealthSection from "#lib/components/class-report/MidHealthSection.svelte";
   import MidMtssSection from "#lib/components/class-report/MidMtssSection.svelte";
@@ -58,14 +59,19 @@
         onsubmit={() => document.save()}
       >
         {#if editing}
+          {#if document.locks.subjects.has(entry.subject.id)}
+            <p class="sub">{MidReportText.LEARNING_FOCUS}</p>
+            {#if document.focus.trim() !== ""}<p class="text">{document.focus}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
+          {:else}
           <Textarea id="mid-focus" label={MidReportText.LEARNING_FOCUS} required rows={5} maxlength={LIMITS.REPORT_TEXT_MAX} bind:value={document.focus} />
           <div class="insert"><ClearTextButton current={document.focus} onclear={() => (document.focus = "")} /></div>
+          {/if}
           <p class="muted">{focusNotice(entry.subject.name)}</p>
           {#if document.locks.subjects.has(entry.subject.id)}<NarrativeLockNote classId={document.classId} view={{ kind: document.kind, semester: document.semesterId }} />{:else}<p class="muted">{studentTextNotice(entry.subject.name, student.student.nick_name || student.student.full_name)}</p>{/if}
           {#each FIELDS as item (item.field)}
             {#if document.locks.subjects.has(entry.subject.id)}
               <p class="sub">{item.label}</p>
-              {#if document.texts[item.field].trim() !== ""}<p class="text">{document.texts[item.field]}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
+              {#if document.texts[item.field].trim() !== ""}<p class="text">{document.texts[item.field]}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
             {:else}
             <Textarea id="mid-{item.field}" label={item.label} required={item.required} rows={item.field === MidTextField.CLOSING ? 2 : 5} maxlength={item.field === MidTextField.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX} bind:value={document.texts[item.field]} />
             <div class="insert"><ClearTextButton current={document.texts[item.field]} onclear={() => (document.texts[item.field] = "")} /></div>
@@ -73,11 +79,11 @@
           {/each}
         {:else}
           <p class="sub">{MidReportText.LEARNING_FOCUS}</p>
-          {#if entry.learning_focus.trim() !== ""}<p class="text">{entry.learning_focus}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
+          {#if entry.learning_focus.trim() !== ""}<p class="text">{entry.learning_focus}</p>{:else}<p class="muted">{document.locks.subjects.has(entry.subject.id) ? ClassNarrativeText.WAITING : MidReportText.NOT_WRITTEN}</p>{/if}
           {#each FIELDS as item (item.field)}
             {#if item.required || entry[item.field].trim() !== ""}
               <p class="sub">{item.label}</p>
-              {#if entry[item.field].trim() !== ""}<p class="text">{entry[item.field]}</p>{:else}<p class="muted">{MidReportText.NOT_WRITTEN}</p>{/if}
+              {#if entry[item.field].trim() !== ""}<p class="text">{entry[item.field]}</p>{:else}<p class="muted">{document.locks.subjects.has(entry.subject.id) ? ClassNarrativeText.WAITING : MidReportText.NOT_WRITTEN}</p>{/if}
             {/if}
           {/each}
         {/if}

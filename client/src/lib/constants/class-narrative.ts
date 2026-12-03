@@ -76,6 +76,7 @@ export enum ClassNarrativeText {
   EDIT_PART = "Part",
   EDIT_TEXT = "New Text",
   EDIT_REASON = "Reason",
+  WAITING = "Waiting for the narrative",
   FROM_NARRATIVE = "These words come from the narrative of the class.",
   EDIT_ONE = "Edit for One Student",
   EDIT_PART_HOMEROOM = "This part is about the whole student, so it has no subject.",
