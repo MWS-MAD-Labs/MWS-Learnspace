@@ -3,16 +3,18 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
+  import NarrativeEdits from "#lib/components/class-narrative/NarrativeEdits.svelte";
   import NarrativeWords from "#lib/components/class-narrative/NarrativeWords.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { Badge, Button, EmptyState, ErrorState, InlineLoader, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, isPeriodKind } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, isPeriodKind } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
@@ -27,6 +29,8 @@
   const semesters = $derived(period ? new MidReportState(classId, schoolToday(), kind as unknown as PeriodKind) : null);
   const key = $derived(period ? (semesters?.status === LoadStatus.OK ? semesters.semesterId : "") : month);
   const state = $derived(key === "" ? null : new ClassNarrativeState(classId, key, kind));
+  const edits = $derived(state ? new ClassNarrativeEditsState(classId, key, state) : null);
+  const approved = $derived(state?.narrative?.status === NarrativeStatus.APPROVED);
   const months = $derived(narrativeMonths(month).map((value) => ({ value, label: monthLabel(value) })));
   const kinds = Object.values(NarrativeKind).map((value) => ({ value, label: NARRATIVE_KIND_LABEL[value] }));
   const semesterOptions = $derived((semesters?.semesters ?? []).map((row) => ({ value: row.id, label: row.name })));
@@ -35,6 +39,10 @@
     const current = semesters;
     const wanted = asked;
     if (current) untrack(() => void current.load(wanted));
+  });
+  $effect(() => {
+    const current = edits;
+    if (current && approved) untrack(() => void current.load());
   });
   $effect(() => {
     const current = state;
@@ -75,6 +83,7 @@
     {#each state.narrative.subjects as subject (subject.subject_id)}
       <NarrativeSubjectCard {state} {subject} />
     {/each}
+    {#if approved && state && edits}<NarrativeEdits {state} {edits} />{/if}
     <section aria-labelledby="narrative-trail">
       <h2 id="narrative-trail">{ClassNarrativeText.TRAIL}</h2>
       <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />

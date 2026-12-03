@@ -1,0 +1,75 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { classNarrativeCustomPath, classNarrativeEditsPath, classNarrativeEditsReviewPath, classNarrativeResetPath } from "#lib/constants/api.ts";
+import { NarrativeKind, NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
+import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
+import { EditProblem, editPartsOf, editProblem } from "#lib/utils/class-narrative-edits.ts";
+import { mockApi, ok } from "./academic-fixtures.ts";
+
+vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
+vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
+
+const CLASS = "7c1e0000-0000-4000-8000-000000000001";
+const ANA = "a0000000-0000-4000-8000-000000000001";
+const MATH = "5a000000-0000-4000-8000-000000000001";
+const EDIT = "e0000000-0000-4000-8000-000000000001";
+const SEMESTER = "5e000000-0000-4000-8000-000000000001";
+
+const narrative = (kind: NarrativeKind) =>
+  ({ kind, narrative: { subjects: [{ subject_id: MATH, subject_name: "Math", homeroom_held: true, can_write: true }] } }) as unknown as ClassNarrativeState;
+const form = { studentId: ANA, subjectId: MATH, field: NarrativePart.ACCOMPLISHMENTS, text: "Ana leads.", reason: "She did.", kind: NarrativeKind.MONTHLY };
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("the parts changed for one student", () => {
+  it("names a subject for a highlight and for every text of a semester, and not for a part of the homeroom teacher", () => {
+    expect(editPartsOf(NarrativeKind.MONTHLY, { homeroom_held: true })).toContain(NarrativePart.GOALS_NEXT_MONTH);
+    expect(editPartsOf(NarrativeKind.SEMESTER, { homeroom_held: false })).not.toContain(NarrativePart.GOALS_NEXT_MONTH);
+    expect(editPartsOf(NarrativeKind.SEMESTER, undefined)).toEqual([]);
+    expect(editProblem({ ...form, field: NarrativePart.CLOSING, subjectId: "" })).toBeNull();
+    expect(editProblem({ ...form, subjectId: "" })).toBe(EditProblem.SUBJECT);
+    expect(editProblem({ ...form, kind: NarrativeKind.SEMESTER, field: NarrativePart.CLOSING, subjectId: "" })).toBe(EditProblem.SUBJECT);
+  });
+
+  it("needs the student, the part, a text, and a reason", () => {
+    expect(editProblem(form)).toBeNull();
+    expect(editProblem({ ...form, studentId: "" })).toBe(EditProblem.STUDENT);
+    expect(editProblem({ ...form, field: "" })).toBe(EditProblem.PART);
+    expect(editProblem({ ...form, text: "  " })).toBe(EditProblem.TEXT);
+    expect(editProblem({ ...form, reason: " " })).toBe(EditProblem.REASON);
+    expect(editProblem({ ...form, field: NarrativePart.CLOSING, subjectId: "", text: "x".repeat(201) })).toBe(EditProblem.TOO_LONG);
+  });
+
+  it("saves the part with its reason, then reads what waits for the editor", async () => {
+    const fetchMock = mockApi({
+      [classNarrativeCustomPath(CLASS, "2026-11", ANA)]: [ok({})],
+      [classNarrativeEditsPath(CLASS, "2026-11")]: [ok([{ id: EDIT, student: { id: ANA, full_name: "Ana Lestari" }, subject_name: "Math", field: "accomplishments", reason: "She did.", edited_by_name: "Teacher", created_at: "2026-11-02T00:00:00Z" }])],
+    });
+    const edits = new ClassNarrativeEditsState(CLASS, "2026-11", narrative(NarrativeKind.MONTHLY));
+    Object.assign(edits, { studentId: ANA, subjectId: MATH, field: NarrativePart.ACCOMPLISHMENTS, text: " Ana leads. ", reason: " She did. " });
+    await edits.save();
+    const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/custom"))!;
+    expect(JSON.parse(String(init.body))).toEqual({ field: "accomplishments", subject_id: MATH, text: "Ana leads.", reason: "She did." });
+    expect(edits.pending).toHaveLength(1);
+    expect(edits.text).toBe("");
+  });
+
+  it("goes back to the narrative after asking, and marks everything as reviewed", async () => {
+    vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    const fetchMock = mockApi({
+      [classNarrativeResetPath(CLASS, SEMESTER, ANA, NarrativeKind.SEMESTER)]: [ok({})],
+      [classNarrativeEditsReviewPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok({})],
+      [classNarrativeEditsPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok([])],
+    });
+    const edits = new ClassNarrativeEditsState(CLASS, SEMESTER, narrative(NarrativeKind.SEMESTER));
+    const edit = { id: EDIT, student: { id: ANA, full_name: "Ana" }, subject_name: "Math", field: "closing", reason: "r", edited_by_name: "T", created_at: "" };
+    await edits.reset(edit);
+    const reset = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/reset"))!;
+    expect(JSON.parse(String(reset[1].body))).toEqual({ field: "closing", subject_id: MATH });
+    edits.pending = [edit];
+    await edits.reviewAll();
+    expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some(([url]) => url.endsWith("/custom-edits/review"))).toBe(true);
+    expect(edits.pending).toEqual([]);
+  });
+});
