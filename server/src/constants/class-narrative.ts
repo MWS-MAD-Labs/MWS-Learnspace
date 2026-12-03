@@ -41,7 +41,7 @@ export enum ClassNarrativeErrorMessage {
   FROM_NARRATIVE = "These words come from the narrative of the class: change them there, or for one student with a reason",
   APPROVED_FROM_NARRATIVE = "Approved from the narrative",
   ALREADY_SENT = "The report was already sent to the guardians",
-  NOT_APPROVED_YET = "The narrative must be approved before a part is written for one student",
+  NOT_EDITABLE_NOW = "The narrative is with the editor, so a part cannot be written for one student now",
   EDIT_NOT_FOUND = "This part was not written for the student on its own",
   NOT_PART_WRITER = "Only the writer of this part writes it for a student",
   REASON_REQUIRED = "A reason is required to write a part for one student",

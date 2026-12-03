@@ -21,6 +21,12 @@ export class ClassReportService {
   // The report of the month, made the first time it is asked for with a section for each subject of the class, and a section added for a subject
   // that came into the class since. Anyone who may see the class reads it.
   static async get(classId: string, month: string, principal: AuthPrincipal): Promise<ClassReportResponse> {
+    await ClassReportService.ensure(classId, month, principal);
+    return ClassReportService.read(classId, month, principal);
+  }
+
+  // Makes the report of the month when there is none, and adds a section for each subject that has none: the narrative of a month needs it too.
+  static async ensure(classId: string, month: string, principal: AuthPrincipal): Promise<void> {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
     const subjects = await ClassSubjectService.forClass(classId, principal);
@@ -32,7 +38,6 @@ export class ClassReportService {
       const missing = subjects.filter((row) => !have.has(row.subject.id));
       if (missing.length > 0) await tx.classReportSubject.createMany({ data: missing.map((row) => ({ report_id: report.id, subject_id: row.subject.id, subject_name: row.subject.name, scale: row.scale })) });
     });
-    return ClassReportService.read(classId, month, principal);
   }
 
   // What one subject says of the month for the class, written by the teacher of the subject in the class while the report is a draft.

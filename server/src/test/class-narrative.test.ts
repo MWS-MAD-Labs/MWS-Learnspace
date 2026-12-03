@@ -152,6 +152,14 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await summaryDone(artTeacher)).status).toBe(403);
   });
 
+  it("can be written for one student from the start, before the narrative is approved, and goes back to the narrative", async () => {
+    const edit = (text: string) => call("PUT", `${root()}/students/${budi}/custom`, homeroom, { field: "parental_support", text, reason: "Needs it." });
+    expect((await edit("Own words for Budi.")).status).toBe(200);
+    expect((await student(budi)).parental_support).toBe("Own words for Budi.");
+    expect((await call("POST", `${root()}/students/${budi}/custom/reset`, homeroom, { field: "parental_support" })).status).toBe(200);
+    expect(await prismaClient.classReportCustomEdit.count({ where: { field: "parental_support" } })).toBe(0);
+  });
+
   it("goes to the editor by itself when every subject and the homeroom summary are done, and is then locked", async () => {
     const status = async () => (await read()).status;
     expect((await done(homeroom, math)).status).toBe(200);
@@ -181,6 +189,14 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await read()).status).toBe("EDITOR_REVIEW");
   });
 
+  it("opens for a month whose report was never opened, making the report once", async () => {
+    const other = `/api/classes/${classId}/monthly-reports/2026-08/narrative`;
+    expect((await call("GET", other, homeroom)).status).toBe(200);
+    expect((await call("GET", other, homeroom)).status).toBe(200);
+    expect(await prismaClient.classReport.count({ where: { class_id: classId, kind: "MONTHLY", month: new Date("2026-08-01T00:00:00Z") } })).toBe(1);
+    await prismaClient.classReport.deleteMany({ where: { class_id: classId, kind: "MONTHLY", month: new Date("2026-08-01T00:00:00Z") } });
+  });
+
   it("lists where every narrative of the class stands, for the pickers", async () => {
     const list = await call<{ kind: string; key: string; status: string }[]>("GET", `/api/classes/${classId}/narratives/status`, homeroom);
     expect(list.status).toBe(200);
@@ -206,14 +222,14 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(trail.body.data!.slice(0, 2).map((row) => row.decision)).toEqual(["SUBMITTED", "WITHDRAWN"]);
   });
 
-  it("cannot be written for one student before the narrative is approved", async () => {
+  it("cannot be written for one student while the editor holds the narrative", async () => {
     const edit = (person: TestPerson) => call("PUT", `${root()}/students/${ana}/custom`, person, { field: "highlights", text: "Own.", reason: "Needs it." });
     expect((await edit(homeroom)).status).toBe(409);
   });
 
   it("when approved is put into every student, except a part written for a student with a reason, and schedules the report", async () => {
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
-    const budiRow = await prismaClient.studentReport.create({ data: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, select: { id: true } });
+    const budiRow = await prismaClient.studentReport.upsert({ where: { report_id_student_id: { report_id: report.id, student_id: budi } }, create: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, update: { closing: "Mine." }, select: { id: true } });
     await prismaClient.classReportCustomEdit.create({ data: { student_report_id: budiRow.id, subject_key: "", field: "closing", reason: "A special closing.", edited_by_id: (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id } });
     const done = await decide("APPROVE");
     expect(done.status).toBe(200);

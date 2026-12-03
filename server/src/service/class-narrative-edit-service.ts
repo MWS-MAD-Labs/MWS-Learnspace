@@ -1,5 +1,5 @@
-import { ClassNarrativeDecision, ClassReportDeliveryState } from "../generated/prisma/client";
-import { ClassReportErrorMessage, ClassReportStatus, type PeriodKind } from "../constants/class-report";
+import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDeliveryState } from "../generated/prisma/client";
+import { ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
 import { ClassNarrativeErrorMessage, NarrativePart } from "../constants/class-narrative";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
@@ -22,7 +22,7 @@ const subjectKey = (subjectId: string | undefined) => subjectId ?? "";
 type Tx = Parameters<Parameters<typeof serializable>[0]>[0];
 const EMPTY_TEXTS = { accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" };
 
-// A part of the report of one student written on its own once the narrative is approved: it needs a reason, it stays when the narrative is approved
+// A part of the report of one student written on its own, from the start with the narrative of the class or after it is approved: it needs a reason, it stays when the narrative is approved
 // again, and the report is held back from the guardians until the editor has looked at it.
 export class ClassNarrativeEditService {
   static async edit(target: NarrativeTarget, studentId: string, request: EditNarrativePartRequest, principal: AuthPrincipal): Promise<StudentReportResponse | MidStudentReportResponse> {
@@ -120,7 +120,10 @@ export class ClassNarrativeEditService {
     // A monthly part never names a subject: the highlights and the parts of the homeroom teacher are one text for the student.
     if (period ? subjectId === undefined || field === NarrativePart.GOALS_NEXT_MONTH || field === NarrativePart.HIGHLIGHTS : subjectId !== undefined || field === NarrativePart.ACCOMPLISHMENTS) throw new ResponseError(400, ClassReportErrorMessage.FILL_SUBJECT_MISMATCH);
     const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true, delivery_state: true } });
-    if (report.status !== ClassReportStatus.APPROVED) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_APPROVED_YET);
+    // A part can be written for one student from the start, with the narrative of the class, and after it is approved; not while the editor holds the narrative.
+    if (report.status !== ClassReportStatus.APPROVED && !EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE_NOW);
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { status: true } });
+    if (narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE_NOW);
     if (report.delivery_state === ClassReportDeliveryState.SENT) throw new ResponseError(409, ClassNarrativeErrorMessage.ALREADY_SENT);
     const permissions = principal.user.permissions;
     const writes = permissions.includes(Permission.REPORT_WRITE) && (subjectId !== undefined ? (context.writers.get(subjectId) ?? []).includes(principal.claims.sub) : context.homeroom.includes(principal.claims.sub));

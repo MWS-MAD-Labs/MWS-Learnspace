@@ -15,6 +15,7 @@ import { formatIsoDate, todayIn } from "../utils/date";
 import { fillTokens, tokenValues, type TokenValues } from "../utils/narrative-tokens";
 import { serializable } from "../utils/iep-transaction";
 import type { DecideNarrativeRequest, SaveNarrativeSubjectRequest, SaveNarrativeSummaryRequest } from "../validation/class-narrative-validation";
+import { ClassReportService } from "./class-report-service";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
@@ -352,6 +353,7 @@ export class ClassNarrativeService {
     await ClassAccessService.assertActiveClass(target.classId);
     await ClassAccessService.assertCanSee(target.classId, principal);
     if (!isPeriod(target.kind)) {
+      await ClassReportService.ensure(target.classId, target.key, principal);
       const context = await StudentReportService.open(target.classId, target.key, principal);
       const homeroomRows = await prismaClient.teachingAssignment.findMany({ where: { class_id: target.classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true, member_name: true }, orderBy: { member_name: "asc" } });
       const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, subject: { select: { homeroom_held: true } } }, orderBy: { subject_name: "asc" } });
