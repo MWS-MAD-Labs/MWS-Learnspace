@@ -226,6 +226,18 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await edit(homeroom)).status).toBe(409);
   });
 
+  it("resets a part written before any narrative was saved: it goes back to empty", async () => {
+    const other = `/api/classes/${classId}/monthly-reports/2026-08`;
+    await call("GET", other, homeroom);
+    const own = { field: "closing", text: "Own closing.", reason: "Needs it." };
+    expect((await call("PUT", `${other}/students/${ana}/custom`, homeroom, own)).status).toBe(200);
+    const back = await call<StudentReportResponse>("POST", `${other}/students/${ana}/custom/reset`, homeroom, { field: "closing" });
+    expect(back.status).toBe(200);
+    expect(back.body.data!.closing).toBe("");
+    expect((await call<unknown[]>("GET", `${other}/custom-edits`, homeroom)).body.data).toEqual([]);
+    await prismaClient.classReport.deleteMany({ where: { class_id: classId, kind: "MONTHLY", month: new Date("2026-08-01T00:00:00Z") } });
+  });
+
   it("goes through the stages of the review chain of the unit, one reviewer after the other, and goes back to the writers from any stage", async () => {
     const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } });
     const chain = `/api/units/${klass.grade.unit_id}/review-chain`;

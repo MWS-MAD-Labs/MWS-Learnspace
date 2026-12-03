@@ -37,10 +37,13 @@ export class ClassNarrativeEditService {
   // Back to the words of the narrative: the writer of the part, or the editor, may.
   static async reset(target: NarrativeTarget, studentId: string, request: ResetNarrativePartRequest, principal: AuthPrincipal): Promise<StudentReportResponse | MidStudentReportResponse> {
     const context = await ClassNarrativeEditService.openFor(target, studentId, request.field, request.subject_id, principal, "reset");
+    // With no narrative saved yet there are no words to go back to: the part goes back to empty.
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true } });
-    if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
-    const resolved = ClassNarrativeService.resolve(await ClassNarrativeService.load(narrative.id), studentId, await ClassNarrativeService.valuesOf(studentId, context.period));
-    const text = isPeriod(context.kind) ? resolved.perSubject.get(request.subject_id!)?.[request.field] : resolved.summary[request.field];
+    let text: string | undefined = "";
+    if (narrative) {
+      const resolved = ClassNarrativeService.resolve(await ClassNarrativeService.load(narrative.id), studentId, await ClassNarrativeService.valuesOf(studentId, context.period));
+      text = isPeriod(context.kind) ? resolved.perSubject.get(request.subject_id!)?.[request.field] : resolved.summary[request.field];
+    }
     await serializable(async (tx) => {
       const row = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } }, select: { id: true } });
       const edit = row ? await tx.classReportCustomEdit.findUnique({ where: { student_report_id_subject_key_field: { student_report_id: row.id, subject_key: subjectKey(request.subject_id), field: request.field } }, select: { id: true } }) : null;

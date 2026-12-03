@@ -1,6 +1,6 @@
 import { NarrativeKind, NarrativePart, NarrativeStatus, PERIOD_PARTS, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
+import type { CustomEdit, NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 // The parts of one student that can be changed on their own. A monthly part is about the whole student (the highlights and the parts of the homeroom
 // teacher) and names no subject; every text of a Mid Semester or Semester activity names its activity and none is about goals.
@@ -35,3 +35,18 @@ export function editProblem(form: EditForm): EditProblem | null {
 
 // A part is written for one student while the narrative is a draft or was sent back; not with the editor, and not once approved.
 export const isEditableNarrative = (status: NarrativeStatus | null | undefined) => status == null || status === NarrativeStatus.DRAFT || status === NarrativeStatus.REVISION_REQUESTED;
+
+export type StudentEdits = { student: CustomEdit["student"]; parts: CustomEdit[] };
+
+// The parts written for students, one group for each student who has any, by name; the parts of a student in the order they were written.
+export function editsByStudent(rows: readonly CustomEdit[]): StudentEdits[] {
+  const by = new Map<string, StudentEdits>();
+  for (const row of rows) {
+    const group = by.get(row.student.id) ?? { student: row.student, parts: [] };
+    group.parts.push(row);
+    by.set(row.student.id, group);
+  }
+  return [...by.values()].map((group) => ({ ...group, parts: [...group.parts].sort((a, b) => a.created_at.localeCompare(b.created_at)) })).sort((a, b) => a.student.full_name.localeCompare(b.student.full_name));
+}
+
+export const partCountLabel = (count: number) => `${count} ${count === 1 ? "part" : "parts"}`;

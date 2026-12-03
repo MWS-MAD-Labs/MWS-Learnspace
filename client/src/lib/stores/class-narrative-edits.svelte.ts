@@ -4,7 +4,7 @@ import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeKind, NarrativePart 
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { editPartsOf, editProblem, needsSubject, subjectIdOf } from "#lib/utils/class-narrative-edits.ts";
+import { editPartsOf, editProblem, editsByStudent, needsSubject, subjectIdOf, type StudentEdits } from "#lib/utils/class-narrative-edits.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { CustomEdit } from "#lib/validation/class-narrative.ts";
 
@@ -82,6 +82,26 @@ export class ClassNarrativeEditsState {
     this.text = "";
     this.reason = "";
     this.open = false;
+    await this.load();
+  }
+
+  // One group of parts for each student who has any.
+  get groups() {
+    return editsByStudent(this.rows);
+  }
+
+  // Every part written for the student goes back to the narrative, after one question.
+  async resetStudent(group: StudentEdits) {
+    if (!(await confirm.ask({ title: ClassNarrativeText.EDIT_RESET_ALL_TITLE, message: ClassNarrativeText.EDIT_RESET_ALL_MESSAGE, confirmLabel: ClassNarrativeText.EDIT_RESET }))) return;
+    for (const edit of group.parts) {
+      const subjectId = subjectIdOf(this.subjects, edit.subject_name);
+      const result = await resetCustomEdit(this.classId, this.key, edit.student.id, { field: edit.field, ...(subjectId ? { subject_id: subjectId } : {}) }, this.kind);
+      if (result.status !== LoadStatus.OK) {
+        toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
+        return void (await this.load());
+      }
+    }
+    toast.success(ClassNarrativeText.EDIT_RESET_DONE);
     await this.load();
   }
 

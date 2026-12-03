@@ -4,7 +4,7 @@ import { NarrativeKind, NarrativePart, NarrativeStatus } from "#lib/constants/cl
 import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
-import { EditProblem, editPartsOf, editProblem, isEditableNarrative } from "#lib/utils/class-narrative-edits.ts";
+import { EditProblem, editPartsOf, editProblem, editsByStudent, isEditableNarrative, partCountLabel } from "#lib/utils/class-narrative-edits.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -85,5 +85,27 @@ describe("the parts changed for one student", () => {
     expect([edits.studentId, edits.field, edits.text, edits.reason]).toEqual(["", "", "", ""]);
     edits.closeForm();
     expect(edits.open).toBe(false);
+  });
+
+  it("groups the parts by student, by name, each student's parts in the order written", () => {
+    const part = (id: string, student: string, name: string, created_at: string) => ({ id, student: { id: student, full_name: name }, subject_name: null, field: "closing", reason: "r", edited_by_name: "T", created_at });
+    const groups = editsByStudent([part("1", "b", "Budi", "2026-11-02"), part("2", "a", "Ana", "2026-11-03"), part("3", "a", "Ana", "2026-11-01")]);
+    expect(groups.map((group) => [group.student.full_name, group.parts.map((row) => row.id)])).toEqual([["Ana", ["3", "2"]], ["Budi", ["1"]]]);
+    expect([partCountLabel(1), partCountLabel(2)]).toEqual(["1 part", "2 parts"]);
+    expect(editsByStudent([])).toEqual([]);
+  });
+
+  it("resets every part of one student after one question, and none of another", async () => {
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    const fetchMock = mockApi({
+      [classNarrativeResetPath(CLASS, SEMESTER, ANA, NarrativeKind.SEMESTER)]: [ok({})],
+      [classNarrativeEditsPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok([])],
+    });
+    const edits = new ClassNarrativeEditsState(CLASS, SEMESTER, narrative(NarrativeKind.SEMESTER));
+    const part = (field: string) => ({ id: field, student: { id: ANA, full_name: "Ana" }, subject_name: "Math", field, reason: "r", edited_by_name: "T", created_at: "" });
+    await edits.resetStudent({ student: { id: ANA, full_name: "Ana" }, parts: [part("closing"), part("accomplishments")] });
+    expect(ask).toHaveBeenCalledOnce();
+    const resets = (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter(([url]) => url.endsWith("/reset"));
+    expect(resets.map(([, init]) => JSON.parse(String(init.body)).field)).toEqual(["closing", "accomplishments"]);
   });
 });

@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { Undo2 } from "@lucide/svelte";
+  import { Plus, Undo2 } from "@lucide/svelte";
   import { Button, Card, Dialog, IconButton, Select, Textarea, TextInput } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NarrativeKind, NARRATIVE_PART_LABEL, NarrativePart } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { isEditableNarrative, needsSubject } from "#lib/utils/class-narrative-edits.ts";
+  import { isEditableNarrative, needsSubject, partCountLabel } from "#lib/utils/class-narrative-edits.ts";
 
   // The parts written for one student only, read by the editor with the narrative. The form is a dialog; the list stays for reading once the narrative is with the editor or approved.
   let { state, edits }: { state: ClassNarrativeState; edits: ClassNarrativeEditsState } = $props();
@@ -29,32 +29,34 @@
   <section class="edits" aria-labelledby="narrative-edits">
     <div class="head">
       <h2 id="narrative-edits">{ClassNarrativeText.EDITS_LIST}</h2>
-      {#if writes}<Button label={ClassNarrativeText.EDIT_WRITE} variant={ButtonVariant.OUTLINE} onclick={() => edits.openForm()} />{/if}
+      {#if writes}<Button label={ClassNarrativeText.EDIT_WRITE} icon={Plus} size={ButtonSize.COMPACT} onclick={() => edits.openForm()} />{/if}
     </div>
-    {#if edits.rows.length === 0}
+    {#if edits.groups.length === 0}
       <p class="muted">{ClassNarrativeText.EDITS_NONE}</p>
     {:else}
-      {#each edits.rows as edit (edit.id)}
-        <div class="item">
-          <dl class="rows">
-            <div>
-              <dt>{ClassNarrativeText.EDIT_STUDENT}</dt>
-              <dd>{edit.student.full_name}</dd>
-            </div>
-            <div>
-              <dt>{ClassNarrativeText.EDIT_PART}</dt>
-              <dd>{[edit.subject_name, NARRATIVE_PART_LABEL[edit.field as NarrativePart] ?? edit.field].filter(Boolean).join(": ")}</dd>
-            </div>
-            <div>
-              <dt>{ClassNarrativeText.EDIT_REASON}</dt>
-              <dd>{edit.reason}</dd>
-            </div>
-            <div>
-              <dt>{ClassNarrativeText.EDIT_WRITER}</dt>
-              <dd>{edit.edited_by_name}</dd>
-            </div>
-          </dl>
-          {#if resets}<IconButton label="{ClassNarrativeText.EDIT_RESET}: {edit.student.full_name}" icon={Undo2} variant={ButtonVariant.GHOST} onclick={() => void edits.reset(edit)} />{/if}
+      {#each edits.groups as group (group.student.id)}
+        <div class="student">
+          <div class="who">
+            <h3>{group.student.full_name}</h3>
+            <span class="muted">{partCountLabel(group.parts.length)}</span>
+            {#if resets}<span class="reset"><IconButton label="{ClassNarrativeText.EDIT_RESET}: {group.student.full_name}" icon={Undo2} variant={ButtonVariant.GHOST} onclick={() => void edits.resetStudent(group)} /></span>{/if}
+          </div>
+          {#each group.parts as part (part.id)}
+            <dl class="rows">
+              <div>
+                <dt>{ClassNarrativeText.EDIT_PART}</dt>
+                <dd>{[part.subject_name, NARRATIVE_PART_LABEL[part.field as NarrativePart] ?? part.field].filter(Boolean).join(": ")}</dd>
+              </div>
+              <div>
+                <dt>{ClassNarrativeText.EDIT_REASON}</dt>
+                <dd>{part.reason}</dd>
+              </div>
+              <div>
+                <dt>{ClassNarrativeText.EDIT_WRITER}</dt>
+                <dd>{part.edited_by_name}</dd>
+              </div>
+            </dl>
+          {/each}
         </div>
       {/each}
     {/if}
@@ -104,17 +106,31 @@
     font-size: var(--text-sm);
   }
 
-  .item {
+  .student {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
+    flex-direction: column;
+    gap: var(--space-2);
     padding-top: var(--space-3);
     border-top: 1px solid var(--color-border);
   }
 
+  .who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .reset {
+    margin-left: auto;
+  }
+
   .rows {
     @include iep-detail-list(9rem);
-    flex: 1;
   }
 </style>
