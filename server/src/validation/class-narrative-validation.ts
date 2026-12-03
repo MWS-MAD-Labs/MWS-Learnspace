@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
 import { ClassReportKind } from "../generated/prisma/client";
-import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart, OBJECTIVE_LEVELS } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
 const level = z.number().int().refine((value) => (NARRATIVE_LEVELS as readonly number[]).includes(value));
@@ -20,6 +20,9 @@ const group = z
   .refine((value) => value.is_rest || value.student_ids.length > 0, { message: ClassNarrativeErrorMessage.GROUP_WITHOUT_STUDENTS, path: ["student_ids"] })
   .refine((value) => (value.texts[NarrativePart.CLOSING]?.length ?? 0) <= LIMITS.REPORT_CLOSING_MAX, { message: ClassNarrativeErrorMessage.CLOSING_TOO_LONG, path: ["texts"] });
 
+// The level of each student at one objective, by student: 0 when the objective does not assess the student.
+const objectiveLevels = z.record(z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID), z.number().int().refine((value) => (OBJECTIVE_LEVELS as readonly number[]).includes(value)));
+
 const part = z.enum(NarrativePart);
 const unique = <T>(values: T[]) => new Set(values).size === values.length;
 
@@ -31,11 +34,19 @@ export class ClassNarrativeValidation {
       focus: z.string().trim().max(LIMITS.REPORT_FOCUS_MAX),
       // The objectives of a monthly report, each with its id once it has one.
       objectives: z
-        .array(z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_OBJECTIVE_ID).optional(), text: z.string().trim().min(1).max(LIMITS.REPORT_OBJECTIVE_MAX) }).strict())
+        .array(z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_OBJECTIVE_ID).optional(), text: z.string().trim().min(1).max(LIMITS.REPORT_OBJECTIVE_MAX), levels: objectiveLevels.default({}) }).strict())
         .max(LIMITS.REPORT_OBJECTIVES_MAX)
         .default([]),
-      groups: z.array(group).max(LIMITS.NARRATIVE_GROUPS_MAX),
+      groups: z.array(group).max(LIMITS.NARRATIVE_GROUPS_MAX).default([]),
     })
+    .strict()
+    .refine((value) => unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
+    .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
+    .refine((value) => unique(value.groups.flatMap((entry) => entry.student_ids)), { message: ClassNarrativeErrorMessage.STUDENT_REPEATED, path: ["groups"] });
+
+  // The homeroom summary of a monthly narrative: the words for each group of students, level by level.
+  static readonly SAVE_SUMMARY = z
+    .object({ expected_version: z.number().int().min(0), groups: z.array(group).max(LIMITS.NARRATIVE_GROUPS_MAX) })
     .strict()
     .refine((value) => unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
     .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
@@ -81,6 +92,7 @@ export class ClassNarrativeValidation {
 }
 
 export type SaveNarrativeSubjectRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUBJECT>;
+export type SaveNarrativeSummaryRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUMMARY>;
 export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DECIDE>;
 export type EditNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.EDIT>;
 export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.RESET>;

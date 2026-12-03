@@ -4,9 +4,13 @@ import type { NarrativePart } from "../constants/class-narrative";
 
 export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
 
-export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; focus: string; objectives: ReportObjective[]; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
+export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
+
+// The homeroom summary of a monthly narrative: the highlights and the parts of the homeroom teacher, written for groups of students; null for a Mid Semester or Semester narrative.
+export type NarrativeSummaryResponse = { version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
 
 export type ClassNarrativeResponse = {
+  summary: NarrativeSummaryResponse | null;
   status: ClassNarrativeStatus | null;
   version: number;
   subjects: NarrativeSubjectResponse[];

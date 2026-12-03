@@ -30,3 +30,24 @@ export const approveNarrative = async (classId: string, month: string) => {
   const user = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
   await prismaClient.classNarrative.upsert({ where: { class_id_kind_month: key }, create: { ...key, status: "APPROVED", created_by_id: user.id }, update: { status: "APPROVED" } });
 };
+
+const monthKey = (month: string) => new Date(`${month}-01T00:00:00Z`);
+const reportRow = async (classId: string, month: string, studentId: string) => {
+  const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY", month: monthKey(month) }, select: { id: true } });
+  const found = await prismaClient.studentReport.findUnique({ where: { report_id_student_id: { report_id: report.id, student_id: studentId } }, select: { id: true } });
+  return found ?? (await prismaClient.studentReport.create({ data: { report_id: report.id, student_id: studentId, version: 0 }, select: { id: true } }));
+};
+
+// The level of a student at each objective of a subject, as approving the narrative writes them: { objectiveId: 1 to 3 }.
+export const seedLevels = async (classId: string, month: string, studentId: string, subjectId: string, levels: Record<string, number>) => {
+  const row = await reportRow(classId, month, studentId);
+  const current = await prismaClient.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true } });
+  if (current) await prismaClient.studentReportSubject.update({ where: { id: current.id }, data: { levels, version: { increment: 1 } } });
+  else await prismaClient.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: "", levels, version: 1 } });
+};
+
+// The highlights and the parts of the homeroom teacher of a student for a month, as the homeroom summary of the narrative writes them.
+export const seedHomeroom = async (classId: string, month: string, studentId: string, texts: Record<string, string>) => {
+  const row = await reportRow(classId, month, studentId);
+  await prismaClient.studentReport.update({ where: { id: row.id }, data: { ...texts, version: { increment: 1 } } });
+};

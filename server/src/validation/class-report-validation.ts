@@ -88,6 +88,7 @@ export class ClassReportValidation {
   static readonly SAVE_STUDENT = z
     .object({
       expected_version: z.number().int().min(0),
+      highlights: z.string().trim().max(LIMITS.REPORT_TEXT_MAX).default(""),
       areas_of_growth: z.string().trim().max(LIMITS.REPORT_TEXT_MAX),
       goals_next_month: z.string().trim().max(LIMITS.REPORT_TEXT_MAX),
       classroom_support: z.string().trim().max(LIMITS.REPORT_TEXT_MAX),

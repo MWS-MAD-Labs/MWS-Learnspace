@@ -50,10 +50,17 @@ function profile(sheet: ClassReportSheetResponse): Content {
   } as Content;
 }
 
-// What the class did and what the student did, a row for each subject: one table to read down instead of two lists.
+// What the class did, a row for each subject, and under it the highlights of the student: one text across the subjects (the copies kept before that, and the
+// Passion activities, have one for each subject, which are set down under the subject name).
 function focusTable(sheet: ClassReportSheetResponse): Content {
   const said = (text: string): TableCell => (text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777" } : { text, alignment: "justify" });
-  return grid([[label("Subject"), label("Learning Focus"), label("Highlight")], ...sheet.subjects.map((entry): TableCell[] => [{ text: entry.subject.name, bold: true, color: SCHOOL_COLOR }, said(entry.focus), said(entry.highlight)])], [84, "*", "*"], { headerRows: 1 });
+  const own = sheet.subjects.filter((entry) => entry.highlight.trim() !== "");
+  const highlights: Content[] = [
+    { text: "Highlights", bold: true, color: SCHOOL_COLOR, margin: [0, 10, 0, 2] },
+    paragraph(sheet.highlights ?? ""),
+    ...own.map((entry): Content => ({ text: [{ text: `${entry.subject.name}: `, bold: true }, entry.highlight], alignment: "justify", margin: [0, 2, 0, 0] })),
+  ];
+  return { stack: [grid([[label("Subject"), label("Learning Focus")], ...sheet.subjects.map((entry): TableCell[] => [{ text: entry.subject.name, bold: true, color: SCHOOL_COLOR }, said(entry.focus)])], [84, "*"], { headerRows: 1 }), ...highlights] } as Content;
 }
 
 // The four words about the student, two by two in boxes with a heading each, and the closing under them.

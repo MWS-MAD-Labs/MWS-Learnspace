@@ -7,8 +7,8 @@ import { prismaClient } from "../src/lib/prisma";
 import { ClassNarrativeService, type NarrativeTarget } from "../src/service/class-narrative-service";
 import { ClassReportService } from "../src/service/class-report-service";
 
-// Writes a complete monthly narrative for Grade 1 Alpha in the UAT: every subject with its focus, objectives, a group for each level and the rest, marked as done by its writer,
-// then approved by the coordinator, so the reports of the students show the words and each objective at the level of the student's group. It refuses any database that is not for UAT.
+// Writes a complete monthly narrative for Grade 1 Alpha in the UAT: every subject with its focus, its objectives and the level of every student at each (different from
+// one objective to the next, and one student not assessed at the last), the homeroom summary, all marked as done, then approved by the coordinator. It refuses any database that is not for UAT.
 //   bun run uat:narrative                      month 2026-12, approved
 //   bun run uat:narrative --month=2026-11      another month
 //   bun run uat:narrative --stop               stops when it waits for the editor, to approve it by hand
@@ -29,15 +29,22 @@ const OBJECTIVES: Record<string, string[]> = {
   PBL: ["Plan the steps of a small project with the group", "Present what the group made and what was learned"],
 };
 
-// The words of each level, written as a teacher would: the sentence says how the student stands, and the level of the group is what the objectives start at.
-const WORDS = (subject: string, level: number) => {
-  const stand = level === 3 ? "works with confidence and helps others" : level === 2 ? "is making steady progress and needs a little guidance" : "is still building the first steps and needs close support";
+// What a student gets at an objective: the first of the class are ahead, a few need support, one is not assessed at the last objective of each subject, and the
+// level differs from one objective to the next so the report shows it.
+const levelAt = (studentIndex: number, objectiveIndex: number, last: boolean, total: number) => {
+  if (last && studentIndex === total - 1) return 0;
+  const base = studentIndex < 4 ? 3 : studentIndex < 6 ? 1 : 2;
+  return Math.min(3, Math.max(1, base + (((studentIndex + objectiveIndex) % 3) - 1 === 0 ? 0 : objectiveIndex % 2 === 0 ? 0 : studentIndex % 2 === 0 ? -1 : 1)));
+};
+// The words of the homeroom summary for a level, written as a teacher would, with #N for the name.
+const WORDS = (level: number) => {
+  const stand = level === 3 ? "worked with confidence and helped others across the subjects" : level === 2 ? "made steady progress and asked for guidance when needed" : "kept building the first steps with close support";
   return {
-    accomplishments: `#N ${stand} in ${subject} this month.`,
+    highlights: `#N ${stand} this month, from the projects in class to the tasks of each subject.`,
     areas_of_growth: `#N is learning to ${level === 3 ? "explain ideas in more detail" : "check work before handing it in"}.`,
-    goals_next_month: `#N will ${level === 3 ? "take on a harder task" : "finish each task with a short self check"} in ${subject}.`,
+    goals_next_month: `#N will ${level === 3 ? "take on a harder task" : "finish each task with a short self check"}.`,
     classroom_support: `In the classroom we give #N ${level === 3 ? "open questions" : "guiding questions and short steps"}.`,
-    parental_support: `At home, parents can ask #N to explain what was learned in ${subject}.`,
+    parental_support: `At home, parents can ask #N to explain what was learned that day.`,
     closing: `Keep going, #N!`,
   };
 };
@@ -56,9 +63,8 @@ try {
   await ClassReportService.get(klass.id, month, homeroom);
 
   const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true } });
-  // A third of the students at level 3 and a third at level 2, a few at level 1, and the rest in the group of the rest (level 2 too, so they start there).
-  const third = Math.ceil(students.length / 3);
   const ids = students.map((row) => row.id);
+  const third = Math.ceil(ids.length / 3);
   const at3 = ids.slice(0, third);
   const at1 = ids.slice(third, third + Math.max(2, Math.floor(third / 2)));
 
@@ -68,33 +74,32 @@ try {
     const writerId = WRITERS[subject.subject_name];
     if (!writerId || !subject.has_writer) continue;
     const writer = await principal(writerId);
-    const parts = (level: number) => {
-      const all = WORDS(subject.subject_name, level);
-      return subject.homeroom_held ? all : { accomplishments: all.accomplishments };
-    };
     const current = await ClassNarrativeService.get(target, writer);
     if (current.status === "APPROVED") throw new Error(`The narrative of ${month} is approved already; run again with another --month.`);
     // What the writer left marked as done is opened again, so it can be written over.
     if (current.subjects.find((row) => row.subject_id === subject.subject_id)?.done) await ClassNarrativeService.reopen(target, subject.subject_id, writer);
     const own = (await ClassNarrativeService.get(target, writer)).subjects.find((row) => row.subject_id === subject.subject_id)!;
+    const texts = OBJECTIVES[subject.subject_name] ?? [];
     await ClassNarrativeService.saveSubject(
       target,
       subject.subject_id,
       {
         expected_version: own.version,
         focus: `In ${month} the class worked on ${subject.subject_name} through hands-on activities, short discussions and practice tasks.`,
-        objectives: (OBJECTIVES[subject.subject_name] ?? []).map((text) => ({ text })),
-        groups: [
-          { level: 3, is_rest: false, student_ids: at3, texts: parts(3) },
-          { level: 1, is_rest: false, student_ids: at1, texts: parts(1) },
-          { level: 2, is_rest: true, student_ids: [], texts: parts(2) },
-        ],
+        objectives: texts.map((text, objectiveIndex) => ({ text, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, objectiveIndex, objectiveIndex === texts.length - 1, ids.length)])) })),
+        groups: [],
       },
       writer,
     );
     await ClassNarrativeService.markDone(target, subject.subject_id, writer);
     done += 1;
   }
+  // The homeroom summary: highlights and the parts of the homeroom teacher, for the three groups.
+  const summary = (await ClassNarrativeService.get(target, homeroom)).summary!;
+  if (summary.done) await ClassNarrativeService.reopenSummary(target, homeroom);
+  const version = (await ClassNarrativeService.get(target, homeroom)).summary!.version;
+  await ClassNarrativeService.saveSummary(target, { expected_version: version, groups: [{ level: 3, is_rest: false, student_ids: at3, texts: WORDS(3) }, { level: 1, is_rest: false, student_ids: at1, texts: WORDS(1) }, { level: 2, is_rest: true, student_ids: [], texts: WORDS(2) }] }, homeroom);
+  await ClassNarrativeService.markSummaryDone(target, homeroom);
   const after = await ClassNarrativeService.get(target, coordinator);
   if (!stop && after.status === "EDITOR_REVIEW") await ClassNarrativeService.decide(target, { command: ClassReportCommand.APPROVE, comment: "", expected_version: after.version }, coordinator);
   const final = await ClassNarrativeService.get(target, coordinator);

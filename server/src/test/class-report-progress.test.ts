@@ -1,4 +1,4 @@
-import { seedHighlight, seedObjectives, approveNarrative } from "./narrative-seed";
+import { seedLevels, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { TeacherRole } from "../generated/prisma/client";
@@ -41,9 +41,7 @@ async function writeMonth(month: string, marks: Record<string, [number, number] 
   await approveNarrative(classId, month);
   for (const [name, levels] of Object.entries(marks)) {
     if (levels === null) continue;
-    const res = await call("PUT", `/api/classes/${classId}/monthly-reports/${month}/students/${students[name]}/subjects/${math.subject.id}`, cookie, { expected_version: 0, highlight: "", levels: { [ids[0]!]: levels[0], [ids[1]!]: levels[1] } });
-    expect(res.status).toBe(200);
-    await seedHighlight(students[name]!, math.subject.id, "h");
+    await seedLevels(classId, month, students[name]!, math.subject.id, { [ids[0]!]: levels[0]!, [ids[1]!]: levels[1]! });
   }
 }
 

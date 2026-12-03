@@ -113,6 +113,8 @@ export type StudentReportResponse = {
   student_words: IepStudentWords;
   month: string;
   status: ClassReportStatus;
+  // The highlights of the month, one text across the subjects.
+  highlights: string;
   areas_of_growth: string;
   goals_next_month: string;
   classroom_support: string;
@@ -171,6 +173,8 @@ export type ClassReportSheetResponse = {
   month: string;
   status: ClassReportStatus;
   subjects: { subject: { id: string; name: string }; scale: ReportScale; focus: string; objectives: ReportObjective[]; highlight: string; levels: Record<string, number> }[];
+  // Missing from the copies kept before the highlights were one text for the student.
+  highlights?: string;
   areas_of_growth: string;
   goals_next_month: string;
   classroom_support: string;

@@ -554,6 +554,8 @@ model StudentReport {
   report            ClassReport             @relation(fields: [report_id], references: [id], onDelete: Cascade)
   student_id        String                  @db.Uuid
   student           Student                 @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  // The highlights of the month, one text for the student across the subjects.
+  highlights        String                  @default("") @db.VarChar(4000)
   areas_of_growth   String                  @default("") @db.VarChar(4000)
   goals_next_month  String                  @default("") @db.VarChar(4000)
   classroom_support String                  @default("") @db.VarChar(4000)
@@ -2200,23 +2202,26 @@ enum ClassNarrativeDecision {
 }
 
 model ClassNarrative {
-  id            String                  @id @default(uuid()) @db.Uuid
-  class_id      String                  @db.Uuid
-  class         Class                   @relation(fields: [class_id], references: [id], onDelete: Restrict)
-  kind          ClassReportKind         @default(MONTHLY)
+  id              String                  @id @default(uuid()) @db.Uuid
+  class_id        String                  @db.Uuid
+  class           Class                   @relation(fields: [class_id], references: [id], onDelete: Restrict)
+  kind            ClassReportKind         @default(MONTHLY)
   // The first day of the month, or of the semester for a Mid Semester or Semester report.
-  month         DateTime                @db.Date
-  semester_id   String?                 @db.Uuid
-  semester      Semester?               @relation(fields: [semester_id], references: [id], onDelete: Restrict)
-  status        ClassNarrativeStatus    @default(DRAFT)
-  version       Int                     @default(1)
-  created_by_id String                  @db.Uuid
-  created_by    User                    @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
-  subjects      ClassNarrativeSubject[]
-  groups        ClassNarrativeGroup[]
-  reviews       ClassNarrativeReview[]
-  created_at    DateTime                @default(now())
-  updated_at    DateTime                @updatedAt
+  month           DateTime                @db.Date
+  semester_id     String?                 @db.Uuid
+  semester        Semester?               @relation(fields: [semester_id], references: [id], onDelete: Restrict)
+  status          ClassNarrativeStatus    @default(DRAFT)
+  version         Int                     @default(1)
+  // The homeroom summary of a monthly narrative (highlights and the parts of the homeroom teacher, by group): its version, and when the homeroom teacher marked it as done.
+  summary_version Int                     @default(0)
+  summary_done_at DateTime?
+  created_by_id   String                  @db.Uuid
+  created_by      User                    @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
+  subjects        ClassNarrativeSubject[]
+  groups          ClassNarrativeGroup[]
+  reviews         ClassNarrativeReview[]
+  created_at      DateTime                @default(now())
+  updated_at      DateTime                @updatedAt
 
   @@unique([class_id, kind, month])
   @@map("class_narratives")
@@ -2224,19 +2229,21 @@ model ClassNarrative {
 
 // What a subject taught in the period, the same for every student.
 model ClassNarrativeSubject {
-  id            String         @id @default(uuid()) @db.Uuid
-  narrative_id  String         @db.Uuid
-  narrative     ClassNarrative @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
-  subject_id    String         @db.Uuid
-  subject       Subject        @relation(fields: [subject_id], references: [id], onDelete: Restrict)
-  focus         String         @default("") @db.VarChar(4000)
+  id               String         @id @default(uuid()) @db.Uuid
+  narrative_id     String         @db.Uuid
+  narrative        ClassNarrative @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  subject_id       String         @db.Uuid
+  subject          Subject        @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  focus            String         @default("") @db.VarChar(4000)
   // The learning objectives of a monthly report, [{ id, text }]; they become the ones of the report when the narrative is approved.
-  objectives    Json           @default("[]")
-  version       Int            @default(1)
+  objectives       Json           @default("[]")
+  // The level of each student at each objective of a monthly report: { [objectiveId]: { [studentId]: 0 | 1 | 2 | 3 } }, 0 for a student the objective does not assess.
+  objective_levels Json           @default("{}")
+  version          Int            @default(1)
   // When the writer marked the subject as done; the narrative goes to the editor once every subject is. Saving it again takes the mark away.
-  done_at       DateTime?
-  updated_by_id String?        @db.Uuid
-  updated_by    User?          @relation("ClassNarrativeSubjectEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+  done_at          DateTime?
+  updated_by_id    String?        @db.Uuid
+  updated_by       User?          @relation("ClassNarrativeSubjectEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
 
   @@unique([narrative_id, subject_id])
   @@map("class_narrative_subjects")
@@ -2248,8 +2255,9 @@ model ClassNarrativeGroup {
   id            String                 @id @default(uuid()) @db.Uuid
   narrative_id  String                 @db.Uuid
   narrative     ClassNarrative         @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
-  subject_id    String                 @db.Uuid
-  subject       Subject                @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  // Null for the group of the homeroom summary of a monthly narrative.
+  subject_id    String?                @db.Uuid
+  subject       Subject?               @relation(fields: [subject_id], references: [id], onDelete: Restrict)
   level         Int
   is_rest       Boolean                @default(false)
   texts         Json                   @default("{}")
@@ -2268,8 +2276,8 @@ model ClassNarrativeMember {
   narrative_id String              @db.Uuid
   group_id     String              @db.Uuid
   group        ClassNarrativeGroup @relation(fields: [group_id], references: [id], onDelete: Cascade)
-  subject_id   String              @db.Uuid
-  subject      Subject             @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  subject_id   String?             @db.Uuid
+  subject      Subject?            @relation(fields: [subject_id], references: [id], onDelete: Restrict)
   student_id   String              @db.Uuid
   student      Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
 

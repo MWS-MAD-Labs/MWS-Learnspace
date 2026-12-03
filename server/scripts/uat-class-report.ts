@@ -129,6 +129,7 @@ try {
         student.id,
         {
           expected_version: 0,
+          highlights: "",
           areas_of_growth: `${first} is learning to explain ideas in more detail and to check work before handing it in.`,
           goals_next_month: `${first} will share one idea in each group discussion and complete each task with a short self check.`,
           classroom_support: `In the classroom we give ${first} guiding questions, short steps for each task and regular feedback.`,

@@ -1,4 +1,4 @@
-import { seedFocus, seedHighlight, seedObjectives, approveNarrative } from "./narrative-seed";
+import { seedFocus, seedHomeroom, seedLevels, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportDecision, ClassReportStatus } from "../constants/class-report";
@@ -43,7 +43,10 @@ const base = () => `/api/classes/${classId}/monthly-reports/${MONTH}`;
 const report = async (person = homeroom, permissions: Permission[] = WRITER) => (await call<ClassReportResponse>("GET", base(), await signIn(person, permissions))).body.data!;
 const submit = async (person: TestPerson, version: number, permissions: Permission[] = WRITER) => call<ClassReportResponse>("POST", `${base()}/submit`, await signIn(person, permissions), { expected_version: version });
 const decide = async (stage: "coordinator" | "director", person: TestPerson, permissions: Permission[], body: unknown) => call<ClassReportResponse>("POST", `${base()}/${stage}-decision`, await signIn(person, permissions), body);
-const writeHomeroom = async () => call("PUT", `${base()}/students/${ana}`, await signIn(homeroom), { expected_version: 0, areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "Well done" });
+const writeHomeroom = async () => {
+  await seedHomeroom(classId, MONTH, ana, { highlights: "Highlights", areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "Well done" });
+  return { status: 200 };
+};
 
 describe("the review of the monthly report of a class", () => {
   beforeAll(async () => {
@@ -63,12 +66,10 @@ describe("the review of the monthly report of a class", () => {
     const created = await report();
     const math = created.subjects[0]!;
     mathId = math.subject.id;
-    const cookie = await signIn(mathTeacher);
     objectives = await seedObjectives(classId, mathId, ["One", "Two"], MONTH);
     await approveNarrative(classId, MONTH);
     await seedFocus(classId, mathId, "Circles");
-    await call("PUT", `${base()}/students/${ana}/subjects/${mathId}`, cookie, { expected_version: 0, highlight: "", levels: { [objectives[0]!]: 3, [objectives[1]!]: 2 } });
-    await seedHighlight(ana, mathId, "Good");
+    await seedLevels(classId, MONTH, ana, mathId, { [objectives[0]!]: 3, [objectives[1]!]: 2 });
   });
 
   afterAll(async () => {
@@ -138,7 +139,7 @@ describe("the review of the monthly report of a class", () => {
     const open = await report();
     expect(open.subjects[0]!.can_write).toBe(false);
     expect((await report(mathTeacher)).subjects[0]!.can_write).toBe(true);
-    expect((await call("PUT", `${base()}/students/${ana}`, await signIn(homeroom), { expected_version: 1, areas_of_growth: "More.", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "Well done" })).status).toBe(200);
+    await seedHomeroom(classId, MONTH, ana, { areas_of_growth: "More." });
     expect((await submit(homeroom, open.version)).status).toBe(200);
   });
 

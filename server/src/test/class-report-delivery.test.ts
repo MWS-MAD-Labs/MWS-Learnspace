@@ -1,4 +1,4 @@
-import { seedHighlight, seedObjectives, approveNarrative } from "./narrative-seed";
+import { seedHomeroom, seedLevels, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
@@ -82,13 +82,11 @@ const decide = async (month: string, stage: "coordinator" | "director", command:
 async function sentMonth(month: string) {
   const created = await report(month);
   void created;
-  const cookie = await signIn(mathTeacher);
   objectives = await seedObjectives(classId, mathId, ["One", "Two"], month);
   await approveNarrative(classId, month);
   for (const student of [ana, budi]) {
-    await call("PUT", `${base(month)}/students/${student}/subjects/${mathId}`, cookie, { expected_version: 0, highlight: "", levels: { [objectives[0]!]: 3, [objectives[1]!]: 2 } });
-    await seedHighlight(student, mathId, "Good");
-    await call("PUT", `${base(month)}/students/${student}`, await signIn(homeroom), { expected_version: 0, areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "Well done" });
+    await seedLevels(classId, month, student, mathId, { [objectives[0]!]: 3, [objectives[1]!]: 2 });
+    await seedHomeroom(classId, month, student, { highlights: "Highlights", areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "Well done" });
   }
   const ready = await report(month);
   await call("POST", `${base(month)}/submit`, await signIn(homeroom), { expected_version: ready.version });

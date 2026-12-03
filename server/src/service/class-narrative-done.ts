@@ -1,11 +1,13 @@
 import { NarrativeDoneProblem, type NarrativePart } from "../constants/class-narrative";
 
 export type DoneInput = {
+  // A monthly subject writes its objectives and the level of every student at each; a Mid Semester or Semester one writes the words of groups.
+  monthly: boolean;
   focus: string;
-  // The objectives are written for the monthly report only.
-  needsObjectives: boolean;
   objectives: number;
-  // The parts every group of the subject writes.
+  // How many students have no level yet, over every objective of a monthly subject.
+  unleveled: number;
+  // The parts every group writes.
   parts: readonly NarrativePart[];
   groups: { is_rest: boolean; texts: Record<string, string | undefined> }[];
   // The active students of the class, and how many of them a group names.
@@ -13,11 +15,25 @@ export type DoneInput = {
   named: number;
 };
 
-// What is still missing from a subject before it is marked as done; empty when it is complete.
+// What is still missing before a subject (or the homeroom summary, which has no focus) is marked as done; empty when it is complete.
 export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
   const found: NarrativeDoneProblem[] = [];
   if (input.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
-  if (input.needsObjectives && input.objectives === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
+  if (input.monthly) {
+    if (input.objectives === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
+    else if (input.unleveled > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
+    return found;
+  }
+  return found.concat(groupProblems(input));
+}
+
+// The homeroom summary: every student in a group (or a group of the rest) and every part written in every group.
+export function summaryProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named">): NarrativeDoneProblem[] {
+  return groupProblems(input);
+}
+
+function groupProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named">): NarrativeDoneProblem[] {
+  const found: NarrativeDoneProblem[] = [];
   const hasRest = input.groups.some((group) => group.is_rest);
   if (input.students > 0 && (input.groups.length === 0 || (!hasRest && input.named < input.students))) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
   if (input.groups.some((group) => input.parts.some((part) => (group.texts[part] ?? "").trim() === ""))) found.push(NarrativeDoneProblem.TEXT_MISSING);

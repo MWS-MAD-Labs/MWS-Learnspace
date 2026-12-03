@@ -1,23 +1,35 @@
 import { describe, expect, it } from "bun:test";
 import { NarrativeDoneProblem, NarrativePart } from "../constants/class-narrative";
-import { doneProblems, type DoneInput } from "../service/class-narrative-done";
+import { doneProblems, summaryProblems, type DoneInput } from "../service/class-narrative-done";
 
 const ALL = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.CLOSING];
 const full = { accomplishments: "a", closing: "c" };
-const input = (overrides: Partial<DoneInput> = {}): DoneInput => ({ focus: "Focus.", needsObjectives: true, objectives: 1, parts: ALL, groups: [{ is_rest: true, texts: full }], students: 2, named: 0, ...overrides });
+const period = (overrides: Partial<DoneInput> = {}): DoneInput => ({ monthly: false, focus: "Focus.", objectives: 0, unleveled: 0, parts: ALL, groups: [{ is_rest: true, texts: full }], students: 2, named: 0, ...overrides });
+const monthly = (overrides: Partial<DoneInput> = {}): DoneInput => ({ monthly: true, focus: "Focus.", objectives: 2, unleveled: 0, parts: [], groups: [], students: 2, named: 0, ...overrides });
 
-describe("what a subject still needs before it is marked as done", () => {
-  it("is complete with a focus, an objective, every student reached by a group and the words of every group", () => {
-    expect(doneProblems(input())).toEqual([]);
-    expect(doneProblems(input({ groups: [{ is_rest: false, texts: full }], named: 2 }))).toEqual([]);
+describe("what a monthly subject still needs before it is marked as done", () => {
+  it("is complete with a focus, an objective and a level (or not assessed) for every student at every objective", () => {
+    expect(doneProblems(monthly())).toEqual([]);
   });
 
   it("names each thing that is missing", () => {
-    expect(doneProblems(input({ focus: "  " }))).toEqual([NarrativeDoneProblem.NO_FOCUS]);
-    expect(doneProblems(input({ objectives: 0 }))).toEqual([NarrativeDoneProblem.NO_OBJECTIVES]);
-    expect(doneProblems(input({ needsObjectives: false, objectives: 0 }))).toEqual([]);
-    expect(doneProblems(input({ groups: [] }))).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
-    expect(doneProblems(input({ groups: [{ is_rest: false, texts: full }], named: 1 }))).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
-    expect(doneProblems(input({ groups: [{ is_rest: true, texts: { accomplishments: "a" } }] }))).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
+    expect(doneProblems(monthly({ focus: "  " }))).toEqual([NarrativeDoneProblem.NO_FOCUS]);
+    expect(doneProblems(monthly({ objectives: 0 }))).toEqual([NarrativeDoneProblem.NO_OBJECTIVES]);
+    expect(doneProblems(monthly({ unleveled: 3 }))).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
+  });
+});
+
+describe("what a Mid Semester or Semester subject, and the homeroom summary, still need", () => {
+  it("is complete with a focus, every student reached by a group and the words of every group", () => {
+    expect(doneProblems(period())).toEqual([]);
+    expect(doneProblems(period({ groups: [{ is_rest: false, texts: full }], named: 2 }))).toEqual([]);
+  });
+
+  it("names each thing that is missing", () => {
+    expect(doneProblems(period({ focus: "  " }))).toEqual([NarrativeDoneProblem.NO_FOCUS]);
+    expect(doneProblems(period({ groups: [] }))).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
+    expect(doneProblems(period({ groups: [{ is_rest: false, texts: full }], named: 1 }))).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
+    expect(doneProblems(period({ groups: [{ is_rest: true, texts: { accomplishments: "a" } }] }))).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
+    expect(summaryProblems({ parts: ALL, groups: [{ is_rest: true, texts: { closing: "c" } }], students: 2, named: 0 })).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
   });
 });

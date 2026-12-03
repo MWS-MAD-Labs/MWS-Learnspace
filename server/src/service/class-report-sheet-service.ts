@@ -28,7 +28,7 @@ export class ClassReportSheetService {
     const student = await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { id: true, full_name: true, nick_name: true, gender: true } });
     const row = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: reportId, student_id: studentId } },
-      select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
+      select: { highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
     });
     const subjects = report.subjects
       .map((section) => {
@@ -44,6 +44,7 @@ export class ClassReportSheetService {
       month: report.month.toISOString().slice(0, 7),
       status: report.status,
       subjects,
+      highlights: row?.highlights ?? "",
       areas_of_growth: row?.areas_of_growth ?? "",
       goals_next_month: row?.goals_next_month ?? "",
       classroom_support: row?.classroom_support ?? "",

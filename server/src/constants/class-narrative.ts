@@ -1,5 +1,7 @@
-// The parts of a report a narrative writes for a group of students; the subject sets them down as accomplishments in the monthly highlight.
+// The parts of a report a narrative writes for a group of students: the accomplishments of each subject in a Mid Semester or Semester report, and the highlights
+// and the parts of the homeroom teacher in a monthly report.
 export enum NarrativePart {
+  HIGHLIGHTS = "highlights",
   ACCOMPLISHMENTS = "accomplishments",
   AREAS_OF_GROWTH = "areas_of_growth",
   GOALS_NEXT_MONTH = "goals_next_month",
@@ -10,6 +12,10 @@ export enum NarrativePart {
 
 // The levels of a group: the first, second or third of the scale of the subject.
 export const NARRATIVE_LEVELS = [1, 2, 3] as const;
+
+// The level of a student at an objective: one of the three, or 0 when the objective does not assess the student.
+export const OBJECTIVE_LEVELS = [0, 1, 2, 3] as const;
+export const NOT_ASSESSED = 0;
 
 export enum ClassNarrativeErrorMessage {
   INVALID_SUBJECT_ID = "Invalid subject id",
@@ -27,10 +33,14 @@ export enum ClassNarrativeErrorMessage {
   SUBJECT_DONE = "This subject is marked as done: reopen it to change it",
   NOT_COMPLETE = "Every subject must have its narrative written before it is sent",
   NOT_READY = "The subject is not complete yet: the learning focus, the objectives, every student in a group and the words of every group are needed",
-  PART_NOT_FOR_SUBJECT = "Only the accomplishments are written for a subject the homeroom teacher does not hold",
+  PART_NOT_FOR_SUBJECT = "This part is not written for this subject",
+  GROUPS_NOT_FOR_MONTH = "A monthly subject writes the levels of its objectives, not groups of words",
+  LEVEL_STUDENT_UNKNOWN = "A level names a student who is not in this class",
+  SUMMARY_DONE = "The homeroom summary is marked as done: reopen it to change it",
+  NOT_HOMEROOM_WRITER = "Only the homeroom teacher writes the homeroom summary",
+  SUMMARY_ONLY_MONTHLY = "Only a monthly narrative has a homeroom summary",
   UNKNOWN_STUDENT = "A student named is not in this class",
   FROM_NARRATIVE = "These words come from the narrative of the class: change them there, or for one student with a reason",
-  NOT_APPROVED = "The narrative of the class is not approved yet: the levels wait for it",
   APPROVED_FROM_NARRATIVE = "Approved from the narrative",
   ALREADY_SENT = "The report was already sent to the guardians",
   NOT_APPROVED_YET = "The narrative must be approved before a part is written for one student",
@@ -45,4 +55,5 @@ export enum NarrativeDoneProblem {
   NO_OBJECTIVES = "NO_OBJECTIVES",
   STUDENTS_LEFT_OUT = "STUDENTS_LEFT_OUT",
   TEXT_MISSING = "TEXT_MISSING",
+  LEVELS_MISSING = "LEVELS_MISSING",
 }

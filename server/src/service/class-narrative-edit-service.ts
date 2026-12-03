@@ -45,11 +45,7 @@ export class ClassNarrativeEditService {
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true } });
     if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
     const resolved = ClassNarrativeService.resolve(await ClassNarrativeService.load(narrative.id), studentId, await ClassNarrativeService.valuesOf(studentId, context.period));
-    const text = isPeriod(context.kind)
-      ? resolved.perSubject.get(request.subject_id!)?.[request.field]
-      : request.field === NarrativePart.ACCOMPLISHMENTS
-        ? resolved.highlights.get(request.subject_id!)
-        : resolved.home[request.field as keyof typeof resolved.home];
+    const text = isPeriod(context.kind) ? resolved.perSubject.get(request.subject_id!)?.[request.field] : resolved.summary[request.field];
     await serializable(async (tx) => {
       const row = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } }, select: { id: true } });
       const edit = row ? await tx.classReportCustomEdit.findUnique({ where: { student_report_id_subject_key_field: { student_report_id: row.id, subject_key: subjectKey(request.subject_id), field: request.field } }, select: { id: true } }) : null;
@@ -116,12 +112,13 @@ export class ClassNarrativeEditService {
       : StudentReportService.get(context.classId, `${context.monthKey.toISOString().slice(0, 7)}`, studentId, principal);
   }
 
-  // The report must be approved from the narrative and not yet sent; the person writes this part (or, to reset, is the editor). A monthly highlight names its
-  // subject and a part of the homeroom teacher does not; a Mid Semester or Semester text always names its activity, and has no goals for next month.
+  // The report must be approved from the narrative and not yet sent; the person writes this part (or, to reset, is the editor). A monthly part is the
+  // homeroom teacher's and names no subject; a Mid Semester or Semester text always names its activity, and has no goals for next month.
   private static async openFor(target: NarrativeTarget, studentId: string, field: NarrativePart, subjectId: string | undefined, principal: AuthPrincipal, action: "write" | "reset") {
     const context = await ClassNarrativeService.context(target, principal);
     const period = isPeriod(context.kind);
-    if (period ? subjectId === undefined || field === NarrativePart.GOALS_NEXT_MONTH : (field === NarrativePart.ACCOMPLISHMENTS) !== (subjectId !== undefined)) throw new ResponseError(400, ClassReportErrorMessage.FILL_SUBJECT_MISMATCH);
+    // A monthly part never names a subject: the highlights and the parts of the homeroom teacher are one text for the student.
+    if (period ? subjectId === undefined || field === NarrativePart.GOALS_NEXT_MONTH || field === NarrativePart.HIGHLIGHTS : subjectId !== undefined || field === NarrativePart.ACCOMPLISHMENTS) throw new ResponseError(400, ClassReportErrorMessage.FILL_SUBJECT_MISMATCH);
     const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { status: true, delivery_state: true } });
     if (report.status !== ClassReportStatus.APPROVED) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_APPROVED_YET);
     if (report.delivery_state === ClassReportDeliveryState.SENT) throw new ResponseError(409, ClassNarrativeErrorMessage.ALREADY_SENT);
@@ -142,12 +139,6 @@ export class ClassNarrativeEditService {
       else await tx.studentReportSubject.create({ data: { student_report_id: studentReportId, subject_id: subjectId!, texts, version: 1, updated_by_id: userId } });
       return;
     }
-    if (field !== NarrativePart.ACCOMPLISHMENTS) {
-      await tx.studentReport.update({ where: { id: studentReportId }, data: { [field]: text, version: { increment: 1 }, updated_by_id: userId } });
-      return;
-    }
-    const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: studentReportId, subject_id: subjectId! } }, select: { id: true } });
-    if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { highlight: text, version: { increment: 1 }, updated_by_id: userId } });
-    else await tx.studentReportSubject.create({ data: { student_report_id: studentReportId, subject_id: subjectId!, highlight: text, levels: {}, version: 1, updated_by_id: userId } });
+    await tx.studentReport.update({ where: { id: studentReportId }, data: { [field]: text, version: { increment: 1 }, updated_by_id: userId } });
   }
 }

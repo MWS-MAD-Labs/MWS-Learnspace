@@ -1,4 +1,4 @@
-import { seedFocus, seedHighlight, seedObjectives, approveNarrative } from "./narrative-seed";
+import { seedFocus, seedHomeroom, seedLevels, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportStatus } from "../constants/class-report";
@@ -63,16 +63,15 @@ describe("the sheet and the PDF of a student for the month", () => {
       [mathTeacher, "Math", "Circles and volume.", ["Identify parts of a circle", "Find volumes"]],
       [artTeacher, "Art", "Surrealism.", ["Identify surrealism art"]],
     ] as const) {
-      const cookie = await signIn(person);
+      void person;
       const section = report.body.data!.subjects.find((row) => row.subject.name === testSubject(name))!;
       const ids = await seedObjectives(classId, section.subject.id, [...texts], MONTH);
       await approveNarrative(classId, MONTH);
       await seedFocus(classId, section.subject.id, focus);
       const objectives = ids.map((id) => ({ id }));
-      await call("PUT", `${base()}/students/${ana}/subjects/${section.subject.id}`, cookie, { expected_version: 0, highlight: "", levels: Object.fromEntries(objectives.map((objective, index) => [objective.id, index === 0 ? 3 : 2])) });
-      await seedHighlight(ana, section.subject.id, `Ana did well in ${name}.`);
+      await seedLevels(classId, MONTH, ana, section.subject.id, Object.fromEntries(objectives.map((objective, index) => [objective.id, index === 0 ? 3 : 2])));
     }
-    await call("PUT", `${base()}/students/${ana}`, await signIn(homeroom), { expected_version: 0, areas_of_growth: "Reads more.", goals_next_month: "Goals.", classroom_support: "Support.", parental_support: "Home.", closing: "Your progress is clear, Ana!" });
+    await seedHomeroom(classId, MONTH, ana, { highlights: "Ana did well this month.", areas_of_growth: "Reads more.", goals_next_month: "Goals.", classroom_support: "Support.", parental_support: "Home.", closing: "Your progress is clear, Ana!" });
   });
 
   afterAll(async () => {
@@ -86,9 +85,9 @@ describe("the sheet and the PDF of a student for the month", () => {
 
     expect(res.status).toBe(200);
     const sheet = res.body.data!;
-    expect(sheet).toMatchObject({ month: MONTH, status: ClassReportStatus.DRAFT, class: { name: "Class 1a" }, student: { full_name: "Ana Lestari" }, areas_of_growth: "Reads more.", closing: "Your progress is clear, Ana!" });
+    expect(sheet).toMatchObject({ month: MONTH, status: ClassReportStatus.DRAFT, class: { name: "Class 1a" }, student: { full_name: "Ana Lestari" }, highlights: "Ana did well this month.", areas_of_growth: "Reads more.", closing: "Your progress is clear, Ana!" });
     const math = sheet.subjects.find((row) => row.subject.name === testSubject("Math"))!;
-    expect(math).toMatchObject({ scale: "EXPLORING", focus: "Circles and volume.", highlight: "Ana did well in Math." });
+    expect(math).toMatchObject({ scale: "EXPLORING", focus: "Circles and volume." });
     expect(Object.values(math.levels).sort()).toEqual([2, 3]);
   });
 
@@ -115,7 +114,7 @@ describe("the sheet and the PDF of a student for the month", () => {
 
     expect(text).toContain("Ana Lestari");
     expect(text).toContain("Circles and volume.");
-    expect(text).toContain("Ana did well in Art.");
+    expect(text).toContain("Ana did well this month.");
     expect(text).toContain("Draft");
     // The Kop is at the head of the first page only: in the content, and no header repeats it.
     expect(document.header).toBeUndefined();

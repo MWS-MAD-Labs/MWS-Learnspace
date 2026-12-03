@@ -12,7 +12,7 @@ import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { ClassSubjectService } from "./class-subject-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
-const HOMEROOM_TEXTS = ["areas_of_growth", "goals_next_month", "classroom_support", "parental_support", "closing"] as const;
+const HOMEROOM_TEXTS = ["highlights", "areas_of_growth", "goals_next_month", "classroom_support", "parental_support", "closing"] as const;
 
 // What is said of each student in the monthly report of a class: by the teacher of each subject (highlight and levels), and by the homeroom teacher.
 export class StudentReportService {
@@ -47,9 +47,9 @@ export class StudentReportService {
       const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true, highlight: true, levels: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (await ClassNarrativeLock.subjectLocked(tx, reportId, subjectId)) {
+        // The levels come from the narrative, like the words: only the ones kept can be sent.
         ClassNarrativeLock.assertSame({ highlight: current?.highlight ?? "" }, { highlight: request.highlight }, ["highlight"]);
-        // The levels wait for the objectives of the narrative: before it is approved they stay as they were.
-        if (JSON.stringify(request.levels) !== JSON.stringify(current?.levels ?? {})) ClassNarrativeLock.assertApproved(await ClassNarrativeLock.approved(tx, reportId));
+        ClassNarrativeLock.assertLevels((current?.levels ?? {}) as Record<string, number>, request.levels);
       }
       if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { highlight: request.highlight, levels: request.levels, version: { increment: 1 }, updated_by_id: userId } });
       else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: request.highlight, levels: request.levels, version: 1, updated_by_id: userId } });
@@ -67,10 +67,9 @@ export class StudentReportService {
       if (!EDITABLE_STATUSES.includes(report.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
       const current = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } }, select: { id: true, version: true } });
       if ((current?.version ?? 0) !== expected) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (await ClassNarrativeLock.homeroomLocked(tx, context.reportId)) {
-        const kept = current ? await tx.studentReport.findUniqueOrThrow({ where: { id: current.id }, select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true } }) : {};
-        ClassNarrativeLock.assertSame(kept as Record<string, string>, texts, HOMEROOM_TEXTS);
-      }
+      // The highlights and the parts of the homeroom teacher come from the homeroom summary of the narrative.
+      const kept = current ? await tx.studentReport.findUniqueOrThrow({ where: { id: current.id }, select: { highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true } }) : {};
+      ClassNarrativeLock.assertSame(kept as Record<string, string>, texts, HOMEROOM_TEXTS);
       if (current) await tx.studentReport.update({ where: { id: current.id }, data: { ...texts, version: { increment: 1 }, updated_by_id: principal.user.id } });
       else await tx.studentReport.create({ data: { report_id: context.reportId, student_id: student.id, ...texts, updated_by_id: principal.user.id } });
     });
@@ -82,14 +81,15 @@ export class StudentReportService {
     const context = await StudentReportService.open(classId, month, principal);
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, objectives: true, subject: { select: { pillar: true } } } });
     const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, full_name: true, nick_name: true }, orderBy: { full_name: "asc" } });
-    const rows = await prismaClient.studentReport.findMany({ where: { report_id: context.reportId }, select: { student_id: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } } } });
+    const rows = await prismaClient.studentReport.findMany({ where: { report_id: context.reportId }, select: { student_id: true, highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } } } });
     const byStudent = new Map(rows.map((row) => [row.student_id, row]));
     const subjects = sections.map((section) => ({ id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar })).sort(byPillarThenName);
     const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { class_id: true, month: true } });
     const narrative = await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: report.class_id, kind: ClassReportKind.MONTHLY, month: report.month } }, select: { status: true } });
+    const approved = narrative?.status === ClassNarrativeStatus.APPROVED;
     return {
       month,
-      narrative_approved: narrative?.status === ClassNarrativeStatus.APPROVED,
+      narrative_approved: approved,
       status: context.status,
       subjects,
       students: students.map((student) => {
@@ -101,6 +101,11 @@ export class StudentReportService {
           const objectives = section.objectives as unknown as ReportObjective[];
           const levels = (own?.levels ?? {}) as Record<string, number>;
           const marked = objectives.filter((objective) => levels[objective.id] !== undefined).length;
+          // A subject the narrative writes is done once the narrative is approved (a student it does not assess at an objective has no level there).
+          if (section.subject.pillar !== ReportPillar.PASSION) {
+            progress[section.subject_id] = approved ? ReportProgress.DONE : ReportProgress.EMPTY;
+            continue;
+          }
           const parts = [(own?.highlight ?? "").length > 0, ...objectives.map((objective) => levels[objective.id] !== undefined)];
           const done = parts.filter(Boolean).length;
           progress[section.subject_id] = done === 0 ? ReportProgress.EMPTY : done === parts.length && marked === objectives.length ? ReportProgress.DONE : ReportProgress.PARTIAL;
@@ -138,7 +143,7 @@ export class StudentReportService {
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, objectives: true, subject: { select: { pillar: true, homeroom_held: true } } } });
     const row = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } },
-      select: { areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, version: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
+      select: { highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, version: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
     });
     const subjects = sections
       .map((section): StudentReportSubjectResponse => {
@@ -167,6 +172,7 @@ export class StudentReportService {
       student_words,
       month: context.month,
       status: context.status,
+      highlights: row?.highlights ?? "",
       areas_of_growth: row?.areas_of_growth ?? "",
       goals_next_month: row?.goals_next_month ?? "",
       classroom_support: row?.classroom_support ?? "",

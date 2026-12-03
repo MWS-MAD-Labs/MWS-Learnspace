@@ -44,6 +44,15 @@ export class ClassNarrativeController {
     return c.json({ data: await ClassNarrativeService.reopen(target, target.subject_id!, c.get("principal")) });
   };
 
+  saveSummary = async (c: C) => {
+    const request = Validation.validate(ClassNarrativeValidation.SAVE_SUMMARY, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeService.saveSummary(this.target(c), request, c.get("principal")) });
+  };
+
+  summaryDone = async (c: C) => c.json({ data: await ClassNarrativeService.markSummaryDone(this.target(c), c.get("principal")) });
+
+  summaryReopen = async (c: C) => c.json({ data: await ClassNarrativeService.reopenSummary(this.target(c), c.get("principal")) });
+
   decide = async (c: C) => {
     const target = this.target(c);
     const request = Validation.validate(ClassNarrativeValidation.DECIDE, await c.req.json().catch(() => null));
