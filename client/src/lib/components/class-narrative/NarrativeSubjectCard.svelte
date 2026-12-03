@@ -25,7 +25,7 @@
     <h2 id="narrative-{subject.subject_id}">{subject.subject_name}</h2>
     <Textarea id="narrative-focus-{subject.subject_id}" label={ClassNarrativeText.FOCUS} {disabled} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} value={draft.focus} oninput={(value) => state.setFocus(subject.subject_id, value)} />
     {#each draft.groups as group (group.level)}
-      <NarrativeGroupEditor {state} subjectId={subject.subject_id} {group} parts={partsOf(subject)} {disabled} />
+      <NarrativeGroupEditor {state} subjectId={subject.subject_id} {group} parts={partsOf(subject, state.kind)} {disabled} />
     {/each}
     {#if draft.groups.length === 0 && !disabled}<p class="note">{ClassNarrativeText.NO_GROUPS}</p>{/if}
     {#if left.length > 0 && draft.groups.length > 0 && !disabled}

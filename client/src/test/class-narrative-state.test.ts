@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeSubmitPath, classReportOverviewPath } from "#lib/constants/api.ts";
+import { classNarrativePath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeSubmitPath, classReportOverviewPath } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { NarrativePart } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativePart } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -97,5 +97,19 @@ describe("the narrative of a class in a month", () => {
     state.openRevision();
     expect(state.asking).toBe(false);
     expect(state.canRequestRevision).toBe(false);
+  });
+
+  it("is read for a semester by the activities and students of that report", async () => {
+    const SEMESTER = "5e000000-0000-4000-8000-000000000001";
+    const fetchMock = mockApi({
+      [classNarrativePath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok(narrative())],
+      [midReportOverviewPath(CLASS, SEMESTER, "SEMESTER" as never)]: [ok({ activities: [], students: [{ id: ANA, full_name: "Ana Lestari", nick_name: "Ana", activities: {} }] })],
+      [classNarrativeReviewsPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok([])],
+    });
+    const state = new ClassNarrativeState(CLASS, SEMESTER, NarrativeKind.SEMESTER);
+    await state.load();
+    expect(state.status).toBe(LoadStatus.OK);
+    expect(state.students.map((row) => row.full_name)).toEqual(["Ana Lestari"]);
+    expect((fetchMock.mock.calls as unknown as [string][]).map(([url]) => String(url))).toContain(`/api/classes/${CLASS}/semester-reports/${SEMESTER}/narrative`);
   });
 });

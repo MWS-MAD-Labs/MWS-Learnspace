@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { NarrativePart, NarrativeProblem } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativePart, NarrativeProblem } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { addGroup, availableFor, draftOf, freeLevels, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, draftOf, freeLevels, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
@@ -13,6 +13,15 @@ describe("the draft of a narrative", () => {
   it("holds all the parts for a homeroom subject and only the accomplishments for another", () => {
     expect(partsOf({ homeroom_held: true })).toHaveLength(6);
     expect(partsOf({ homeroom_held: false })).toEqual([NarrativePart.ACCOMPLISHMENTS]);
+  });
+
+  it("gives every activity of a Mid Semester or Semester report the five texts, with no goals", () => {
+    for (const kind of [NarrativeKind.MID_SEMESTER, NarrativeKind.SEMESTER]) {
+      expect(partsOf({ homeroom_held: false }, kind)).toEqual([NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING]);
+    }
+    expect(readKind("SEMESTER")).toBe(NarrativeKind.SEMESTER);
+    expect(readKind("nonsense")).toBe(NarrativeKind.MONTHLY);
+    expect(readKind(null)).toBe(NarrativeKind.MONTHLY);
   });
 
   it("takes the next free level, none when the three are used, and keeps the groups in the order of their levels", () => {

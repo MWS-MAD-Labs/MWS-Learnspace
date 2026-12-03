@@ -1,4 +1,4 @@
-import { HOMEROOM_PARTS, NARRATIVE_LEVELS, NarrativePart, NarrativeProblem, SUBJECT_PARTS } from "#lib/constants/class-narrative.ts";
+import { HOMEROOM_PARTS, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, PERIOD_PARTS, SUBJECT_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
@@ -18,8 +18,12 @@ const emptyTexts = (): Record<NarrativePart, string> => ({
   [NarrativePart.CLOSING]: "",
 });
 
-// The parts a subject writes: all of them for a subject the homeroom teacher holds, only the accomplishments for the others.
-export const partsOf = (subject: Pick<NarrativeSubject, "homeroom_held">): readonly NarrativePart[] => (subject.homeroom_held ? HOMEROOM_PARTS : SUBJECT_PARTS);
+// The parts a subject writes. In the monthly report all of them for a subject the homeroom teacher holds and only the accomplishments for the others; in the
+// Mid Semester and Semester reports every activity has the five texts.
+export const partsOf = (subject: Pick<NarrativeSubject, "homeroom_held">, kind: NarrativeKind = NarrativeKind.MONTHLY): readonly NarrativePart[] => (isPeriodKind(kind) ? PERIOD_PARTS : subject.homeroom_held ? HOMEROOM_PARTS : SUBJECT_PARTS);
+
+// The kind the address names, the monthly report when it names none.
+export const readKind = (value: string | null): NarrativeKind => Object.values(NarrativeKind).find((kind) => kind === value) ?? NarrativeKind.MONTHLY;
 
 export const partMax = (part: NarrativePart) => (part === NarrativePart.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX);
 

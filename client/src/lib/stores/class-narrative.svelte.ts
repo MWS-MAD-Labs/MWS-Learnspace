@@ -1,7 +1,8 @@
 import { decideNarrative, fetchNarrative, fetchNarrativeReviews, saveNarrativeSubject, submitNarrative } from "#lib/api/class-narrative-api.ts";
-import { fetchReportOverview } from "#lib/api/class-report-api.ts";
+import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ClassNarrativeText, NarrativeCommand, NarrativeProblem } from "#lib/constants/class-narrative.ts";
+import { PeriodKind } from "#lib/constants/class-report.ts";
+import { ClassNarrativeText, NarrativeCommand, NarrativeKind, NarrativeProblem, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -25,13 +26,21 @@ export class ClassNarrativeState {
   // What each draft was when it was loaded or saved, to tell what changed.
   #taken = $state<Record<string, string>>({});
 
+  // `month` is the month of a monthly report, or the semester of a Mid Semester or a Semester report.
   constructor(
     private readonly classId: string,
     private readonly month: string,
+    readonly kind: NarrativeKind = NarrativeKind.MONTHLY,
   ) {}
 
+  private students_() {
+    return isPeriodKind(this.kind)
+      ? fetchMidOverview(this.classId, this.month, this.kind as unknown as PeriodKind)
+      : fetchReportOverview(this.classId, this.month);
+  }
+
   async load() {
-    const [narrative, overview, reviews] = await Promise.all([fetchNarrative(this.classId, this.month), fetchReportOverview(this.classId, this.month), fetchNarrativeReviews(this.classId, this.month)]);
+    const [narrative, overview, reviews] = await Promise.all([fetchNarrative(this.classId, this.month, this.kind), this.students_(), fetchNarrativeReviews(this.classId, this.month, this.kind)]);
     if (narrative.status !== LoadStatus.OK) {
       this.status = narrative.status;
       return;
@@ -99,7 +108,7 @@ export class ClassNarrativeState {
     const subject = this.narrative?.subjects.find((row) => row.subject_id === subjectId);
     if (!subject || !this.canSave(subjectId)) return;
     this.saving = subjectId;
-    const result = await saveNarrativeSubject(this.classId, this.month, subjectId, requestOf(this.draft(subjectId), subject.version));
+    const result = await saveNarrativeSubject(this.classId, this.month, subjectId, requestOf(this.draft(subjectId), subject.version), this.kind);
     this.saving = null;
     if (result.status === LoadStatus.OK) {
       // Only this subject is replaced: what others are writing in other cards stays.
@@ -129,7 +138,7 @@ export class ClassNarrativeState {
     if (!narrative?.can_submit || this.dirty) return;
     if (!(await confirm.ask({ title: ClassNarrativeText.SUBMIT, message: ClassNarrativeText.SUBMITTED, confirmLabel: ClassNarrativeText.SUBMIT }))) return;
     await this.settle(async () => {
-      const result = await submitNarrative(this.classId, this.month, narrative.version);
+      const result = await submitNarrative(this.classId, this.month, narrative.version, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
     }, ClassNarrativeText.SUBMITTED);
   }
@@ -139,7 +148,7 @@ export class ClassNarrativeState {
     if (!narrative?.can_decide) return;
     if (!(await confirm.ask({ title: ClassNarrativeText.APPROVE, message: ClassNarrativeText.APPLIED, confirmLabel: ClassNarrativeText.APPROVE }))) return;
     await this.settle(async () => {
-      const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.APPROVE, comment: "", expected_version: narrative.version });
+      const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.APPROVE, comment: "", expected_version: narrative.version }, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
     }, ClassNarrativeText.APPROVED);
   }
@@ -166,7 +175,7 @@ export class ClassNarrativeState {
     const narrative = this.narrative;
     if (!narrative?.can_decide || !this.canRequestRevision) return;
     this.working = true;
-    const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.REQUEST_REVISION, comment: this.comment.trim(), expected_version: narrative.version });
+    const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.REQUEST_REVISION, comment: this.comment.trim(), expected_version: narrative.version }, this.kind);
     this.working = false;
     if (result.status === LoadStatus.OK) {
       this.asking = false;

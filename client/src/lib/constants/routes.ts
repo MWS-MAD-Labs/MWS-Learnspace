@@ -85,7 +85,11 @@ export const classOverviewRoute = (classId: string, month?: string) => `${classR
 export const classMonthlyReportRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.MONTHLY_REPORT}${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
 // The narrative of a class for a month: written before the reports, checked by the editor, then put into every report.
-export const classNarrativeRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.NARRATIVE}${month ? `?${new URLSearchParams({ month })}` : ""}`;
+export type NarrativeView = { kind?: string; month?: string; semester?: string };
+export const classNarrativeRoute = (classId: string, view: NarrativeView = {}) => {
+  const query = new URLSearchParams(Object.entries(view).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""));
+  return `${classRoute(classId)}/${ClassTab.NARRATIVE}${query.size > 0 ? `?${query}` : ""}`;
+};
 
 // The Mid Semester report of a class, for a semester, and one student of it.
 export const classMidReportRoute = (classId: string, semesterId?: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) => `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}${semesterId ? `?${new URLSearchParams({ semester: semesterId })}` : ""}`;

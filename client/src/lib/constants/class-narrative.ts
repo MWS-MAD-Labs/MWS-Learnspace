@@ -8,6 +8,16 @@ export enum NarrativePart {
   CLOSING = "closing",
 }
 
+// The three reports a narrative is for: each has its own, and they may differ.
+export enum NarrativeKind {
+  MONTHLY = "MONTHLY",
+  MID_SEMESTER = "MID_SEMESTER",
+  SEMESTER = "SEMESTER",
+}
+
+export const NARRATIVE_KIND_LABEL: Record<NarrativeKind, string> = { [NarrativeKind.MONTHLY]: "Monthly", [NarrativeKind.MID_SEMESTER]: "Mid Semester", [NarrativeKind.SEMESTER]: "Semester" };
+export const isPeriodKind = (kind: NarrativeKind) => kind !== NarrativeKind.MONTHLY;
+
 export enum NarrativeStatus {
   DRAFT = "DRAFT",
   EDITOR_REVIEW = "EDITOR_REVIEW",
@@ -27,6 +37,9 @@ export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
 // A subject the homeroom teacher does not hold writes only the accomplishments; the parts of the homeroom teacher come from the subjects the homeroom holds.
 export const HOMEROOM_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 export const SUBJECT_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS];
+
+// A Mid Semester or Semester activity has the five texts of the report, with no goals for next month.
+export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 
 export const NARRATIVE_LEVELS = [1, 2, 3] as const;
 export const NARRATIVE_LEVEL_NAME: Record<number, string> = { 1: "Level 1 (Exploring or Beginner)", 2: "Level 2 (Emerging or Developing)", 3: "Level 3 (Thriving or Achieved)" };
@@ -53,6 +66,15 @@ export enum ClassNarrativeText {
   LOADING = "Loading the narrative",
   FAILED = "The narrative could not be loaded",
   MONTH = "Month",
+  SEMESTER = "Semester",
+  KIND = "Report",
+  NO_SEMESTER = "This class has no semester with this report yet",
+  TOKENS_TITLE = "Words About the Student",
+  TOKENS_NOTE = "Write the word between braces; it becomes the words of each student when the narrative is approved. #N is the nickname.",
+  INSERT_WORD = "Insert Word",
+  TOKEN_COLUMN = "Write",
+  MEANING_COLUMN = "For",
+  SUBJECT_TEACHER = "Teacher of one subject",
   FOCUS = "Learning Focus",
   ADD_LEVEL = "Add",
   EVERYONE_NOT_NAMED = "Everyone Not Named",

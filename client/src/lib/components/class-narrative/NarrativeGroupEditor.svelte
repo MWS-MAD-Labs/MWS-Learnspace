@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { Trash2 } from "@lucide/svelte";
-  import { IconButton, MultiSelect, Switch, Textarea } from "#lib/components/ui/index.ts";
+  import { Braces, Trash2 } from "@lucide/svelte";
+  import { ActionsMenu, IconButton, MultiSelect, Switch, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_LEVEL_NAME, NARRATIVE_PART_LABEL, type NarrativePart } from "#lib/constants/class-narrative.ts";
   import { IconButtonSize } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { partMax } from "#lib/utils/class-narrative.ts";
+  import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
   import type { GroupDraft } from "#lib/utils/class-narrative.ts";
 
   // One group of a subject: its level, who is in it (or that it takes everyone not named), and the words for each part. #N stands for the name of the student.
@@ -13,6 +14,7 @@
   const id = (suffix: string) => `narrative-${subjectId}-${group.level}-${suffix}`;
   const options = $derived(state.available(subjectId, group.level).map((student) => ({ value: student.id, label: student.full_name })));
   const names = $derived(state.students.filter((student) => group.student_ids.includes(student.id)).map((student) => student.full_name));
+  const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
   const shown = $derived(names.slice(0, 4).join(", "));
 </script>
 
@@ -42,7 +44,14 @@
     {/if}
   {/if}
   {#each parts as part (part)}
-    <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} {disabled} rows={part === "closing" ? 2 : 5} maxlength={partMax(part)} value={group.texts[part]} oninput={(value) => state.setText(subjectId, group.level, part, value)} />
+    <div class="part">
+      <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} {disabled} rows={part === "closing" ? 2 : 5} maxlength={partMax(part)} value={group.texts[part]} oninput={(value) => state.setText(subjectId, group.level, part, value)} />
+      {#if !disabled}
+        <div class="word">
+          <ActionsMenu id={id(`${part}-words`)} label="{ClassNarrativeText.INSERT_WORD} {NARRATIVE_PART_LABEL[part]}" icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => state.setText(subjectId, group.level, part, `${group.texts[part]}${item.token}`) }))} />
+        </div>
+      {/if}
+    </div>
   {/each}
 </section>
 
@@ -68,6 +77,16 @@
     color: var(--color-primary);
     font-size: var(--text-sm);
     font-weight: 600;
+  }
+
+  .part {
+    position: relative;
+  }
+
+  .word {
+    position: absolute;
+    top: 0;
+    right: 0;
   }
 
   .note {
