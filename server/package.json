@@ -22,6 +22,7 @@
     "uat:seed": "bun --env-file=.env.uat run scripts/uat-seed.ts",
     "uat:iep-month": "bun --env-file=.env.uat run scripts/uat-iep-month.ts",
     "uat:iep-full": "bun --env-file=.env.uat run scripts/uat-iep-full.ts",
+    "uat:narrative": "bun --env-file=.env.uat run scripts/uat-narrative.ts",
     "uat:class-report": "bun --env-file=.env.uat run scripts/uat-class-report.ts",
     "uat:mid-report": "bun --env-file=.env.uat run scripts/uat-mid-report.ts",
     "uat:semester-report": "bun --env-file=.env.uat run scripts/uat-mid-report.ts --semester",
