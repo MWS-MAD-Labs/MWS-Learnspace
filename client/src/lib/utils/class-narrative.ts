@@ -73,9 +73,20 @@ export function nextLevel(draft: SubjectDraft): number | null {
   return NARRATIVE_LEVELS.find((level) => !draft.groups.some((group) => group.level === level)) ?? null;
 }
 
-export function addGroup(draft: SubjectDraft): SubjectDraft {
-  const level = nextLevel(draft);
-  if (level === null) return draft;
+// The levels no group has yet, for the buttons that add one.
+export const freeLevels = (draft: SubjectDraft): number[] => NARRATIVE_LEVELS.filter((level) => !draft.groups.some((group) => group.level === level));
+
+// The students a group may still take: those named in no other group.
+export const availableFor = (draft: SubjectDraft, level: number, students: readonly StudentRow[]): StudentRow[] =>
+  students.filter((student) => !draft.groups.some((group) => group.level !== level && !group.is_rest && group.student_ids.includes(student.id)));
+
+// How many students fall into the group of the rest: those named in no group.
+export const restCount = (draft: SubjectDraft, students: readonly StudentRow[]): number =>
+  students.filter((student) => !draft.groups.some((group) => !group.is_rest && group.student_ids.includes(student.id))).length;
+
+export function addGroup(draft: SubjectDraft, wanted?: number): SubjectDraft {
+  const level = wanted ?? nextLevel(draft);
+  if (level === null || draft.groups.some((group) => group.level === level)) return draft;
   return { ...draft, groups: [...draft.groups, { level, is_rest: false, student_ids: [], texts: emptyTexts() }].sort((a, b) => a.level - b.level) };
 }
 
@@ -91,6 +102,12 @@ export function toggleStudent(draft: SubjectDraft, level: number, studentId: str
     }),
   };
 }
+
+// The students of a group are set at once; each leaves any other group, so a student is in one place.
+export const setStudents = (draft: SubjectDraft, level: number, ids: readonly string[]): SubjectDraft => ({
+  ...draft,
+  groups: draft.groups.map((group) => (group.level === level ? { ...group, student_ids: [...ids] } : { ...group, student_ids: group.student_ids.filter((id) => !ids.includes(id)) })),
+});
 
 // One group holds the rest; naming another as the rest hands it over.
 export const setRest = (draft: SubjectDraft, level: number, on: boolean): SubjectDraft => ({

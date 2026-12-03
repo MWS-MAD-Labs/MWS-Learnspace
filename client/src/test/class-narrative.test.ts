@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NarrativePart, NarrativeProblem } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { addGroup, draftOf, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, draftOf, freeLevels, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
@@ -67,5 +67,23 @@ describe("the draft of a narrative", () => {
   it("lists the months around the one looked at", () => {
     expect(narrativeMonths("2026-12", 1, 2)).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
     expect(narrativeMonths("2026-12")).toHaveLength(12);
+  });
+
+  it("adds the level asked for, offers only the free levels, and gives each student to one group", () => {
+    let draft = addGroup(empty, 3);
+    expect(draft.groups.map((group) => group.level)).toEqual([3]);
+    expect(freeLevels(draft)).toEqual([1, 2]);
+    expect(addGroup(draft, 3)).toBe(draft);
+    draft = setStudents(addGroup(draft, 1), 3, [ANA.id, BUDI.id]);
+    draft = setStudents(draft, 1, [ANA.id]);
+    expect(draft.groups.map((group) => group.student_ids)).toEqual([[ANA.id], [BUDI.id]]);
+    expect(availableFor(draft, 1, [ANA, BUDI])).toEqual([ANA]);
+    expect(availableFor(draft, 3, [ANA, BUDI])).toEqual([BUDI]);
+  });
+
+  it("counts the students who fall into the group of the rest", () => {
+    const draft = setStudents(addGroup(empty, 3), 3, [ANA.id]);
+    expect(restCount(draft, [ANA, BUDI])).toBe(1);
+    expect(restCount(setStudents(draft, 3, [ANA.id, BUDI.id]), [ANA, BUDI])).toBe(0);
   });
 });

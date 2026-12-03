@@ -5,7 +5,7 @@ import { ClassNarrativeText, NarrativeCommand, NarrativeProblem } from "#lib/con
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, draftOf, leftOut, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, draftOf, restCount, leftOut, problemsOf, removeGroup, requestOf, setLevel, setRest, setStudents, setText, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
 
@@ -62,10 +62,11 @@ export class ClassNarrativeState {
 
   setFocus = (subjectId: string, focus: string) => this.edit(subjectId, (draft) => ({ ...draft, focus }));
   setText = (subjectId: string, level: number, part: NarrativePart, text: string) => this.edit(subjectId, (draft) => setText(draft, level, part, text));
-  addGroup = (subjectId: string) => this.edit(subjectId, addGroup);
+  addGroup = (subjectId: string, level?: number) => this.edit(subjectId, (draft) => addGroup(draft, level));
   removeGroup = (subjectId: string, level: number) => this.edit(subjectId, (draft) => removeGroup(draft, level));
   setLevel = (subjectId: string, from: number, to: number) => this.edit(subjectId, (draft) => setLevel(draft, from, to));
   setRest = (subjectId: string, level: number, on: boolean) => this.edit(subjectId, (draft) => setRest(draft, level, on));
+  setStudents = (subjectId: string, level: number, ids: string[]) => this.edit(subjectId, (draft) => setStudents(draft, level, ids));
   toggleStudent = (subjectId: string, level: number, studentId: string, on: boolean) => this.edit(subjectId, (draft) => toggleStudent(draft, level, studentId, on));
 
   changed(subjectId: string) {
@@ -74,6 +75,14 @@ export class ClassNarrativeState {
 
   problems(subjectId: string): NarrativeProblem[] {
     return problemsOf(this.draft(subjectId));
+  }
+
+  available(subjectId: string, level: number) {
+    return availableFor(this.draft(subjectId), level, this.students);
+  }
+
+  restCount(subjectId: string) {
+    return restCount(this.draft(subjectId), this.students);
   }
 
   leftOut(subjectId: string) {
