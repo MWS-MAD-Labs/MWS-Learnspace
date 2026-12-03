@@ -80,7 +80,8 @@ export type MidStudentReportResponse = {
 
 export type MidOverviewResponse = {
   activities: { id: string; name: string; pillar: ReportPillar }[];
-  students: { id: string; full_name: string; nick_name: string; activities: Record<string, "EMPTY" | "PARTIAL" | "DONE"> }[];
+  // `photos`: the formal and the signature photo the homeroom teacher adds, and how many photos each activity has in its Gallery.
+  students: { id: string; full_name: string; nick_name: string; activities: Record<string, "EMPTY" | "PARTIAL" | "DONE">; photos: { formal: boolean; signature: boolean; gallery: Record<string, number> } }[];
 };
 
 // What the Mid Semester sheet of a student shows: the profile on the cover and, under each pillar, the activities with the learning focus, the texts and the gallery.

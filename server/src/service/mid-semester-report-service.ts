@@ -163,9 +163,18 @@ export class MidSemesterReportService {
   static async overview(kind: PeriodKind, classId: string, semesterId: string, principal: AuthPrincipal): Promise<MidOverviewResponse> {
     const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     const { sections, students } = await MidSemesterReportService.progress(context.reportId, classId);
+    const rows = await prismaClient.classReportPhoto.findMany({ where: { student_report: { report_id: context.reportId } }, select: { subject_id: true, slot: true, student_report: { select: { student_id: true } } } });
+    const photos = new Map<string, { formal: boolean; signature: boolean; gallery: Record<string, number> }>();
+    for (const row of rows) {
+      const own = photos.get(row.student_report.student_id) ?? { formal: false, signature: false, gallery: {} };
+      if (row.slot === "FORMAL") own.formal = true;
+      else if (row.slot === "SIGNATURE") own.signature = true;
+      else if (row.subject_id) own.gallery[row.subject_id] = (own.gallery[row.subject_id] ?? 0) + 1;
+      photos.set(row.student_report.student_id, own);
+    }
     return {
       activities: sections.filter((section) => section.subject.pillar).map((section) => ({ id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar! })).sort((a, b) => a.name.localeCompare(b.name)),
-      students,
+      students: students.map((student) => ({ ...student, photos: photos.get(student.id) ?? { formal: false, signature: false, gallery: {} } })),
     };
   }
 

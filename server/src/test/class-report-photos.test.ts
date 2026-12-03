@@ -233,4 +233,10 @@ describe("the photos of the highlights of the month in the report of a student",
     const pdf = await web.request(`/api/guardian/monthly-reports/${item.id}/pdf`, { headers: { cookie: mom } });
     expect(new TextDecoder().decode((await pdf.arrayBuffer()).slice(0, 5))).toBe("%PDF-");
   });
+
+  it("tells the overview how many photos each student has, so the homeroom teacher sees who has none", async () => {
+    const rows = async () => ((await (await send("GET", `/api/classes/${classId}/monthly-reports/${MONTH}/overview`, await signIn(homeroom))).json()) as { data: { students: { id: string; photos: number }[] } }).data.students;
+    const cookie = await signIn(homeroom);
+    for (const student of [ana, budi]) expect((await rows()).find((row) => row.id === student)!.photos).toBe((await studentReport(student, cookie)).photos.length);
+  });
 });

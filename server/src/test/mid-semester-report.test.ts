@@ -165,6 +165,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(overview.activities.map((activity) => [activity.name, activity.pillar])).toEqual([[testSubject("Dance"), "ARTISTIC_ABILITY"], [testSubject("Math"), "INTELLECT"]]);
     const by = Object.fromEntries(overview.students.map((row) => [row.full_name, row.activities]));
     expect(by["Ana Lestari"]).toEqual({ [dance]: "DONE", [math]: "EMPTY" });
+    expect(overview.students.every((row) => typeof row.photos.formal === "boolean" && typeof row.photos.signature === "boolean" && typeof row.photos.gallery === "object")).toBe(true);
     expect(by["Budi Santoso"]![dance]).toBe("DONE");
     await writeStudent(budi, dance, danceTeacher, { ...TEXTS, parental_support: "" }, 1);
     const partial = (await call<MidOverviewResponse>("GET", `${base()}/overview`, await signIn(homeroom))).body.data!;

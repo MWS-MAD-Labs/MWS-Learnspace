@@ -83,6 +83,9 @@ export class StudentReportService {
     const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, full_name: true, nick_name: true }, orderBy: { full_name: "asc" } });
     const rows = await prismaClient.studentReport.findMany({ where: { report_id: context.reportId }, select: { student_id: true, highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } } } });
     const byStudent = new Map(rows.map((row) => [row.student_id, row]));
+    const photoRows = await prismaClient.classReportPhoto.findMany({ where: { student_report: { report_id: context.reportId } }, select: { student_report: { select: { student_id: true } } } });
+    const photoCount = new Map<string, number>();
+    for (const photo of photoRows) photoCount.set(photo.student_report.student_id, (photoCount.get(photo.student_report.student_id) ?? 0) + 1);
     const subjects = sections.map((section) => ({ id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar })).sort(byPillarThenName);
     const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { class_id: true, month: true } });
     const narrative = await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: report.class_id, kind: ClassReportKind.MONTHLY, month: report.month } }, select: { status: true } });
@@ -110,7 +113,7 @@ export class StudentReportService {
           const done = parts.filter(Boolean).length;
           progress[section.subject_id] = done === 0 ? ReportProgress.EMPTY : done === parts.length && marked === objectives.length ? ReportProgress.DONE : ReportProgress.PARTIAL;
         }
-        return { id: student.id, full_name: student.full_name, nick_name: student.nick_name, homeroom: filled === 0 ? ReportProgress.EMPTY : filled === HOMEROOM_TEXTS.length ? ReportProgress.DONE : ReportProgress.PARTIAL, subjects: progress };
+        return { id: student.id, full_name: student.full_name, nick_name: student.nick_name, photos: photoCount.get(student.id) ?? 0, homeroom: filled === 0 ? ReportProgress.EMPTY : filled === HOMEROOM_TEXTS.length ? ReportProgress.DONE : ReportProgress.PARTIAL, subjects: progress };
       }),
     };
   }
