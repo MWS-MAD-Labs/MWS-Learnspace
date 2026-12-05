@@ -97,5 +97,6 @@ export enum IepProgramErrorMessage {
   DUPLICATE = "Each choice can be made once",
   CATALOG_NOT_FOUND = "List item not found",
   CATALOG_EXISTS = "This item is already in the list",
+  KEPT_IN_CENTRAL = "This list is kept in Central",
   SUBJECTS_FROM_CENTRAL = "The subjects come from Central and are not kept here",
 }

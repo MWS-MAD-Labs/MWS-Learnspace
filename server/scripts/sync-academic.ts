@@ -4,6 +4,7 @@ import { StudentSyncService } from "../src/service/student-sync-service";
 import { GuardianSyncService } from "../src/service/guardian-sync-service";
 import { SupportSyncService } from "../src/service/support-sync-service";
 import { PcSyncService } from "../src/service/pc-sync-service";
+import { IepCatalogSyncService } from "../src/service/iep-catalog-sync-service";
 import { prismaClient } from "../src/lib/prisma";
 import { redis } from "../src/lib/redis";
 
@@ -19,7 +20,8 @@ try {
   const supports = await SupportSyncService.syncSupports({ dryRun });
   const pc = await PcSyncService.syncPc({ dryRun });
   const guardians = await GuardianSyncService.syncGuardians({ dryRun });
-  console.log(JSON.stringify({ academic_years: academicYears, classes, students, supports, pc, guardians }, null, 2));
+  const iepCatalog = await IepCatalogSyncService.syncIepCatalog({ dryRun });
+  console.log(JSON.stringify({ academic_years: academicYears, classes, students, supports, pc, guardians, iep_catalog: iepCatalog }, null, 2));
 } catch (error) {
   console.error(`Academic sync failed: ${String(error)}`);
   exitCode = 1;

@@ -8,6 +8,7 @@ export enum SyncJob {
   SUPPORTS = "supports",
   PC = "pc",
   GUARDIANS = "guardians",
+  IEP_CATALOG = "iep-catalog",
 }
 
 export enum SyncStatus {

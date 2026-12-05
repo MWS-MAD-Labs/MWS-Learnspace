@@ -32,6 +32,7 @@ const GUARDIANS_PATH = "/api/internal/students/guardians";
 const SUPPORTS_PATH = "/api/internal/student-support-assignments";
 const PC_ROOMS_PATH = "/api/internal/pc-activity-rooms";
 const PC_PLACEMENTS_PATH = "/api/internal/pc-assignments";
+const IEP_CATALOG_PATH = "/api/internal/iep-catalog";
 const emptyList = (): FakeList => ({ items: [], delayMs: 0 });
 const pagedLists = new Map<string, FakeList>([
   [CLASSES_PATH, emptyList()],
@@ -43,6 +44,7 @@ const pagedLists = new Map<string, FakeList>([
   [SUPPORTS_PATH, emptyList()],
   [PC_ROOMS_PATH, emptyList()],
   [PC_PLACEMENTS_PATH, emptyList()],
+  [IEP_CATALOG_PATH, emptyList()],
 ]);
 
 function servePage(list: FakeList, url: URL): Promise<Response> {
@@ -292,6 +294,15 @@ export const FakeCentral = {
   pc(rooms: unknown[], placements: unknown[]) {
     pagedLists.set(PC_ROOMS_PATH, { items: rooms, delayMs: 0 });
     pagedLists.set(PC_PLACEMENTS_PATH, { items: placements, delayMs: 0 });
+  },
+  iepCatalog(items: unknown[]) {
+    pagedLists.set(IEP_CATALOG_PATH, { items, delayMs: 0 });
+  },
+  iepCatalogRaw(response: FakeResponse) {
+    pagedLists.set(IEP_CATALOG_PATH, { items: [], raw: response, delayMs: 0 });
+  },
+  resetIepCatalog() {
+    pagedLists.set(IEP_CATALOG_PATH, emptyList());
   },
   resetPc() {
     pagedLists.set(PC_ROOMS_PATH, emptyList());

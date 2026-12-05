@@ -10,6 +10,7 @@ import { GuardianSyncService } from "../service/guardian-sync-service";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { SupportSyncService } from "../service/support-sync-service";
 import { PcSyncService } from "../service/pc-sync-service";
+import { IepCatalogSyncService } from "../service/iep-catalog-sync-service";
 
 const MS_PER_MINUTE = 60_000;
 
@@ -48,6 +49,11 @@ async function runSyncs() {
     await GuardianSyncService.syncGuardians();
   } catch (error) {
     logger.error("Guardian sync failed", { error: String(error) });
+  }
+  try {
+    await IepCatalogSyncService.syncIepCatalog();
+  } catch (error) {
+    logger.error("IEP catalog sync failed", { error: String(error) });
   }
   // The students and the SE teachers are in: the plans of every student with one are prepared at once, not at the next hour.
   try {

@@ -30,6 +30,8 @@ export class IepCatalogService {
   static async create(request: { kind: IepCatalogKind; label: string }, principal: AuthPrincipal): Promise<IepCatalogItemResponse> {
     if (request.kind === IepCatalogKind.SUBJECT) throw new ResponseError(400, IepProgramErrorMessage.SUBJECTS_FROM_CENTRAL);
     const row = await serializable(async (tx) => {
+      // A list Central keeps is not added to here.
+      if ((await tx.iepCatalogItem.count({ where: { kind: request.kind, central_id: { not: null } } })) > 0) throw new ResponseError(409, IepProgramErrorMessage.KEPT_IN_CENTRAL);
       const count = await tx.iepCatalogItem.count({ where: { kind: request.kind } });
       if (count >= LIMITS.IEP_CATALOG_ITEMS_MAX) throw new ResponseError(409, IepProgramErrorMessage.CATALOG_EXISTS);
       const last = await tx.iepCatalogItem.findFirst({ where: { kind: request.kind }, orderBy: { position: "desc" }, select: { position: true } });
@@ -53,8 +55,9 @@ export class IepCatalogService {
 
   private static async change(id: string, expectedVersion: number, data: Prisma.IepCatalogItemUpdateInput): Promise<IepCatalogItemResponse> {
     const row = await serializable(async (tx) => {
-      const found = await tx.iepCatalogItem.findUnique({ where: { id }, select: { id: true, version: true } });
+      const found = await tx.iepCatalogItem.findUnique({ where: { id }, select: { id: true, version: true, central_id: true } });
       if (!found) throw new ResponseError(404, IepProgramErrorMessage.CATALOG_NOT_FOUND);
+      if (found.central_id !== null) throw new ResponseError(409, IepProgramErrorMessage.KEPT_IN_CENTRAL);
       if (found.version !== expectedVersion) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       try {
         return await tx.iepCatalogItem.update({ where: { id }, data: { ...data, version: { increment: 1 } } });

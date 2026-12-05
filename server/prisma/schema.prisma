@@ -2163,6 +2163,8 @@ model IepProgramChange {
 
 model IepCatalogItem {
   id            String         @id @default(uuid()) @db.Uuid
+  // The id of the item in Central, which stays when Central renames it. Empty for an item Central has not claimed: it is kept here by the coordinator.
+  central_id    String?        @unique @db.VarChar(64)
   kind          IepCatalogKind
   label         String         @db.VarChar(200)
   // The label in lower case, unique within a kind.

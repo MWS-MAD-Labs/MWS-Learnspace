@@ -63,6 +63,8 @@ export type PcSyncSummary = {
   placements_without_student: number;
 };
 
+export type IepCatalogSyncSummary = { created: number; linked: number; updated: number; deactivated: number; conflicts: number };
+
 export type SyncResult<Summary> =
   | { status: SyncStatus.COMPLETED; dry_run: boolean; summary: Summary }
   | { status: SyncStatus.SKIPPED };
@@ -73,5 +75,6 @@ export type StudentSyncResult = SyncResult<StudentSyncSummary>;
 export type SupportSyncResult = SyncResult<SupportSyncSummary>;
 export type PcSyncResult = SyncResult<PcSyncSummary>;
 export type GuardianSyncResult = SyncResult<GuardianSyncSummary>;
+export type IepCatalogSyncResult = SyncResult<IepCatalogSyncSummary>;
 
 export const hasChanges = (summary: Record<string, number>) => Object.values(summary).some((count) => count > 0);
