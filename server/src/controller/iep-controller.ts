@@ -185,6 +185,16 @@ export class IepController {
     return c.json({ data: await IepScoreService.board(query.week_starting, c.get("principal")) });
   }
 
+  static async submitWeekPlans(c: Ctx) {
+    const request = Validation.validate(IepEvidenceValidation.SCORES_QUERY, await body(c));
+    return c.json({ data: await IepWeekPlanService.submitAll(request.week_starting, c.get("principal")) });
+  }
+
+  static async approveWeekPlans(c: Ctx) {
+    const request = Validation.validate(IepEvidenceValidation.SCORES_QUERY, await body(c));
+    return c.json({ data: await IepWeekPlanService.approveAll(request.week_starting, c.get("principal")) });
+  }
+
   static async weekSubmitStatus(c: Ctx) {
     const query = Validation.validate(IepEvidenceValidation.SCORES_QUERY, c.req.query());
     return c.json({ data: await IepWeekSubmitService.get(query.week_starting, c.get("principal")) });

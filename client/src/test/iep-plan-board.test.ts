@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepPlanBoardGoalsPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekSubmitPath } from "#lib/constants/api.ts";
+import { iepPlanBoardGoalsPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
 import { canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
@@ -159,22 +159,53 @@ describe("the Plan tab", () => {
     expect(await screen.findByText("Write the goal and the strategy of every goal to apply them.")).toBeInTheDocument();
   });
 
-  it("sends the plan of the week of a student to the coordinator", async () => {
+  it("sends the plans of all the students with one button, asking first, and names who was passed over", async () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
-    const rows = [row(A, "Alya Putri", { active_goal_count: 2 })];
+    const rows = [row(A, "Alya Putri", { active_goal_count: 2 }), row(B, "Budi Santoso", { active_goal_count: 0 })];
     const fetchMock = mockApi({
       [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows })],
-      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "IN_REVIEW" }] })],
-      [iepWeekSubmitPath(rows[0]!.plan_id, week)]: [ok({ plan_id: rows[0]!.plan_id, weeks: [] })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "IN_REVIEW" }, rows[1]!] })],
+      [iepWeekPlansAllPath("submit")]: [ok({ done: [A], skipped: [{ student_id: B, message: "Write at least one goal" }] })],
     });
     render(Board);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Submit For Review" }));
+    expect(screen.queryByRole("button", { name: "Submit For Review" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Submit All" }));
+    await waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
 
     expect(await screen.findByText("In Review")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Submit For Review" })).toBeNull();
-    expect((fetchMock.mock.calls as unknown as [string][]).some(([url]) => String(url).endsWith(`/week-plans/${week}/submit`))).toBe(true);
+    expect(screen.getByRole("button", { name: "Submit All" })).toBeDisabled();
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(JSON.parse(String(calls.find(([url]) => String(url).endsWith("/week-plans/submit"))![1].body))).toEqual({ week_starting: week });
+  });
+
+  it("keeps Submit All off when no plan with a goal is a draft", async () => {
+    const month = monthOptions()[3]!.value;
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: [row(A, "Alya Putri", { active_goal_count: 0 })] })] });
+    render(Board);
+
+    expect(await screen.findByRole("button", { name: "Submit All" })).toBeDisabled();
+  });
+
+  it("gives the coordinator Approve All for the plans in review", async () => {
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE] });
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-07`;
+    mockApi({
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "IN_REVIEW" as never, week_version: 2 })] })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "APPROVED" as never })] })],
+      [iepWeekPlansAllPath("approve")]: [ok({ done: [A], skipped: [] })],
+    });
+    render(Board);
+
+    expect(screen.queryByRole("button", { name: "Submit All" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Approve All" }));
+    await waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+
+    expect(await screen.findByText("Approved")).toBeInTheDocument();
   });
 
   it("shows the coordinator the plans to decide on and no group editor, and sends one back with what to revise", async () => {

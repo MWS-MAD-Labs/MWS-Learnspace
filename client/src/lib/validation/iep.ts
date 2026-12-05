@@ -275,6 +275,10 @@ export type IepPlanBoardRow = IepPlanBoard["items"][number];
 export type IepPlanBoardResult = z.infer<typeof iepPlanBoardResultSchema>["data"];
 export type IepPlanBoardBody = { month: string; week: string | null; groups: { student_ids: string[]; is_rest: boolean; goals: { goal_points: string[]; strategy_points: string[] }[] }[] };
 
+// What sending or approving the plans of a week for all students came to.
+export const iepWeekBulkResponseSchema = z.object({ data: z.object({ done: z.array(z.uuid()), skipped: z.array(z.object({ student_id: z.uuid(), message: z.string().max(LIMITS.IEP_TEXT_MAX) })) }) });
+export type IepWeekBulk = z.infer<typeof iepWeekBulkResponseSchema>["data"];
+
 // The goals of a week to score, gathered by their words: each item is the goal of one student.
 export const iepScoreBoardResponseSchema = z.object({
   data: z.object({

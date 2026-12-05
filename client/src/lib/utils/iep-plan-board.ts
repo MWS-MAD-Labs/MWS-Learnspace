@@ -114,6 +114,17 @@ export const canWritePlans = (permissions: readonly string[]) => permissions.inc
 export const canDecidePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_MANAGE);
 export const canSubmitRow = (row: Pick<IepPlanBoardRow, "week_status" | "active_goal_count">, permissions: readonly string[]) =>
   canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED) && row.active_goal_count > 0;
+// Submit All is on when a plan with a goal is a draft or was sent back; Approve All when a plan waits for a decision.
+export const canSubmitAll = (rows: readonly Pick<IepPlanBoardRow, "week_status" | "active_goal_count">[], permissions: readonly string[]) => rows.some((row) => canSubmitRow(row, permissions));
+export const canApproveAll = (rows: readonly Pick<IepPlanBoardRow, "week_status">[], permissions: readonly string[]) => rows.some((row) => canDecideRow(row, permissions));
+
+// One line for a toast: how many were done, and the students passed over with why.
+export function bulkSummary(done: number, label: string, skipped: readonly { student_id: string; message: string }[], rows: readonly IepPlanBoardRow[]): string {
+  const name = (id: string) => rows.find((row) => row.student.id === id)?.student.full_name ?? id;
+  const passed = skipped.map((item) => `${name(item.student_id)}: ${item.message}`);
+  return [`${label} ${done}`, ...(passed.length > 0 ? [`${IepPlanBoardText.PASSED_OVER} ${passed.join("; ")}`] : [])].join(". ");
+}
+
 export const canDecideRow = (row: Pick<IepPlanBoardRow, "week_status">, permissions: readonly string[]) => canDecidePlans(permissions) && row.week_status === IepWeekPlanStatus.IN_REVIEW;
 
 export const NOTE_FIELD_LABEL: Record<IepNoteField, IepPlanBoardText> = {

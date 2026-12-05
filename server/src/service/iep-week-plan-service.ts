@@ -4,7 +4,7 @@ import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReadiness, IepWeekPlanS
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { IepWeekPlanListResponse, IepWeekPlanResponse } from "../model/iep-week-plan-model";
+import type { IepWeekBulkResponse, IepWeekPlanListResponse, IepWeekPlanResponse } from "../model/iep-week-plan-model";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { planUnits } from "../utils/iep-plan-period";
 import { serializable } from "../utils/iep-transaction";
@@ -147,6 +147,52 @@ export class IepWeekPlanService {
       await log(tx, planId, approve ? IepAction.WEEK_APPROVED : IepAction.WEEK_REVISION_REQUESTED, principal);
     });
     return IepWeekPlanService.list(planId, principal);
+  }
+
+  // The plan of the week of every student of the SE teacher sent at once: each is sent as it would be alone, and those that cannot are named with why.
+  static async submitAll(week: string, principal: AuthPrincipal): Promise<IepWeekBulkResponse> {
+    const plans = await IepWeekPlanService.plansOf(week, { supports: { some: { member_person_id: principal.claims.sub } } }, principal);
+    const result: IepWeekBulkResponse = { done: [], skipped: [] };
+    for (const plan of plans) {
+      const status = await statusOf(prismaClient, plan.id, week);
+      if (!OPEN.includes(status)) continue;
+      try {
+        await IepWeekPlanService.submit(plan.id, week, principal);
+        result.done.push(plan.student_id);
+      } catch (error) {
+        if (!(error instanceof ResponseError)) throw error;
+        result.skipped.push({ student_id: plan.student_id, message: error.message });
+      }
+    }
+    return result;
+  }
+
+  // The coordinator approves every plan of the week that waits for a decision.
+  static async approveAll(week: string, principal: AuthPrincipal): Promise<IepWeekBulkResponse> {
+    const plans = await IepWeekPlanService.plansOf(week, {}, principal);
+    const result: IepWeekBulkResponse = { done: [], skipped: [] };
+    for (const plan of plans) {
+      const row = await prismaClient.iepWeekPlan.findUnique({ where: { plan_id_week_starting: { plan_id: plan.id, week_starting: parseIsoDate(week) } }, select: { status: true, version: true } });
+      if (row?.status !== IepWeekPlanStatus.IN_REVIEW) continue;
+      try {
+        await IepWeekPlanService.decide(plan.id, week, { decision: IepWeekDecision.APPROVE, expected_version: row.version, items: [] }, principal);
+        result.done.push(plan.student_id);
+      } catch (error) {
+        if (!(error instanceof ResponseError)) throw error;
+        result.skipped.push({ student_id: plan.student_id, message: error.message });
+      }
+    }
+    return result;
+  }
+
+  // The plans that hold the week, for the students a person reaches (and the extra rule given).
+  private static plansOf(week: string, only: Prisma.StudentWhereInput, principal: AuthPrincipal) {
+    return IepAccessService.reach(principal).then((reach) =>
+      prismaClient.iepPlan.findMany({
+        where: { closed_at: null, period_start: { lte: parseIsoDate(week) }, period_end: { gte: parseIsoDate(week) }, student: { AND: [reach, only] } },
+        select: { id: true, student_id: true },
+      }),
+    );
   }
 
   static isOpenWeek(db: Db, planId: string, week: string) {

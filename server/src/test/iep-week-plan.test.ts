@@ -259,3 +259,25 @@ describe("sending the week for review", () => {
     expect((await send()).body.data!.skipped[0]!.reason).toBe("ALREADY_SUBMITTED");
   });
 });
+
+describe("all the plans of a week at once", () => {
+  const all = (path: "submit" | "approve", cookie: string) => call<{ done: string[]; skipped: { message: string }[] }>("POST", `/api/iep/week-plans/${path}`, cookie, { week_starting: WEEK_ONE });
+
+  it("sends every plan that can be sent, names those that cannot, and the coordinator approves them all", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+
+    const empty = (await all("submit", teacher)).body.data!;
+    expect(empty).toMatchObject({ done: [], skipped: [{ message: IepErrorMessage.WEEK_PLAN_NEEDS_GOAL }] });
+    await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }));
+    expect((await all("submit", manager)).status).toBe(403);
+    expect((await all("approve", teacher)).status).toBe(403);
+
+    expect((await all("submit", teacher)).body.data!.done).toEqual([world.id("ana")]);
+    expect((await all("submit", teacher)).body.data).toEqual({ done: [], skipped: [] });
+    expect((await all("approve", manager)).body.data!.done).toEqual([world.id("ana")]);
+    expect(statusOf((await weeks(planId, teacher)).body.data!, WEEK_ONE).status).toBe(IepWeekPlanStatus.APPROVED);
+    expect((await all("approve", manager)).body.data).toEqual({ done: [], skipped: [] });
+  });
+});

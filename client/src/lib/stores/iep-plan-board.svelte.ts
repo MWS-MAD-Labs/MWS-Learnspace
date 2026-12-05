@@ -1,10 +1,10 @@
-import { applyIepPlanBoard, decideIepWeekPlan, fetchIepPlanBoard, submitIepWeekPlan } from "#lib/api/iep-api.ts";
+import { applyIepPlanBoard, bulkIepWeekPlans, decideIepWeekPlan, fetchIepPlanBoard } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepPlanBoardText } from "#lib/constants/copy.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { canSendBack, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
+import { bulkSummary, canSendBack, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
 import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
@@ -67,10 +67,29 @@ export class IepPlanBoardState {
     return this.load();
   }
 
-  // The SE teacher sends the plan of the week of a student to the coordinator.
-  async submit(row: IepPlanBoardRow) {
+  // The SE teacher sends the plans of all their students for the week; the coordinator approves all that wait. Both ask first.
+  async bulk(action: "submit" | "approve") {
     if (!this.week || this.acting) return;
-    await this.#act(row, () => submitIepWeekPlan(row.plan_id, this.week!), IepPlanBoardText.SUBMIT_FAILED, IepPlanBoardText.SUBMITTED);
+    const submit = action === "submit";
+    const sure = await confirm.ask({
+      title: submit ? IepPlanBoardText.SUBMIT_ALL_TITLE : IepPlanBoardText.APPROVE_ALL_TITLE,
+      message: submit ? IepPlanBoardText.SUBMIT_ALL_MESSAGE : IepPlanBoardText.APPROVE_ALL_MESSAGE,
+      confirmLabel: submit ? IepPlanBoardText.SUBMIT_ALL : IepPlanBoardText.APPROVE_ALL,
+    });
+    if (!sure) return;
+    this.acting = action;
+    this.refusal = null;
+    const result = await bulkIepWeekPlans(action, this.week);
+    this.acting = null;
+    if (result.status !== LoadStatus.OK) {
+      this.refusal = "message" in result ? result.message : IepPlanBoardText.SUBMIT_FAILED;
+      toast.error(this.refusal);
+      return;
+    }
+    const line = bulkSummary(result.data.done.length, submit ? IepPlanBoardText.SENT_COUNT : IepPlanBoardText.APPROVED_COUNT, result.data.skipped, this.rows);
+    if (result.data.done.length === 0) toast.error(result.data.skipped.length > 0 ? line : IepPlanBoardText.NOTHING_DONE);
+    else toast.success(line);
+    await this.load();
   }
 
   // The coordinator approves the plan of the week.

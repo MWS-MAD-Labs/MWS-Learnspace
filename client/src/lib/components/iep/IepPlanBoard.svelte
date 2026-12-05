@@ -7,7 +7,7 @@
   import { BadgeTone, ButtonSize, type TableColumn } from "#lib/constants/ui.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canSubmitRow, canWritePlans, monthOptions, revisionListGroups, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, monthOptions, revisionListGroups, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
   import IepWeekNarrative from "./IepWeekNarrative.svelte";
@@ -50,6 +50,10 @@
         <div class="intro-head"><h2>{IepPlanBoardText.WEEKS_TITLE}</h2></div>
         <p>{decides && !writes ? IepPlanBoardText.WEEKS_HINT_MANAGER : IepPlanBoardText.WEEKS_HINT_WRITER}</p>
       </div>
+      <div class="bulk">
+        {#if writes}<Button label={IepPlanBoardText.SUBMIT_ALL} size={ButtonSize.COMPACT} disabled={!canSubmitAll(board.rows, permissions) || board.acting !== null} loading={board.acting === "submit"} onclick={() => void board.bulk("submit")} />{/if}
+        {#if decides}<Button label={IepPlanBoardText.APPROVE_ALL} size={ButtonSize.COMPACT} disabled={!canApproveAll(board.rows, permissions) || board.acting !== null} loading={board.acting === "approve"} onclick={() => void board.bulk("approve")} />{/if}
+      </div>
       <Table {columns} rows={board.rows} rowKey={(row) => row.plan_id} caption={IepPlanBoardText.WEEKS_CAPTION}>
         {#snippet cell(row, column)}
           {#if column.key === "student"}
@@ -64,7 +68,6 @@
             {/if}
           {:else}
             <span class="row-actions">
-              {#if canSubmitRow(row, permissions)}<Button label={IepPlanBoardText.SUBMIT} size={ButtonSize.COMPACT} loading={board.acting === row.plan_id} onclick={() => void board.submit(row)} />{/if}
               {#if canDecideRow(row, permissions)}
                 <Button label={IepPlanBoardText.APPROVE} size={ButtonSize.COMPACT} loading={board.acting === row.plan_id} onclick={() => void board.approve(row)} />
                 <Button label={IepPlanBoardText.REQUEST_REVISION} size={ButtonSize.COMPACT} disabled={board.acting === row.plan_id} onclick={() => board.openRevision(row)} />
@@ -136,6 +139,12 @@
       text-decoration: underline;
       text-underline-offset: 2px;
     }
+  }
+
+  .bulk {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
   }
 
   .row-actions {
