@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalPath, iepWeekNarrativePath, iepWeekScoresPath, iepWeekDecisionPath, iepWeekSubmitPath, iepGoalReopenPath, iepGoalsBatchPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepPlanBoardGoalsPath, iepPlanBoardPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalPath, iepWeekSendPath, iepWeekNarrativePath, iepWeekScoresPath, iepWeekDecisionPath, iepWeekSubmitPath, iepGoalReopenPath, iepGoalsBatchPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepPlanBoardGoalsPath, iepPlanBoardPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepReadiness, IepWeekDecision } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { iepDesignResponseSchema, iepWeekNarrativeResponseSchema, type IepWeekNarrative, type IepWeekNarrativeGroup, iepScoreBoardResponseSchema, type IepScoreBoard, iepWeekPlanListResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, iepPlanBoardResponseSchema, iepPlanBoardResultSchema, type IepOverview, type IepPlanBoard, type IepPlanBoardBody, type IepPlanBoardResult, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
+import { iepDesignResponseSchema, iepWeekSendResponseSchema, type IepWeekSend, iepWeekNarrativeResponseSchema, type IepWeekNarrative, type IepWeekNarrativeGroup, iepScoreBoardResponseSchema, type IepScoreBoard, iepWeekPlanListResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, iepPlanBoardResponseSchema, iepPlanBoardResultSchema, type IepOverview, type IepPlanBoard, type IepPlanBoardBody, type IepPlanBoardResult, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -106,6 +106,12 @@ export const fetchIepWeekNarrative = (week: string): Promise<ApiResult<IepWeekNa
 
 export async function saveIepWeekNarrative(week: string, expectedVersion: number, groups: IepWeekNarrativeGroup[]): Promise<ChangeResult<IepWeekNarrative>> {
   return change(await putJsonWithRefresh(iepWeekNarrativePath(), { week_starting: week, expected_version: expectedVersion, groups }), [HttpStatus.OK], (json) => iepWeekNarrativeResponseSchema.safeParse(json).data?.data ?? null);
+}
+
+export const fetchIepWeekSend = (week: string): Promise<ApiResult<IepWeekSend>> => read(iepWeekSendPath(week), iepWeekSendResponseSchema);
+
+export async function sendIepWeek(week: string): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(iepWeekSendPath(), { week_starting: week }), [HttpStatus.CREATED, HttpStatus.OK], () => true);
 }
 
 export const fetchIepPlanBoard = (month: string, week?: string): Promise<ApiResult<IepPlanBoard>> => read(iepPlanBoardPath(month, week), iepPlanBoardResponseSchema);

@@ -311,3 +311,27 @@ export const iepWeekNarrativeResponseSchema = z.object({
 });
 export type IepWeekNarrative = z.infer<typeof iepWeekNarrativeResponseSchema>["data"];
 export type IepWeekNarrativeGroup = IepWeekNarrative["groups"][number];
+
+// Where each student stands for the week, and what sending the week came to.
+export const iepWeekSendResponseSchema = z.object({
+  data: z.object({
+    week_starting: z.string(),
+    items: z
+      .array(
+        z.object({
+          student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+          plan_id: z.uuid(),
+          goals: z.number().int().min(0),
+          scored: z.number().int().min(0),
+          written: z.number().int().min(0),
+          notes_ready: z.boolean(),
+          documents: z.number().int().min(0),
+          submitted: z.boolean(),
+          ready: z.boolean(),
+        }),
+      )
+      .max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+  }),
+});
+export type IepWeekSend = z.infer<typeof iepWeekSendResponseSchema>["data"];
+export type IepWeekSendRow = IepWeekSend["items"][number];

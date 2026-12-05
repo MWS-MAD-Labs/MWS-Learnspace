@@ -3413,6 +3413,31 @@ export enum IepWeekNarrativeText {
   GROUP_NEEDS_STUDENTS = "A group needs students.",
 }
 
+export enum IepWeekSendText {
+  TITLE = "Send the Week for Review",
+  HINT = "A student is ready when every goal is scored and written about, and the strengths, challenges and home-school points are filled. Upload documents on the page of the student before sending. The coordinator reviews the week once; after approval it is locked.",
+  CAPTION = "Students of the week",
+  LOADING = "Loading the week",
+  FAILED = "The week could not be loaded.",
+  NONE = "No student has an approved plan this week.",
+  STUDENT = "Student",
+  SCORED = "Scored",
+  WRITTEN = "Written",
+  NOTES = "Notes",
+  DOCUMENTS = "Documents",
+  STATUS = "Status",
+  READY = "Ready",
+  NOT_READY = "Not Ready",
+  SUBMITTED = "Sent",
+  YES = "Done",
+  NO = "Missing",
+  SEND = "Send Week",
+  CONFIRM_TITLE = "Send the Week",
+  CONFIRM_MESSAGE = "The students that are ready go to the coordinator for review, and cannot be changed until it is decided.",
+  CONFIRM = "Send",
+  SEND_FAILED = "The week could not be sent.",
+}
+
 export enum IepWeekPlanStatusLabel {
   DRAFT = "Draft",
   IN_REVIEW = "In Review",

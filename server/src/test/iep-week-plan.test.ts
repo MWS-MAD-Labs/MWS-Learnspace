@@ -227,3 +227,27 @@ describe("the words about the week for a group", () => {
     expect((await putNarrative(teacher, { week_starting: WEEK_ONE, expected_version: 1, groups: [group({ is_rest: false, student_ids: [world.id("cy")] })] })).status).toBe(400);
   });
 });
+
+describe("sending the week for review", () => {
+  it("sends every student whose goals are scored and written about, and passes over the rest", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+    const sent = statusOf((await submit(planId, WEEK_ONE, teacher)).body.data!, WEEK_ONE);
+    await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, sent.version);
+    const status = () => call<{ items: { ready: boolean; scored: number; submitted: boolean }[] }>("GET", `/api/iep/week-submit?week_starting=${WEEK_ONE}`, teacher);
+    const send = () => call<{ submitted: string[]; skipped: { reason: string }[] }>("POST", "/api/iep/week-submit", teacher, { week_starting: WEEK_ONE });
+
+    expect((await status()).body.data!.items[0]).toMatchObject({ ready: false, scored: 0 });
+    expect((await send()).body.data).toMatchObject({ submitted: [], skipped: [{ reason: "NOT_READY" }] });
+
+    await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: added.goals[0]!.id, score: 3 }] });
+    await call("PUT", "/api/iep/week-narrative", teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted a classmate", strengths: "Calm", challenges: "Noise", special_note: null, home_school_points: ["Practice"] }] });
+    expect((await status()).body.data!.items[0]).toMatchObject({ ready: true, scored: 1 });
+
+    expect((await send()).body.data!.submitted).toHaveLength(1);
+    expect((await status()).body.data!.items[0]).toMatchObject({ submitted: true, ready: false });
+    expect((await send()).body.data!.skipped[0]!.reason).toBe("ALREADY_SUBMITTED");
+  });
+});

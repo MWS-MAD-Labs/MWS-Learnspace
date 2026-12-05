@@ -8,6 +8,13 @@ export enum IepPlanStatus {
 }
 
 // The lists of /iep a coordinator or a director works from.
+// Why a student was passed over when the week is submitted.
+export enum IepWeekSubmitSkip {
+  NOT_READY = "NOT_READY",
+  ALREADY_SUBMITTED = "ALREADY_SUBMITTED",
+  REFUSED = "REFUSED",
+}
+
 // What the coordinator decides about the plan of a week.
 export enum IepWeekDecision {
   APPROVE = "APPROVE",
