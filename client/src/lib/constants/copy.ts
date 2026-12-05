@@ -3374,6 +3374,9 @@ export enum IepPlanBoardText {
   REVISION_TITLE = "Request Revision",
   REVISION_MESSAGE = "The plan goes back to the SE teacher to be revised and sent again.",
   SUBMIT_FAILED = "The plan could not be sent.",
+  SUBMITTED = "The plan was sent for review.",
+  APPROVED = "The plan was approved.",
+  REVISION_SENT = "The plan was sent back for revision.",
   DECIDE_FAILED = "The decision could not be saved.",
 }
 
@@ -3437,6 +3440,7 @@ export enum IepWeekSendText {
   CONFIRM_MESSAGE = "The students that are ready go to the coordinator for review, and cannot be changed until it is decided.",
   CONFIRM = "Send",
   SEND_FAILED = "The week could not be sent.",
+  SENT = "The week was sent for review.",
 }
 
 export enum IepWeekPlanStatusLabel {

@@ -3,6 +3,7 @@ import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepScoringText } from "#lib/constants/copy.ts";
 import { changedScores, draftOf, withBucket, type ScoreDraft } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
+import { toast } from "./toast.svelte.ts";
 
 // The goals of one week the SE teacher scores, many students at once.
 export class IepScoringState {
@@ -47,9 +48,11 @@ export class IepScoringState {
     this.saving = false;
     if (result.status !== LoadStatus.OK) {
       this.refusal = "message" in result ? result.message : IepScoringText.SAVE_FAILED;
+      toast.error(this.refusal);
       return;
     }
     await this.load(this.#week);
     this.saved = true;
+    toast.success(IepScoringText.SAVED);
   }
 }

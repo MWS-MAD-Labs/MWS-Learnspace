@@ -8,6 +8,7 @@ import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGrou
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
+import { toast } from "./toast.svelte.ts";
 
 // The plan of a month for all the students of the SE teacher: the students with the state of their plan, and the groups of goals that are written once and
 // applied to many of them.
@@ -64,7 +65,7 @@ export class IepPlanBoardState {
   // The SE teacher sends the plan of the week of a student to the coordinator.
   async submit(row: IepPlanBoardRow) {
     if (!this.week || this.acting) return;
-    await this.#act(row, () => submitIepWeekPlan(row.plan_id, this.week!), IepPlanBoardText.SUBMIT_FAILED);
+    await this.#act(row, () => submitIepWeekPlan(row.plan_id, this.week!), IepPlanBoardText.SUBMIT_FAILED, IepPlanBoardText.SUBMITTED);
   }
 
   // The coordinator approves the plan of the week, or, after asking, sends it back.
@@ -74,18 +75,20 @@ export class IepPlanBoardState {
       const sure = await confirm.ask({ title: IepPlanBoardText.REVISION_TITLE, message: IepPlanBoardText.REVISION_MESSAGE, confirmLabel: IepPlanBoardText.REQUEST_REVISION });
       if (!sure) return;
     }
-    await this.#act(row, () => decideIepWeekPlan(row.plan_id, this.week!, decision, row.week_version), IepPlanBoardText.DECIDE_FAILED);
+    await this.#act(row, () => decideIepWeekPlan(row.plan_id, this.week!, decision, row.week_version), IepPlanBoardText.DECIDE_FAILED, decision === IepWeekDecision.APPROVE ? IepPlanBoardText.APPROVED : IepPlanBoardText.REVISION_SENT);
   }
 
-  async #act(row: IepPlanBoardRow, run: () => Promise<{ status: LoadStatus } & ({ message: string } | object)>, failed: string) {
+  async #act(row: IepPlanBoardRow, run: () => Promise<{ status: LoadStatus } & ({ message: string } | object)>, failed: string, done: string) {
     this.acting = row.plan_id;
     this.refusal = null;
     const result = await run();
     this.acting = null;
     if (result.status !== LoadStatus.OK) {
       this.refusal = "message" in result ? String(result.message) : failed;
+      toast.error(this.refusal);
       return;
     }
+    toast.success(done);
     await this.load();
   }
 
@@ -133,9 +136,11 @@ export class IepPlanBoardState {
     this.working = false;
     if (result.status !== LoadStatus.OK) {
       this.refusal = "message" in result ? result.message : IepPlanBoardText.NOT_APPLIED;
+      toast.error(this.refusal);
       return;
     }
     this.result = result.data;
+    toast.success(resultLines(result.data, this.rows).applied);
     this.groups = [newGroup("group-0", true, "goal-0")];
     this.#next = 1;
     await this.load();

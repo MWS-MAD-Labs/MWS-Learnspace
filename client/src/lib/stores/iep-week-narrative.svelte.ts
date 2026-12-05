@@ -4,6 +4,7 @@ import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
 import { canAddNarrativeGroup, narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withRest } from "#lib/utils/iep-week-narrative.ts";
 import type { IepWeekNarrative, IepWeekNarrativeGroup } from "#lib/validation/iep.ts";
 import { Baseline } from "./baseline.svelte.ts";
+import { toast } from "./toast.svelte.ts";
 
 // The words about one week written once for groups of the students of the SE teacher.
 export class IepWeekNarrativeState {
@@ -78,11 +79,13 @@ export class IepWeekNarrativeState {
     this.saving = false;
     if (result.status !== LoadStatus.OK) {
       this.refusal = "message" in result ? result.message : IepWeekNarrativeText.SAVE_FAILED;
+      toast.error(this.refusal);
       return;
     }
     this.data = result.data;
     this.groups = withRest(result.data.groups);
     this.#baseline.reset();
     this.saved = true;
+    toast.success(IepWeekNarrativeText.SAVED);
   }
 }

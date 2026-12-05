@@ -4,6 +4,7 @@ import { IepWeekSendText } from "#lib/constants/copy.ts";
 import { canSendWeek } from "#lib/utils/iep-week-send.ts";
 import type { IepWeekSendRow } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
+import { toast } from "./toast.svelte.ts";
 
 // The week of the SE teacher as it stands, and the one button that sends the students that are ready.
 export class IepWeekSendState {
@@ -40,8 +41,10 @@ export class IepWeekSendState {
     this.sending = false;
     if (result.status !== LoadStatus.OK) {
       this.refusal = "message" in result ? result.message : IepWeekSendText.SEND_FAILED;
+      toast.error(this.refusal);
       return;
     }
+    toast.success(IepWeekSendText.SENT);
     await this.load(this.#week);
   }
 }
