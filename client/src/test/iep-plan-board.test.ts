@@ -107,7 +107,7 @@ describe("what to revise in a plan sent back", () => {
   it("needs a goal chosen and a note for each chosen goal", () => {
     const form = emptyRevision(goals);
     expect(canSendBack(form, false)).toBe(false);
-    form.g1!.selected = true;
+    form.g1!.field = "BOTH" as never;
     expect(canSendBack(form, false)).toBe(false);
     form.g1!.text = " Make it concrete ";
     expect(canSendBack(form, false)).toBe(true);
@@ -213,7 +213,7 @@ describe("the Plan tab", () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const goalId = "7a000000-0000-4000-8000-0000000000c1";
-    const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate" }] })];
+    const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate", strategy_support: "Picture cards" }] })];
     const fetchMock = mockApi({
       [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows })],
       [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "REVISION_REQUESTED" }] })],
@@ -224,7 +224,9 @@ describe("the Plan tab", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Request Revision" }));
     const sendBack = await screen.findByRole("button", { name: "Send Back" });
     expect(sendBack).toBeDisabled();
-    await userEvent.click(screen.getByLabelText(/Greets a classmate/));
+    expect(screen.getByText("Picture cards")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Part to Revise/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Both" }));
     await userEvent.type(await screen.findByLabelText("What to change"), "Make the strategy concrete");
     await waitFor(() => expect(sendBack).toBeEnabled());
     await userEvent.click(sendBack);

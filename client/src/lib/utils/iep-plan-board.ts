@@ -135,17 +135,21 @@ export const NOTE_FIELD_LABEL: Record<IepNoteField, IepPlanBoardText> = {
 
 export const NOTE_FIELD_OPTIONS = Object.values(IepNoteField).map((value) => ({ value, label: NOTE_FIELD_LABEL[value] }));
 
-// What the coordinator says about each goal of a plan sent back: whether it is to be revised, which part, and why.
-export type RevisionForm = Record<string, { selected: boolean; field: IepNoteField; text: string }>;
+// What the coordinator says about each goal of a plan sent back: the part to revise (none when it stays as it is), and why.
+export type RevisionForm = Record<string, { field: IepNoteField | null; text: string }>;
 
-export const emptyRevision = (goals: readonly { id: string }[]): RevisionForm => Object.fromEntries(goals.map((goal) => [goal.id, { selected: false, field: IepNoteField.BOTH, text: "" }]));
+export const emptyRevision = (goals: readonly { id: string }[]): RevisionForm => Object.fromEntries(goals.map((goal) => [goal.id, { field: null, text: "" }]));
 
-const chosen = (form: RevisionForm) => Object.entries(form).filter(([, item]) => item.selected);
+const chosen = (form: RevisionForm) => Object.entries(form).filter(([, item]) => item.field !== null);
 
-// A plan can be sent back when at least one goal is chosen and each chosen goal says what to change.
+// A plan can be sent back when at least one goal has a part to revise and each of those says what to change.
 export const canSendBack = (form: RevisionForm, sending: boolean) => !sending && chosen(form).length > 0 && chosen(form).every(([, item]) => item.text.trim() !== "");
 
-export const revisionItems = (form: RevisionForm) => chosen(form).map(([goal_id, item]) => ({ goal_id, field: item.field, text: item.text.trim() }));
+export const revisionItems = (form: RevisionForm) => chosen(form).map(([goal_id, item]) => ({ goal_id, field: item.field!, text: item.text.trim() }));
+
+// The choice of a goal that stays as it is, then each part of it.
+export const NO_CHANGE = "NONE";
+export const REVISION_PART_OPTIONS: { value: IepNoteField | typeof NO_CHANGE; label: string }[] = [{ value: NO_CHANGE, label: IepPlanBoardText.REVISION_NO_CHANGE }, ...NOTE_FIELD_OPTIONS];
 
 // The notes still open from a plan sent back, as the rows of a list popover.
 export const revisionListGroups = (notes: IepPlanBoardRow["revision_notes"]) => [
