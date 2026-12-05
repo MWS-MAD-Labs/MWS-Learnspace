@@ -173,6 +173,7 @@ model User {
   iep_notes_resolved             IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications               IepReportPublication[]
   iep_evidence_entries           IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
+  iep_week_narratives            IepWeekNarrative[]            @relation("IepWeekNarrativeAuthor")
   iep_evidence_versions          IepEvidenceVersion[]          @relation("IepEvidenceVersionAuthor")
   mtss_strategies                MtssStrategy[]
   mtss_focus_areas               MtssFocusArea[]
@@ -1169,6 +1170,21 @@ model Guardian {
 
 // What happened for a student in one week (the Monday it starts). Entries are per goal and are written while it is
 // a draft; once submitted the week is locked until a manager reopens it. version rises on every save.
+// What an SE teacher wrote about the week for groups of students, with #N for the nickname. Written into the evidence of each student when saved.
+model IepWeekNarrative {
+  id            String   @id @default(uuid()) @db.Uuid
+  author_id     String   @db.Uuid
+  author        User     @relation("IepWeekNarrativeAuthor", fields: [author_id], references: [id], onDelete: Restrict)
+  week_starting DateTime @db.Date
+  groups        Json     @default("[]")
+  version       Int      @default(1)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@unique([author_id, week_starting])
+  @@map("iep_week_narratives")
+}
+
 model IepWeeklyEvidence {
   id                 String               @id @default(uuid()) @db.Uuid
   student_id         String               @db.Uuid

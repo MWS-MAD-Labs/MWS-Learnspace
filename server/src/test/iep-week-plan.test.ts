@@ -188,3 +188,42 @@ describe("the goals to score", () => {
     expect(groups[0]!.items.map((item) => item.score)).toEqual([5]);
   });
 });
+
+describe("the words about the week for a group", () => {
+  const putNarrative = (cookie: string, body: Record<string, unknown>) => call<{ version: number; students: { id: string }[] }>("PUT", "/api/iep/week-narrative", cookie, body);
+  const group = (over: Record<string, unknown> = {}) => ({ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted two classmates", strengths: "#N stayed calm", challenges: "", special_note: null, home_school_points: ["Practice with #N"], ...over });
+
+  async function scoredWeek() {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+    const sent = statusOf((await submit(planId, WEEK_ONE, teacher)).body.data!, WEEK_ONE);
+    await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, sent.version);
+    await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: added.goals[0]!.id, score: 3 }] });
+    return { planId, teacher, goalId: added.goals[0]!.id };
+  }
+
+  it("puts the nickname for #N into the evidence and the outcome of each student", async () => {
+    const { planId, teacher, goalId } = await scoredWeek();
+    await prismaClient.student.update({ where: { id: world.id("ana") }, data: { nick_name: "Ani" } });
+
+    const saved = await putNarrative(teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [group()] });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.data!.version).toBe(1);
+    const evidence = await prismaClient.iepWeeklyEvidence.findFirstOrThrow({ where: { plan_id: planId } });
+    expect(evidence).toMatchObject({ strengths: "Ani stayed calm", home_school_points: ["Practice with Ani"] });
+    expect((await prismaClient.iepEvidenceEntry.findFirstOrThrow({ where: { goal_id: goalId } })).response_outcome).toBe("Ani greeted two classmates");
+  });
+
+  it("refuses a stale version, a student twice, and a student with no approved plan", async () => {
+    const { teacher } = await scoredWeek();
+    await putNarrative(teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [group()] });
+
+    expect((await putNarrative(teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [group()] })).status).toBe(409);
+    const ana = world.id("ana");
+    expect((await putNarrative(teacher, { week_starting: WEEK_ONE, expected_version: 1, groups: [group({ is_rest: false, student_ids: [ana] }), group({ key: "b", is_rest: false, student_ids: [ana] })] })).status).toBe(400);
+    expect((await putNarrative(teacher, { week_starting: WEEK_ONE, expected_version: 1, groups: [group({ is_rest: false, student_ids: [world.id("cy")] })] })).status).toBe(400);
+  });
+});

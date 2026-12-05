@@ -289,3 +289,25 @@ export const iepScoreBoardResponseSchema = z.object({
 });
 export type IepScoreBoard = z.infer<typeof iepScoreBoardResponseSchema>["data"];
 export type IepScoreGroup = IepScoreBoard["groups"][number];
+
+// The words about the week written once for groups of students, with #N for the nickname.
+const weekNarrativeGroupSchema = z.object({
+  key: z.string().min(1).max(64),
+  is_rest: z.boolean(),
+  student_ids: z.array(z.uuid()).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+  response_outcome: z.string().max(LIMITS.IEP_EVIDENCE_OUTCOME_MAX),
+  strengths: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
+  challenges: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
+  special_note: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable(),
+  home_school_points: z.array(z.string().max(LIMITS.IEP_HOME_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+});
+export const iepWeekNarrativeResponseSchema = z.object({
+  data: z.object({
+    week_starting: z.string(),
+    version: z.number().int().min(0),
+    students: z.array(z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX), locked: z.boolean() })).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+    groups: z.array(weekNarrativeGroupSchema).max(LIMITS.IEP_PLAN_BOARD_GROUPS_MAX),
+  }),
+});
+export type IepWeekNarrative = z.infer<typeof iepWeekNarrativeResponseSchema>["data"];
+export type IepWeekNarrativeGroup = IepWeekNarrative["groups"][number];

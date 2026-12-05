@@ -180,6 +180,7 @@ export type IepPath =
   | `/api/iep/report-queue/periods?${string}`
   | `/api/iep/weeks/${string}`
   | `/api/iep/week-scores${string}`
+  | `/api/iep/week-narrative${string}`
   | `/api/iep/weeks?${string}`
   | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`
@@ -257,6 +258,7 @@ export const iepReportQueuePath = (params: Partial<Record<IepReportQuery, string
 type IepPlanBoardPath = `/api/iep/plan-board?${string}` | "/api/iep/plan-board/goals";
 export const iepPlanBoardPath = (month: string, week?: string): IepPlanBoardPath => `/api/iep/plan-board?month=${encodeURIComponent(month)}${week ? `&week=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekScoresPath = (week?: string): IepPath => `/api/iep/week-scores${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
+export const iepWeekNarrativePath = (week?: string): IepPath => `/api/iep/week-narrative${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekSubmitPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/week-plans/${encodeURIComponent(week)}/submit`;
 export const iepWeekDecisionPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/week-plans/${encodeURIComponent(week)}/decision`;
 export const iepPlanBoardGoalsPath = (): IepPlanBoardPath => "/api/iep/plan-board/goals";

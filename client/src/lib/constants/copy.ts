@@ -3390,6 +3390,29 @@ export enum IepScoringText {
   SAVED = "Scores saved.",
 }
 
+export enum IepWeekNarrativeText {
+  TITLE = "Outcome of the Week",
+  HINT = "Write what you saw once for a group of students. Type #N where the nickname of each student goes. Scores come first; the words are put in the entry of each scored goal.",
+  LOADING = "Loading students",
+  FAILED = "The students could not be loaded.",
+  NONE = "No student has an approved plan this week.",
+  REST_NAME = "Everyone Not Named",
+  GROUP_NAME = "Group",
+  ADD_GROUP = "Add Group",
+  REMOVE_GROUP = "Remove Group",
+  STUDENTS = "Students",
+  PICK = "Choose students",
+  OUTCOME = "Response / Outcome",
+  STRENGTHS = "Strengths Observed This Week",
+  CHALLENGES = "Challenges / Areas Needing Support",
+  SPECIAL_NOTE = "Special Note",
+  HOME_POINTS = "Home-School Connection",
+  SAVE = "Save Outcome",
+  SAVED = "Outcome saved.",
+  SAVE_FAILED = "The outcome could not be saved.",
+  GROUP_NEEDS_STUDENTS = "A group needs students.",
+}
+
 export enum IepWeekPlanStatusLabel {
   DRAFT = "Draft",
   IN_REVIEW = "In Review",

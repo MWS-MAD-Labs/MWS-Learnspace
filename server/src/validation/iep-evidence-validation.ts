@@ -53,7 +53,34 @@ const entries = z
 // Scores of a week for many goals at once, one per goal; the client groups the students of a goal by score.
 const scoreOf = z.number({ error: IepErrorMessage.INVALID_SCORE }).int({ error: IepErrorMessage.INVALID_SCORE }).min(LIMITS.IEP_SCORE_MIN, IepErrorMessage.INVALID_SCORE).max(LIMITS.IEP_SCORE_MAX, IepErrorMessage.INVALID_SCORE);
 
+// The words about the week for one group of students; #N is the nickname.
+const narrativeGroup = z
+  .object({
+    key: z.string().trim().min(1).max(64),
+    is_rest: z.boolean().default(false),
+    student_ids: z.array(id()).max(LIMITS.IEP_PAGE_SIZE_MAX * 10).default([]),
+    response_outcome: z.string().trim().max(LIMITS.IEP_EVIDENCE_OUTCOME_MAX).default(""),
+    strengths: weekText(),
+    challenges: weekText(),
+    special_note: specialNote(),
+    home_school_points: homePoints(),
+  })
+  .strict();
+
 export class IepEvidenceValidation {
+  static readonly NARRATIVE = z
+    .object({
+      week_starting: week(),
+      expected_version: z.number().int().min(0),
+      groups: z.array(narrativeGroup).min(1).max(LIMITS.IEP_PLAN_BOARD_GROUPS_MAX),
+    })
+    .strict()
+    .superRefine((value, context) => {
+      const named = value.groups.flatMap((group) => group.student_ids);
+      if (new Set(named).size !== named.length) context.addIssue({ code: "custom", path: ["groups"], message: IepErrorMessage.NARRATIVE_STUDENT_TWICE });
+      if (value.groups.filter((group) => group.is_rest).length > 1) context.addIssue({ code: "custom", path: ["groups"], message: IepErrorMessage.NARRATIVE_ONE_REST });
+    });
+
   static readonly SCORES_QUERY = z.object({ week_starting: week() }).strict();
 
   static readonly SCORES = z
@@ -101,3 +128,6 @@ export type IepEvidenceRestoreRequest = z.infer<typeof IepEvidenceValidation.RES
 export type IepEvidenceReopenRequest = z.infer<typeof IepEvidenceValidation.REOPEN>;
 
 export type IepScoresRequest = z.infer<typeof IepEvidenceValidation.SCORES>;
+
+export type IepWeekNarrativeRequest = z.infer<typeof IepEvidenceValidation.NARRATIVE>;
+export type IepWeekNarrativeGroup = IepWeekNarrativeRequest["groups"][number];
