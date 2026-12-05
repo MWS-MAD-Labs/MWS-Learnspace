@@ -133,7 +133,7 @@ export const programListResponseSchema = z.object({
   }),
 });
 
-export const catalogItemSchema = z.object({ id: z.uuid(), kind: z.enum(IepCatalogKind), label: z.string(), position: z.number().int(), is_active: z.boolean(), version: z.number().int().positive() });
+export const catalogItemSchema = z.object({ id: z.uuid(), kind: z.enum(IepCatalogKind), label: z.string(), position: z.number().int(), is_active: z.boolean(), version: z.number().int().positive(), from_central: z.boolean() });
 export const catalogResponseSchema = z.object({ data: z.object({ items: z.array(catalogItemSchema) }) });
 export const catalogItemResponseSchema = z.object({ data: catalogItemSchema });
 

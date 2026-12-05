@@ -86,7 +86,7 @@ export type IepProgramListResponse = {
   can_create: boolean;
 };
 
-export type IepCatalogItemResponse = { id: string; kind: string; label: string; position: number; is_active: boolean; version: number };
+export type IepCatalogItemResponse = { id: string; kind: string; label: string; position: number; is_active: boolean; version: number; from_central: boolean };
 
 export const semesterInfo = (semester: { id: string; name: string; start_date: Date; end_date: Date }) => ({
   id: semester.id,

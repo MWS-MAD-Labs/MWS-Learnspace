@@ -36,6 +36,7 @@
         <Card>
           <section class="list" aria-labelledby="catalog-{kind}">
             <h2 id="catalog-{kind}">{IepCatalogKindLabel[kind]}</h2>
+            {#if state.fromCentral(kind)}<p class="muted">{IepCatalogText.IN_CENTRAL}</p>{/if}
             {#if state.of(kind).length === 0}<p class="muted">{IepCatalogText.EMPTY}</p>{/if}
             <ul class="items">
               {#each state.of(kind) as item (item.id)}
@@ -55,15 +56,19 @@
                   {:else}
                     <span class="label" class:off={!item.is_active}>{item.label}</span>
                     {#if !item.is_active}<Badge label={IepCatalogText.OFF} dot={false} />{/if}
-                    <span class="tools">
-                      <Button label={IepCatalogText.RENAME} variant={ButtonVariant.GHOST} onclick={() => state.startRename(item)} />
-                      <Button label={item.is_active ? IepCatalogText.TURN_OFF : IepCatalogText.TURN_ON} variant={ButtonVariant.GHOST} disabled={state.saving} onclick={() => state.toggle(item)} />
-                    </span>
+                    {#if !item.from_central}
+                      <span class="tools">
+                        <Button label={IepCatalogText.RENAME} variant={ButtonVariant.GHOST} onclick={() => state.startRename(item)} />
+                        <Button label={item.is_active ? IepCatalogText.TURN_OFF : IepCatalogText.TURN_ON} variant={ButtonVariant.GHOST} disabled={state.saving} onclick={() => state.toggle(item)} />
+                      </span>
+                    {/if}
                   {/if}
                 </li>
               {/each}
             </ul>
-            {#if state.adding === kind}
+            {#if state.fromCentral(kind)}
+              <!-- Kept in Central: nothing to add here. -->
+            {:else if state.adding === kind}
               <form
                 class="edit"
                 onsubmit={(event) => {

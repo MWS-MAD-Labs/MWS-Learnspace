@@ -66,6 +66,20 @@ describe("/iep/catalog", () => {
     expect(await within(list(IepCatalogKind.PERFORMANCE_AREA)).findByText("Seni")).toBeInTheDocument();
   });
 
+  it("keeps a list Central holds read only: no Add, Rename or Turn Off", async () => {
+    session.user = validMe({ permissions: MANAGER });
+    mockApi({ [LIST]: [ok({ items: [...CATALOG, catalogItem(IepCatalogKind.PARENT_COMMUNICATION, "Email", { from_central: true })] })] });
+    render(CatalogPage);
+    await screen.findByRole("region", { name: IepCatalogKindLabel[IepCatalogKind.PLACEMENT] });
+
+    const held = within(list(IepCatalogKind.PARENT_COMMUNICATION));
+    expect(held.getByText("Email")).toBeInTheDocument();
+    expect(held.getByText(IepCatalogText.IN_CENTRAL)).toBeInTheDocument();
+    expect(held.queryByRole("button")).toBeNull();
+    // A list Central does not hold stays editable.
+    expect(within(list(IepCatalogKind.EVALUATION_METHOD)).getByRole("button", { name: IepCatalogText.ADD })).toBeInTheDocument();
+  });
+
   it("turns an item off with the version it was read at", async () => {
     session.user = validMe({ permissions: MANAGER });
     const item = CATALOG.find((entry) => entry.label === "Portofolio")!;

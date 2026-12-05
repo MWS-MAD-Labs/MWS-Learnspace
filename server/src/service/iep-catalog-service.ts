@@ -8,9 +8,9 @@ import type { IepCatalogItemResponse } from "../model/iep-program-model";
 import { serializable } from "../utils/iep-transaction";
 import { IepErrorMessage } from "../constants/iep";
 
-type Row = { id: string; kind: IepCatalogKind; label: string; position: number; is_active: boolean; version: number };
+type Row = { id: string; kind: IepCatalogKind; label: string; position: number; is_active: boolean; version: number; central_id?: string | null };
 
-const toResponse = (row: Row): IepCatalogItemResponse => ({ id: row.id, kind: row.kind, label: row.label, position: row.position, is_active: row.is_active, version: row.version });
+const toResponse = (row: Row): IepCatalogItemResponse => ({ id: row.id, kind: row.kind, label: row.label, position: row.position, is_active: row.is_active, version: row.version, from_central: row.central_id != null });
 const keyOf = (label: string) => label.trim().toLowerCase();
 
 // The lists the IEP of a semester chooses from (placements, subjects, areas, accommodations, methods). The coordinator keeps them.
@@ -18,7 +18,7 @@ export class IepCatalogService {
   static async list(query: { kind?: IepCatalogKind; include_inactive?: "true" | "false" }): Promise<{ items: IepCatalogItemResponse[] }> {
     // The subjects are those of Central, listed by name and always on.
     const subjects = query.kind === undefined || query.kind === IepCatalogKind.SUBJECT ? await prismaClient.subject.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true }, take: LIMITS.IEP_CATALOG_ITEMS_MAX }) : [];
-    const fromCentral = subjects.map((row, index) => ({ id: row.id, kind: IepCatalogKind.SUBJECT, label: row.name, position: index + 1, is_active: true, version: 1 }));
+    const fromCentral = subjects.map((row, index) => ({ id: row.id, kind: IepCatalogKind.SUBJECT, label: row.name, position: index + 1, is_active: true, version: 1, central_id: row.id }));
     const rows = await prismaClient.iepCatalogItem.findMany({
       where: { ...(query.kind ? { kind: query.kind } : { kind: { not: IepCatalogKind.SUBJECT } }), ...(query.include_inactive === "true" ? {} : { is_active: true }) },
       orderBy: [{ kind: "asc" }, { position: "asc" }, { label: "asc" }],

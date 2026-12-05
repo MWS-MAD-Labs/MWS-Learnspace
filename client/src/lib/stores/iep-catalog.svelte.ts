@@ -29,6 +29,11 @@ export class IepCatalogState {
     this.status = result.status;
   }
 
+  // A list Central keeps is read only here.
+  fromCentral(kind: IepCatalogKind) {
+    return this.of(kind).some((item) => item.from_central);
+  }
+
   of(kind: IepCatalogKind) {
     return this.items.filter((item) => item.kind === kind);
   }

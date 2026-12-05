@@ -80,6 +80,7 @@ export const catalogItem = (kind: IepCatalogKind, label: string, over: Partial<I
   position: 1,
   is_active: true,
   version: 1,
+  from_central: false,
   ...over,
 });
 
