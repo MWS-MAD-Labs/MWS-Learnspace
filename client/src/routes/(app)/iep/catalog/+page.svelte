@@ -36,7 +36,6 @@
         <Card>
           <section class="list" aria-labelledby="catalog-{kind}">
             <h2 id="catalog-{kind}">{IepCatalogKindLabel[kind]}</h2>
-            {#if state.fromCentral(kind)}<p class="muted">{IepCatalogText.IN_CENTRAL}</p>{/if}
             {#if state.of(kind).length === 0}<p class="muted">{IepCatalogText.EMPTY}</p>{/if}
             <ul class="items">
               {#each state.of(kind) as item (item.id)}

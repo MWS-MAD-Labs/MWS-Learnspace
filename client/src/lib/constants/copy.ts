@@ -3219,7 +3219,6 @@ export enum IepCatalogText {
   TURN_OFF = "Turn Off",
   TURN_ON = "Turn On",
   OFF = "Off",
-  IN_CENTRAL = "Kept in Central. Change it there; it comes here by itself.",
   EMPTY = "Nothing in this list yet.",
   FAILED = "The lists could not be loaded.",
   ITEM = "Item",

@@ -74,7 +74,6 @@ describe("/iep/catalog", () => {
 
     const held = within(list(IepCatalogKind.PARENT_COMMUNICATION));
     expect(held.getByText("Email")).toBeInTheDocument();
-    expect(held.getByText(IepCatalogText.IN_CENTRAL)).toBeInTheDocument();
     expect(held.queryByRole("button")).toBeNull();
     // A list Central does not hold stays editable.
     expect(within(list(IepCatalogKind.EVALUATION_METHOD)).getByRole("button", { name: IepCatalogText.ADD })).toBeInTheDocument();
