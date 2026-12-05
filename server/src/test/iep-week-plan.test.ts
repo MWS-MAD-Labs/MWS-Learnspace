@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { IepErrorMessage, IepPlanStatus, IepWeekDecision } from "../constants/iep";
+import { IepEvidenceStatus, IepWeekPlanStatus } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { IepWeekPlanListResponse } from "../model/iep-week-plan-model";
+import { addDays, parseIsoDate } from "../utils/date";
+import { goal, iepWorld, MANAGER, monday, WRITER } from "./iep-world";
+
+const world = iepWorld("iepwp");
+const { api, signIn, call } = world;
+
+beforeAll(() => world.setup());
+afterAll(() => world.teardown());
+beforeEach(() => world.reset());
+
+const WEEK_ONE = monday(0);
+const WEEK_TWO = addDays(monday(0), 7);
+
+// A plan of two weeks for ana, made by hand: the system prepares plans by month.
+async function twoWeekPlan() {
+  await api.createPlan("ana", await signIn(world.teacherOne, WRITER), { period_start: WEEK_ONE });
+  const plan = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana"), period_start: parseIsoDate(WEEK_ONE) } });
+  await prismaClient.iepPlan.update({ where: { id: plan.id }, data: { weeks: 2, period_end: parseIsoDate(addDays(WEEK_ONE, 13)) } });
+  return plan.id;
+}
+
+const weeks = (planId: string, cookie: string) => call<IepWeekPlanListResponse>("GET", `/api/iep/plans/${planId}/week-plans`, cookie);
+const submit = (planId: string, week: string, cookie: string) => call<IepWeekPlanListResponse>("POST", `/api/iep/plans/${planId}/week-plans/${week}/submit`, cookie);
+const decide = (planId: string, week: string, cookie: string, decision: IepWeekDecision, version: number) => call<IepWeekPlanListResponse>("POST", `/api/iep/plans/${planId}/week-plans/${week}/decision`, cookie, { decision, expected_version: version });
+const statusOf = (list: IepWeekPlanListResponse, week: string) => list.weeks.find((entry) => entry.week_starting === week)!;
+
+describe("the plan of a week", () => {
+  it("is written for the week it is added in, and a week sees only the goals written up to it", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+
+    expect((await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).status).toBe(201);
+    expect((await api.addGoal(planId, teacher, goal({ week_starting: WEEK_TWO }))).status).toBe(201);
+
+    const list = (await weeks(planId, teacher)).body.data!;
+    expect(statusOf(list, WEEK_ONE)).toMatchObject({ status: IepWeekPlanStatus.DRAFT, goal_count: 1 });
+    expect(statusOf(list, WEEK_TWO)).toMatchObject({ status: IepWeekPlanStatus.DRAFT, goal_count: 2 });
+    const goals = await prismaClient.iepGoal.findMany({ where: { plan_id: planId }, orderBy: { created_at: "asc" }, select: { introduced_week: true, versions: { select: { week_starting: true } } } });
+    expect(goals.map((row) => row.introduced_week?.toISOString().slice(0, 10))).toEqual([WEEK_ONE, WEEK_TWO]);
+    expect(goals[1]!.versions[0]!.week_starting?.toISOString().slice(0, 10)).toBe(WEEK_TWO);
+    expect((await api.addGoal(planId, teacher, goal({ week_starting: addDays(WEEK_ONE, 30) }))).status).toBe(400);
+  });
+
+  it("scores a week on the goals written up to it, and not on those of a later week", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }));
+    await api.addGoal(planId, teacher, goal({ week_starting: WEEK_TWO }));
+    const goalsOf = async (week: string) => (await call<{ goals: unknown[] }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${week}`, teacher)).body.data!.goals.length;
+
+    expect(await goalsOf(WEEK_ONE)).toBe(1);
+    expect(await goalsOf(WEEK_TWO)).toBe(2);
+  });
+
+  it("is sent by the SE teacher and approved by the coordinator, and only then can the week be scored", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+    const save = () => call("PUT", `/api/iep/plans/${planId}/evidence`, teacher, { week_starting: WEEK_ONE, expected_version: 0, strengths: "", challenges: "", home_school_points: [], entries: [{ goal_id: added.goals[0]!.id, expected_goal_lifecycle_version: 1, score: 3, strategy_support: "x", response_outcome: "y", achievement_confirmed: false }] });
+
+    expect(await save()).toMatchObject({ status: 409, body: { errors: IepErrorMessage.EVIDENCE_NEEDS_APPROVED_WEEK } });
+    expect((await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, 1)).status).toBe(409);
+
+    const sent = (await submit(planId, WEEK_ONE, teacher)).body.data!;
+    expect(statusOf(sent, WEEK_ONE)).toMatchObject({ status: IepWeekPlanStatus.IN_REVIEW });
+    expect((await decide(planId, WEEK_ONE, teacher, IepWeekDecision.APPROVE, statusOf(sent, WEEK_ONE).version)).status).toBe(403);
+    expect((await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, 99)).status).toBe(409);
+    const approved = (await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, statusOf(sent, WEEK_ONE).version)).body.data!;
+
+    expect(statusOf(approved, WEEK_ONE)).toMatchObject({ status: IepWeekPlanStatus.APPROVED });
+    expect((await save()).status).toBe(200);
+    expect((await api.plan(planId, teacher)).body.data!.plan_status).toBe(IepPlanStatus.READY);
+  });
+
+  it("locks the goals of an approved week, and a week sent back can be written and sent again", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }));
+    const sent = (await submit(planId, WEEK_ONE, teacher)).body.data!;
+    expect(await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).toMatchObject({ status: 409, body: { errors: IepErrorMessage.WEEK_PLAN_NOT_OPEN } });
+
+    const back = (await decide(planId, WEEK_ONE, manager, IepWeekDecision.REQUEST_REVISION, statusOf(sent, WEEK_ONE).version)).body.data!;
+    expect(statusOf(back, WEEK_ONE).status).toBe(IepWeekPlanStatus.REVISION_REQUESTED);
+    expect((await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).status).toBe(201);
+    expect((await submit(planId, WEEK_ONE, teacher)).status).toBe(200);
+    expect((await submit(planId, WEEK_ONE, teacher)).status).toBe(409);
+  });
+
+  it("needs a goal with a teacher, and the scores of the week before, to be sent", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+
+    expect((await submit(planId, WEEK_ONE, teacher)).body.errors).toBe(IepErrorMessage.WEEK_PLAN_NEEDS_GOAL);
+    await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }));
+    expect((await submit(planId, WEEK_ONE, manager)).status).toBe(403);
+    expect((await submit(planId, addDays(WEEK_ONE, 3), teacher)).status).toBe(400);
+
+    expect(await submit(planId, WEEK_TWO, teacher)).toMatchObject({ status: 409, body: { errors: IepErrorMessage.WEEK_PLAN_NEEDS_PREVIOUS_WEEK } });
+    const user = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherOne.sub } });
+    await prismaClient.iepWeeklyEvidence.create({ data: { student_id: world.id("ana"), plan_id: planId, week_starting: parseIsoDate(WEEK_ONE), author_id: user.id, status: IepEvidenceStatus.SUBMITTED } });
+    expect((await submit(planId, WEEK_TWO, teacher)).status).toBe(200);
+  });
+
+  it("takes the goal of an approved week away only after the coordinator sends that week back", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+    const sent = statusOf((await submit(planId, WEEK_ONE, teacher)).body.data!, WEEK_ONE);
+    await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, sent.version);
+
+    expect((await api.deleteGoal(added.goals[0]!.id, teacher, added.goals[0]!.lifecycle_version)).status).toBe(403);
+  });
+
+  it("is approved for every week at once by the old Mark Ready, and put back by Draft", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+
+    const ready = await api.readiness(planId, manager, { expected_version: added.version, readiness: "READY" });
+    const all = (await weeks(planId, teacher)).body.data!;
+    expect(all.weeks.map((entry) => entry.status)).toEqual([IepWeekPlanStatus.APPROVED, IepWeekPlanStatus.APPROVED]);
+    await api.readiness(planId, manager, { expected_version: ready.body.data!.version, readiness: "DRAFT" });
+    expect((await weeks(planId, teacher)).body.data!.weeks.map((entry) => entry.status)).toEqual([IepWeekPlanStatus.DRAFT, IepWeekPlanStatus.DRAFT]);
+  });
+});

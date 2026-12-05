@@ -13,7 +13,8 @@ import { PhotoError, processEvidencePhoto } from "../utils/image-processing";
 import { serializable } from "../utils/iep-transaction";
 import type { IepAttachmentUploadRequest } from "../validation/iep-attachment-validation";
 import { IepAccessService } from "./iep-access-service";
-import { assertPlanWeek, assertReadyPlan, assertSchoolWeek, assertWeekStarted, evidenceForWrite, log, planForWriteIn, respond } from "./iep-evidence-service";
+import { assertWeekApproved } from "./iep-week-plan-service";
+import { assertPlanWeek, assertSchoolWeek, assertWeekStarted, evidenceForWrite, log, planForWriteIn, respond } from "./iep-evidence-service";
 
 // Only the name of the file as a person wrote it, without folders and control characters, and never longer than the column.
 export function cleanFileName(raw: string): string {
@@ -55,7 +56,7 @@ export class IepAttachmentService {
     try {
       await serializable(async (tx) => {
         const plan = await planForWriteIn(tx, planId);
-        assertReadyPlan(plan);
+        await assertWeekApproved(tx, planId, request.week_starting);
         const existing = await evidenceForWrite(tx, planId, request.week_starting);
         if (plan.closed_at !== null && !existing) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);
         if (existing?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);

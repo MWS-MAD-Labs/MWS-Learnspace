@@ -142,10 +142,10 @@ describe("goals", () => {
     expect(design.goals).toHaveLength(1);
   });
 
-  it("locks the goals of a ready plan until the coordinator puts it back to draft", async () => {
+  it("locks the goals of an approved week until the coordinator puts it back to draft", async () => {
     const { planId, design } = await api.readyPlan("ana", world.teacherOne);
     const cookie = await signIn(world.teacherOne, WRITER);
-    expect(await api.addGoal(planId, cookie)).toEqual({ status: 409, body: { errors: IepErrorMessage.PLAN_NOT_DRAFT } });
+    expect(await api.addGoal(planId, cookie)).toEqual({ status: 409, body: { errors: IepErrorMessage.WEEK_PLAN_NOT_OPEN } });
     const g = design.goals[0]!;
     expect((await api.reviseGoal(g.id, cookie, { ...goal(), expected_lifecycle_version: g.lifecycle_version })).status).toBe(409);
     const back = await api.readiness(planId, await signIn(world.coordinator, MANAGER), { expected_version: design.version, readiness: "DRAFT" });

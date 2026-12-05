@@ -6,6 +6,7 @@ import { IepReportDeliveryService } from "../service/iep-report-delivery-service
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
 import { IepWeekService } from "../service/iep-week-service";
+import { IepWeekPlanService } from "../service/iep-week-plan-service";
 import { IepWorkService } from "../service/iep-work-service";
 import { IepAttachmentService } from "../service/iep-attachment-service";
 import { IepAttachmentValidation } from "../validation/iep-attachment-validation";
@@ -158,6 +159,22 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.REOPEN, await body(c));
     return c.json({ data: await IepService.reopenGoal(params.id, request, c.get("principal")) });
+  }
+
+  static async weekPlans(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepWeekPlanService.list(params.id, c.get("principal")) });
+  }
+
+  static async submitWeekPlan(c: Ctx) {
+    const params = Validation.validate(IepValidation.WEEK_PARAMS, c.req.param());
+    return c.json({ data: await IepWeekPlanService.submit(params.id, params.week, c.get("principal")) });
+  }
+
+  static async decideWeekPlan(c: Ctx) {
+    const params = Validation.validate(IepValidation.WEEK_PARAMS, c.req.param());
+    const request = Validation.validate(IepValidation.WEEK_DECISION, await body(c));
+    return c.json({ data: await IepWeekPlanService.decide(params.id, params.week, request, c.get("principal")) });
   }
 
   static async setReadiness(c: Ctx) {

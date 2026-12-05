@@ -156,14 +156,14 @@ describe("IEP weekly evidence", () => {
       expect(res.body.errors).toBe(IepErrorMessage.VERSION_CONFLICT);
     });
 
-    it("needs a ready plan", async () => {
+    it("needs the plan of the week approved", async () => {
       const draft = await api.draftPlan("ana", teacherOne, { period_start: PLAN_START });
       planOf.ana = draft.planId;
 
       const res = await saveWeek("ana", await signIn(teacherOne, WRITER), week([entry(draft.design.goals[0]!.id)]));
 
       expect(res.status).toBe(409);
-      expect(res.body.errors).toBe(IepErrorMessage.EVIDENCE_NEEDS_READY_PLAN);
+      expect(res.body.errors).toBe(IepErrorMessage.EVIDENCE_NEEDS_APPROVED_WEEK);
     });
 
     it("refuses a week that has not started yet", async () => {

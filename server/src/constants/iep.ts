@@ -8,6 +8,12 @@ export enum IepPlanStatus {
 }
 
 // The lists of /iep a coordinator or a director works from.
+// What the coordinator decides about the plan of a week.
+export enum IepWeekDecision {
+  APPROVE = "APPROVE",
+  REQUEST_REVISION = "REQUEST_REVISION",
+}
+
 export enum IepQueue {
   ALL = "ALL",
   READY_TO_MARK = "READY_TO_MARK",
@@ -76,7 +82,8 @@ export enum IepErrorMessage {
   GOAL_TEXT_TOO_LONG = "The points together are too long: keep the goal and the strategy each within 2000 letters",
   SHORT_GOAL_NOT_FOUND = "Short term goal not found",
   SHORT_GOAL_TWICE = "A short term goal can start only one goal at a time",
-  GOAL_DELETE_DENIED = "A goal of a plan that is ready cannot be deleted. Ask the SE coordinator to put the plan back to draft first",
+  GOAL_DELETE_DENIED = "A goal of a week whose plan is approved cannot be deleted. Ask the SE coordinator to send that week back first",
+  GOAL_NOT_IN_WEEK = "This goal was written for a later week",
   GOAL_NOT_ACTIVE = "Only an active goal can get a new version",
   GOAL_NOT_ACHIEVED = "Only an achieved goal can be reopened",
   GOAL_HAS_EVIDENCE = "This goal has weekly evidence. It cannot be deleted",
@@ -104,6 +111,13 @@ export enum IepErrorMessage {
   ACHIEVEMENT_SCORE = "Only a score of 4 or 5 can confirm that a goal is achieved",
   DUPLICATE_GOAL_ENTRY = "A goal can appear only once in a week",
   EVIDENCE_NEEDS_READY_PLAN = "Evidence can be written once the IEP is ready",
+  EVIDENCE_NEEDS_APPROVED_WEEK = "The plan of this week must be approved before it is scored",
+  WEEK_PLAN_NOT_OPEN = "The plan of this week is in review or approved, so its goals cannot be changed",
+  WEEK_PLAN_NOT_SUBMITTABLE = "The plan of this week is not a draft or a revision",
+  WEEK_PLAN_NOT_IN_REVIEW = "The plan of this week is not waiting for a decision",
+  WEEK_PLAN_NEEDS_GOAL = "Write at least one active goal that someone is responsible for before sending the plan",
+  WEEK_PLAN_OPEN_NOTES = "Resolve the notes of the coordinator before sending the plan",
+  WEEK_PLAN_NEEDS_PREVIOUS_WEEK = "Submit the scores of the week before first",
   EVIDENCE_NEEDS_ENTRY = "Add at least one goal before submitting",
   EVIDENCE_NEEDS_WEEK_NOTES = "Write the strengths, the challenges and at least one point for the home before submitting",
   EVIDENCE_NOT_FOUND = "No draft was saved for this week",

@@ -935,6 +935,14 @@ enum IepReadiness {
   READY
 }
 
+// Where the plan of one week stands: written by the SE teacher, reviewed by the coordinator, then the week can be scored.
+enum IepWeekPlanStatus {
+  DRAFT
+  IN_REVIEW
+  REVISION_REQUESTED
+  APPROVED
+}
+
 enum IepGoalStatus {
   ACTIVE
   ACHIEVED
@@ -946,6 +954,9 @@ enum IepAction {
   GOAL_REVISED
   GOAL_REOPENED
   READINESS_CHANGED
+  WEEK_SUBMITTED
+  WEEK_APPROVED
+  WEEK_REVISION_REQUESTED
   EVIDENCE_SUBMITTED
   EVIDENCE_REOPENED
   GOAL_ACHIEVED
@@ -1017,6 +1028,7 @@ model IepPlan {
   changes        IepChange[]
   notes          IepPlanNote[]
   evidence       IepWeeklyEvidence[]
+  week_plans     IepWeekPlan[]
   reports        IepReport[]
   created_at     DateTime            @default(now())
   updated_at     DateTime            @updatedAt
@@ -1026,6 +1038,25 @@ model IepPlan {
 }
 
 // A goal of a plan. Its words live in versions that never change; lifecycle_version rises with every new version or reopening.
+// The plan of one week of a plan: the goals the week works on, reviewed by the coordinator before the week is scored. A week
+// that has no row yet is a draft nobody has opened.
+model IepWeekPlan {
+  id            String            @id @default(uuid()) @db.Uuid
+  plan_id       String            @db.Uuid
+  plan          IepPlan           @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  week_starting DateTime          @db.Date
+  status        IepWeekPlanStatus @default(DRAFT)
+  version       Int               @default(1)
+  submitted_at  DateTime?
+  decided_by_id String?           @db.Uuid
+  decided_at    DateTime?
+  created_at    DateTime          @default(now())
+  updated_at    DateTime          @updatedAt
+
+  @@unique([plan_id, week_starting])
+  @@map("iep_week_plans")
+}
+
 model IepGoal {
   id                String             @id @default(uuid()) @db.Uuid
   plan_id           String             @db.Uuid
@@ -1033,6 +1064,8 @@ model IepGoal {
   status            IepGoalStatus      @default(ACTIVE)
   lifecycle_version Int                @default(1)
   achieved_at       DateTime?
+  // The week the goal was first written in. Null is the first week of its plan.
+  introduced_week   DateTime?          @db.Date
   // The first goal of the chain this goal carries on: a goal carried into the next week is the same goal. Null for the first one.
   origin_goal_id    String?            @db.Uuid
   origin            IepGoal?           @relation("IepGoalChain", fields: [origin_goal_id], references: [id], onDelete: SetNull)
@@ -1056,6 +1089,8 @@ model IepGoalVersion {
   version          Int
   goal_text        String             @db.VarChar(2000)
   strategy_support String             @db.VarChar(2000)
+  // The week these words were written for. Null is the first week of the plan.
+  week_starting    DateTime?          @db.Date
   // The short term goal of the IEP of the semester the words come from. Null for a goal written without one.
   short_goal_id    String?            @db.Uuid
   created_by_id    String             @db.Uuid

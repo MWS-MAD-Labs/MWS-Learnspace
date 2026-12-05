@@ -1,5 +1,5 @@
 import { IepPlanBoardSkip } from "../constants/iep";
-import { IepGoalStatus, IepReadiness } from "../generated/prisma/client";
+import { IepGoalStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepPlanBoardApplied, IepPlanBoardResponse, IepPlanBoardRow } from "../model/iep-board-model";
@@ -10,6 +10,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepBoardGoalsRequest, IepBoardQuery } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepService } from "./iep-service";
+import { currentWeekOf, isOpenWeek } from "./iep-week-plan-service";
 
 const monthDays = (month: string) => {
   const start = parseIsoDate(`${month}-01`);
@@ -25,7 +26,7 @@ export class IepPlanBoardService {
     const plans = await prismaClient.iepPlan.findMany({
       where: { student_id: { in: students.map((student) => student.id) }, period_start: { gte: start, lte: end } },
       orderBy: { period_start: "asc" },
-      select: { id: true, student_id: true, period_start: true, readiness: true, closed_at: true },
+      select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true, readiness: true, closed_at: true },
     });
     const active = await prismaClient.iepGoal.groupBy({ by: ["plan_id"], where: { plan_id: { in: plans.map((plan) => plan.id) }, status: IepGoalStatus.ACTIVE }, _count: { _all: true } });
     const activeOf = new Map(active.map((row) => [row.plan_id, row._count._all]));
@@ -41,7 +42,7 @@ export class IepPlanBoardService {
         plan_id: plan.id,
         plan_status: planStatusOf(plan),
         active_goal_count: activeOf.get(plan.id) ?? 0,
-        fillable: plan.readiness === IepReadiness.DRAFT && plan.closed_at === null,
+        fillable: plan.closed_at === null && (await isOpenWeek(prismaClient, plan.id, currentWeekOf(plan))),
         previous_goal_count: previous,
       });
     }
@@ -68,12 +69,13 @@ export class IepPlanBoardService {
     const applied: IepPlanBoardApplied["applied"] = [];
     await serializable(async (tx) => {
       for (const target of targets) {
-        const plan = await tx.iepPlan.findFirst({ where: { student_id: target.student_id, period_start: { gte: start, lte: end } }, orderBy: { period_start: "asc" }, select: { id: true, readiness: true, closed_at: true } });
+        const plan = await tx.iepPlan.findFirst({ where: { student_id: target.student_id, period_start: { gte: start, lte: end } }, orderBy: { period_start: "asc" }, select: { id: true, period_start: true, period_end: true, weeks: true, closed_at: true } });
         if (!plan) {
           skipped.push({ student_id: target.student_id, reason: IepPlanBoardSkip.NO_PLAN });
           continue;
         }
-        if (plan.readiness !== IepReadiness.DRAFT || plan.closed_at !== null) {
+        const week = currentWeekOf(plan);
+        if (plan.closed_at !== null || !(await isOpenWeek(tx, plan.id, week))) {
           skipped.push({ student_id: target.student_id, reason: IepPlanBoardSkip.PLAN_NOT_FILLABLE });
           continue;
         }
@@ -86,7 +88,7 @@ export class IepPlanBoardService {
           continue;
         }
         const owners = reachable.get(target.student_id)!.supports;
-        await IepService.writeGoals(tx, plan.id, target.student_id, fresh.map((goal) => ({ ...goal, short_goal_id: null })), owners, principal);
+        await IepService.writeGoals(tx, plan.id, target.student_id, fresh.map((goal) => ({ ...goal, short_goal_id: null })), owners, principal, week);
         applied.push({ student_id: target.student_id, plan_id: plan.id, goal_count: fresh.length });
       }
     });

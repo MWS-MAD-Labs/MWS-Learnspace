@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { IepBoardErrorMessage, IepErrorMessage, IepPlanStatus, IepQueue } from "../constants/iep";
+import { IepBoardErrorMessage, IepErrorMessage, IepPlanStatus, IepQueue, IepWeekDecision } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepReadiness } from "../generated/prisma/client";
+import { isoDate } from "./date-validation";
 
 const id = () => z.uuid(IepErrorMessage.INVALID_ID);
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -25,6 +26,8 @@ const goalFields = {
   strategy_points: points(),
   // The short term goal of the IEP of the semester this goal comes from; null when it is written without one.
   short_goal_id: id().nullable().default(null),
+  // The week of the plan the goal is written for; the current week when left out.
+  week_starting: isoDate(IepErrorMessage.INVALID_WEEK).optional(),
 };
 
 // The points of the goal and of the strategy are kept as one text each, which holds IEP_TEXT_MAX letters.
@@ -37,6 +40,8 @@ const withinColumns = (value: { goal_points: string[]; strategy_points: string[]
 
 export class IepValidation {
   static readonly PARAMS = z.object({ id: id() }).strict();
+  static readonly WEEK_PARAMS = z.object({ id: id(), week: isoDate(IepErrorMessage.INVALID_WEEK) }).strict();
+  static readonly WEEK_DECISION = z.object({ decision: z.enum(IepWeekDecision), expected_version: z.number().int().positive() }).strict();
 
   static readonly LIST_QUERY = z
     .object({
@@ -132,4 +137,5 @@ export type IepGoalVersionRequest = z.infer<typeof IepValidation.GOAL_VERSION>;
 export type IepDeleteGoalQuery = z.infer<typeof IepValidation.DELETE_GOAL_QUERY>;
 export type IepNoteRequest = z.infer<typeof IepValidation.NOTE>;
 export type IepReopenRequest = z.infer<typeof IepValidation.REOPEN>;
+export type IepWeekDecisionRequest = z.infer<typeof IepValidation.WEEK_DECISION>;
 export type IepReadinessRequest = z.infer<typeof IepValidation.READINESS>;
