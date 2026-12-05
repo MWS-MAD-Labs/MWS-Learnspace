@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { Plus } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-  import { ButtonVariant, BadgeTone, IconButtonSize } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonSize } from "#lib/constants/ui.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
   import { canAddGroup, monthOptions } from "#lib/utils/iep-plan-board.ts";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
@@ -31,7 +30,7 @@
       <div class="intro">
         <div class="intro-head">
           <h2>{IepPlanBoardText.GROUPS_TITLE}</h2>
-          {#if canAddGroup(board.groups)}<IconButton label={IepPlanBoardText.ADD_GROUP} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => board.addGroup()} />{/if}
+          {#if canAddGroup(board.groups)}<Button label={IepPlanBoardText.ADD_GROUP} size={ButtonSize.COMPACT} onclick={() => board.addGroup()} />{/if}
         </div>
         <p>{IepPlanBoardText.GROUPS_HINT}</p>
       </div>
