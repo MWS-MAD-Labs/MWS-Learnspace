@@ -158,6 +158,14 @@ describe("the queues", () => {
     expect(item.ready_to_mark).toBe(false);
   });
 
+  it("finds students by part of the name, whatever the case, and refuses a search that is too long", async () => {
+    const cookie = await signIn(world.coordinator, MANAGER);
+
+    expect(names(await list(cookie, "?search=aNa"))).toEqual(["Ana"]);
+    expect(names(await list(cookie, "?search=zzz"))).toEqual([]);
+    expect((await list(cookie, `?search=${"a".repeat(101)}`)).status).toBe(400);
+  });
+
   it("lists only the students ready to be marked in that queue, and counts each queue", async () => {
     await api.draftPlan("ana", world.teacherOne);
     const dee = await api.draftPlan("dee", world.teacherTwo);

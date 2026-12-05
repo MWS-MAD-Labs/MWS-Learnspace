@@ -1,45 +1,123 @@
 import { ResponseError } from "../error/response-error";
 import { AuthErrorMessage } from "../constants/auth";
-import { DEFAULT_REVIEW_CHAIN, REVIEW_STAGE_PERMISSION } from "../constants/class-narrative";
-import { ReviewStage } from "../generated/prisma/client";
+import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
+import { LIMITS } from "../constants/limits";
+import { ClassNarrativeStatus, ReviewKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ReviewChainResponse } from "../model/class-narrative-model";
+import type { ReviewCandidateResponse, ReviewChainResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
-import type { SetReviewChainRequest } from "../validation/class-narrative-validation";
+import type { SetReviewPhasesRequest } from "../validation/class-narrative-validation";
 import { UnitScopeService } from "./unit-scope-service";
 
-// The stages a narrative goes through with the editor, per unit: SD may have three reviewers one after the other and TK two.
+type Phases = ReviewChainResponse["phases"];
+
+// The phases of a unit; a unit without any has one phase held by whoever has report.manage (fallback).
+export type ReviewChain = { fallback: boolean; phases: Phases };
+
+const FALLBACK: ReviewChain = { fallback: true, phases: [] };
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+export const phaseSelect = { select: { kind: true, position: true, reviewers: { select: { user: { select: { id: true, full_name: true, email: true } } } } }, orderBy: { position: "asc" as const } };
+
+type PhaseRow = { kind?: ReviewKind; position: number; reviewers: { user: { id: string; full_name: string | null; email: string } }[] };
+
+// The phases a narrative goes through with the editor, per unit: SD may have three phases one after the other, each with its reviewers, and TK two.
 export class ReviewChainService {
-  // The chain of the unit of a class, or the coordinator only.
-  static async forClass(classId: string): Promise<readonly ReviewStage[]> {
-    const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit: { select: { review_chain: { select: { stages: true } } } } } } } });
-    return ReviewChainService.read(klass.grade.unit?.review_chain?.stages);
+  static read(rows: PhaseRow[] | undefined): ReviewChain {
+    if (!rows || rows.length === 0) return FALLBACK;
+    return { fallback: false, phases: rows.map((row) => ({ position: row.position, reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) })) };
   }
 
-  static read(stages: readonly ReviewStage[] | undefined): readonly ReviewStage[] {
-    return stages && stages.length > 0 ? stages : DEFAULT_REVIEW_CHAIN;
+  // Every kind of document of a unit with its phases, in the order of the kinds; a kind with none has an empty list.
+  static chains(rows: PhaseRow[] | undefined) {
+    return Object.values(ReviewKind).map((kind) => ({ kind, phases: ReviewChainService.read(rows?.filter((row) => row.kind === kind)).phases }));
   }
 
-  // The stage that holds the narrative, kept inside the chain if the unit shortened it meanwhile.
-  static current(chain: readonly ReviewStage[], index: number): ReviewStage {
-    return chain[Math.min(index, chain.length - 1)]!;
+  static async forUnit(unitId: string | null, kind: ReviewKind = ReviewKind.CLASS_REPORT): Promise<ReviewChain> {
+    if (!unitId) return FALLBACK;
+    return ReviewChainService.read(await prismaClient.unitReviewPhase.findMany({ where: { unit_id: unitId, kind }, ...phaseSelect }));
   }
 
-  static may(principal: AuthPrincipal, stage: ReviewStage) {
-    return principal.user.permissions.includes(REVIEW_STAGE_PERMISSION[stage]);
+  // Whether the unit of the student has phases for this kind of IEP report: then the report is reviewed through its narrative, by those phases.
+  // Where it has none the report keeps the earlier review (coordinator, then director) until that is taken away.
+  static async reviewedByNarrative(studentId: string, kind: ReviewKind): Promise<boolean> {
+    const student = await prismaClient.student.findUnique({ where: { id: studentId }, select: { class: { select: { grade: { select: { unit_id: true } } } } } });
+    const unitId = student?.class?.grade.unit_id;
+    return unitId ? (await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind } })) > 0 : false;
   }
 
-  static async forUnit(unitId: string): Promise<ReviewChainResponse> {
-    const row = await prismaClient.unitReviewChain.findUnique({ where: { unit_id: unitId }, select: { stages: true } });
-    return { unit_id: unitId, stages: [...ReviewChainService.read(row?.stages)] };
+  // The chain of the unit of a class.
+  static async forClass(classId: string): Promise<ReviewChain> {
+    const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } });
+    return ReviewChainService.forUnit(klass.grade.unit_id);
   }
 
-  static async set(unitId: string, request: SetReviewChainRequest, principal: AuthPrincipal): Promise<ReviewChainResponse> {
+  static count(chain: ReviewChain) {
+    return Math.max(1, chain.phases.length);
+  }
+
+  // The phase that holds the narrative, kept inside the chain if the unit shortened it meanwhile.
+  static current(chain: ReviewChain, index: number) {
+    return Math.min(index, ReviewChainService.count(chain) - 1);
+  }
+
+  // Who reviews in a phase: its reviewers, or, with no phases set, whoever has report.manage.
+  static may(chain: ReviewChain, phase: number, userId: string, permissions: readonly string[]) {
+    if (chain.fallback) return permissions.includes(Permission.REPORT_MANAGE);
+    return chain.phases[phase]?.reviewers.some((reviewer) => reviewer.id === userId) ?? false;
+  }
+
+  // The reviewers of a phase that still have to approve; the fallback phase needs only one approval.
+  static pending(chain: ReviewChain, phase: number, approved: ReadonlySet<string>) {
+    if (chain.fallback) return approved.size > 0 ? 0 : 1;
+    return (chain.phases[phase]?.reviewers ?? []).filter((reviewer) => !approved.has(reviewer.id)).length;
+  }
+
+  static async unitInScope(unitId: string, principal: AuthPrincipal) {
     if (!principal.user.permissions.includes(Permission.REPORT_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     if (!UnitScopeService.includesUnit(await UnitScopeService.of(principal), unitId)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
-    if ((await prismaClient.unit.count({ where: { id: unitId } })) === 0) throw new ResponseError(404, "Unit not found");
-    await prismaClient.unitReviewChain.upsert({ where: { unit_id: unitId }, create: { unit_id: unitId, stages: request.stages, updated_by_id: principal.user.id }, update: { stages: request.stages, updated_by_id: principal.user.id } });
-    return ReviewChainService.forUnit(unitId);
+    const unit = await prismaClient.unit.findUnique({ where: { id: unitId }, select: { central_id: true } });
+    if (!unit) throw new ResponseError(404, "Unit not found");
+    return unit;
+  }
+
+  // What a person needs to review a kind of document: to read class reports, or the IEP.
+  static readPermission(kind: ReviewKind) {
+    return kind === ReviewKind.CLASS_REPORT ? Permission.REPORT_READ : Permission.IEP_READ;
+  }
+
+  // The people who can review in a unit: they read that kind of document and are of that unit, or see every unit.
+  static async candidates(unitId: string, kind: ReviewKind, principal: AuthPrincipal): Promise<ReviewCandidateResponse[]> {
+    const unit = await ReviewChainService.unitInScope(unitId, principal);
+    const users = await prismaClient.user.findMany({
+      where: { permissions: { has: ReviewChainService.readPermission(kind) }, OR: [{ unit_central_id: unit.central_id }, { permissions: { has: Permission.SCOPE_ORGANIZATION } }] },
+      select: { id: true, full_name: true, email: true },
+      take: LIMITS.REVIEW_CANDIDATES_MAX,
+    });
+    return users.map((user) => ({ id: user.id, name: user.full_name ?? user.email })).sort(byName);
+  }
+
+  static async get(unitId: string, kind: ReviewKind = ReviewKind.CLASS_REPORT): Promise<ReviewChainResponse> {
+    const chain = await ReviewChainService.forUnit(unitId, kind);
+    return { unit_id: unitId, kind, phases: chain.phases };
+  }
+
+  static async set(unitId: string, request: SetReviewPhasesRequest, principal: AuthPrincipal): Promise<ReviewChainResponse> {
+    await ReviewChainService.unitInScope(unitId, principal);
+    const wanted = request.phases.flatMap((phase) => phase.reviewer_ids);
+    const allowed = new Set((await ReviewChainService.candidates(unitId, request.kind, principal)).map((candidate) => candidate.id));
+    if (wanted.some((id) => !allowed.has(id))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_INVALID);
+    await prismaClient.$transaction(async (tx) => {
+      await tx.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: request.kind } });
+      for (const [position, phase] of request.phases.entries()) {
+        await tx.unitReviewPhase.create({ data: { unit_id: unitId, kind: request.kind, position, updated_by_id: principal.user.id, reviewers: { create: phase.reviewer_ids.map((user_id) => ({ user_id })) } } });
+      }
+      // A narrative with the editor starts again from the first phase: its approvals were for another chain. The IEP narratives do the same in their own service.
+      if (request.kind !== ReviewKind.CLASS_REPORT) return;
+      const open = { status: ClassNarrativeStatus.EDITOR_REVIEW, class: { grade: { unit_id: unitId } } };
+      await tx.classNarrativeApproval.deleteMany({ where: { narrative: open } });
+      await tx.classNarrative.updateMany({ where: open, data: { review_phase: 0, version: { increment: 1 } } });
+    });
+    return ReviewChainService.get(unitId, request.kind);
   }
 }

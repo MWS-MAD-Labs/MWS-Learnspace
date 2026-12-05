@@ -122,7 +122,7 @@ describe("the subjects of a class for its monthly report", () => {
     expect(grade.subjects).toEqual([{ id: art, name: testSubject("Art"), scale: "EXPLORING" }]);
     expect(res.body.data!.subjects.map((row) => row.name)).toEqual(expect.arrayContaining([testSubject("Art"), testSubject("Math")]));
     // A unit with no chain of its own has the coordinator only.
-    expect(res.body.data!.units.find((row) => row.id === grade.unit?.id)).toMatchObject({ stages: ["COORDINATOR"] });
+    expect(res.body.data!.units.find((row) => row.id === grade.unit?.id)).toMatchObject({ phases: [] });
     expect((await call("GET", "/api/grades", await signIn(homeroom))).status).toBe(403);
   });
 

@@ -65,4 +65,22 @@ describe("narrative validation", () => {
     expect(V.RESET.safeParse({ field: "accomplishments", subject_id: ANA }).success).toBe(true);
     expect(V.RESET.safeParse({ field: "accomplishments" }).success).toBe(true);
   });
+
+  it("takes review phases that hold distinct reviewers, within the limits", () => {
+    const ids = Array.from({ length: LIMITS.REVIEWERS_PER_PHASE_MAX + 1 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    const phase = (...reviewer_ids: string[]) => ({ reviewer_ids });
+    expect(V.SET_PHASES.safeParse({ phases: [phase(ANA, BIMA)] }).success).toBe(true);
+    expect(V.SET_PHASES.safeParse({ phases: [phase(ANA), phase(BIMA)] }).success).toBe(true);
+    expect(V.SET_PHASES.safeParse({ phases: [] }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ phases: [phase()] }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ phases: [phase(ANA, ANA)] }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ phases: [phase(ANA), phase(ANA)] }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ phases: [phase("not-an-id")] }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ phases: [phase(...ids)] }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ phases: [{ reviewer_ids: [ANA], extra: 1 }] }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ phases: [phase(ANA)], extra: 1 }).success).toBe(false);
+    const many = Array.from({ length: LIMITS.REVIEW_PHASES_MAX + 1 }, (_, i) => phase(ids[i]!));
+    expect(V.SET_PHASES.safeParse({ phases: many }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ phases: many.slice(0, LIMITS.REVIEW_PHASES_MAX) }).success).toBe(true);
+  });
 });

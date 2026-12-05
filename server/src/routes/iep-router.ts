@@ -4,6 +4,7 @@ import { LIMITS } from "../constants/limits";
 import { IepController } from "../controller/iep-controller";
 import { IepProgramController } from "../controller/iep-program-controller";
 import { IepNarrativeController } from "../controller/iep-narrative-controller";
+import { IepReportNarrativeController } from "../controller/iep-report-narrative-controller";
 import { authMiddleware } from "../middleware/auth-middleware";
 import {
   requireAnyPermission,
@@ -13,7 +14,7 @@ import {
   readLimiterMiddleware,
   writeLimiterMiddleware,
 } from "../middleware/rate-limiter";
-import { IepErrorMessage, IepReviewStage } from "../constants/iep";
+import { IepErrorMessage } from "../constants/iep";
 import { Permission } from "../permissions";
 import type { AuthVariables } from "../type/hono-context";
 
@@ -31,10 +32,7 @@ const canWrite = [
   authMiddleware,
   requirePermission(Permission.USE, Permission.IEP_WRITE),
 ] as const;
-const canApprove = [
-  authMiddleware,
-  requirePermission(Permission.USE, Permission.IEP_APPROVE),
-] as const;
+// The counts of the lists of the coordinator and the director; the queue of the reports a reviewer waits on is open to everyone who reads the IEP.
 const canReview = [
   authMiddleware,
   requirePermission(Permission.USE),
@@ -86,6 +84,10 @@ iepRouter.post(
   (c) => IepController.addGoals(c),
 );
 // The weekly work of the SE teacher: the students whose evidence of this week is still to write.
+// The students of the SE teacher together: the charts of the overview, and the plan of a month written for many of them at once.
+iepRouter.get("/overview", readLimiterMiddleware, ...canRead, (c) => IepController.overview(c));
+iepRouter.get("/plan-board", readLimiterMiddleware, ...canRead, (c) => IepController.planBoard(c));
+iepRouter.post("/plan-board/goals", writeLimiterMiddleware, ...canWrite, (c) => IepController.applyPlanBoard(c));
 iepRouter.get("/work", readLimiterMiddleware, ...canWrite, (c) =>
   IepController.work(c),
 );
@@ -104,9 +106,6 @@ iepRouter.get("/queue-counts", readLimiterMiddleware, ...canReview, (c) =>
 );
 iepRouter.post("/plans/:id/notes", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.addNote(c),
-);
-iepRouter.put("/revision-items/:id/resolved", writeLimiterMiddleware, ...canWrite, (c) =>
-  IepController.resolveRevisionItem(c),
 );
 iepRouter.put("/notes/:id/resolve", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.resolveNote(c),
@@ -177,7 +176,8 @@ iepRouter.post(
 );
 
 // Reports: the queue first, so "report-queue" is never read as an id.
-iepRouter.get("/report-queue", readLimiterMiddleware, ...canReview, (c) =>
+iepRouter.get("/report-queue/periods", readLimiterMiddleware, ...canRead, (c) => IepController.reportPeriods(c));
+iepRouter.get("/report-queue", readLimiterMiddleware, ...canRead, (c) =>
   IepController.reportQueue(c),
 );
 iepRouter.get("/plans/:id/progress", readLimiterMiddleware, ...canRead, (c) =>
@@ -198,27 +198,13 @@ iepRouter.delete("/reports/:id", writeLimiterMiddleware, ...canWrite, (c) =>
 iepRouter.get("/reports/:id", readLimiterMiddleware, ...canRead, (c) =>
   IepController.report(c),
 );
-iepRouter.put("/reports/:id/narrative", writeLimiterMiddleware, ...canWrite, (c) =>
-  IepController.setReportNarrative(c),
-);
-iepRouter.post(
-  "/reports/:id/submit",
-  writeLimiterMiddleware,
-  ...canWrite,
-  (c) => IepController.submitReport(c),
-);
-iepRouter.post(
-  "/reports/:id/coordinator-decision",
-  writeLimiterMiddleware,
-  ...canManage,
-  (c) => IepController.decideReport(c, IepReviewStage.COORDINATOR),
-);
-iepRouter.post(
-  "/reports/:id/director-decision",
-  writeLimiterMiddleware,
-  ...canApprove,
-  (c) => IepController.decideReport(c, IepReviewStage.DIRECTOR),
-);
+// The narrative of a report: the SE teacher writes its cards, the reviewers of the phases of the unit decide (the service checks who may).
+iepRouter.get("/reports/:id/narrative", readLimiterMiddleware, ...canRead, (c) => IepReportNarrativeController.get(c));
+iepRouter.get("/reports/:id/narrative/reviews", readLimiterMiddleware, ...canRead, (c) => IepReportNarrativeController.reviews(c));
+iepRouter.put("/reports/:id/narrative/sections/:part", writeLimiterMiddleware, ...canWrite, (c) => IepReportNarrativeController.save(c));
+iepRouter.post("/reports/:id/narrative/sections/:part/done", writeLimiterMiddleware, ...canWrite, (c) => IepReportNarrativeController.done(c));
+iepRouter.post("/reports/:id/narrative/sections/:part/reopen", writeLimiterMiddleware, ...canWrite, (c) => IepReportNarrativeController.reopen(c));
+iepRouter.post("/reports/:id/narrative/decision", writeLimiterMiddleware, ...canRead, (c) => IepReportNarrativeController.decide(c));
 iepRouter.post(
   "/reports/:id/publish",
   writeLimiterMiddleware,

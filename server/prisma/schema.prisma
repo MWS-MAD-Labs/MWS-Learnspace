@@ -120,6 +120,10 @@ model User {
   id                             String                        @id @default(uuid()) @db.Uuid
   narratives_created             ClassNarrative[]              @relation("ClassNarrativeCreatedBy")
   narrative_reviews              ClassNarrativeReview[]        @relation("ClassNarrativeReviewedBy")
+  narrative_approvals            ClassNarrativeApproval[]      @relation("ClassNarrativeApprovedBy")
+  iep_narrative_approvals        IepNarrativeApproval[]        @relation("IepNarrativeApprovedBy")
+  iep_narrative_reviews          IepNarrativeReview[]          @relation("IepNarrativeReviewedBy")
+  review_phase_seats             UnitReviewPhaseReviewer[]     @relation("UnitReviewPhaseReviewer")
   narrative_edits                ClassNarrativeSubject[]       @relation("ClassNarrativeSubjectEditedBy")
   narrative_groups_edited        ClassNarrativeGroup[]         @relation("ClassNarrativeGroupEditedBy")
   custom_edits                   ClassReportCustomEdit[]       @relation("ClassReportCustomEditedBy")
@@ -258,36 +262,58 @@ model IepWeek {
 // Units, grades, classes, subjects and teaching assignments come from the
 // class sync. Units, grades and subjects are never deleted.
 model Unit {
-  id           String           @id @default(uuid()) @db.Uuid
-  central_id   String           @unique @db.VarChar(64)
-  name         String           @db.VarChar(100)
-  grades       Grade[]
-  school_hours SchoolHour[]
-  review_chain UnitReviewChain?
-  synced_at    DateTime
-  created_at   DateTime         @default(now())
-  updated_at   DateTime         @updatedAt
+  id            String            @id @default(uuid()) @db.Uuid
+  central_id    String            @unique @db.VarChar(64)
+  name          String            @db.VarChar(100)
+  grades        Grade[]
+  school_hours  SchoolHour[]
+  review_phases UnitReviewPhase[]
+  synced_at     DateTime
+  created_at    DateTime          @default(now())
+  updated_at    DateTime          @updatedAt
 
   @@map("units")
 }
 
-// The stages a narrative of the classes of a unit goes through once it is with the editor, in this order; a unit without one has the coordinator only.
-enum ReviewStage {
-  COORDINATOR
-  VICE_PRINCIPAL
-  PRINCIPAL
+// The phases a narrative of the classes of a unit goes through once it is with the editor, one after the other; a unit without any has one phase held by report.manage.
+// A phase passes when every reviewer in it approved.
+// The documents a unit sets the phases of the review for: the narrative of a class, and the narrative of each kind of IEP report.
+enum ReviewKind {
+  CLASS_REPORT
+  IEP_WEEKLY
+  IEP_MONTHLY
+  IEP_MID_SEMESTER
+  IEP_SEMESTER
 }
 
-model UnitReviewChain {
-  id            String        @id @default(uuid()) @db.Uuid
-  unit_id       String        @unique @db.Uuid
-  unit          Unit          @relation(fields: [unit_id], references: [id], onDelete: Cascade)
-  stages        ReviewStage[]
-  updated_by_id String?       @db.Uuid
-  updated_at    DateTime      @updatedAt
-  created_at    DateTime      @default(now())
+model UnitReviewPhase {
+  id            String                    @id @default(uuid()) @db.Uuid
+  unit_id       String                    @db.Uuid
+  unit          Unit                      @relation(fields: [unit_id], references: [id], onDelete: Cascade)
+  // The document whose review this phase belongs to.
+  kind          ReviewKind                @default(CLASS_REPORT)
+  // 0 is the first phase.
+  position      Int
+  reviewers     UnitReviewPhaseReviewer[]
+  updated_by_id String?                   @db.Uuid
+  updated_at    DateTime                  @updatedAt
+  created_at    DateTime                  @default(now())
 
-  @@map("unit_review_chains")
+  @@unique([unit_id, kind, position])
+  @@map("unit_review_phases")
+}
+
+model UnitReviewPhaseReviewer {
+  id         String          @id @default(uuid()) @db.Uuid
+  phase_id   String          @db.Uuid
+  phase      UnitReviewPhase @relation(fields: [phase_id], references: [id], onDelete: Cascade)
+  user_id    String          @db.Uuid
+  user       User            @relation("UnitReviewPhaseReviewer", fields: [user_id], references: [id], onDelete: Cascade)
+  created_at DateTime        @default(now())
+
+  @@unique([phase_id, user_id])
+  @@index([user_id])
+  @@map("unit_review_phase_reviewers")
 }
 
 model Grade {
@@ -953,6 +979,8 @@ enum IepReportStatus {
   REVISION_REQUESTED
   DIRECTOR_REVIEW
   APPROVED
+  // The narrative of the report is with the reviewers of the phases of the unit.
+  EDITOR_REVIEW
 }
 
 enum IepPublicationStatus {
@@ -1244,6 +1272,7 @@ model IepPlanNote {
 // change so a stale action is refused.
 model IepReport {
   id             String                 @id @default(uuid()) @db.Uuid
+  narrative      IepNarrative?
   student_id     String                 @db.Uuid
   student        Student                @relation(fields: [student_id], references: [id], onDelete: Restrict)
   // The plan a weekly report belongs to: a plan holds the weeks of a month, and each week has its own weekly report.
@@ -2222,28 +2251,29 @@ enum ClassNarrativeDecision {
 }
 
 model ClassNarrative {
-  id              String                  @id @default(uuid()) @db.Uuid
-  // Which stage of the review chain of the unit holds the narrative while it is with the editor (0 is the first).
-  review_stage    Int                     @default(0)
-  class_id        String                  @db.Uuid
-  class           Class                   @relation(fields: [class_id], references: [id], onDelete: Restrict)
-  kind            ClassReportKind         @default(MONTHLY)
+  id              String                   @id @default(uuid()) @db.Uuid
+  // Which phase of the review of the unit holds the narrative while it is with the editor (0 is the first).
+  review_phase    Int                      @default(0)
+  class_id        String                   @db.Uuid
+  class           Class                    @relation(fields: [class_id], references: [id], onDelete: Restrict)
+  kind            ClassReportKind          @default(MONTHLY)
   // The first day of the month, or of the semester for a Mid Semester or Semester report.
-  month           DateTime                @db.Date
-  semester_id     String?                 @db.Uuid
-  semester        Semester?               @relation(fields: [semester_id], references: [id], onDelete: Restrict)
-  status          ClassNarrativeStatus    @default(DRAFT)
-  version         Int                     @default(1)
+  month           DateTime                 @db.Date
+  semester_id     String?                  @db.Uuid
+  semester        Semester?                @relation(fields: [semester_id], references: [id], onDelete: Restrict)
+  status          ClassNarrativeStatus     @default(DRAFT)
+  version         Int                      @default(1)
   // The homeroom summary of a monthly narrative (highlights and the parts of the homeroom teacher, by group): its version, and when the homeroom teacher marked it as done.
-  summary_version Int                     @default(0)
+  summary_version Int                      @default(0)
   summary_done_at DateTime?
-  created_by_id   String                  @db.Uuid
-  created_by      User                    @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
+  created_by_id   String                   @db.Uuid
+  created_by      User                     @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
   subjects        ClassNarrativeSubject[]
   groups          ClassNarrativeGroup[]
   reviews         ClassNarrativeReview[]
-  created_at      DateTime                @default(now())
-  updated_at      DateTime                @updatedAt
+  approvals       ClassNarrativeApproval[]
+  created_at      DateTime                 @default(now())
+  updated_at      DateTime                 @updatedAt
 
   @@unique([class_id, kind, month])
   @@map("class_narratives")
@@ -2313,8 +2343,8 @@ model ClassNarrativeReview {
   narrative_id      String                 @db.Uuid
   narrative         ClassNarrative         @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
   decision          ClassNarrativeDecision
-  // The stage of the review chain the decision was made at; null for a decision before the chain existed or by the writers.
-  stage             ReviewStage?
+  // The phase of the review the decision was made at (0 is the first); null for a decision by the writers.
+  phase             Int?
   comment           String                 @default("") @db.VarChar(2000)
   narrative_version Int
   actor_id          String                 @db.Uuid
@@ -2323,6 +2353,20 @@ model ClassNarrativeReview {
 
   @@index([narrative_id, created_at])
   @@map("class_narrative_reviews")
+}
+
+// A reviewer approved the phase the narrative is in; cleared when the narrative goes back to the writers or is submitted again.
+model ClassNarrativeApproval {
+  id           String         @id @default(uuid()) @db.Uuid
+  narrative_id String         @db.Uuid
+  narrative    ClassNarrative @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  phase        Int
+  user_id      String         @db.Uuid
+  user         User           @relation("ClassNarrativeApprovedBy", fields: [user_id], references: [id], onDelete: Restrict)
+  created_at   DateTime       @default(now())
+
+  @@unique([narrative_id, phase, user_id])
+  @@map("class_narrative_approvals")
 }
 
 // A part of the report of a student that was written for that student and so differs from the narrative: kept with why, and kept when the narrative is approved again.
@@ -2344,4 +2388,92 @@ model ClassReportCustomEdit {
 
   @@unique([student_report_id, subject_key, field])
   @@map("class_report_custom_edits")
+}
+
+// The narrative of an IEP report: the cards the SE teacher writes, then the review by the phases of the unit, one after the other, each passing when all its reviewers approved.
+enum IepNarrativeStatus {
+  DRAFT
+  EDITOR_REVIEW
+  REVISION_REQUESTED
+  APPROVED
+}
+
+enum IepNarrativePart {
+  STRENGTHS
+  CHALLENGES
+  SPECIAL_NOTE
+  HOME_SCHOOL_POINTS
+  NARRATIVE
+  GOAL_NOTES
+  RECOMMENDATIONS
+}
+
+enum IepNarrativeDecision {
+  SUBMITTED
+  APPROVED
+  REVISION_REQUESTED
+}
+
+model IepNarrative {
+  id           String                 @id @default(uuid()) @db.Uuid
+  report_id    String                 @unique @db.Uuid
+  report       IepReport              @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  status       IepNarrativeStatus     @default(DRAFT)
+  // Which phase of the review of the unit holds the narrative while it is with the reviewers (0 is the first).
+  review_phase Int                    @default(0)
+  version      Int                    @default(1)
+  sections     IepNarrativeSection[]
+  approvals    IepNarrativeApproval[]
+  reviews      IepNarrativeReview[]
+  created_at   DateTime               @default(now())
+  updated_at   DateTime               @updatedAt
+
+  @@map("iep_narratives")
+}
+
+// One card. The four of a week keep their words in the evidence of that week, so their value stays empty here and only done_at is used.
+model IepNarrativeSection {
+  id           String           @id @default(uuid()) @db.Uuid
+  narrative_id String           @db.Uuid
+  narrative    IepNarrative     @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  part         IepNarrativePart
+  value        Json?
+  version      Int              @default(1)
+  done_at      DateTime?
+  created_at   DateTime         @default(now())
+  updated_at   DateTime         @updatedAt
+
+  @@unique([narrative_id, part])
+  @@map("iep_narrative_sections")
+}
+
+// A reviewer approved the phase the narrative is in; cleared when it goes back to the writer or is sent again.
+model IepNarrativeApproval {
+  id           String       @id @default(uuid()) @db.Uuid
+  narrative_id String       @db.Uuid
+  narrative    IepNarrative @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  phase        Int
+  user_id      String       @db.Uuid
+  user         User         @relation("IepNarrativeApprovedBy", fields: [user_id], references: [id], onDelete: Restrict)
+  created_at   DateTime     @default(now())
+
+  @@unique([narrative_id, phase, user_id])
+  @@map("iep_narrative_approvals")
+}
+
+model IepNarrativeReview {
+  id                String               @id @default(uuid()) @db.Uuid
+  narrative_id      String               @db.Uuid
+  narrative         IepNarrative         @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  decision          IepNarrativeDecision
+  // The phase the decision was made at (0 is the first); null when the writer sent it.
+  phase             Int?
+  comment           String               @default("") @db.VarChar(2000)
+  narrative_version Int
+  actor_id          String               @db.Uuid
+  actor             User                 @relation("IepNarrativeReviewedBy", fields: [actor_id], references: [id], onDelete: Restrict)
+  created_at        DateTime             @default(now())
+
+  @@index([narrative_id, created_at])
+  @@map("iep_narrative_reviews")
 }

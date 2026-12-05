@@ -96,7 +96,8 @@ export class IepProgramService {
       if (!writer) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
       if (row.status !== "DRAFT") throw new ResponseError(409, IepProgramErrorMessage.NOT_DRAFT);
     }
-    const next = section === IepProgramSection.GOALS ? withIds(data as IepProgramSections[IepProgramSection.GOALS]) : data;
+    const named = section === IepProgramSection.SERVICES ? await IepProgramService.nameSubjects(data as IepProgramSections[IepProgramSection.SERVICES], sectionsOf(row)[IepProgramSection.SERVICES]) : data;
+    const next = section === IepProgramSection.GOALS ? withIds(named as IepProgramSections[IepProgramSection.GOALS]) : named;
     await IepProgramService.assertChoices(section, next, sectionsOf(row));
     await serializable(async (tx) => {
       const current = await tx.iepProgram.findUnique({ where: { id }, select: { version: true, status: true, content: true } });
@@ -171,6 +172,23 @@ export class IepProgramService {
     const row = await prismaClient.iepProgram.findUnique({ where: { id }, select: programSelect });
     if (!row) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
     return row;
+  }
+
+  // Each subject with an id must be a subject of Central, and its name is the one Central has, or the one the document already kept for it.
+  private static async nameSubjects(next: IepProgramSections[IepProgramSection.SERVICES], stored: IepProgramSections[IepProgramSection.SERVICES]): Promise<IepProgramSections[IepProgramSection.SERVICES]> {
+    const ids = next.subjects.flatMap((item) => (item.subject_id === null ? [] : [item.subject_id]));
+    if (ids.length === 0) return next;
+    const found = new Map((await prismaClient.subject.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((row) => [row.id, row.name]));
+    const kept = new Map(stored.subjects.flatMap((item) => (item.subject_id === null ? [] : [[item.subject_id, item.subject] as const])));
+    return {
+      ...next,
+      subjects: next.subjects.map((item) => {
+        if (item.subject_id === null) return item;
+        const name = kept.get(item.subject_id) ?? found.get(item.subject_id);
+        if (name === undefined) throw new ResponseError(400, IepProgramErrorMessage.NOT_IN_LIST);
+        return { ...item, subject: name };
+      }),
+    };
   }
 
   private static async assertChoices(section: IepProgramSection, next: IepProgramSections[IepProgramSection], stored: IepProgramSections) {

@@ -1,12 +1,10 @@
-import { IepReviewCommand, IepReviewStage } from "../constants/iep";
-import { IepReadiness, IepReportStatus } from "../generated/prisma/client";
+import { IepReadiness } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepEvidenceService } from "../service/iep-evidence-service";
-import { IepReportReviewService } from "../service/iep-report-review-service";
+import { reviewIepByNarrative } from "./iep-narrative-flow";
 import { planUnits } from "../utils/iep-plan-period";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
-import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
 import { IepWeekService } from "../service/iep-week-service";
 import { parseIsoDate } from "../utils/date";
@@ -51,12 +49,10 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
     await IepEvidenceService.save(planId, { week_starting: week, expected_version: 0, entries, ...weekNotes }, teacher);
     await IepEvidenceService.submit(planId, { week_starting: week, expected_version: 1, entries, ...weekNotes }, teacher);
   };
-  // The weekly report was built when the week was submitted; it is sent and approved by the coordinator, which ends its review.
+  // The weekly report was built when the week was submitted; its narrative goes through the coordinator, which ends its review.
   const approve = async (week: string) => {
-    const report = await IepReportService.get((await prismaClient.iepReport.findFirstOrThrow({ where: { plan_id: planId, period_start: parseIsoDate(week) }, select: { id: true } })).id, teacher);
-    // Submitting the week already sent it to the coordinator; one that was not is sent now.
-    const sent = report.status === IepReportStatus.COORDINATOR_REVIEW ? report : await IepReportService.submit(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
-    await IepReportReviewService.decide(sent.id, IepReviewStage.COORDINATOR, { command: IepReviewCommand.APPROVE, expected_version: sent.version, expected_report_version_id: sent.current.id }, coordinator);
+    const report = await prismaClient.iepReport.findFirstOrThrow({ where: { plan_id: planId, period_start: parseIsoDate(week) }, select: { id: true } });
+    await reviewIepByNarrative({ reportId: report.id, writer: teacher, reviewers: [[coordinator]] });
   };
 
   const outcomes: [string, string][] = [

@@ -42,7 +42,7 @@ import type {
 } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
-import { reviewStatusesOf } from "./iep-report-review-service";
+import { awaitingReportIds } from "./iep-report-review-service";
 
 const has = (principal: AuthPrincipal, permission: Permission) => principal.user.permissions.includes(permission);
 
@@ -85,12 +85,12 @@ export function currentPlanOf<T extends { period_start: Date; period_end: Date }
 // The IEP of each student a person may reach, and the plans of one student with their goals and their versions.
 export class IepService {
   static async list(query: IepListQuery, principal: AuthPrincipal): Promise<IepStudentListResponse> {
-    const waiting = reviewStatusesOf(principal);
+    const waiting = await awaitingReportIds(principal);
     const queue = query.queue ?? IepQueue.ALL;
     const today = todayIn(SCHOOL_TIME_ZONE);
     const reach = await IepAccessService.reach(principal);
     const candidates = await prismaClient.student.findMany({
-      where: { AND: [reach, ...(queue === IepQueue.REPORTS_TO_REVIEW ? [{ iep_reports: { some: { status: { in: waiting } } } }] : [])] },
+      where: { AND: [reach, ...(query.search ? [{ OR: [{ full_name: { contains: query.search, mode: "insensitive" as const } }, { nis: { contains: query.search, mode: "insensitive" as const } }] }] : []), ...(queue === IepQueue.REPORTS_TO_REVIEW ? [{ iep_reports: { some: { id: { in: waiting } } } }] : [])] },
       orderBy: [{ full_name: "asc" }, { id: "asc" }],
       select: { id: true, iep_plans: { select: { id: true, period_start: true, period_end: true, readiness: true, closed_at: true } } },
     });
@@ -116,7 +116,7 @@ export class IepService {
     const plans = await prismaClient.iepPlan.findMany({ where: { id: { in: planIds } }, include: planInclude });
     const planById = new Map(plans.map((plan) => [plan.id, plan]));
     const calendar = await IepWeekService.calendar(prismaClient);
-    const counts = await prismaClient.iepReport.groupBy({ by: ["student_id"], where: { student_id: { in: pageIds }, status: { in: waiting } }, _count: { _all: true } });
+    const counts = await prismaClient.iepReport.groupBy({ by: ["student_id"], where: { student_id: { in: pageIds }, id: { in: waiting } }, _count: { _all: true } });
     const awaiting = new Map(counts.map((row) => [row.student_id, row._count._all]));
     const openNotes = new Map(
       (await prismaClient.iepPlanNote.groupBy({ by: ["plan_id"], where: { plan_id: { in: planIds }, resolved_at: null }, _count: { _all: true } })).map((row) => [row.plan_id, row._count._all]),
@@ -177,7 +177,7 @@ export class IepService {
     const reach = await IepAccessService.reach(principal);
     const [all, reports, readyIds] = await Promise.all([
       prismaClient.student.count({ where: reach }),
-      prismaClient.student.count({ where: { AND: [reach, { iep_reports: { some: { status: { in: reviewStatusesOf(principal) } } } }] } }),
+      prismaClient.student.count({ where: { AND: [reach, { iep_reports: { some: { id: { in: await awaitingReportIds(principal) } } } }] } }),
       IepService.readyToMarkPlanIds(principal),
     ]);
     // Students, not plans: one with plans waiting in several weeks counts once.
@@ -291,16 +291,21 @@ export class IepService {
       IepService.assertOpen(current);
       const student = await tx.student.findUniqueOrThrow({ where: { id: plan.student_id }, select: studentSelect });
       if (student.supports.length === 0) throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
-      for (const request of requests) {
-        await assertShortGoalOf(tx, plan.student_id, request.short_goal_id);
-        const goal = await tx.iepGoal.create({ data: { plan_id: planId } });
-        // The student has one SE teacher, and the goal is theirs whoever writes it.
-        await IepService.createVersion(tx, goal.id, 1, request, student.supports, principal);
-        await log(tx, planId, goal.id, IepAction.GOAL_ADDED, principal);
-      }
-      await tx.iepPlan.update({ where: { id: planId }, data: { version: { increment: 1 } } });
+      await IepService.writeGoals(tx, planId, plan.student_id, requests, student.supports, principal);
     });
     return IepService.design(prismaClient, plan.student_id, planId, principal);
+  }
+
+  // The goals are made in the plan one after the other, and the plan moves on one version. The student has one SE teacher, and the goal is theirs
+  // whoever writes it. Used for one student and for the plan written for many.
+  static async writeGoals(tx: Tx, planId: string, studentId: string, requests: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id">[], owners: Owner[], principal: Actor) {
+    for (const request of requests) {
+      await assertShortGoalOf(tx, studentId, request.short_goal_id);
+      const goal = await tx.iepGoal.create({ data: { plan_id: planId } });
+      await IepService.createVersion(tx, goal.id, 1, request, owners, principal);
+      await log(tx, planId, goal.id, IepAction.GOAL_ADDED, principal);
+    }
+    await tx.iepPlan.update({ where: { id: planId }, data: { version: { increment: 1 } } });
   }
 
   static async reviseGoal(goalId: string, request: IepGoalVersionRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
+import { IepAdaptation, IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
 import { Permission } from "../permissions";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramListResponse, IepProgramResponse, IepCatalogItemResponse } from "../model/iep-program-model";
@@ -93,6 +93,27 @@ describe("writing a section", () => {
     expect((await section(id, IepProgramSection.HOME, await signIn(world.coordinator, MANAGER), 2, { items: [] })).status).toBe(403);
   });
 
+  it("takes a subject only from Central, by its id, and keeps the name it had when chosen", async () => {
+    const { teacher, id } = await started();
+    const services = (subjects: unknown[]) => ({ subjects, non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } });
+    const chosen = await prismaClient.subject.upsert({ where: { name_key: "test iep pick" }, create: { name_key: "test iep pick", name: "Test IEP Pick", synced_at: new Date() }, update: {} });
+    try {
+      // A subject Central does not have is refused, and so is a name written by hand.
+      expect((await section(id, IepProgramSection.SERVICES, teacher, 1, services([{ subject_id: "00000000-0000-4000-8000-000000000000", subject: "Nope", adaptation: null }]))).status).toBe(400);
+      expect((await section(id, IepProgramSection.SERVICES, teacher, 1, services([{ subject_id: null, subject: "Written By Hand", adaptation: null }]))).status).toBe(400);
+      // The name is the one Central has, whatever the client sends.
+      const saved = await section(id, IepProgramSection.SERVICES, teacher, 1, services([{ subject_id: chosen.id, subject: "Other Name", adaptation: "OPTION" }]));
+      expect(saved.status).toBe(200);
+      expect(saved.body.data!.content.SERVICES.subjects).toEqual([{ subject_id: chosen.id, subject: "Test IEP Pick", adaptation: IepAdaptation.OPTION }]);
+      // Central renames it: the IEP keeps the name it was chosen with.
+      await prismaClient.subject.update({ where: { id: chosen.id }, data: { name: "Renamed In Central" } });
+      const again = await section(id, IepProgramSection.SERVICES, teacher, 2, services([{ subject_id: chosen.id, subject: "Renamed In Central", adaptation: "MODIFICATION" }]));
+      expect(again.body.data!.content.SERVICES.subjects).toEqual([{ subject_id: chosen.id, subject: "Test IEP Pick", adaptation: IepAdaptation.MODIFICATION }]);
+    } finally {
+      await prismaClient.subject.deleteMany({ where: { name_key: "test iep pick" } });
+    }
+  });
+
   it("takes a choice only from the list of the school, or one that was already in the document", async () => {
     const { teacher, id } = await started();
     const placement = (label: string) => ({ need_basis: null, placement: label });
@@ -134,7 +155,7 @@ describe("the way an IEP goes", () => {
   // The sections the coordinator needs, written into the stored content (their choices come from the list of the school, which these tests do not fill).
   const rest = {
     [IepProgramSection.PERFORMANCE]: { assessments: "Reading check", areas: [] },
-    [IepProgramSection.SERVICES]: { subjects: [{ subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
+    [IepProgramSection.SERVICES]: { subjects: [{ subject_id: null, subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
     [IepProgramSection.SCHEDULE]: { services: [{ name: "One on one", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" }] },
     [IepProgramSection.MEASURES]: { methods: [], other: "Portfolio", communication: [] },
     [IepProgramSection.HOME]: { items: [{ title: "Focus", text: "Set one target" }] },
@@ -356,18 +377,33 @@ describe("the lists of the school", () => {
     const list = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=EVALUATION_METHOD", await signIn(world.teacherOne, WRITER));
     expect(list.body.data!.items.map((item) => item.label)).toContain("Portofolio");
 
-    const created = await call<IepCatalogItemResponse>("POST", "/api/iep/catalog", coordinator, { kind: "SUBJECT", label: "Test Seni" });
+    const created = await call<IepCatalogItemResponse>("POST", "/api/iep/catalog", coordinator, { kind: "ACCOMMODATION_ENVIRONMENT", label: "Test Seni" });
     expect(created.status).toBe(201);
-    expect((await call("POST", "/api/iep/catalog", coordinator, { kind: "SUBJECT", label: "test seni" })).status).toBe(409);
+    expect((await call("POST", "/api/iep/catalog", coordinator, { kind: "ACCOMMODATION_ENVIRONMENT", label: "test seni" })).status).toBe(409);
     const renamed = await call<IepCatalogItemResponse>("PUT", `/api/iep/catalog/${created.body.data!.id}`, coordinator, { label: "Test Seni Rupa", expected_version: 1 });
     expect(renamed.body.data).toMatchObject({ label: "Test Seni Rupa", version: 2 });
     expect((await call("PUT", `/api/iep/catalog/${created.body.data!.id}`, coordinator, { label: "Test Lagi", expected_version: 1 })).status).toBe(409);
     const off = await call<IepCatalogItemResponse>("PUT", `/api/iep/catalog/${created.body.data!.id}/active`, coordinator, { is_active: false, expected_version: 2 });
     expect(off.body.data!.is_active).toBe(false);
-    const active = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=SUBJECT", coordinator);
+    const active = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=ACCOMMODATION_ENVIRONMENT", coordinator);
     expect(active.body.data!.items.map((item) => item.label)).not.toContain("Test Seni Rupa");
-    const all = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=SUBJECT&include_inactive=true", coordinator);
+    const all = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=ACCOMMODATION_ENVIRONMENT&include_inactive=true", coordinator);
     expect(all.body.data!.items.map((item) => item.label)).toContain("Test Seni Rupa");
+  });
+
+  it("take the subjects from Central: they are listed from the subjects synced and cannot be added here", async () => {
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    await prismaClient.subject.upsert({ where: { name_key: "test iep subject" }, create: { name_key: "test iep subject", name: "Test IEP Subject", synced_at: new Date() }, update: {} });
+    try {
+      const list = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog?kind=SUBJECT", coordinator);
+      expect(list.body.data!.items.map((item) => item.label)).toContain("Test IEP Subject");
+      // The list of every kind does not repeat them.
+      const every = await call<{ items: IepCatalogItemResponse[] }>("GET", "/api/iep/catalog", coordinator);
+      expect(every.body.data!.items.filter((item) => item.kind === "SUBJECT").map((item) => item.label)).toContain("Test IEP Subject");
+      expect((await call("POST", "/api/iep/catalog", coordinator, { kind: "SUBJECT", label: "Test Seni" })).status).toBe(400);
+    } finally {
+      await prismaClient.subject.deleteMany({ where: { name_key: "test iep subject" } });
+    }
   });
 
   it("are changed by the coordinator only", async () => {

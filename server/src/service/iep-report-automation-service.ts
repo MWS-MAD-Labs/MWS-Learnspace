@@ -1,4 +1,4 @@
-import { IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepNarrativeStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { shortGoalLinksOf } from "./iep-short-goal";
 import { buildSnapshot, buildSummarySnapshot, coverageHash, summaryHash, type IepReportSnapshot } from "../model/iep-report-model";
@@ -29,6 +29,10 @@ async function store(tx: Prisma.TransactionClient, existing: ReportCore | null, 
     where: { id: existing.id },
     data: { status: IepReportStatus.GENERATED, period_end: base.period_end, version: { increment: 1 }, versions: { create: { version_number: existing.versions[0]!.version_number + 1, ...version } } },
   });
+  // Its narrative starts over with it: no card is done and nobody has approved, so it is written and sent again.
+  await tx.iepNarrativeApproval.deleteMany({ where: { narrative: { report_id: existing.id } } });
+  await tx.iepNarrativeSection.updateMany({ where: { narrative: { report_id: existing.id } }, data: { done_at: null } });
+  await tx.iepNarrative.updateMany({ where: { report_id: existing.id }, data: { status: IepNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 } } });
 }
 
 // Reports are made by the system as the work is done: the weekly one when the week is submitted, the monthly, mid semester and

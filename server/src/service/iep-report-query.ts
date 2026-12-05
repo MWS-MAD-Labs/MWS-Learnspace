@@ -18,17 +18,13 @@ import {
   summaryHash,
   type ReportRow,
 } from "../model/iep-report-model";
-import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
 import { IepAccessService } from "./iep-access-service";
-import { IepCoverageService } from "./iep-coverage-service";
 
 type Db = Prisma.TransactionClient | typeof prismaClient;
 
-const has = (principal: AuthPrincipal, permission: Permission) => principal.user.permissions.includes(permission);
-
 // Where a report is in review, so nobody changes it under the reviewer.
-export const IN_REVIEW: IepReportStatus[] = [IepReportStatus.COORDINATOR_REVIEW, IepReportStatus.DIRECTOR_REVIEW];
+export const IN_REVIEW: IepReportStatus[] = [IepReportStatus.EDITOR_REVIEW, IepReportStatus.COORDINATOR_REVIEW, IepReportStatus.DIRECTOR_REVIEW];
 
 type Period = { student_id: string; period_start: Date; period_end: Date };
 
@@ -86,17 +82,6 @@ export async function staleIds(db: Db, all: readonly (Period & { id: string; pla
       .map((report) => report.id),
   ]);
 }
-
-// Whether the report has all it waits for: the weeks of its plan are written, or the weekly reports of its days are approved.
-const readyToSend = async (report: ReportRow) => {
-  try {
-    await IepCoverageService.assertReportReady(report);
-    return true;
-  } catch (error) {
-    if (error instanceof ResponseError) return false;
-    throw error;
-  }
-};
 
 const periodEnded = (periodEnd: Date) => formatIsoDate(periodEnd) < todayIn(SCHOOL_TIME_ZONE);
 
@@ -213,8 +198,6 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
   const people = await reportPeople(prismaClient, report.student_id);
   const waiting = published ? await prismaClient.iepReportNotice.count({ where: { publication_id: published.id, state: { not: IepNoticeState.SENT } } }) : 0;
   const ended = periodEnded(report.period_end);
-  // Sent as soon as the weeks it stands on are written, not at the end of its days.
-  const ready = await readyToSend(report);
   return {
     id: report.id,
     student: report.student,
@@ -245,10 +228,6 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
       items: review.items.map((item) => ({ id: item.id, target: item.target, ref: item.ref, comment: item.comment, resolved: item.resolved_at !== null })),
     })),
     period_ended: ended,
-    can_submit: canWrite && !stale && ready && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
-    can_review:
-      (report.status === IepReportStatus.COORDINATOR_REVIEW && has(principal, Permission.IEP_MANAGE)) ||
-      (report.status === IepReportStatus.DIRECTOR_REVIEW && has(principal, Permission.IEP_APPROVE)),
     publication: published
       ? {
           id: published.id,
@@ -263,8 +242,6 @@ export async function toResponse(report: ReportRow, principal: AuthPrincipal): P
     delivery: deliveryOf(report, published, guardianCount, canWrite),
     // An approved report whose evidence did not change, not yet published in this version, with a guardian to show it to.
     can_resend: canWrite && waiting > 0,
-    can_edit_narrative:
-      canWrite && report.plan_id === null && report.report_type !== IepReportType.WEEKLY && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED),
     can_publish:
       canWrite &&
       report.status === IepReportStatus.APPROVED &&

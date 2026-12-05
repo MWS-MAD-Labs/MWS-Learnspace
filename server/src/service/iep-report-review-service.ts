@@ -1,112 +1,46 @@
-import { AuthErrorMessage } from "../constants/auth";
-import { IepErrorMessage, IepReportQueue, IepReviewCommand, IepReviewStage, IepRevisionMessage, isDeliveredBySchedule } from "../constants/iep";
-import { ResponseError } from "../error/response-error";
-import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReportStatus, IepReportType, IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepErrorMessage, IepReportQueue } from "../constants/iep";
+import { IepAction, IepEvidenceStatus, IepGoalStatus, IepNarrativeStatus, IepReportStatus, type IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
+import { formatIsoDate, parseIsoDate } from "../utils/date";
 import type { AuthPrincipal } from "../model/auth-model";
-import { reportInclude, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
-import { Permission } from "../permissions";
-import { serializable } from "../utils/iep-transaction";
-import type { IepReportDecisionRequest, IepReportQueueQuery } from "../validation/iep-report-validation";
-import { logger } from "../lib/logger";
+import { reportInclude, type IepReportPeriodsResponse, type IepReportQueueResponse } from "../model/iep-report-model";
+import type { IepReportQueueQuery } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
-import { IepRevisionService } from "./iep-revision-service";
-import { IepReportAutomationService } from "./iep-report-automation-service";
-import { IepCoverageService } from "./iep-coverage-service";
 import { LIMITS } from "../constants/limits";
 import { log } from "./iep-evidence-service";
-import { IepReportDeliveryService } from "./iep-report-delivery-service";
-import { loadReadableReport, loadReport, reportCore, staleIds, toItem, toResponse } from "./iep-report-query";
+import { IEP_NARRATIVE_PARTS, IEP_REVIEW_KIND } from "../constants/iep-narrative";
+import { ReviewChainService } from "./review-chain-service";
+import { staleIds, toItem } from "./iep-report-query";
 
-const PERMISSION: Record<IepReviewStage, Permission> = {
-  [IepReviewStage.COORDINATOR]: Permission.IEP_MANAGE,
-  [IepReviewStage.DIRECTOR]: Permission.IEP_APPROVE,
-};
-
-// The report status that waits for each stage.
-const WAITING: Record<IepReviewStage, IepReportStatus> = {
-  [IepReviewStage.COORDINATOR]: IepReportStatus.COORDINATOR_REVIEW,
-  [IepReviewStage.DIRECTOR]: IepReportStatus.DIRECTOR_REVIEW,
-};
-
-// The report statuses that wait for this person: the stage of each review permission they hold, none for others.
-export const reviewStatusesOf = (principal: AuthPrincipal): IepReportStatus[] =>
-  Object.values(IepReviewStage)
-    .filter((stage) => principal.user.permissions.includes(PERMISSION[stage]))
-    .map((stage) => WAITING[stage]);
-
-function assertMay(stage: IepReviewStage, principal: AuthPrincipal) {
-  if (!principal.user.permissions.includes(PERMISSION[stage])) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+// The ids of the reports that wait for this person: in review, in a phase of the unit where they are a reviewer who has not approved yet.
+export async function awaitingReportIds(principal: AuthPrincipal): Promise<string[]> {
+  const rows = await prismaClient.iepReport.findMany({
+    where: { status: IepReportStatus.EDITOR_REVIEW, narrative: { is: { status: IepNarrativeStatus.EDITOR_REVIEW } }, student: await IepAccessService.reach(principal) },
+    select: { id: true, report_type: true, student: { select: { class: { select: { grade: { select: { unit_id: true } } } } } }, narrative: { select: { review_phase: true, approvals: { where: { user_id: principal.user.id }, select: { phase: true } } } } },
+    take: LIMITS.IEP_REVIEW_AWAITING_MAX,
+  });
+  const chains = new Map<string, Awaited<ReturnType<typeof ReviewChainService.forUnit>>>();
+  const ids: string[] = [];
+  for (const row of rows) {
+    const unitId = row.student.class?.grade.unit_id ?? null;
+    const kind = IEP_REVIEW_KIND[row.report_type];
+    const key = `${unitId}:${kind}`;
+    if (!chains.has(key)) chains.set(key, await ReviewChainService.forUnit(unitId, kind));
+    const chain = chains.get(key)!;
+    if (chain.fallback || !row.narrative) continue;
+    const phase = ReviewChainService.current(chain, row.narrative.review_phase);
+    if (row.narrative.approvals.some((approval) => approval.phase === phase)) continue;
+    if (chain.phases[phase]?.reviewers.some((reviewer) => reviewer.id === principal.user.id)) ids.push(row.id);
+  }
+  return ids;
 }
 
-// What the decision is called in the trail, which tells the stage it was made in.
-const DECIDED: Record<IepReviewStage, Record<IepReviewCommand, IepReviewDecision>> = {
-  [IepReviewStage.COORDINATOR]: {
-    [IepReviewCommand.APPROVE]: IepReviewDecision.COORDINATOR_APPROVED,
-    [IepReviewCommand.REQUEST_REVISION]: IepReviewDecision.COORDINATOR_REVISION_REQUESTED,
-  },
-  [IepReviewStage.DIRECTOR]: {
-    [IepReviewCommand.APPROVE]: IepReviewDecision.DIRECTOR_APPROVED,
-    [IepReviewCommand.REQUEST_REVISION]: IepReviewDecision.DIRECTOR_REVISION_REQUESTED,
-  },
-};
-
-// A weekly report ends with the coordinator; the monthly, mid semester and semester ones go on to the director.
-const afterCoordinator = (report: { report_type: IepReportType }) => (report.report_type === IepReportType.WEEKLY ? IepReportStatus.APPROVED : IepReportStatus.DIRECTOR_REVIEW);
-
-// The review of reports: the coordinator first, then the director for the periodic ones.
+// The review of IEP reports is the review of their narrative (IepReportNarrativeService); this keeps what is left around it: a week opened again
+// when its report is sent back, and the queue of the reports a reviewer is to look at.
 export class IepReportReviewService {
-  static async decide(reportId: string, stage: IepReviewStage, request: IepReportDecisionRequest, principal: AuthPrincipal): Promise<IepReportResponse> {
-    assertMay(stage, principal);
-    const found = await loadReadableReport(reportId, principal);
-    if (request.command === IepReviewCommand.APPROVE) await IepCoverageService.assertReportReady(found);
-    // A revision point by point is for the weekly report, whose week the teacher writes again; the others are told in words.
-    const items = request.command === IepReviewCommand.REQUEST_REVISION ? (request.items ?? []) : [];
-    if (items.length > 0 && found.report_type !== IepReportType.WEEKLY) throw new ResponseError(400, IepRevisionMessage.WEEKLY_ONLY);
-    await serializable(async (tx) => {
-      const report = await reportCore(tx, reportId);
-      if (report.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-      if (report.versions[0]!.id !== request.expected_report_version_id) throw new ResponseError(409, IepErrorMessage.REPORT_VERSION_MISMATCH);
-      if (report.status !== WAITING[stage]) throw new ResponseError(409, IepErrorMessage.REPORT_NOT_IN_REVIEW);
-      const approving = request.command === IepReviewCommand.APPROVE;
-      // A report whose evidence changed cannot be approved, but a revision can still be asked.
-      if (approving && (await staleIds(tx, [report])).has(report.id)) throw new ResponseError(409, IepErrorMessage.REPORT_STALE);
-      const next = !approving ? IepReportStatus.REVISION_REQUESTED : stage === IepReviewStage.COORDINATOR ? afterCoordinator(report) : IepReportStatus.APPROVED;
-      // A report that ends in approval is scheduled for the guardians once it is approved for good (the coordinator for the weekly one, the
-      // director for the one of the semester); a revision at any stage takes the schedule away.
-      const delivery = !isDeliveredBySchedule(report.report_type) ? {} : next === IepReportStatus.APPROVED ? IepReportDeliveryService.scheduled(report.period_end) : !approving ? IepReportDeliveryService.cleared() : {};
-      await tx.iepReport.update({ where: { id: reportId }, data: { status: next, version: { increment: 1 }, ...delivery } });
-      if (items.length > 0) await IepRevisionService.assertTargets(tx, report.plan_id!, report.period_start, items);
-      const comment = request.command === IepReviewCommand.REQUEST_REVISION ? ((request.comment ?? "") === "" ? null : request.comment!) : null;
-      const review = await tx.iepReportReview.create({
-        data: {
-          report_id: reportId,
-          report_version_id: report.versions[0]!.id,
-          decision: DECIDED[stage][request.command],
-          comment,
-          actor_id: principal.user.id,
-        },
-      });
-      if (items.length > 0) await IepRevisionService.create(tx, review.id, reportId, items);
-      // A revision asked on a weekly report opens its week again, so the teacher can write it right away.
-      if (request.command === IepReviewCommand.REQUEST_REVISION && report.report_type === IepReportType.WEEKLY && report.plan_id) {
-        await IepReportReviewService.reopenWeek(tx, report.plan_id, report.period_start, comment ?? `${items.length} ${IepRevisionMessage.POINTS_WORD}`, principal);
-      }
-    });
-    // An approved weekly report counts toward the monthly, mid semester and semester ones, which follow it.
-    if (request.command === IepReviewCommand.APPROVE && found.report_type === IepReportType.WEEKLY) {
-      try {
-        await IepReportAutomationService.syncStudent(found.student_id);
-      } catch (error) {
-        logger.error("Summary reports failed", { student_id: found.student_id, error: String(error) });
-      }
-    }
-    return toResponse(await loadReport(prismaClient, reportId), principal);
-  }
-
   // The week of the report goes back to a draft with the words of the coordinator as the reason, unless a goal was achieved by it: an
   // achievement is final, so that week stays as it was and the comment alone says what to change.
-  private static async reopenWeek(tx: Prisma.TransactionClient, planId: string, week: Date, comment: string, principal: AuthPrincipal) {
+  static async reopenWeek(tx: Prisma.TransactionClient, planId: string, week: Date, comment: string, principal: AuthPrincipal) {
     const evidence = await tx.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: week } }, select: { id: true, status: true } });
     if (!evidence || evidence.status !== IepEvidenceStatus.SUBMITTED) return;
     const confirmed = (await tx.iepEvidenceEntry.findMany({ where: { evidence_id: evidence.id, achievement_confirmed: true }, select: { goal_id: true } })).map((entry) => entry.goal_id);
@@ -115,28 +49,43 @@ export class IepReportReviewService {
     await log(tx, planId, evidence.id, null, IepAction.EVIDENCE_REOPENED, principal, `${IepErrorMessage.REVISION_REASON_PREFIX} ${comment}`.slice(0, LIMITS.IEP_REASON_MAX));
   }
 
-  // The reports a reviewer is to look at, the students of their unit only. The director never sees weekly reports.
-  static async queue(query: IepReportQueueQuery, principal: AuthPrincipal): Promise<IepReportListResponse> {
-    assertMay(query.stage, principal);
-    const status: Prisma.IepReportWhereInput =
-      query.queue === IepReportQueue.AWAITING
-        ? { status: WAITING[query.stage] }
+  // The periods of one kind of report that the students of the person have a report for, newest first.
+  static async periods(type: IepReportType, principal: AuthPrincipal): Promise<IepReportPeriodsResponse> {
+    const rows = await prismaClient.iepReport.groupBy({
+      by: ["period_start", "period_end"],
+      where: { report_type: type, student: await IepAccessService.reach(principal) },
+      orderBy: { period_start: "desc" },
+      take: LIMITS.IEP_REPORT_PERIODS_MAX,
+    });
+    return { items: rows.map((row) => ({ period_start: formatIsoDate(row.period_start), period_end: formatIsoDate(row.period_end) })) };
+  }
+
+  // The reports a reviewer is to look at, the students of their unit only: those waiting for them, or the ones that went through review.
+  static async queue(query: IepReportQueueQuery, principal: AuthPrincipal): Promise<IepReportQueueResponse> {
+    // The reports of one period of every student are all of them, whatever their status; the lists by queue are the ones a reviewer works from.
+    const status: Prisma.IepReportWhereInput = query.period_start
+      ? { period_start: parseIsoDate(query.period_start) }
+      : query.queue === IepReportQueue.AWAITING
+        ? { id: { in: await awaitingReportIds(principal) } }
         : query.queue === IepReportQueue.REVISION_REQUESTED
           ? { status: IepReportStatus.REVISION_REQUESTED }
           : query.queue === IepReportQueue.APPROVED
             ? { status: IepReportStatus.APPROVED }
             : { status: { not: IepReportStatus.GENERATED } };
-    const where: Prisma.IepReportWhereInput = {
-      ...status,
-      student: await IepAccessService.reach(principal),
-      ...(query.report_type ? { report_type: query.report_type } : {}),
-      ...(query.stage === IepReviewStage.DIRECTOR ? { AND: [{ report_type: { not: IepReportType.WEEKLY } }] } : {}),
-    };
+    const where: Prisma.IepReportWhereInput = { ...status, student: await IepAccessService.reach(principal), ...(query.report_type ? { report_type: query.report_type } : {}) };
     const [rows, total] = await Promise.all([
-      prismaClient.iepReport.findMany({ where, include: reportInclude, orderBy: [{ updated_at: "asc" }, { id: "asc" }], skip: (query.page - 1) * query.size, take: query.size }),
+      prismaClient.iepReport.findMany({ where, include: reportInclude, orderBy: query.period_start ? [{ student: { full_name: "asc" } }, { id: "asc" }] : [{ updated_at: "asc" }, { id: "asc" }], skip: (query.page - 1) * query.size, take: query.size }),
       prismaClient.iepReport.count({ where }),
     ]);
     const stale = await staleIds(prismaClient, rows);
-    return { items: rows.map((row) => toItem(row, stale)), paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) } };
+    const narratives = await prismaClient.iepNarrative.findMany({ where: { report_id: { in: rows.map((row) => row.id) } }, select: { report_id: true, status: true, sections: { where: { done_at: { not: null } }, select: { id: true } } } });
+    const narrativeOf = new Map(narratives.map((row) => [row.report_id, row]));
+    return {
+      items: rows.map((row) => {
+        const narrative = narrativeOf.get(row.id);
+        return { ...toItem(row, stale), narrative: { status: narrative?.status ?? null, done: narrative?.sections.length ?? 0, total: IEP_NARRATIVE_PARTS[row.report_type].length } };
+      }),
+      paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) },
+    };
   }
 }

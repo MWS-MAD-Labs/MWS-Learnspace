@@ -1,12 +1,11 @@
-import { IepReviewCommand, IepReviewStage } from "../constants/iep";
 import { IepConsentDecision, IepNeedBasis, IepProgramCommand, IepProgramSection, IepWeekday, IepAdaptation, IepDurationUnit, IepFrequencyPeriod } from "../constants/iep-program";
-import { IepReportStatus, IepReportType } from "../generated/prisma/client";
+import { IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepProgramService } from "../service/iep-program-service";
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
-import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportService } from "../service/iep-report-service";
+import { reviewIepByNarrative, writeIepCards } from "./iep-narrative-flow";
 import { parseIsoDate } from "../utils/date";
 import { seedIepMonth, type MonthScript } from "./seed-iep-month";
 
@@ -219,6 +218,8 @@ const noteOf = (goalText: string): string => {
   return GOAL_NOTES[skill];
 };
 
+// What the teacher writes of the middle of the semester, over the notes of each goal.
+const MID_NARRATIVE = "Kirana mengikuti pembelajaran dengan lebih mandiri sejak awal semester. Ia mulai menyapa teman dan meminta jeda dengan kartu tanpa diingatkan. Tiga bulan ke depan kami memperkuat langkah ini di kelas dan di rumah.";
 const MID_RECOMMENDATIONS = [
   "Akan sangat baik apabila Bapak/Ibu melanjutkan kebiasaan membaca bersama sepuluh menit setiap malam dan membiarkan Kirana menunjuk kata yang ia kenal.",
   "Akan sangat baik apabila Bapak/Ibu memberi satu tugas rumah dua langkah dan memuji setiap langkah yang selesai.",
@@ -266,13 +267,9 @@ function scriptOf(monthIndex: number, shortGoals: string[]): MonthScript {
   return { goals, notes: Array.from({ length: 5 }, (_, week) => NOTES[(monthIndex * 5 + week) % NOTES.length]!), narrative: monthText.narrative, recommendations: monthText.recommendations, photoWeeks: [1, 3] };
 }
 
-// The report goes to the coordinator and then the principal, who both approve it.
-async function approveReport(reportId: string, teacher: AuthPrincipal, coordinator: AuthPrincipal, director: AuthPrincipal) {
-  const fresh = () => IepReportService.get(reportId, teacher);
-  let report = await fresh();
-  if (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED) report = await IepReportService.submit(reportId, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
-  report = await IepReportReviewService.decide(reportId, IepReviewStage.COORDINATOR, { command: IepReviewCommand.APPROVE, expected_version: report.version, expected_report_version_id: report.current.id }, coordinator);
-  await IepReportReviewService.decide(reportId, IepReviewStage.DIRECTOR, { command: IepReviewCommand.APPROVE, expected_version: report.version, expected_report_version_id: report.current.id }, director);
+// The narrative goes to the coordinator and then the principal (the two phases of the unit), who both approve it.
+async function approveReport(reportId: string, teacher: AuthPrincipal, coordinator: AuthPrincipal, director: AuthPrincipal, values: Parameters<typeof reviewIepByNarrative>[0]["values"] = {}) {
+  await reviewIepByNarrative({ reportId, writer: teacher, reviewers: [[coordinator], [director]], values });
 }
 
 const reportOf = (studentId: string, type: IepReportType, from: string, to: string) =>
@@ -311,7 +308,7 @@ export async function seedIepFull({ today, studentId, teacher, coordinator, dire
     reports[entry.month] = monthly.id;
     // The month that runs now waits to be sent; the months before it are approved and with the guardians.
     if (`${entry.month}-31` < today) {
-      await approveReport(monthly.id, teacher, coordinator, director);
+      await approveReport(monthly.id, teacher, coordinator, director, { NARRATIVE: MONTHS[index]!.narrative, RECOMMENDATIONS: MONTHS[index]!.recommendations });
       const approved = await IepReportService.get(monthly.id, teacher);
       await IepReportDeliveryService.set(monthly.id, { expected_version: approved.version, action: "SEND_NOW" } as never, teacher).catch(() => undefined);
     }
@@ -320,8 +317,7 @@ export async function seedIepFull({ today, studentId, teacher, coordinator, dire
       const mid = await reportOf(studentId, IepReportType.MID_SEMESTER, "2026-07-01", "2026-09-30");
       if (mid) {
         const found = await IepReportService.get(mid.id, teacher);
-        await IepReportService.setNarrative(mid.id, { expected_version: found.version, narrative: "", recommendations: MID_RECOMMENDATIONS, goal_notes: found.current.snapshot.goals.map((goal) => ({ goal_id: goal.goal_id, text: noteOf(goal.goal_text) })) }, teacher);
-        await approveReport(mid.id, teacher, coordinator, director);
+        await approveReport(mid.id, teacher, coordinator, director, { NARRATIVE: MID_NARRATIVE, RECOMMENDATIONS: MID_RECOMMENDATIONS, GOAL_NOTES: found.current.snapshot.goals.map((goal) => ({ goal_id: goal.goal_id, text: noteOf(goal.goal_text) })) });
         const approved = await IepReportService.get(mid.id, teacher);
         await IepReportDeliveryService.set(mid.id, { expected_version: approved.version, action: "SEND_NOW" } as never, teacher).catch(() => undefined);
         reports.MID_SEMESTER = mid.id;
@@ -332,8 +328,7 @@ export async function seedIepFull({ today, studentId, teacher, coordinator, dire
   // The semester report is written over everything so far; the semester is not over, so it waits to be sent.
   const whole = await reportOf(studentId, IepReportType.SEMESTER, "2026-07-01", "2026-12-31");
   if (whole) {
-    const found = await IepReportService.get(whole.id, teacher);
-    await IepReportService.setNarrative(whole.id, { expected_version: found.version, narrative: SEMESTER_NARRATIVE, recommendations: SEMESTER_RECOMMENDATIONS, goal_notes: [] }, teacher);
+    await writeIepCards(whole.id, teacher, { NARRATIVE: SEMESTER_NARRATIVE, RECOMMENDATIONS: SEMESTER_RECOMMENDATIONS });
     reports.SEMESTER = whole.id;
   }
   return { months: MONTHS.length, program: program.id, reports };

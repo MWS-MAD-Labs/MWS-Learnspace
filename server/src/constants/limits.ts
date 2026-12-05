@@ -28,6 +28,9 @@ export const LIMITS = {
   NARRATIVE_STUDENTS_MAX: 100,
   // Why a part was written for one student and not taken from the narrative.
   NARRATIVE_CUSTOM_REASON_MAX: 300,
+  REVIEW_PHASES_MAX: 5,
+  REVIEWERS_PER_PHASE_MAX: 10,
+  REVIEW_CANDIDATES_MAX: 500,
   REPORT_COMMENT_MAX: 2000,
   REPORT_PHOTOS_MAX: 7,
   MID_GALLERY_PHOTOS_MAX: 4,
@@ -92,6 +95,14 @@ export const LIMITS = {
   IEP_REASON_MAX: 500,
   // How far ahead a weekly report may be scheduled for the guardians, in days.
   IEP_DELIVERY_DAYS_MAX: 60,
+  // The reports in review looked at to tell which wait for one reviewer.
+  IEP_REVIEW_AWAITING_MAX: 500,
+  // The overview of all the students: how many of them it names as needing attention, and the goals and groups of the plan written for many.
+  IEP_OVERVIEW_ATTENTION_MAX: 20,
+  IEP_PLAN_BOARD_GROUPS_MAX: 10,
+  IEP_PLAN_BOARD_GOALS_MAX: 6,
+  // How many periods of one kind of report the pickers of the narrative and the documents offer.
+  IEP_REPORT_PERIODS_MAX: 60,
   // What the SE teacher writes in words about a month or a semester, over the weekly reports it sums up.
   IEP_NARRATIVE_MAX: 4000,
   IEP_RECOMMENDATION_MAX: 1000,
@@ -153,6 +164,7 @@ export const LIMITS = {
   REPORT_QUEUE_PAGE_SIZE_MAX: 100,
   IEP_PAGE_SIZE_DEFAULT: 25,
   IEP_PAGE_SIZE_MAX: 100,
+  IEP_SEARCH_MAX: 100,
   MTSS_STRATEGY_NAME_MAX: 100,
   MTSS_STRATEGY_TEXT_MAX: 2000,
   MTSS_STRATEGY_POINTS_MAX: 10,

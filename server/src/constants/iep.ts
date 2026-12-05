@@ -30,12 +30,6 @@ export enum IepEvidenceState {
   SUBMITTED = "SUBMITTED",
 }
 
-// Which review a queue is for: the coordinator's or the director's.
-export enum IepReviewStage {
-  COORDINATOR = "COORDINATOR",
-  DIRECTOR = "DIRECTOR",
-}
-
 // What a reviewer does with a report. The decision stored in the trail says which stage it was.
 // What the SE teacher does with the delivery of an approved report to the guardians.
 export enum IepDeliveryAction {
@@ -60,25 +54,13 @@ export enum IepNarrativeMessage {
   INVALID_SCORE = "Score must be a whole number from 1 to 5",
 }
 
-export enum IepRevisionMessage {
-  TARGET_UNKNOWN = "A point of the revision is not in this week",
-  DUPLICATE = "A point can be named only once in a revision",
-  WEEKLY_ONLY = "Only a weekly report can be revised point by point",
-  NOT_FOUND = "Revision point not found",
-  NOT_OPEN = "This revision is not waiting for the teacher",
-  REF_REQUIRED = "This point must say which one it is",
-  REF_NOT_ALLOWED = "This point is the whole of the field and has nothing to say which",
-  INVALID_REF = "The point is not one of the week",
-  INVALID_RESOLVED = "Resolved must be true or false",
-  POINTS_WORD = "points to put right",
-}
-
 export enum IepErrorMessage {
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a positive whole number",
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",
   INVALID_PLAN_STATUS = "Plan status must be NOT_STARTED, DRAFT, READY or CLOSED",
   INVALID_QUEUE = "Queue must be ALL, READY_TO_MARK or REPORTS_TO_REVIEW",
+  INVALID_SEARCH = "Search must be at most 100 characters",
   INVALID_VERSION = "The version must be a whole number",
   CONFIRM_REQUIRED = "Confirm that the goal is reopened",
   REASON_REQUIRED = "A reason is required to reopen a goal",
@@ -141,9 +123,8 @@ export enum IepErrorMessage {
   EVIDENCE_GOAL_NOT_YOURS = "You are not responsible for one of these goals",
   EVIDENCE_REOPEN_ACHIEVED = "This week achieved a goal that is still achieved. Reopen the goal first",
   INVALID_REPORT_TYPE = "Report type must be WEEKLY, MONTHLY, MID_SEMESTER or SEMESTER",
-  INVALID_REPORT_STATUS = "Status must be GENERATED, COORDINATOR_REVIEW, REVISION_REQUESTED, DIRECTOR_REVIEW or APPROVED",
+  INVALID_REPORT_STATUS = "Status must be GENERATED, EDITOR_REVIEW, REVISION_REQUESTED or APPROVED",
   INVALID_REPORT_QUEUE = "Queue must be AWAITING, REVISION_REQUESTED, APPROVED or ALL",
-  INVALID_REPORT_STAGE = "Stage must be COORDINATOR or DIRECTOR",
   INVALID_REPORT_SIZE = "Size must be a whole number from 1 to 100",
   COMMENT_REQUIRED = "A comment is required to ask for a revision",
   REPORT_NOT_FOUND = "Report not found",
@@ -163,7 +144,6 @@ export enum IepErrorMessage {
   DELIVERY_NOTE_STALE = "The report changed after it was approved",
   DELIVERY_NOTE_FAILED = "The report could not be sent",
   REVISION_REASON_PREFIX = "Revision requested:",
-  EVIDENCE_REVISIONS_OPEN = "Mark every point of the revision as fixed before submitting the week",
   REPORT_NARRATIVE_NOT_ALLOWED = "Only a monthly, mid semester or semester report that was not sent for review can have a narrative",
   REPORT_NARRATIVE_REQUIRED = "The narrative is required",
   REPORT_GOAL_NOTES_NOT_ALLOWED = "Only a mid semester report can have a note for each goal",
@@ -204,3 +184,28 @@ export const DELIVERED_BY_SCHEDULE: readonly IepReportType[] = [IepReportType.WE
 // What is said under each goal of the mid semester report: how it began, what was done, where it stands.
 export const IEP_GOAL_ACHIEVEMENT_TITLE = "Goal Achievement";
 export const isDeliveredBySchedule = (type: IepReportType) => DELIVERED_BY_SCHEDULE.includes(type);
+
+// Why a student is named in the overview of all students.
+export enum IepOverviewReason {
+  OVERDUE_WEEKS = "OVERDUE_WEEKS",
+  PLAN_NOT_READY = "PLAN_NOT_READY",
+  REPORT_WAITING = "REPORT_WAITING",
+}
+
+// Why the goals of the plan written for many students did not reach one of them.
+export enum IepPlanBoardSkip {
+  PLAN_NOT_FILLABLE = "PLAN_NOT_FILLABLE",
+  NOT_YOUR_STUDENT = "NOT_YOUR_STUDENT",
+  NO_PLAN = "NO_PLAN",
+  GOALS_PRESENT = "GOALS_PRESENT",
+}
+
+export enum IepBoardErrorMessage {
+  INVALID_MONTH = "Month must be YYYY-MM",
+  INVALID_SEMESTER = "Semester must be an id",
+  PERIOD_ONE_OF = "Give a month or a semester, not both",
+  STUDENT_TWICE = "A student can be in only one group",
+  ONE_REST = "Only one group can be for everyone not named",
+  GROUP_NEEDS_STUDENTS = "A group that is not for everyone not named needs students",
+  INVALID_PERIOD_START = "Period start must be YYYY-MM-DD",
+}

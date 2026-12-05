@@ -14,10 +14,10 @@ import { ResponseError } from "../error/response-error";
 import { IepWeekValidation } from "../validation/iep-week-validation";
 import type { AuthVariables } from "../type/hono-context";
 import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
-import { IepReportValidation, IepRevisionValidation } from "../validation/iep-report-validation";
-import { IepRevisionService } from "../service/iep-revision-service";
-import { IepReviewStage } from "../constants/iep";
-import { IepValidation } from "../validation/iep-validation";
+import { IepReportValidation } from "../validation/iep-report-validation";
+import { IepBoardValidation, IepValidation } from "../validation/iep-validation";
+import { IepOverviewService } from "../service/iep-overview-service";
+import { IepPlanBoardService } from "../service/iep-plan-board-service";
 import { Validation } from "../validation/validation";
 import { IepCoverageService } from "../service/iep-coverage-service";
 import { IepNoteService } from "../service/iep-note-service";
@@ -90,6 +90,26 @@ export class IepController {
     return c.json({ data: await IepService.getPlan(params.id, c.get("principal")) });
   }
 
+  static async reportPeriods(c: Ctx) {
+    const query = Validation.validate(IepReportValidation.PERIODS_QUERY, c.req.query());
+    return c.json({ data: await IepReportReviewService.periods(query.report_type, c.get("principal")) });
+  }
+
+  static async overview(c: Ctx) {
+    const query = Validation.validate(IepBoardValidation.OVERVIEW_QUERY, c.req.query());
+    return c.json({ data: await IepOverviewService.get(query, c.get("principal")) });
+  }
+
+  static async planBoard(c: Ctx) {
+    const query = Validation.validate(IepBoardValidation.BOARD_QUERY, c.req.query());
+    return c.json({ data: await IepPlanBoardService.get(query, c.get("principal")) });
+  }
+
+  static async applyPlanBoard(c: Ctx) {
+    const request = Validation.validate(IepBoardValidation.BOARD_GOALS, await body(c));
+    return c.json({ data: await IepPlanBoardService.apply(request, c.get("principal")) }, 201);
+  }
+
   static async addGoals(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.GOALS_BATCH, await body(c));
@@ -118,12 +138,6 @@ export class IepController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.NOTE, await body(c));
     return c.json({ data: await IepNoteService.add(params.id, request, c.get("principal")) }, 201);
-  }
-
-  static async resolveRevisionItem(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepRevisionValidation.RESOLVE, await body(c));
-    return c.json({ data: await IepRevisionService.resolve(params.id, request.resolved, c.get("principal")) });
   }
 
   static async resolveNote(c: Ctx) {
@@ -234,24 +248,6 @@ export class IepController {
   static async report(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepReportService.get(params.id, c.get("principal")) });
-  }
-
-  static async setReportNarrative(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepReportValidation.NARRATIVE, await body(c));
-    return c.json({ data: await IepReportService.setNarrative(params.id, request, c.get("principal")) });
-  }
-
-  static async submitReport(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepReportValidation.SUBMIT, await body(c));
-    return c.json({ data: await IepReportService.submit(params.id, request, c.get("principal")) });
-  }
-
-  static async decideReport(c: Ctx, stage: IepReviewStage) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepReportValidation.DECISION, await body(c));
-    return c.json({ data: await IepReportReviewService.decide(params.id, stage, request, c.get("principal")) });
   }
 
   static async reportQueue(c: Ctx) {

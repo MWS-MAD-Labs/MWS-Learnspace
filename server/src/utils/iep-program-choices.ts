@@ -16,7 +16,8 @@ export function choicesOf<S extends IepProgramSection>(section: S, data: IepProg
     case IepProgramSection.SERVICES: {
       const services = data as IepProgramSections[IepProgramSection.SERVICES];
       return [
-        ...services.subjects.map((item) => ({ kind: "SUBJECT" as const, label: item.subject })),
+        // A subject with an id is a subject of Central; only one written before that is checked by name.
+        ...services.subjects.filter((item) => item.subject_id === null).map((item) => ({ kind: "SUBJECT" as const, label: item.subject })),
         ...services.non_academic.items.map((item) => ({ kind: "NON_ACADEMIC_SERVICE" as const, label: item.item })),
         ...services.accommodations.instructional.map((label) => ({ kind: "ACCOMMODATION_INSTRUCTIONAL" as const, label })),
         ...services.accommodations.environment.map((label) => ({ kind: "ACCOMMODATION_ENVIRONMENT" as const, label })),

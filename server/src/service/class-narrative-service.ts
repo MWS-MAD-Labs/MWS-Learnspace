@@ -1,7 +1,7 @@
 import { doneProblems, summaryProblems } from "./class-narrative-done";
 import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
-import { ClassNarrativeErrorMessage, NarrativePart, NARRATIVE_LEVELS, REVIEW_STAGE_PERMISSION } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NarrativePart, NARRATIVE_LEVELS } from "../constants/class-narrative";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
@@ -9,7 +9,7 @@ import { ResponseError } from "../error/response-error";
 import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, ReportPillar, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeSummaryResponse } from "../model/class-narrative-model";
+import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
 import { fillTokens, tokenValues, type TokenValues } from "../utils/narrative-tokens";
@@ -20,7 +20,7 @@ import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { MidSemesterReportService } from "./mid-semester-report-service";
-import { ReviewChainService } from "./review-chain-service";
+import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 import { StudentReportService } from "./student-report-service";
 
 type Tx = Parameters<Parameters<typeof serializable>[0]>[0];
@@ -68,9 +68,11 @@ export const partsFor = (kind: ClassReportKind): readonly NarrativePart[] => (is
 export class ClassNarrativeService {
   static async get(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
-    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_stage: true, summary_version: true, summary_done_at: true } });
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_phase: true, summary_version: true, summary_done_at: true } });
     const chain = await ReviewChainService.forClass(target.classId);
-    const holding = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW ? ReviewChainService.current(chain, narrative.review_stage) : null;
+    const holding = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW ? ReviewChainService.current(chain, narrative.review_phase) : null;
+    const approvals = narrative && holding !== null ? await prismaClient.classNarrativeApproval.findMany({ where: { narrative_id: narrative.id, phase: holding }, select: { user_id: true } }) : [];
+    const approved = new Set(approvals.map((row) => row.user_id));
     const report = await prismaClient.classReport.findUnique({ where: ClassNarrativeService.where(context), select: { delivery_state: true, send_on: true, delivery_note: true } });
     const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, version: true, done_at: true } }) : [];
     const groups = narrative ? await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id }, orderBy: { level: "asc" }, select: { id: true, subject_id: true, level: true, is_rest: true, texts: true } }) : [];
@@ -118,8 +120,8 @@ export class ClassNarrativeService {
       version: narrative?.version ?? 0,
       summary,
       subjects,
-      can_decide: holding !== null && permissions.includes(REVIEW_STAGE_PERMISSION[holding]),
-      review: { stages: [...chain], stage: holding },
+      can_decide: holding !== null && !approved.has(principal.user.id) && ReviewChainService.may(chain, holding, principal.user.id, permissions),
+      review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding },
       delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note } : null,
     };
   }
@@ -196,6 +198,12 @@ export class ClassNarrativeService {
     return ClassNarrativeService.get(target, principal);
   }
 
+  // The phases with who approved: all of those before the one that holds the narrative, those of the held one that did, none after it.
+  private static reviewPhases(chain: ReviewChain, holding: number | null, approved: ReadonlySet<string>): ReviewPhaseResponse[] {
+    const phases = chain.fallback ? [{ position: 0, reviewers: [] }] : chain.phases;
+    return phases.map((phase) => ({ position: phase.position, reviewers: phase.reviewers.map((reviewer) => ({ ...reviewer, approved: holding === null ? false : phase.position < holding || (phase.position === holding && approved.has(reviewer.id)) })) }));
+  }
+
   // The narrative goes to the editor by itself once every subject that has a writer is done, and, for a monthly one with a homeroom teacher, the homeroom summary too.
   private static async submitWhenDone(tx: Tx, narrative: { id: string; version: number }, context: NarrativeContext, userId: string) {
     const rows = await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, done_at: true } });
@@ -205,7 +213,8 @@ export class ClassNarrativeService {
     if (needed.some((section) => !done.has(section.subject_id)) || !summary) return;
     // With no one to write anything there is nothing to send.
     if (needed.length === 0 && (isPeriod(context.kind) || context.homeroom.length === 0)) return;
-    await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.EDITOR_REVIEW, review_stage: 0, version: { increment: 1 } } });
+    await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.EDITOR_REVIEW, review_phase: 0, version: { increment: 1 } } });
+    await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
     await tx.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.SUBMITTED, narrative_version: narrative.version + 1, actor_id: userId } });
   }
 
@@ -273,7 +282,8 @@ export class ClassNarrativeService {
     const pulling = narrative.status === ClassNarrativeStatus.EDITOR_REVIEW;
     if (!pulling && !WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
     if (!pulling) return;
-    await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, version: { increment: 1 } } });
+    await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 } } });
+    await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
     await tx.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.WITHDRAWN, narrative_version: narrative.version + 1, actor_id: userId } });
   }
 
@@ -299,39 +309,44 @@ export class ClassNarrativeService {
   // The editor approves it or sends it back with the reason. Approving puts the words into every student's report and schedules the report for the guardians.
   static async decide(target: NarrativeTarget, request: DecideNarrativeRequest, principal: AuthPrincipal): Promise<NarrativeApplyResponse | null> {
     const context = await ClassNarrativeService.context(target, principal);
-    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_stage: true } });
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_phase: true } });
     if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
     if (narrative.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
     if (narrative.status !== ClassNarrativeStatus.EDITOR_REVIEW) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_WAITING);
-    // The stage of the unit that holds the narrative decides; whoever has its permission, and only then.
+    // The phase of the unit that holds the narrative decides: only its reviewers, and an approval counts once each.
     const chain = await ReviewChainService.forClass(target.classId);
-    const stage = ReviewChainService.current(chain, narrative.review_stage);
-    if (!ReviewChainService.may(principal, stage)) throw new ResponseError(403, narrative.review_stage === 0 ? AuthErrorMessage.ACCESS_DENIED : ClassNarrativeErrorMessage.NOT_YOUR_STAGE);
+    const phase = ReviewChainService.current(chain, narrative.review_phase);
+    if (!ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) throw new ResponseError(403, phase === 0 ? AuthErrorMessage.ACCESS_DENIED : ClassNarrativeErrorMessage.NOT_YOUR_PHASE);
     const approve = request.command === ClassReportCommand.APPROVE;
-    // An approval before the last stage only passes the narrative to the next reviewer.
-    const last = chain.indexOf(stage) === chain.length - 1;
+    const before = new Set((await prismaClient.classNarrativeApproval.findMany({ where: { narrative_id: narrative.id, phase }, select: { user_id: true } })).map((row) => row.user_id));
+    if (approve && before.has(principal.user.id)) throw new ResponseError(409, ClassNarrativeErrorMessage.ALREADY_APPROVED);
+    // The phase passes when every reviewer in it approved; the last phase approves the narrative.
+    const complete = approve && ReviewChainService.pending(chain, phase, new Set([...before, principal.user.id])) === 0;
+    const last = phase === ReviewChainService.count(chain) - 1;
     let applied: NarrativeApplyResponse | null = null;
-    if (approve && last) {
+    if (complete && last) {
       if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
       applied = await ClassNarrativeService.apply(narrative.id, context, principal.user.id);
     }
     await serializable(async (tx) => {
       const fresh = await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { status: true, version: true } });
       if (fresh.status !== ClassNarrativeStatus.EDITOR_REVIEW || fresh.version !== narrative.version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      const passing = approve && !last;
-      await tx.classNarrative.update({
-        where: { id: narrative.id },
-        data: { status: passing ? ClassNarrativeStatus.EDITOR_REVIEW : approve ? ClassNarrativeStatus.APPROVED : ClassNarrativeStatus.REVISION_REQUESTED, review_stage: passing ? narrative.review_stage + 1 : 0, version: { increment: 1 } },
-      });
+      // Approving while others of the phase still have to approve keeps the narrative where it is.
+      const waiting = approve && !complete;
+      const passing = complete && !last;
+      const status = waiting || passing ? ClassNarrativeStatus.EDITOR_REVIEW : approve ? ClassNarrativeStatus.APPROVED : ClassNarrativeStatus.REVISION_REQUESTED;
+      await tx.classNarrative.update({ where: { id: narrative.id }, data: { status, review_phase: waiting ? phase : passing ? phase + 1 : 0, version: { increment: 1 } } });
+      if (approve) await tx.classNarrativeApproval.create({ data: { narrative_id: narrative.id, phase, user_id: principal.user.id } });
+      else await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
       // Sent back, every subject is open to write again.
       if (!approve) {
         await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
         await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: null } });
       }
       await tx.classNarrativeReview.create({
-        data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: request.comment, narrative_version: narrative.version + 1, actor_id: principal.user.id, stage },
+        data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: request.comment, narrative_version: narrative.version + 1, actor_id: principal.user.id, phase },
       });
-      if (approve && last) {
+      if (complete && last) {
         // The parts written for single students were read with the narrative.
         await tx.classReportCustomEdit.updateMany({ where: { reviewed_at: null, student_report: { report_id: context.reportId } }, data: { reviewed_at: new Date(), reviewed_by_id: principal.user.id } });
         const report = await tx.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { version: true } });
@@ -355,8 +370,8 @@ export class ClassNarrativeService {
     const context = await ClassNarrativeService.context(target, principal);
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true } });
     if (!narrative) return [];
-    const rows = await prismaClient.classNarrativeReview.findMany({ where: { narrative_id: narrative.id }, orderBy: { created_at: "desc" }, select: { decision: true, comment: true, stage: true, created_at: true, actor: { select: { full_name: true, email: true } } } });
-    return rows.map((row) => ({ decision: row.decision, comment: row.comment, stage: row.stage, actor_name: row.actor.full_name ?? row.actor.email, created_at: row.created_at.toISOString() }));
+    const rows = await prismaClient.classNarrativeReview.findMany({ where: { narrative_id: narrative.id }, orderBy: { created_at: "desc" }, select: { decision: true, comment: true, phase: true, created_at: true, actor: { select: { full_name: true, email: true } } } });
+    return rows.map((row) => ({ decision: row.decision, comment: row.comment, phase: row.phase, actor_name: row.actor.full_name ?? row.actor.email, created_at: row.created_at.toISOString() }));
   }
 
   static where(context: Pick<NarrativeContext, "classId" | "kind" | "monthKey">) {

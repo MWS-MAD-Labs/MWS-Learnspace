@@ -16,15 +16,19 @@ const keyOf = (label: string) => label.trim().toLowerCase();
 // The lists the IEP of a semester chooses from (placements, subjects, areas, accommodations, methods). The coordinator keeps them.
 export class IepCatalogService {
   static async list(query: { kind?: IepCatalogKind; include_inactive?: "true" | "false" }): Promise<{ items: IepCatalogItemResponse[] }> {
+    // The subjects are those of Central, listed by name and always on.
+    const subjects = query.kind === undefined || query.kind === IepCatalogKind.SUBJECT ? await prismaClient.subject.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true }, take: LIMITS.IEP_CATALOG_ITEMS_MAX }) : [];
+    const fromCentral = subjects.map((row, index) => ({ id: row.id, kind: IepCatalogKind.SUBJECT, label: row.name, position: index + 1, is_active: true, version: 1 }));
     const rows = await prismaClient.iepCatalogItem.findMany({
-      where: { ...(query.kind ? { kind: query.kind } : {}), ...(query.include_inactive === "true" ? {} : { is_active: true }) },
+      where: { ...(query.kind ? { kind: query.kind } : { kind: { not: IepCatalogKind.SUBJECT } }), ...(query.include_inactive === "true" ? {} : { is_active: true }) },
       orderBy: [{ kind: "asc" }, { position: "asc" }, { label: "asc" }],
       take: LIMITS.IEP_CATALOG_ITEMS_MAX * Object.keys(IepCatalogKind).length,
     });
-    return { items: rows.map(toResponse) };
+    return { items: [...rows.map(toResponse), ...fromCentral.map(toResponse)].sort((a, b) => a.kind.localeCompare(b.kind) || a.position - b.position) };
   }
 
   static async create(request: { kind: IepCatalogKind; label: string }, principal: AuthPrincipal): Promise<IepCatalogItemResponse> {
+    if (request.kind === IepCatalogKind.SUBJECT) throw new ResponseError(400, IepProgramErrorMessage.SUBJECTS_FROM_CENTRAL);
     const row = await serializable(async (tx) => {
       const count = await tx.iepCatalogItem.count({ where: { kind: request.kind } });
       if (count >= LIMITS.IEP_CATALOG_ITEMS_MAX) throw new ResponseError(409, IepProgramErrorMessage.CATALOG_EXISTS);

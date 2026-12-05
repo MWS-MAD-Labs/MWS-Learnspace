@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { IepCoverageStatus } from "../constants/iep";
-import { IepPublicationStatus, type IepDeliveryState, type IepReportStatus, type IepReportType, type GuardianRelationship, type IepReviewDecision, type Prisma } from "../generated/prisma/client";
+import { IepPublicationStatus, type IepDeliveryState, type IepNarrativeStatus, type IepReportStatus, type IepReportType, type GuardianRelationship, type IepReviewDecision, type Prisma } from "../generated/prisma/client";
 import { formatIsoDate } from "../utils/date";
 import type { ShortGoalLink } from "../service/iep-short-goal";
 
@@ -186,16 +186,12 @@ export type IepReportResponse = {
   is_stale: boolean;
   current: { id: string; version_number: number; generated_at: string; generated_by: IepPerson; snapshot: IepReportSnapshot };
   reviews: IepReportReviewResponse[];
-  // The days of the report are over: only then it can be sent for review.
+  // The days of the report are over.
   period_ended: boolean;
-  can_submit: boolean;
-  can_review: boolean;
   // The publication guardians see now, if any.
   publication: IepPublicationSummary | null;
   can_publish: boolean;
   can_resend: boolean;
-  // The SE teacher can write the narrative of a month or a semester while the report has not gone to review.
-  can_edit_narrative: boolean;
   // How the approved weekly report goes to the guardians; null for any other report.
   delivery: IepDeliveryResponse | null;
 };
@@ -219,6 +215,16 @@ export type IepReportItem = {
   // When it was last published to guardians, if it was.
   published_at: string | null;
 };
+
+// A report of the queue says how far its narrative has come: its status (none until the first card is written) and the cards done of those it holds.
+export type IepReportQueueItem = IepReportItem & { narrative: { status: IepNarrativeStatus | null; done: number; total: number } };
+
+export type IepReportQueueResponse = {
+  items: IepReportQueueItem[];
+  paging: { page: number; size: number; total: number; total_pages: number };
+};
+
+export type IepReportPeriodsResponse = { items: { period_start: string; period_end: string }[] };
 
 export type IepReportListResponse = {
   items: IepReportItem[];

@@ -8,5 +8,6 @@ import type { AuthVariables } from "../type/hono-context";
 
 export const unitRouter = new Hono<{ Variables: AuthVariables }>();
 
-// The stages of the review of the narratives of a unit; the setup of the grades reads them.
+// The phases of the review of the narratives of a unit and the people who can review; the setup of the grades reads them.
 unitRouter.put("/:id/review-chain", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ReviewChainController.set(c));
+unitRouter.get("/:id/review-candidates", authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ReviewChainController.candidates(c));

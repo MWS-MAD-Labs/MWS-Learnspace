@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepErrorMessage, IepPlanStatus, IepQueue } from "../constants/iep";
+import { IepBoardErrorMessage, IepErrorMessage, IepPlanStatus, IepQueue } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { IepReadiness } from "../generated/prisma/client";
 
@@ -42,6 +42,7 @@ export class IepValidation {
     .object({
       plan_status: z.enum(IepPlanStatus, { error: IepErrorMessage.INVALID_PLAN_STATUS }).optional(),
       queue: z.enum(IepQueue, { error: IepErrorMessage.INVALID_QUEUE }).optional(),
+      search: z.string().trim().max(LIMITS.IEP_SEARCH_MAX, IepErrorMessage.INVALID_SEARCH).optional(),
       page: wholeNumber(IepErrorMessage.INVALID_PAGE, 1, 1_000_000).default(1),
       size: wholeNumber(IepErrorMessage.INVALID_PAGE_SIZE, 1, LIMITS.IEP_PAGE_SIZE_MAX).default(LIMITS.IEP_PAGE_SIZE_DEFAULT),
     })
@@ -84,6 +85,46 @@ export class IepValidation {
   static readonly READINESS = z.object({ expected_version: z.number().int().positive(), readiness: z.enum(IepReadiness) }).strict();
 }
 
+// The days of a month: YYYY-MM.
+const month = () => z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, IepBoardErrorMessage.INVALID_MONTH);
+
+export class IepBoardValidation {
+  static readonly OVERVIEW_QUERY = z
+    .object({ month: month().optional(), semester_id: z.uuid(IepBoardErrorMessage.INVALID_SEMESTER).optional() })
+    .strict()
+    .refine((value) => !(value.month && value.semester_id), IepBoardErrorMessage.PERIOD_ONE_OF);
+
+  static readonly BOARD_QUERY = z.object({ month: month() }).strict();
+
+  // The goals written once for a group of students, the way a goal is written for one; a short term goal is the student's own, so none here.
+  static readonly BOARD_GOALS = z
+    .object({
+      month: month(),
+      groups: z
+        .array(
+          z
+            .object({
+              student_ids: z.array(id()).max(LIMITS.IEP_PAGE_SIZE_MAX * 10).default([]),
+              is_rest: z.boolean().default(false),
+              goals: z.array(z.object({ goal_points: points(), strategy_points: points() }).strict().superRefine(withinColumns)).min(1).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(LIMITS.IEP_PLAN_BOARD_GROUPS_MAX),
+    })
+    .strict()
+    .superRefine((value, context) => {
+      const named = value.groups.flatMap((group) => group.student_ids);
+      if (new Set(named).size !== named.length) context.addIssue({ code: "custom", path: ["groups"], message: IepBoardErrorMessage.STUDENT_TWICE });
+      if (value.groups.filter((group) => group.is_rest).length > 1) context.addIssue({ code: "custom", path: ["groups"], message: IepBoardErrorMessage.ONE_REST });
+      if (value.groups.some((group) => !group.is_rest && group.student_ids.length === 0)) context.addIssue({ code: "custom", path: ["groups"], message: IepBoardErrorMessage.GROUP_NEEDS_STUDENTS });
+    });
+}
+
+export type IepOverviewQuery = z.infer<typeof IepBoardValidation.OVERVIEW_QUERY>;
+export type IepBoardQuery = z.infer<typeof IepBoardValidation.BOARD_QUERY>;
+export type IepBoardGoalsRequest = z.infer<typeof IepBoardValidation.BOARD_GOALS>;
 export type IepListQuery = z.infer<typeof IepValidation.LIST_QUERY>;
 export type IepGoalsBatchRequest = z.infer<typeof IepValidation.GOALS_BATCH>;
 export type IepGoalRequest = z.infer<typeof IepValidation.GOAL>;

@@ -9,7 +9,7 @@ import { formatIsoDate, todayIn } from "../utils/date";
 import { splitPoints } from "../utils/iep-points";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
-import { reviewStatusesOf } from "./iep-report-review-service";
+import { awaitingReportIds } from "./iep-report-review-service";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 
 // Weeks a student owes or has written; the others are not asked for.
@@ -32,7 +32,7 @@ export class IepProgressService {
       select: { goal_id: true, score: true, evidence: { select: { week_starting: true } } },
     });
     const semesters = await prismaClient.semester.findMany({ orderBy: { start_date: "asc" }, select: { id: true, name: true, start_date: true, end_date: true } });
-    const awaiting = await prismaClient.iepReport.count({ where: { student_id: studentId, status: { in: reviewStatusesOf(principal) } } });
+    const awaiting = await prismaClient.iepReport.count({ where: { student_id: studentId, id: { in: await awaitingReportIds(principal) } } });
     const numbers = await goalNumbersOf(prismaClient, studentId);
 
     const chainOf = new Map(goals.map((goal) => [goal.id, goal.origin_goal_id ?? goal.id]));
@@ -86,7 +86,7 @@ export class IepProgressService {
         where: { goal: { plan_id: planId }, evidence: { status: IepEvidenceStatus.SUBMITTED } },
         select: { goal_id: true, score: true, evidence: { select: { week_starting: true } } },
       }),
-      prismaClient.iepReport.count({ where: { student_id: plan.student_id, status: { in: reviewStatusesOf(principal) } } }),
+      prismaClient.iepReport.count({ where: { student_id: plan.student_id, id: { in: await awaitingReportIds(principal) } } }),
     ]);
 
     const numbers = await goalNumbersOf(prismaClient, plan.student_id);

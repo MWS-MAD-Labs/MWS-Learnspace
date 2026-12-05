@@ -21,7 +21,7 @@ const program: IepProgramResponse = {
       goals: [{ id: "g1", area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ id: "sg1", statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Every day" }] }] }],
       learning: [],
     } as never),
-    [IepProgramSection.SERVICES]: { ...sections.SERVICES, subjects: [{ subject: "English", adaptation: "MODIFICATION" }], non_academic: { duration: { from: 10, to: 30, unit: "MINUTES" }, frequency: null, location: "Room 2", items: [] } },
+    [IepProgramSection.SERVICES]: { ...sections.SERVICES, subjects: [{ subject_id: null, subject: "English", adaptation: "MODIFICATION" }], non_academic: { duration: { from: 10, to: 30, unit: "MINUTES" }, frequency: null, location: "Room 2", items: [] } },
   } as IepProgramResponse["content"],
   submitted_at: null,
   approved_at: "2026-07-02T00:00:00.000Z",

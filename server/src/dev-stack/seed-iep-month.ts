@@ -1,13 +1,11 @@
 import sharp from "sharp";
-import { IepReviewCommand, IepReviewStage } from "../constants/iep";
-import { IepReadiness, IepReportStatus, IepReportType } from "../generated/prisma/client";
+import { IepReadiness, IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepAttachmentService } from "../service/iep-attachment-service";
 import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
-import { IepReportReviewService } from "../service/iep-report-review-service";
-import { IepReportService } from "../service/iep-report-service";
+import { reviewIepByNarrative, writeIepCards } from "./iep-narrative-flow";
 import { IepService } from "../service/iep-service";
 import { serializable } from "../utils/iep-transaction";
 import { parseIsoDate } from "../utils/date";
@@ -102,9 +100,10 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
   // The goals still active in the month before carry into this one, as they do when the teacher opens it.
   const carriedCount = written.goals.filter((goal) => goal.carried).length;
   if (carriedCount > 0) {
-    const filled = await serializable((tx) => IepService.fillFromPrevious(tx, planId, teacher));
+    // Preparing the plan may have carried them already; either way the plan must end with exactly those goals.
+    await serializable((tx) => IepService.fillFromPrevious(tx, planId, teacher));
     const have = await prismaClient.iepGoal.count({ where: { plan_id: planId } });
-    if (!filled || have !== carriedCount) throw new Error(`The plan of ${month} carried ${have} goals from the month before, not ${carriedCount}.`);
+    if (have !== carriedCount) throw new Error(`The plan of ${month} carried ${have} goals from the month before, not ${carriedCount}.`);
   }
   for (const goal of written.goals.filter((item) => !item.carried)) await IepService.addGoal(planId, { goal_points: [goal.text], strategy_points: goal.strategy, short_goal_id: goal.shortGoalId ?? null }, teacher);
   const design = await IepService.getPlan(planId, teacher);
@@ -130,18 +129,15 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
     }
     const saved = await prismaClient.iepWeeklyEvidence.findUniqueOrThrow({ where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(week) } }, select: { version: true } });
     await IepEvidenceService.submit(planId, { ...body, expected_version: saved.version }, teacher);
-    // Submitting sends the weekly report to the coordinator; the coordinator approves it.
+    // The narrative of the week goes through the coordinator, which approves the weekly report.
     const found = await prismaClient.iepReport.findFirstOrThrow({ where: { plan_id: planId, period_start: parseIsoDate(week) }, select: { id: true } });
-    let report = await IepReportService.get(found.id, teacher);
-    if (report.status !== IepReportStatus.COORDINATOR_REVIEW) report = await IepReportService.submit(report.id, { expected_version: report.version, expected_report_version_id: report.current.id }, teacher);
-    await IepReportReviewService.decide(report.id, IepReviewStage.COORDINATOR, { command: IepReviewCommand.APPROVE, expected_version: report.version, expected_report_version_id: report.current.id }, coordinator);
+    await reviewIepByNarrative({ reportId: found.id, writer: teacher, reviewers: [[coordinator]] });
   }
 
   // The monthly report was built as the weeks were approved; the teacher writes what the month shows.
   const monthly = await prismaClient.iepReport.findFirst({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate(period.start) }, period_end: { lte: parseIsoDate(period.end) } }, select: { id: true } });
   if (monthly) {
-    const report = await IepReportService.get(monthly.id, teacher);
-    await IepReportService.setNarrative(monthly.id, { expected_version: report.version, narrative: written.narrative, recommendations: written.recommendations, goal_notes: [] }, teacher);
+    await writeIepCards(monthly.id, teacher, { NARRATIVE: written.narrative, RECOMMENDATIONS: written.recommendations });
   }
   return { weeks: weeks.length, goals: goals.length, photos, reportId: monthly?.id ?? null };
 }
@@ -151,7 +147,6 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
 export async function refreshIepMonthText({ month, studentId, teacher }: { month: string; studentId: string; teacher: AuthPrincipal }): Promise<string | null> {
   const found = await prismaClient.iepReport.findFirst({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate(`${month}-01`) }, period_end: { lte: parseIsoDate(`${month}-31`) } }, select: { id: true } });
   if (!found) return null;
-  const report = await IepReportService.get(found.id, teacher);
-  await IepReportService.setNarrative(found.id, { expected_version: report.version, narrative: NARRATIVE, recommendations: RECOMMENDATIONS, goal_notes: [] }, teacher);
+  await writeIepCards(found.id, teacher, { NARRATIVE: NARRATIVE, RECOMMENDATIONS: RECOMMENDATIONS });
   return found.id;
 }

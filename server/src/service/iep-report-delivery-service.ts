@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { DELIVERED_BY_SCHEDULE, IepErrorMessage, isDeliveredBySchedule } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepDeliveryState, IepReportStatus, IepReviewDecision } from "../generated/prisma/client";
+import { IepDeliveryState, IepNarrativeDecision, IepReportStatus, IepReviewDecision } from "../generated/prisma/client";
 import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -32,11 +32,16 @@ export class IepReportDeliveryService {
   static async run(today: string): Promise<number> {
     const due = await prismaClient.iepReport.findMany({
       where: { report_type: { in: [...DELIVERED_BY_SCHEDULE] }, status: IepReportStatus.APPROVED, delivery_state: IepDeliveryState.SCHEDULED, send_on: { lte: parseIsoDate(today) } },
-      select: { id: true, reviews: { where: { decision: IepReviewDecision.COORDINATOR_APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } } },
+      select: {
+        id: true,
+        reviews: { where: { decision: IepReviewDecision.COORDINATOR_APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } },
+        // A report approved through its narrative goes in the name of the reviewer who approved last.
+        narrative: { select: { reviews: { where: { decision: IepNarrativeDecision.APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } } } },
+      },
     });
     let sent = 0;
     for (const report of due) {
-      const approver = report.reviews[0]?.actor_id;
+      const approver = report.narrative?.reviews[0]?.actor_id ?? report.reviews[0]?.actor_id;
       try {
         if (!approver) throw new ResponseError(409, IepErrorMessage.DELIVERY_NOTE_FAILED);
         await IepReportPublicationService.issue(report.id, null, approver);

@@ -7,7 +7,13 @@ import { Validation } from "../validation/validation";
 export class ReviewChainController {
   static async set(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassNarrativeValidation.UNIT_PARAMS, c.req.param());
-    const request = Validation.validate(ClassNarrativeValidation.SET_CHAIN, await c.req.json().catch(() => null));
+    const request = Validation.validate(ClassNarrativeValidation.SET_PHASES, await c.req.json().catch(() => null));
     return c.json({ data: await ReviewChainService.set(params.id, request, c.get("principal")) });
+  }
+
+  static async candidates(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassNarrativeValidation.UNIT_PARAMS, c.req.param());
+    const query = Validation.validate(ClassNarrativeValidation.CANDIDATES_QUERY, c.req.query());
+    return c.json({ data: await ReviewChainService.candidates(params.id, query.kind, c.get("principal")) });
   }
 }

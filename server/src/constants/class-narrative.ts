@@ -1,5 +1,3 @@
-import { ReviewStage } from "../generated/prisma/client";
-import { Permission } from "../permissions";
 // The parts of a report a narrative writes for a group of students: the accomplishments of each subject in a Mid Semester or Semester report, and the highlights
 // and the parts of the homeroom teacher in a monthly report.
 export enum NarrativePart {
@@ -17,19 +15,13 @@ export const NARRATIVE_LEVELS = [1, 2, 3] as const;
 
 // The level of a student at an objective: one of the three, or 0 when the objective does not assess the student.
 
-// The stages a narrative can go through with the editor, in order, and the permission that holds each. A unit chooses which of them it uses.
-export const REVIEW_STAGE_ORDER: readonly ReviewStage[] = [ReviewStage.COORDINATOR, ReviewStage.VICE_PRINCIPAL, ReviewStage.PRINCIPAL];
-export const REVIEW_STAGE_PERMISSION: Record<ReviewStage, Permission> = {
-  [ReviewStage.COORDINATOR]: Permission.REPORT_MANAGE,
-  [ReviewStage.VICE_PRINCIPAL]: Permission.REPORT_REVIEW,
-  [ReviewStage.PRINCIPAL]: Permission.REPORT_APPROVE,
-};
-// A unit with no chain has the coordinator only.
-export const DEFAULT_REVIEW_CHAIN: readonly ReviewStage[] = [ReviewStage.COORDINATOR];
-
 export enum ClassNarrativeErrorMessage {
-  CHAIN_INVALID = "The review chain must start with the coordinator, use each stage once and keep the order",
-  NOT_YOUR_STAGE = "This narrative waits for another reviewer",
+  PHASE_EMPTY = "A review phase needs at least one reviewer",
+  REVIEWER_REPEATED = "A reviewer can be in only one phase, once",
+  REVIEWER_INVALID = "A reviewer must be a user who can read reports in this unit",
+  NOT_YOUR_PHASE = "This narrative waits for the reviewers of another phase",
+  ALREADY_APPROVED = "You already approved this phase",
+  INVALID_REVIEWER_ID = "Invalid reviewer id",
   INVALID_SUBJECT_ID = "Invalid subject id",
   INVALID_STUDENT_ID = "Invalid student id",
   LEVEL_REPEATED = "A level is written for twice in a subject",

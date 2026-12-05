@@ -68,9 +68,10 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
   [IepProgramSection.SERVICES]: z
     .object({
       subjects: z
-        .array(z.object({ subject: label(), adaptation: z.enum(IepAdaptation).nullable() }).strict())
+        // `subject_id` is the subject of Central; null only for a subject written before the list was Central's. The name is kept as it was when chosen.
+        .array(z.object({ subject_id: z.uuid().nullable().default(null), subject: label(), adaptation: z.enum(IepAdaptation).nullable() }).strict())
         .max(LIMITS.IEP_PROGRAM_SUBJECTS_MAX)
-        .refine((subjects) => unique(subjects.map((item) => item.subject)), IepProgramErrorMessage.DUPLICATE),
+        .refine((subjects) => unique(subjects.map((item) => item.subject_id ?? item.subject)), IepProgramErrorMessage.DUPLICATE),
       non_academic: z
         .object({
           duration: duration(),

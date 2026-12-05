@@ -1,5 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { IepReportService } from "../service/iep-report-service";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage, IepEvidenceState } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
@@ -71,16 +70,7 @@ async function readyPlan(student: string, owners: (TestPerson | null)[], start =
 describe("IEP weekly evidence", () => {
   beforeAll(() => world.setup());
   afterAll(() => world.teardown());
-  // These tests are about the week. That its report goes to the coordinator with it, and closes the plan of the last week, is tested with the reports.
-  let leftAside: ReturnType<typeof spyOn> | null = null;
-  beforeEach(async () => {
-    await world.reset();
-    leftAside = spyOn(IepReportService, "sendWeekly").mockResolvedValue(undefined);
-  });
-  afterEach(() => {
-    leftAside?.mockRestore();
-    leftAside = null;
-  });
+  beforeEach(() => world.reset());
 
   describe("reading a week", () => {
     it("says a week is not started, with the active goals to write against", async () => {

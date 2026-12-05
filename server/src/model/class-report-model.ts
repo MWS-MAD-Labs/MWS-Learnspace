@@ -1,7 +1,8 @@
-import type { ClassNarrativeStatus, ClassReportKind, ReviewStage } from "../generated/prisma/client";
+import type { ClassNarrativeStatus, ClassReportKind, ReviewKind } from "../generated/prisma/client";
 import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportRailStage, ReportScale, ReportSubjectSource } from "../constants/class-report";
 import type { ReportPillar, TeacherRole } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
+import type { ReviewChainResponse } from "./class-narrative-model";
 
 export type ReportWriterResponse = { person_id: string; name: string };
 
@@ -22,7 +23,7 @@ export type GradeSubjectsResponse = { grade: { id: string; name: string; from_ce
 export type GradeSetupResponse = {
   subjects: { id: string; name: string }[];
   // The review chain of each unit the person sees.
-  units: { id: string; name: string; stages: ReviewStage[] }[];
+  units: { id: string; name: string; phases: ReviewChainResponse["phases"]; chains: { kind: ReviewKind; phases: ReviewChainResponse["phases"] }[] }[];
   grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; scale: ReportScale }[] }[];
 };
 
