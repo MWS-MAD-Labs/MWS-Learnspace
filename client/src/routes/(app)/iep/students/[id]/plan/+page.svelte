@@ -12,7 +12,7 @@
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import { Button, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
-  import { IepClosingText, IepGoalListText, IepNoteText, IepPlanText, IepText } from "#lib/constants/copy.ts";
+  import { IepClosingText, IepGoalListText, IepNoteText, IepPlanText, IepReviewText, IepText } from "#lib/constants/copy.ts";
   import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
@@ -20,7 +20,7 @@
   import { IepRunningReportsState } from "#lib/stores/iep-running-reports.svelte.ts";
   import { PLAN_SECTION, planSectionItems } from "#lib/utils/iep-sections.ts";
   import { CLOSING_TYPE } from "#lib/utils/iep-running.ts";
-  import { hasBothGoalStatuses, iepNextStep, notesOf } from "#lib/utils/iep.ts";
+  import { hasBothGoalStatuses, iepNextStep, notesOf, readyBlock, reviewHref } from "#lib/utils/iep.ts";
 
   // The student comes from the layout; this tab is the plan, with its goals.
   const state = useIepStudent();
@@ -29,6 +29,8 @@
   const next = $derived(design ? iepNextStep(design) : null);
   // A ready plan with nothing written for this week yet: the next thing to do is the evidence.
   const askForEvidence = $derived(status === IepPlanStatus.READY && state.progressKnown && !currentWeekItem(state.weeks, schoolToday()) && design?.can_write === true);
+  // The coordinator opens the review of a draft that can be marked ready from here: the lists of students are plain tables.
+  const canReview = $derived(design !== null && design.can_manage && design.plan !== null && status === IepPlanStatus.DRAFT && readyBlock(design) === null);
   const goalFilters: { value: IepGoalStatus | typeof ALL_GOAL_STATUSES; label: string }[] = [
     { value: ALL_GOAL_STATUSES, label: IepGoalListText.ALL },
     { value: IepGoalStatus.ACTIVE, label: IepGoalListText.ACTIVE },
@@ -60,6 +62,9 @@
 </script>
 
 {#if design}
+  {#if canReview && design.plan}
+    <div class="review"><Button label={IepReviewText.REVIEW_PLAN} onclick={() => goto(reviewHref({ student: design.student, plan: design.plan }))} /></div>
+  {/if}
   {#if next}
     <IepNextStep {next} />
   {/if}
@@ -111,6 +116,11 @@
 {/if}
 
 <style lang="scss">
+  .review {
+    display: flex;
+    justify-content: flex-end;
+  }
+
   .actions {
     display: flex;
     flex-wrap: wrap;

@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepGoalPath, iepQueueCountsPath, iepReportQueuePath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPath, iepStudentPlansPath, iepStudentsPath } from "#lib/constants/api.ts";
+import { iepGoalPath, iepQueueCountsPath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPath, iepStudentPlansPath, iepStudentsPath } from "#lib/constants/api.ts";
 import { AttentionKey } from "#lib/constants/attention.ts";
-import { ButtonLabel, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepPlanStatusLabel, IepPlanText, PaginationText, IepReviewQueueText, IepReviewText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { ButtonLabel, ClassText, RosterText, IepColumnLabel, IepEvidenceText, IepGoalListText, IepNoteText, IepReviewText, IepListText, IepFormText, IepReportText, IepOutstandingLabel, IepPlanStatusLabel, IepPlanText, PaginationText, IepText, ShellText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
@@ -12,15 +12,14 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { mockApi as baseMockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
-import { reportItem } from "./iep-report-fixtures.ts";
-import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID, TEACHER, iepDesign, iepGoal, iepList, iepPlanInfo, iepStudent, iepVersion } from "./iep-fixtures.ts";
+import { GOAL_ID, IEP_STUDENT_ID, PLAN_ID, TEACHER, iepDesign, iepGoal, iepList, iepStudent, iepVersion } from "./iep-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 
-const { default: ListPage } = await import("../routes/(app)/iep/(overview)/+page.svelte");
+const { default: ListPage } = await import("../routes/(app)/iep/(overview)/students/+page.svelte");
 const { default: DesignPage } = await import("./harness/IepStudentHarness.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
@@ -74,15 +73,15 @@ describe("/iep", () => {
   const bodyRows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
   const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
 
-  it("lists the students with one value in each cell, and the student links to the plan", async () => {
+  it("lists the students with one value in each cell, and the name is plain text", async () => {
     mockApi({ [LIST]: [ok(iepList([iepStudent()]))] });
     as(READER);
     render(ListPage);
 
     const table = await screen.findByRole("table", { name: IepText.CAPTION });
 
-    expect(cells(bodyRows()[0]!).slice(0, 6)).toEqual(["Alya Putri", "Grade 1 Alpha", `2 ${IepText.NEED_MANY}`, "Sari Se", IepPlanStatusLabel.DRAFT, "1"]);
-    expect(within(table).getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${IEP_STUDENT_ID}`);
+    expect(cells(bodyRows()[0]!).slice(0, 7)).toEqual(["Alya Putri", "2400001", "Grade 1 Alpha", `2 ${IepText.NEED_MANY}`, "Sari Se", IepPlanStatusLabel.DRAFT, "1"]);
+    expect(within(table).queryByRole("link", { name: "Alya Putri" })).toBeNull();
   });
 
   const COUNTS = { all: 12, ready_to_mark: 2, reports_to_review: 3, attention: true };
@@ -95,31 +94,20 @@ describe("/iep", () => {
     await screen.findByRole("table");
 
     expect(screen.getByRole("columnheader", { name: IepListText.AWAITING_REVIEW })).toBeInTheDocument();
-    expect(cells(bodyRows()[0]!)[5]).toBe("2");
-    expect(cells(bodyRows()[1]!)[5]).toBe("-");
+    expect(cells(bodyRows()[0]!)[6]).toBe("2");
+    expect(cells(bodyRows()[1]!)[6]).toBe("-");
   });
 
-  it("gives the coordinator tabs with how many each list holds, and opens the queue of reports on Reports to Review", async () => {
-    const QUEUE = iepReportQueuePath({ stage: "COORDINATOR", queue: "AWAITING", page: "1", size: "10" });
-    const fetch = mockApi({
-      [LIST]: [ok(iepList([iepStudent(), iepStudent({ student: BUDI })]))],
-      [QUEUE]: [ok({ items: [reportItem({ status: IepReportStatus.COORDINATOR_REVIEW })], paging: { page: 1, size: 10, total: 1, total_pages: 1 } })],
-      [iepStudentsPath({ queue: "REPORTS_TO_REVIEW", page: "1", size: "10" })]: [ok(iepList([iepStudent({ awaiting_review: 2 })]))],
-      [iepQueueCountsPath()]: [ok(COUNTS)],
-    });
+  it("gives the coordinator two lists with how many each holds, and leaves the reports to the Narrative tab", async () => {
+    mockApi({ [LIST]: [ok(iepList([iepStudent(), iepStudent({ student: BUDI })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
     as(MANAGER);
     render(ListPage);
     await screen.findByRole("table");
 
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s+/g, " ").trim())).toEqual([`${IepListText.ALL_STUDENTS} 12`, `${IepListText.READY_TO_MARK} 2`, `${IepListText.REPORTS_TO_REVIEW} 3`]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s+/g, " ").trim())).toEqual([`${IepListText.ALL_STUDENTS} 12`, `${IepListText.READY_TO_MARK} 2`]);
     expect(screen.getByRole("tab", { name: new RegExp(IepListText.ALL_STUDENTS) })).toHaveAttribute("aria-selected", "true");
-    await userEvent.click(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) }));
-
-    await screen.findByRole("table", { name: IepReviewQueueText.CAPTION });
-    expect(fetch.mock.calls.some(([url]) => String(url).includes("/api/iep/report-queue"))).toBe(true);
-    expect(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) })).toBeNull();
   });
-
 
   it("puts a dot on the lists that have something waiting, and tells the menu when nothing waits any more", async () => {
     const { attention } = await import("#lib/stores/attention.svelte.ts");
@@ -131,40 +119,40 @@ describe("/iep", () => {
     await vi.waitFor(() => expect(attention.flags[AttentionKey.IEP]).toBe(true));
     const ready = screen.getByRole("tab", { name: new RegExp(IepListText.READY_TO_MARK) });
     expect(within(ready).getByRole("img", { name: ShellText.NEEDS_ATTENTION })).toBeInTheDocument();
-    expect(within(screen.getByRole("tab", { name: new RegExp(IepListText.REPORTS_TO_REVIEW) })).queryByRole("img")).toBeNull();
     attention.set(AttentionKey.IEP, false);
   });
 
-  it("gives the director two lists, without the one to mark ready", async () => {
+  it("gives the director no lists to switch between, only the students", async () => {
     mockApi({ [LIST]: [ok(iepList([iepStudent()]))], [iepQueueCountsPath()]: [ok({ ...COUNTS, ready_to_mark: 0 })] });
     as(DIRECTOR);
     render(ListPage);
     await screen.findByRole("table");
 
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s+/g, " ").trim())).toEqual([`${IepListText.ALL_STUDENTS} 12`, `${IepListText.REPORTS_TO_REVIEW} 3`]);
+    expect(screen.queryAllByRole("tab")).toEqual([]);
     expect(screen.queryByRole("columnheader", { name: IepColumnLabel.ACTIONS })).toBeNull();
   });
 
-  it("marks a draft that is ready to be marked in its status, with Mark Ready beside it for the coordinator", async () => {
+  it("marks a draft that is ready to be marked in its status, in its status", async () => {
     mockApi({ [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan_version: 3 }), iepStudent({ student: BUDI })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
     as(MANAGER);
     render(ListPage);
     await screen.findByRole("table");
 
-    expect(cells(bodyRows()[0]!)[4]).toBe(IepListText.READY_TO_MARK);
-    expect(cells(bodyRows()[1]!)[4]).toBe(IepPlanStatusLabel.DRAFT);
-    expect(screen.getAllByRole("link", { name: new RegExp(`^${IepReviewText.REVIEW_PLAN}`) })).toHaveLength(1);
+    expect(cells(bodyRows()[0]!)[5]).toBe(IepListText.READY_TO_MARK);
+    expect(cells(bodyRows()[1]!)[5]).toBe(IepPlanStatusLabel.DRAFT);
   });
 
-  it("offers the coordinator Review Plan, a link that opens the page of the review on the week that waits, only for a plan waiting to be marked", async () => {
-    mockApi({ [LIST]: [ok(iepList([iepStudent({ ready_to_mark: true, plan: iepPlanInfo({ period_start: "2026-11-23", period_end: "2026-11-30" }) }), iepStudent({ student: { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" } })]))], [iepQueueCountsPath()]: [ok(COUNTS)] });
+  it("filters by the search, asking the server, and says so when nobody matches", async () => {
+    const SEARCHED = iepStudentsPath({ search: "alya", page: "1", size: "10" });
+    mockApi({ [LIST]: [ok(iepList([iepStudent()]))], [SEARCHED]: [ok(iepList([]))] });
     as(MANAGER);
     render(ListPage);
     await screen.findByRole("table");
 
-    expect(screen.getByRole("link", { name: `${IepReviewText.REVIEW_PLAN}: Alya Putri` })).toHaveAttribute("href", `/iep/review/${IEP_STUDENT_ID}?week=2026-11-23`);
-    expect(screen.queryByRole("link", { name: `${IepReviewText.REVIEW_PLAN}: Budi` })).toBeNull();
-    expect(screen.queryByRole("button", { name: new RegExp(`^${IepText.MARK_READY}`) })).toBeNull();
+    await userEvent.type(screen.getByRole("searchbox", { name: RosterText.SEARCH_STUDENTS }), "alya");
+    await userEvent.click(screen.getByRole("button", { name: RosterText.SEARCH_STUDENTS }));
+
+    expect(await screen.findByText(ClassText.NO_MATCH)).toBeInTheDocument();
   });
 
   it("shows no review column, tabs or action to someone who reviews nothing", async () => {
@@ -203,7 +191,7 @@ describe("/iep", () => {
 
     await userEvent.click(screen.getByRole("button", { name: `2 ${IepText.NEED_MANY}` }));
     expect(within(screen.getByRole("dialog", { name: `${IepText.NEED_TYPES_LIST}: Alya Putri` })).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Learning", "Sensory"]);
-    expect(cells(bodyRows()[1]!)[3]).toBe(IepText.NOT_ASSIGNED);
+    expect(cells(bodyRows()[1]!)[4]).toBe(IepText.NOT_ASSIGNED);
   });
 
   it("shows a count that opens the open items, each with what it asks for, when there are several", async () => {
@@ -225,7 +213,7 @@ describe("/iep", () => {
     await screen.findByRole("table");
 
     expect(screen.getByRole("button", { name: `1 ${IepText.OPEN_ONE}` })).toBeInTheDocument();
-    expect(cells(bodyRows()[1]!).slice(6, 7)).toEqual(["-"]);
+    expect(cells(bodyRows()[1]!).slice(7, 8)).toEqual(["-"]);
   });
 
   it("asks for a state of the plan when it is filtered", async () => {
@@ -344,6 +332,17 @@ describe("/iep/students/[id]", () => {
     cleanup();
     await open(iepDesign({ can_manage: true, can_write: false, plan_status: IepPlanStatus.READY }), MANAGER);
     for (const name of [IepText.MARK_READY, IepText.BACK_TO_DRAFT, IepNoteText.ADD_PLAN]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("offers the coordinator Review Plan for a draft that can be marked ready, and nobody else, nor a plan that is ready", async () => {
+    await open(iepDesign({ can_manage: true, can_write: false }), MANAGER);
+    expect(screen.getByRole("button", { name: IepReviewText.REVIEW_PLAN })).toBeInTheDocument();
+    cleanup();
+    await open(iepDesign({ can_manage: false }), WRITER);
+    expect(screen.queryByRole("button", { name: IepReviewText.REVIEW_PLAN })).toBeNull();
+    cleanup();
+    await open(iepDesign({ can_manage: true, plan_status: IepPlanStatus.READY }), MANAGER);
+    expect(screen.queryByRole("button", { name: IepReviewText.REVIEW_PLAN })).toBeNull();
   });
 
   it("offers no Delete Goal for a goal that cannot be deleted, so there is no button that is refused", async () => {

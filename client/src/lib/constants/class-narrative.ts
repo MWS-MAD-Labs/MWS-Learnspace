@@ -215,27 +215,39 @@ export enum NarrativeCommand {
   REQUEST_REVISION = "REQUEST_REVISION",
 }
 
-// The stages a narrative goes through with the editor, in order; a unit chooses which it uses.
-export enum ReviewStage {
-  COORDINATOR = "COORDINATOR",
-  VICE_PRINCIPAL = "VICE_PRINCIPAL",
-  PRINCIPAL = "PRINCIPAL",
+// The documents a unit sets the review phases of: the narrative of a class, and the narrative of each kind of IEP report.
+export enum ReviewKind {
+  CLASS_REPORT = "CLASS_REPORT",
+  IEP_WEEKLY = "IEP_WEEKLY",
+  IEP_MONTHLY = "IEP_MONTHLY",
+  IEP_MID_SEMESTER = "IEP_MID_SEMESTER",
+  IEP_SEMESTER = "IEP_SEMESTER",
 }
 
-export const REVIEW_STAGE_ORDER: readonly ReviewStage[] = [ReviewStage.COORDINATOR, ReviewStage.VICE_PRINCIPAL, ReviewStage.PRINCIPAL];
-
-export const REVIEW_STAGE_LABEL: Record<ReviewStage, string> = {
-  [ReviewStage.COORDINATOR]: "Coordinator",
-  [ReviewStage.VICE_PRINCIPAL]: "Vice Principal",
-  [ReviewStage.PRINCIPAL]: "Principal",
+export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
+  [ReviewKind.CLASS_REPORT]: "Class Report",
+  [ReviewKind.IEP_WEEKLY]: "IEP Weekly",
+  [ReviewKind.IEP_MONTHLY]: "IEP Monthly",
+  [ReviewKind.IEP_MID_SEMESTER]: "IEP Mid Semester",
+  [ReviewKind.IEP_SEMESTER]: "IEP Semester",
 };
 
 export enum ReviewChainText {
-  TITLE = "Review Chain",
-  HINT = "Who reviews the narrative of this unit, one after the other. The coordinator always starts; the narrative reaches the report only after the last stage approves it.",
-  UNIT = "Unit",
-  SAVE = "Save Chain",
-  SAVED = "Review chain saved",
-  FAILED = "The review chain could not be saved",
-  WAITING_FOR = "Waiting for the",
+  KIND = "Report Type",
+  TITLE = "Review Phases",
+  HINT = "Who reviews the narrative of this unit, for the report type chosen. Phases run one after the other: a phase passes when every reviewer in it approves, and any reviewer can request a revision.",
+  EMPTY = "No phases yet for this report type.",
+  PHASE = "Phase",
+  REVIEWERS = "Reviewers",
+  NO_REVIEWERS = "Pick at least one reviewer",
+  PLACEHOLDER = "Pick Reviewers",
+  MANY = "Reviewers",
+  ADD_PHASE = "Add Phase",
+  REMOVE_PHASE = "Remove Phase",
+  MOVE_UP = "Move Phase Up",
+  MOVE_DOWN = "Move Phase Down",
+  SAVE = "Save Phases",
+  SAVED = "Review phases saved",
+  FAILED = "The review phases could not be saved",
+  WAITING_FOR = "Waiting for",
 }

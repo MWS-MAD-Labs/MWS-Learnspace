@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { IepEvidenceState, IepGoalStatus, IepOutstanding, IepOverviewReason, IepPlanBoardSkip, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md.
@@ -224,3 +224,43 @@ export const iepStudentProgressResponseSchema = z.object({ data: iepStudentProgr
 export type IepStudentProgress = z.infer<typeof iepStudentProgressSchema>;
 export const iepProgressResponseSchema = z.object({ data: iepProgressSchema });
 export type IepProgress = z.infer<typeof iepProgressSchema>;
+
+// The overview of all the students of the SE teacher.
+export const iepOverviewSchema = z.object({
+  period: z.object({ start: z.string(), end: z.string() }),
+  students: z.number().int().min(0),
+  goals: z.object({ active: z.number().int().min(0), achieved: z.number().int().min(0) }),
+  weeks: z.object({ submitted: z.number().int().min(0), expected: z.number().int().min(0) }),
+  reports: z.array(z.object({ report_type: z.enum(IepReportType), status: z.enum(IepReportStatus), count: z.number().int().min(0) })),
+  trend: z.array(z.object({ week_starting: z.string(), average_score: z.number(), scored: z.number().int().min(0) })),
+  distribution: z.array(z.object({ score: z.number().int(), count: z.number().int().min(0) })).max(LIMITS.IEP_SCORE_MAX),
+  attention: z.array(z.object({ student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }), reasons: z.array(z.enum(IepOverviewReason)) })).max(LIMITS.IEP_OVERVIEW_ATTENTION_MAX),
+});
+export const iepOverviewResponseSchema = z.object({ data: iepOverviewSchema });
+export type IepOverview = z.infer<typeof iepOverviewSchema>;
+
+// The plan of a month for all the students of the SE teacher, and what writing goals for many of them came to.
+export const iepPlanBoardSchema = z.object({
+  month: z.string(),
+  items: z.array(
+    z.object({
+      student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
+      plan_id: z.uuid(),
+      plan_status: z.enum(IepPlanStatus),
+      active_goal_count: z.number().int().min(0),
+      fillable: z.boolean(),
+      previous_goal_count: z.number().int().min(0),
+    }),
+  ),
+});
+export const iepPlanBoardResponseSchema = z.object({ data: iepPlanBoardSchema });
+export const iepPlanBoardResultSchema = z.object({
+  data: z.object({
+    applied: z.array(z.object({ student_id: z.uuid(), plan_id: z.uuid(), goal_count: z.number().int().min(0) })),
+    skipped: z.array(z.object({ student_id: z.uuid(), reason: z.enum(IepPlanBoardSkip) })),
+  }),
+});
+export type IepPlanBoard = z.infer<typeof iepPlanBoardSchema>;
+export type IepPlanBoardRow = IepPlanBoard["items"][number];
+export type IepPlanBoardResult = z.infer<typeof iepPlanBoardResultSchema>["data"];
+export type IepPlanBoardBody = { month: string; groups: { student_ids: string[]; is_rest: boolean; goals: { goal_points: string[]; strategy_points: string[] }[] }[] };

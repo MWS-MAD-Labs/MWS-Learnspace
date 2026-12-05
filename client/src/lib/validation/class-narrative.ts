@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { NarrativePart, NarrativeStatus, REVIEW_STAGE_ORDER, ReviewStage } from "#lib/constants/class-narrative.ts";
+import { NarrativePart, NarrativeStatus } from "#lib/constants/class-narrative.ts";
 
 const group = z.object({
   level: z.number().int().min(1).max(3),
@@ -36,14 +36,14 @@ const summary = z.object({
 });
 
 export const classNarrativeResponseSchema = z.object({
-  data: z.object({ summary: summary.nullable().default(null), status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean(), review: z.object({ stages: z.array(z.enum(ReviewStage)).max(REVIEW_STAGE_ORDER.length), stage: z.enum(ReviewStage).nullable() }).default({ stages: [], stage: null }), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable() }).nullable().default(null) }),
+  data: z.object({ summary: summary.nullable().default(null), status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean(), review: z.object({ phases: z.array(z.object({ position: z.number().int().min(0), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200), approved: z.boolean() })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX), phase: z.number().int().min(0).nullable() }).default({ phases: [], phase: null }), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable() }).nullable().default(null) }),
 });
 export type ClassNarrative = z.infer<typeof classNarrativeResponseSchema>["data"];
 export type NarrativeSubject = ClassNarrative["subjects"][number];
 export type NarrativeSummary = NonNullable<ClassNarrative["summary"]>;
 export type NarrativeGroup = NarrativeSubject["groups"][number];
 
-export const narrativeReviewsResponseSchema = z.object({ data: z.array(z.object({ decision: z.string(), comment: z.string(), stage: z.enum(ReviewStage).nullable().default(null), actor_name: z.string(), created_at: z.string() })) });
+export const narrativeReviewsResponseSchema = z.object({ data: z.array(z.object({ decision: z.string(), comment: z.string(), phase: z.number().int().min(0).nullable().default(null), actor_name: z.string(), created_at: z.string() })) });
 export type NarrativeReview = z.infer<typeof narrativeReviewsResponseSchema>["data"][number];
 
 export const customEditsResponseSchema = z.object({

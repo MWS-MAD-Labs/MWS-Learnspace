@@ -1,11 +1,12 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, subjectMergePath, classReportQueuePath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
   gradeSetupResponseSchema,
+  reviewCandidatesResponseSchema,
   classReportQueueResponseSchema,
   reportProgressResponseSchema,
   reportSheetResponseSchema,
@@ -66,10 +67,13 @@ export async function saveGradeSubjects(gradeId: string, body: GradeSubjectsBody
   return change(await putJsonWithRefresh(gradeSubjectsPath(gradeId), body), [HttpStatus.OK], () => true as const);
 }
 
-// The stages the narratives of a unit go through with the editor, in order.
-export async function saveReviewChain(unitId: string, stages: string[]): Promise<ChangeResult<true>> {
-  return change(await putJsonWithRefresh(unitReviewChainPath(unitId), { stages }), [HttpStatus.OK], () => true as const);
+// The phases the narratives of a unit go through with the editor, in order, each with the ids of its reviewers.
+export async function saveReviewChain(unitId: string, kind: string, phases: string[][]): Promise<ChangeResult<true>> {
+  return change(await putJsonWithRefresh(unitReviewChainPath(unitId), { kind, phases: phases.map((reviewer_ids) => ({ reviewer_ids })) }), [HttpStatus.OK], () => true as const);
 }
+
+// The people who can be chosen as reviewers of a unit.
+export const fetchReviewCandidates = (unitId: string, kind: string) => read(unitReviewCandidatesPath(unitId, kind), reviewCandidatesResponseSchema);
 
 // The subject is merged into the one that stays: its reports, grades and assignments move there.
 export async function mergeSubject(subjectId: string, intoId: string): Promise<ChangeResult<true>> {

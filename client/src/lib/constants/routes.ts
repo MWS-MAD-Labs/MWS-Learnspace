@@ -12,6 +12,8 @@ export enum Route {
   OBSERVATION_INSTRUMENTS = "/observations/instruments",
   OBSERVATION_AUDIT = "/observation-audit",
   IEP = "/iep",
+  NARRATIVE_TEXTS = "/narrative-texts",
+  NARRATIVE_TEXTS_IEP = "/narrative-texts/iep",
   IEP_CATALOG = "/iep/catalog",
   IEP_REPORTS = "/iep/reports",
   DIRECTORY = "/directory",
@@ -22,8 +24,6 @@ export enum Route {
   MTSS_CATALOG = "/mtss-catalog",
   REPORT_SUBJECTS = "/report-subjects",
   CLASS_REPORT_REVIEW = "/class-report-review",
-  NARRATIVE_TEXTS = "/narrative-texts",
-  NARRATIVE_TEXTS_IEP = "/narrative-texts/iep",
   PC_STUDENTS = "/pc-students",
 }
 
@@ -34,6 +34,16 @@ export const iepStudentReportsRoute = (studentId: string) => `${Route.IEP}/stude
 export const iepReportRoute = (studentId: string, reportId: string) => `${iepStudentReportsRoute(studentId)}/${encodeURIComponent(reportId)}`;
 // Where a report is looked at: the sheet as the guardians read it.
 export const iepReportViewRoute = (studentId: string, reportId: string) => `${iepReportRoute(studentId, reportId)}/view`;
+// The tab where the narrative of a report is written and reviewed, on the report when it is told.
+// The tabs of the program page (all the students of the SE teacher together) and the narrative of one report.
+export const iepNarrativeListRoute = (kind?: string) => `${Route.IEP}/narrative${kind ? `?kind=${encodeURIComponent(kind)}` : ""}`;
+export const iepNarrativeRoute = (reportId: string) => `${Route.IEP}/narrative/${encodeURIComponent(reportId)}`;
+export const IEP_STUDENTS_TAB = `${Route.IEP}/students`;
+export const IEP_PLAN_TAB = `${Route.IEP}/plan`;
+export const IEP_WEEKLY_TAB = `${Route.IEP}/weekly`;
+export const IEP_MONTHLY_TAB = `${Route.IEP}/monthly`;
+export const IEP_MID_SEMESTER_TAB = `${Route.IEP}/mid-semester`;
+export const IEP_SEMESTER_TAB = `${Route.IEP}/semester`;
 export const iepEvidenceRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/evidence`;
 export const iepProgramRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}/program`;
 export const iepMidSemesterRoute = (studentId: string) => `${iepStudentRoute(studentId)}/mid-semester`;

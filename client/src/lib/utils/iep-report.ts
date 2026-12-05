@@ -14,7 +14,7 @@ import { IepReportQuery } from "#lib/constants/api.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { iepStudentReportsRoute } from "#lib/constants/routes.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewQueue, IepReviewStage } from "#lib/constants/iep.ts";
+import { IepReportStatus, IepReportType, IepReviewDecision, IepReviewQueue } from "#lib/constants/iep.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepReport, IepReportItem, IepReportSnapshot } from "#lib/validation/iep-report.ts";
 import { splitPoints } from "./points.ts";
@@ -65,18 +65,16 @@ export const REPORT_TYPE_LABEL: Record<IepReportType, IepReportTypeLabel> = {
 
 export const REPORT_STATUS_LABEL: Record<IepReportStatus, IepReportStatusLabel> = {
   [IepReportStatus.GENERATED]: IepReportStatusLabel.GENERATED,
-  [IepReportStatus.COORDINATOR_REVIEW]: IepReportStatusLabel.COORDINATOR_REVIEW,
+  [IepReportStatus.EDITOR_REVIEW]: IepReportStatusLabel.EDITOR_REVIEW,
   [IepReportStatus.REVISION_REQUESTED]: IepReportStatusLabel.REVISION_REQUESTED,
-  [IepReportStatus.DIRECTOR_REVIEW]: IepReportStatusLabel.DIRECTOR_REVIEW,
   [IepReportStatus.APPROVED]: IepReportStatusLabel.APPROVED,
 };
 
 // Waiting for someone is blue, sent back is yellow, done is green, and a report nobody sent yet stays grey.
 export const REPORT_STATUS_TONE: Record<IepReportStatus, BadgeTone> = {
   [IepReportStatus.GENERATED]: BadgeTone.NEUTRAL,
-  [IepReportStatus.COORDINATOR_REVIEW]: BadgeTone.INFO,
+  [IepReportStatus.EDITOR_REVIEW]: BadgeTone.INFO,
   [IepReportStatus.REVISION_REQUESTED]: BadgeTone.WARNING,
-  [IepReportStatus.DIRECTOR_REVIEW]: BadgeTone.INFO,
   [IepReportStatus.APPROVED]: BadgeTone.SUCCESS,
 };
 
@@ -87,10 +85,6 @@ export const DECISION_LABEL: Record<IepReviewDecision, IepReviewDecisionLabel> =
   [IepReviewDecision.DIRECTOR_APPROVED]: IepReviewDecisionLabel.DIRECTOR_APPROVED,
   [IepReviewDecision.DIRECTOR_REVISION_REQUESTED]: IepReviewDecisionLabel.DIRECTOR_REVISION_REQUESTED,
 };
-
-// The report is in this review, which says whose decision it waits for.
-export const stageOfStatus = (status: IepReportStatus): IepReviewStage | null =>
-  status === IepReportStatus.COORDINATOR_REVIEW ? IepReviewStage.COORDINATOR : status === IepReportStatus.DIRECTOR_REVIEW ? IepReviewStage.DIRECTOR : null;
 
 export enum ReportColumn {
   STUDENT = "student",
@@ -254,13 +248,8 @@ export function reportCell(item: IepReportItem, key: string): string {
   }
 }
 
-// The review queues are for the coordinator and the director; others have only the students.
-export const reviewStages = (permissions: readonly string[]): IepReviewStage[] => [
-  ...(permissions.includes(Permission.IEP_MANAGE) ? [IepReviewStage.COORDINATOR] : []),
-  ...(permissions.includes(Permission.IEP_APPROVE) ? [IepReviewStage.DIRECTOR] : []),
-];
-
-export const canReviewReports = (permissions: readonly string[]) => reviewStages(permissions).length > 0;
+// The review queue is for the coordinator and the director, who review the narratives of their unit; others have only the students.
+export const canReviewReports = (permissions: readonly string[]) => permissions.includes(Permission.IEP_MANAGE) || permissions.includes(Permission.IEP_APPROVE);
 
 // Writing a report is for the teacher of the student and the manager of the unit; the server checks which students.
 // Only the SE Teacher writes reports; the coordinator reviews them.
@@ -304,13 +293,3 @@ export const REVIEW_QUEUE_EMPTY: Record<IepReviewQueue, IepReviewQueueText> = {
 
 export const REVIEW_QUEUE_TABS = Object.values(IepReviewQueue).map((value) => ({ value, label: REVIEW_QUEUE_LABEL[value] }));
 
-export const REVIEW_STAGE_LABEL: Record<IepReviewStage, IepReviewQueueText> = {
-  [IepReviewStage.COORDINATOR]: IepReviewQueueText.STAGE_COORDINATOR,
-  [IepReviewStage.DIRECTOR]: IepReviewQueueText.STAGE_DIRECTOR,
-};
-
-// The director never reviews a weekly report: it ends with the coordinator.
-export const reviewTypeOptions = (stage: IepReviewStage) => REPORT_TYPE_OPTIONS.filter((option) => stage === IepReviewStage.COORDINATOR || option.value !== IepReportType.WEEKLY);
-
-// The stage a reviewer opens on, the first they hold; null for someone who reviews nothing.
-export const firstReviewStage = (permissions: readonly string[]): IepReviewStage | null => reviewStages(permissions)[0] ?? null;

@@ -1,9 +1,6 @@
 import { IepRevisionText } from "#lib/constants/copy.ts";
 import { IepRevisionTarget } from "#lib/constants/iep.ts";
 
-// The address says the week is looked at as a review, to ask for a revision field by field.
-export const REVISE_PARAM = "revise";
-
 const FIELD: Record<IepRevisionTarget, IepRevisionText> = {
   [IepRevisionTarget.SCORE]: IepRevisionText.FIELD_SCORE,
   [IepRevisionTarget.STRATEGY]: IepRevisionText.FIELD_STRATEGY,

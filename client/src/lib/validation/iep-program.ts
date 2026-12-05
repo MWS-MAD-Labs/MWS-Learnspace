@@ -39,7 +39,7 @@ export const performancePayloadSchema = z.object({
   areas: z.array(z.object({ area: label, strengths: filledText, needs: filledText, impact: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
 });
 export const servicesSchema = z.object({
-  subjects: z.array(z.object({ subject: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_SUBJECTS_MAX),
+  subjects: z.array(z.object({ subject_id: z.uuid().nullable().default(null), subject: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_SUBJECTS_MAX),
   non_academic: z.object({
     duration: amountSchema.nullable(),
     frequency: rateSchema.nullable(),

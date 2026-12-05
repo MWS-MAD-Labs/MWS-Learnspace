@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, iepSummary, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, onReportPage, onPrintPage, weekReportTarget, reportHomeRoute, defaultPlanWeek, iepJourney, JourneyState, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, onReportPage, onPrintPage, weekReportTarget, reportHomeRoute, defaultPlanWeek, iepJourney, JourneyState, type GoalForm } from "#lib/utils/iep.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
 
@@ -21,17 +21,17 @@ describe("iepBackTarget", () => {
   });
 
   it("returns the list of students for no page before, another student, the list, or the same page", () => {
-    expect(iepBackTarget(null, here, STUDENT)).toBe("/iep");
-    expect(iepBackTarget({ pathname: "/iep", search: "" }, here, STUDENT)).toBe("/iep");
-    expect(iepBackTarget({ pathname: "/iep/students/other/plan", search: "" }, here, STUDENT)).toBe("/iep");
-    expect(iepBackTarget({ pathname: `/iep/students/${STUDENT}2/plan`, search: "" }, here, STUDENT)).toBe("/iep");
-    expect(iepBackTarget({ pathname: here, search: "" }, here, STUDENT)).toBe("/iep");
+    expect(iepBackTarget(null, here, STUDENT)).toBe("/iep/students");
+    expect(iepBackTarget({ pathname: "/iep", search: "" }, here, STUDENT)).toBe("/iep/students");
+    expect(iepBackTarget({ pathname: "/iep/students/other/plan", search: "" }, here, STUDENT)).toBe("/iep/students");
+    expect(iepBackTarget({ pathname: `/iep/students/${STUDENT}2/plan`, search: "" }, here, STUDENT)).toBe("/iep/students");
+    expect(iepBackTarget({ pathname: here, search: "" }, here, STUDENT)).toBe("/iep/students");
   });
 });
 
 describe("the IEP table", () => {
   it("has one column for each value, and open items are their own column", () => {
-    expect(IEP_COLUMNS.map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Active Goals", "Open Items"]);
+    expect(IEP_COLUMNS.map((column) => column.label)).toEqual(["Student", "NIS", "Class", "Needs", "SE Teacher", "Status", "Active Goals", "Open Items"]);
   });
 
   it("gives the plain cells one value each", () => {
@@ -151,7 +151,7 @@ describe("what to do next on the plan", () => {
 describe("the columns of the student list", () => {
   it("adds Awaiting Review and Overdue after Status for a reviewer only", () => {
     expect(iepColumns(false)).toEqual(IEP_COLUMNS);
-    expect(iepColumns(true).map((column) => column.label)).toEqual(["Student", "Class", "Needs", "SE Teacher", "Status", "Awaiting Review", "Overdue", "Active Goals", "Open Items"]);
+    expect(iepColumns(true).map((column) => column.label)).toEqual(["Student", "NIS", "Class", "Needs", "SE Teacher", "Status", "Awaiting Review", "Overdue", "Active Goals", "Open Items"]);
   });
 
   it("shows how many weeks are late in words, or a dash for none", () => {
@@ -226,19 +226,18 @@ describe("this week", () => {
 describe("the lists of the coordinator and the director", () => {
   const COUNTS = { all: 9, ready_to_mark: 2, reports_to_review: 1, attention: true };
 
-  it("gives the coordinator three lists with their counts, and the director two, in that order", () => {
+  it("gives the coordinator two lists with their counts, and the director none (the reports are in the Narrative tab)", () => {
     expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], COUNTS)).toEqual([
       { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: 9, dot: false },
       { value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: 2, dot: true },
-      { value: IepQueue.REPORTS_TO_REVIEW, label: IepListText.REPORTS_TO_REVIEW, count: 1, dot: true },
     ]);
-    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_APPROVE], COUNTS).map((tab) => tab.value)).toEqual([IepQueue.ALL, IepQueue.REPORTS_TO_REVIEW]);
+    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_APPROVE], COUNTS)).toEqual([]);
   });
 
   it("gives the SE Teacher and a reader no lists, and counts nothing before the counts are known", () => {
     expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_WRITE], COUNTS)).toEqual([]);
     expect(iepQueueTabs([Permission.IEP_READ], COUNTS)).toEqual([]);
-    expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.count)).toEqual([0, 0, 0]);
+    expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.count)).toEqual([0, 0]);
   });
 
   it("says Ready to Mark in the status of a draft that can be marked, and the state of the plan for every other", () => {
@@ -249,9 +248,9 @@ describe("the lists of the coordinator and the director", () => {
 
   it("puts a dot on a list only while something waits in it", () => {
     const none = { all: 9, ready_to_mark: 0, reports_to_review: 0, attention: false };
-    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], none).map((tab) => tab.dot)).toEqual([false, false, false]);
-    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], { ...none, reports_to_review: 1 }).map((tab) => tab.dot)).toEqual([false, false, true]);
-    expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.dot)).toEqual([false, false, false]);
+    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], none).map((tab) => tab.dot)).toEqual([false, false]);
+    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], { ...none, ready_to_mark: 1 }).map((tab) => tab.dot)).toEqual([false, true]);
+    expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.dot)).toEqual([false, false]);
   });
 
   it("names the plan that waits by its month, with how many more wait after it", () => {
@@ -263,14 +262,13 @@ describe("the lists of the coordinator and the director", () => {
   });
 
   it("adds the week column to the list of plans to mark only", () => {
-    expect(iepColumns(true, true, IepQueue.READY_TO_MARK).map((column) => column.key).slice(0, 2)).toEqual(["student", "waiting-plan"]);
-    expect(iepColumns(true, true, IepQueue.ALL).some((column) => column.key === "waiting-plan")).toBe(false);
+    expect(iepColumns(true, IepQueue.READY_TO_MARK).map((column) => column.key).slice(0, 2)).toEqual(["student", "waiting-plan"]);
+    expect(iepColumns(true, IepQueue.ALL).some((column) => column.key === "waiting-plan")).toBe(false);
     expect(iepCell(iepStudent({ plan: iepPlanInfo({ month: "2026-06", week_number: 2 }), ready_plan_count: 2 }), "waiting-plan")).toBe("June 2026 +1");
   });
 
   it("gives the coordinator the action column and nobody else", () => {
-    expect(iepColumns(true, true).at(-1)!.key).toBe("actions");
-    expect(iepColumns(true, false).some((column) => column.key === "actions")).toBe(false);
+    expect(iepColumns(true).some((column) => column.key === "actions")).toBe(false);
     expect(iepColumns(false).some((column) => column.key === "actions")).toBe(false);
   });
 });
@@ -404,7 +402,7 @@ describe("the list of students says what matters", () => {
   const quiet = iepStudent({ awaiting_review: 0, overdue_weeks: 0, outstanding_actions: [] });
 
   it("leaves out a column in which no student has a value, and keeps one in which some has", () => {
-    const labels = (rows: Parameters<typeof iepColumns>[3]) => iepColumns(true, false, undefined, rows).map((column) => column.label);
+    const labels = (rows: Parameters<typeof iepColumns>[2]) => iepColumns(true, undefined, rows).map((column) => column.label);
 
     expect(labels([quiet])).not.toContain("Awaiting Review");
     expect(labels([quiet])).not.toContain("Overdue");
@@ -412,12 +410,6 @@ describe("the list of students says what matters", () => {
     expect(labels([quiet, iepStudent({ awaiting_review: 2 })])).toContain("Awaiting Review");
     expect(labels([quiet, iepStudent({ overdue_weeks: 1 })])).toContain("Overdue");
     expect(iepColumns(true).map((column) => column.label)).toContain("Overdue");
-  });
-
-  it("summarises the number of students and the lists that wait", () => {
-    expect(iepSummary(1, null)).toEqual(["1 student"]);
-    expect(iepSummary(4, { all: 4, ready_to_mark: 0, reports_to_review: 0, attention: false })).toEqual(["4 students"]);
-    expect(iepSummary(4, { all: 4, ready_to_mark: 2, reports_to_review: 3, attention: true })).toEqual(["4 students", "2 plans to mark ready", "3 reports to review"]);
   });
 });
 
@@ -492,8 +484,8 @@ describe("what the Overview says comes next", () => {
   it("follows the report: to send, to revise, to review for the reviewer, waiting for the rest, and approved", () => {
     expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "GENERATED" }), false)?.message).toBe(IepOverviewStep.SEND_REPORT);
     expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "REVISION_REQUESTED" }), false)).toMatchObject({ message: IepOverviewStep.REVISE_REPORT, href: `${base}/weekly` });
-    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "COORDINATOR_REVIEW" }), true)).toMatchObject({ message: IepOverviewStep.REVIEW_REPORT, href: `${base}/weekly` });
-    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "COORDINATOR_REVIEW" }), false)).toMatchObject({ message: IepOverviewStep.WAIT_REVIEW, href: null });
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "EDITOR_REVIEW" }), true)).toMatchObject({ message: IepOverviewStep.REVIEW_REPORT, href: `${base}/weekly` });
+    expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "EDITOR_REVIEW" }), false)).toMatchObject({ message: IepOverviewStep.WAIT_REVIEW, href: null });
     expect(overviewNext(ready(), item(IepEvidenceState.SUBMITTED, { id: ID, status: "APPROVED" }), false)?.message).toBe(IepOverviewStep.REPORT_APPROVED);
   });
 
@@ -543,7 +535,7 @@ describe("the week a student opens on when the address names none", () => {
   const plan = (period_start: string, status: string | null) => ({ ...iepPlanInfo({ period_start, period_end: period_start, month: period_start.slice(0, 7), weeks: 1 }), plan_status: IepPlanStatus.READY, goal_count: 1, evidence_state: IepEvidenceState.SUBMITTED, report: null, units: [unit(period_start, status)] });
 
   it("is the latest week with a report waiting for a reviewer, and today's week for anyone else", () => {
-    const plans = [plan("2026-11-02", null), plan("2026-09-07", "COORDINATOR_REVIEW"), plan("2026-07-01", "DIRECTOR_REVIEW")];
+    const plans = [plan("2026-11-02", null), plan("2026-09-07", "EDITOR_REVIEW"), plan("2026-07-01", "EDITOR_REVIEW")];
 
     expect(defaultPlanWeek(plans, true)).toBe("2026-09-07");
     expect(defaultPlanWeek(plans, false)).toBeNull();

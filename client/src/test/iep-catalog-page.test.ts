@@ -40,28 +40,30 @@ describe("/iep/catalog", () => {
     render(CatalogPage);
 
     await screen.findByRole("region", { name: IepCatalogKindLabel[IepCatalogKind.PLACEMENT] });
-    expect(Object.values(IepCatalogKind).every((kind) => screen.queryByRole("region", { name: IepCatalogKindLabel[kind] }) !== null)).toBe(true);
+    // The subjects are Central's and are not listed here.
+    expect(Object.values(IepCatalogKind).filter((kind) => kind !== IepCatalogKind.SUBJECT).every((kind) => screen.queryByRole("region", { name: IepCatalogKindLabel[kind] }) !== null)).toBe(true);
+    expect(screen.queryByRole("region", { name: IepCatalogKindLabel[IepCatalogKind.SUBJECT] })).toBeNull();
     expect(within(list(IepCatalogKind.EVALUATION_METHOD)).getByText("Portofolio")).toBeInTheDocument();
     expect(within(list(IepCatalogKind.EVALUATION_METHOD)).getByText(IepCatalogText.OFF)).toBeInTheDocument();
   });
 
   it("adds an item with Add off until something is typed", async () => {
     session.user = validMe({ permissions: MANAGER });
-    const created = catalogItem(IepCatalogKind.SUBJECT, "Seni");
+    const created = catalogItem(IepCatalogKind.PERFORMANCE_AREA, "Seni");
     const fetch = mockApi({ [LIST]: [ok({ items: CATALOG }), ok({ items: [...CATALOG, created] })] });
     fetch.mockImplementation(((original) => (input: RequestInfo | URL, init?: RequestInit) => (init?.method === "POST" ? Promise.resolve(new Response(JSON.stringify({ data: created }), { status: 201 })) : original(input)))(fetch.getMockImplementation()!));
     render(CatalogPage);
     await screen.findByRole("region", { name: IepCatalogKindLabel[IepCatalogKind.PLACEMENT] });
 
-    await userEvent.click(within(list(IepCatalogKind.SUBJECT)).getByRole("button", { name: IepCatalogText.ADD }));
-    const add = within(list(IepCatalogKind.SUBJECT)).getAllByRole("button", { name: IepCatalogText.ADD }).at(-1)!;
+    await userEvent.click(within(list(IepCatalogKind.PERFORMANCE_AREA)).getByRole("button", { name: IepCatalogText.ADD }));
+    const add = within(list(IepCatalogKind.PERFORMANCE_AREA)).getAllByRole("button", { name: IepCatalogText.ADD }).at(-1)!;
     expect(add).toBeDisabled();
-    await userEvent.type(within(list(IepCatalogKind.SUBJECT)).getByLabelText(IepCatalogText.NEW_LABEL), "Seni");
+    await userEvent.type(within(list(IepCatalogKind.PERFORMANCE_AREA)).getByLabelText(IepCatalogText.NEW_LABEL), "Seni");
     await userEvent.click(add);
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(sent(fetch, "POST")).toEqual({ kind: IepCatalogKind.SUBJECT, label: "Seni" });
-    expect(await within(list(IepCatalogKind.SUBJECT)).findByText("Seni")).toBeInTheDocument();
+    expect(sent(fetch, "POST")).toEqual({ kind: IepCatalogKind.PERFORMANCE_AREA, label: "Seni" });
+    expect(await within(list(IepCatalogKind.PERFORMANCE_AREA)).findByText("Seni")).toBeInTheDocument();
   });
 
   it("turns an item off with the version it was read at", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IepReportStatus, IepReportType, IepReviewStage } from "#lib/constants/iep.ts";
+import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import {
@@ -14,8 +14,6 @@ import {
   reportsListHref,
   periodLabel,
   reportCell,
-  reviewStages,
-  stageOfStatus,
   goalCount,
   preparedLine,
   reportGoalGroups,
@@ -142,28 +140,17 @@ describe("labels and lists", () => {
   it("colors a status by where the report stands", () => {
     expect(REPORT_STATUS_TONE).toEqual({
       [IepReportStatus.GENERATED]: BadgeTone.NEUTRAL,
-      [IepReportStatus.COORDINATOR_REVIEW]: BadgeTone.INFO,
+      [IepReportStatus.EDITOR_REVIEW]: BadgeTone.INFO,
       [IepReportStatus.REVISION_REQUESTED]: BadgeTone.WARNING,
-      [IepReportStatus.DIRECTOR_REVIEW]: BadgeTone.INFO,
       [IepReportStatus.APPROVED]: BadgeTone.SUCCESS,
     });
-  });
-
-  it("says whose decision a report waits for", () => {
-    expect(stageOfStatus(IepReportStatus.COORDINATOR_REVIEW)).toBe(IepReviewStage.COORDINATOR);
-    expect(stageOfStatus(IepReportStatus.DIRECTOR_REVIEW)).toBe(IepReviewStage.DIRECTOR);
-    expect(stageOfStatus(IepReportStatus.GENERATED)).toBeNull();
-    expect(stageOfStatus(IepReportStatus.APPROVED)).toBeNull();
   });
 });
 
 describe("who does what", () => {
-  it("reviews as coordinator with manage and as director with approve", () => {
-    expect(reviewStages([Permission.USE, Permission.IEP_READ])).toEqual([]);
-    expect(reviewStages([Permission.IEP_MANAGE])).toEqual([IepReviewStage.COORDINATOR]);
-    expect(reviewStages([Permission.IEP_APPROVE])).toEqual([IepReviewStage.DIRECTOR]);
-    expect(reviewStages([Permission.IEP_MANAGE, Permission.IEP_APPROVE])).toEqual([IepReviewStage.COORDINATOR, IepReviewStage.DIRECTOR]);
-    expect(canReviewReports([Permission.IEP_READ])).toBe(false);
+  it("reviews reports with manage or approve, and not with read alone", () => {
+    expect(canReviewReports([Permission.USE, Permission.IEP_READ])).toBe(false);
+    expect(canReviewReports([Permission.IEP_MANAGE])).toBe(true);
     expect(canReviewReports([Permission.IEP_APPROVE])).toBe(true);
   });
 

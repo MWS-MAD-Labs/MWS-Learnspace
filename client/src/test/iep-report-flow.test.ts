@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportDecisionPath, iepReportDeliveryPath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath } from "#lib/constants/api.ts";
-import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, IepViewText } from "#lib/constants/copy.ts";
+import { iepReportDeliveryPath, iepReportNoticesResendPath, iepReportPath, iepReportPublicationsPath, iepReportPublishPath } from "#lib/constants/api.ts";
+import { IepDeliveryText, IepPublishText, IepViewText } from "#lib/constants/copy.ts";
 import { IepPlanStatus, IepReportStatus, IepReviewDecision } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -22,7 +22,6 @@ const { panelProps } = await import("./harness/iep-report-panel-props.ts");
 
 // The decision, the sending and the delivery to the guardians of a report, on the panel of its period, as each person who has a part in it sees them.
 const COORDINATOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
-const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APPROVE];
 const READER = [Permission.USE, Permission.IEP_READ];
 const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 
@@ -60,71 +59,8 @@ describe("the report on the panel of its period", () => {
   const open = async (data = report(), _permissions: string[] = WRITER, routes: Record<string, ReturnType<typeof ok>[]> = {}) => show(data, routes);
 
   describe("reviewing", () => {
-    const waiting = (status = IepReportStatus.COORDINATOR_REVIEW) => report({ status, version: 2, can_submit: false, can_review: true });
-
-    it("approves as the coordinator after asking, at the coordinator endpoint", async () => {
-      vi.spyOn(confirm, "ask").mockResolvedValue(true);
-      const approved = report({ status: IepReportStatus.APPROVED, version: 3, can_review: false, reviews: [reviewed(IepReviewDecision.COORDINATOR_APPROVED)] });
-      const fetch = await open(waiting(), COORDINATOR, { [iepReportDecisionPath(REPORT_ID, "coordinator")]: [ok(approved)] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepReportText.APPROVE }));
-
-      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-      expect(sent(fetch, "POST")).toEqual({ command: "APPROVE", expected_version: 2, expected_report_version_id: REPORT_VERSION_ID });
-      expect(await within(screen.getByRole("region", { name: /Review Trail/ })).findByText("Approved by the coordinator")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: IepReportText.APPROVE })).toBeNull();
-    });
-
-    it("approves as the director at the director endpoint", async () => {
-      vi.spyOn(confirm, "ask").mockResolvedValue(true);
-      const fetch = await open(waiting(IepReportStatus.DIRECTOR_REVIEW), DIRECTOR, { [iepReportDecisionPath(REPORT_ID, "director")]: [ok(report({ status: IepReportStatus.APPROVED, can_review: false }))] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepReportText.APPROVE }));
-
-      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-      expect(String(calls(fetch, "POST")[0]![0])).toContain("director-decision");
-    });
-
-    it("sends nothing when the answer is no", async () => {
-      vi.spyOn(confirm, "ask").mockResolvedValue(false);
-      const fetch = await open(waiting(), COORDINATOR);
-
-      await userEvent.click(screen.getByRole("button", { name: IepReportText.APPROVE }));
-
-      expect(calls(fetch, "POST")).toHaveLength(0);
-    });
-
-    it("asks for a revision with a comment that is required and limited", async () => {
-      const revised = report({ status: IepReportStatus.REVISION_REQUESTED, version: 3, can_review: false, can_submit: true, reviews: [reviewed(IepReviewDecision.COORDINATOR_REVISION_REQUESTED, { comment: "Add the home connection" })] });
-      const fetch = await open(waiting(), COORDINATOR, { [iepReportDecisionPath(REPORT_ID, "coordinator")]: [ok(revised)] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepReportText.REQUEST_REVISION }));
-      const dialog = screen.getByRole("dialog", { name: IepReportFormText.REVISION_TITLE });
-      expect(within(dialog).getByLabelText(IepReportFormText.COMMENT_LABEL)).toHaveAttribute("maxlength", "2000");
-      expect(within(dialog).getByRole("button", { name: IepReportFormText.REVISION_CONFIRM })).toBeDisabled();
-      expect(calls(fetch, "POST")).toHaveLength(0);
-
-      await fireEvent.input(within(dialog).getByLabelText(IepReportFormText.COMMENT_LABEL), { target: { value: "  Add the home connection  " } });
-      await userEvent.click(within(dialog).getByRole("button", { name: IepReportFormText.REVISION_CONFIRM }));
-
-      await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-      expect(sent(fetch, "POST")).toEqual({ command: "REQUEST_REVISION", comment: "Add the home connection", expected_version: 2, expected_report_version_id: REPORT_VERSION_ID });
-      expect(await screen.findByText("Add the home connection")).toBeInTheDocument();
-      expect(toast.items.map((item) => item.message)).toContain(IepReportText.REVISION_DONE);
-    });
-
-    it("reloads the report and says so when someone decided first", async () => {
-      vi.spyOn(confirm, "ask").mockResolvedValue(true);
-      const fetch = await open(waiting(), COORDINATOR, { [iepReportDecisionPath(REPORT_ID, "coordinator")]: [{ status: 409, body: { errors: "The report was generated again. Reload and try again." } }] });
-
-      await userEvent.click(screen.getByRole("button", { name: IepReportText.APPROVE }));
-
-      await vi.waitFor(() => expect(toast.items.map((item) => item.message)).toContain("The report was generated again. Reload and try again."));
-      expect(fetch.mock.calls.filter(([input]) => String(input).endsWith(REPORT)).length).toBeGreaterThan(1);
-    });
-
     it("shows the review trail with the comment of a revision", async () => {
-      await open(report({ status: IepReportStatus.REVISION_REQUESTED, can_submit: true, reviews: [reviewed(IepReviewDecision.SUBMITTED), reviewed(IepReviewDecision.COORDINATOR_REVISION_REQUESTED, { id: "f6a30000-0000-4000-8000-000000000002", comment: "Too short" })] }));
+      await open(report({ status: IepReportStatus.REVISION_REQUESTED, reviews: [reviewed(IepReviewDecision.SUBMITTED), reviewed(IepReviewDecision.COORDINATOR_REVISION_REQUESTED, { id: "f6a30000-0000-4000-8000-000000000002", comment: "Too short" })] }));
 
       const trail = within(screen.getByRole("region", { name: /Review Trail/ }));
       expect(trail.getByText("Sent for review")).toBeInTheDocument();
@@ -140,7 +76,7 @@ describe("the report on the panel of its period", () => {
 describe("/iep/reports/[id] (sharing with guardians)", () => {
   const PUBLISH = iepReportPublishPath(REPORT_ID);
   const PUBLICATIONS = iepReportPublicationsPath(REPORT_ID);
-  const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_submit: false, can_review: false, ...over });
+  const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, ...over });
   const shared = (over: Record<string, unknown> = {}) => ({ number: 1, report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: person("coord@millennia21.id", ["learnspace.iep.manage"], "SE Coordinator"), guardian_count: 2, acknowledged_count: 1, ...over });
   const publications = (guardians = [
     { id: "f1000000-0000-4000-8000-000000000001", full_name: "Siti Ibu", relationship: "MOTHER", acknowledged_at: "2026-09-23T03:00:00.000Z", notice: { state: "SENT", at: "2026-09-22T03:00:05.000Z", error: null } },
@@ -210,7 +146,7 @@ const stop = (title: string) =>
 describe("/iep/reports/[id] (delivery to the guardians)", () => {
   const DELIVERY = iepReportDeliveryPath(REPORT_ID);
   const delivery = (over: Record<string, unknown> = {}) => ({ state: "SCHEDULED", send_on: "2026-09-20", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true, ...over });
-  const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_submit: false, can_review: false, can_publish: true, ...over });
+  const approved = (over: Record<string, unknown> = {}) => report({ status: IepReportStatus.APPROVED, version: 4, can_publish: true, ...over });
   const open = async (data: ReturnType<typeof approved>, _permissions: string[] = COORDINATOR, routes: Record<string, ReturnType<typeof ok>[]> = {}) => {
     return show(data, routes);
   };

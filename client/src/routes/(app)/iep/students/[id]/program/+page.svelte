@@ -18,7 +18,7 @@
   import IepWeekReviewBar from "#lib/components/iep/IepWeekReviewBar.svelte";
   import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepProgramText, IepTimelineText, IepWeeklyText } from "#lib/constants/copy.ts";
+  import { IepProgramText, IepTimelineText } from "#lib/constants/copy.ts";
   import { IepReportType } from "#lib/constants/iep.ts";
   import { iepProgramViewRoute } from "#lib/constants/routes.ts";
   import { IepProgramCommand, IepProgramStatus } from "#lib/constants/iep-program.ts";
@@ -81,13 +81,6 @@
     const current = reportState;
     if (current) untrack(() => void current.load());
   });
-  $effect(() => {
-    const current = reportState;
-    if (!student?.barHosted || !current?.report?.can_submit) return;
-    student.claimActions("semester-report", [{ key: "send-report", label: IepWeeklyText.SEND, primary: true, loading: current.saving, disabled: false, run: () => void current.submit() }]);
-    return () => student.releaseActions("semester-report");
-  });
-
   onMount(() => {
     state.load();
     void reports.load();
@@ -122,7 +115,7 @@
           {#if hint}<p class="hint">{hint}</p>{/if}
         </div>
         <div class="report-bar">
-          <IepWeekReviewBar state={reportState} {studentId} sheet={{ href: `${iepProgramViewRoute(studentId)}?program=${program.id}` }} onrevise={() => reportState?.openRevision()} sendHosted={student?.holdsActions("semester-report") ?? false} />
+          <IepWeekReviewBar state={reportState} {studentId} sheet={{ href: `${iepProgramViewRoute(studentId)}?program=${program.id}` }} />
         </div>
         {#if headerCommands.length > 0}
           <div class="actions" style="--n: {headerCommands.length}">

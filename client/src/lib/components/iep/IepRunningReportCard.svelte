@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { Badge, Button, Card } from "#lib/components/ui/index.ts";
+  import { Badge, Card } from "#lib/components/ui/index.ts";
   import { IepGoalStatusLabel, IepRunningText } from "#lib/constants/copy.ts";
+  import { iepNarrativeRoute } from "#lib/constants/routes.ts";
+  import { IepReportStatus } from "#lib/constants/iep.ts";
   import { reportHomeRoute } from "#lib/utils/iep.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, reportPeriodLabel, reportPeriodShort } from "#lib/utils/iep-report.ts";
-  import { runningGoals, waitsForWeeks, type RunningSlot } from "#lib/utils/iep-running.ts";
+  import { runningGoals, type RunningSlot } from "#lib/utils/iep-running.ts";
   import ClampedText from "./ClampedText.svelte";
   import GoalStatus from "./GoalStatus.svelte";
   import GoalTag from "./GoalTag.svelte";
@@ -15,18 +17,16 @@
     slot: RunningSlot;
     // The whole report, when it was read; the card shows what the family would read of it.
     report: IepReport | null;
-    // Whether the person may send it for review, and the action that does.
+    // Whether the person writes the narrative of it, on the tab where it is written and sent for review.
     mayWrite?: boolean;
-    saving?: boolean;
     // Shown when there is no report yet, so the card says why.
     emptyHint?: string;
-    onsend?: (report: IepReport) => void;
   };
 
-  let { studentId, slot, report, mayWrite = false, saving = false, emptyHint = IepRunningText.NO_REPORT_HINT, onsend }: Props = $props();
+  let { studentId, slot, report, mayWrite = false, emptyHint = IepRunningText.NO_REPORT_HINT }: Props = $props();
 
   const goals = $derived(report ? runningGoals(report) : []);
-  const waiting = $derived(waitsForWeeks(report));
+  const toWrite = $derived(report !== null && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED));
 </script>
 
 <Card>
@@ -77,9 +77,8 @@
     {#if slot.item}
       <footer class="foot">
         <a class="open" href={reportHomeRoute(studentId, slot.item)}>{IepRunningText.OPEN}</a>
-        {#if mayWrite && report && onsend && (report.can_submit || waiting)}
-          <Button label={IepRunningText.SEND} loading={saving} disabled={!report.can_submit} onclick={() => onsend(report)} />
-          {#if waiting}<span class="muted wait">{IepRunningText.WAITING_WEEKS}</span>{/if}
+        {#if mayWrite && report && toWrite}
+          <a class="open" href={iepNarrativeRoute(report.id)}>{IepRunningText.WRITE_NARRATIVE}</a>
         {/if}
       </footer>
     {/if}

@@ -4,18 +4,15 @@
   import { ErrorState, InlineLoader, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepReportText, IepReviewQueueText } from "#lib/constants/copy.ts";
-  import { ALL_REPORT_TYPES, IepReportType, IepReviewStage } from "#lib/constants/iep.ts";
+  import { ALL_REPORT_TYPES, IepReportType } from "#lib/constants/iep.ts";
   import { IepReviewQueueState } from "#lib/stores/iep-review-queue.svelte.ts";
-  import { REVIEW_QUEUE_COLUMNS, REVIEW_QUEUE_EMPTY, REVIEW_QUEUE_TABS, REVIEW_STAGE_LABEL, reviewTypeOptions } from "#lib/utils/iep-report.ts";
+  import { REVIEW_QUEUE_COLUMNS, REVIEW_QUEUE_EMPTY, REVIEW_QUEUE_TABS, REPORT_TYPE_LABEL } from "#lib/utils/iep-report.ts";
 
-  // `stages` are the reviews the person holds: one, or both.
-  let { stages }: { stages: readonly IepReviewStage[] } = $props();
-
-  // The stage is the first the person holds; the choice between two is theirs afterwards.
-  // svelte-ignore state_referenced_locally
-  const queue = new IepReviewQueueState(stages[0] ?? IepReviewStage.COORDINATOR);
-  const typeOptions = $derived<{ value: IepReportType | typeof ALL_REPORT_TYPES; label: string }[]>([{ value: ALL_REPORT_TYPES, label: IepReportText.ALL_TYPES }, ...reviewTypeOptions(queue.stage)]);
-  const stageOptions = $derived(stages.map((stage) => ({ value: stage, label: REVIEW_STAGE_LABEL[stage] })));
+  const queue = new IepReviewQueueState();
+  const typeOptions: { value: IepReportType | typeof ALL_REPORT_TYPES; label: string }[] = [
+    { value: ALL_REPORT_TYPES, label: IepReportText.ALL_TYPES },
+    ...Object.values(IepReportType).map((value) => ({ value, label: REPORT_TYPE_LABEL[value] })),
+  ];
 
   onMount(() => {
     void queue.load();
@@ -26,15 +23,13 @@
   <div class="bar">
     <SegmentedControl id="iep-review-queue" legend={IepReviewQueueText.TABS_LABEL} options={REVIEW_QUEUE_TABS} value={queue.queue} onchange={(value) => queue.setQueue(value)} />
     <div class="filters">
-      {#if stages.length > 1}
-        <Select id="iep-review-stage" label={IepReviewQueueText.STAGE_LABEL} hideLabel options={stageOptions} value={queue.stage} onchange={(value) => queue.setStage(value)} />
-      {/if}
       <Select id="iep-review-type" label={IepReportText.TYPE_LABEL} hideLabel options={typeOptions} value={queue.type} onchange={(value) => queue.setType(value)} />
     </div>
   </div>
   {#if queue.status === LoadStatus.OK && queue.data && queue.slice}
     <IepReportTable
       id="iep-review"
+      toNarrative
       items={queue.data.items}
       columns={REVIEW_QUEUE_COLUMNS}
       caption={IepReviewQueueText.CAPTION}

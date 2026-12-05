@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepReportNarrativePath, iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
+import { iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { IepClosingText, IepMonthSectionText } from "#lib/constants/copy.ts";
 import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -32,7 +32,7 @@ const design = (plan = PLAN) => iepDesign({ plan, plan_status: IepPlanStatus.REA
 const weekly = reportItem({ id: REPORT_ID, plan_id: PLAN_ID, period_start: "2026-11-09", period_end: "2026-11-15", period_ended: false, in_progress: true });
 const monthly = reportItem({ id: MONTH_ID, plan_id: null, report_type: IepReportType.MONTHLY, period_start: "2026-11-01", period_end: "2026-11-30", period_ended: false, in_progress: true });
 const detail = (item: typeof weekly, over: Record<string, unknown> = {}) =>
-  report({ id: item.id, plan_id: item.plan_id, report_type: item.report_type, period_start: item.period_start, period_end: item.period_end, period_ended: item.period_ended, can_submit: false, current: { ...report().current, snapshot: reportSnapshot({ report_type: item.report_type }) }, ...over });
+  report({ id: item.id, plan_id: item.plan_id, report_type: item.report_type, period_start: item.period_start, period_end: item.period_end, period_ended: item.period_ended, current: { ...report().current, snapshot: reportSnapshot({ report_type: item.report_type }) }, ...over });
 
 const as = (permissions: string[]) => {
   session.user = validMe({ permissions });
@@ -134,35 +134,27 @@ describe("/iep/students/[id]/monthly", () => {
     expect(screen.getAllByRole("link", { name: "Open Week" }).length).toBeGreaterThan(0);
   });
 
-  it("lets the SE teacher write the narrative, with Save off until it differs, and keeps what the server returns", async () => {
-    const saved = monthDetail({ version: 4, current: { ...monthDetail().current, snapshot: reportSnapshot({ report_type: IepReportType.MONTHLY, narrative: "A steady month." }) } });
-    const fetch = (await open(ok(monthDetail()), page, { [iepReportNarrativePath(MONTH_ID)]: [ok(saved)] })) as unknown as ReturnType<typeof vi.fn>;
+  it("reads the narrative of the month without a pencil, and shows it once the SE teacher has written it", async () => {
+    const written = monthDetail({ current: { ...monthDetail().current, snapshot: reportSnapshot({ report_type: IepReportType.MONTHLY, narrative: "A steady month." }) } });
+    await open(ok(written));
+
     await screen.findByRole("heading", { name: /Descriptive Observation/ });
-    expect(screen.getByText(IepMonthSectionText.NARRATIVE_EMPTY)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE }));
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    await fireEvent.input(screen.getByRole("textbox"), { target: { value: "  A steady month.  " } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    await vi.waitFor(() => expect(fetch.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PUT")).toBe(true));
-    const put = fetch.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT")!;
-    expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ expected_version: 3, narrative: "A steady month.", recommendations: [] });
-    expect(await screen.findByText("A steady month.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.getByText("A steady month.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("marks the narrative as still to write, and offers no pencil to a reader or once the report is with the coordinator", async () => {
+  it("leads the SE teacher to the Narrative tab to write it, and the reviewers to read it there", async () => {
     await open();
     await screen.findByRole("heading", { name: /Descriptive Observation/ });
-    expect(document.getElementById("month-narrative")!.classList.contains("needed")).toBe(true);
+    expect(screen.getByText(IepMonthSectionText.NARRATIVE_EMPTY)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Write Narrative" }));
+    expect(goto).toHaveBeenCalledWith(`/iep/narrative/${MONTH_ID}`);
     cleanup();
 
-    await open(ok(monthDetail({ status: "COORDINATOR_REVIEW" })));
+    await open(ok(monthDetail({ status: "EDITOR_REVIEW" })));
     await screen.findByRole("heading", { name: /Descriptive Observation/ });
-    expect(screen.queryByRole("button", { name: IepMonthSectionText.EDIT_NARRATIVE })).toBeNull();
-    expect(document.getElementById("month-narrative")!.classList.contains("needed")).toBe(false);
+    expect(await screen.findByRole("button", { name: "Review Narrative" })).toBeInTheDocument();
   });
 
   it("says the report is not made yet when the month has none", async () => {

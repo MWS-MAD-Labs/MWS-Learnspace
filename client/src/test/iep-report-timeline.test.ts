@@ -31,7 +31,7 @@ describe("the steps of a report", () => {
   });
 
   it("has no step for the guardians while the report is not approved", () => {
-    const steps = reportTimeline(report({ status: IepReportStatus.COORDINATOR_REVIEW, reviews: [review(IepReviewDecision.SUBMITTED)], publication: null }));
+    const steps = reportTimeline(report({ status: IepReportStatus.EDITOR_REVIEW, reviews: [review(IepReviewDecision.SUBMITTED)], publication: null }));
     expect(steps.map((step) => step.title)).not.toContain("Not sent to guardians yet");
   });
 

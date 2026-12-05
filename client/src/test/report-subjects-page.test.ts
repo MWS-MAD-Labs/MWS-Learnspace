@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReviewChainPath } from "#lib/constants/api.ts";
+import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
 import { ClassText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -16,9 +16,11 @@ const GRADE = "9a000000-0000-4000-8000-000000000001";
 const MATH = "5a000000-0000-4000-8000-000000000001";
 const ART = "5a000000-0000-4000-8000-000000000002";
 const UNIT = "1a000000-0000-4000-8000-000000000001";
+const ANA = "2a000000-0000-4000-8000-000000000001";
+const BUDI = "2a000000-0000-4000-8000-000000000002";
 const setup = (chosen: { id: string; name: string; scale: string }[] = []) => ({
   subjects: [{ id: ART, name: "Art" }, { id: MATH, name: "Mathematics" }],
-  units: [{ id: UNIT, name: "Elementary", stages: ["COORDINATOR"] }],
+  units: [{ id: UNIT, name: "Elementary", phases: [], chains: [] }],
   grades: [{ id: GRADE, name: "Grade 1", unit: { id: UNIT, name: "Elementary" }, subjects: chosen }],
 });
 const putBody = (fetchMock: ReturnType<typeof mockApi>) => {
@@ -91,16 +93,59 @@ describe("the report subjects page", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("sets the review chain of the unit: the coordinator stays, the order is fixed, and it saves only after a change", async () => {
-    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup())], [unitReviewChainPath(UNIT)]: [ok({})] });
+  it("sets the review phases of the unit: a reviewer in one phase only, a phase needs a reviewer, and it saves only after a change", async () => {
+    const fetchMock = mockApi({
+      [ApiPath.GRADES]: [ok(setup())],
+      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer" }, { id: BUDI, name: "Budi Reviewer" }])],
+      [unitReviewChainPath(UNIT)]: [ok({})],
+    });
     render(Page);
-    expect(await screen.findByRole("checkbox", { name: "1. Coordinator" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save Chain" })).toBeDisabled();
+    expect(await screen.findByText("No phases yet for this report type.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "3. Principal" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "2. Vice Principal" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save Chain" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
+    expect(screen.getByText("Phase 2")).toBeInTheDocument();
+    // A phase without a reviewer cannot be saved.
+    expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
 
-    await waitFor(() => expect(putBody(fetchMock)).toEqual({ stages: ["COORDINATOR", "VICE_PRINCIPAL", "PRINCIPAL"] }));
+    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Phase 1/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Budi Reviewer" }));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Phase 2/ }));
+    // The people of the first phase are not offered again.
+    expect(screen.queryByRole("option", { name: "Ana Reviewer" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Phase: 2" }));
+    expect(screen.queryByText("Phase 2")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "CLASS_REPORT", phases: [{ reviewer_ids: [ANA, BUDI] }] }));
+  });
+
+  it("sets the phases for each type of report on its own, and keeps the type fixed while something is unsaved", async () => {
+    const withIep = { ...setup(), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [{ kind: "IEP_WEEKLY", phases: [{ position: 0, reviewers: [{ id: BUDI, name: "Budi Reviewer" }] }] }] }] };
+    const fetchMock = mockApi({
+      [ApiPath.GRADES]: [ok(withIep)],
+      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer" }])],
+      [unitReviewCandidatesPath(UNIT, "IEP_WEEKLY")]: [ok([{ id: ANA, name: "Ana Reviewer" }, { id: BUDI, name: "Budi Reviewer" }])],
+      [unitReviewChainPath(UNIT)]: [ok({})],
+    });
+    render(Page);
+    expect(await screen.findByText("No phases yet for this report type.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Report Type/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "IEP Weekly" }));
+    // The saved phase of that type is shown, and nothing is saved yet.
+    expect(await screen.findByText("Phase 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
+    // With something unsaved the type cannot be changed.
+    expect(screen.getByRole("button", { name: /Report Type/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Phase 2/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "IEP_WEEKLY", phases: [{ reviewer_ids: [BUDI] }, { reviewer_ids: [ANA] }] }));
   });
 });
+

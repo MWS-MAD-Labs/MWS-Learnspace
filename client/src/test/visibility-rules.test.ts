@@ -25,9 +25,4 @@ describe("menu items are only for the people they concern", () => {
     expect(labelsFor([Permission.USE, Permission.PC_MENTOR])).toContain(NavLabel.PC_STUDENTS);
   });
 
-  it("shows IEP Narrative Texts only to who writes the IEP", () => {
-    expect(labelsFor([Permission.USE])).not.toContain(NavLabel.NARRATIVE_TEXTS);
-    expect(labelsFor([Permission.USE, Permission.REPORT_WRITE])).not.toContain(NavLabel.NARRATIVE_TEXTS);
-    expect(labelsFor([Permission.USE, Permission.IEP_WRITE])).toContain(NavLabel.NARRATIVE_TEXTS);
-  });
 });

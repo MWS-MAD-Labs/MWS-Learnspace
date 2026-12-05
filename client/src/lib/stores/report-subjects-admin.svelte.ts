@@ -1,10 +1,11 @@
-import { fetchGradeSetup, mergeSubject, saveGradeSubjects, saveReviewChain } from "#lib/api/class-report-api.ts";
+import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReviewChain } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { REVIEW_STAGE_ORDER, ReviewChainText, ReviewStage } from "#lib/constants/class-narrative.ts";
+import { ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSubjectsText } from "#lib/constants/class-report.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import type { GradeSetup } from "#lib/validation/class-report.ts";
+import type { GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
 
 // /report-subjects: the subjects of one grade at a time, each with the scale it is marked on.
 export class ReportSubjectsAdminState {
@@ -20,11 +21,14 @@ export class ReportSubjectsAdminState {
   merging = $state(false);
   mergeRefusal = $state<string | null>(null);
   refusal = $state<string | null>(null);
-  // The stages the unit of the grade uses to review a narrative, and whether that is being saved.
-  stages = $state<ReviewStage[]>([ReviewStage.COORDINATOR]);
+  // The phases the unit of the grade uses to review a narrative, each the ids of its reviewers, the people who can be picked, and whether it is being saved.
+  // Which document the phases are of, and its phases.
+  kind = $state<ReviewKind>(ReviewKind.CLASS_REPORT);
+  phases = $state<string[][]>([]);
+  candidates = $state<ReviewCandidate[]>([]);
   savingChain = $state(false);
   readonly #baseline = new Baseline(() => this.chosen);
-  readonly #chainBaseline = new Baseline(() => this.stages);
+  readonly #chainBaseline = new Baseline(() => this.phases);
 
   readonly grade = $derived(this.setup?.grades.find((row) => row.id === this.gradeId) ?? null);
   // The subjects of the grade are Central's: they are shown, and only their scale is chosen.
@@ -48,17 +52,64 @@ export class ReportSubjectsAdminState {
     return this.unit !== null && this.#chainBaseline.dirty;
   }
 
-  // The coordinator starts every chain and stays; the others are on or off, always in the order of the stages.
-  toggleStage(stage: ReviewStage, on: boolean) {
-    if (stage === ReviewStage.COORDINATOR) return;
-    this.stages = REVIEW_STAGE_ORDER.filter((row) => row === ReviewStage.COORDINATOR || (row === stage ? on : this.stages.includes(row)));
+  // The phases saved for the unit of the grade, for the document chosen.
+  get savedPhases() {
+    return this.unit?.chains.find((row) => row.kind === this.kind)?.phases ?? [];
+  }
+
+  // Shows the phases of another document. What was changed and not saved is dropped, so the choice is offered only while nothing is.
+  showKind(kind: ReviewKind) {
+    this.kind = kind;
+    this.phases = this.savedPhases.map((phase) => phase.reviewers.map((row) => row.id));
+    this.#chainBaseline.reset();
+    void this.loadCandidates();
+  }
+
+  get canAddPhase() {
+    return this.phases.length < LIMITS.REVIEW_PHASES_MAX;
+  }
+
+  // Every phase has a reviewer, and there is a phase: what the server needs.
+  get canSaveChain() {
+    return this.chainDirty && !this.savingChain && this.phases.length > 0 && this.phases.every((ids) => ids.length > 0);
+  }
+
+  // Whether a phase is left without a reviewer, so the page says so.
+  isEmpty(index: number) {
+    return (this.phases[index]?.length ?? 0) === 0;
+  }
+
+  // The people a phase can pick: nobody who is already in another phase.
+  optionsFor(index: number) {
+    const taken = new Set(this.phases.flatMap((ids, at) => (at === index ? [] : ids)));
+    return this.candidates.filter((row) => !taken.has(row.id)).map((row) => ({ value: row.id, label: row.name }));
+  }
+
+  addPhase() {
+    if (this.canAddPhase) this.phases = [...this.phases, []];
+  }
+
+  removePhase(index: number) {
+    this.phases = this.phases.filter((_, at) => at !== index);
+  }
+
+  movePhase(index: number, step: -1 | 1) {
+    const to = index + step;
+    if (to < 0 || to >= this.phases.length) return;
+    const next = [...this.phases];
+    [next[index], next[to]] = [next[to]!, next[index]!];
+    this.phases = next;
+  }
+
+  setReviewers(index: number, ids: string[]) {
+    this.phases = this.phases.map((row, at) => (at === index ? ids.slice(0, LIMITS.REVIEWERS_PER_PHASE_MAX) : row));
   }
 
   async saveChain() {
     const unit = this.unit;
-    if (!unit || !this.chainDirty || this.savingChain) return;
+    if (!unit || !this.canSaveChain) return;
     this.savingChain = true;
-    const result = await saveReviewChain(unit.id, this.stages);
+    const result = await saveReviewChain(unit.id, this.kind, this.phases);
     this.savingChain = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReviewChainText.FAILED);
     toast.success(ReviewChainText.SAVED);
@@ -126,12 +177,21 @@ export class ReportSubjectsAdminState {
     this.pick(this.gradeId && result.data.grades.some((row) => row.id === this.gradeId) ? this.gradeId : (result.data.grades[0]?.id ?? ""));
   }
 
+  // The people who can review in the unit of the grade; the ones already chosen stay listed by name.
+  async loadCandidates() {
+    const unit = this.unit;
+    if (!unit) return void (this.candidates = []);
+    const result = await fetchReviewCandidates(unit.id, this.kind);
+    const known = new Map(this.savedPhases.flatMap((phase) => phase.reviewers).map((row) => [row.id, row.name]));
+    const listed = result.status === LoadStatus.OK ? result.data : [];
+    this.candidates = [...listed, ...[...known].filter(([id]) => !listed.some((row) => row.id === id)).map(([id, name]) => ({ id, name }))];
+  }
+
   pick(gradeId: string) {
     this.gradeId = gradeId;
     this.chosen = Object.fromEntries((this.setup?.grades.find((row) => row.id === gradeId)?.subjects ?? []).map((row) => [row.id, row.scale]));
     this.#baseline.reset();
-    this.stages = [...(this.unit?.stages ?? [ReviewStage.COORDINATOR])];
-    this.#chainBaseline.reset();
+    this.showKind(this.kind);
     this.refusal = null;
   }
 

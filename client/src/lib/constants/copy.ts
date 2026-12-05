@@ -51,7 +51,6 @@ export enum NavLabel {
   MTSS_CATALOG = "MTSS Catalog",
   REPORT_SUBJECTS = "Report Subjects",
   CLASS_REPORT_REVIEW = "Class Report Review",
-  NARRATIVE_TEXTS = "IEP Narrative Texts",
   PC_STUDENTS = "PC Students",
 }
 
@@ -965,6 +964,7 @@ export enum IepOutstandingHint {
 
 export enum IepColumnLabel {
   STUDENT = "Student",
+  NIS = "NIS",
   CLASS = "Class",
   NEEDS = "Needs",
   SE_TEACHER = "SE Teacher",
@@ -1119,9 +1119,8 @@ export enum IepReportTypeLabel {
 
 export enum IepReportStatusLabel {
   GENERATED = "Generated",
-  COORDINATOR_REVIEW = "Coordinator Review",
+  EDITOR_REVIEW = "In Review",
   REVISION_REQUESTED = "Revision Requested",
-  DIRECTOR_REVIEW = "Principal Review",
   APPROVED = "Approved",
 }
 
@@ -1574,8 +1573,7 @@ export enum IepDeliveryText {
   STATUS = "Status",
   TRACK_CAPTION = "Where the report is on its way to the guardians",
   TRACK_APPROVED = "Approved",
-  TRACK_FOR_COORDINATOR = "Waiting for the SE Coordinator",
-  TRACK_FOR_DIRECTOR = "Waiting for the Principal",
+  TRACK_FOR_REVIEWERS = "Waiting for the reviewers",
   TRACK_REVISION = "Revision requested",
   TRACK_NOT_SENT = "Not sent for review yet",
   TRACK_PORTAL = "Sent to Portal",
@@ -2006,8 +2004,7 @@ export enum IepWeeklyText {
   REPORT = "Weekly Report",
   NO_REPORT = "The weekly report is made once the week is submitted.",
   SEND = "Send to Coordinator",
-  WAITING = "Waiting for the SE Coordinator to review it.",
-  WAITING_DIRECTOR = "Waiting for the Principal to review it.",
+  WAITING = "Waiting for the reviewers of the unit to decide on its narrative.",
 }
 
 export enum IepMonthSectionText {
@@ -2081,6 +2078,7 @@ export enum IepMonthlyText {
 }
 
 export enum IepRunningText {
+  WRITE_NARRATIVE = "Write Narrative",
   READY_TO_SEND = "Ready to Send",
   MONTH_SENT = "Sent",
   NO_PLAN_MONTH = "No Plan",
@@ -3132,25 +3130,9 @@ export enum IepViewText {
 
 // A revision of the week field by field: what the coordinator flags, and what the SE teacher sees and marks fixed.
 export enum IepRevisionText {
-  TITLE = "Revision",
-  INTRO = "Flag each field that needs to be put right and say what to change. The teacher sees every one of them on the field itself.",
-  FLAG = "Flag",
-  UNFLAG = "Remove Flag",
-  COMMENT_LABEL = "What to put right",
-  NOTE_LABEL = "General Note (optional)",
-  POINTS = "points",
-  SEND = "Send Revision",
-  CANCEL = "Cancel",
-  BAR = "Revision of the week",
-  BANNER_TITLE = "Revision Requested",
-  BANNER_BY = "by",
-  FIXED_COUNT = "fixed",
-  MARK_FIXED = "Mark Fixed",
-  UNDO = "Undo",
   FIXED = "Fixed",
   OPEN = "Open",
   CALLOUT = "Revision",
-  SUBMIT_BLOCKED = "Mark every point of the revision as fixed to submit the week.",
   FIELD_SCORE = "Score",
   FIELD_STRATEGY = "Strategy and Support",
   FIELD_RESPONSE = "Response and Outcome",
@@ -3159,7 +3141,6 @@ export enum IepRevisionText {
   FIELD_SPECIAL_NOTE = "Special Note",
   FIELD_HOME_POINT = "Home-School Point",
   FIELD_PHOTO = "Photo",
-  SAVED_ERROR = "The point could not be saved.",
 }
 
 export enum NarrativeTextsText {
@@ -3277,3 +3258,114 @@ export enum PcMentorText {
   READ_ONLY = "This report can no longer be changed.",
 }
 
+
+// The tabs of the IEP page, which holds all the students of the SE teacher together.
+export enum IepProgramTabLabel {
+  NAVIGATION = "IEP sections",
+  OVERVIEW = "Overview",
+  STUDENTS = "Students",
+  NARRATIVE = "Narrative",
+  WEEKLY = "IEP Weekly",
+  MONTHLY = "IEP Monthly",
+  MID_SEMESTER = "IEP Mid Semester",
+  SEMESTER = "IEP Semester",
+  PLAN = "Plan",
+}
+
+export enum IepPeriodListText {
+  PERIOD = "Period",
+  WEEKS = "Weeks",
+  MONTHS = "Months",
+  SEMESTERS = "Semesters",
+  STUDENTS = "Students",
+  KIND = "Report type",
+  LOADING = "Loading reports",
+  FAILED = "The reports could not be loaded.",
+  NO_PERIODS = "No reports yet.",
+  NO_REPORTS = "No reports in this period.",
+  CAPTION = "Reports of the period",
+  NARRATIVE_TEXTS = "Narrative Texts",
+  VIEW = "Show narratives",
+  BY_PERIOD = "By Period",
+  AWAITING = "Awaiting My Review",
+  BACK = "Back to Narrative",
+  NOT_STARTED = "Not Started",
+  CARDS = "cards done",
+}
+
+export enum IepPeriodColumnLabel {
+  STUDENT = "Student",
+  STATUS = "Status",
+  NARRATIVE = "Narrative",
+  UPDATED = "Updated",
+}
+
+export enum IepOverviewText {
+  LOADING = "Loading overview",
+  SUMMARY = "Summary",
+  CHARTS = "Charts",
+  FAILED = "The overview could not be loaded.",
+  EMPTY = "No students with a plan in this period yet.",
+  STUDENTS = "Students",
+  ACTIVE_GOALS = "Active Goals",
+  ACHIEVED_GOALS = "Achieved Goals",
+  WEEKS_WRITTEN = "Weeks Written",
+  SCORES_TITLE = "Scores Given",
+  SCORES_VALUE = "scores",
+  REPORTS_TITLE = "Reports by Status",
+  ATTENTION_TITLE = "Students Who Need Attention",
+  ATTENTION_NONE = "Nobody needs attention now.",
+  PERIOD = "Period",
+  SCORES_NONE = "No scores have been given yet in this period.",
+  REPORTS_NONE = "No reports have been made yet in this period.",
+  STUDENTS_TITLE = "Students",
+  STUDENT_COUNT = "students",
+}
+
+export enum IepOverviewReasonLabel {
+  OVERDUE_WEEKS = "A week is not written",
+  PLAN_NOT_READY = "The plan is still a draft",
+  REPORT_WAITING = "A report waits for review",
+}
+
+export enum IepPlanBoardText {
+  MONTH = "Month",
+  LOADING = "Loading plans",
+  FAILED = "The plans could not be loaded.",
+  NO_PLANS = "No student has a plan this month.",
+  TABLE_CAPTION = "Plans of the month",
+  STUDENT = "Student",
+  STATUS = "Status",
+  ACTIVE_GOALS = "Active Goals",
+  LAST_MONTH = "Last Month",
+  GROUPS_TITLE = "Goals for the Month",
+  GROUPS_HINT = "Write the goals once, choose the students who follow them, and add a group for a student whose plan is different. Goals are added after those a plan already has.",
+  REST_NAME = "Everyone Not Named",
+  GROUP_NAME = "Group",
+  ADD_GROUP = "Add Group",
+  REMOVE_GROUP = "Remove Group",
+  STUDENTS = "Students",
+  PICK_STUDENTS = "Choose students",
+  REST_NOTE = "students follow these goals.",
+  ADD_GOAL = "Add Goal",
+  REMOVE_GOAL = "Remove Goal",
+  APPLY = "Apply Goals",
+  APPLY_TITLE = "Apply Goals",
+  APPLY_MESSAGE = "The goals are added to the plan of each student in the groups. Students whose plan is ready are passed over.",
+  APPLY_CONFIRM = "Apply",
+  APPLIED = "Goals were added to",
+  PLANS = "plans.",
+  SKIPPED_TITLE = "Passed over",
+  FILLABLE = "Can Be Filled",
+  NOT_FILLABLE = "Locked",
+  NO_STUDENTS = "No student is left for the goals to reach.",
+  GROUP_NEEDS_STUDENTS = "A group needs students.",
+  NOT_APPLIED = "The goals could not be applied.",
+}
+
+export enum IepPlanBoardSkipLabel {
+  PLAN_NOT_FILLABLE = "The plan is ready or closed",
+  NOT_YOUR_STUDENT = "Not your student",
+  NO_PLAN = "No plan this month",
+  GOALS_PRESENT = "The plan already has these goals",
+}

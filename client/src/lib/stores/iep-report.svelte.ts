@@ -1,32 +1,19 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { decideReport, setReportNarrative, fetchGuardianPreview, resendReportNotices, fetchReport, fetchReportPublications, publishReport, setReportDelivery, submitReport } from "#lib/api/iep-report-api.ts";
+import { fetchGuardianPreview, resendReportNotices, fetchReport, fetchReportPublications, publishReport, setReportDelivery } from "#lib/api/iep-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { IepDeliveryText, IepPublishText, IepReportFormText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepDeliveryAction, IepReviewCommand, type IepRevisionTarget } from "#lib/constants/iep.ts";
-import { LIMITS } from "#lib/constants/limits.ts";
-import { reportWeekNotes, stageOfStatus } from "#lib/utils/iep-report.ts";
-import { reportNarrativeSchema, reportRecommendationsSchema } from "#lib/validation/iep-report.ts";
-import { cleanPoints, draftRecommendations, samePoints } from "#lib/utils/iep-narrative.ts";
-import { mayReplace } from "./iep-draft-confirm.ts";
+import { IepDeliveryText, IepPublishText, IepReportText, ToastMessage } from "#lib/constants/copy.ts";
+import { IepDeliveryAction } from "#lib/constants/iep.ts";
 import type { GuardianPreview, IepPublicationList, IepReport } from "#lib/validation/iep-report.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
-// State of /iep/reports/[id]: one report, and what its viewer may do with it.
+// State of one report: what it holds and what its viewer may do with it (publish, resend, send now). Its narrative and its review are on the
+// narrative page (iep-report-narrative.svelte.ts).
 export class IepReportState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   report = $state<IepReport | null>(null);
   saving = $state(false);
-  asking = $state(false);
-  comment = $state("");
-  commentTouched = $state(false);
-  refusal = $state<string | null>(null);
   publications = $state<IepPublicationList["items"]>([]);
-
-  readonly stage = $derived(this.report ? stageOfStatus(this.report.status) : null);
-  readonly commentError = $derived(this.commentTouched && this.comment.trim() === "" ? IepReportFormText.COMMENT_REQUIRED : undefined);
-  readonly canRequestRevision = $derived(this.comment.trim() !== "" && !this.saving);
-  readonly maxComment = LIMITS.IEP_REPORT_COMMENT_MAX;
 
   constructor(readonly reportId: string) {}
 
@@ -60,7 +47,6 @@ export class IepReportState {
         toast.success(success);
         return true;
       case LoadStatus.INVALID:
-        this.refusal = result.message;
         toast.error(result.message);
         return false;
       case LoadStatus.CONFLICT:
@@ -84,14 +70,6 @@ export class IepReportState {
     return { expected_version: this.report!.version, expected_report_version_id: this.report!.current.id };
   }
 
-  async submit() {
-    if (!this.report?.can_submit || this.saving) return;
-    this.saving = true;
-    const result = await submitReport(this.reportId, this.#reviewed());
-    this.saving = false;
-    await this.#settle(result, IepReportText.SUBMITTED_DONE);
-  }
-
   async publish() {
     if (!this.report?.can_publish || this.saving) return;
     const sure = await confirm.ask({ title: IepPublishText.CONFIRM_TITLE, message: IepPublishText.CONFIRM_MESSAGE, confirmLabel: IepPublishText.PUBLISH });
@@ -100,56 +78,6 @@ export class IepReportState {
     const result = await publishReport(this.reportId, this.#reviewed());
     this.saving = false;
     if (await this.#settle(result, IepPublishText.DONE)) await this.#loadPublications();
-  }
-
-  // ---- The narrative of a month or a semester
-
-  narrative = $state("");
-  recommendations = $state<string[]>([]);
-  editingNarrative = $state(false);
-  readonly maxNarrative = LIMITS.IEP_NARRATIVE_MAX;
-  readonly maxRecommendation = LIMITS.IEP_RECOMMENDATION_MAX;
-  readonly maxRecommendations = LIMITS.IEP_RECOMMENDATIONS_MAX;
-
-  get savedNarrative(): string {
-    return this.report?.current.snapshot.narrative ?? "";
-  }
-
-  get savedRecommendations(): string[] {
-    return this.report?.current.snapshot.recommendations ?? [];
-  }
-
-  // Save is on only when the words or the points differ from what was saved and the limits hold.
-  get canSaveNarrative(): boolean {
-    const changed = this.narrative.trim() !== this.savedNarrative.trim() || !samePoints(this.recommendations, this.savedRecommendations);
-    return this.editingNarrative && !this.saving && changed && reportNarrativeSchema.safeParse(this.narrative).success && reportRecommendationsSchema.safeParse(cleanPoints(this.recommendations)).success;
-  }
-
-  editNarrative() {
-    if (!this.report?.can_edit_narrative) return;
-    this.narrative = this.savedNarrative;
-    this.recommendations = [...this.savedRecommendations];
-    this.editingNarrative = true;
-  }
-
-  cancelNarrative() {
-    this.editingNarrative = false;
-    this.narrative = this.savedNarrative;
-    this.recommendations = [...this.savedRecommendations];
-  }
-
-  async fillRecommendations() {
-    const snapshot = this.report?.current.snapshot;
-    if (!snapshot || !(await mayReplace(cleanPoints(this.recommendations).length > 0))) return;
-    this.recommendations = draftRecommendations(reportWeekNotes(snapshot));
-  }
-
-  async saveNarrative() {
-    if (!this.report || !this.canSaveNarrative) return;
-    this.saving = true;
-    const result = await setReportNarrative(this.reportId, { expected_version: this.report.version, narrative: this.narrative.trim(), recommendations: cleanPoints(this.recommendations) });
-    this.saving = false;
-    if (await this.#settle(result, IepReportText.NARRATIVE_SAVED)) this.editingNarrative = false;
   }
 
   async resendEmail() {
@@ -182,56 +110,5 @@ export class IepReportState {
     const result = await setReportDelivery(this.reportId, { expected_version: this.report.version, action: IepDeliveryAction.SEND_NOW });
     this.saving = false;
     if (await this.#settle(result, IepDeliveryText.SENT_DONE)) await this.#loadPublications();
-  }
-
-  async approve() {
-    const report = this.report;
-    const stage = this.stage;
-    if (!report?.can_review || !stage || this.saving) return;
-    const sure = await confirm.ask({ title: IepReportFormText.APPROVE_TITLE, message: IepReportFormText.APPROVE_MESSAGE, confirmLabel: IepReportText.APPROVE });
-    if (!sure) return;
-    this.saving = true;
-    const result = await decideReport(this.reportId, stage, { command: IepReviewCommand.APPROVE, ...this.#reviewed() });
-    this.saving = false;
-    await this.#settle(result, IepReportText.APPROVED_DONE);
-  }
-
-  // ---- Revision
-
-  openRevision() {
-    this.asking = true;
-    this.comment = "";
-    this.commentTouched = false;
-    this.refusal = null;
-  }
-
-  closeRevision() {
-    this.asking = false;
-  }
-
-  setComment(value: string) {
-    this.comment = value.slice(0, LIMITS.IEP_REPORT_COMMENT_MAX);
-    this.commentTouched = true;
-    this.refusal = null;
-  }
-
-  // A revision of a weekly report field by field: what to put right in each, and a general note that may stay empty.
-  async requestItems(items: { target: IepRevisionTarget; ref?: string; comment: string }[], note: string): Promise<boolean> {
-    const stage = this.stage;
-    if (!this.report?.can_review || !stage || this.saving) return false;
-    this.saving = true;
-    const result = await decideReport(this.reportId, stage, { command: IepReviewCommand.REQUEST_REVISION, ...(note === "" ? {} : { comment: note }), items, ...this.#reviewed() });
-    this.saving = false;
-    return this.#settle(result, IepReportText.REVISION_DONE);
-  }
-
-  async requestRevision() {
-    this.commentTouched = true;
-    const stage = this.stage;
-    if (!this.report?.can_review || !stage || this.comment.trim() === "" || this.saving) return;
-    this.saving = true;
-    const result = await decideReport(this.reportId, stage, { command: IepReviewCommand.REQUEST_REVISION, comment: this.comment.trim(), ...this.#reviewed() });
-    this.saving = false;
-    if (await this.#settle(result, IepReportText.REVISION_DONE)) this.closeRevision();
   }
 }

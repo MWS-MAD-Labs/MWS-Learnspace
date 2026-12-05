@@ -20,6 +20,7 @@ export { default as IconLink } from "./IconLink.svelte";
 export { default as InlineLoader } from "./InlineLoader.svelte";
 export { default as ListPopover } from "./ListPopover.svelte";
 export { default as KpiTiles } from "./KpiTiles.svelte";
+export { default as AttentionList } from "./AttentionList.svelte";
 export { default as LongText } from "./LongText.svelte";
 export { default as PointList } from "./PointList.svelte";
 export { default as PointsInput } from "./PointsInput.svelte";

@@ -5,14 +5,12 @@
   import { Badge, Button } from "#lib/components/ui/index.ts";
   import { IepReportText, IepRunningText, IepViewText, IepWeeklyText } from "#lib/constants/copy.ts";
   import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-  import { iepReportViewRoute } from "#lib/constants/routes.ts";
+  import { iepNarrativeRoute, iepReportViewRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
-  import IepReportNarrative from "./IepReportNarrative.svelte";
   import IepReportPublication from "./IepReportPublication.svelte";
-  import IepReportRevisionDialog from "./IepReportRevisionDialog.svelte";
   import IepReportTrail from "./IepReportTrail.svelte";
 
   // The report of a period where the period is told, in one place for everyone who has a part in it: the way to the sheet for print at the top
@@ -47,8 +45,8 @@
   });
 
   const shown = $derived(state?.report ?? null);
-  // Said to the ones who cannot decide: who the report waits for.
-  const waitingFor = $derived(!shown || shown.can_review ? null : shown.status === IepReportStatus.COORDINATOR_REVIEW ? IepWeeklyText.WAITING : shown.status === IepReportStatus.DIRECTOR_REVIEW ? IepWeeklyText.WAITING_DIRECTOR : null);
+  // Said while the narrative is with the reviewers; the cards and the decision are on the Narrative tab.
+  const waitingFor = $derived(shown?.status === IepReportStatus.EDITOR_REVIEW ? IepWeeklyText.WAITING : null);
 </script>
 
 {#if state}
@@ -60,14 +58,7 @@
         <div class="actions">
           <!-- One way to look at the report; there, a toggle moves between the sheet as it is printed and as the guardians read it. -->
           <Button label={IepViewText.VIEW} icon={Eye} size={ButtonSize.COMPACT} onclick={() => goto(iepReportViewRoute(studentId, shown.id))} />
-          {#if shown.can_review}
-            <Button label={IepReportText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={state.saving} onclick={() => state.openRevision()} />
-            <Button label={IepReportText.APPROVE} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.approve()} />
-          {/if}
-          <!-- Sent with the week for a weekly report, so this is only its way out when that could not be done; the others are sent by hand. -->
-          {#if shown.can_submit}
-            <Button label={IepWeeklyText.SEND} size={ButtonSize.COMPACT} loading={state.saving} onclick={() => state.submit()} />
-          {/if}
+          <Button label={IepReportText.NARRATIVE_TITLE} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => goto(iepNarrativeRoute(shown.id))} />
         </div>
       </div>
       {/if}
@@ -77,7 +68,10 @@
       {#if withNarrative && shown.report_type !== IepReportType.WEEKLY}
         <section class="part" aria-label={IepReportText.NARRATIVE_TITLE}>
           <h3>{IepReportText.NARRATIVE_TITLE}</h3>
-          <IepReportNarrative {state} />
+          {#if shown.current.snapshot.narrative}<p class="text">{shown.current.snapshot.narrative}</p>{:else}<p class="muted">{IepReportText.NARRATIVE_EMPTY}</p>{/if}
+          {#if (shown.current.snapshot.recommendations ?? []).length > 0}
+            <ul class="points">{#each shown.current.snapshot.recommendations ?? [] as point (point)}<li>{point}</li>{/each}</ul>
+          {/if}
         </section>
       {/if}
 
@@ -88,7 +82,6 @@
         <h3>{IepReportText.REVIEW_TRAIL}</h3>
         <IepReportTrail reviews={shown.reviews} titled={false} />
       </section>
-      <IepReportRevisionDialog {state} />
     </div>
   {/if}
 {:else}
@@ -134,6 +127,16 @@
     gap: var(--space-3);
     margin: 0;
     font-size: var(--text-sm);
+  }
+
+  .text {
+    margin: 0;
+    white-space: pre-line;
+  }
+
+  .points {
+    margin: 0;
+    padding-left: var(--space-5);
   }
 
   .muted {

@@ -1,0 +1,124 @@
+import { render, screen, waitFor } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { iepPlanBoardGoalsPath, iepPlanBoardPath } from "#lib/constants/api.ts";
+import { emptyGoalForm } from "#lib/utils/iep.ts";
+import { availableFor, boardProblems, canApply, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import type { IepPlanBoardRow } from "#lib/validation/iep.ts";
+import { mockApi, ok } from "./academic-fixtures.ts";
+
+vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
+const { default: Board } = await import("#lib/components/iep/IepPlanBoard.svelte");
+const { confirm } = await import("#lib/stores/confirm.svelte.ts");
+
+const A = "7a000000-0000-4000-8000-0000000000a1";
+const B = "7a000000-0000-4000-8000-0000000000a2";
+const C = "7a000000-0000-4000-8000-0000000000a3";
+const row = (id: string, name: string, over: Partial<IepPlanBoardRow> = {}): IepPlanBoardRow => ({
+  student: { id, full_name: name },
+  plan_id: id.replace("a", "b"),
+  plan_status: "DRAFT" as never,
+  active_goal_count: 0,
+  fillable: true,
+  previous_goal_count: 0,
+  ...over,
+});
+const ROWS = [row(A, "Alya Putri"), row(B, "Budi Santoso"), row(C, "Citra Dewi", { fillable: false, plan_status: "READY" as never })];
+const filled = (key: string, isRest: boolean) => {
+  const group = newGroup(key, isRest, `${key}-g`);
+  group.goals[0]!.form = { ...emptyGoalForm(), goal_points: ["Greets a classmate"], strategy_points: ["Picture cards"] };
+  return group;
+};
+
+describe("the groups of the plan of a month", () => {
+  it("keeps a student in one group, and offers a group only the students no other group names", () => {
+    const groups = withStudents([filled("rest", true), filled("one", false), filled("two", false)], "one", [A, B]);
+    const moved = withStudents(groups, "two", [B]);
+
+    expect(moved.find((group) => group.key === "one")!.student_ids).toEqual([A]);
+    expect(availableFor(moved, "one", ROWS).map((item) => item.student.id)).toEqual([A, C]);
+    expect(restRows(moved, ROWS).map((item) => item.student.id)).toEqual([C]);
+  });
+
+  it("reaches the students whose plan can be filled, and only those named when there is no group of the rest", () => {
+    const named = withStudents([filled("one", false)], "one", [A, C]);
+
+    expect(reachedRows(named, ROWS).map((item) => item.student.id)).toEqual([A]);
+    expect(reachedRows([filled("rest", true)], ROWS).map((item) => item.student.id)).toEqual([A, B]);
+  });
+
+  it("names what is missing: a group with no students, and nobody to reach", () => {
+    expect(boardProblems([filled("one", false)], ROWS)).toEqual(["A group needs students.", "No student is left for the goals to reach."]);
+    expect(boardProblems([filled("rest", true)], ROWS)).toEqual([]);
+  });
+
+  it("can apply only when every goal has both texts, nobody is working, and someone is reached", () => {
+    const rest = filled("rest", true);
+
+    expect(canApply([rest], ROWS, false)).toBe(true);
+    expect(canApply([rest], ROWS, true)).toBe(false);
+    expect(canApply([newGroup("rest", true, "g")], ROWS, false)).toBe(false);
+  });
+
+  it("sends the texts cleaned and no students for the group of everyone not named", () => {
+    const rest = filled("rest", true);
+    rest.goals[0]!.form.goal_points = [" Greets a classmate ", ""];
+    const body = requestOf("2026-12", [rest, withStudents([filled("one", false)], "one", [A])[0]!]);
+
+    expect(body.groups[0]).toEqual({ student_ids: [], is_rest: true, goals: [{ goal_points: ["Greets a classmate"], strategy_points: ["Picture cards"] }] });
+    expect(body.groups[1]!.student_ids).toEqual([A]);
+  });
+
+  it("tells what was filled and why a student was passed over", () => {
+    const lines = resultLines({ applied: [{ student_id: A, plan_id: A, goal_count: 1 }], skipped: [{ student_id: C, reason: "PLAN_NOT_FILLABLE" as never }] }, ROWS);
+
+    expect(lines.applied).toBe("Goals were added to 1 plans.");
+    expect(lines.skipped).toEqual(["Citra Dewi: The plan is ready or closed"]);
+  });
+
+  it("offers ten months around today", () => {
+    const options = monthOptions("2026-12-04");
+
+    expect(options).toHaveLength(10);
+    expect(options[0]!.value).toBe("2026-09");
+    expect(options[3]!.value).toBe("2026-12");
+  });
+});
+
+describe("the Plan tab", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("lists the plans of the month and keeps Apply Goals off until the goals are written", async () => {
+    const month = monthOptions()[3]!.value;
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, items: ROWS })] });
+    render(Board);
+
+    expect(await screen.findByText("Everyone Not Named")).toBeInTheDocument();
+    expect(screen.getByText("Everyone Not Named")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apply Goals" })).toBeDisabled();
+  });
+
+  it("writes the goals once, asks first, applies them and says who was passed over", async () => {
+    const month = monthOptions()[3]!.value;
+    const fetchMock = mockApi({
+      [iepPlanBoardPath(month)]: [ok({ month, items: ROWS }), ok({ month, items: ROWS })],
+      [iepPlanBoardGoalsPath()]: [{ status: 201, body: { data: { applied: [{ student_id: A, plan_id: A, goal_count: 1 }, { student_id: B, plan_id: B, goal_count: 1 }], skipped: [{ student_id: C, reason: "PLAN_NOT_FILLABLE" }] } } }],
+    });
+    render(Board);
+    await screen.findByText("Everyone Not Named");
+
+    await userEvent.type(screen.getAllByRole("textbox")[0]!, "Greets a classmate");
+    await userEvent.type(screen.getAllByRole("textbox")[1]!, "Picture cards");
+    const apply = screen.getByRole("button", { name: "Apply Goals" });
+    await waitFor(() => expect(apply).toBeEnabled());
+    await userEvent.click(apply);
+    await waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+
+    expect(await screen.findByText("Goals were added to 2 plans.")).toBeInTheDocument();
+    expect(screen.getByText("Citra Dewi: The plan is ready or closed")).toBeInTheDocument();
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    const post = calls.find(([url]) => String(url).endsWith("/plan-board/goals"));
+    expect(JSON.parse(String(post![1].body))).toMatchObject({ month, groups: [{ is_rest: true, student_ids: [] }] });
+  });
+});

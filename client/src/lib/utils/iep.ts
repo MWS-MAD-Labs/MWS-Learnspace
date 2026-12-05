@@ -18,7 +18,7 @@ import {
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepMidSemesterRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepMidSemesterRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -27,6 +27,7 @@ import { monthYearLabel, shortDateLabel, shortMonthLabel } from "./school-date.t
 
 export enum IepColumn {
   STUDENT = "student",
+  NIS = "nis",
   CLASS = "class",
   NEEDS = "needs",
   SE_TEACHER = "se-teacher",
@@ -35,12 +36,12 @@ export enum IepColumn {
   OPEN_ITEMS = "open-items",
   AWAITING = "awaiting",
   OVERDUE = "overdue",
-  ACTIONS = "actions",
   WAITING_PLAN = "waiting-plan",
 }
 
 export const IEP_COLUMNS: readonly TableColumn[] = [
   { key: IepColumn.STUDENT, label: IepColumnLabel.STUDENT },
+  { key: IepColumn.NIS, label: IepColumnLabel.NIS },
   { key: IepColumn.CLASS, label: IepColumnLabel.CLASS },
   { key: IepColumn.NEEDS, label: IepColumnLabel.NEEDS },
   { key: IepColumn.SE_TEACHER, label: IepColumnLabel.SE_TEACHER },
@@ -59,7 +60,7 @@ const EMPTY_WHEN_NONE: Partial<Record<string, (item: IepStudent) => boolean>> = 
   [IepColumn.OPEN_ITEMS]: (item) => item.outstanding_actions.length > 0,
 };
 
-export const iepColumns = (reviewer: boolean, coordinator = false, queue: IepQueue = IepQueue.ALL, rows?: readonly IepStudent[]): readonly TableColumn[] => {
+export const iepColumns = (reviewer: boolean, queue: IepQueue = IepQueue.ALL, rows?: readonly IepStudent[]): readonly TableColumn[] => {
   const base =
     queue === IepQueue.READY_TO_MARK
       ? IEP_COLUMNS.flatMap((column) => (column.key === IepColumn.STUDENT ? [column, { key: IepColumn.WAITING_PLAN, label: IepColumnLabel.WAITING_PLAN }] : [column]))
@@ -69,17 +70,8 @@ export const iepColumns = (reviewer: boolean, coordinator = false, queue: IepQue
         column.key === IepColumn.STATUS ? [column, { key: IepColumn.AWAITING, label: IepListText.AWAITING_REVIEW }, { key: IepColumn.OVERDUE, label: IepIncompleteText.OVERDUE }] : [column],
       )
     : base;
-  const shown = rows ? columns.filter((column) => !EMPTY_WHEN_NONE[column.key] || rows.some(EMPTY_WHEN_NONE[column.key]!)) : columns;
-  return coordinator ? [...shown, { key: IepColumn.ACTIONS, label: IepColumnLabel.ACTIONS }] : shown;
+  return rows ? columns.filter((column) => !EMPTY_WHEN_NONE[column.key] || rows.some(EMPTY_WHEN_NONE[column.key]!)) : columns;
 };
-
-// The line under the title: how many students, and how many plans and reports wait, when the person has such lists.
-export function iepSummary(total: number, counts: IepQueueCounts | null): string[] {
-  const parts = [`${total} ${total === 1 ? IepListText.STUDENT_ONE : IepListText.STUDENT_MANY}`];
-  if (counts && counts.ready_to_mark > 0) parts.push(`${counts.ready_to_mark} ${IepListText.TO_MARK}`);
-  if (counts && counts.reports_to_review > 0) parts.push(`${counts.reports_to_review} ${IepListText.TO_REVIEW}`);
-  return parts;
-}
 
 // A draft that can be marked ready says so in its status; every other plan keeps the name of its state.
 export const iepListStatus = (item: IepStudent): { label: string; tone: BadgeTone } =>
@@ -88,16 +80,14 @@ export const iepListStatus = (item: IepStudent): { label: string; tone: BadgeTon
 // `dot` marks a list that has something waiting for the person.
 export type IepQueueTab = { value: IepQueue; label: string; count: number; dot: boolean };
 
-// The lists a person works from: the coordinator marks plans ready and reviews reports, the director only reviews. Someone who
-// has only one list has no tabs.
+// The lists of students a person works from: everyone, and for the coordinator the plans waiting to be marked ready. Reports to review are in the
+// Narrative tab. Someone who has only one list has no tabs.
 export function iepQueueTabs(permissions: readonly string[], counts: IepQueueCounts | null): IepQueueTab[] {
   const manager = permissions.includes(Permission.IEP_MANAGE);
-  const reviewer = manager || permissions.includes(Permission.IEP_APPROVE);
-  if (!reviewer) return [];
+  if (!manager) return [];
   return [
     { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: counts?.all ?? 0, dot: false },
     ...(manager ? [{ value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: counts?.ready_to_mark ?? 0, dot: (counts?.ready_to_mark ?? 0) > 0 }] : []),
-    { value: IepQueue.REPORTS_TO_REVIEW, label: IepListText.REPORTS_TO_REVIEW, count: counts?.reports_to_review ?? 0, dot: (counts?.reports_to_review ?? 0) > 0 },
   ];
 }
 
@@ -162,6 +152,8 @@ export function waitingPlanLabel(item: Pick<IepStudent, "plan" | "ready_plan_cou
 // The plain cells. The student, status and open items have their own markup.
 export function iepCell(item: IepStudent, key: string): string {
   switch (key) {
+    case IepColumn.NIS:
+      return item.student.nis ?? ClassText.EMPTY_VALUE;
     case IepColumn.CLASS:
       return item.class?.name ?? ClassText.EMPTY_VALUE;
     case IepColumn.GOALS:
@@ -395,8 +387,7 @@ export function overviewNext(design: IepDesign, plan: Pick<IepPlanItem, "evidenc
       return design.can_write ? to(IepOverviewStep.SEND_REPORT, weekly) : to(IepOverviewStep.WAIT_SEND, null);
     case IepReportStatus.REVISION_REQUESTED:
       return design.can_write ? to(IepOverviewStep.REVISE_REPORT, weekly) : to(IepOverviewStep.WAIT_SEND, null);
-    case IepReportStatus.COORDINATOR_REVIEW:
-    case IepReportStatus.DIRECTOR_REVIEW:
+    case IepReportStatus.EDITOR_REVIEW:
       return canReview ? to(IepOverviewStep.REVIEW_REPORT, weekly) : to(IepOverviewStep.WAIT_REVIEW, null);
     default:
       return to(IepOverviewStep.REPORT_APPROVED, weekly);
@@ -417,7 +408,7 @@ export const visibleGoals = (goals: readonly IepGoal[], filter: GoalFilter): Iep
 export function iepBackTarget(previous: { pathname: string; search: string } | null, current: string, studentId: string): string {
   const base = iepStudentRoute(studentId);
   const inside = previous !== null && (previous.pathname === base || previous.pathname.startsWith(`${base}/`)) && previous.pathname !== current;
-  return inside ? `${previous.pathname}${previous.search}` : Route.IEP;
+  return inside ? `${previous.pathname}${previous.search}` : IEP_STUDENTS_TAB;
 }
 
 // ---- Notes of the coordinator
@@ -471,7 +462,7 @@ export function defaultPlanWeek(plans: readonly IepPlanItem[], reviewer: boolean
   if (!reviewer) return null;
   const waiting = plans
     .flatMap((plan) => plan.units)
-    .filter((unit) => unit.report?.status === IepReportStatus.COORDINATOR_REVIEW || unit.report?.status === IepReportStatus.DIRECTOR_REVIEW)
+    .filter((unit) => unit.report?.status === IepReportStatus.EDITOR_REVIEW)
     .sort((a, b) => b.week_starting.localeCompare(a.week_starting));
   return waiting[0]?.week_starting ?? null;
 }

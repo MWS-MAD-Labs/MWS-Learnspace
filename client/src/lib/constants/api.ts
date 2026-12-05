@@ -177,6 +177,7 @@ export type IepPath =
   | `/api/iep/goals/${string}`
   | `/api/iep/attachments/${string}`
   | `/api/iep/report-queue?${string}`
+  | `/api/iep/report-queue/periods?${string}`
   | `/api/iep/weeks/${string}`
   | `/api/iep/weeks?${string}`
   | `/api/iep/notes/${string}`
@@ -209,10 +210,12 @@ export const iepCatalogActivePath = (id: string): IepPath => `${iepCatalogItemPa
 export enum IepQuery {
   PLAN_STATUS = "plan_status",
   QUEUE = "queue",
+  SEARCH = "search",
   PAGE = "page",
   SIZE = "size",
 }
 
+export type IepOverviewPath = "/api/iep/overview";
 export type IepWorkPath = "/api/iep/work";
 export const iepWorkPath = (): IepWorkPath => "/api/iep/work";
 export type IepWeeksPath = "/api/iep/weeks";
@@ -241,8 +244,8 @@ export const iepGoalReopenPath = (goalId: string): IepPath => `/api/iep/goals/${
 export enum IepReportQuery {
   REPORT_TYPE = "report_type",
   STATUS = "status",
-  STAGE = "stage",
   QUEUE = "queue",
+  PERIOD_START = "period_start",
   PAGE = "page",
   SIZE = "size",
 }
@@ -250,13 +253,19 @@ export enum IepReportQuery {
 const reportQuery = (params: Partial<Record<IepReportQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 export const iepStudentReportsPath = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `${iepStudentPath(studentId)}/reports?${reportQuery(params)}`;
 export const iepReportQueuePath = (params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `/api/iep/report-queue?${reportQuery(params)}`;
+type IepPlanBoardPath = `/api/iep/plan-board?${string}` | "/api/iep/plan-board/goals";
+export const iepPlanBoardPath = (month: string): IepPlanBoardPath => `/api/iep/plan-board?month=${encodeURIComponent(month)}`;
+export const iepPlanBoardGoalsPath = (): IepPlanBoardPath => "/api/iep/plan-board/goals";
+export const iepOverviewPath = (): IepOverviewPath => "/api/iep/overview";
+export const iepReportPeriodsPath = (type: string): IepPath => `/api/iep/report-queue/periods?${reportQuery({ [IepReportQuery.REPORT_TYPE]: type })}`;
 export const iepReportPath = (reportId: string): IepPath => `/api/iep/reports/${encodeURIComponent(reportId)}`;
 export const iepReportGuardianPreviewPdfPath = (reportId: string): IepPath => `${iepReportGuardianPreviewPath(reportId)}/pdf`;
 export const iepReportGuardianPreviewPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/guardian-preview`;
 export const iepReportDeliveryPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/delivery`;
-export const iepReportNarrativePath = (reportId: string): IepPath => `${iepReportPath(reportId)}/narrative`;
-export const iepReportSubmitPath = (reportId: string): IepPath => `${iepReportPath(reportId)}/submit`;
-export const iepReportDecisionPath = (reportId: string, stage: "coordinator" | "director"): IepPath => `${iepReportPath(reportId)}/${stage}-decision`;
+export const iepNarrativePath = (reportId: string): IepPath => `${iepReportPath(reportId)}/narrative`;
+export const iepNarrativeReviewsPath = (reportId: string): IepPath => `${iepNarrativePath(reportId)}/reviews`;
+export const iepNarrativeSectionPath = (reportId: string, part: string, action: "" | "done" | "reopen" = ""): IepPath => `${iepNarrativePath(reportId)}/sections/${encodeURIComponent(part)}${action ? `/${action}` : ""}`;
+export const iepNarrativeDecisionPath = (reportId: string): IepPath => `${iepNarrativePath(reportId)}/decision`;
 
 export enum IepEvidenceQuery {
   WEEK_STARTING = "week_starting",
@@ -294,6 +303,8 @@ export type ApiUrl =
   | IepCountsPath
   | IepWeeksPath
   | IepWorkPath
+  | IepOverviewPath
+  | IepPlanBoardPath
   | ClassesPath
   | ClassStudentsPath
   | ClassRosterPath
@@ -304,6 +315,7 @@ export type ApiUrl =
   | ClassReportProgressPath
   | GradeSubjectsPath
   | UnitReviewChainPath
+  | UnitReviewCandidatesPath
   | ClassReportQueuePath
   | MidReportPath
   | SubjectMergePath
@@ -385,7 +397,6 @@ export const iepProgressPath = (planId: string): IepPath => `${iepPlanReadPath(p
 export const iepReportCoveragePath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/coverage`;
 
 export const iepGoalPath = (goalId: string, lifecycleVersion: number): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}?expected_lifecycle_version=${lifecycleVersion}`;
-export const iepRevisionItemPath = (id: string): IepPath => `/api/iep/revision-items/${encodeURIComponent(id)}/resolved`;
 export const iepEvidenceDiscardPath = (planId: string, week: string, version: number): IepPath =>
   `${iepEvidencePath(planId)}?${new URLSearchParams({ week_starting: week, expected_version: String(version) })}`;
 
@@ -405,6 +416,8 @@ export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
 export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export type UnitReviewChainPath = `${ApiPath.UNITS}/${string}/review-chain`;
 export const unitReviewChainPath = (unitId: string): UnitReviewChainPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-chain`;
+export type UnitReviewCandidatesPath = `${ApiPath.UNITS}/${string}/review-candidates?kind=${string}`;
+export const unitReviewCandidatesPath = (unitId: string, kind: string): UnitReviewCandidatesPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-candidates?kind=${encodeURIComponent(kind)}`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;
 export const gradeSubjectsPath = (gradeId: string): GradeSubjectsPath => `${ApiPath.GRADES}/${encodeURIComponent(gradeId)}/subjects`;
 // The Mid Semester report of a class: the report of the first half of a semester, by the pillars of the philosophy of the school.

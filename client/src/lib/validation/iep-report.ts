@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IepCoverageStatus, IepDeliveryState, IepNoticeState, IepReportStatus, IepReportType, IepReviewDecision } from "#lib/constants/iep.ts";
+import { IepNarrativeStatus } from "#lib/constants/iep-report-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { revisionItemSchema } from "./iep-revision.ts";
 
@@ -136,13 +137,9 @@ export const reportSchema = z.object({
   ),
   // The days of the report are over: only then it can be sent for review.
   period_ended: z.boolean(),
-  can_submit: z.boolean(),
-  can_review: z.boolean(),
   can_publish: z.boolean(),
   // The coordinator can mail again the guardians who did not get the email.
   can_resend: z.boolean(),
-  // The SE teacher can write the narrative of a month or a semester while the report has not gone to review.
-  can_edit_narrative: z.boolean(),
   // How the approved weekly report goes to the guardians; null for any other report.
   delivery: z
     .object({
@@ -183,7 +180,11 @@ export const reportItemSchema = z.object({
   generated_at: z.string(),
   updated_at: z.string(),
   published_at: z.string().nullable(),
+  // Only the list of the students of a period says how far the narrative has come.
+  narrative: z.object({ status: z.enum(IepNarrativeStatus).nullable(), done: z.number().int().min(0), total: z.number().int().min(0) }).optional(),
 });
+
+export const reportPeriodsResponseSchema = z.object({ data: z.object({ items: z.array(z.object({ period_start: date, period_end: date })).max(LIMITS.IEP_REPORT_PERIODS_MAX) }) });
 
 export const reportListSchema = z.object({
   items: z.array(reportItemSchema).max(LIMITS.IEP_REPORT_SIZE_MAX),

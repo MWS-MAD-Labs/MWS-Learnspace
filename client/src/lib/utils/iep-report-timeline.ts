@@ -110,7 +110,7 @@ export function deliveryTrack(report: Pick<IepReport, "delivery" | "publication"
     : { status: read === total && total > 0 ? IepDeliveryText.TRACK_DONE : IepDeliveryText.TRACK_WAITING, tone: read === total && total > 0 ? BadgeTone.SUCCESS : read > 0 ? BadgeTone.INFO : BadgeTone.NEUTRAL, details: [`${read} ${IepDeliveryText.OF} ${total} ${IepDeliveryText.READ}`] };
   // Before the last approval the first stop is not reached: it says who the report waits for.
   const approved = state !== null || report.status === undefined || report.status === IepReportStatus.APPROVED;
-  const waiting: Record<string, IepDeliveryText> = { [IepReportStatus.COORDINATOR_REVIEW]: IepDeliveryText.TRACK_FOR_COORDINATOR, [IepReportStatus.DIRECTOR_REVIEW]: IepDeliveryText.TRACK_FOR_DIRECTOR, [IepReportStatus.REVISION_REQUESTED]: IepDeliveryText.TRACK_REVISION };
+  const waiting: Record<string, IepDeliveryText> = { [IepReportStatus.EDITOR_REVIEW]: IepDeliveryText.TRACK_FOR_REVIEWERS, [IepReportStatus.REVISION_REQUESTED]: IepDeliveryText.TRACK_REVISION };
   const first: Pick<TrackStep, "status" | "tone" | "details"> = approved
     ? { status: IepDeliveryText.TRACK_DONE, tone: BadgeTone.SUCCESS, details: approval ? [when(approval.created_at), approval.actor.name] : [] }
     : { status: IepDeliveryText.TRACK_NOT_YET, tone: BadgeTone.NEUTRAL, details: [waiting[report.status ?? ""] ?? IepDeliveryText.TRACK_NOT_SENT] };

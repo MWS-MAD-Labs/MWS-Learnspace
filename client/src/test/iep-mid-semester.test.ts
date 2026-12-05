@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { iepReportPath, iepReportNarrativePath, iepStudentReportsPath } from "#lib/constants/api.ts";
+import { iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { sheetOfReport } from "#lib/utils/iep-report.ts";
 import { midApproved, midGoalRows, midMonths, midSheetRows } from "#lib/utils/iep-mid.ts";
@@ -38,35 +38,17 @@ describe("the goals of the mid semester", () => {
 
 describe("the state of the mid semester", () => {
   const item = reportItem({ id: MID_ID, plan_id: null, report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", period_end: "2026-09-30" });
-  const detail = (over = {}) => report({ id: MID_ID, plan_id: null, report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", period_end: "2026-09-30", status: IepReportStatus.GENERATED, can_edit_narrative: true, version: 3, current: { ...report().current, snapshot }, ...over });
+  const detail = (over = {}) => report({ id: MID_ID, plan_id: null, report_type: IepReportType.MID_SEMESTER, period_start: "2026-07-01", period_end: "2026-09-30", status: IepReportStatus.GENERATED, version: 3, current: { ...report().current, snapshot }, ...over });
   const list = ok({ items: [item], paging: { page: 1, size: 100, total: 1, total_pages: 1 } });
 
-  it("sends the note of one goal with everything the report holds, and keeps Save off until it differs", async () => {
-    const saved = detail({ version: 4, current: { ...detail().current, snapshot: { ...snapshot, goal_notes: [{ goal_id: GOAL_ID, text: "Kirana grew." }] } } });
-    const fetch = mockApi({ [iepStudentReportsPath(IEP_STUDENT_ID, { size: "100" })]: [list], [iepReportPath(MID_ID)]: [ok(detail())], [iepReportNarrativePath(MID_ID)]: [ok(saved)] }) as unknown as ReturnType<typeof vi.fn>;
+  it("reads the note of a goal the SE teacher wrote on the Narrative tab, and nothing of the kind when it is not written", async () => {
+    const written = detail({ current: { ...detail().current, snapshot: { ...snapshot, goal_notes: [{ goal_id: GOAL_ID, text: "Kirana grew." }] } } });
+    mockApi({ [iepStudentReportsPath(IEP_STUDENT_ID, { size: "100" })]: [list], [iepReportPath(MID_ID)]: [ok(written)] });
     const state = new IepMidSemesterState(IEP_STUDENT_ID);
     await state.load();
 
-    state.edit({ kind: "goal", goalId: GOAL_ID });
-    expect(state.canSave).toBe(false);
-    state.note = "  Kirana grew.  ";
-    expect(state.canSave).toBe(true);
-    await state.save();
-
-    const put = fetch.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT")!;
-    expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ expected_version: 3, narrative: "", recommendations: [], goal_notes: [{ goal_id: GOAL_ID, text: "Kirana grew." }] });
     expect(state.noteOf(GOAL_ID)).toBe("Kirana grew.");
-    expect(state.editing).toBe(false);
-  });
-
-  it("is not written by one who may not write, or once the report is in review", async () => {
-    mockApi({ [iepStudentReportsPath(IEP_STUDENT_ID, { size: "100" })]: [list], [iepReportPath(MID_ID)]: [ok(detail({ can_edit_narrative: false }))] });
-    const state = new IepMidSemesterState(IEP_STUDENT_ID);
-    await state.load();
-
-    state.edit({ kind: "recommendations" });
-
-    expect(state.editing).toBe(false);
+    expect(state.noteOf("9a000000-0000-4000-8000-0000000000ff")).toBe("");
   });
 });
 

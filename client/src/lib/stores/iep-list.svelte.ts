@@ -12,6 +12,7 @@ import type { IepList, IepQueueCounts } from "#lib/validation/iep.ts";
 export class IepListState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   data = $state<IepList | null>(null);
+  search = $state("");
   filter = $state<IepPlanStatus | typeof ALL_PLAN_STATUSES>(ALL_PLAN_STATUSES);
   // The list of students that is shown: everyone, those to mark ready, or those with a report waiting for the caller.
   queue = $state<IepQueue>(IepQueue.ALL);
@@ -31,6 +32,7 @@ export class IepListState {
     const result = await fetchIepStudents({
       [IepQuery.PLAN_STATUS]: this.filter === ALL_PLAN_STATUSES ? "" : this.filter,
       [IepQuery.QUEUE]: this.queue === IepQueue.ALL ? "" : this.queue,
+      [IepQuery.SEARCH]: this.search.trim(),
       [IepQuery.PAGE]: String(this.page),
       [IepQuery.SIZE]: this.pageSize,
     });
@@ -47,6 +49,20 @@ export class IepListState {
     this.filter = filter;
     this.page = 1;
     return this.load();
+  }
+
+  setSearch(value: string) {
+    this.search = value;
+  }
+
+  runSearch() {
+    this.page = 1;
+    return this.load();
+  }
+
+  clearSearch() {
+    this.search = "";
+    return this.runSearch();
   }
 
   setQueue(queue: IepQueue) {

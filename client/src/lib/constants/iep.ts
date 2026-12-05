@@ -85,9 +85,8 @@ export enum IepReportType {
 
 export enum IepReportStatus {
   GENERATED = "GENERATED",
-  COORDINATOR_REVIEW = "COORDINATOR_REVIEW",
+  EDITOR_REVIEW = "EDITOR_REVIEW",
   REVISION_REQUESTED = "REVISION_REQUESTED",
-  DIRECTOR_REVIEW = "DIRECTOR_REVIEW",
   APPROVED = "APPROVED",
 }
 
@@ -97,11 +96,6 @@ export enum IepReviewDecision {
   COORDINATOR_REVISION_REQUESTED = "COORDINATOR_REVISION_REQUESTED",
   DIRECTOR_APPROVED = "DIRECTOR_APPROVED",
   DIRECTOR_REVISION_REQUESTED = "DIRECTOR_REVISION_REQUESTED",
-}
-
-export enum IepReviewStage {
-  COORDINATOR = "COORDINATOR",
-  DIRECTOR = "DIRECTOR",
 }
 
 export enum IepReviewCommand {
@@ -114,6 +108,21 @@ export enum IepReportQueue {
   REVISION_REQUESTED = "REVISION_REQUESTED",
   APPROVED = "APPROVED",
   ALL = "ALL",
+}
+
+// Why a student is named in the overview of all students (same values as the server).
+export enum IepOverviewReason {
+  OVERDUE_WEEKS = "OVERDUE_WEEKS",
+  PLAN_NOT_READY = "PLAN_NOT_READY",
+  REPORT_WAITING = "REPORT_WAITING",
+}
+
+// Why the goals of the plan written for many did not reach a student (same values as the server).
+export enum IepPlanBoardSkip {
+  PLAN_NOT_FILLABLE = "PLAN_NOT_FILLABLE",
+  NOT_YOUR_STUDENT = "NOT_YOUR_STUDENT",
+  NO_PLAN = "NO_PLAN",
+  GOALS_PRESENT = "GOALS_PRESENT",
 }
 
 // Stands for "every plan" in the status select, which works with text values.

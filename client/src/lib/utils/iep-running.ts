@@ -1,5 +1,5 @@
 import { IepClosingText, IepMonthlyText, IepRunningText } from "#lib/constants/copy.ts";
-import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
+import { IepReportType } from "#lib/constants/iep.ts";
 import type { IepCalendarWeek, IepPlanItem } from "#lib/validation/iep.ts";
 import { planHolding } from "./iep.ts";
 import type { IepReport, IepReportItem } from "#lib/validation/iep-report.ts";
@@ -43,12 +43,6 @@ export function runningGoals(report: IepReport): RunningGoal[] {
     scores: goalScores(report.current.snapshot, goal.goal_id),
   }));
 }
-
-// A report nobody sent yet is sent as soon as it can be, with no wait for the last day; a summary says what it still waits for, the weekly
-// reports of its weeks that are not approved.
-export const canSendRunning = (report: IepReport | null) => report !== null && report.can_submit;
-export const waitsForWeeks = (report: IepReport | null) =>
-  report !== null && report.plan_id === null && !report.can_submit && !report.is_stale && (report.status === IepReportStatus.GENERATED || report.status === IepReportStatus.REVISION_REQUESTED);
 
 // The title of the summary the closing week shows.
 export const CLOSING_TITLE: Record<"MONTH" | "MID_SEMESTER" | "SEMESTER", IepClosingText> = {

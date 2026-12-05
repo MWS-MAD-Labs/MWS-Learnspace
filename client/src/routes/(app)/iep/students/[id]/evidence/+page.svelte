@@ -8,7 +8,7 @@
   import IepEvidenceVersions from "#lib/components/iep/IepEvidenceVersions.svelte";
   import { ActionBar, Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepEvidenceText, IepGoalListText, IepPeriodText, IepRevisionText, IepWeeklySectionText } from "#lib/constants/copy.ts";
+  import { IepEvidenceText, IepGoalListText, IepPeriodText, IepWeeklySectionText } from "#lib/constants/copy.ts";
   import { IepEvidenceState } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
@@ -16,8 +16,6 @@
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
-  import type { IepRevisionDraftState } from "#lib/stores/iep-revision-draft.svelte.ts";
-  import { provideRevision } from "#lib/utils/iep-revision-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE, WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabelParts, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
   import { goalsWritten, notesWritten, weeklySectionItems } from "#lib/utils/iep-sections.ts";
@@ -25,7 +23,7 @@
   import { canWriteReports } from "#lib/utils/iep-report.ts";
 
   // The weekly report, which the page of the week adds as its last section.
-  let { report, review, draft = null }: { report?: Snippet; review?: Snippet; draft?: IepRevisionDraftState | null } = $props();
+  let { report, review }: { report?: Snippet; review?: Snippet } = $props();
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
 
@@ -90,23 +88,12 @@
     if (allowed) void ws.load(startWeek());
   });
 
-  // Each field of the week reads this to show the flag of the coordinator who reviews it, or the point of the revision the teacher puts right.
-  provideRevision({
-    get draft() {
-      return draft;
-    },
-    get ws() {
-      return ws;
-    },
-  });
-  const reviewing = $derived(draft?.active === true);
-
   const evidence = $derived(ws.evidence);
   const entryOf = (goalId: string) => evidence?.entries.find((entry) => entry.goal_id === goalId) ?? null;
   // Entries of goals that are no longer active, such as one achieved by this very week.
   const closedEntries = $derived(evidence ? evidence.entries.filter((entry) => !evidence.goals.some((goal) => goal.id === entry.goal_id)) : []);
   const summary = $derived(evidence ? evidenceSummary(evidence.goals, evidence.entries) : null);
-  const mayEdit = $derived(ws.open && !ws.notStarted && !reviewing);
+  const mayEdit = $derived(ws.open && !ws.notStarted);
   // What the week still lacks, for the border of a section and the tick in the list of sections.
   const goalsFilled = $derived(goalsWritten(evidence));
   const notesFilled = $derived(notesWritten(evidence));
@@ -130,7 +117,6 @@
           </p>
           {#if ws.notStarted}<p class="hint">{IepEvidenceText.NOT_STARTED}</p>{/if}
           {#if locked}<p class="hint">{IepEvidenceText.LOCKED_NOTE}</p>{/if}
-          {#if ws.openRevisionCount > 0}<p class="hint" role="status">{IepRevisionText.SUBMIT_BLOCKED}</p>{/if}
         </div>
         <!-- Inside a student the weeks are chosen in the card beside the page; the picker is for a page that stands alone. -->
         {#if ws.options.length > 1 && !student.plan}
@@ -146,16 +132,6 @@
           {/if}
         </div>
       </header>
-
-      {#if evidence.revision && !reviewing}
-        <section class="revision-banner" aria-label={IepRevisionText.BANNER_TITLE}>
-          <h2>{IepRevisionText.BANNER_TITLE}</h2>
-          <p class="meta">
-            {IepRevisionText.BANNER_BY} {evidence.revision.requested_by}, {evidence.revision.items.length} {IepRevisionText.POINTS}, {evidence.revision.items.filter((item) => item.resolved).length} {IepRevisionText.FIXED_COUNT}
-          </p>
-          {#if evidence.revision.note}<p class="note">{evidence.revision.note}</p>{/if}
-        </section>
-      {/if}
 
       <div class="sections">
         <IepDocSection
@@ -249,35 +225,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .revision-banner {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-3) var(--space-4);
-    border-inline-start: 4px solid var(--color-primary);
-    border-radius: var(--radius-md);
-    background: var(--color-primary-soft);
-
-    h2 {
-      margin: 0;
-      color: var(--color-primary);
-      font-size: var(--text-base);
-    }
-
-    p {
-      margin: 0;
-      font-size: var(--text-sm);
-    }
-
-    .meta {
-      color: var(--color-text-muted);
-    }
-
-    .note {
-      white-space: pre-wrap;
-    }
   }
 
   .bar {

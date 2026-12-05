@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Badge, EmptyState, Pagination, Table } from "#lib/components/ui/index.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+  import { iepNarrativeRoute } from "#lib/constants/routes.ts";
   import { reportHomeRoute } from "#lib/utils/iep.ts";
   import type { PageSize, TableColumn } from "#lib/constants/ui.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE, ReportColumn, reportPeriodLabel, reportPeriodShort, reportCell } from "#lib/utils/iep-report.ts";
@@ -18,10 +19,13 @@
     pageSize: PageSize;
     onpage: (page: number) => void;
     onpagesize: (size: PageSize) => void;
+    // Rows open the narrative of the report (where it is reviewed) instead of its page.
+    toNarrative?: boolean;
   };
 
-  let { id, items, columns, caption, empty, slice, pageSize, onpage, onpagesize }: Props = $props();
+  let { id, items, columns, caption, empty, slice, pageSize, onpage, onpagesize, toNarrative = false }: Props = $props();
   // In a list of several students the name opens the report; in the reports of one student the period does.
+  const open = (item: IepReportItem) => (toNarrative ? iepNarrativeRoute(item.id) : reportHomeRoute(item.student.id, item));
   const byStudent = $derived(columns.some((column) => column.key === ReportColumn.STUDENT));
 </script>
 
@@ -31,12 +35,12 @@
   <Table {columns} rows={items} rowKey={(item) => item.id} {caption}>
     {#snippet cell(item, column)}
       {#if column.key === ReportColumn.STUDENT}
-        <a class="link" href={reportHomeRoute(item.student.id, item)}>{item.student.full_name}</a>
+        <a class="link" href={open(item)}>{item.student.full_name}</a>
       {:else if column.key === ReportColumn.PERIOD}
         {#if byStudent}
           <span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span>
         {:else}
-          <a class="link" href={reportHomeRoute(item.student.id, item)}><span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span></a>
+          <a class="link" href={open(item)}><span title={reportPeriodLabel(item.period_start, item.period_end)}>{reportPeriodShort(item.period_start, item.period_end)}</span></a>
         {/if}
       {:else if column.key === ReportColumn.STATUS}
         <Badge label={REPORT_STATUS_LABEL[item.status]} tone={REPORT_STATUS_TONE[item.status]} />

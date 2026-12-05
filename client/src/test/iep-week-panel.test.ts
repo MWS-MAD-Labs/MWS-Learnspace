@@ -56,7 +56,7 @@ describe("the bar and the word of a week", () => {
     expect(stagesOf(item())).toEqual([H, N, N]);
     expect(stagesOf(item({ plan_status: IepPlanStatus.READY }))).toEqual([F, N, N]);
     expect(stagesOf(item({ plan_status: IepPlanStatus.READY, evidence_state: IepEvidenceState.DRAFT }))).toEqual([F, H, N]);
-    expect(stagesOf(item({ plan_status: IepPlanStatus.CLOSED, evidence_state: IepEvidenceState.SUBMITTED, report: { id: "r", status: "COORDINATOR_REVIEW" } }))).toEqual([F, F, H]);
+    expect(stagesOf(item({ plan_status: IepPlanStatus.CLOSED, evidence_state: IepEvidenceState.SUBMITTED, report: { id: "r", status: "EDITOR_REVIEW" } }))).toEqual([F, F, H]);
     expect(stagesOf(item({ plan_status: IepPlanStatus.CLOSED, evidence_state: IepEvidenceState.SUBMITTED, report: { id: "r", status: "APPROVED" } }))).toEqual([F, F, F]);
   });
 
@@ -68,7 +68,7 @@ describe("the bar and the word of a week", () => {
     expect(row({ plan_status: IepPlanStatus.READY }).word).toBe("Evidence");
     expect(row({ plan_status: IepPlanStatus.READY, evidence_state: IepEvidenceState.DRAFT }).word).toBe("Evidence");
     expect(row({ plan_status: IepPlanStatus.CLOSED, evidence_state: IepEvidenceState.SUBMITTED }).word).toBe("Report");
-    expect(row({ plan_status: IepPlanStatus.CLOSED, evidence_state: IepEvidenceState.SUBMITTED, report: { id: "r", status: "COORDINATOR_REVIEW" } }).word).toBe("Report");
+    expect(row({ plan_status: IepPlanStatus.CLOSED, evidence_state: IepEvidenceState.SUBMITTED, report: { id: "r", status: "EDITOR_REVIEW" } }).word).toBe("Report");
     const done = row({ plan_status: IepPlanStatus.CLOSED, evidence_state: IepEvidenceState.SUBMITTED, report: { id: "r", status: "APPROVED" } });
     expect([done.word, done.progress]).toEqual(["Done", WeekProgress.DONE]);
   });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportRailStage, ReportScale } from "#lib/constants/class-report.ts";
-import { NarrativeStatus, REVIEW_STAGE_ORDER, ReviewStage } from "#lib/constants/class-narrative.ts";
+import { NarrativeStatus, ReviewKind } from "#lib/constants/class-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -108,10 +108,15 @@ export type ReportOverview = z.infer<typeof reportOverviewResponseSchema>["data"
 export type StudentReport = z.infer<typeof studentReportResponseSchema>["data"];
 export type StudentReportSubject = StudentReport["subjects"][number];
 
+const reviewPhases = z.array(z.object({ position: z.number().int().min(0), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200) })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX);
+
+export const reviewCandidatesResponseSchema = z.object({ data: z.array(z.object({ id: z.uuid(), name: z.string().max(200) })).max(LIMITS.REVIEW_CANDIDATES_MAX) });
+export type ReviewCandidate = z.infer<typeof reviewCandidatesResponseSchema>["data"][number];
+
 export const gradeSetupResponseSchema = z.object({
   data: z.object({
     subjects: z.array(subject).max(LIMITS.SUBJECTS_MAX),
-    units: z.array(z.object({ id: z.uuid(), name: z.string(), stages: z.array(z.enum(ReviewStage)).max(REVIEW_STAGE_ORDER.length) })).default([]),
+    units: z.array(z.object({ id: z.uuid(), name: z.string(), phases: reviewPhases.default([]), chains: z.array(z.object({ kind: z.enum(ReviewKind), phases: reviewPhases })).max(Object.values(ReviewKind).length).default([]) })).default([]),
     grades: z
       .array(
         z.object({

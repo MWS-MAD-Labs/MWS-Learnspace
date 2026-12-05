@@ -24,7 +24,7 @@ export const completeContent = (): IepProgramContent => ({
   ...emptyContent(),
   IDENTITY: { need_basis: "IDENTIFIED" as IepProgramContent["IDENTITY"]["need_basis"], placement: null },
   PERFORMANCE: { assessments: "Reading check", areas: [] },
-  SERVICES: { subjects: [{ subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
+  SERVICES: { subjects: [{ subject_id: null, subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   SCHEDULE: { services: [{ name: "One on one", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" }] },
   MEASURES: { methods: [], other: "Portfolio", communication: [] },
   HOME: { items: [{ title: "Focus", text: "Set one target" }] },

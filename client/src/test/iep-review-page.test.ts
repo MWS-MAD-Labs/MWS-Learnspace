@@ -5,7 +5,7 @@ import { iepNotesPath, iepPlanReadPath, iepReadinessPath, iepStudentPath, iepStu
 import { IepNoteText, IepReviewText, IepStepText, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { Route } from "#lib/constants/routes.ts";
+import { IEP_STUDENTS_TAB, Route } from "#lib/constants/routes.ts";
 import { mockApi as baseMockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepGoal, iepList, iepPlanInfo, iepStudent } from "./iep-fixtures.ts";
@@ -60,7 +60,7 @@ describe("/iep/review/[id]", () => {
     open();
 
     expect(await screen.findByText("1 of 3 waiting")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: IepReviewText.BACK_TO_LIST })).toHaveAttribute("href", Route.IEP);
+    expect(screen.getByRole("link", { name: IepReviewText.BACK_TO_LIST })).toHaveAttribute("href", IEP_STUDENTS_TAB);
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
@@ -102,7 +102,7 @@ describe("/iep/review/[id]", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Mark Ready" }));
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.IEP));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(IEP_STUDENTS_TAB));
   });
 
   it("keeps Mark Ready off and says why: no goal, no one responsible for it, or a note left open, and sends nothing", async () => {

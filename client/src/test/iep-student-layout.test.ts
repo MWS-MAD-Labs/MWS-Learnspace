@@ -6,7 +6,7 @@ import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath,
 import { ButtonLabel, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, IEP_STUDENTS_TAB, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
 import { iepPlanRoute } from "#lib/utils/iep.ts";
 import { addDays } from "#lib/utils/school-date.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -54,7 +54,7 @@ describe("the layout of a student", () => {
 
     expect(screen.getByText("Grade 1 Alpha")).toBeInTheDocument();
     expect(screen.getByText("Ready")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: IepText.BACK })).toHaveAttribute("href", Route.IEP);
+    expect(screen.getByRole("link", { name: IepText.BACK })).toHaveAttribute("href", IEP_STUDENTS_TAB);
     expect(screen.getByText("Tab content")).toBeInTheDocument();
   });
 
@@ -69,7 +69,7 @@ describe("the layout of a student", () => {
     it("goes to the list of students when the page was opened by its address", async () => {
       await open(IepPlanStatus.READY, REPORT);
       await cameFrom(null);
-      expect(back()).toHaveAttribute("href", Route.IEP);
+      expect(back()).toHaveAttribute("href", IEP_STUDENTS_TAB);
     });
 
     it("goes one step back, with the filters, when the page before was of the same student", async () => {
@@ -81,9 +81,9 @@ describe("the layout of a student", () => {
     it("goes to the list of students when the page before was the list or another student", async () => {
       await open(IepPlanStatus.READY, REPORT);
       await cameFrom(Route.IEP);
-      expect(back()).toHaveAttribute("href", Route.IEP);
+      expect(back()).toHaveAttribute("href", IEP_STUDENTS_TAB);
       await cameFrom(`${iepStudentRoute("5d2c0000-0000-4000-8000-000000000002")}/plan`);
-      expect(back()).toHaveAttribute("href", Route.IEP);
+      expect(back()).toHaveAttribute("href", IEP_STUDENTS_TAB);
     });
   });
 
@@ -605,7 +605,7 @@ describe("where a student opens when the address names no week", () => {
   const JULY = "4e7a0000-0000-4000-8000-0000000000a1";
   const unit = (week: string, report: { id: string; status: string } | null) => ({ week_starting: week, week_number: 1, evidence_state: "SUBMITTED", report });
   const plan = (id: string, period_start: string, plan_status: IepPlanStatus, report: { id: string; status: string } | null) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month: period_start.slice(0, 7), week_number: 1, days: 7, closing: [], plan_status, goal_count: 1, evidence_state: "SUBMITTED", report, units: [unit(period_start, report)] });
-  const items = [plan(PLAN_ID, "2026-11-02", IepPlanStatus.DRAFT, null), plan(JULY, "2026-07-01", IepPlanStatus.READY, { id: "c4d10000-0000-4000-8000-0000000000a1", status: "COORDINATOR_REVIEW" })];
+  const items = [plan(PLAN_ID, "2026-11-02", IepPlanStatus.DRAFT, null), plan(JULY, "2026-07-01", IepPlanStatus.READY, { id: "c4d10000-0000-4000-8000-0000000000a1", status: "EDITOR_REVIEW" })];
   const julyDesign = iepDesign({ plan: iepPlanInfo({ id: JULY, period_start: "2026-07-01", period_end: "2026-07-07", month: "2026-07" }), plan_status: IepPlanStatus.READY });
 
   it("opens a reviewer on the week that has a report waiting, and a writer on today's week, whose plan is still a draft", async () => {

@@ -398,7 +398,8 @@ describe("/iep/students/[id]/program", () => {
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     const data = sent(fetch, "PUT").data;
-    expect(data.subjects).toEqual([{ subject: "Matematika", adaptation: "ACCOMMODATION" }]);
+    // The subject goes with the id of the subject of Central.
+    expect(data.subjects).toEqual([{ subject_id: expect.any(String), subject: "Matematika", adaptation: "ACCOMMODATION" }]);
     expect(data.non_academic.items).toEqual([{ item: "Resting", adaptation: "OPTION" }]);
   });
 
@@ -442,7 +443,7 @@ describe("/iep/students/[id]/program", () => {
 
   it("reads only the rows that were marked, with the mark in its column", async () => {
     const content = iepProgram().content;
-    content.SERVICES.subjects = [{ subject: "Matematika", adaptation: "ACCOMMODATION" as never }];
+    content.SERVICES.subjects = [{ subject_id: null, subject: "Matematika", adaptation: "ACCOMMODATION" as never }];
     content.SERVICES.non_academic.items = [{ item: "Resting", adaptation: "OPTION" as never }];
     content.SERVICES.non_academic.duration = { from: 10, to: 30, unit: "MINUTES" as never };
     content.SERVICES.non_academic.frequency = { times_from: 2, times_to: 3, every: 1, per: "WEEK" as never };

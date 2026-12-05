@@ -29,9 +29,11 @@
   const subjectRows = $derived(rowsOf(IepCatalogKind.SUBJECT, draft?.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation })) ?? []));
   const serviceRows = $derived(rowsOf(IepCatalogKind.NON_ACADEMIC_SERVICE, draft?.non_academic.items.map((entry) => ({ name: entry.item, adaptation: entry.adaptation })) ?? []));
 
+  // A subject is the one of Central with that name; one written before that keeps having no id.
+  const subjectIdOf = (name: string) => draft.subjects.find((entry) => entry.subject === name)?.subject_id ?? state.catalog.find((item) => item.kind === IepCatalogKind.SUBJECT && item.label === name)?.id ?? null;
   const markSubject = (name: string, adaptation: IepAdaptation | null) => {
     const rest = draft.subjects.filter((entry) => entry.subject !== name);
-    draft.subjects = adaptation === null ? rest : [...rest, { subject: name, adaptation }];
+    draft.subjects = adaptation === null ? rest : [...rest, { subject_id: subjectIdOf(name), subject: name, adaptation }];
   };
   const markService = (name: string, adaptation: IepAdaptation | null) => {
     const rest = draft.non_academic.items.filter((entry) => entry.item !== name);

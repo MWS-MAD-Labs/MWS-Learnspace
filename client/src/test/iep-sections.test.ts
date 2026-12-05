@@ -54,6 +54,6 @@ describe("the sections of a document beside its page", () => {
     expect(tabs.map((tab) => [tab.week, tab.strengths, tab.special_note, tab.home])).toEqual([["2026-11-02", "A", "Rest", []], ["2026-11-09", "B", null, ["Read together"]]]);
     expect(tabs[0]!.label).toMatch(/^Week \d$/);
     const rows = [{ achieved: false }, { achieved: true }, { achieved: true }] as unknown as Parameters<typeof monthSummary>[0];
-    expect(monthSummary(rows, [{ report: { id: "r", status: "APPROVED" } }, { report: { id: "s", status: "COORDINATOR_REVIEW" } }, { report: null }] as Parameters<typeof monthSummary>[1])).toEqual({ approved: 1, total: 3, goals: 3, achieved: 2 });
+    expect(monthSummary(rows, [{ report: { id: "r", status: "APPROVED" } }, { report: { id: "s", status: "EDITOR_REVIEW" } }, { report: null }] as Parameters<typeof monthSummary>[1])).toEqual({ approved: 1, total: 3, goals: 3, achieved: 2 });
   });
 });

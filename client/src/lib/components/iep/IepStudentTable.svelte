@@ -1,31 +1,25 @@
 <script lang="ts">
   import { Badge, EmptyState, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
-  import { ClassText, IepListText, IepReviewText, IepText } from "#lib/constants/copy.ts";
+  import { ClassText, IepListText, IepText } from "#lib/constants/copy.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { IepQueue } from "#lib/constants/iep.ts";
-  import { iepStudentRoute } from "#lib/constants/routes.ts";
   import type { IepListState } from "#lib/stores/iep-list.svelte.ts";
-  import { IepColumn, iepColumns, iepListStatus, reviewHref, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
+  import { IepColumn, iepColumns, iepListStatus, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
 
-  let { list, reviewer = false, coordinator = false }: { list: IepListState; reviewer?: boolean; coordinator?: boolean } = $props();
+  // The table of students, as the students of a class: plain names. A student is opened from the tables of the reports.
+  let { list, reviewer = false }: { list: IepListState; reviewer?: boolean } = $props();
 </script>
 
 {#if list.slice && list.slice.total === 0}
-  <EmptyState title={list.queue === IepQueue.READY_TO_MARK ? IepListText.EMPTY_READY : list.queue === IepQueue.REPORTS_TO_REVIEW ? IepListText.EMPTY_REVIEW : IepText.EMPTY} />
+  <EmptyState title={list.search.trim() !== "" ? ClassText.NO_MATCH : list.queue === IepQueue.READY_TO_MARK ? IepListText.EMPTY_READY : IepText.EMPTY} />
 {:else if list.slice && list.data}
-  <Table columns={iepColumns(reviewer, coordinator, list.queue, list.data.items)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION}>
+  <Table columns={iepColumns(reviewer, list.queue, list.data.items)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION} stackOnMobile={false} stickyFirst>
     {#snippet cell(item, column)}
       {#if column.key === IepColumn.STUDENT}
-        <a class="link" href={iepStudentRoute(item.student.id)}>{item.student.full_name}</a>
+        <span class="name">{item.student.full_name}</span>
       {:else if column.key === IepColumn.STATUS}
         {@const status = iepListStatus(item)}
         <Badge label={status.label} tone={status.tone} />
-      {:else if column.key === IepColumn.ACTIONS}
-        {#if item.ready_to_mark}
-          <a class="review" href={reviewHref(item)} aria-label="{IepReviewText.REVIEW_PLAN}: {item.student.full_name}">{IepReviewText.REVIEW_PLAN}</a>
-        {:else}
-          {ClassText.EMPTY_VALUE}
-        {/if}
       {:else if column.key === IepColumn.NEEDS}
         {#if item.need_types.length === 1}
           <span class="nowrap">{SPECIAL_NEED_LABEL[item.need_types[0]!]}</span>
@@ -61,33 +55,12 @@
 {/if}
 
 <style lang="scss">
-  .review {
-    color: var(--color-primary);
-    font-weight: 600;
-    text-decoration: none;
+  .name {
+    font-weight: 500;
     white-space: nowrap;
-
-    &:hover,
-    &:focus-visible {
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
   }
 
   .nowrap {
     white-space: nowrap;
-  }
-
-  .link {
-    color: var(--color-primary);
-    font-weight: 600;
-    white-space: nowrap;
-    text-decoration: none;
-
-    &:hover,
-    &:focus-visible {
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
   }
 </style>

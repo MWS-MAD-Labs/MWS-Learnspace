@@ -18,7 +18,7 @@ describe("the month in the card of months", () => {
   });
 
   it("counts the weeks that are approved while the month is on its way, with a mark for each week and one for the report", () => {
-    const panel = monthPanelRow(row(reportItem({ status: IepReportStatus.GENERATED })), calendar, plansWith([IepReportStatus.APPROVED, IepReportStatus.APPROVED, IepReportStatus.COORDINATOR_REVIEW, null]), TODAY);
+    const panel = monthPanelRow(row(reportItem({ status: IepReportStatus.GENERATED })), calendar, plansWith([IepReportStatus.APPROVED, IepReportStatus.APPROVED, IepReportStatus.EDITOR_REVIEW, null]), TODAY);
 
     expect(panel.word).toBe("In Progress 2/4");
     expect(panel.stages).toEqual([StageLevel.FULL, StageLevel.FULL, StageLevel.HALF, StageLevel.NONE, StageLevel.HALF]);
@@ -35,8 +35,7 @@ describe("the month in the card of months", () => {
   it("says where the report is in review, approved, and sent to the guardians", () => {
     const all = plansWith([IepReportStatus.APPROVED, IepReportStatus.APPROVED, IepReportStatus.APPROVED, IepReportStatus.APPROVED]);
 
-    expect(monthPanelRow(row(reportItem({ status: IepReportStatus.COORDINATOR_REVIEW })), calendar, all, TODAY).word).toBe("Coordinator Review");
-    expect(monthPanelRow(row(reportItem({ status: IepReportStatus.DIRECTOR_REVIEW })), calendar, all, TODAY).word).toBe("Principal Review");
+    expect(monthPanelRow(row(reportItem({ status: IepReportStatus.EDITOR_REVIEW })), calendar, all, TODAY).word).toBe("In Review");
     expect(monthPanelRow(row(reportItem({ status: IepReportStatus.APPROVED })), calendar, all, TODAY)).toMatchObject({ word: "Approved", stages: [...Array(4).fill(StageLevel.FULL), StageLevel.FULL] });
     expect(monthPanelRow(row(reportItem({ status: IepReportStatus.APPROVED, published_at: "2026-12-01T00:00:00.000Z" })), calendar, all, TODAY).word).toBe("Sent");
   });

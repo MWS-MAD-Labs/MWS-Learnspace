@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { IepRunningText } from "#lib/constants/copy.ts";
-import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
-import { monthRows, runningGoals, runningSlots, waitsForWeeks } from "#lib/utils/iep-running.ts";
+import { IepReportType } from "#lib/constants/iep.ts";
+import { monthRows, runningGoals, runningSlots } from "#lib/utils/iep-running.ts";
 import { PLAN_ID } from "./iep-fixtures.ts";
 import { report, reportItem, reportSnapshot } from "./iep-report-fixtures.ts";
 
@@ -54,17 +54,6 @@ describe("what a card reads of a report", () => {
     const snapshot = reportSnapshot({ goals: [{ ...first, goal_number: 4 }, { ...first, goal_id: "9a000000-0000-4000-8000-000000000009" }] });
 
     expect(runningGoals(report({ current: { ...report().current, snapshot } })).map((goal) => goal.number)).toEqual([4, 2]);
-  });
-
-  it("waits for the weekly reports of its weeks only for a summary nobody has sent that cannot be sent yet, and not for the last day", () => {
-    const summary = (over = {}) => report({ plan_id: null, can_submit: false, ...over });
-    expect(waitsForWeeks(summary({ status: IepReportStatus.GENERATED }))).toBe(true);
-    expect(waitsForWeeks(summary({ status: IepReportStatus.REVISION_REQUESTED }))).toBe(true);
-    expect(waitsForWeeks(summary({ status: IepReportStatus.GENERATED, can_submit: true }))).toBe(false);
-    expect(waitsForWeeks(summary({ status: IepReportStatus.GENERATED, is_stale: true }))).toBe(false);
-    expect(waitsForWeeks(summary({ status: IepReportStatus.COORDINATOR_REVIEW }))).toBe(false);
-    expect(waitsForWeeks(report({ plan_id: "9c2d0000-0000-4000-8000-000000000001", can_submit: false, status: IepReportStatus.GENERATED }))).toBe(false);
-    expect(waitsForWeeks(null)).toBe(false);
   });
 
   it("lists the months of the school year with the monthly report each has, none where there is none", () => {

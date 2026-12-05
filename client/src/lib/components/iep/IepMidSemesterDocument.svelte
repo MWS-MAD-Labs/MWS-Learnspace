@@ -1,15 +1,12 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { page } from "$app/state";
-  import { ListPlus, Pencil } from "@lucide/svelte";
-  import { ActionBar, ClearTextButton, ErrorState, IconButton, InlineLoader, PointList, Textarea } from "#lib/components/ui/index.ts";
+  import { ErrorState, InlineLoader, PointList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepMidText, IepMonthSectionText, IepWeeklySectionText, IepWeeklyText } from "#lib/constants/copy.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { IepMidText, IepMonthSectionText } from "#lib/constants/copy.ts";
   import { IepMidSemesterState } from "#lib/stores/iep-mid-semester.svelte.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
-  import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { goalTitle, midApproved, midGoalRows, midMonthRows, midMonths } from "#lib/utils/iep-mid.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import { MID_SECTION, midSectionItems } from "#lib/utils/iep-sections.ts";
@@ -18,10 +15,8 @@
   import IepDocSection from "./IepDocSection.svelte";
   import IepMidMonths from "./IepMidMonths.svelte";
   import IepGoalReadList from "./IepGoalReadList.svelte";
-  import IepNarrativeInsert from "./IepNarrativeInsert.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
   import IepWeekReviewBar from "./IepWeekReviewBar.svelte";
-  import LongPointsInput from "./LongPointsInput.svelte";
 
   // The middle of the semester as a document of numbered sections, the same card as the month: the goals with their score in each month, what the
   // SE teacher says of each goal, what the parents are asked to do, the months it sums up, and its report. What is done with the report is at the top.
@@ -37,10 +32,7 @@
   const months = $derived(snapshot ? midMonthRows(student.calendar, mid.items, snapshot.period_start, snapshot.period_end) : []);
   const summary = $derived(midApproved(months));
   const recommendations = $derived(snapshot?.recommendations ?? []);
-  const said = $derived(goals.filter((goal) => mid.noteOf(goal.id).trim() !== "").length);
   const period = $derived(mid.report ? reportPeriodLabel(mid.report.period_start, mid.report.period_end) : "");
-  const values = $derived(mid.report ? narrativeValues(mid.report, period) : undefined);
-  const writingGoal = $derived(mid.part?.kind === "goal");
   const monthColumns = $derived(columns.map((key) => ({ key, label: shortMonthLabel(`${key}-01`), title: monthYearLabel(`${key}-01`) })));
 
   // The report is read once here, for the bar at the top and for the panel at the end to tell the same.
@@ -50,21 +42,13 @@
     if (current) untrack(() => void current.load());
   });
 
-  // Send to Coordinator is at the right of the row of tabs.
-  $effect(() => {
-    const current = reportState;
-    if (!student.barHosted || !current?.report?.can_submit) return;
-    student.claimActions("mid-semester", [{ key: "send", label: IepWeeklyText.SEND, primary: true, loading: current.saving, disabled: false, run: () => void current.submit() }]);
-    return () => student.releaseActions("mid-semester");
-  });
-
   // The report chosen beside the page, or the latest; the page reads it again when another is chosen.
   $effect(() => {
     void mid.load(page.url.searchParams.get("report"));
   });
 
   $effect(() => {
-    student.sections = midSectionItems({ goals: goals.length, achievement: goals.length > 0 && said === goals.length, recommendations: recommendations.length > 0, monthsReported: summary.total > 0 && summary.approved === summary.total, reported: mid.report !== null });
+    student.sections = midSectionItems({ goals: goals.length, achievement: goals.length > 0 && goals.every((goal) => mid.noteOf(goal.id).trim() !== ""), recommendations: recommendations.length > 0, monthsReported: summary.total > 0 && summary.approved === summary.total, reported: mid.report !== null });
   });
   onDestroy(() => {
     student.sections = [];
@@ -88,9 +72,9 @@
           <span class="item"><strong>{goals.length}</strong> {IepMonthSectionText.GOALS_COUNT}</span>
         </p>
       </div>
-      <IepWeekReviewBar state={reportState} {studentId} onrevise={() => reportState?.openRevision()} sendHosted={student.holdsActions("mid-semester")} />
+      <IepWeekReviewBar state={reportState} {studentId} />
     </header>
-    {#if mid.report.can_submit === false && mid.report.status === "GENERATED" && summary.approved < summary.total}<p class="muted">{IepMidText.NEEDS_MONTHS}</p>{/if}
+    {#if mid.report.status === "GENERATED" && summary.approved < summary.total}<p class="muted">{IepMidText.NEEDS_MONTHS}</p>{/if}
 
     <IepDocSection plain id={SECTION.TARGETS} number={1} title={IepMidText.GOALS}>
       {#if goals.length > 0}
@@ -108,22 +92,13 @@
       {/if}
     </IepDocSection>
 
-    <IepDocSection plain id={SECTION.ACHIEVEMENT} number={3} title={IepMidText.ACHIEVEMENT} needed={mid.canEdit && said < goals.length} editing={writingGoal} formId="mid-achievement-form" refusal={mid.refusal} onsubmit={() => mid.save()}>
+    <IepDocSection plain id={SECTION.ACHIEVEMENT} number={3} title={IepMidText.ACHIEVEMENT}>
       {#each goals as goal (goal.id)}
         <div class="achievement">
           <div class="head">
             <div class="who"><GoalTag number={goal.number} /><strong>{goalTitle(goal)}</strong></div>
-            {#if mid.canEdit && !mid.editing}
-              <IconButton label="{IepMidText.EDIT_ACHIEVEMENT}: {goal.number}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => mid.edit({ kind: "goal", goalId: goal.id })} />
-            {/if}
           </div>
-          {#if mid.isWriting(goal.id)}
-            <div class="helpers">
-              <IepNarrativeInsert snapshot={snapshot ?? undefined} {values} current={mid.note} oninsert={(words) => (mid.note = words)} />
-              <ClearTextButton current={mid.note} onclear={() => (mid.note = "")} />
-            </div>
-            <Textarea id="mid-goal-{goal.id}" label={IepMidText.ACHIEVEMENT_LABEL} required rows={8} maxlength={mid.maxNote} bind:value={mid.note} />
-          {:else if mid.noteOf(goal.id).trim() !== ""}
+          {#if mid.noteOf(goal.id).trim() !== ""}
             <p class="text">{mid.noteOf(goal.id)}</p>
           {:else}
             <p class="muted">{IepMidText.ACHIEVEMENT_EMPTY}</p>
@@ -132,24 +107,8 @@
       {/each}
     </IepDocSection>
 
-    <IepDocSection
-      plain
-      id={SECTION.RECOMMENDATIONS}
-      number={4}
-      title={IepMonthSectionText.RECOMMENDATIONS}
-      editing={mid.part?.kind === "recommendations"}
-      canEdit={mid.canEdit && !mid.editing}
-      formId="mid-recommendations-form"
-      refusal={mid.refusal}
-      onedit={() => mid.edit({ kind: "recommendations" })}
-      onsubmit={() => mid.save()}
-    >
-      {#if mid.part?.kind === "recommendations"}
-        <div class="helpers">
-          <IconButton label={IepMonthSectionText.FILL_FROM_WEEKS} icon={ListPlus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void mid.fillRecommendations()} />
-        </div>
-        <LongPointsInput id="mid-recommendations" label={IepMonthSectionText.RECOMMENDATIONS_LABEL} points={mid.recommendations} pointMax={mid.maxRecommendation} showTotal={false} plain onchange={(points) => (mid.recommendations = points)} />
-      {:else if recommendations.length > 0}
+    <IepDocSection plain id={SECTION.RECOMMENDATIONS} number={4} title={IepMonthSectionText.RECOMMENDATIONS}>
+      {#if recommendations.length > 0}
         <PointList points={recommendations} />
       {:else}
         <p class="muted">{IepMonthSectionText.RECOMMENDATIONS_EMPTY}</p>
@@ -164,11 +123,6 @@
       <IepReportPanel {studentId} state={reportState} empty={IepMidText.NO_REPORT} onchanged={() => mid.load()} />
     </IepDocSection>
 
-    {#if mid.editing}
-      <ActionBar label={IepMidText.ACHIEVEMENT} cancelLabel={IepWeeklySectionText.CANCEL} saveLabel={IepWeeklySectionText.SAVE} form={writingGoal ? "mid-achievement-form" : "mid-recommendations-form"} saving={mid.saving} disabled={!mid.canSave} oncancel={() => mid.cancel()}>
-        {writingGoal ? IepMidText.ACHIEVEMENT : IepMonthSectionText.RECOMMENDATIONS}
-      </ActionBar>
-    {/if}
   </section>
 {/if}
 

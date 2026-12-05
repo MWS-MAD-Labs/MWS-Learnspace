@@ -13,7 +13,7 @@
   import { IepNoteText, IepReviewText, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReadiness } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { Route } from "#lib/constants/routes.ts";
+  import { IEP_STUDENTS_TAB, Route } from "#lib/constants/routes.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
@@ -45,7 +45,7 @@
   async function mark() {
     const next = await review.markReady();
     if (next === false) return;
-    await goto(next ? reviewHref(next) : Route.IEP);
+    await goto(next ? reviewHref(next) : IEP_STUDENTS_TAB);
   }
 </script>
 
@@ -53,7 +53,7 @@
   <section class="page">
     <header class="bar">
       <div class="title">
-        <a class="back" href={Route.IEP}>{IepReviewText.BACK_TO_LIST}</a>
+        <a class="back" href={IEP_STUDENTS_TAB}>{IepReviewText.BACK_TO_LIST}</a>
         <h1>{IepReviewText.TITLE}{#if design}: {design.student.full_name}{/if}</h1>
         {#if design?.plan}
           <p class="meta">

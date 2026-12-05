@@ -132,7 +132,8 @@ describe("the page where a goal is written", () => {
     const box = await goalBox();
     expect(box).toHaveAttribute("maxlength", String(LIMITS.IEP_GOAL_POINT_MAX));
     await write(box, "a".repeat(900));
-    expect(screen.getByText(`900/${LIMITS.IEP_GOAL_POINT_MAX}`)).toBeInTheDocument();
+    expect(screen.getByText(`900/${LIMITS.IEP_TEXT_MAX}`)).toBeInTheDocument();
+    expect(screen.queryByText(`900/${LIMITS.IEP_GOAL_POINT_MAX}`)).toBeNull();
     await userEvent.click(screen.getAllByRole("button", { name: IepGoalPageText.ADD_POINT })[0]!);
     await write(await goalBox(2), "b".repeat(900));
     await userEvent.click(screen.getAllByRole("button", { name: IepGoalPageText.ADD_POINT })[0]!);

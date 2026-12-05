@@ -3,20 +3,25 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IepViewText } from "#lib/constants/copy.ts";
 import { IepReportStatus } from "#lib/constants/iep.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { session } from "#lib/stores/session.svelte.ts";
 import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
+import { validMe } from "./auth-fixtures.ts";
 import { REPORT_ID, report } from "./iep-report-fixtures.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 
-const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { url: new URL("http://app.test/iep/students/s/weekly?week=2026-09-14") } }));
+const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
-vi.mock("$app/state", () => ({ page: { params: { id: "s" }, get url() { return pageState.url; } } }));
 
 const { default: Bar } = await import("#lib/components/iep/IepWeekReviewBar.svelte");
 
-const show = (over: Parameters<typeof report>[0] = {}) => {
+const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
+
+const show = (over: Parameters<typeof report>[0] = {}, permissions: string[] = WRITER) => {
+  session.user = validMe({ permissions });
   const state = new IepReportState(REPORT_ID);
-  state.report = report({ status: IepReportStatus.COORDINATOR_REVIEW, can_submit: false, ...over });
+  state.report = report({ status: IepReportStatus.EDITOR_REVIEW, ...over });
   render(Bar, { state, studentId: IEP_STUDENT_ID });
   return state;
 };
@@ -24,22 +29,38 @@ const show = (over: Parameters<typeof report>[0] = {}) => {
 afterEach(() => {
   cleanup();
   goto.mockReset();
+  session.user = null;
 });
 
-describe("the bar of the report at the top of the week", () => {
-  it("gives the one who decides View, Revision and Approve, with where the report stands", () => {
-    show({ can_review: true });
+const names = () => screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim());
 
-    expect(screen.getByText("Coordinator Review")).toBeInTheDocument();
-    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim())).toEqual(["View", "Revision", "Approve"]);
+describe("the bar of the report at the top of the week", () => {
+  it("gives View and the way to the narrative, with where the report stands, and no decision of its own", () => {
+    show();
+
+    expect(screen.getByText("In Review")).toBeInTheDocument();
+    expect(names()).toEqual(["View", "Review Narrative"]);
     // View is an icon with its name as the tooltip, not a button with a box and a word.
     expect(screen.getByRole("button", { name: "View" })).toHaveAttribute("title", "View");
   });
 
-  it("gives everyone else only View, and nothing at all while there is no report", async () => {
-    show({ can_review: false });
+  it("asks the SE teacher to write the narrative while the report waits to be written or was sent back, and a reader only to open it", async () => {
+    show({ status: IepReportStatus.GENERATED });
+    expect(names()).toEqual(["View", "Write Narrative"]);
+    await userEvent.click(screen.getByRole("button", { name: "Write Narrative" }));
+    expect(goto).toHaveBeenCalledWith(`/iep/narrative/${REPORT_ID}`);
+    cleanup();
 
-    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["View"]);
+    show({ status: IepReportStatus.REVISION_REQUESTED }, [Permission.USE, Permission.IEP_READ]);
+    expect(names()).toEqual(["View"]);
+    cleanup();
+
+    show({ status: IepReportStatus.APPROVED }, [Permission.USE, Permission.IEP_READ]);
+    expect(names()).toEqual(["View", "Narrative"]);
+  });
+
+  it("opens the sheet with View, and draws nothing while there is no report", async () => {
+    show();
     await userEvent.click(screen.getByRole("button", { name: "View" }));
     expect(goto).toHaveBeenCalledWith(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/view`);
     cleanup();
@@ -48,17 +69,9 @@ describe("the bar of the report at the top of the week", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("opens the week as a review when Revision is pressed, keeping the week in the address", async () => {
-    show({ can_review: true });
-
-    await userEvent.click(screen.getByRole("button", { name: "Revision" }));
-
-    expect(goto).toHaveBeenCalledWith("/iep/students/s/weekly?week=2026-09-14&revise=1");
-  });
-
   it("gives the report of a semester a View menu that asks which of the two, without failing to draw", async () => {
     const state = new IepReportState(REPORT_ID);
-    state.report = report({ status: IepReportStatus.COORDINATOR_REVIEW, can_submit: false, can_review: false });
+    state.report = report({ status: IepReportStatus.EDITOR_REVIEW });
     render(Bar, { state, studentId: IEP_STUDENT_ID, sheet: { href: "/iep/students/s/program" } });
 
     await userEvent.click(screen.getByRole("button", { name: "View" }));
