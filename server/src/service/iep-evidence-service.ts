@@ -175,7 +175,7 @@ const weekNotesOf = (request: { strengths: string; challenges: string; special_n
 });
 
 // Keeps the week as it is now as the next version of it. It runs inside the transaction of the change, one query at a time.
-async function recordVersion(tx: Tx, evidenceId: string, action: IepEvidenceVersionAction, principal: AuthPrincipal) {
+export async function recordVersion(tx: Tx, evidenceId: string, action: IepEvidenceVersionAction, principal: AuthPrincipal) {
   const evidence = await tx.iepWeeklyEvidence.findUniqueOrThrow({ where: { id: evidenceId }, select: { strengths: true, challenges: true, special_note: true, home_school_points: true } });
   const entries = await tx.iepEvidenceEntry.findMany({
     where: { evidence_id: evidenceId },

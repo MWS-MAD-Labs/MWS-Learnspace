@@ -10,6 +10,7 @@
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
   import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canSubmitRow, canWritePlans, monthOptions, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
+  import IepWeekScoring from "./IepWeekScoring.svelte";
 
   // The plan of a month for all the students of the SE teacher: the goals written once for groups of them.
   const board = new IepPlanBoardState();
@@ -67,6 +68,7 @@
       </Table>
       {#if board.refusal && !writes}<p class="problem" role="alert">{board.refusal}</p>{/if}
     </div>
+    {#if writes && board.week}<IepWeekScoring week={board.week} />{/if}
     {#if writes}
     <div class="groups">
       <div class="intro">

@@ -1,0 +1,55 @@
+import { fetchIepScoreBoard, saveIepScores } from "#lib/api/iep-api.ts";
+import { LoadStatus } from "#lib/constants/academic.ts";
+import { IepScoringText } from "#lib/constants/copy.ts";
+import { changedScores, draftOf, withBucket, type ScoreDraft } from "#lib/utils/iep-scoring.ts";
+import type { IepScoreGroup } from "#lib/validation/iep.ts";
+
+// The goals of one week the SE teacher scores, many students at once.
+export class IepScoringState {
+  status = $state<LoadStatus>(LoadStatus.LOADING);
+  groups = $state<IepScoreGroup[]>([]);
+  draft = $state<ScoreDraft>({});
+  saving = $state(false);
+  refusal = $state<string | null>(null);
+  saved = $state(false);
+  #week = "";
+  #request = 0;
+
+  readonly changes = $derived(changedScores(this.groups, this.draft));
+  readonly canSave = $derived(!this.saving && this.changes.length > 0);
+
+  async load(week: string) {
+    this.#week = week;
+    const request = ++this.#request;
+    this.status = LoadStatus.LOADING;
+    this.saved = false;
+    const result = await fetchIepScoreBoard(week);
+    if (request !== this.#request) return;
+    if (result.status !== LoadStatus.OK) {
+      this.status = result.status;
+      return;
+    }
+    this.groups = result.data.groups;
+    this.draft = draftOf(result.data.groups);
+    this.status = LoadStatus.OK;
+  }
+
+  setBucket(group: IepScoreGroup, score: number, picked: readonly string[]) {
+    this.saved = false;
+    this.draft = withBucket(group, this.draft, score, picked);
+  }
+
+  async save() {
+    if (!this.canSave) return;
+    this.saving = true;
+    this.refusal = null;
+    const result = await saveIepScores(this.#week, this.changes);
+    this.saving = false;
+    if (result.status !== LoadStatus.OK) {
+      this.refusal = "message" in result ? result.message : IepScoringText.SAVE_FAILED;
+      return;
+    }
+    await this.load(this.#week);
+    this.saved = true;
+  }
+}

@@ -3376,6 +3376,20 @@ export enum IepPlanBoardText {
   DECIDE_FAILED = "The decision could not be saved.",
 }
 
+export enum IepScoringText {
+  TITLE = "Scores of the Week",
+  HINT = "For each goal, put the students in the box of the score they earned. Scores are written once the coordinator approves the plan of the week.",
+  LOADING = "Loading goals",
+  FAILED = "The goals could not be loaded.",
+  NONE = "No goal of this week is ready to score.",
+  STUDENTS = "Students",
+  PICK = "Choose students",
+  SCORE = "Score",
+  SAVE = "Save Scores",
+  SAVE_FAILED = "The scores could not be saved.",
+  SAVED = "Scores saved.",
+}
+
 export enum IepWeekPlanStatusLabel {
   DRAFT = "Draft",
   IN_REVIEW = "In Review",

@@ -5,6 +5,7 @@ import { IepReportPublicationService } from "../service/iep-report-publication-s
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
+import { IepScoreService } from "../service/iep-score-service";
 import { IepWeekService } from "../service/iep-week-service";
 import { IepWeekPlanService } from "../service/iep-week-plan-service";
 import { IepWorkService } from "../service/iep-work-service";
@@ -175,6 +176,16 @@ export class IepController {
     const params = Validation.validate(IepValidation.WEEK_PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.WEEK_DECISION, await body(c));
     return c.json({ data: await IepWeekPlanService.decide(params.id, params.week, request, c.get("principal")) });
+  }
+
+  static async scoreBoard(c: Ctx) {
+    const query = Validation.validate(IepEvidenceValidation.SCORES_QUERY, c.req.query());
+    return c.json({ data: await IepScoreService.board(query.week_starting, c.get("principal")) });
+  }
+
+  static async saveScores(c: Ctx) {
+    const request = Validation.validate(IepEvidenceValidation.SCORES, await body(c));
+    return c.json({ data: await IepScoreService.save(request, c.get("principal")) });
   }
 
   static async setReadiness(c: Ctx) {

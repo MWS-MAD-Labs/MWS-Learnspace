@@ -50,7 +50,23 @@ const entries = z
   .max(LIMITS.IEP_EVIDENCE_ENTRIES_MAX)
   .refine((items) => new Set(items.map((item) => item.goal_id)).size === items.length, { error: IepErrorMessage.DUPLICATE_GOAL_ENTRY });
 
+// Scores of a week for many goals at once, one per goal; the client groups the students of a goal by score.
+const scoreOf = z.number({ error: IepErrorMessage.INVALID_SCORE }).int({ error: IepErrorMessage.INVALID_SCORE }).min(LIMITS.IEP_SCORE_MIN, IepErrorMessage.INVALID_SCORE).max(LIMITS.IEP_SCORE_MAX, IepErrorMessage.INVALID_SCORE);
+
 export class IepEvidenceValidation {
+  static readonly SCORES_QUERY = z.object({ week_starting: week() }).strict();
+
+  static readonly SCORES = z
+    .object({
+      week_starting: week(),
+      scores: z
+        .array(z.object({ goal_id: id(), score: scoreOf }).strict())
+        .min(1)
+        .max(LIMITS.IEP_PAGE_SIZE_MAX * 10)
+        .refine((items) => new Set(items.map((item) => item.goal_id)).size === items.length, { error: IepErrorMessage.DUPLICATE_GOAL_ENTRY }),
+    })
+    .strict();
+
   static readonly WEEK_QUERY = z.object({ week_starting: week() }).strict();
 
   static readonly DISCARD_QUERY = z.object({ week_starting: week(), expected_version: wholeNumber(IepErrorMessage.INVALID_VERSION, 1, 1_000_000) }).strict();
@@ -83,3 +99,5 @@ export type IepEvidenceSubmitRequest = z.infer<typeof IepEvidenceValidation.SUBM
 export type IepEvidenceDiscardQuery = z.infer<typeof IepEvidenceValidation.DISCARD_QUERY>;
 export type IepEvidenceRestoreRequest = z.infer<typeof IepEvidenceValidation.RESTORE>;
 export type IepEvidenceReopenRequest = z.infer<typeof IepEvidenceValidation.REOPEN>;
+
+export type IepScoresRequest = z.infer<typeof IepEvidenceValidation.SCORES>;

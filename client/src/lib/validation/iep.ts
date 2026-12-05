@@ -270,3 +270,22 @@ export type IepPlanBoard = z.infer<typeof iepPlanBoardSchema>;
 export type IepPlanBoardRow = IepPlanBoard["items"][number];
 export type IepPlanBoardResult = z.infer<typeof iepPlanBoardResultSchema>["data"];
 export type IepPlanBoardBody = { month: string; week: string | null; groups: { student_ids: string[]; is_rest: boolean; goals: { goal_points: string[]; strategy_points: string[] }[] }[] };
+
+// The goals of a week to score, gathered by their words: each item is the goal of one student.
+export const iepScoreBoardResponseSchema = z.object({
+  data: z.object({
+    week_starting: z.string(),
+    groups: z
+      .array(
+        z.object({
+          key: z.string().min(1).max(LIMITS.IEP_TEXT_MAX * 2 + 1),
+          goal_text: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
+          strategy_support: z.string().max(LIMITS.IEP_TEXT_MAX),
+          items: z.array(z.object({ goal_id: z.uuid(), student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }), score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX).nullable(), locked: z.boolean() })).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+        }),
+      )
+      .max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+  }),
+});
+export type IepScoreBoard = z.infer<typeof iepScoreBoardResponseSchema>["data"];
+export type IepScoreGroup = IepScoreBoard["groups"][number];

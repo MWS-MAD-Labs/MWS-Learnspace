@@ -133,3 +133,58 @@ describe("the plan of a week", () => {
     expect((await weeks(planId, teacher)).body.data!.weeks.map((entry) => entry.status)).toEqual([IepWeekPlanStatus.DRAFT, IepWeekPlanStatus.DRAFT]);
   });
 });
+
+describe("scores for many goals at once", () => {
+  const put = (cookie: string, body: Record<string, unknown>) => call<{ scored: number }>("PUT", "/api/iep/week-scores", cookie, body);
+
+  async function approvedWeek() {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+    const sent = statusOf((await submit(planId, WEEK_ONE, teacher)).body.data!, WEEK_ONE);
+    await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, sent.version);
+    return { planId, teacher, goalId: added.goals[0]!.id };
+  }
+
+  it("writes a score in the draft of the week, and a new score replaces it", async () => {
+    const { planId, teacher, goalId } = await approvedWeek();
+
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 2 }] })).body.data).toEqual({ scored: 1 });
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 4 }] })).status).toBe(200);
+
+    const entries = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: goalId } });
+    expect(entries.map((entry) => entry.score)).toEqual([4]);
+    expect((await prismaClient.iepWeeklyEvidence.findFirstOrThrow({ where: { plan_id: planId } })).status).toBe(IepEvidenceStatus.DRAFT);
+  });
+
+  it("refuses a week that is not approved, a goal that is not the teacher's, and a score out of range", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+    const goalId = added.goals[0]!.id;
+
+    expect(await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 3 }] })).toMatchObject({ status: 409, body: { errors: IepErrorMessage.EVIDENCE_NEEDS_APPROVED_WEEK } });
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 6 }] })).status).toBe(400);
+    expect((await put(await signIn(world.teacherTwo, WRITER), { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 3 }] })).status).toBe(403);
+  });
+});
+
+describe("the goals to score", () => {
+  it("gathers the goals of an approved week by their words, with the score written so far", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    const board = () => call<{ groups: { items: { score: number | null }[] }[] }>("GET", `/api/iep/week-scores?week_starting=${WEEK_ONE}`, teacher);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+
+    expect((await board()).body.data!.groups).toEqual([]);
+    const sent = statusOf((await submit(planId, WEEK_ONE, teacher)).body.data!, WEEK_ONE);
+    await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, sent.version);
+    await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: added.goals[0]!.id, score: 5 }] });
+
+    const groups = (await board()).body.data!.groups;
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.items.map((item) => item.score)).toEqual([5]);
+  });
+});
