@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekSubmitPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -91,6 +91,14 @@ describe("the groups of the plan of a month", () => {
   });
 });
 
+describe("why Apply Goals is off", () => {
+  it("names a goal without its words first, then who is missing, and nothing when it can be applied", () => {
+    expect(applyBlockers([newGroup("rest", true, "g")], ROWS)).toEqual(["Write the goal and the strategy of every goal to apply them."]);
+    expect(applyBlockers([filled("one", false)], ROWS)).toEqual(["A group needs students.", "No student is left for the goals to reach."]);
+    expect(applyBlockers([filled("rest", true)], ROWS)).toEqual([]);
+  });
+});
+
 describe("the plans of a week", () => {
   const WRITE = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
   const MANAGE = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
@@ -120,6 +128,14 @@ describe("the Plan tab", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("tells why Apply Goals is off, next to the button", async () => {
+    const month = monthOptions()[3]!.value;
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: null, weeks: [], items: ROWS })] });
+    render(Board);
+
+    expect(await screen.findByText("Write the goal and the strategy of every goal to apply them.")).toBeInTheDocument();
+  });
 
   it("sends the plan of the week of a student to the coordinator", async () => {
     const month = monthOptions()[3]!.value;

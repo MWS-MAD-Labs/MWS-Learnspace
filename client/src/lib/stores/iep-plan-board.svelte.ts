@@ -4,7 +4,7 @@ import { IepPlanBoardText } from "#lib/constants/copy.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
+import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -27,6 +27,8 @@ export class IepPlanBoardState {
 
   readonly canApply = $derived(canApply(this.groups, this.rows, this.working));
   readonly problems = $derived(boardProblems(this.groups, this.rows));
+  // Why Apply Goals is off, so a click that does nothing is never a mystery.
+  readonly blockers = $derived(applyBlockers(this.groups, this.rows));
   readonly reached = $derived(reachedRows(this.groups, this.rows));
   readonly outcome = $derived(this.result ? resultLines(this.result, this.rows) : null);
 

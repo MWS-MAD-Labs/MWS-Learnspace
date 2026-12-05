@@ -3360,6 +3360,7 @@ export enum IepPlanBoardText {
   NOT_FILLABLE = "Locked",
   NO_STUDENTS = "No student is left for the goals to reach.",
   GROUP_NEEDS_STUDENTS = "A group needs students.",
+  GOAL_INCOMPLETE = "Write the goal and the strategy of every goal to apply them.",
   NOT_APPLIED = "The goals could not be applied.",
   WEEK = "Week",
   WEEKS_TITLE = "Plans of the Week",

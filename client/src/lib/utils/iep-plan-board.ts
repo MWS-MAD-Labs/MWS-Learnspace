@@ -59,6 +59,13 @@ export function boardProblems(groups: readonly BoardGroup[], rows: readonly IepP
 // A group is complete when it has goals and each of them has both texts.
 export const groupHasErrors = (group: BoardGroup) => group.goals.length === 0 || group.goals.some((goal) => hasGoalFormErrors(goalFormErrors(goal.form)));
 
+// What keeps Apply Goals off: a goal without its words, then whatever stands in the way of reaching students.
+export function applyBlockers(groups: readonly BoardGroup[], rows: readonly IepPlanBoardRow[]): IepPlanBoardText[] {
+  const found: IepPlanBoardText[] = [];
+  if (groups.some(groupHasErrors)) found.push(IepPlanBoardText.GOAL_INCOMPLETE);
+  return [...found, ...boardProblems(groups, rows)];
+}
+
 export const canAddGroup = (groups: readonly BoardGroup[]) => groups.length < LIMITS.IEP_PLAN_BOARD_GROUPS_MAX;
 export const canAddBoardGoal = (group: BoardGroup) => group.goals.length < LIMITS.IEP_PLAN_BOARD_GOALS_MAX;
 

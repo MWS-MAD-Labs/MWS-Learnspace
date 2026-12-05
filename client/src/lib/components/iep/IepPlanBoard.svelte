@@ -70,7 +70,6 @@
       </Table>
       {#if board.refusal && !writes}<p class="problem" role="alert">{board.refusal}</p>{/if}
     </div>
-    {#if writes && board.week}<IepWeekScoring week={board.week} /><IepWeekNarrative week={board.week} /><IepWeekSend week={board.week} />{/if}
     {#if writes}
     <div class="groups">
       <div class="intro">
@@ -83,9 +82,11 @@
       {#each board.groups as group, index (group.key)}
         <IepPlanBoardGroup {board} {group} title={group.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${index}`} />
       {/each}
-      {#each board.problems as problem (problem)}<p class="problem" role="alert">{problem}</p>{/each}
-      {#if board.refusal}<p class="problem" role="alert">{board.refusal}</p>{/if}
       <div class="apply"><Button label={IepPlanBoardText.APPLY} disabled={!board.canApply} loading={board.working} onclick={() => void board.apply()} /></div>
+      {#if board.refusal}<p class="problem" role="alert">{board.refusal}</p>{/if}
+      {#if !board.canApply && !board.working}
+        {#each board.blockers as blocker (blocker)}<p class="blocker" role="status">{blocker}</p>{/each}
+      {/if}
       {#if board.outcome}
         <div class="outcome" role="status">
           <p>{board.outcome.applied}</p>
@@ -97,6 +98,7 @@
       {/if}
     </div>
     {/if}
+    {#if writes && board.week}<IepWeekScoring week={board.week} /><IepWeekNarrative week={board.week} /><IepWeekSend week={board.week} />{/if}
   {/if}
 </section>
 
@@ -159,6 +161,13 @@
       color: var(--color-text-muted);
       font-size: var(--text-sm);
     }
+  }
+
+  .blocker {
+    margin: 0;
+    text-align: right;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .problem {
