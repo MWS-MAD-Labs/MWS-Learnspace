@@ -22,7 +22,7 @@ const monthDays = (month: string) => {
 export class IepPlanBoardService {
   static async get(query: IepBoardQuery, principal: AuthPrincipal): Promise<IepPlanBoardResponse> {
     const { start, end } = monthDays(query.month);
-    const students = await prismaClient.student.findMany({ where: await IepAccessService.reach(principal), select: { id: true, full_name: true }, orderBy: [{ full_name: "asc" }, { id: "asc" }] });
+    const students = await prismaClient.student.findMany({ where: await IepAccessService.reach(principal), select: { id: true, full_name: true, supports: { select: { member_person_id: true } } }, orderBy: [{ full_name: "asc" }, { id: "asc" }] });
     const plans = await prismaClient.iepPlan.findMany({
       where: { student_id: { in: students.map((student) => student.id) }, period_start: { gte: start, lte: end } },
       orderBy: { period_start: "asc" },
@@ -41,11 +41,12 @@ export class IepPlanBoardService {
       const week = weekIn(plan, query.week);
       const weekRow = weekRows.find((item) => item.plan_id === plan.id && formatIsoDate(item.week_starting) === week);
       rows.push({
-        student,
+        student: { id: student.id, full_name: student.full_name },
         plan_id: plan.id,
         plan_status: planStatusOf(plan),
         active_goal_count: activeOf.get(plan.id) ?? 0,
-        fillable: plan.closed_at === null && (await isOpenWeek(prismaClient, plan.id, week)),
+        // Goals are written by the SE teacher of the student, so a student of someone else is never fillable here.
+        fillable: student.supports.some((support) => support.member_person_id === principal.claims.sub) && plan.closed_at === null && (await isOpenWeek(prismaClient, plan.id, week)),
         previous_goal_count: previous,
         week_status: weekRow?.status ?? IepWeekPlanStatus.DRAFT,
         week_version: weekRow?.version ?? 0,

@@ -43,6 +43,16 @@ describe("the plan of a month for all the students of an SE teacher", () => {
     expect((await call("GET", `/api/iep/plan-board?month=${MONTH}&week=soon`, cookie)).status).toBe(400);
   });
 
+  it("lists a student of another teacher as not fillable, so Apply never reaches them silently", async () => {
+    await api.createPlan("ana", await signIn(teacherOne, WRITER), { period_start: START });
+    const asCoordinator = await board(world.coordinator, MANAGER);
+
+    expect(asCoordinator.status).toBe(200);
+    expect(asCoordinator.body.data!.items).toHaveLength(1);
+    expect(asCoordinator.body.data!.items[0]!.fillable).toBe(false);
+    expect((await board()).body.data!.items[0]!.fillable).toBe(true);
+  });
+
   it("does not list the students of another teacher, and asks for a month", async () => {
     await api.createPlan("dee", await signIn(teacherTwo, WRITER), { period_start: START });
 
