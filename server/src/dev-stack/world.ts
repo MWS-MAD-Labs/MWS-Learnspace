@@ -290,11 +290,71 @@ export class DevWorld {
     return this.data.gradeSubjects;
   }
 
-  // Two of the IEP lists, with the labels Learnspace already holds and one item it does not. The other lists stay Learnspace's.
+  // The IEP lists, with the labels Learnspace already holds and one item it does not.
   iepCatalog() {
     const lists: Record<string, string[]> = {
-      EVALUATION_METHOD: ["Portofolio", "Contoh Pekerjaan", "Informal", "Pengamatan", "Berdasar Kurikulum", "Kriteria Khusus", "Rubrik Kinerja"],
-      PARENT_COMMUNICATION: ["Telepon", "Obrolan harian", "Laporan harian", "Laporan bulanan", "Laporan mingguan"],
+      PLACEMENT: [
+        "Kelas Reguler dengan dukungan tak langsung",
+        "Kelas Reguler dengan bantuan guru pembimbing",
+        "Kelas Reguler dengan bantuan penarikan ke pusat sumber",
+        "Kelas khusus dengan integrasi sebagian",
+        "Kelas khusus penuh",
+      ],
+      PERFORMANCE_AREA: [
+        "Area Menulis dan Visual",
+        "Area Membaca",
+        "Area Sosial-Komunikasi",
+        "Area Kognitif",
+        "Area Regulasi Fokus & Interaksi Sosial",
+        "Area Keterampilan Menulis & Bercerita",
+        "Area Kosakata Bahasa (Inggris & Indonesia)",
+        "Area Organisasi & Perencanaan Tugas",
+        "Area Pemahaman Diri & Pendewasaan",
+        "Area Advokasi Diri",
+      ],
+      ACCOMMODATION_INSTRUCTIONAL: [
+        "Penggunaan planner atau agenda harian yang dikelola dan diisi sendiri oleh siswa",
+        "Penerapan metode chunking, yaitu pemecahan tugas panjang menjadi beberapa sesi pendek",
+        "Penyediaan instruksi tertulis ringkas untuk tugas berinstruksi bertahap",
+        "Kewajiban melakukan self-editing dengan panduan COPS sebelum mengumpulkan tugas",
+        "Pemodelan dan latihan peran untuk komunikasi asertif",
+        "Penyusunan dan pemanfaatan kamus pribadi (personal dictionary) milik siswa",
+        "Penggunaan isyarat non verbal yang disepakati bersama siswa sebagai pengganti teguran verbal",
+        "Sesi refleksi dan evaluasi diri bersama guru secara berkala",
+      ],
+      ACCOMMODATION_ENVIRONMENT: [
+        "Penempatan tempat duduk yang disesuaikan Visual Planner",
+        "Ruangan terpisah untuk sesi khusus",
+        "Guru pembimbing sebagai pemonitor akomodasi selama kegiatan pembelajaran di kelas",
+        "Menyediakan calm corner, reading corner dan nature corner",
+      ],
+      ACCOMMODATION_ASSESSMENT: [
+        "Memberikan waktu yang lebih panjang (untuk self-editing)",
+        "Memberikan jeda dalam kegiatan sesuai dengan frekuensi",
+        "Remedial",
+        "Menyediakan metode penilaian berdasarkan dengan kemampuan siswa",
+      ],
+      EVALUATION_METHOD: [
+        "Portofolio",
+        "Contoh Pekerjaan",
+        "Informal",
+        "Pengamatan",
+        "Berdasar Kurikulum",
+        "Kriteria Khusus",
+        "Rubrik Kinerja",
+      ],
+      PARENT_COMMUNICATION: [
+        "Telepon",
+        "Obrolan harian",
+        "Laporan harian",
+        "Laporan bulanan",
+        "Laporan mingguan",
+      ],
+      NON_ACADEMIC_SERVICE: [
+        "Resting (pemanfaatan waktu luang atau jeda)",
+        "Komunikasi fungsional",
+        "Motorik",
+      ],
     };
     return Object.entries(lists).flatMap(([kind, labels]) => labels.map((label, index) => ({ id: `dev-iep-${kind.toLowerCase()}-${index + 1}`, kind, label, position: index + 1, is_active: true })));
   }
