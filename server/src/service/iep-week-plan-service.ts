@@ -24,6 +24,9 @@ export function currentWeekOf(plan: PlanDates, today: string = todayIn(SCHOOL_TI
   return (units.find((unit) => unit.start <= today && today <= unit.end) ?? (today < units[0]!.start ? units[0]! : units[units.length - 1]!)).start;
 }
 
+// The week asked for when it is one of the plan, else the current one.
+export const weekIn = (plan: PlanDates, named: string | undefined) => (named !== undefined && weekUnitsOf(plan).some((unit) => unit.start === named) ? named : currentWeekOf(plan));
+
 const OPEN: IepWeekPlanStatus[] = [IepWeekPlanStatus.DRAFT, IepWeekPlanStatus.REVISION_REQUESTED];
 
 async function statusOf(db: Db, planId: string, week: string): Promise<IepWeekPlanStatus> {

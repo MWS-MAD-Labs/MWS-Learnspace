@@ -254,7 +254,9 @@ const reportQuery = (params: Partial<Record<IepReportQuery, string>>) => new URL
 export const iepStudentReportsPath = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `${iepStudentPath(studentId)}/reports?${reportQuery(params)}`;
 export const iepReportQueuePath = (params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `/api/iep/report-queue?${reportQuery(params)}`;
 type IepPlanBoardPath = `/api/iep/plan-board?${string}` | "/api/iep/plan-board/goals";
-export const iepPlanBoardPath = (month: string): IepPlanBoardPath => `/api/iep/plan-board?month=${encodeURIComponent(month)}`;
+export const iepPlanBoardPath = (month: string, week?: string): IepPlanBoardPath => `/api/iep/plan-board?month=${encodeURIComponent(month)}${week ? `&week=${encodeURIComponent(week)}` : ""}`;
+export const iepWeekSubmitPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/week-plans/${encodeURIComponent(week)}/submit`;
+export const iepWeekDecisionPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/week-plans/${encodeURIComponent(week)}/decision`;
 export const iepPlanBoardGoalsPath = (): IepPlanBoardPath => "/api/iep/plan-board/goals";
 export const iepOverviewPath = (): IepOverviewPath => "/api/iep/overview";
 export const iepReportPeriodsPath = (type: string): IepPath => `/api/iep/report-queue/periods?${reportQuery({ [IepReportQuery.REPORT_TYPE]: type })}`;

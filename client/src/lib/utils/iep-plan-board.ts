@@ -1,5 +1,8 @@
-import { IepPlanBoardSkipLabel, IepPlanBoardText } from "#lib/constants/copy.ts";
-import { IepPlanBoardSkip } from "#lib/constants/iep.ts";
+import { IepPlanBoardSkipLabel, IepPlanBoardText, IepWeekPlanStatusLabel } from "#lib/constants/copy.ts";
+import { IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
+import { weekLabel } from "#lib/utils/iep-evidence.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { emptyGoalForm, goalFormErrors, hasGoalFormErrors, type GoalForm } from "#lib/utils/iep.ts";
 import { cleanPoints } from "#lib/utils/points.ts";
@@ -64,8 +67,9 @@ export function canApply(groups: readonly BoardGroup[], rows: readonly IepPlanBo
 }
 
 // What is sent: the texts cleaned, a group of everyone not named with no students listed.
-export const requestOf = (month: string, groups: readonly BoardGroup[]): IepPlanBoardBody => ({
+export const requestOf = (month: string, week: string | null, groups: readonly BoardGroup[]): IepPlanBoardBody => ({
   month,
+  week,
   groups: groups.map((group) => ({
     student_ids: group.is_rest ? [] : group.student_ids,
     is_rest: group.is_rest,
@@ -81,3 +85,26 @@ export function resultLines(result: IepPlanBoardResult, rows: readonly IepPlanBo
     skipped: result.skipped.map((row) => `${name(row.student_id)}: ${SKIP_LABEL[row.reason]}`),
   };
 }
+
+export const WEEK_STATUS_LABEL: Record<IepWeekPlanStatus, IepWeekPlanStatusLabel> = {
+  [IepWeekPlanStatus.DRAFT]: IepWeekPlanStatusLabel.DRAFT,
+  [IepWeekPlanStatus.IN_REVIEW]: IepWeekPlanStatusLabel.IN_REVIEW,
+  [IepWeekPlanStatus.REVISION_REQUESTED]: IepWeekPlanStatusLabel.REVISION_REQUESTED,
+  [IepWeekPlanStatus.APPROVED]: IepWeekPlanStatusLabel.APPROVED,
+};
+
+export const WEEK_STATUS_TONE: Record<IepWeekPlanStatus, BadgeTone> = {
+  [IepWeekPlanStatus.DRAFT]: BadgeTone.NEUTRAL,
+  [IepWeekPlanStatus.IN_REVIEW]: BadgeTone.PRIMARY,
+  [IepWeekPlanStatus.REVISION_REQUESTED]: BadgeTone.WARNING,
+  [IepWeekPlanStatus.APPROVED]: BadgeTone.SUCCESS,
+};
+
+export const weekOptions = (weeks: readonly string[]): { value: string; label: string }[] => weeks.map((week) => ({ value: week, label: weekLabel(week) }));
+
+// Who sees what of the plans of a week: the SE teacher writes the goals and sends the plan, the coordinator decides on it.
+export const canWritePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE);
+export const canDecidePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_MANAGE);
+export const canSubmitRow = (row: Pick<IepPlanBoardRow, "week_status" | "active_goal_count">, permissions: readonly string[]) =>
+  canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED) && row.active_goal_count > 0;
+export const canDecideRow = (row: Pick<IepPlanBoardRow, "week_status">, permissions: readonly string[]) => canDecidePlans(permissions) && row.week_status === IepWeekPlanStatus.IN_REVIEW;

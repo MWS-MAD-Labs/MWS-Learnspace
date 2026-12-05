@@ -29,6 +29,20 @@ describe("the plan of a month for all the students of an SE teacher", () => {
     expect(res.body.data!.items[0]).toMatchObject({ student: { full_name: "Ana" }, plan_status: "DRAFT", active_goal_count: 0, fillable: true, previous_goal_count: 0 });
   });
 
+  it("shows the plan of a week of the month for each student, and writes goals for the week asked", async () => {
+    const cookie = await signIn(teacherOne, WRITER);
+    await api.createPlan("ana", cookie, { period_start: START });
+    const first = (await board()).body.data!;
+
+    expect(first.weeks[0]).toBe(START);
+    expect(first.items[0]).toMatchObject({ week_status: "DRAFT", week_version: 0 });
+    expect((await apply({ month: MONTH, week: START, groups: [group()] })).status).toBe(201);
+    expect(await prismaClient.iepGoal.count({ where: { plan_id: first.items[0]!.plan_id, introduced_week: new Date(`${START}T00:00:00Z`) } })).toBe(1);
+    const asked = await call<IepPlanBoardResponse>("GET", `/api/iep/plan-board?month=${MONTH}&week=${START}`, cookie);
+    expect(asked.body.data!.week).toBe(START);
+    expect((await call("GET", `/api/iep/plan-board?month=${MONTH}&week=soon`, cookie)).status).toBe(400);
+  });
+
   it("does not list the students of another teacher, and asks for a month", async () => {
     await api.createPlan("dee", await signIn(teacherTwo, WRITER), { period_start: START });
 

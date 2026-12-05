@@ -1,7 +1,8 @@
-import { applyIepPlanBoard, fetchIepPlanBoard } from "#lib/api/iep-api.ts";
+import { applyIepPlanBoard, decideIepWeekPlan, fetchIepPlanBoard, submitIepWeekPlan } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepPlanBoardText } from "#lib/constants/copy.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+import { IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
 import { availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
@@ -13,7 +14,10 @@ import { confirm } from "./confirm.svelte.ts";
 export class IepPlanBoardState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   month = $state(todayIn(SCHOOL_TIME_ZONE).slice(0, 7));
+  week = $state<string | null>(null);
+  weeks = $state<string[]>([]);
   rows = $state<IepPlanBoardRow[]>([]);
+  acting = $state<string | null>(null);
   groups = $state<BoardGroup[]>([newGroup("group-0", true, "goal-0")]);
   working = $state(false);
   refusal = $state<string | null>(null);
@@ -29,20 +33,58 @@ export class IepPlanBoardState {
   async load() {
     const request = ++this.#request;
     this.status = LoadStatus.LOADING;
-    const result = await fetchIepPlanBoard(this.month);
+    const result = await fetchIepPlanBoard(this.month, this.week ?? undefined);
     if (request !== this.#request) return;
     if (result.status !== LoadStatus.OK) {
       this.status = result.status;
       return;
     }
     this.rows = result.data.items;
+    this.week = result.data.week;
+    this.weeks = result.data.weeks;
     this.status = LoadStatus.OK;
   }
 
+  // A week of another month does not exist, so the month starts at the week the server picks.
   setMonth(month: string) {
     this.month = month;
+    this.week = null;
     this.result = null;
     return this.load();
+  }
+
+  setWeek(week: string) {
+    this.week = week;
+    this.result = null;
+    return this.load();
+  }
+
+  // The SE teacher sends the plan of the week of a student to the coordinator.
+  async submit(row: IepPlanBoardRow) {
+    if (!this.week || this.acting) return;
+    await this.#act(row, () => submitIepWeekPlan(row.plan_id, this.week!), IepPlanBoardText.SUBMIT_FAILED);
+  }
+
+  // The coordinator approves the plan of the week, or, after asking, sends it back.
+  async decide(row: IepPlanBoardRow, decision: IepWeekDecision) {
+    if (!this.week || this.acting) return;
+    if (decision === IepWeekDecision.REQUEST_REVISION) {
+      const sure = await confirm.ask({ title: IepPlanBoardText.REVISION_TITLE, message: IepPlanBoardText.REVISION_MESSAGE, confirmLabel: IepPlanBoardText.REQUEST_REVISION });
+      if (!sure) return;
+    }
+    await this.#act(row, () => decideIepWeekPlan(row.plan_id, this.week!, decision, row.week_version), IepPlanBoardText.DECIDE_FAILED);
+  }
+
+  async #act(row: IepPlanBoardRow, run: () => Promise<{ status: LoadStatus } & ({ message: string } | object)>, failed: string) {
+    this.acting = row.plan_id;
+    this.refusal = null;
+    const result = await run();
+    this.acting = null;
+    if (result.status !== LoadStatus.OK) {
+      this.refusal = "message" in result ? String(result.message) : failed;
+      return;
+    }
+    await this.load();
   }
 
   available(key: string) {
@@ -85,7 +127,7 @@ export class IepPlanBoardState {
     if (!sure) return;
     this.working = true;
     this.refusal = null;
-    const result = await applyIepPlanBoard(requestOf(this.month, this.groups));
+    const result = await applyIepPlanBoard(requestOf(this.month, this.week, this.groups));
     this.working = false;
     if (result.status !== LoadStatus.OK) {
       this.refusal = "message" in result ? result.message : IepPlanBoardText.NOT_APPLIED;

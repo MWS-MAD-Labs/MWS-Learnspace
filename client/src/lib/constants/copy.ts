@@ -3338,7 +3338,7 @@ export enum IepPlanBoardText {
   STATUS = "Status",
   ACTIVE_GOALS = "Active Goals",
   LAST_MONTH = "Last Month",
-  GROUPS_TITLE = "Goals for the Month",
+  GROUPS_TITLE = "Goals for the Week",
   GROUPS_HINT = "Write the goals once, choose the students who follow them, and add a group for a student whose plan is different. Goals are added after those a plan already has.",
   REST_NAME = "Everyone Not Named",
   GROUP_NAME = "Group",
@@ -3361,6 +3361,26 @@ export enum IepPlanBoardText {
   NO_STUDENTS = "No student is left for the goals to reach.",
   GROUP_NEEDS_STUDENTS = "A group needs students.",
   NOT_APPLIED = "The goals could not be applied.",
+  WEEK = "Week",
+  WEEKS_TITLE = "Plans of the Week",
+  WEEKS_CAPTION = "Plans of the week",
+  WEEKS_HINT_WRITER = "Send the plan of the week to the SE coordinator. Scores can be written once the coordinator approves it.",
+  WEEKS_HINT_MANAGER = "Approve the plan of the week, or send it back to be revised.",
+  GOALS = "Goals",
+  SUBMIT = "Submit For Review",
+  APPROVE = "Approve",
+  REQUEST_REVISION = "Request Revision",
+  REVISION_TITLE = "Request Revision",
+  REVISION_MESSAGE = "The plan goes back to the SE teacher to be revised and sent again.",
+  SUBMIT_FAILED = "The plan could not be sent.",
+  DECIDE_FAILED = "The decision could not be saved.",
+}
+
+export enum IepWeekPlanStatusLabel {
+  DRAFT = "Draft",
+  IN_REVIEW = "In Review",
+  REVISION_REQUESTED = "Revision Requested",
+  APPROVED = "Approved",
 }
 
 export enum IepPlanBoardSkipLabel {

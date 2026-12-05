@@ -99,12 +99,13 @@ export class IepBoardValidation {
     .strict()
     .refine((value) => !(value.month && value.semester_id), IepBoardErrorMessage.PERIOD_ONE_OF);
 
-  static readonly BOARD_QUERY = z.object({ month: month() }).strict();
+  static readonly BOARD_QUERY = z.object({ month: month(), week: isoDate(IepErrorMessage.INVALID_WEEK).optional() }).strict();
 
   // The goals written once for a group of students, the way a goal is written for one; a short term goal is the student's own, so none here.
   static readonly BOARD_GOALS = z
     .object({
       month: month(),
+      week: isoDate(IepErrorMessage.INVALID_WEEK).optional(),
       groups: z
         .array(
           z

@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalPath, iepGoalReopenPath, iepGoalsBatchPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepPlanBoardGoalsPath, iepPlanBoardPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
-import type { IepReadiness } from "#lib/constants/iep.ts";
+import { iepGoalPath, iepWeekDecisionPath, iepWeekSubmitPath, iepGoalReopenPath, iepGoalsBatchPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepPlanBoardGoalsPath, iepPlanBoardPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import type { IepReadiness, IepWeekDecision } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { iepDesignResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, iepPlanBoardResponseSchema, iepPlanBoardResultSchema, type IepOverview, type IepPlanBoard, type IepPlanBoardBody, type IepPlanBoardResult, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
+import { iepDesignResponseSchema, iepWeekPlanListResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, iepPlanBoardResponseSchema, iepPlanBoardResultSchema, type IepOverview, type IepPlanBoard, type IepPlanBoardBody, type IepPlanBoardResult, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -95,7 +95,16 @@ export async function withdrawIepNote(noteId: string): Promise<ChangeResult<IepD
 export const fetchIepOverview = (): Promise<ApiResult<IepOverview>> => read(iepOverviewPath(), iepOverviewResponseSchema);
 
 // The plan of a month for every student of the SE teacher.
-export const fetchIepPlanBoard = (month: string): Promise<ApiResult<IepPlanBoard>> => read(iepPlanBoardPath(month), iepPlanBoardResponseSchema);
+export const fetchIepPlanBoard = (month: string, week?: string): Promise<ApiResult<IepPlanBoard>> => read(iepPlanBoardPath(month, week), iepPlanBoardResponseSchema);
+
+// The SE teacher sends the plan of a week to the coordinator; the coordinator approves it or sends it back.
+export async function submitIepWeekPlan(planId: string, week: string): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(iepWeekSubmitPath(planId, week), {}), [HttpStatus.OK], (json) => (iepWeekPlanListResponseSchema.safeParse(json).success ? true : null));
+}
+
+export async function decideIepWeekPlan(planId: string, week: string, decision: IepWeekDecision, expectedVersion: number): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(iepWeekDecisionPath(planId, week), { decision, expected_version: expectedVersion }), [HttpStatus.OK], (json) => (iepWeekPlanListResponseSchema.safeParse(json).success ? true : null));
+}
 
 // The goals written once for groups of students: the server fills the plans it can and says which it passed over.
 export async function applyIepPlanBoard(body: IepPlanBoardBody): Promise<ChangeResult<IepPlanBoardResult>> {

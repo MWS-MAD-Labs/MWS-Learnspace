@@ -8,8 +8,8 @@ export function visibleIepTabs(permissions: readonly string[]) {
   return [
     { label: IepProgramTabLabel.OVERVIEW, href: Route.IEP },
     { label: IepProgramTabLabel.STUDENTS, href: IEP_STUDENTS_TAB },
-    // The plan of the month is written by the SE teacher.
-    ...(permissions.includes(Permission.IEP_WRITE) ? [{ label: IepProgramTabLabel.PLAN, href: IEP_PLAN_TAB }] : []),
+    // The plan of the week is written by the SE teacher and decided on by the coordinator.
+    ...(permissions.includes(Permission.IEP_WRITE) || permissions.includes(Permission.IEP_MANAGE) ? [{ label: IepProgramTabLabel.PLAN, href: IEP_PLAN_TAB }] : []),
     { label: IepProgramTabLabel.NARRATIVE, href: iepNarrativeListRoute() },
     { label: IepProgramTabLabel.WEEKLY, href: IEP_WEEKLY_TAB },
     { label: IepProgramTabLabel.MONTHLY, href: IEP_MONTHLY_TAB },

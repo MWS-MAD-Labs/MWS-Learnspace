@@ -6,6 +6,19 @@ export enum IepPlanStatus {
   CLOSED = "CLOSED",
 }
 
+// The plan of one week: written, sent to the coordinator, sent back, approved.
+export enum IepWeekPlanStatus {
+  DRAFT = "DRAFT",
+  IN_REVIEW = "IN_REVIEW",
+  REVISION_REQUESTED = "REVISION_REQUESTED",
+  APPROVED = "APPROVED",
+}
+
+export enum IepWeekDecision {
+  APPROVE = "APPROVE",
+  REQUEST_REVISION = "REQUEST_REVISION",
+}
+
 export enum IepOutstanding {
   NO_SUPPORT_TEACHER = "NO_SUPPORT_TEACHER",
   NO_PLAN = "NO_PLAN",

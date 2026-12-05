@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepEvidenceState, IepGoalStatus, IepOutstanding, IepOverviewReason, IepPlanBoardSkip, IepPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
+import { IepEvidenceState, IepGoalStatus, IepOutstanding, IepOverviewReason, IepPlanBoardSkip, IepPlanStatus, IepWeekPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md.
@@ -242,6 +242,8 @@ export type IepOverview = z.infer<typeof iepOverviewSchema>;
 // The plan of a month for all the students of the SE teacher, and what writing goals for many of them came to.
 export const iepPlanBoardSchema = z.object({
   month: z.string(),
+  week: z.string().nullable(),
+  weeks: z.array(z.string()).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
   items: z.array(
     z.object({
       student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
@@ -250,9 +252,13 @@ export const iepPlanBoardSchema = z.object({
       active_goal_count: z.number().int().min(0),
       fillable: z.boolean(),
       previous_goal_count: z.number().int().min(0),
+      week_status: z.enum(IepWeekPlanStatus),
+      week_version: z.number().int().min(0),
     }),
   ),
 });
+// The plan of each week of a plan, as it is after a week is sent or decided.
+export const iepWeekPlanListResponseSchema = z.object({ data: z.object({ plan_id: z.uuid(), weeks: z.array(z.object({ week_starting: z.string(), status: z.enum(IepWeekPlanStatus), version: z.number().int().min(0), goal_count: z.number().int().min(0) })).max(LIMITS.IEP_CALENDAR_WEEKS_MAX) }) });
 export const iepPlanBoardResponseSchema = z.object({ data: iepPlanBoardSchema });
 export const iepPlanBoardResultSchema = z.object({
   data: z.object({
@@ -263,4 +269,4 @@ export const iepPlanBoardResultSchema = z.object({
 export type IepPlanBoard = z.infer<typeof iepPlanBoardSchema>;
 export type IepPlanBoardRow = IepPlanBoard["items"][number];
 export type IepPlanBoardResult = z.infer<typeof iepPlanBoardResultSchema>["data"];
-export type IepPlanBoardBody = { month: string; groups: { student_ids: string[]; is_rest: boolean; goals: { goal_points: string[]; strategy_points: string[] }[] }[] };
+export type IepPlanBoardBody = { month: string; week: string | null; groups: { student_ids: string[]; is_rest: boolean; goals: { goal_points: string[]; strategy_points: string[] }[] }[] };

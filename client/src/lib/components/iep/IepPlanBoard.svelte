@@ -1,22 +1,37 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-  import { BadgeTone, ButtonSize } from "#lib/constants/ui.ts";
+  import { IepWeekDecision } from "#lib/constants/iep.ts";
+  import { iepStudentRoute } from "#lib/constants/routes.ts";
+  import { BadgeTone, ButtonSize, type TableColumn } from "#lib/constants/ui.ts";
+  import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { canAddGroup, monthOptions } from "#lib/utils/iep-plan-board.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canSubmitRow, canWritePlans, monthOptions, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
 
   // The plan of a month for all the students of the SE teacher: the goals written once for groups of them.
   const board = new IepPlanBoardState();
   const months = monthOptions();
+  const permissions = $derived(session.user?.permissions ?? []);
+  const writes = $derived(canWritePlans(permissions));
+  const decides = $derived(canDecidePlans(permissions));
+  const columns: readonly TableColumn[] = [
+    { key: "student", label: IepPlanBoardText.STUDENT },
+    { key: "goals", label: IepPlanBoardText.GOALS },
+    { key: "status", label: IepPlanBoardText.STATUS },
+    { key: "actions", label: "" },
+  ];
   onMount(() => void board.load());
 </script>
 
 <section class="board">
   <div class="bar">
     <Select id="iep-plan-month" label={IepPlanBoardText.MONTH} hideLabel options={months} value={board.month} onchange={(value) => void board.setMonth(value)} />
+    {#if board.week && board.weeks.length > 0}
+      <Select id="iep-plan-week" label={IepPlanBoardText.WEEK} hideLabel options={weekOptions(board.weeks)} value={board.week} onchange={(value) => void board.setWeek(value)} />
+    {/if}
   </div>
 
   {#if board.status === LoadStatus.LOADING && board.rows.length === 0}
@@ -26,6 +41,33 @@
   {:else if board.rows.length === 0}
     <EmptyState title={IepPlanBoardText.NO_PLANS} />
   {:else}
+    <div class="groups">
+      <div class="intro">
+        <div class="intro-head"><h2>{IepPlanBoardText.WEEKS_TITLE}</h2></div>
+        <p>{decides && !writes ? IepPlanBoardText.WEEKS_HINT_MANAGER : IepPlanBoardText.WEEKS_HINT_WRITER}</p>
+      </div>
+      <Table {columns} rows={board.rows} rowKey={(row) => row.plan_id} caption={IepPlanBoardText.WEEKS_CAPTION}>
+        {#snippet cell(row, column)}
+          {#if column.key === "student"}
+            <a class="name" href={iepStudentRoute(row.student.id)}>{row.student.full_name}</a>
+          {:else if column.key === "goals"}
+            {row.active_goal_count}
+          {:else if column.key === "status"}
+            <Badge label={WEEK_STATUS_LABEL[row.week_status]} tone={WEEK_STATUS_TONE[row.week_status]} />
+          {:else}
+            <span class="row-actions">
+              {#if canSubmitRow(row, permissions)}<Button label={IepPlanBoardText.SUBMIT} size={ButtonSize.COMPACT} loading={board.acting === row.plan_id} onclick={() => void board.submit(row)} />{/if}
+              {#if canDecideRow(row, permissions)}
+                <Button label={IepPlanBoardText.APPROVE} size={ButtonSize.COMPACT} loading={board.acting === row.plan_id} onclick={() => void board.decide(row, IepWeekDecision.APPROVE)} />
+                <Button label={IepPlanBoardText.REQUEST_REVISION} size={ButtonSize.COMPACT} disabled={board.acting === row.plan_id} onclick={() => void board.decide(row, IepWeekDecision.REQUEST_REVISION)} />
+              {/if}
+            </span>
+          {/if}
+        {/snippet}
+      </Table>
+      {#if board.refusal && !writes}<p class="problem" role="alert">{board.refusal}</p>{/if}
+    </div>
+    {#if writes}
     <div class="groups">
       <div class="intro">
         <div class="intro-head">
@@ -50,6 +92,7 @@
         </div>
       {/if}
     </div>
+    {/if}
   {/if}
 </section>
 
@@ -62,7 +105,31 @@
   }
 
   .bar {
-    max-width: 16rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+
+    :global(> *) {
+      min-width: 12rem;
+    }
+  }
+
+  .name {
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  }
+
+  .row-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
   .intro {

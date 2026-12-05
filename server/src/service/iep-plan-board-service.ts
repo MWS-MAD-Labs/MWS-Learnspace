@@ -1,16 +1,16 @@
 import { IepPlanBoardSkip } from "../constants/iep";
-import { IepGoalStatus } from "../generated/prisma/client";
+import { IepGoalStatus, IepWeekPlanStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepPlanBoardApplied, IepPlanBoardResponse, IepPlanBoardRow } from "../model/iep-board-model";
 import { planStatusOf } from "../model/iep-model";
-import { parseIsoDate } from "../utils/date";
+import { formatIsoDate, parseIsoDate } from "../utils/date";
 import { joinPoints } from "../utils/iep-points";
 import { serializable } from "../utils/iep-transaction";
 import type { IepBoardGoalsRequest, IepBoardQuery } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepService } from "./iep-service";
-import { currentWeekOf, isOpenWeek } from "./iep-week-plan-service";
+import { weekIn, weekUnitsOf, isOpenWeek } from "./iep-week-plan-service";
 
 const monthDays = (month: string) => {
   const start = parseIsoDate(`${month}-01`);
@@ -30,6 +30,7 @@ export class IepPlanBoardService {
     });
     const active = await prismaClient.iepGoal.groupBy({ by: ["plan_id"], where: { plan_id: { in: plans.map((plan) => plan.id) }, status: IepGoalStatus.ACTIVE }, _count: { _all: true } });
     const activeOf = new Map(active.map((row) => [row.plan_id, row._count._all]));
+    const weekRows = await prismaClient.iepWeekPlan.findMany({ where: { plan_id: { in: plans.map((plan) => plan.id) } }, select: { plan_id: true, week_starting: true, status: true, version: true } });
     const rows: IepPlanBoardRow[] = [];
     for (const student of students) {
       const plan = plans.find((item) => item.student_id === student.id);
@@ -37,16 +38,21 @@ export class IepPlanBoardService {
       // What would be carried in: the active goals of the last plan before it that had goals of its own.
       const before = await prismaClient.iepPlan.findFirst({ where: { student_id: student.id, period_start: { lt: plan.period_start }, goals: { some: {} } }, orderBy: { period_start: "desc" }, select: { id: true } });
       const previous = before ? await prismaClient.iepGoal.count({ where: { plan_id: before.id, status: IepGoalStatus.ACTIVE } }) : 0;
+      const week = weekIn(plan, query.week);
+      const weekRow = weekRows.find((item) => item.plan_id === plan.id && formatIsoDate(item.week_starting) === week);
       rows.push({
         student,
         plan_id: plan.id,
         plan_status: planStatusOf(plan),
         active_goal_count: activeOf.get(plan.id) ?? 0,
-        fillable: plan.closed_at === null && (await isOpenWeek(prismaClient, plan.id, currentWeekOf(plan))),
+        fillable: plan.closed_at === null && (await isOpenWeek(prismaClient, plan.id, week)),
         previous_goal_count: previous,
+        week_status: weekRow?.status ?? IepWeekPlanStatus.DRAFT,
+        week_version: weekRow?.version ?? 0,
       });
     }
-    return { month: query.month, items: rows };
+    const first = plans[0];
+    return { month: query.month, week: first ? weekIn(first, query.week) : null, weeks: first ? weekUnitsOf(first).map((unit) => unit.start) : [], items: rows };
   }
 
   // The goals of each group go to its students, those named and, for the group of everyone not named, all the others of the SE teacher. A student
@@ -74,7 +80,7 @@ export class IepPlanBoardService {
           skipped.push({ student_id: target.student_id, reason: IepPlanBoardSkip.NO_PLAN });
           continue;
         }
-        const week = currentWeekOf(plan);
+        const week = weekIn(plan, request.week);
         if (plan.closed_at !== null || !(await isOpenWeek(tx, plan.id, week))) {
           skipped.push({ student_id: target.student_id, reason: IepPlanBoardSkip.PLAN_NOT_FILLABLE });
           continue;
