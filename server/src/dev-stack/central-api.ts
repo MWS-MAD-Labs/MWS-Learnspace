@@ -56,6 +56,8 @@ export function handleCentral(request: Request, url: URL, world: DevWorld): Resp
       return page(world.assignments(), url);
     case StackPath.GRADE_SUBJECTS:
       return page(world.gradeSubjects(), url);
+    case StackPath.IEP_CATALOG:
+      return page(world.iepCatalog(), url);
     case StackPath.STUDENTS:
       return page(world.students(), url);
     case StackPath.GUARDIANS:

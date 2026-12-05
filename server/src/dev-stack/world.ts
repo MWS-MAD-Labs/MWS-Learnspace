@@ -290,6 +290,15 @@ export class DevWorld {
     return this.data.gradeSubjects;
   }
 
+  // Two of the IEP lists, with the labels Learnspace already holds and one item it does not. The other lists stay Learnspace's.
+  iepCatalog() {
+    const lists: Record<string, string[]> = {
+      EVALUATION_METHOD: ["Portofolio", "Contoh Pekerjaan", "Informal", "Pengamatan", "Berdasar Kurikulum", "Kriteria Khusus", "Rubrik Kinerja"],
+      PARENT_COMMUNICATION: ["Telepon", "Obrolan harian", "Laporan harian", "Laporan bulanan", "Laporan mingguan"],
+    };
+    return Object.entries(lists).flatMap(([kind, labels]) => labels.map((label, index) => ({ id: `dev-iep-${kind.toLowerCase()}-${index + 1}`, kind, label, position: index + 1, is_active: true })));
+  }
+
   students() {
     return this.data.students;
   }
