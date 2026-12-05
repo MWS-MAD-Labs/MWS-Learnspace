@@ -10,7 +10,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepBoardGoalsRequest, IepBoardQuery } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepService } from "./iep-service";
-import { weekIn, weekUnitsOf, isOpenWeek } from "./iep-week-plan-service";
+import { goalIsIn, weekIn, weekUnitsOf, isOpenWeek } from "./iep-week-plan-service";
 
 const monthDays = (month: string) => {
   const start = parseIsoDate(`${month}-01`);
@@ -31,6 +31,12 @@ export class IepPlanBoardService {
     const active = await prismaClient.iepGoal.groupBy({ by: ["plan_id"], where: { plan_id: { in: plans.map((plan) => plan.id) }, status: IepGoalStatus.ACTIVE }, _count: { _all: true } });
     const activeOf = new Map(active.map((row) => [row.plan_id, row._count._all]));
     const weekRows = await prismaClient.iepWeekPlan.findMany({ where: { plan_id: { in: plans.map((plan) => plan.id) } }, select: { plan_id: true, week_starting: true, status: true, version: true } });
+    const goalRows = await prismaClient.iepGoal.findMany({
+      where: { plan_id: { in: plans.map((plan) => plan.id) }, status: IepGoalStatus.ACTIVE },
+      orderBy: { created_at: "asc" },
+      select: { id: true, plan_id: true, introduced_week: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true } } },
+    });
+    const noteRows = await prismaClient.iepPlanNote.findMany({ where: { plan_id: { in: plans.map((plan) => plan.id) }, resolved_at: null, week_starting: { not: null } }, orderBy: { created_at: "asc" }, select: { id: true, plan_id: true, goal_id: true, field: true, text: true, week_starting: true } });
     const rows: IepPlanBoardRow[] = [];
     for (const student of students) {
       const plan = plans.find((item) => item.student_id === student.id);
@@ -50,6 +56,10 @@ export class IepPlanBoardService {
         previous_goal_count: previous,
         week_status: weekRow?.status ?? IepWeekPlanStatus.DRAFT,
         week_version: weekRow?.version ?? 0,
+        week_goals: goalRows.filter((goal) => goal.plan_id === plan.id && goalIsIn(goal, plan, week)).map((goal) => ({ id: goal.id, goal_text: goal.versions[0]?.goal_text ?? "" })),
+        revision_notes: noteRows
+          .filter((note) => note.plan_id === plan.id && formatIsoDate(note.week_starting!) === week)
+          .map((note) => ({ id: note.id, goal_text: goalRows.find((goal) => goal.id === note.goal_id)?.versions[0]?.goal_text ?? null, field: note.field, text: note.text })),
       });
     }
     const first = plans[0];

@@ -976,6 +976,7 @@ export enum IepColumnLabel {
 }
 
 export enum IepNoteText {
+  TO_REVISE = "To revise:",
   ADD = "Add Note",
   ADD_PLAN = "Add Note to the Plan",
   TITLE = "Add a Note",
@@ -3372,7 +3373,17 @@ export enum IepPlanBoardText {
   APPROVE = "Approve",
   REQUEST_REVISION = "Request Revision",
   REVISION_TITLE = "Request Revision",
-  REVISION_MESSAGE = "The plan goes back to the SE teacher to be revised and sent again.",
+  REVISION_HINT = "Choose each goal to revise, the part to change, and say what to change. The SE teacher sees this and sends the plan again.",
+  REVISION_NOTE = "What to change",
+  REVISION_PART = "Part to revise",
+  REVISION_GOAL = "Goal",
+  REVISION_STRATEGY = "Strategy and Support",
+  REVISION_BOTH = "Both",
+  REVISION_NO_GOALS = "This plan has no goal to revise.",
+  SEND_BACK = "Send Back",
+  REVISION_COLUMN = "Revision",
+  REVISION_LIST = "Revision notes of",
+  REVISION_UNKNOWN_GOAL = "Plan",
   SUBMIT_FAILED = "The plan could not be sent.",
   SUBMITTED = "The plan was sent for review.",
   APPROVED = "The plan was approved.",

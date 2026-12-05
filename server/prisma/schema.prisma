@@ -1300,6 +1300,13 @@ model IepEvidenceEntry {
 
 // What the coordinator suggests about a plan, or about one goal of it. The SE teacher marks it resolved once it was dealt
 // with; a plan with a note still open is not marked ready.
+// What a note of the coordinator asks the SE teacher to change in a goal.
+enum IepNoteField {
+  GOAL
+  STRATEGY
+  BOTH
+}
+
 model IepPlanNote {
   id             String    @id @default(uuid()) @db.Uuid
   plan_id        String    @db.Uuid
@@ -1307,6 +1314,9 @@ model IepPlanNote {
   goal_id        String?   @db.Uuid
   goal           IepGoal?  @relation(fields: [goal_id], references: [id], onDelete: Cascade)
   text           String    @db.VarChar(500)
+  // Set when a plan of a week is sent back: the part of the goal to revise, and the week.
+  field          IepNoteField?
+  week_starting  DateTime? @db.Date
   author_id      String    @db.Uuid
   author         User      @relation("IepNoteAuthor", fields: [author_id], references: [id], onDelete: Restrict)
   resolved_at    DateTime?

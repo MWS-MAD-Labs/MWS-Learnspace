@@ -472,7 +472,7 @@ export class IepService {
       db.student.findUniqueOrThrow({ where: { id: studentId }, select: studentSelect }),
       planId ? db.iepPlan.findUnique({ where: { id: planId }, include: planInclude }) : Promise.resolve(null),
       planId
-        ? db.iepPlanNote.findMany({ where: { plan_id: planId }, orderBy: { created_at: "asc" }, select: { id: true, goal_id: true, text: true, created_at: true, resolved_at: true, author: { select: { email: true } } } })
+        ? db.iepPlanNote.findMany({ where: { plan_id: planId }, orderBy: { created_at: "asc" }, select: { id: true, goal_id: true, field: true, text: true, created_at: true, resolved_at: true, author: { select: { email: true } } } })
         : Promise.resolve([]),
     ]);
     const canManage = has(principal, Permission.IEP_MANAGE) && student.supports.length > 0 && (await IepAccessService.inReach(studentId, principal));
@@ -496,7 +496,7 @@ export class IepService {
       // Writing the goals of a plan is for the SE teacher while it is a draft.
       can_write: canWrite && plan !== null && open,
       can_manage: canManage && (plan === null || plan.closed_at === null),
-      notes: notes.map((note) => ({ id: note.id, goal_id: note.goal_id, text: note.text, author: note.author.email, created_at: note.created_at.toISOString(), resolved_at: note.resolved_at?.toISOString() ?? null })),
+      notes: notes.map((note) => ({ id: note.id, goal_id: note.goal_id, field: note.field, text: note.text, author: note.author.email, created_at: note.created_at.toISOString(), resolved_at: note.resolved_at?.toISOString() ?? null })),
       open_note_count: notes.filter((note) => note.resolved_at === null).length,
     };
   }

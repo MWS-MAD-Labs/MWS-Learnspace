@@ -4,6 +4,7 @@ import { IepPlanBoardText } from "#lib/constants/copy.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
+import { canSendBack, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
 import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
@@ -19,6 +20,9 @@ export class IepPlanBoardState {
   weeks = $state<string[]>([]);
   rows = $state<IepPlanBoardRow[]>([]);
   acting = $state<string | null>(null);
+  // The plan a coordinator is sending back, and what is to be revised in it.
+  revising = $state<IepPlanBoardRow | null>(null);
+  revision = $state<RevisionForm>({});
   groups = $state<BoardGroup[]>([newGroup("group-0", true, "goal-0")]);
   working = $state(false);
   refusal = $state<string | null>(null);
@@ -26,6 +30,7 @@ export class IepPlanBoardState {
   #next = 1;
   #request = 0;
 
+  readonly canSendBack = $derived(canSendBack(this.revision, this.acting !== null));
   readonly canApply = $derived(canApply(this.groups, this.rows, this.working));
   readonly problems = $derived(boardProblems(this.groups, this.rows));
   // Why Apply Goals is off, so a click that does nothing is never a mystery.
@@ -68,14 +73,33 @@ export class IepPlanBoardState {
     await this.#act(row, () => submitIepWeekPlan(row.plan_id, this.week!), IepPlanBoardText.SUBMIT_FAILED, IepPlanBoardText.SUBMITTED);
   }
 
-  // The coordinator approves the plan of the week, or, after asking, sends it back.
-  async decide(row: IepPlanBoardRow, decision: IepWeekDecision) {
+  // The coordinator approves the plan of the week.
+  async approve(row: IepPlanBoardRow) {
     if (!this.week || this.acting) return;
-    if (decision === IepWeekDecision.REQUEST_REVISION) {
-      const sure = await confirm.ask({ title: IepPlanBoardText.REVISION_TITLE, message: IepPlanBoardText.REVISION_MESSAGE, confirmLabel: IepPlanBoardText.REQUEST_REVISION });
-      if (!sure) return;
-    }
-    await this.#act(row, () => decideIepWeekPlan(row.plan_id, this.week!, decision, row.week_version), IepPlanBoardText.DECIDE_FAILED, decision === IepWeekDecision.APPROVE ? IepPlanBoardText.APPROVED : IepPlanBoardText.REVISION_SENT);
+    await this.#act(row, () => decideIepWeekPlan(row.plan_id, this.week!, IepWeekDecision.APPROVE, row.week_version), IepPlanBoardText.DECIDE_FAILED, IepPlanBoardText.APPROVED);
+  }
+
+  // Sending a plan back says what to revise, so it opens the form before anything is sent.
+  openRevision(row: IepPlanBoardRow) {
+    this.revising = row;
+    this.revision = emptyRevision(row.week_goals);
+    this.refusal = null;
+  }
+
+  closeRevision() {
+    this.revising = null;
+  }
+
+  setRevision(goalId: string, patch: Partial<RevisionForm[string]>) {
+    const held = this.revision[goalId];
+    if (held) this.revision = { ...this.revision, [goalId]: { ...held, ...patch } };
+  }
+
+  async sendBack() {
+    const row = this.revising;
+    if (!row || !this.week || !this.canSendBack) return;
+    await this.#act(row, () => decideIepWeekPlan(row.plan_id, this.week!, IepWeekDecision.REQUEST_REVISION, row.week_version, revisionItems(this.revision)), IepPlanBoardText.DECIDE_FAILED, IepPlanBoardText.REVISION_SENT);
+    if (this.refusal === null) this.revising = null;
   }
 
   async #act(row: IepPlanBoardRow, run: () => Promise<{ status: LoadStatus } & ({ message: string } | object)>, failed: string, done: string) {

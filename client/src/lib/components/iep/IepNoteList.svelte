@@ -5,6 +5,7 @@
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
+  import { NOTE_FIELD_LABEL } from "#lib/utils/iep-plan-board.ts";
   import { canResolveNote, canWithdrawNote } from "#lib/utils/iep.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { IepNote } from "#lib/validation/iep.ts";
@@ -17,6 +18,7 @@
     {#each notes as note (note.id)}
       <li class="note" class:resolved={note.resolved_at !== null}>
         <div class="body">
+          {#if note.field}<p class="meta">{IepNoteText.TO_REVISE} {NOTE_FIELD_LABEL[note.field]}</p>{/if}
           <p class="text">{note.text}</p>
           <p class="meta">{IepNoteText.BY} {note.author}, {shortDateLabel(note.created_at.slice(0, 10))}</p>
         </div>

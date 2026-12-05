@@ -131,6 +131,14 @@ export class IepWeekPlanService {
       if (!row || row.status !== IepWeekPlanStatus.IN_REVIEW) throw new ResponseError(409, IepErrorMessage.WEEK_PLAN_NOT_IN_REVIEW);
       if (row.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       const approve = request.decision === IepWeekDecision.APPROVE;
+      if (!approve) {
+        const goals = await tx.iepGoal.findMany({ where: { plan_id: planId, status: IepGoalStatus.ACTIVE }, select: { id: true, introduced_week: true } });
+        const weekGoals = new Set(goals.filter((goal) => goalIsIn(goal, plan, week)).map((goal) => goal.id));
+        if (request.items.some((item) => !weekGoals.has(item.goal_id))) throw new ResponseError(400, IepErrorMessage.REVISION_GOAL_UNKNOWN);
+        for (const item of request.items) {
+          await tx.iepPlanNote.create({ data: { plan_id: planId, goal_id: item.goal_id, text: item.text, field: item.field, week_starting: parseIsoDate(week), author_id: principal.user.id } });
+        }
+      }
       await tx.iepWeekPlan.update({
         where: { id: row.id },
         data: { status: approve ? IepWeekPlanStatus.APPROVED : IepWeekPlanStatus.REVISION_REQUESTED, decided_by_id: principal.user.id, decided_at: new Date(), version: { increment: 1 } },

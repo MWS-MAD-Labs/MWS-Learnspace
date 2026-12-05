@@ -14,6 +14,13 @@ export enum IepWeekPlanStatus {
   APPROVED = "APPROVED",
 }
 
+// The part of a goal a note asks to change.
+export enum IepNoteField {
+  GOAL = "GOAL",
+  STRATEGY = "STRATEGY",
+  BOTH = "BOTH",
+}
+
 export enum IepWeekDecision {
   APPROVE = "APPROVE",
   REQUEST_REVISION = "REQUEST_REVISION",

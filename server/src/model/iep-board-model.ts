@@ -1,5 +1,5 @@
 import type { IepOverviewReason, IepPlanBoardSkip, IepPlanStatus } from "../constants/iep";
-import type { IepReportStatus, IepReportType, IepWeekPlanStatus } from "../generated/prisma/client";
+import type { IepNoteField, IepReportStatus, IepReportType, IepWeekPlanStatus } from "../generated/prisma/client";
 
 export type IepOverviewResponse = {
   period: { start: string; end: string };
@@ -22,6 +22,9 @@ export type IepPlanBoardRow = {
   // The plan of the week looked at, for this student.
   week_status: IepWeekPlanStatus;
   week_version: number;
+  // The active goals of the week, for the coordinator to choose from, and the notes still open from a plan sent back.
+  week_goals: { id: string; goal_text: string }[];
+  revision_notes: { id: string; goal_text: string | null; field: IepNoteField | null; text: string }[];
 };
 
 export type IepPlanBoardResponse = { month: string; week: string | null; weeks: string[]; items: IepPlanBoardRow[] };

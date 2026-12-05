@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select, Table } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader, ListPopover, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-  import { IepWeekDecision } from "#lib/constants/iep.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonSize, type TableColumn } from "#lib/constants/ui.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canSubmitRow, canWritePlans, monthOptions, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canSubmitRow, canWritePlans, monthOptions, revisionListGroups, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
   import IepWeekNarrative from "./IepWeekNarrative.svelte";
   import IepWeekSend from "./IepWeekSend.svelte";
@@ -24,6 +24,7 @@
     { key: "student", label: IepPlanBoardText.STUDENT },
     { key: "goals", label: IepPlanBoardText.GOALS },
     { key: "status", label: IepPlanBoardText.STATUS },
+    { key: "revision", label: IepPlanBoardText.REVISION_COLUMN },
     { key: "actions", label: "" },
   ];
   onMount(() => void board.load());
@@ -57,12 +58,16 @@
             {row.active_goal_count}
           {:else if column.key === "status"}
             <Badge label={WEEK_STATUS_LABEL[row.week_status]} tone={WEEK_STATUS_TONE[row.week_status]} />
+          {:else if column.key === "revision"}
+            {#if row.revision_notes.length > 0}
+              <ListPopover id="revision-{row.plan_id}" label={String(row.revision_notes.length)} dialogLabel="{IepPlanBoardText.REVISION_LIST} {row.student.full_name}" groups={revisionListGroups(row.revision_notes)} />
+            {/if}
           {:else}
             <span class="row-actions">
               {#if canSubmitRow(row, permissions)}<Button label={IepPlanBoardText.SUBMIT} size={ButtonSize.COMPACT} loading={board.acting === row.plan_id} onclick={() => void board.submit(row)} />{/if}
               {#if canDecideRow(row, permissions)}
-                <Button label={IepPlanBoardText.APPROVE} size={ButtonSize.COMPACT} loading={board.acting === row.plan_id} onclick={() => void board.decide(row, IepWeekDecision.APPROVE)} />
-                <Button label={IepPlanBoardText.REQUEST_REVISION} size={ButtonSize.COMPACT} disabled={board.acting === row.plan_id} onclick={() => void board.decide(row, IepWeekDecision.REQUEST_REVISION)} />
+                <Button label={IepPlanBoardText.APPROVE} size={ButtonSize.COMPACT} loading={board.acting === row.plan_id} onclick={() => void board.approve(row)} />
+                <Button label={IepPlanBoardText.REQUEST_REVISION} size={ButtonSize.COMPACT} disabled={board.acting === row.plan_id} onclick={() => board.openRevision(row)} />
               {/if}
             </span>
           {/if}
@@ -100,6 +105,7 @@
     {/if}
     {#if writes && board.week}<IepWeekScoring week={board.week} /><IepWeekNarrative week={board.week} /><IepWeekSend week={board.week} />{/if}
   {/if}
+  {#if decides}<IepRevisionDialog {board} />{/if}
 </section>
 
 <style lang="scss">

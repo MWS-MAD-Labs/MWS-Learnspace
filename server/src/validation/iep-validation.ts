@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { IepBoardErrorMessage, IepErrorMessage, IepPlanStatus, IepQueue, IepWeekDecision } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
-import { IepReadiness } from "../generated/prisma/client";
+import { IepNoteField, IepReadiness } from "../generated/prisma/client";
 import { isoDate } from "./date-validation";
 
 const id = () => z.uuid(IepErrorMessage.INVALID_ID);
@@ -41,7 +41,22 @@ const withinColumns = (value: { goal_points: string[]; strategy_points: string[]
 export class IepValidation {
   static readonly PARAMS = z.object({ id: id() }).strict();
   static readonly WEEK_PARAMS = z.object({ id: id(), week: isoDate(IepErrorMessage.INVALID_WEEK) }).strict();
-  static readonly WEEK_DECISION = z.object({ decision: z.enum(IepWeekDecision), expected_version: z.number().int().positive() }).strict();
+  // A plan sent back names each goal to revise, the part of it, and why.
+  static readonly WEEK_DECISION = z
+    .object({
+      decision: z.enum(IepWeekDecision),
+      expected_version: z.number().int().positive(),
+      items: z
+        .array(z.object({ goal_id: id(), field: z.enum(IepNoteField), text: z.string({ error: IepErrorMessage.NOTE_TEXT_REQUIRED }).trim().min(1, IepErrorMessage.NOTE_TEXT_REQUIRED).max(LIMITS.IEP_NOTE_MAX) }).strict())
+        .max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10)
+        .refine((items) => new Set(items.map((item) => item.goal_id)).size === items.length, { error: IepErrorMessage.DUPLICATE_GOAL_ENTRY })
+        .default([]),
+    })
+    .strict()
+    .superRefine((value, context) => {
+      if (value.decision === IepWeekDecision.REQUEST_REVISION && value.items.length === 0) context.addIssue({ code: "custom", path: ["items"], message: IepErrorMessage.REVISION_NEEDS_ITEMS });
+      if (value.decision === IepWeekDecision.APPROVE && value.items.length > 0) context.addIssue({ code: "custom", path: ["items"], message: IepErrorMessage.REVISION_ONLY_ON_REQUEST });
+    });
 
   static readonly LIST_QUERY = z
     .object({

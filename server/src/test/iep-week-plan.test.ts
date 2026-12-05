@@ -26,7 +26,7 @@ async function twoWeekPlan() {
 
 const weeks = (planId: string, cookie: string) => call<IepWeekPlanListResponse>("GET", `/api/iep/plans/${planId}/week-plans`, cookie);
 const submit = (planId: string, week: string, cookie: string) => call<IepWeekPlanListResponse>("POST", `/api/iep/plans/${planId}/week-plans/${week}/submit`, cookie);
-const decide = (planId: string, week: string, cookie: string, decision: IepWeekDecision, version: number) => call<IepWeekPlanListResponse>("POST", `/api/iep/plans/${planId}/week-plans/${week}/decision`, cookie, { decision, expected_version: version });
+const decide = (planId: string, week: string, cookie: string, decision: IepWeekDecision, version: number, items: unknown[] = []) => call<IepWeekPlanListResponse>("POST", `/api/iep/plans/${planId}/week-plans/${week}/decision`, cookie, { decision, expected_version: version, items });
 const statusOf = (list: IepWeekPlanListResponse, week: string) => list.weeks.find((entry) => entry.week_starting === week)!;
 
 describe("the plan of a week", () => {
@@ -86,7 +86,15 @@ describe("the plan of a week", () => {
     const sent = (await submit(planId, WEEK_ONE, teacher)).body.data!;
     expect(await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).toMatchObject({ status: 409, body: { errors: IepErrorMessage.WEEK_PLAN_NOT_OPEN } });
 
-    const back = (await decide(planId, WEEK_ONE, manager, IepWeekDecision.REQUEST_REVISION, statusOf(sent, WEEK_ONE).version)).body.data!;
+    const version = statusOf(sent, WEEK_ONE).version;
+    const goalId = (await prismaClient.iepGoal.findFirstOrThrow({ where: { plan_id: planId } })).id;
+    expect((await decide(planId, WEEK_ONE, manager, IepWeekDecision.REQUEST_REVISION, version)).body.errors).toBe(IepErrorMessage.REVISION_NEEDS_ITEMS);
+    expect((await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, version, [{ goal_id: goalId, field: "BOTH", text: "x" }])).body.errors).toBe(IepErrorMessage.REVISION_ONLY_ON_REQUEST);
+    expect((await decide(planId, WEEK_ONE, manager, IepWeekDecision.REQUEST_REVISION, version, [{ goal_id: world.id("ana"), field: "GOAL", text: "x" }])).body.errors).toBe(IepErrorMessage.REVISION_GOAL_UNKNOWN);
+    const back = (await decide(planId, WEEK_ONE, manager, IepWeekDecision.REQUEST_REVISION, version, [{ goal_id: goalId, field: "STRATEGY", text: "Make the strategy concrete" }])).body.data!;
+    expect(await prismaClient.iepPlanNote.findMany({ where: { plan_id: planId }, select: { goal_id: true, field: true, text: true, resolved_at: true } })).toEqual([{ goal_id: goalId, field: "STRATEGY", text: "Make the strategy concrete", resolved_at: null }]);
+    expect((await submit(planId, WEEK_ONE, teacher)).body.errors).toBe(IepErrorMessage.WEEK_PLAN_OPEN_NOTES);
+    await prismaClient.iepPlanNote.updateMany({ where: { plan_id: planId }, data: { resolved_at: new Date(), resolved_by_id: (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherOne.sub } })).id } });
     expect(statusOf(back, WEEK_ONE).status).toBe(IepWeekPlanStatus.REVISION_REQUESTED);
     expect((await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).status).toBe(201);
     expect((await submit(planId, WEEK_ONE, teacher)).status).toBe(200);

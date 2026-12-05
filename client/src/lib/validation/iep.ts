@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepEvidenceState, IepGoalStatus, IepOutstanding, IepOverviewReason, IepPlanBoardSkip, IepPlanStatus, IepWeekPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
+import { IepEvidenceState, IepGoalStatus, IepOutstanding, IepOverviewReason, IepNoteField, IepPlanBoardSkip, IepPlanStatus, IepWeekPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md.
@@ -34,6 +34,8 @@ export const iepGoalSchema = z.object({
 export const iepNoteSchema = z.object({
   id: z.uuid(),
   goal_id: z.uuid().nullable(),
+  // The part of the goal a plan sent back asks to revise.
+  field: z.enum(IepNoteField).nullable().optional(),
   text: z.string().min(1).max(LIMITS.IEP_NOTE_MAX),
   author: z.string().max(LIMITS.EMAIL_MAX),
   created_at: z.string(),
@@ -254,6 +256,8 @@ export const iepPlanBoardSchema = z.object({
       previous_goal_count: z.number().int().min(0),
       week_status: z.enum(IepWeekPlanStatus),
       week_version: z.number().int().min(0),
+      week_goals: z.array(z.object({ id: z.uuid(), goal_text: z.string().max(LIMITS.IEP_TEXT_MAX) })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10),
+      revision_notes: z.array(z.object({ id: z.uuid(), goal_text: z.string().max(LIMITS.IEP_TEXT_MAX).nullable(), field: z.enum(IepNoteField).nullable(), text: z.string().max(LIMITS.IEP_NOTE_MAX) })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10),
     }),
   ),
 });

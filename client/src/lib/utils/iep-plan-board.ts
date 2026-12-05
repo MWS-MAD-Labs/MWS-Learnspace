@@ -1,5 +1,5 @@
 import { IepPlanBoardSkipLabel, IepPlanBoardText, IepWeekPlanStatusLabel } from "#lib/constants/copy.ts";
-import { IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
+import { IepNoteField, IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { weekLabel } from "#lib/utils/iep-evidence.ts";
@@ -115,3 +115,28 @@ export const canDecidePlans = (permissions: readonly string[]) => permissions.in
 export const canSubmitRow = (row: Pick<IepPlanBoardRow, "week_status" | "active_goal_count">, permissions: readonly string[]) =>
   canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED) && row.active_goal_count > 0;
 export const canDecideRow = (row: Pick<IepPlanBoardRow, "week_status">, permissions: readonly string[]) => canDecidePlans(permissions) && row.week_status === IepWeekPlanStatus.IN_REVIEW;
+
+export const NOTE_FIELD_LABEL: Record<IepNoteField, IepPlanBoardText> = {
+  [IepNoteField.GOAL]: IepPlanBoardText.REVISION_GOAL,
+  [IepNoteField.STRATEGY]: IepPlanBoardText.REVISION_STRATEGY,
+  [IepNoteField.BOTH]: IepPlanBoardText.REVISION_BOTH,
+};
+
+export const NOTE_FIELD_OPTIONS = Object.values(IepNoteField).map((value) => ({ value, label: NOTE_FIELD_LABEL[value] }));
+
+// What the coordinator says about each goal of a plan sent back: whether it is to be revised, which part, and why.
+export type RevisionForm = Record<string, { selected: boolean; field: IepNoteField; text: string }>;
+
+export const emptyRevision = (goals: readonly { id: string }[]): RevisionForm => Object.fromEntries(goals.map((goal) => [goal.id, { selected: false, field: IepNoteField.BOTH, text: "" }]));
+
+const chosen = (form: RevisionForm) => Object.entries(form).filter(([, item]) => item.selected);
+
+// A plan can be sent back when at least one goal is chosen and each chosen goal says what to change.
+export const canSendBack = (form: RevisionForm, sending: boolean) => !sending && chosen(form).length > 0 && chosen(form).every(([, item]) => item.text.trim() !== "");
+
+export const revisionItems = (form: RevisionForm) => chosen(form).map(([goal_id, item]) => ({ goal_id, field: item.field, text: item.text.trim() }));
+
+// The notes still open from a plan sent back, as the rows of a list popover.
+export const revisionListGroups = (notes: IepPlanBoardRow["revision_notes"]) => [
+  { items: notes.map((note) => ({ label: `${note.goal_text ?? IepPlanBoardText.REVISION_UNKNOWN_GOAL}${note.field ? ` (${NOTE_FIELD_LABEL[note.field]})` : ""}`, hint: note.text })) },
+];

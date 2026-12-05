@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekSubmitPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -26,6 +26,8 @@ const row = (id: string, name: string, over: Partial<IepPlanBoardRow> = {}): Iep
   previous_goal_count: 0,
   week_status: "DRAFT" as never,
   week_version: 0,
+  week_goals: [],
+  revision_notes: [],
   ...over,
 });
 const ROWS = [row(A, "Alya Putri"), row(B, "Budi Santoso"), row(C, "Citra Dewi", { fillable: false, plan_status: "READY" as never })];
@@ -99,6 +101,26 @@ describe("why Apply Goals is off", () => {
   });
 });
 
+describe("what to revise in a plan sent back", () => {
+  const goals = [{ id: "g1" }, { id: "g2" }];
+
+  it("needs a goal chosen and a note for each chosen goal", () => {
+    const form = emptyRevision(goals);
+    expect(canSendBack(form, false)).toBe(false);
+    form.g1!.selected = true;
+    expect(canSendBack(form, false)).toBe(false);
+    form.g1!.text = " Make it concrete ";
+    expect(canSendBack(form, false)).toBe(true);
+    expect(canSendBack(form, true)).toBe(false);
+    expect(revisionItems(form)).toEqual([{ goal_id: "g1", field: "BOTH", text: "Make it concrete" }]);
+  });
+
+  it("lists the open notes with the part to revise", () => {
+    const groups = revisionListGroups([{ id: "n1", goal_text: "Greets", field: "STRATEGY" as never, text: "Be concrete" }]);
+    expect(groups[0]!.items).toEqual([{ label: "Greets (Strategy and Support)", hint: "Be concrete" }]);
+  });
+});
+
 describe("the plans of a week", () => {
   const WRITE = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
   const MANAGE = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
@@ -155,11 +177,12 @@ describe("the Plan tab", () => {
     expect((fetchMock.mock.calls as unknown as [string][]).some(([url]) => String(url).endsWith(`/week-plans/${week}/submit`))).toBe(true);
   });
 
-  it("shows the coordinator the plans to decide on and no group editor, and asks before sending one back", async () => {
+  it("shows the coordinator the plans to decide on and no group editor, and sends one back with what to revise", async () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE] });
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
-    const rows = [row(A, "Alya Putri", { active_goal_count: 2, week_status: "IN_REVIEW" as never, week_version: 3 })];
+    const goalId = "7a000000-0000-4000-8000-0000000000c1";
+    const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate" }] })];
     const fetchMock = mockApi({
       [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows })],
       [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "REVISION_REQUESTED" }] })],
@@ -168,14 +191,18 @@ describe("the Plan tab", () => {
     render(Board);
 
     await userEvent.click(await screen.findByRole("button", { name: "Request Revision" }));
-    await waitFor(() => expect(confirm.request).not.toBeNull());
-    confirm.answer(true);
+    const sendBack = await screen.findByRole("button", { name: "Send Back" });
+    expect(sendBack).toBeDisabled();
+    await userEvent.click(screen.getByLabelText(/Greets a classmate/));
+    await userEvent.type(await screen.findByLabelText("What to change"), "Make the strategy concrete");
+    await waitFor(() => expect(sendBack).toBeEnabled());
+    await userEvent.click(sendBack);
 
     expect(await screen.findByText("Revision Requested")).toBeInTheDocument();
     expect(screen.queryByText("Everyone Not Named")).toBeNull();
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const post = calls.find(([url]) => String(url).endsWith("/decision"));
-    expect(JSON.parse(String(post![1].body))).toEqual({ decision: "REQUEST_REVISION", expected_version: 3 });
+    expect(JSON.parse(String(post![1].body))).toEqual({ decision: "REQUEST_REVISION", expected_version: 3, items: [{ goal_id: goalId, field: "BOTH", text: "Make the strategy concrete" }] });
   });
 
   it("lists the plans of the month and keeps Apply Goals off until the goals are written", async () => {

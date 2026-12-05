@@ -1,4 +1,4 @@
-import type { Prisma, SpecialNeedType } from "../generated/prisma/client";
+import type { IepNoteField, Prisma, SpecialNeedType } from "../generated/prisma/client";
 import { IepEvidenceState, IepOutstanding, IepPlanStatus } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
 import { closingOf, daysInWeek, weekOfDay, type CalendarSemester, type CalendarWeek, type IepClosing } from "../utils/iep-calendar";
@@ -37,6 +37,7 @@ export type IepNoteResponse = {
   id: string;
   // Null for a note on the whole plan.
   goal_id: string | null;
+  field: IepNoteField | null;
   text: string;
   author: string;
   created_at: string;
