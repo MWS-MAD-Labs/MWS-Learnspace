@@ -3,14 +3,15 @@
   import { isClamped } from "#lib/utils/iep-report.ts";
 
   // A long text cut to a few lines, with a button that opens the whole. A short text is shown whole, with no button.
-  let { text, lines = 3, expandable = true }: { text: string; lines?: number; expandable?: boolean } = $props();
+  // `wide` lets the text fill the width it is given, for a cell or a block that has the room.
+  let { text, lines = 3, expandable = true, wide = false }: { text: string; lines?: number; expandable?: boolean; wide?: boolean } = $props();
 
   let open = $state(false);
   const clamped = $derived(isClamped(text));
 </script>
 
 <span class="clamp">
-  <span class="text" class:cut={clamped && !open} style:--lines={lines} title={clamped && !expandable ? text : undefined}>{text}</span>
+  <span class="text" class:cut={clamped && !open} class:wide style:--lines={lines} title={clamped && !expandable ? text : undefined}>{text}</span>
   {#if clamped && expandable}
     <button type="button" class="more" aria-expanded={open} onclick={() => (open = !open)}>{open ? IepReportText.SHOW_LESS : IepReportText.READ_MORE}</button>
   {/if}
@@ -30,6 +31,10 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
     line-height: 1.6;
+
+    &.wide {
+      max-width: none;
+    }
 
     &.cut {
       display: -webkit-box;

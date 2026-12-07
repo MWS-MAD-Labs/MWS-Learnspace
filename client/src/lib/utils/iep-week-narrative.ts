@@ -1,5 +1,6 @@
 import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import type { TableColumn } from "#lib/constants/ui.ts";
 import type { IepWeekNarrative, IepWeekNarrativeGroup } from "#lib/validation/iep.ts";
 
 export const newNarrativeGroup = (key: string, isRest: boolean): IepWeekNarrativeGroup => ({
@@ -52,6 +53,22 @@ export const narrativeRequest = (groups: readonly IepWeekNarrativeGroup[]): IepW
       special_note: group.special_note?.trim() ? group.special_note.trim() : null,
       home_school_points: group.home_school_points.map((point) => point.trim()).filter((point) => point !== ""),
     }));
+
+// The saved words turned sideways: a row for each thing written, a column for each group.
+export type NarrativeFieldKey = "students" | "outcome" | "strengths" | "challenges" | "note" | "home";
+export const NARRATIVE_FIELDS: { key: NarrativeFieldKey; label: string }[] = [
+  { key: "students", label: IepWeekNarrativeText.COL_STUDENTS },
+  { key: "outcome", label: IepWeekNarrativeText.COL_OUTCOME },
+  { key: "strengths", label: IepWeekNarrativeText.COL_STRENGTHS },
+  { key: "challenges", label: IepWeekNarrativeText.COL_CHALLENGES },
+  { key: "note", label: IepWeekNarrativeText.COL_NOTE },
+  { key: "home", label: IepWeekNarrativeText.COL_HOME },
+];
+
+export const narrativeColumns = (rows: readonly NarrativeSavedRow[]): TableColumn[] => [
+  { key: "field", label: IepWeekNarrativeText.COL_FIELD, width: "9rem" },
+  ...rows.map((row) => ({ key: row.key, label: row.title })),
+];
 
 export type NarrativeSavedRow = { key: string; title: string; students: string[]; group: IepWeekNarrativeGroup };
 

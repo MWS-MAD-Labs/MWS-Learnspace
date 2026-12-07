@@ -103,11 +103,12 @@ describe("the outcome of the week", () => {
 
   const saved = [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "Greeted a classmate", strengths: "", challenges: "", special_note: null, home_school_points: ["Practice"] }];
 
-  it("reads what is saved as a block for each group, with a dash for what is empty, and Edit opens the form and Cancel puts it back", async () => {
+  it("reads what is saved as a table with a column for each group, with a dash for what is empty, and Edit opens the form and Cancel puts it back", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data(saved, 1))] });
     render(Narrative, { week });
 
-    expect(await screen.findByRole("article", { name: "Everyone" })).toBeInTheDocument();
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Everyone" })).toBeInTheDocument();
     expect(screen.getByText("Practice")).toBeInTheDocument();
     expect(screen.getByText("Greeted a classmate")).toBeInTheDocument();
     expect(screen.getAllByText("-").length).toBeGreaterThan(0);
