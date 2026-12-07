@@ -218,7 +218,6 @@ export enum NarrativeCommand {
 // The documents a unit sets the review phases of: the narrative of a class, and the narrative of each kind of IEP report.
 export enum ReviewKind {
   CLASS_REPORT = "CLASS_REPORT",
-  IEP_WEEKLY = "IEP_WEEKLY",
   IEP_MONTHLY = "IEP_MONTHLY",
   IEP_MID_SEMESTER = "IEP_MID_SEMESTER",
   IEP_SEMESTER = "IEP_SEMESTER",
@@ -226,7 +225,6 @@ export enum ReviewKind {
 
 export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
   [ReviewKind.CLASS_REPORT]: "Class Report",
-  [ReviewKind.IEP_WEEKLY]: "IEP Weekly",
   [ReviewKind.IEP_MONTHLY]: "IEP Monthly",
   [ReviewKind.IEP_MID_SEMESTER]: "IEP Mid Semester",
   [ReviewKind.IEP_SEMESTER]: "IEP Semester",

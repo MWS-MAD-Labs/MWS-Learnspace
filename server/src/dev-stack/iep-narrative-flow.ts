@@ -1,5 +1,5 @@
 import { IepReviewCommand } from "../constants/iep";
-import { IEP_REVIEW_KIND, type IepNarrativePart } from "../constants/iep-narrative";
+import { IEP_REVIEW_KIND, isNarrativeReport, type IepNarrativePart } from "../constants/iep-narrative";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepReportNarrativeService } from "../service/iep-report-narrative-service";
@@ -12,6 +12,7 @@ export async function ensureIepPhases(reportId: string, writer: AuthPrincipal, r
   const report = await prismaClient.iepReport.findUniqueOrThrow({ where: { id: reportId }, select: { report_type: true, student: { select: { class: { select: { grade: { select: { unit_id: true } } } } } } } });
   const unitId = report.student.class?.grade.unit_id;
   if (!unitId) throw new Error("The student has no class, so no unit to review in");
+  if (!isNarrativeReport(report.report_type)) throw new Error("A weekly report is approved with its plan, it has no review");
   const kind = IEP_REVIEW_KIND[report.report_type];
   if ((await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind } })) > 0) return;
   for (const [position, people] of reviewers.entries()) {

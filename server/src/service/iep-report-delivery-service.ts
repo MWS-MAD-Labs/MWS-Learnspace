@@ -27,13 +27,15 @@ export class IepReportDeliveryService {
     return { delivery_state: null, send_on: null, delivery_note: null };
   }
 
-  // The job: sends the reports whose day has come, on behalf of the coordinator who approved each. A report that cannot go is marked failed with
+  // The job: sends the reports whose day has come, on behalf of the coordinator who approved each (for a weekly report, the plan of its week). A report that cannot go is marked failed with
   // the reason, never left scheduled to fail every hour. Returns how many went.
   static async run(today: string): Promise<number> {
     const due = await prismaClient.iepReport.findMany({
       where: { report_type: { in: [...DELIVERED_BY_SCHEDULE] }, status: IepReportStatus.APPROVED, delivery_state: IepDeliveryState.SCHEDULED, send_on: { lte: parseIsoDate(today) } },
       select: {
         id: true,
+        plan_id: true,
+        period_start: true,
         reviews: { where: { decision: IepReviewDecision.COORDINATOR_APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } },
         // A report approved through its narrative goes in the name of the reviewer who approved last.
         narrative: { select: { reviews: { where: { decision: IepNarrativeDecision.APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } } } },
@@ -41,7 +43,9 @@ export class IepReportDeliveryService {
     });
     let sent = 0;
     for (const report of due) {
-      const approver = report.narrative?.reviews[0]?.actor_id ?? report.reviews[0]?.actor_id;
+      // A weekly report is approved with the plan of its week, so it goes in the name of the coordinator who approved that plan.
+      const planned = report.plan_id ? (await prismaClient.iepWeekPlan.findUnique({ where: { plan_id_week_starting: { plan_id: report.plan_id, week_starting: report.period_start } }, select: { decided_by_id: true } }))?.decided_by_id : null;
+      const approver = report.narrative?.reviews[0]?.actor_id ?? report.reviews[0]?.actor_id ?? planned;
       try {
         if (!approver) throw new ResponseError(409, IepErrorMessage.DELIVERY_NOTE_FAILED);
         await IepReportPublicationService.issue(report.id, null, approver);

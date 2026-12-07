@@ -299,7 +299,7 @@ describe("the reports of a period of all the students", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data!.items).toHaveLength(1);
-    expect(res.body.data!.items[0]).toMatchObject({ status: "GENERATED", narrative: { status: null, done: 0, total: 4 } });
+    expect(res.body.data!.items[0]).toMatchObject({ status: "GENERATED", narrative: { status: null, done: 0, total: 0 } });
     expect((await call("GET", "/api/iep/report-queue?period_start=soon", await signIn(teacherTwo, WRITER))).status).toBe(400);
   });
 

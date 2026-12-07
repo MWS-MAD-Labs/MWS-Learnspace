@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { IepErrorMessage, IepReviewCommand } from "../constants/iep";
-import { IEP_NARRATIVE_PARTS, IepNarrativeErrorMessage, IepNarrativePart } from "../constants/iep-narrative";
+import { IEP_NARRATIVE_PARTS, IepNarrativeErrorMessage, IepNarrativePart, type NarrativeReportType } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
-import type { IepReportType } from "../generated/prisma/client";
 
 const text = (max: number) => z.string().trim().max(max);
 const point = (max: number) => z.string().trim().min(1).max(max);
@@ -31,7 +30,7 @@ export class IepReportNarrativeValidation {
   static readonly SAVE = z.object({ expected_version: z.number().int().positive(), value: z.unknown() }).strict();
 
   // The words of a card, checked for the card and the kind of report it is on.
-  static value(type: IepReportType, part: IepNarrativePart, value: unknown): { ok: true; data: unknown } | { ok: false; message: string } {
+  static value(type: NarrativeReportType, part: IepNarrativePart, value: unknown): { ok: true; data: unknown } | { ok: false; message: string } {
     if (!IEP_NARRATIVE_PARTS[type].includes(part)) return { ok: false, message: IepNarrativeErrorMessage.PART_NOT_FOR_REPORT };
     const parsed = VALUE[part].safeParse(value);
     return parsed.success ? { ok: true, data: parsed.data } : { ok: false, message: parsed.error.issues[0]?.message ?? IepNarrativeErrorMessage.INVALID_VALUE };

@@ -124,17 +124,17 @@ describe("the report subjects page", () => {
   });
 
   it("sets the phases for each type of report on its own, and keeps the type fixed while something is unsaved", async () => {
-    const withIep = { ...setup(), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [{ kind: "IEP_WEEKLY", phases: [{ position: 0, reviewers: [{ id: BUDI, name: "Budi Reviewer" }] }] }] }] };
+    const withIep = { ...setup(), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [{ kind: "IEP_MONTHLY", phases: [{ position: 0, reviewers: [{ id: BUDI, name: "Budi Reviewer" }] }] }] }] };
     const fetchMock = mockApi({
       [ApiPath.GRADES]: [ok(withIep)],
       [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer" }])],
-      [unitReviewCandidatesPath(UNIT, "IEP_WEEKLY")]: [ok([{ id: ANA, name: "Ana Reviewer" }, { id: BUDI, name: "Budi Reviewer" }])],
+      [unitReviewCandidatesPath(UNIT, "IEP_MONTHLY")]: [ok([{ id: ANA, name: "Ana Reviewer" }, { id: BUDI, name: "Budi Reviewer" }])],
       [unitReviewChainPath(UNIT)]: [ok({})],
     });
     render(Page);
     expect(await screen.findByText("No phases yet for this report type.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Report Type/ }));
-    await userEvent.click(await screen.findByRole("option", { name: "IEP Weekly" }));
+    await userEvent.click(await screen.findByRole("option", { name: "IEP Monthly" }));
     // The saved phase of that type is shown, and nothing is saved yet.
     expect(await screen.findByText("Phase 1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
@@ -145,7 +145,7 @@ describe("the report subjects page", () => {
     await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
-    await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "IEP_WEEKLY", phases: [{ reviewer_ids: [BUDI] }, { reviewer_ids: [ANA] }] }));
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "IEP_MONTHLY", phases: [{ reviewer_ids: [BUDI] }, { reviewer_ids: [ANA] }] }));
   });
 });
 

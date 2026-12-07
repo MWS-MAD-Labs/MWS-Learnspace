@@ -1,5 +1,5 @@
 import { IepErrorMessage, IepReportQueue } from "../constants/iep";
-import { IepAction, IepEvidenceReview, IepEvidenceStatus, IepGoalStatus, IepNarrativeStatus, IepReportStatus, type IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepEvidenceReview, IepEvidenceStatus, IepGoalStatus, IepNarrativeStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { formatIsoDate, parseIsoDate } from "../utils/date";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -8,14 +8,14 @@ import type { IepReportQueueQuery } from "../validation/iep-report-validation";
 import { IepAccessService } from "./iep-access-service";
 import { LIMITS } from "../constants/limits";
 import { log } from "./iep-evidence-service";
-import { IEP_NARRATIVE_PARTS, IEP_REVIEW_KIND } from "../constants/iep-narrative";
+import { IEP_NARRATIVE_PARTS, IEP_REVIEW_KIND, isNarrativeReport } from "../constants/iep-narrative";
 import { ReviewChainService } from "./review-chain-service";
 import { staleIds, toItem } from "./iep-report-query";
 
 // The ids of the reports that wait for this person: in review, in a phase of the unit where they are a reviewer who has not approved yet.
 export async function awaitingReportIds(principal: AuthPrincipal): Promise<string[]> {
   const rows = await prismaClient.iepReport.findMany({
-    where: { status: IepReportStatus.EDITOR_REVIEW, narrative: { is: { status: IepNarrativeStatus.EDITOR_REVIEW } }, student: await IepAccessService.reach(principal) },
+    where: { status: IepReportStatus.EDITOR_REVIEW, report_type: { not: IepReportType.WEEKLY }, narrative: { is: { status: IepNarrativeStatus.EDITOR_REVIEW } }, student: await IepAccessService.reach(principal) },
     select: { id: true, report_type: true, student: { select: { class: { select: { grade: { select: { unit_id: true } } } } } }, narrative: { select: { review_phase: true, approvals: { where: { user_id: principal.user.id }, select: { phase: true } } } } },
     take: LIMITS.IEP_REVIEW_AWAITING_MAX,
   });
@@ -23,6 +23,7 @@ export async function awaitingReportIds(principal: AuthPrincipal): Promise<strin
   const ids: string[] = [];
   for (const row of rows) {
     const unitId = row.student.class?.grade.unit_id ?? null;
+    if (!isNarrativeReport(row.report_type)) continue;
     const kind = IEP_REVIEW_KIND[row.report_type];
     const key = `${unitId}:${kind}`;
     if (!chains.has(key)) chains.set(key, await ReviewChainService.forUnit(unitId, kind));
@@ -84,7 +85,7 @@ export class IepReportReviewService {
     return {
       items: rows.map((row) => {
         const narrative = narrativeOf.get(row.id);
-        return { ...toItem(row, stale), narrative: { status: narrative?.status ?? null, done: narrative?.sections.length ?? 0, total: IEP_NARRATIVE_PARTS[row.report_type].length } };
+        return { ...toItem(row, stale), narrative: { status: narrative?.status ?? null, done: narrative?.sections.length ?? 0, total: isNarrativeReport(row.report_type) ? IEP_NARRATIVE_PARTS[row.report_type].length : 0 } };
       }),
       paging: { page: query.page, size: query.size, total, total_pages: Math.ceil(total / query.size) },
     };

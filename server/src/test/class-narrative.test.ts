@@ -303,22 +303,22 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(await approvals()).toBe(0);
     expect((await read()).review.phase).toBe(0);
     // Phases are kept per kind of document: those of the IEP do not touch those of the class report, and a reviewer of the IEP must read the IEP.
-    const iepChain = (ids: string[]) => call<{ kind: string }>("PUT", chain, editor, { kind: "IEP_WEEKLY", ...phases(ids) }, EDITOR);
+    const iepChain = (ids: string[]) => call<{ kind: string }>("PUT", chain, editor, { kind: "IEP_MONTHLY", ...phases(ids) }, EDITOR);
     expect((await iepChain([viceId])).status).toBe(400);
     await prismaClient.user.updateMany({ where: { id: viceId }, data: { permissions: { push: Permission.IEP_READ } } });
     const saved = await iepChain([viceId]);
-    expect([saved.status, saved.body.data?.kind]).toEqual([200, "IEP_WEEKLY"]);
-    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_WEEKLY" } })).toBe(1);
+    expect([saved.status, saved.body.data?.kind]).toEqual([200, "IEP_MONTHLY"]);
+    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(1);
     expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "CLASS_REPORT" } })).toBe(1);
     // The same person may review a class report and an IEP report: one phase list per kind.
     const both = await call<{ kind: string }>("PUT", chain, editor, phases([editorId, viceId]), EDITOR);
     expect(both.status).toBe(200);
-    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_WEEKLY" } })).toBe(1);
-    const iepCandidates = await call<{ id: string }[]>("GET", `/api/units/${unitId}/review-candidates?kind=IEP_WEEKLY`, editor, undefined, EDITOR);
+    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(1);
+    const iepCandidates = await call<{ id: string }[]>("GET", `/api/units/${unitId}/review-candidates?kind=IEP_MONTHLY`, editor, undefined, EDITOR);
     expect(iepCandidates.body.data!.map((row) => row.id)).toContain(viceId);
     expect(iepCandidates.body.data!.map((row) => row.id)).not.toContain(homeroomId);
     expect((await call("GET", `/api/units/${unitId}/review-candidates?kind=NOPE`, editor, undefined, EDITOR)).status).toBe(400);
-    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "IEP_WEEKLY" } });
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } });
     await call("PUT", chain, editor, phases([editorId]), EDITOR);
     // A unit with no phases has one, held by whoever manages reports, and one approval passes it.
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });

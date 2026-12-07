@@ -3,26 +3,32 @@ import { IepNarrativePart, IepReportType, ReviewKind } from "../generated/prisma
 // The documents whose review a unit sets phases for, and the cards of an IEP narrative: both live in the schema.
 export { IepNarrativePart, ReviewKind } from "../generated/prisma/client";
 
-export const IEP_REVIEW_KIND: Record<IepReportType, ReviewKind> = {
-  [IepReportType.WEEKLY]: ReviewKind.IEP_WEEKLY,
+// A weekly report is approved with the plan of its week, so it has no narrative and no review of its own.
+export type NarrativeReportType = Exclude<IepReportType, typeof IepReportType.WEEKLY>;
+export const isNarrativeReport = (type: IepReportType): type is NarrativeReportType => type !== IepReportType.WEEKLY;
+
+// The documents a unit sets the review phases of: the weekly report is not one of them.
+export const REVIEW_KINDS = [ReviewKind.CLASS_REPORT, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER] as const;
+
+export const IEP_REVIEW_KIND: Record<NarrativeReportType, ReviewKind> = {
   [IepReportType.MONTHLY]: ReviewKind.IEP_MONTHLY,
   [IepReportType.MID_SEMESTER]: ReviewKind.IEP_MID_SEMESTER,
   [IepReportType.SEMESTER]: ReviewKind.IEP_SEMESTER,
 };
 
 // The cards of each kind of report, in the order they are shown.
-export const IEP_NARRATIVE_PARTS: Record<IepReportType, readonly IepNarrativePart[]> = {
-  [IepReportType.WEEKLY]: [IepNarrativePart.STRENGTHS, IepNarrativePart.CHALLENGES, IepNarrativePart.SPECIAL_NOTE, IepNarrativePart.HOME_SCHOOL_POINTS],
+export const IEP_NARRATIVE_PARTS: Record<NarrativeReportType, readonly IepNarrativePart[]> = {
   [IepReportType.MONTHLY]: [IepNarrativePart.NARRATIVE, IepNarrativePart.GOAL_NOTES, IepNarrativePart.RECOMMENDATIONS],
   [IepReportType.MID_SEMESTER]: [IepNarrativePart.NARRATIVE, IepNarrativePart.GOAL_NOTES, IepNarrativePart.RECOMMENDATIONS],
   [IepReportType.SEMESTER]: [IepNarrativePart.NARRATIVE, IepNarrativePart.GOAL_NOTES, IepNarrativePart.RECOMMENDATIONS],
 };
 
 export enum IepNarrativeErrorMessage {
-  INVALID_KIND = "Kind must be CLASS_REPORT, IEP_WEEKLY, IEP_MONTHLY, IEP_MID_SEMESTER or IEP_SEMESTER",
+  INVALID_KIND = "Kind must be CLASS_REPORT, IEP_MONTHLY, IEP_MID_SEMESTER or IEP_SEMESTER",
   INVALID_PART = "Unknown part of the narrative",
   PART_NOT_FOR_REPORT = "This part is not written for this kind of report",
   INVALID_VALUE = "The value does not fit this part",
+  WEEKLY_NOT_REVIEWED = "A weekly report is approved with the plan of its week, it has no narrative to review",
   BY_NARRATIVE = "This report is reviewed through its narrative",
   NOT_SENDABLE = "Only a generated report, or one that needs a revision, can be sent for review",
   NO_REVIEWERS = "This unit has no reviewers for this report yet",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { IepReviewCommand } from "../constants/iep";
-import { IEP_NARRATIVE_PARTS, IepNarrativePart, IEP_REVIEW_KIND, ReviewKind } from "../constants/iep-narrative";
+import { IEP_NARRATIVE_PARTS, IepNarrativePart, IEP_REVIEW_KIND, ReviewKind, isNarrativeReport, type NarrativeReportType } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
 import { IepReportType } from "../generated/prisma/client";
 import { ClassNarrativeValidation as Phases } from "../validation/class-narrative-validation";
@@ -8,28 +8,21 @@ import { IepReportNarrativeValidation as V } from "../validation/iep-report-narr
 
 const GOAL = "11111111-1111-4111-8111-111111111111";
 const USER = "22222222-2222-4222-8222-222222222222";
-const ok = (type: IepReportType, part: IepNarrativePart, value: unknown) => V.value(type, part, value).ok;
+const ok = (type: NarrativeReportType, part: IepNarrativePart, value: unknown) => V.value(type, part, value).ok;
 
 describe("IEP narrative validation", () => {
   it("knows the cards of each kind of report and a review kind for each", () => {
-    expect(IEP_NARRATIVE_PARTS.WEEKLY).toEqual([IepNarrativePart.STRENGTHS, IepNarrativePart.CHALLENGES, IepNarrativePart.SPECIAL_NOTE, IepNarrativePart.HOME_SCHOOL_POINTS]);
+    expect("WEEKLY" in IEP_NARRATIVE_PARTS).toBe(false);
     expect(IEP_NARRATIVE_PARTS.MID_SEMESTER).toContain(IepNarrativePart.GOAL_NOTES);
     expect(IEP_NARRATIVE_PARTS.MONTHLY).toContain(IepNarrativePart.GOAL_NOTES);
     expect(IEP_NARRATIVE_PARTS.SEMESTER).toContain(IepNarrativePart.GOAL_NOTES);
-    expect(Object.values(IepReportType).map((type) => IEP_REVIEW_KIND[type])).toEqual([ReviewKind.IEP_WEEKLY, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER]);
+    expect(Object.values(IepReportType).filter(isNarrativeReport).map((type) => IEP_REVIEW_KIND[type])).toEqual([ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER]);
   });
 
   it("takes the words of a card within its limits and only for a report that has the card", () => {
     expect(ok("MONTHLY", IepNarrativePart.NARRATIVE, "Words.")).toBe(true);
     expect(ok("MONTHLY", IepNarrativePart.NARRATIVE, "x".repeat(LIMITS.IEP_NARRATIVE_MAX + 1))).toBe(false);
     expect(ok("MONTHLY", IepNarrativePart.NARRATIVE, 5)).toBe(false);
-    expect(ok("WEEKLY", IepNarrativePart.NARRATIVE, "Words.")).toBe(false);
-    expect(ok("MONTHLY", IepNarrativePart.STRENGTHS, "Words.")).toBe(false);
-    expect(ok("WEEKLY", IepNarrativePart.STRENGTHS, "x".repeat(LIMITS.IEP_EVIDENCE_TEXT_MAX + 1))).toBe(false);
-    expect(ok("WEEKLY", IepNarrativePart.SPECIAL_NOTE, "")).toBe(true);
-    expect(ok("WEEKLY", IepNarrativePart.HOME_SCHOOL_POINTS, ["Read together."])).toBe(true);
-    expect(ok("WEEKLY", IepNarrativePart.HOME_SCHOOL_POINTS, ["Two\nlines."])).toBe(false);
-    expect(ok("WEEKLY", IepNarrativePart.HOME_SCHOOL_POINTS, Array.from({ length: LIMITS.IEP_POINTS_MAX + 1 }, () => "x"))).toBe(false);
     expect(ok("SEMESTER", IepNarrativePart.RECOMMENDATIONS, ["Practice at home."])).toBe(true);
     expect(ok("SEMESTER", IepNarrativePart.RECOMMENDATIONS, [""])).toBe(false);
     expect(ok("SEMESTER", IepNarrativePart.RECOMMENDATIONS, Array.from({ length: LIMITS.IEP_RECOMMENDATIONS_MAX + 1 }, () => "x"))).toBe(false);
@@ -59,7 +52,7 @@ describe("IEP narrative validation", () => {
   it("takes the phases of a unit for a kind of document, the class report when none is named", () => {
     const body = (extra: object) => ({ phases: [{ reviewer_ids: [USER] }], ...extra });
     expect(Phases.SET_PHASES.parse(body({})).kind).toBe(ReviewKind.CLASS_REPORT);
-    expect(Phases.SET_PHASES.parse(body({ kind: "IEP_WEEKLY" })).kind).toBe(ReviewKind.IEP_WEEKLY);
+    expect(Phases.SET_PHASES.safeParse(body({ kind: "IEP_WEEKLY" })).success).toBe(false);
     expect(Phases.SET_PHASES.safeParse(body({ kind: "OTHER" })).success).toBe(false);
     expect(Phases.CANDIDATES_QUERY.parse({}).kind).toBe(ReviewKind.CLASS_REPORT);
     expect(Phases.CANDIDATES_QUERY.parse({ kind: "IEP_SEMESTER" }).kind).toBe(ReviewKind.IEP_SEMESTER);

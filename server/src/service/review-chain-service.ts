@@ -1,6 +1,7 @@
 import { ResponseError } from "../error/response-error";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
+import { REVIEW_KINDS } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
 import { ClassNarrativeStatus, ReviewKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -30,7 +31,7 @@ export class ReviewChainService {
 
   // Every kind of document of a unit with its phases, in the order of the kinds; a kind with none has an empty list.
   static chains(rows: PhaseRow[] | undefined) {
-    return Object.values(ReviewKind).map((kind) => ({ kind, phases: ReviewChainService.read(rows?.filter((row) => row.kind === kind)).phases }));
+    return REVIEW_KINDS.map((kind) => ({ kind, phases: ReviewChainService.read(rows?.filter((row) => row.kind === kind)).phases }));
   }
 
   static async forUnit(unitId: string | null, kind: ReviewKind = ReviewKind.CLASS_REPORT): Promise<ReviewChain> {

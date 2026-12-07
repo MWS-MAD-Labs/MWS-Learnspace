@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
 import { ClassReportKind } from "../generated/prisma/client";
-import { IepNarrativeErrorMessage, ReviewKind } from "../constants/iep-narrative";
+import { IepNarrativeErrorMessage, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
 import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
@@ -86,7 +86,7 @@ export class ClassNarrativeValidation {
   // The phases a unit uses, one after the other: each holds its reviewers, and a user is in only one phase, once.
   static readonly SET_PHASES = z
     .object({
-      kind: z.enum(ReviewKind, { error: IepNarrativeErrorMessage.INVALID_KIND }).default(ReviewKind.CLASS_REPORT),
+      kind: z.enum(REVIEW_KINDS, { error: IepNarrativeErrorMessage.INVALID_KIND }).default(ReviewKind.CLASS_REPORT),
       phases: z
         .array(z.object({ reviewer_ids: z.array(z.uuid(ClassNarrativeErrorMessage.INVALID_REVIEWER_ID)).min(1, ClassNarrativeErrorMessage.PHASE_EMPTY).max(LIMITS.REVIEWERS_PER_PHASE_MAX) }).strict())
         .min(1)
@@ -99,7 +99,7 @@ export class ClassNarrativeValidation {
     }, { message: ClassNarrativeErrorMessage.REVIEWER_REPEATED, path: ["phases"] });
 
   // Who can be picked as a reviewer depends on the kind of document.
-  static readonly CANDIDATES_QUERY = z.object({ kind: z.enum(ReviewKind, { error: IepNarrativeErrorMessage.INVALID_KIND }).default(ReviewKind.CLASS_REPORT) }).strict();
+  static readonly CANDIDATES_QUERY = z.object({ kind: z.enum(REVIEW_KINDS, { error: IepNarrativeErrorMessage.INVALID_KIND }).default(ReviewKind.CLASS_REPORT) }).strict();
 
   static readonly UNIT_PARAMS = z.object({ id: z.uuid() }).strict();
 

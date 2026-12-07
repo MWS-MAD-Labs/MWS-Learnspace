@@ -40,9 +40,6 @@ async function store(tx: Prisma.TransactionClient, existing: ReportCore | null, 
 // Reports are made by the system as the work is done: the weekly one when the week is submitted, the monthly, mid semester and
 // semester ones from the weekly reports the coordinator approved. Nobody asks for them, and the SE teacher only sends them for review.
 export class IepReportAutomationService {
-  // Whether a weekly report is approved with its plan. The tests of the review that the API still holds for a weekly report turn it off.
-  static settling = true;
-
   // Builds or builds again the weekly report of a plan from its submitted evidence. Returns whether it wrote one. A report in
   // review, or one whose evidence did not change, is left as it is.
   // A plan holds the weeks of a month and each week has its report: `week` is the first day of the one to build, the first week of the plan
@@ -75,7 +72,6 @@ export class IepReportAutomationService {
   // The weekly report is approved with the plan of its week: once the evidence of the week was submitted (the report exists) and the coordinator approved
   // the plan of the week, in either order. Its narrative is the notes written in the week, so no review of its own is held. Returns whether it was approved.
   static async settleWeekly(planId: string, week: string): Promise<boolean> {
-    if (!IepReportAutomationService.settling) return false;
     const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
     if (!plan) return false;
     const from = parseIsoDate(week);

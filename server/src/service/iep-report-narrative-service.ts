@@ -1,10 +1,8 @@
 import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage, IepReviewCommand, isDeliveredBySchedule } from "../constants/iep";
-import { IEP_NARRATIVE_PARTS, IEP_REVIEW_KIND, IepNarrativeErrorMessage } from "../constants/iep-narrative";
-import { LIMITS } from "../constants/limits";
+import { IEP_NARRATIVE_PARTS, IEP_REVIEW_KIND, IepNarrativeErrorMessage, isNarrativeReport, type NarrativeReportType } from "../constants/iep-narrative";
 import { ResponseError } from "../error/response-error";
 import { IepNarrativeDecision, IepNarrativePart, IepNarrativeStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
-import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepReportSnapshot } from "../model/iep-report-model";
@@ -15,18 +13,16 @@ import type { IepNarrativeDecisionRequest, IepNarrativeSaveRequest } from "../va
 import { IepReportNarrativeValidation } from "../validation/iep-report-narrative-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
-import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepReportDeliveryService } from "./iep-report-delivery-service";
-import { IepReportReviewService } from "./iep-report-review-service";
 import { loadReport, reportCore, staleIds } from "./iep-report-query";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 
 type Tx = Prisma.TransactionClient;
 const WRITABLE: IepNarrativeStatus[] = [IepNarrativeStatus.DRAFT, IepNarrativeStatus.REVISION_REQUESTED];
-const WEEK_PARTS = new Set<IepNarrativePart>(IEP_NARRATIVE_PARTS[IepReportType.WEEKLY]);
 
 type Context = {
   report: Awaited<ReturnType<typeof loadReport>>;
+  type: NarrativeReportType;
   chain: ReviewChain;
   canWrite: boolean;
   userId: string;
@@ -38,29 +34,24 @@ export class IepReportNarrativeService {
   // The person reads the report as for any IEP report, or reviews it in a phase of the unit.
   private static async context(reportId: string, principal: AuthPrincipal): Promise<Context> {
     const report = await loadReport(prismaClient, reportId);
+    // A weekly report is approved with the plan of its week: it has no narrative to write or review.
+    if (!isNarrativeReport(report.report_type)) throw new ResponseError(409, IepNarrativeErrorMessage.WEEKLY_NOT_REVIEWED);
+    const type = report.report_type;
     const student = await prismaClient.student.findUnique({ where: { id: report.student_id }, select: { class: { select: { grade: { select: { unit_id: true } } } } } });
-    const chain = await ReviewChainService.forUnit(student?.class?.grade.unit_id ?? null, IEP_REVIEW_KIND[report.report_type]);
+    const chain = await ReviewChainService.forUnit(student?.class?.grade.unit_id ?? null, IEP_REVIEW_KIND[type]);
     const reviewer = chain.phases.some((phase) => phase.reviewers.some((row) => row.id === principal.user.id));
     if (!reviewer) await IepAccessService.assertCanRead(report.student_id, principal);
-    return { report, chain, canWrite: await IepAccessService.canWrite(report.student_id, principal), userId: principal.user.id };
+    return { report, type, chain, canWrite: await IepAccessService.canWrite(report.student_id, principal), userId: principal.user.id };
   }
 
   private static latest(report: Context["report"]): IepReportSnapshot {
     return report.versions[0]!.snapshot as unknown as IepReportSnapshot;
   }
 
-  // The words of a week are the ones of its evidence; the other cards are the ones written here, or the ones the summary already holds.
+  // The cards are the ones written here, or the ones the summary already holds.
   private static async values(context: Context, sections: { part: IepNarrativePart; value: unknown }[]): Promise<Map<IepNarrativePart, unknown>> {
     const { report } = context;
     const values = new Map<IepNarrativePart, unknown>(sections.map((row) => [row.part, row.value]));
-    if (report.report_type === IepReportType.WEEKLY) {
-      const evidence = report.plan_id ? await prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: report.plan_id, week_starting: report.period_start } }, select: { strengths: true, challenges: true, special_note: true, home_school_points: true } }) : null;
-      values.set(IepNarrativePart.STRENGTHS, evidence?.strengths ?? "");
-      values.set(IepNarrativePart.CHALLENGES, evidence?.challenges ?? "");
-      values.set(IepNarrativePart.SPECIAL_NOTE, evidence?.special_note ?? "");
-      values.set(IepNarrativePart.HOME_SCHOOL_POINTS, evidence?.home_school_points ?? []);
-      return values;
-    }
     const snapshot = IepReportNarrativeService.latest(report);
     if (!values.has(IepNarrativePart.NARRATIVE)) values.set(IepNarrativePart.NARRATIVE, snapshot.narrative ?? "");
     if (!values.has(IepNarrativePart.RECOMMENDATIONS)) values.set(IepNarrativePart.RECOMMENDATIONS, snapshot.recommendations ?? []);
@@ -76,7 +67,7 @@ export class IepReportNarrativeService {
     const values = await IepReportNarrativeService.values(context, stored);
     const status = narrative?.status ?? IepNarrativeStatus.DRAFT;
     const writing = context.canWrite && WRITABLE.includes(status);
-    const sections = IEP_NARRATIVE_PARTS[report.report_type].map((part): IepNarrativeSectionResponse => {
+    const sections = IEP_NARRATIVE_PARTS[context.type].map((part): IepNarrativeSectionResponse => {
       const row = stored.find((item) => item.part === part);
       return { part, value: values.get(part), version: row?.version ?? 1, done: row?.done_at != null, can_write: writing && row?.done_at == null };
     });
@@ -88,7 +79,7 @@ export class IepReportNarrativeService {
       report_id: reportId,
       report_type: report.report_type,
       report_status: report.status,
-      kind: IEP_REVIEW_KIND[report.report_type],
+      kind: IEP_REVIEW_KIND[context.type],
       status,
       version: narrative?.version ?? 0,
       blocked: status === IepNarrativeStatus.DRAFT && chain.fallback && sections.every((section) => section.done),
@@ -117,7 +108,7 @@ export class IepReportNarrativeService {
   static async save(reportId: string, part: IepNarrativePart, request: IepNarrativeSaveRequest, principal: AuthPrincipal): Promise<IepReportNarrativeResponse> {
     const context = await IepReportNarrativeService.context(reportId, principal);
     await IepReportNarrativeService.assertWriter(context);
-    const checked = IepReportNarrativeValidation.value(context.report.report_type, part, request.value);
+    const checked = IepReportNarrativeValidation.value(context.type, part, request.value);
     if (!checked.ok) throw new ResponseError(400, checked.message);
     await serializable(async (tx) => {
       const narrative = await IepReportNarrativeService.ensure(tx, reportId);
@@ -127,7 +118,7 @@ export class IepReportNarrativeService {
       if (section?.done_at) throw new ResponseError(409, IepNarrativeErrorMessage.NOT_WAITING);
       const report = await reportCore(tx, reportId);
       await IepReportNarrativeService.write(tx, report, part, checked.data);
-      const stored = WEEK_PARTS.has(part) ? undefined : (checked.data as Prisma.InputJsonValue);
+      const stored = checked.data as Prisma.InputJsonValue;
       if (section) await tx.iepNarrativeSection.update({ where: { id: section.id }, data: { value: stored, version: { increment: 1 } } });
       else await tx.iepNarrativeSection.create({ data: { narrative_id: narrative.id, part, value: stored, version: 2 } });
       await tx.iepNarrative.update({ where: { id: narrative.id }, data: { version: { increment: 1 } } });
@@ -139,15 +130,6 @@ export class IepReportNarrativeService {
   private static async write(tx: Tx, report: Awaited<ReturnType<typeof reportCore>>, part: IepNarrativePart, data: unknown) {
     const latest = await tx.iepReportVersion.findUniqueOrThrow({ where: { id: report.versions[0]!.id }, select: { snapshot: true } });
     const snapshot = latest.snapshot as unknown as IepReportSnapshot;
-    if (report.report_type === IepReportType.WEEKLY) {
-      if (!report.plan_id) throw new ResponseError(409, IepNarrativeErrorMessage.PART_NOT_FOR_REPORT);
-      const field = { [IepNarrativePart.STRENGTHS]: "strengths", [IepNarrativePart.CHALLENGES]: "challenges", [IepNarrativePart.SPECIAL_NOTE]: "special_note", [IepNarrativePart.HOME_SCHOOL_POINTS]: "home_school_points" }[part as "STRENGTHS"]!;
-      const value = part === IepNarrativePart.SPECIAL_NOTE ? ((data as string) === "" ? null : data) : data;
-      await tx.iepWeeklyEvidence.update({ where: { plan_id_week_starting: { plan_id: report.plan_id, week_starting: report.period_start } }, data: { [field]: value } });
-      const notes = (snapshot.week_notes ?? []).map((row) => (row.week_starting === report.period_start.toISOString().slice(0, 10) ? { ...row, [field]: value } : row));
-      await tx.iepReportVersion.update({ where: { id: report.versions[0]!.id }, data: { snapshot: { ...snapshot, week_notes: notes } as unknown as Prisma.InputJsonValue } });
-      return;
-    }
     const key = { [IepNarrativePart.NARRATIVE]: "narrative", [IepNarrativePart.RECOMMENDATIONS]: "recommendations", [IepNarrativePart.GOAL_NOTES]: "goal_notes" }[part as "NARRATIVE"]!;
     if (part === IepNarrativePart.GOAL_NOTES) {
       const known = new Set(snapshot.goals.map((goal) => goal.goal_id));
@@ -158,8 +140,6 @@ export class IepReportNarrativeService {
 
   // What a card must hold to be done.
   private static missing(type: IepReportType, part: IepNarrativePart, value: unknown): boolean {
-    if (part === IepNarrativePart.STRENGTHS || part === IepNarrativePart.CHALLENGES) return (value as string).trim() === "";
-    if (part === IepNarrativePart.HOME_SCHOOL_POINTS) return (value as string[]).length === 0;
     if (part === IepNarrativePart.NARRATIVE) return type !== IepReportType.MID_SEMESTER && (value as string).trim() === "";
     return false;
   }
@@ -167,7 +147,7 @@ export class IepReportNarrativeService {
   static async done(reportId: string, part: IepNarrativePart, expectedVersion: number, principal: AuthPrincipal): Promise<IepReportNarrativeResponse> {
     const context = await IepReportNarrativeService.context(reportId, principal);
     await IepReportNarrativeService.assertWriter(context);
-    const type = context.report.report_type;
+    const type = context.type;
     if (!IEP_NARRATIVE_PARTS[type].includes(part)) throw new ResponseError(400, IepNarrativeErrorMessage.PART_NOT_FOR_REPORT);
     const current = await prismaClient.iepNarrative.findUnique({ where: { report_id: reportId }, select: { id: true, sections: { select: { part: true, value: true } } } });
     const values = await IepReportNarrativeService.values(context, current?.sections ?? []);
@@ -179,7 +159,7 @@ export class IepReportNarrativeService {
       if ((section?.version ?? 1) !== expectedVersion) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       // Marking a card that is done again sends the narrative once more, for when the reviewers were set meanwhile.
       if (section?.done_at) return;
-      const stored = WEEK_PARTS.has(part) ? undefined : (values.get(part) as Prisma.InputJsonValue);
+      const stored = values.get(part) as Prisma.InputJsonValue;
       if (section) await tx.iepNarrativeSection.update({ where: { id: section.id }, data: { done_at: new Date() } });
       else await tx.iepNarrativeSection.create({ data: { narrative_id: narrative.id, part, value: stored, version: 1, done_at: new Date() } });
     });
@@ -189,7 +169,7 @@ export class IepReportNarrativeService {
 
   // Once every card is done the narrative goes to the first phase. It does not when the report is not ready, and not when the unit has no reviewers for it.
   private static async submitWhenDone(reportId: string, context: Context) {
-    const type = context.report.report_type;
+    const type = context.type;
     const narrative = await prismaClient.iepNarrative.findUnique({ where: { report_id: reportId }, select: { id: true, status: true, version: true, sections: { select: { part: true, done_at: true } } } });
     if (!narrative || !WRITABLE.includes(narrative.status)) return;
     const done = new Set(narrative.sections.filter((row) => row.done_at !== null).map((row) => row.part));
@@ -215,7 +195,7 @@ export class IepReportNarrativeService {
   static async reopen(reportId: string, part: IepNarrativePart, principal: AuthPrincipal): Promise<IepReportNarrativeResponse> {
     const context = await IepReportNarrativeService.context(reportId, principal);
     await IepReportNarrativeService.assertWriter(context);
-    if (!IEP_NARRATIVE_PARTS[context.report.report_type].includes(part)) throw new ResponseError(400, IepNarrativeErrorMessage.PART_NOT_FOR_REPORT);
+    if (!IEP_NARRATIVE_PARTS[context.type].includes(part)) throw new ResponseError(400, IepNarrativeErrorMessage.PART_NOT_FOR_REPORT);
     await serializable(async (tx) => {
       const narrative = await tx.iepNarrative.findUnique({ where: { report_id: reportId }, select: { id: true, status: true } });
       if (!narrative) throw new ResponseError(409, IepNarrativeErrorMessage.NOT_WAITING);
@@ -269,17 +249,7 @@ export class IepReportNarrativeService {
       const delivery = !isDeliveredBySchedule(core.report_type) ? {} : final ? IepReportDeliveryService.scheduled(core.period_end) : !approve ? IepReportDeliveryService.cleared() : {};
       const reportStatus = final ? IepReportStatus.APPROVED : approve ? IepReportStatus.EDITOR_REVIEW : IepReportStatus.REVISION_REQUESTED;
       await tx.iepReport.update({ where: { id: reportId }, data: { status: reportStatus, version: { increment: 1 }, ...delivery } });
-      // A revision on a weekly report opens its week again, so the teacher can write right away.
-      if (!approve && core.report_type === IepReportType.WEEKLY && core.plan_id) await IepReportReviewService.reopenWeek(tx, core.plan_id, core.period_start, request.comment.slice(0, LIMITS.IEP_REPORT_COMMENT_MAX), principal);
     });
-    // An approved weekly report counts toward the monthly, mid semester and semester ones, which follow it.
-    if (final && report.report_type === IepReportType.WEEKLY) {
-      try {
-        await IepReportAutomationService.syncStudent(report.student_id);
-      } catch (error) {
-        logger.error("Summary reports failed", { student_id: report.student_id, error: String(error) });
-      }
-    }
     return IepReportNarrativeService.get(reportId, principal);
   }
 
