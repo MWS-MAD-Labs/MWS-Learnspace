@@ -11,7 +11,7 @@
     import { ATTACHMENT_ACCEPT, formatFileSize, remainingSlots, slotsLabel } from "#lib/utils/iep-attachments.ts";
   import { shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
 
-  let { state: week }: { state: IepEvidenceWeekState } = $props();
+  let { state: week, readonly = false }: { state: IepEvidenceWeekState; readonly?: boolean } = $props();
 
   // Only the look of the box while a file is dragged over it; what was chosen lives in the state.
   let over = $state(false);
@@ -57,7 +57,7 @@
                 <span class="muted">{formatFileSize(file.size_bytes)}, {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(file.created_at)))}, {file.uploaded_by.split("@")[0]}</span>
               </div>
               <a class="download" href={iepAttachmentPath(file.id)} download={file.name} aria-label="{IepEvidenceText.ATTACH_DOWNLOAD}: {file.name}" title={IepEvidenceText.ATTACH_DOWNLOAD}><Download size={16} aria-hidden="true" /></a>
-              {#if file.can_delete}
+              {#if file.can_delete && !readonly}
                 <IconButton label="{IepEvidenceText.ATTACH_REMOVE}: {file.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={week.uploading || week.saving} onclick={() => week.removeAttachment(file)} />
               {/if}
             </div>
@@ -66,7 +66,7 @@
       </ul>
     {/if}
 
-    {#if week.canAttach}
+    {#if week.canAttach && !readonly}
       {#if full}
         <p class="full" role="status">{IepEvidenceText.ATTACH_FULL}</p>
       {:else}

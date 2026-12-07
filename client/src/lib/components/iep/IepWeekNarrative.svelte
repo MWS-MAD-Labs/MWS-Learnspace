@@ -14,8 +14,9 @@
   import { canAddNarrativeGroup, fieldOfId, insertAt, type NarrativeField } from "#lib/utils/iep-week-narrative.ts";
 
   // The response, strengths, challenges, note and home-school points of the week, written once for a group of students; #N is each nickname.
-  let { week, onphotos }: { week: string; onphotos?: () => void } = $props();
+  let { week, onphotos, onsaved }: { week: string; onphotos?: () => void; onsaved?: () => void } = $props();
   const narrative = new IepWeekNarrativeState();
+  narrative.onsaved = () => onsaved?.();
   // The text box written in last, for the words about the student to go into.
   let last = $state<{ key: string; field: NarrativeField } | null>(null);
   function remember(event: FocusEvent) {

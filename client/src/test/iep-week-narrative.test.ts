@@ -44,7 +44,8 @@ describe("the outcome of the week", () => {
 
   it("keeps Save Outcome off until something is written, then saves for the group", async () => {
     const fetchMock = mockApi({ [iepWeekNarrativePath(week)]: [ok(data())], [iepWeekNarrativePath()]: [ok(data([], 1))] });
-    render(Narrative, { week });
+    const onsaved = vi.fn();
+    render(Narrative, { week, onsaved });
 
     const save = await screen.findByRole("button", { name: "Save Outcome" });
     expect(save).toBeDisabled();
@@ -53,6 +54,7 @@ describe("the outcome of the week", () => {
     await userEvent.click(save);
 
     expect(await screen.findByText("Outcome saved.")).toBeInTheDocument();
+    expect(onsaved).toHaveBeenCalledTimes(1);
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const put = calls.find(([, init]) => init?.method === "PUT");
     expect(JSON.parse(String(put![1].body))).toMatchObject({ week_starting: week, expected_version: 0, groups: [{ is_rest: true, response_outcome: "#N greeted a classmate" }] });

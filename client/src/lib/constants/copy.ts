@@ -3538,6 +3538,7 @@ export enum IepWeekSendText {
   SEND_FAILED = "The week could not be sent.",
   SENT = "The week was sent for review.",
   PHOTOS_OF = "Documentation",
+  MISSING = "Missing",
   PHOTOS_OPEN = "Documentation of",
   PHOTOS_LOADING = "Loading the photos",
   PHOTOS_FAILED = "The photos could not be loaded.",

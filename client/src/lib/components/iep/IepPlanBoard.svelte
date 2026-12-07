@@ -91,7 +91,7 @@
       {/if}
       {/if}
     </div>
-    {#if writes && board.week}<IepWeekScoring week={board.week} /><IepWeekNarrative week={board.week} onphotos={() => (photosVersion += 1)} /><IepWeekSend week={board.week} refresh={photosVersion} />{:else if decides && board.week}<IepWeekSend week={board.week} review />{/if}
+    {#if writes && board.week}<IepWeekScoring week={board.week} onsaved={() => (photosVersion += 1)} /><IepWeekNarrative week={board.week} onphotos={() => (photosVersion += 1)} onsaved={() => (photosVersion += 1)} /><IepWeekSend week={board.week} refresh={photosVersion} />{:else if decides && board.week}<IepWeekSend week={board.week} review />{/if}
   {/if}
   {#if decides}<IepRevisionDialog {board} />{/if}
 </section>

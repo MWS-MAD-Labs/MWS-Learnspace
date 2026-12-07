@@ -78,10 +78,18 @@ describe("the review of the week by the coordinator", () => {
 describe("the photos of the week", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("opens the photos of a student from the count, and reads them again when it is closed", async () => {
+  it("says Missing where a student has no photo", async () => {
+    mockApi({ [iepWeekSendPath(week)]: [ok({ week_starting: week, items: [row({ documents: 0, ready: false })] })] });
+    render(Send, { week });
+
+    expect(await screen.findByText("Missing")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Documentation of Alya Putri" })).toBeNull();
+  });
+
+  it("opens the photos of a student from the count to look at, with nothing to add or take away", async () => {
     const photo = { id: "a7a70000-0000-4000-8000-000000000001", name: "work.png", content_type: IepAttachmentType.PNG, size_bytes: 2048, created_at: "2026-12-08T02:00:00.000Z", uploaded_by: "sari@millennia21.id", can_delete: true };
-    const fetchMock = mockApi({
-      [iepWeekSendPath(week)]: [ok({ week_starting: week, items: [row({ documents: 1 })] }), ok({ week_starting: week, items: [row({ documents: 1 })] })],
+    mockApi({
+      [iepWeekSendPath(week)]: [ok({ week_starting: week, items: [row({ documents: 1 })] })],
       [iepEvidenceWeeksPath(P)]: [ok(evidenceWeeks([{ week_starting: week, state: "NOT_STARTED" as never, version: 0, entry_count: 0, submitted_at: null }]))],
       [iepEvidenceWeekPath(P, week)]: [ok(evidenceWeek({ attachments: [photo] as never, week_starting: week }))],
     });
@@ -90,8 +98,8 @@ describe("the photos of the week", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Documentation of Alya Putri" }));
 
     expect(await screen.findByText("work.png")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect((fetchMock.mock.calls as unknown as [string][]).filter(([url]) => String(url).includes("week-submit")).length).toBeGreaterThanOrEqual(2));
+    expect(screen.queryByLabelText("Choose Photo")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove Photo/ })).toBeNull();
   });
 });
 

@@ -5,7 +5,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekSendText } from "#lib/constants/copy.ts";
   import { iepEvidenceRoute } from "#lib/constants/routes.ts";
-  import { ButtonSize, ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonSize, ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import { IepWeekSendState } from "#lib/stores/iep-week-send.svelte.ts";
   import { countOf, hasRevisionNotes, sendStatus } from "#lib/utils/iep-week-send.ts";
   import ClampedText from "./ClampedText.svelte";
@@ -17,10 +17,7 @@
   let { week, review = false, refresh = 0 }: { week: string; review?: boolean; refresh?: number } = $props();
   const send = new IepWeekSendState(untrack(() => review));
   let photoRow = $state<IepWeekSendRow | null>(null);
-  function closePhotos() {
-    photoRow = null;
-    void send.load(week);
-  }
+  const closePhotos = () => (photoRow = null);
   const base: readonly TableColumn[] = [
     { key: "student", label: IepWeekSendText.STUDENT },
     { key: "scored", label: IepWeekSendText.SCORED },
@@ -64,7 +61,11 @@
         {:else if column.key === "notes"}
           {row.notes_ready ? IepWeekSendText.YES : IepWeekSendText.NO}
         {:else if column.key === "documents"}
-          <Button label={String(row.documents)} ariaLabel="{IepWeekSendText.PHOTOS_OPEN} {row.student.full_name}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => (photoRow = row)} />
+          {#if row.documents === 0}
+            <Badge label={IepWeekSendText.MISSING} tone={BadgeTone.WARNING} dot={false} />
+          {:else}
+            <Button label={String(row.documents)} ariaLabel="{IepWeekSendText.PHOTOS_OPEN} {row.student.full_name}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => (photoRow = row)} />
+          {/if}
         {:else if column.key === "revision"}
           {#if row.review_note}<ClampedText text={row.review_note} lines={2} />{/if}
         {:else if column.key === "actions"}

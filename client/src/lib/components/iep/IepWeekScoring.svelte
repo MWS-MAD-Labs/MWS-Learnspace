@@ -9,8 +9,9 @@
   import ClampedText from "./ClampedText.svelte";
 
   // The goals of the week: one score for everyone who follows a goal, or the students put in the box of the score they earned.
-  let { week }: { week: string } = $props();
+  let { week, onsaved }: { week: string; onsaved?: () => void } = $props();
   const scoring = new IepScoringState();
+  scoring.onsaved = () => onsaved?.();
   const modes = [
     { value: IepBoardMode.EVERYONE, label: IepScoringText.MODE_EVERYONE },
     { value: IepBoardMode.GROUPS, label: IepScoringText.MODE_GROUPS },

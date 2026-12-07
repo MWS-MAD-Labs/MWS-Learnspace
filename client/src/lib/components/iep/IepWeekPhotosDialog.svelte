@@ -31,7 +31,7 @@
     {:else if photos.status !== LoadStatus.OK}
       <ErrorState title={IepWeekSendText.PHOTOS_FAILED} onretry={() => void photos?.load(week)} />
     {:else}
-      <IepEvidenceAttachments state={photos} />
+      <IepEvidenceAttachments state={photos} readonly />
     {/if}
   {/if}
   {#snippet footer()}

@@ -10,6 +10,8 @@ import { toast } from "./toast.svelte.ts";
 
 // The words about one week written once for groups of the students of the SE teacher.
 export class IepWeekNarrativeState {
+  // Called once the words were saved, so the table of the week counts them.
+  onsaved: () => void = () => {};
   status = $state<LoadStatus>(LoadStatus.LOADING);
   data = $state<IepWeekNarrative | null>(null);
   groups = $state<IepWeekNarrativeGroup[]>([]);
@@ -130,5 +132,6 @@ export class IepWeekNarrativeState {
     this.saved = true;
     this.editing = false;
     toast.success(IepWeekNarrativeText.SAVED);
+    this.onsaved();
   }
 }

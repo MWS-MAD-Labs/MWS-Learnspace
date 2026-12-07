@@ -8,6 +8,8 @@ import { toast } from "./toast.svelte.ts";
 
 // The goals of one week the SE teacher scores, many students at once.
 export class IepScoringState {
+  // Called once the scores were saved, so the table of the week counts them.
+  onsaved: () => void = () => {};
   status = $state<LoadStatus>(LoadStatus.LOADING);
   groups = $state<IepScoreGroup[]>([]);
   draft = $state<ScoreDraft>({});
@@ -62,5 +64,6 @@ export class IepScoringState {
     await this.load(this.#week);
     this.saved = true;
     toast.success(IepScoringText.SAVED);
+    this.onsaved();
   }
 }
