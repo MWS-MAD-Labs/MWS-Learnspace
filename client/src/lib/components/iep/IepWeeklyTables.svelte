@@ -18,14 +18,15 @@
     { key: "outcome", label: T.COL_OUTCOME },
     { key: "achieved", label: T.COL_ACHIEVED },
   ];
+  const LABEL_WIDTH = "9rem";
   const noteColumns: readonly TableColumn[] = [
-    { key: "field", label: T.COL_FIELD, width: "10rem" },
+    { key: "field", label: T.COL_FIELD, width: LABEL_WIDTH },
     { key: "value", label: T.COL_VALUE },
   ];
   const rows = $derived(weeklyGoalRows(evidence));
   // A column for each goal and a row for each thing written about it, as the outcome of the week is read.
   const goalColumns = $derived<readonly TableColumn[]>([
-    { key: "field", label: T.COL_FIELD, width: "9rem" },
+    { key: "field", label: T.COL_FIELD, width: LABEL_WIDTH },
     ...rows.map((row, index) => ({ key: row.key, label: `${T.GOAL_NAME} ${row.number ?? index + 1}` })),
   ]);
   const text = (value: string | null | undefined) => (value && value.trim() !== "" ? value : T.NOTHING);

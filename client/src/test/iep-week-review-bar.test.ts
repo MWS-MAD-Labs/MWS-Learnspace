@@ -44,11 +44,9 @@ describe("the bar of the report at the top of the week", () => {
     expect(screen.getByRole("button", { name: "View" })).toHaveAttribute("title", "View");
   });
 
-  it("asks the SE teacher to write the narrative while the report waits to be written or was sent back, and a reader only to open it", async () => {
+  it("offers only View while the report waits to be written or was sent back", async () => {
     show({ status: IepReportStatus.GENERATED });
-    expect(names()).toEqual(["View", "Write Narrative"]);
-    await userEvent.click(screen.getByRole("button", { name: "Write Narrative" }));
-    expect(goto).toHaveBeenCalledWith(`/iep/narrative/${REPORT_ID}`);
+    expect(names()).toEqual(["View"]);
     cleanup();
 
     show({ status: IepReportStatus.REVISION_REQUESTED }, [Permission.USE, Permission.IEP_READ]);

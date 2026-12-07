@@ -56,11 +56,15 @@
           <li class="photo">
             <div class="frame">
               {#if photos.previews[photo.key]}<img src={photos.previews[photo.key]} alt={photo.name} />{/if}
-              <div class="bar">
+              {#if !photos.closed}<div class="bar">
                 <IconButton label="{IepWeekPhotosText.REMOVE}: {photo.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={photos.busy} onclick={() => void photos.remove(photo)} />
-              </div>
+              </div>{/if}
             </div>
+            {#if photos.closed}
+              <p class="muted">{students.filter((student) => studentIdsOf(photo).includes(student.id)).map((student) => student.full_name).join(", ")}</p>
+            {:else}
             <MultiSelect id="week-photo-{photo.key}" label="{IepWeekPhotosText.STUDENTS}: {photo.name}" hideLabel options={options} values={studentIdsOf(photo)} placeholder={IepWeekPhotosText.PICK} manyLabel={IepWeekPhotosText.STUDENTS} disabled={photos.busy} onchange={(ids) => void photos.retag(photo, ids)} />
+            {/if}
           </li>
         {/each}
       </ul>

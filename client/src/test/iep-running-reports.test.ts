@@ -1,5 +1,4 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
 import { IepClosingText, IepMonthSectionText } from "#lib/constants/copy.ts";
@@ -144,12 +143,11 @@ describe("/iep/students/[id]/monthly", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("leads the SE teacher to the Narrative tab to write it, and the reviewers to read it there", async () => {
+  it("has no button to write the narrative, and leads the reviewers to read it", async () => {
     await open();
     await screen.findByRole("heading", { name: /Descriptive Observation/ });
     expect(screen.getByText(IepMonthSectionText.NARRATIVE_EMPTY)).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "Write Narrative" }));
-    expect(goto).toHaveBeenCalledWith(`/iep/narrative/${MONTH_ID}`);
+    expect(screen.queryByRole("button", { name: "Write Narrative" })).toBeNull();
     cleanup();
 
     await open(ok(monthDetail({ status: "EDITOR_REVIEW" })));

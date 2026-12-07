@@ -33,6 +33,10 @@ export class IepWeekPhotosState {
   get open() {
     return openStudents(this.students());
   }
+  // Every student of the week was sent, so the photos are only to look at.
+  get closed() {
+    return this.students().length > 0 && this.open.length === 0;
+  }
   get missing() {
     return withoutPhoto(this.open, this.photos);
   }

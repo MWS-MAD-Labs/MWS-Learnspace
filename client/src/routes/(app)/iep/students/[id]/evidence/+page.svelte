@@ -106,7 +106,7 @@
         </IepDocSection>
 
         <IepDocSection id={weeklySectionId(WeeklySection.ATTACHMENTS)} number={weeklySectionNumber(WeeklySection.ATTACHMENTS)} title={WEEKLY_SECTION_TITLE[WeeklySection.ATTACHMENTS]}>
-          <IepEvidenceAttachments state={ws} readonly />
+          <IepEvidenceAttachments state={ws} />
         </IepDocSection>
 
         {#if report}

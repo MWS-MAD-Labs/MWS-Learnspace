@@ -104,4 +104,14 @@ describe("the documentation of the week", () => {
     await screen.findByLabelText("Choose Photo");
     expect(screen.queryByText("Add For")).not.toBeInTheDocument();
   });
+
+  it("only shows the photos, with the names of their students, once every student was sent", async () => {
+    mockApi({ [iepWeekPhotosPath(week)]: [listing([photo([A, B])])] });
+    render(Photos, { week, students: students.map((student) => ({ ...student, locked: true })) });
+
+    expect(await screen.findByText("Alya Putri, Bima Aditya")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove Photo/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Students: work.webp/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Choose Photo")).not.toBeInTheDocument();
+  });
 });
