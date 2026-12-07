@@ -3482,7 +3482,6 @@ export enum IepWeekNarrativeText {
 
 export enum IepWeekSendText {
   TITLE = "Send the Week for Review",
-  HINT = "A student is ready when every goal is scored and written about, and the strengths, challenges and home-school points are filled. Upload documents on the page of the student before sending. The coordinator reviews the week once; after approval it is locked.",
   CAPTION = "Students of the week",
   LOADING = "Loading the week",
   FAILED = "The week could not be loaded.",

@@ -26,10 +26,7 @@
 </script>
 
 <section class="send" aria-label={IepWeekSendText.TITLE}>
-  <div class="intro">
-    <h2>{IepWeekSendText.TITLE}</h2>
-    <p>{IepWeekSendText.HINT}</p>
-  </div>
+  <h2>{IepWeekSendText.TITLE}</h2>
   {#if send.status === LoadStatus.LOADING}
     <InlineLoader label={IepWeekSendText.LOADING} />
   {:else if send.status !== LoadStatus.OK}
@@ -69,18 +66,10 @@
     border-top: 1px solid var(--color-border-subtle);
   }
 
-  .intro {
-    h2 {
-      margin: 0 0 var(--space-1);
-      font-family: var(--font-heading);
-      font-size: var(--text-lg);
-    }
-
-    p {
-      margin: 0;
-      color: var(--color-text-muted);
-      font-size: var(--text-sm);
-    }
+  h2 {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
   }
 
   .name {
