@@ -37,21 +37,6 @@ describe("the photos of the week by student", () => {
 });
 
 describe("the documentation of the week", () => {
-  it("names the students that still need a photo", async () => {
-    mockApi({ [iepWeekPhotosPath(week)]: [listing([photo([A])])] });
-    render(Photos, { week, students });
-
-    expect(await screen.findByText("Needs a photo")).toBeInTheDocument();
-    expect(screen.getByText("Bima Aditya")).toBeInTheDocument();
-  });
-
-  it("says so when there is no photo yet", async () => {
-    mockApi({ [iepWeekPhotosPath(week)]: [listing([])] });
-    render(Photos, { week, students });
-
-    expect(await screen.findByText(/Every student needs at least one photo/)).toBeInTheDocument();
-  });
-
   it("takes the photo from a student picked out and tells the page", async () => {
     const fetchMock = mockApi({
       [iepWeekPhotosPath(week)]: [listing([photo([A, B])])],
@@ -62,7 +47,7 @@ describe("the documentation of the week", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Students: work.webp/ }));
     await userEvent.click(await screen.findByRole("option", { name: /Bima Aditya/ }));
 
-    await waitFor(() => expect(screen.getByText("Needs a photo")).toBeInTheDocument());
+    await waitFor(() => expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some(([, init]) => init?.method === "PUT")).toBe(true));
     const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([, init]) => init?.method === "PUT")!;
     expect(JSON.parse(String(put[1].body))).toEqual({ week_starting: week, key: KEY, student_ids: [A] });
     expect(onchange).toHaveBeenCalled();
@@ -77,7 +62,7 @@ describe("the documentation of the week", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Remove Photo: work.webp" }));
     confirm.answer(true);
 
-    await waitFor(() => expect(screen.getByText(/Every student needs at least one photo/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Photo: work.webp" })).not.toBeInTheDocument());
     expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some(([, init]) => init?.method === "DELETE")).toBe(true);
   });
 });

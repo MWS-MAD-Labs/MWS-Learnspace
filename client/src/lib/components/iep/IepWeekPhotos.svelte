@@ -2,10 +2,10 @@
   import { Trash2, Upload } from "@lucide/svelte";
   import { untrack } from "svelte";
   import IepPhotoCropper from "./IepPhotoCropper.svelte";
-  import { Badge, Button, Dialog, ErrorState, IconButton, InlineLoader, MultiSelect } from "#lib/components/ui/index.ts";
+  import { Button, Dialog, ErrorState, IconButton, InlineLoader, MultiSelect } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText, IepWeekPhotosText } from "#lib/constants/copy.ts";
-  import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepWeekPhotosState } from "#lib/stores/iep-week-photos.svelte.ts";
   import { ATTACHMENT_ACCEPT } from "#lib/utils/iep-attachments.ts";
   import { studentIdsOf } from "#lib/utils/iep-week-photos.ts";
@@ -50,9 +50,7 @@
   {:else if photos.status !== LoadStatus.OK}
     <ErrorState title={IepWeekPhotosText.FAILED} onretry={() => void photos.load(week)} />
   {:else}
-    {#if photos.photos.length === 0}
-      <p class="muted">{IepWeekPhotosText.NONE}</p>
-    {:else}
+    {#if photos.photos.length > 0}
       <ul class="grid" aria-label={IepWeekPhotosText.LIST}>
         {#each photos.photos as photo (photo.key)}
           <li class="photo">
@@ -66,12 +64,6 @@
           </li>
         {/each}
       </ul>
-    {/if}
-    {#if photos.missing.length > 0}
-      <p class="missing" role="status">
-        <Badge label={IepWeekPhotosText.MISSING} tone={BadgeTone.WARNING} dot={false} />
-        {photos.missing.map((student) => student.full_name).join(", ")}
-      </p>
     {/if}
     {#if photos.open.length > 0}
       {#if photos.full.length > 0}<p class="muted" role="status">{IepWeekPhotosText.FULL}</p>{/if}
@@ -125,19 +117,12 @@
     font-size: var(--text-lg);
   }
 
-  .muted,
-  .missing {
+  .muted {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
 
-  .missing {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
 
   .grid {
     display: grid;
