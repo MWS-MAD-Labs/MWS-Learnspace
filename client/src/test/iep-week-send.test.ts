@@ -1,9 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { iepWeekReviewDecisionPath, iepWeekReviewPath, iepWeekSendPath } from "#lib/constants/api.ts";
+import { iepEvidenceWeekPath, iepEvidenceWeeksPath, iepWeekReviewDecisionPath, iepWeekReviewPath, iepWeekSendPath } from "#lib/constants/api.ts";
 import { canSendWeek, countOf, sendStatus } from "#lib/utils/iep-week-send.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
+import { IepAttachmentType } from "#lib/constants/iep.ts";
+import { evidenceWeek, evidenceWeeks } from "./iep-evidence-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { default: Send } = await import("#lib/components/iep/IepWeekSend.svelte");
@@ -70,6 +72,26 @@ describe("the review of the week by the coordinator", () => {
     expect(await screen.findByText("Add the photo")).toBeInTheDocument();
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     expect(JSON.parse(String(calls.find(([, init]) => init?.method === "POST")![1].body))).toEqual({ week_starting: week, student_ids: [A], decision: "REVISE", note: "Add the photo" });
+  });
+});
+
+describe("the photos of the week", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens the photos of a student from the count, and reads them again when it is closed", async () => {
+    const photo = { id: "a7a70000-0000-4000-8000-000000000001", name: "work.png", content_type: IepAttachmentType.PNG, size_bytes: 2048, created_at: "2026-12-08T02:00:00.000Z", uploaded_by: "sari@millennia21.id", can_delete: true };
+    const fetchMock = mockApi({
+      [iepWeekSendPath(week)]: [ok({ week_starting: week, items: [row({ documents: 1 })] }), ok({ week_starting: week, items: [row({ documents: 1 })] })],
+      [iepEvidenceWeeksPath(P)]: [ok(evidenceWeeks([{ week_starting: week, state: "NOT_STARTED" as never, version: 0, entry_count: 0, submitted_at: null }]))],
+      [iepEvidenceWeekPath(P, week)]: [ok(evidenceWeek({ attachments: [photo] as never, week_starting: week }))],
+    });
+    render(Send, { week });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Documentation of Alya Putri" }));
+
+    expect(await screen.findByText("work.png")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect((fetchMock.mock.calls as unknown as [string][]).filter(([url]) => String(url).includes("week-submit")).length).toBeGreaterThanOrEqual(2));
   });
 });
 

@@ -5,15 +5,22 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekSendText } from "#lib/constants/copy.ts";
   import { iepEvidenceRoute } from "#lib/constants/routes.ts";
-  import { ButtonSize, type TableColumn } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import { IepWeekSendState } from "#lib/stores/iep-week-send.svelte.ts";
   import { countOf, hasRevisionNotes, sendStatus } from "#lib/utils/iep-week-send.ts";
   import ClampedText from "./ClampedText.svelte";
+  import type { IepWeekSendRow } from "#lib/validation/iep.ts";
+  import IepWeekPhotosDialog from "./IepWeekPhotosDialog.svelte";
   import IepWeekReviewDialog from "./IepWeekReviewDialog.svelte";
 
   // Where each student stands for the week, and the button that sends the ready ones to the coordinator.
   let { week, review = false }: { week: string; review?: boolean } = $props();
   const send = new IepWeekSendState(untrack(() => review));
+  let photoRow = $state<IepWeekSendRow | null>(null);
+  function closePhotos() {
+    photoRow = null;
+    void send.load(week);
+  }
   const base: readonly TableColumn[] = [
     { key: "student", label: IepWeekSendText.STUDENT },
     { key: "scored", label: IepWeekSendText.SCORED },
@@ -56,7 +63,7 @@
         {:else if column.key === "notes"}
           {row.notes_ready ? IepWeekSendText.YES : IepWeekSendText.NO}
         {:else if column.key === "documents"}
-          {row.documents}
+          <Button label={String(row.documents)} ariaLabel="{IepWeekSendText.PHOTOS_OPEN} {row.student.full_name}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => (photoRow = row)} />
         {:else if column.key === "revision"}
           {#if row.review_note}<ClampedText text={row.review_note} lines={2} />{/if}
         {:else if column.key === "actions"}
@@ -79,6 +86,7 @@
   {/if}
 </section>
 {#if review}<IepWeekReviewDialog {send} />{/if}
+<IepWeekPhotosDialog row={photoRow} {week} onclose={closePhotos} />
 
 <style lang="scss">
   .send {
