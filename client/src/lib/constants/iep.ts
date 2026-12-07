@@ -21,6 +21,12 @@ export enum IepNoteField {
   BOTH = "BOTH",
 }
 
+// Which form of new goals is shown: those for everyone, or those for named groups.
+export enum IepBoardMode {
+  EVERYONE = "EVERYONE",
+  GROUPS = "GROUPS",
+}
+
 export enum IepWeekDecision {
   APPROVE = "APPROVE",
   REQUEST_REVISION = "REQUEST_REVISION",

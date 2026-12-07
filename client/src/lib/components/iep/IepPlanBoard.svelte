@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Badge, Button, EmptyState, ErrorState, InlineLoader, ListPopover, Select, Table } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader, ListPopover, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
-  import { BadgeTone, ButtonSize, type TableColumn } from "#lib/constants/ui.ts";
+  import { IepBoardMode } from "#lib/constants/iep.ts";
+  import { BadgeTone, ButtonSize, ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
   import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, monthOptions, revisionListGroups, weekOptions } from "#lib/utils/iep-plan-board.ts";
@@ -28,6 +29,12 @@
     { key: "revision", label: IepPlanBoardText.REVISION_COLUMN },
     { key: "actions", label: "" },
   ];
+  const modes = [
+    { value: IepBoardMode.EVERYONE, label: IepPlanBoardText.MODE_EVERYONE },
+    { value: IepBoardMode.GROUPS, label: IepPlanBoardText.MODE_GROUPS },
+  ];
+  // Only the form of the side chosen is shown; what is written on the other side is kept.
+  const shown = $derived(board.groups.filter((group) => group.is_rest === (board.mode === IepBoardMode.EVERYONE)));
   onMount(() => void board.load());
 </script>
 
@@ -84,15 +91,21 @@
       <div class="intro">
         <div class="intro-head">
           <h2>{IepPlanBoardText.GROUPS_TITLE}</h2>
-          {#if canAddGroup(board.groups)}<Button label={IepPlanBoardText.ADD_GROUP} size={ButtonSize.COMPACT} onclick={() => board.addGroup()} />{/if}
         </div>
         <p>{IepPlanBoardText.GROUPS_HINT}</p>
       </div>
       <IepPlanBoardSaved {board} />
-      {#each board.groups as group, index (group.key)}
-        <IepPlanBoardGroup {board} {group} title={group.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${index}`} />
+      <SegmentedControl id="iep-board-mode" legend={IepPlanBoardText.MODE_LEGEND} options={modes} value={board.mode} onchange={(value) => board.setMode(value)} />
+      {#each shown as group, index (group.key)}
+        <IepPlanBoardGroup {board} {group} title={group.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${index + 1}`} />
       {/each}
-      <div class="apply"><Button label={IepPlanBoardText.APPLY} disabled={!board.canApply} loading={board.working} onclick={() => void board.apply()} /></div>
+      {#if board.mode === IepBoardMode.GROUPS && canAddGroup(board.groups)}
+        <div class="add"><Button label={IepPlanBoardText.ADD_GROUP} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => board.addGroup()} /></div>
+      {/if}
+      <div class="apply">
+        {#if board.hasEntries}<Button label={IepPlanBoardText.RESET} variant={ButtonVariant.OUTLINE} disabled={board.working} onclick={() => void board.reset()} />{/if}
+        <Button label={IepPlanBoardText.APPLY} disabled={!board.canApply} loading={board.working} onclick={() => void board.apply()} />
+      </div>
       {#if board.refusal}<p class="problem" role="alert">{board.refusal}</p>{/if}
       {#if !board.canApply && !board.working}
         {#each board.blockers as blocker (blocker)}<p class="blocker" role="status">{blocker}</p>{/each}
@@ -196,6 +209,7 @@
   .apply {
     display: flex;
     justify-content: flex-end;
+    gap: var(--space-2);
   }
 
   .outcome {

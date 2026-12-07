@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { availableForEdit, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, savedRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, isFilled, availableForEdit, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, savedRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -253,9 +253,11 @@ describe("the Plan tab", () => {
     mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: null, weeks: [], items: ROWS })] });
     render(Board);
 
-    expect(await screen.findByText("Everyone")).toBeInTheDocument();
-    expect(screen.getByText("Everyone")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Everyone" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Everyone" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Apply Goals" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add Group" })).toBeNull();
   });
 
   it("writes the goals once, asks first, applies them and says who was passed over", async () => {
@@ -265,7 +267,7 @@ describe("the Plan tab", () => {
       [iepPlanBoardGoalsPath()]: [{ status: 201, body: { data: { applied: [{ student_id: A, plan_id: A, goal_count: 1 }, { student_id: B, plan_id: B, goal_count: 1 }], skipped: [{ student_id: C, reason: "PLAN_NOT_FILLABLE" }] } } }],
     });
     render(Board);
-    await screen.findByText("Everyone");
+    await screen.findByRole("heading", { name: "Everyone" });
 
     await userEvent.type(screen.getAllByRole("textbox")[0]!, "Greets a classmate");
     await userEvent.type(screen.getAllByRole("textbox")[1]!, "Picture cards");
@@ -357,6 +359,53 @@ describe("the goals already written for the week", () => {
       const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url, init]) => String(url).includes("/plan-board/groups/") && init?.method === "PUT");
       expect(JSON.parse(String(put![1].body))).toMatchObject({ month, goals: [{ goal_points: ["Greets a classmate by name"] }] });
     });
+  });
+});
+
+describe("the form of new goals: for everyone or per group", () => {
+  const open = async () => {
+    const month = monthOptions()[3]!.value;
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: null, weeks: [], items: ROWS })] });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
+    render(Board);
+    await screen.findByRole("heading", { name: "Everyone" });
+  };
+
+  it("leaves a group nobody wrote in out of the request and out of what keeps Apply off", () => {
+    const empty = newGroup("group-1", false, "goal-1");
+
+    expect(isFilled(empty)).toBe(false);
+    expect(requestOf("2026-12", null, [filled("group-0", true), empty]).groups).toHaveLength(1);
+    expect(canApply([filled("group-0", true), empty], ROWS, false)).toBe(true);
+    expect(canApply([newGroup("group-0", true, "goal-0")], ROWS, false)).toBe(false);
+    expect(hasEntries([empty])).toBe(false);
+    expect(hasEntries([filled("group-0", true)])).toBe(true);
+  });
+
+  it("shows one side at a time, keeps what is written on the other, and puts Add Group under the groups", async () => {
+    await open();
+
+    await userEvent.type(screen.getAllByRole("textbox")[0]!, "For everyone");
+    await userEvent.click(screen.getByRole("radio", { name: "Per Group" }));
+    expect(screen.getByRole("heading", { name: "Group 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Everyone" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add Group" }));
+    expect(screen.getByRole("heading", { name: "Group 2" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Everyone" }));
+    expect(screen.getByDisplayValue("For everyone")).toBeInTheDocument();
+  });
+
+  it("offers Reset only once something is written, and clears everything after asking", async () => {
+    await open();
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+
+    await userEvent.type(screen.getAllByRole("textbox")[0]!, "Something");
+    await userEvent.click(await screen.findByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+
+    await waitFor(() => expect(screen.queryByDisplayValue("Something")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
   });
 });
 

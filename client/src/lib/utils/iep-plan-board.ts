@@ -42,17 +42,26 @@ export const availableFor = (groups: readonly BoardGroup[], key: string, rows: r
 // The students the group of everyone not named reaches: those named in no other group.
 export const restRows = (groups: readonly BoardGroup[], rows: readonly IepPlanBoardRow[]): IepPlanBoardRow[] => rows.filter((row) => !groups.some((group) => !group.is_rest && group.student_ids.includes(row.student.id)));
 
+// A group has something in it once a word is written or a student is chosen; an empty one is left out of everything below.
+export const isFilled = (group: BoardGroup) =>
+  group.student_ids.length > 0 || group.goals.some((goal) => [...goal.form.goal_points, ...goal.form.strategy_points].some((point) => point.trim() !== ""));
+export const filledGroups = (groups: readonly BoardGroup[]) => groups.filter(isFilled);
+export const hasEntries = (groups: readonly BoardGroup[]) => groups.some(isFilled);
+
 // The students whose plan the goals would reach: those of the groups that can still be filled.
 export function reachedRows(groups: readonly BoardGroup[], rows: readonly IepPlanBoardRow[]): IepPlanBoardRow[] {
-  const named = new Set(groups.flatMap((group) => (group.is_rest ? [] : group.student_ids)));
-  return rows.filter((row) => row.fillable && (named.has(row.student.id) || groups.some((group) => group.is_rest)));
+  const filled = filledGroups(groups);
+  const named = new Set(filled.flatMap((group) => (group.is_rest ? [] : group.student_ids)));
+  return rows.filter((row) => row.fillable && (named.has(row.student.id) || filled.some((group) => group.is_rest)));
 }
 
 export type BoardProblem = IepPlanBoardText.GROUP_NEEDS_STUDENTS | IepPlanBoardText.NO_STUDENTS;
 
 export function boardProblems(groups: readonly BoardGroup[], rows: readonly IepPlanBoardRow[]): BoardProblem[] {
+  const filled = filledGroups(groups);
   const found: BoardProblem[] = [];
-  if (groups.some((group) => !group.is_rest && group.student_ids.length === 0)) found.push(IepPlanBoardText.GROUP_NEEDS_STUDENTS);
+  if (filled.length === 0) return found;
+  if (filled.some((group) => !group.is_rest && group.student_ids.length === 0)) found.push(IepPlanBoardText.GROUP_NEEDS_STUDENTS);
   if (reachedRows(groups, rows).length === 0) found.push(IepPlanBoardText.NO_STUDENTS);
   return found;
 }
@@ -60,10 +69,11 @@ export function boardProblems(groups: readonly BoardGroup[], rows: readonly IepP
 // A group is complete when it has goals and each of them has both texts.
 export const groupHasErrors = (group: BoardGroup) => group.goals.length === 0 || group.goals.some((goal) => hasGoalFormErrors(goalFormErrors(goal.form)));
 
-// What keeps Apply Goals off: a goal without its words, then whatever stands in the way of reaching students.
+// What keeps Apply Goals off: nothing written, or a goal without its words, then whatever stands in the way of reaching students.
 export function applyBlockers(groups: readonly BoardGroup[], rows: readonly IepPlanBoardRow[]): IepPlanBoardText[] {
+  const filled = filledGroups(groups);
   const found: IepPlanBoardText[] = [];
-  if (groups.some(groupHasErrors)) found.push(IepPlanBoardText.GOAL_INCOMPLETE);
+  if (filled.length === 0 || filled.some(groupHasErrors)) found.push(IepPlanBoardText.GOAL_INCOMPLETE);
   return [...found, ...boardProblems(groups, rows)];
 }
 
@@ -71,14 +81,15 @@ export const canAddGroup = (groups: readonly BoardGroup[]) => groups.length < LI
 export const canAddBoardGoal = (group: BoardGroup) => group.goals.length < LIMITS.IEP_PLAN_BOARD_GOALS_MAX;
 
 export function canApply(groups: readonly BoardGroup[], rows: readonly IepPlanBoardRow[], working: boolean): boolean {
-  return !working && groups.length > 0 && !groups.some(groupHasErrors) && boardProblems(groups, rows).length === 0;
+  const filled = filledGroups(groups);
+  return !working && filled.length > 0 && !filled.some(groupHasErrors) && boardProblems(groups, rows).length === 0;
 }
 
 // What is sent: the texts cleaned, a group of everyone not named with no students listed.
 export const requestOf = (month: string, week: string | null, groups: readonly BoardGroup[]): IepPlanBoardBody => ({
   month,
   week,
-  groups: groups.map((group) => ({
+  groups: filledGroups(groups).map((group) => ({
     student_ids: group.is_rest ? [] : group.student_ids,
     is_rest: group.is_rest,
     goals: group.goals.map((goal) => ({ goal_points: cleanPoints(goal.form.goal_points), strategy_points: cleanPoints(goal.form.strategy_points) })),

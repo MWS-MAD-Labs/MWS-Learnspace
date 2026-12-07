@@ -2,9 +2,9 @@ import { applyIepPlanBoard, bulkIepWeekPlans, decideIepWeekPlan, editIepPlanBoar
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepPlanBoardText } from "#lib/constants/copy.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import { IepWeekDecision } from "#lib/constants/iep.ts";
+import { IepBoardMode, IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { availableForEdit, bulkSummary, canSaveGroup, canSendBack, EDIT_GROUP_KEY, groupFormOf, groupRequestOf, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, availableForEdit, bulkSummary, canSaveGroup, canSendBack, EDIT_GROUP_KEY, groupFormOf, groupRequestOf, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
 import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
@@ -29,6 +29,8 @@ export class IepPlanBoardState {
   saved = $state<IepPlanBoardGroupInfo[]>([]);
   editing = $state<{ id: string; group: BoardGroup } | null>(null);
   #baseline = new Baseline<BoardGroup | undefined>(() => this.editing?.group);
+  // Which new goals are shown: for everyone, or for named groups. What is written in the other one is kept.
+  mode = $state<IepBoardMode>(IepBoardMode.EVERYONE);
   working = $state(false);
   refusal = $state<string | null>(null);
   result = $state<IepPlanBoardResult | null>(null);
@@ -151,6 +153,25 @@ export class IepPlanBoardState {
     return key === EDIT_GROUP_KEY ? (this.editing?.group.student_ids.length ?? 0) : restRows(this.groups, this.rows).length;
   }
 
+  setMode(mode: IepBoardMode) {
+    this.mode = mode;
+    // The first time the groups are shown there is one to write in.
+    if (mode === IepBoardMode.GROUPS && !this.groups.some((group) => !group.is_rest)) this.addGroup();
+  }
+
+  readonly hasEntries = $derived(hasEntries(this.groups));
+
+  // Clears everything written for new goals, after asking; goals already written for the week stay.
+  async reset() {
+    if (!this.hasEntries) return;
+    const sure = await confirm.ask({ title: IepPlanBoardText.RESET_TITLE, message: IepPlanBoardText.RESET_MESSAGE, confirmLabel: IepPlanBoardText.RESET });
+    if (!sure) return;
+    this.groups = [newGroup("group-0", true, "goal-0")];
+    this.#next = 1;
+    this.mode = IepBoardMode.EVERYONE;
+    this.refusal = null;
+  }
+
   addGroup() {
     if (!canAddGroup(this.groups)) return;
     this.groups = [...this.groups, newGroup(`group-${this.#next++}`, false, `goal-${this.#next++}`)];
@@ -232,6 +253,7 @@ export class IepPlanBoardState {
     toast.success(resultLines(result.data, this.rows).applied);
     this.groups = [newGroup("group-0", true, "goal-0")];
     this.#next = 1;
+    this.mode = IepBoardMode.EVERYONE;
     await this.load();
   }
 }
