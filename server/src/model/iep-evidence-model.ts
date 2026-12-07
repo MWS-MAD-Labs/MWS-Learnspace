@@ -77,7 +77,9 @@ export type IepEvidenceResponse = {
   // Open for writing: the caller may write at least one goal and the week is not submitted.
   can_write: boolean;
   can_manage: boolean;
-  // Null when the week is not asked to be revised.
+  // Where the coordinator's review of the week stands, null before it is sent; the words asked to put right while it waits for the teacher.
+  review_status: "IN_REVIEW" | "APPROVED" | "REVISION_REQUESTED" | null;
+  review_note: string | null;
 };
 
 export type IepEvidenceWeekItem = {

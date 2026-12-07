@@ -236,6 +236,8 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
     holiday_names: holidayNames,
     can_write: writable && open && state !== "SUBMITTED" && approved && holidayNames.length === 0,
     can_manage: has(principal, Permission.IEP_MANAGE),
+    review_status: evidence?.review_status ?? null,
+    review_note: evidence?.review_note ?? null,
   };
 }
 

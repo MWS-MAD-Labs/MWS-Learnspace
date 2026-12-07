@@ -59,6 +59,8 @@ export const evidenceSchema = z.object({
   holiday_names: z.array(z.string().max(LIMITS.HOLIDAY_NAME_MAX)).max(LIMITS.IEP_COVERAGE_HOLIDAYS_MAX),
   can_write: z.boolean(),
   can_manage: z.boolean(),
+  review_status: z.enum(["IN_REVIEW", "APPROVED", "REVISION_REQUESTED"]).nullable().default(null),
+  review_note: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable().default(null),
   // What the coordinator asked to be put right in the week, while its report waits for the teacher.
 });
 

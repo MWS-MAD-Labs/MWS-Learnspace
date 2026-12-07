@@ -1,4 +1,4 @@
-import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText, IepPeriodText, IepScoreMeaning, IepScoreName, IepWeeklySectionText } from "#lib/constants/copy.ts";
+import { IepEvidenceFormText, IepEvidenceStateLabel, IepEvidenceText, IepPeriodText, IepScoreMeaning, IepScoreName, IepWeekPlanStatusLabel, IepWeeklySectionText } from "#lib/constants/copy.ts";
 import { IepEvidenceState } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
@@ -284,3 +284,32 @@ export const scoreName = (score: number | string) => SCORE_NAMES[Number(score) -
 export const scoreChoiceLabel = (score: string) => `${score} (${scoreName(score)})`;
 
 export const SCORING_GUIDE = SCORE_NAMES.map((name, index) => ({ score: index + 1, name, meaning: SCORE_MEANINGS[index]! }));
+
+// Where the week stands for the reader: the review of the coordinator once the week was sent, else how far it is written.
+export function weekProgress(evidence: Pick<Evidence, "state" | "review_status">): { label: string; tone: BadgeTone } {
+  switch (evidence.review_status) {
+    case "IN_REVIEW":
+      return { label: IepWeekPlanStatusLabel.IN_REVIEW, tone: BadgeTone.PRIMARY };
+    case "APPROVED":
+      return { label: IepWeekPlanStatusLabel.APPROVED, tone: BadgeTone.SUCCESS };
+    case "REVISION_REQUESTED":
+      return { label: IepWeekPlanStatusLabel.REVISION_REQUESTED, tone: BadgeTone.WARNING };
+    default:
+      return { label: EVIDENCE_STATE_LABEL[evidence.state], tone: EVIDENCE_STATE_TONE[evidence.state] };
+  }
+}
+
+export type WeeklyGoalRow = { key: string; number: number | null; goal: string; strategy: string; score: number | null; outcome: string; achieved: boolean };
+
+// A row for each goal of the week with what was written against it, and one for each entry of a goal no longer active (such as one achieved by this very week).
+export function weeklyGoalRows(evidence: Pick<Evidence, "goals" | "entries">): WeeklyGoalRow[] {
+  const rows: WeeklyGoalRow[] = evidence.goals.map((goal) => {
+    const entry = evidence.entries.find((item) => item.goal_id === goal.id);
+    return { key: goal.id, number: goal.number, goal: goal.goal_text, strategy: entry?.strategy_support || goal.strategy_support, score: entry?.score ?? null, outcome: entry?.response_outcome ?? "", achieved: entry?.achievement_confirmed ?? false };
+  });
+  for (const entry of evidence.entries) {
+    if (evidence.goals.some((goal) => goal.id === entry.goal_id)) continue;
+    rows.push({ key: entry.goal_id, number: null, goal: entry.goal_text, strategy: entry.strategy_support, score: entry.score, outcome: entry.response_outcome, achieved: entry.achievement_confirmed });
+  }
+  return rows;
+}
