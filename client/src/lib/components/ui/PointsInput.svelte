@@ -32,7 +32,10 @@
     }
   }}
 >
-  <legend>{label} <span class="limit">{points.length}/{max}</span></legend>
+  <legend>
+    <span class="title">{label} <span class="limit">{points.length}/{max}</span></span>
+    <IconButton label="{PointsText.ADD} {label}" icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canAddPoint(points, max)} onclick={add} />
+  </legend>
   {#each points as point, index (index)}
     <div class="row">
       <div class="input">
@@ -48,12 +51,6 @@
         />
       </div>
       <div class="tools">
-        <!-- Only the last row offers a new point; the others keep the room so the rows line up. -->
-        {#if index === points.length - 1}
-          <IconButton label="{PointsText.ADD} {label}" icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canAddPoint(points, max)} onclick={add} />
-        {:else}
-          <span class="room" aria-hidden="true"></span>
-        {/if}
         <IconButton label="{PointsText.REMOVE} {label} {index + 1}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canRemovePoint(points)} onclick={() => onchange(withPointRemoved(points, index))} />
       </div>
     </div>
@@ -72,8 +69,16 @@
   }
 
   legend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
     padding: 0;
     margin-bottom: var(--space-2);
+  }
+
+  .title {
     font-size: var(--text-sm);
     font-weight: 500;
   }
@@ -93,12 +98,6 @@
     display: flex;
     flex: none;
     gap: var(--space-1);
-  }
-
-  /* As wide as an icon button, so the rows line up. */
-  .room {
-    flex: none;
-    width: 1.75rem;
   }
 
   .limit {
