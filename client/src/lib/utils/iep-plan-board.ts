@@ -216,13 +216,13 @@ export const savedRows = (groups: readonly IepPlanBoardGroupInfo[]): SavedRow[] 
   groups.flatMap((group, index) => group.goals.map((goal, goalIndex) => ({ key: `${group.id ?? `legacy-${index}`}-${goalIndex}`, group, title: savedGroupTitle(groups, index), number: goalIndex + 1, goal, first: goalIndex === 0 })));
 
 export const SAVED_COLUMNS: TableColumn[] = [
-  { key: "group", label: IepPlanBoardText.COL_GROUP },
-  { key: "number", label: IepPlanBoardText.COL_NO },
+  { key: "group", label: IepPlanBoardText.COL_GROUP, width: "7rem" },
+  { key: "number", label: IepPlanBoardText.COL_NO, width: "3rem" },
   { key: "goal", label: IepPlanBoardText.COL_GOAL },
   { key: "strategy", label: IepPlanBoardText.COL_STRATEGY },
-  { key: "status", label: IepPlanBoardText.COL_STATUS },
-  { key: "students", label: IepPlanBoardText.COL_STUDENTS },
-  { key: "actions", label: "" },
+  { key: "status", label: IepPlanBoardText.COL_STATUS, width: "8rem" },
+  { key: "students", label: IepPlanBoardText.COL_STUDENTS, width: "6rem" },
+  { key: "actions", label: "", width: "3rem" },
 ];
 
 // The status that most needs attention among the students of a group: sent back first, then still a draft, then in review, then approved.

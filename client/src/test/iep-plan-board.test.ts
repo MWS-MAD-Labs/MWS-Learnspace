@@ -1,3 +1,4 @@
+import { SAVED_COLUMNS } from "#lib/utils/iep-plan-board.ts";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -315,6 +316,12 @@ describe("the goals already written for the week", () => {
     expect(savedGroupTitle(groups, 1)).toBe("Group 1");
     const rows = [row(A, "Alya Putri"), row(B, "Budi Santoso"), row(C, "Citra Dewi")];
     expect(availableForEdit(rows).map((item) => item.student.id)).toEqual([A, B, C]);
+  });
+
+  it("gives the short columns a fixed width, so the goal and the strategy share the rest", () => {
+    const wide = SAVED_COLUMNS.filter((column) => !column.width).map((column) => column.key);
+
+    expect(wide).toEqual(["goal", "strategy"]);
   });
 
   it("makes a row for each goal, with the group, its students and its action on the first row only", () => {

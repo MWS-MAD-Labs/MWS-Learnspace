@@ -38,9 +38,9 @@
       {:else if column.key === "number"}
         {row.number}
       {:else if column.key === "goal"}
-        <ClampedText text={row.goal.goal_text} lines={2} />
+        <ClampedText text={row.goal.goal_text} lines={3} wide />
       {:else if column.key === "strategy"}
-        <ClampedText text={row.goal.strategy_support} lines={2} />
+        <ClampedText text={row.goal.strategy_support} lines={3} wide />
       {:else if column.key === "status"}
         {#if row.first}
           {@const status = groupStatus(row.group, board.rows)}
