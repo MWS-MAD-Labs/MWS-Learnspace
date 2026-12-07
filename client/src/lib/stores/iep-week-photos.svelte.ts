@@ -17,8 +17,9 @@ export class IepWeekPhotosState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   photos = $state<IepWeekPhoto[]>([]);
   week = $state("");
-  // The students the next photo is for; null while it is for everyone who can take one.
-  picked = $state<string[] | null>(null);
+  // The photo cut and waiting for its students to be picked; it is not kept until it is added.
+  staged = $state<{ file: File; url: string | null } | null>(null);
+  stagedIds = $state<string[]>([]);
   readonly crop = new PhotoCropState();
   chosen = $state<File | null>(null);
   error = $state<string | null>(null);
@@ -32,19 +33,21 @@ export class IepWeekPhotosState {
   get open() {
     return openStudents(this.students());
   }
-  get target(): string[] {
-    return this.picked ?? this.open.map((student) => student.id);
-  }
   get missing() {
     return withoutPhoto(this.open, this.photos);
   }
   get full() {
     return fullStudents(this.open, this.photos);
   }
-  // A photo is added while there are students to add it for and none of them has the 6 the week allows.
-  get canAdd(): boolean {
+  // The kotak to choose a photo is there while nothing is waiting.
+  get canChoose(): boolean {
+    return !this.busy && this.staged === null && this.open.length > 0;
+  }
+
+  // The photo waiting is added for students picked, none of whom has the 6 photos the week allows.
+  get canAddStaged(): boolean {
     const full = this.full;
-    return !this.busy && this.target.length > 0 && !this.target.some((id) => full.some((student) => student.id === id));
+    return !this.busy && this.staged !== null && this.stagedIds.length > 0 && !this.stagedIds.some((id) => full.some((student) => student.id === id));
   }
 
   async load(week: string) {
@@ -75,15 +78,33 @@ export class IepWeekPhotosState {
   }
 
   release() {
+    this.#dropStaged();
     for (const url of Object.values(this.previews)) if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
     this.previews = {};
   }
 
-  setPicked(ids: string[]) {
-    this.picked = ids.length === this.open.length ? null : ids;
+  stageStudents(ids: string[]) {
+    this.stagedIds = ids;
+  }
+
+  #stage(file: File) {
+    this.staged = { file, url: typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null };
+    this.stagedIds = this.open.length === 1 ? [this.open[0]!.id] : [];
+  }
+
+  discardStaged() {
+    if (this.busy) return;
+    this.#dropStaged();
+  }
+
+  #dropStaged() {
+    if (this.staged?.url && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(this.staged.url);
+    this.staged = null;
+    this.stagedIds = [];
   }
 
   choose(file: File | null) {
+    this.#dropStaged();
     this.crop.close();
     this.chosen = file;
     this.error = file ? attachmentIssue(file, 0) : null;
@@ -99,15 +120,18 @@ export class IepWeekPhotosState {
       this.error = IepEvidenceText.ATTACH_SMALL_ERROR;
       this.crop.attachError = this.error;
     } else if (size) this.crop.open(file, size);
-    else await this.#add(file);
+    else this.#stage(file);
   }
 
+  // The part that stays is cut; the photo then waits for its students.
   async applyCrop() {
     if (this.crop.busy || this.busy) return;
     this.crop.busy = true;
     const cut = await this.crop.render();
     this.crop.busy = false;
-    if (cut) await this.#add(cut);
+    if (!cut) return;
+    this.crop.close();
+    this.#stage(cut);
   }
 
   cancelCrop() {
@@ -115,12 +139,17 @@ export class IepWeekPhotosState {
     this.choose(null);
   }
 
-  async #add(file: File) {
-    if (!this.canAdd) return;
+  async add() {
+    const staged = this.staged;
+    if (!staged || !this.canAddStaged) return;
     this.busy = true;
-    const result = await uploadIepWeekPhoto(this.week, this.target, file);
+    const result = await uploadIepWeekPhoto(this.week, this.stagedIds, staged.file);
     this.busy = false;
-    if (await this.#settle(result, IepWeekPhotosText.ADDED)) this.choose(null);
+    if (await this.#settle(result, IepWeekPhotosText.ADDED)) {
+      this.#dropStaged();
+      this.chosen = null;
+      this.pickerKey += 1;
+    }
   }
 
   async retag(photo: IepWeekPhoto, ids: string[]) {

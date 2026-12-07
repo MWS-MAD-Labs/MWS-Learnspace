@@ -27,7 +27,7 @@
   function drop(event: DragEvent) {
     event.preventDefault();
     over = false;
-    if (photos.canAdd) photos.choose(event.dataTransfer?.files?.[0] ?? null);
+    if (photos.canChoose) photos.choose(event.dataTransfer?.files?.[0] ?? null);
   }
 
   // The table of the week counts the photos, so it is told when they changed.
@@ -67,7 +67,16 @@
     {/if}
     {#if photos.open.length > 0}
       {#if photos.full.length > 0}<p class="muted" role="status">{IepWeekPhotosText.FULL}</p>{/if}
-      <MultiSelect id="week-photo-for" label={IepWeekPhotosText.FOR} options={options} values={photos.target} placeholder={IepWeekPhotosText.FOR_ALL} manyLabel={IepWeekPhotosText.STUDENTS} onchange={(ids) => photos.setPicked(ids)} />
+      {#if photos.staged}
+        <div class="staged" aria-label={IepWeekPhotosText.STAGED}>
+          <div class="frame">{#if photos.staged.url}<img src={photos.staged.url} alt={IepWeekPhotosText.STAGED} />{/if}</div>
+          <MultiSelect id="week-photo-staged" label={IepWeekPhotosText.STUDENTS} options={options} values={photos.stagedIds} placeholder={IepWeekPhotosText.PICK} manyLabel={IepWeekPhotosText.STUDENTS} disabled={photos.busy} onchange={(ids) => photos.stageStudents(ids)} />
+          <div class="pair">
+            <Button label={IepWeekPhotosText.DISCARD} variant={ButtonVariant.OUTLINE} disabled={photos.busy} onclick={() => photos.discardStaged()} />
+            <Button label={IepWeekPhotosText.ADD} loading={photos.busy} disabled={!photos.canAddStaged} onclick={() => void photos.add()} />
+          </div>
+        </div>
+      {:else}
       {#key photos.pickerKey}
         <label
           class="drop"
@@ -82,11 +91,12 @@
           <Upload size={22} aria-hidden="true" />
           <span>{over ? IepEvidenceText.ATTACH_DROP_ACTIVE : IepEvidenceText.ATTACH_DROP}</span>
           <span class="pick">{IepEvidenceText.ATTACH_CHOOSE}</span>
-          <input class="input" type="file" accept={ATTACHMENT_ACCEPT} aria-label={IepEvidenceText.ATTACH_CHOOSE} disabled={!photos.canAdd} onchange={(event) => photos.choose(event.currentTarget.files?.[0] ?? null)} />
+          <input class="input" type="file" accept={ATTACHMENT_ACCEPT} aria-label={IepEvidenceText.ATTACH_CHOOSE} disabled={!photos.canChoose} onchange={(event) => photos.choose(event.currentTarget.files?.[0] ?? null)} />
           <span class="muted">{IepEvidenceText.ATTACH_RULES}</span>
           <span class="muted">{IepEvidenceText.ATTACH_SAVED_AS}</span>
         </label>
       {/key}
+      {/if}
       {#if photos.error && !photos.crop.cropping}<p class="error" role="alert">{photos.error}</p>{/if}
     {/if}
   {/if}
@@ -97,7 +107,7 @@
   {#snippet footer()}
     <div class="pair">
       <Button label={IepEvidenceText.ATTACH_CANCEL} variant={ButtonVariant.OUTLINE} disabled={photos.crop.busy || photos.busy} onclick={() => photos.cancelCrop()} />
-      <Button label={IepEvidenceText.CROP_USE} loading={photos.crop.busy || photos.busy} disabled={photos.error === IepEvidenceText.ATTACH_SMALL_ERROR} onclick={() => photos.applyCrop()} />
+      <Button label={IepEvidenceText.CROP_USE} loading={photos.crop.busy} disabled={photos.error === IepEvidenceText.ATTACH_SMALL_ERROR} onclick={() => photos.applyCrop()} />
     </div>
   {/snippet}
 </Dialog>
@@ -161,6 +171,13 @@
     padding: var(--space-1);
     border-radius: var(--radius-md);
     background: color-mix(in srgb, var(--color-surface-card) 88%, transparent);
+  }
+
+  .staged {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 14rem;
   }
 
   .drop {

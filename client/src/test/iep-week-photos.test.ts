@@ -65,4 +65,43 @@ describe("the documentation of the week", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Photo: work.webp" })).not.toBeInTheDocument());
     expect((fetchMock.mock.calls as unknown as [string, RequestInit][]).some(([, init]) => init?.method === "DELETE")).toBe(true);
   });
+
+  const png = () => new File([new Uint8Array(2048)], "photo.png", { type: "image/png" });
+
+  it("keeps a new photo waiting under its preview until the students are picked, then adds it", async () => {
+    const fetchMock = mockApi({
+      [iepWeekPhotosPath(week)]: [listing([])],
+      [iepWeekPhotosPath()]: [{ status: 201, body: { data: { week_starting: week, photos: [photo([A, B])] } } }],
+    });
+    render(Photos, { week, students });
+    await userEvent.upload(await screen.findByLabelText("Choose Photo"), png());
+
+    const add = await screen.findByRole("button", { name: "Add Photo" });
+    expect(add).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /Students/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /Alya Putri/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /Bima Aditya/ }));
+    expect(add).toBeEnabled();
+    await userEvent.click(add);
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Add Photo" })).not.toBeInTheDocument());
+    const post = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([, init]) => init?.method === "POST")!;
+    expect((post[1].body as FormData).getAll("student_ids")).toEqual([A, B]);
+  });
+
+  it("picks the only student by itself", async () => {
+    mockApi({ [iepWeekPhotosPath(week)]: [listing([])] });
+    render(Photos, { week, students: [students[0]!] });
+    await userEvent.upload(await screen.findByLabelText("Choose Photo"), png());
+
+    expect(await screen.findByRole("button", { name: "Add Photo" })).toBeEnabled();
+  });
+
+  it("has no list of students above the box to choose a photo", async () => {
+    mockApi({ [iepWeekPhotosPath(week)]: [listing([])] });
+    render(Photos, { week, students });
+
+    await screen.findByLabelText("Choose Photo");
+    expect(screen.queryByText("Add For")).not.toBeInTheDocument();
+  });
 });
