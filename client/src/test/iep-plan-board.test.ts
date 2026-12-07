@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { hasEntries, isFilled, availableForEdit, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, savedRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, savedRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -382,6 +382,13 @@ describe("the form of new goals: for everyone or per group", () => {
     expect(hasEntries([filled("group-0", true)])).toBe(true);
   });
 
+  it("lets a named group go only while another stays", () => {
+    const named = (key: string) => newGroup(key, false, `${key}-g`);
+
+    expect(canRemoveGroup([newGroup("r", true, "r-g"), named("a")])).toBe(false);
+    expect(canRemoveGroup([newGroup("r", true, "r-g"), named("a"), named("b")])).toBe(true);
+  });
+
   it("shows one side at a time, keeps what is written on the other, and puts Add Group under the groups", async () => {
     await open();
 
@@ -389,8 +396,10 @@ describe("the form of new goals: for everyone or per group", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Per Group" }));
     expect(screen.getByRole("heading", { name: "Group 1" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Everyone" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove Group" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Add Group" }));
     expect(screen.getByRole("heading", { name: "Group 2" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Remove Group" })).toHaveLength(2);
     await userEvent.click(screen.getByRole("radio", { name: "Everyone" }));
     expect(screen.getByDisplayValue("For everyone")).toBeInTheDocument();
   });

@@ -21,7 +21,6 @@
   <div class="intro">
     <div class="head">
       <h2>{IepWeekNarrativeText.TITLE}</h2>
-      {#if narrative.status === LoadStatus.OK && canAddNarrativeGroup(narrative.groups)}<Button label={IepWeekNarrativeText.ADD_GROUP} size={ButtonSize.COMPACT} onclick={() => narrative.addGroup()} />{/if}
     </div>
     <p>{IepWeekNarrativeText.HINT}</p>
   </div>
@@ -51,6 +50,9 @@
         <PointsInput id="week-narrative-{group.key}-home" label={IepWeekNarrativeText.HOME_POINTS} points={group.home_school_points} pointMax={LIMITS.IEP_HOME_POINT_MAX} onchange={(points) => narrative.setPoints(group.key, points)} />
       </article>
     {/each}
+    {#if canAddNarrativeGroup(narrative.groups)}
+      <div class="add"><Button label={IepWeekNarrativeText.ADD_GROUP} onclick={() => narrative.addGroup()} /></div>
+    {/if}
     {#each narrative.problems as problem (problem)}<p class="problem" role="alert">{problem}</p>{/each}
     {#if narrative.refusal}<p class="problem" role="alert">{narrative.refusal}</p>{/if}
     {#if narrative.saved}<p class="saved" role="status">{IepWeekNarrativeText.SAVED}</p>{/if}
@@ -65,6 +67,11 @@
     gap: var(--space-4);
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .add {
+    display: flex;
+    justify-content: flex-end;
   }
 
   .head,

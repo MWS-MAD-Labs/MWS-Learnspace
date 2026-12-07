@@ -77,6 +77,8 @@ export function applyBlockers(groups: readonly BoardGroup[], rows: readonly IepP
   return [...found, ...boardProblems(groups, rows)];
 }
 
+// A named group can go only while another stays: there is always one to write in.
+export const canRemoveGroup = (groups: readonly BoardGroup[]) => groups.filter((group) => !group.is_rest).length > 1;
 export const canAddGroup = (groups: readonly BoardGroup[]) => groups.length < LIMITS.IEP_PLAN_BOARD_GROUPS_MAX;
 export const canAddBoardGoal = (group: BoardGroup) => group.goals.length < LIMITS.IEP_PLAN_BOARD_GOALS_MAX;
 

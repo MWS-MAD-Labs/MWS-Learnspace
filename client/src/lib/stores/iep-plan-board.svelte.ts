@@ -5,7 +5,7 @@ import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepBoardMode, IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
 import { hasEntries, availableForEdit, bulkSummary, canSaveGroup, canSendBack, EDIT_GROUP_KEY, groupFormOf, groupRequestOf, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
-import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
+import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, canRemoveGroup, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { Baseline } from "./baseline.svelte.ts";
@@ -159,6 +159,7 @@ export class IepPlanBoardState {
     if (mode === IepBoardMode.GROUPS && !this.groups.some((group) => !group.is_rest)) this.addGroup();
   }
 
+  readonly canRemoveGroup = $derived(canRemoveGroup(this.groups));
   readonly hasEntries = $derived(hasEntries(this.groups));
 
   // Clears everything written for new goals, after asking; goals already written for the week stay.
@@ -178,6 +179,7 @@ export class IepPlanBoardState {
   }
 
   removeGroup(key: string) {
+    if (!canRemoveGroup(this.groups)) return;
     this.groups = this.groups.filter((group) => group.key !== key || group.is_rest);
   }
 

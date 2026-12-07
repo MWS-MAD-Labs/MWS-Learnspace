@@ -52,5 +52,15 @@ describe("the outcome of the week", () => {
     render(Narrative, { week });
 
     expect(await screen.findByText("No student has an approved plan this week.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Group" })).toBeNull();
+  });
+
+  it("puts Add Group under the groups, and the group it adds is there to see", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
+    render(Narrative, { week });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add Group" }));
+
+    expect(screen.getByRole("article", { name: "Group 1" })).toBeInTheDocument();
   });
 });

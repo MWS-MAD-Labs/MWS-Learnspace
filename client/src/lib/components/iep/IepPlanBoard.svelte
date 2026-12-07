@@ -100,7 +100,7 @@
         <IepPlanBoardGroup {board} {group} title={group.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${index + 1}`} />
       {/each}
       {#if board.mode === IepBoardMode.GROUPS && canAddGroup(board.groups)}
-        <div class="add"><Button label={IepPlanBoardText.ADD_GROUP} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => board.addGroup()} /></div>
+        <div class="add"><Button label={IepPlanBoardText.ADD_GROUP} onclick={() => board.addGroup()} /></div>
       {/if}
       <div class="apply">
         {#if board.hasEntries}<Button label={IepPlanBoardText.RESET} variant={ButtonVariant.OUTLINE} disabled={board.working} onclick={() => void board.reset()} />{/if}
@@ -204,6 +204,11 @@
     margin: 0;
     color: var(--color-danger);
     font-size: var(--text-sm);
+  }
+
+  .add {
+    display: flex;
+    justify-content: flex-end;
   }
 
   .apply {
