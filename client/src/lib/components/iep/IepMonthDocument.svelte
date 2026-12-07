@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { ErrorState, InlineLoader, SegmentedControl, PointList } from "#lib/components/ui/index.ts";
+  import { ErrorState, InlineLoader, PointList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText, IepMonthSectionText } from "#lib/constants/copy.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
@@ -13,9 +13,8 @@
   import { reportWeekNotes } from "#lib/utils/iep-report.ts";
   import { monthWeekRows } from "#lib/utils/iep-running.ts";
   import { monthYearLabel } from "#lib/utils/school-date.ts";
-  import ClampedText from "./ClampedText.svelte";
-  import IepDocSection from "./IepDocSection.svelte";
-  import IepGoalReadList from "./IepGoalReadList.svelte";
+    import IepDocSection from "./IepDocSection.svelte";
+  import IepMonthTables from "./IepMonthTables.svelte";
   import IepMonthWeeks from "./IepMonthWeeks.svelte";
   import IepReportPanel from "./IepReportPanel.svelte";
   import IepWeekReviewBar from "./IepWeekReviewBar.svelte";
@@ -39,10 +38,6 @@
   const SECTION = MONTH_SECTION;
   const narrativeFilled = $derived((snapshot?.narrative ?? "").trim() !== "");
   const recommendations = $derived(snapshot?.recommendations ?? []);
-
-  // The week whose notes are read: the last one until another is chosen, and the first again when the weeks change under it.
-  let picked = $state<string | null>(null);
-  const tab = $derived(tabs.find((item) => item.week === picked) ?? tabs.at(-1) ?? null);
 
   // The report of the month is read once here, for the bar at the top and for the panel at the end to tell the same.
   const reportState = $derived(monthState.report ? new IepReportState(monthState.report.id) : null);
@@ -85,7 +80,7 @@
 
     <IepDocSection plain id={SECTION.GOALS} number={1} title={IepMonthSectionText.GOALS_PROGRESS}>
       {#if goals.length > 0}
-        <IepGoalReadList {goals} columns={weekColumns} scoreOf={(goal) => goal.byWeek} scoresLabel={IepMonthSectionText.SCORES} final={IepMonthSectionText.MONTH_SCORE} details />
+        <IepMonthTables {goals} columns={weekColumns} tabs={[]} />
         <p class="muted">{IepMonthSectionText.SCORE_NOTE}</p>
       {:else}
         <p class="muted">{IepMonthSectionText.NO_GOALS}</p>
@@ -93,14 +88,8 @@
     </IepDocSection>
 
     <IepDocSection plain id={SECTION.NOTES} number={2} title={IepMonthSectionText.NOTES}>
-      {#if tab}
-        <SegmentedControl id="month-week" legend={IepMonthSectionText.WEEK_TABS} options={tabs.map((item) => ({ value: item.week, label: item.label }))} value={tab.week} onchange={(value) => (picked = value)} />
-        <dl class="read">
-          <div><dt>{IepMonthSectionText.STRENGTHS}</dt><dd>{#if tab.strengths.trim() !== ""}<ClampedText text={tab.strengths} />{:else}<span class="muted">{IepEvidenceText.NOT_WRITTEN}</span>{/if}</dd></div>
-          <div><dt>{IepMonthSectionText.CHALLENGES}</dt><dd>{#if tab.challenges.trim() !== ""}<ClampedText text={tab.challenges} />{:else}<span class="muted">{IepEvidenceText.NOT_WRITTEN}</span>{/if}</dd></div>
-          {#if tab.special_note && tab.special_note.trim() !== ""}<div><dt>{IepMonthSectionText.SPECIAL_NOTE}</dt><dd><ClampedText text={tab.special_note} /></dd></div>{/if}
-          <div><dt>{IepMonthSectionText.HOME_SCHOOL}</dt><dd>{#if tab.home.length > 0}<PointList points={tab.home} />{:else}<span class="muted">{IepEvidenceText.NOT_WRITTEN}</span>{/if}</dd></div>
-        </dl>
+      {#if tabs.length > 0}
+        <IepMonthTables goals={[]} columns={[]} {tabs} />
       {:else}
         <p class="muted">{IepEvidenceText.NOT_WRITTEN}</p>
       {/if}
@@ -181,12 +170,6 @@
     font-size: var(--text-sm);
   }
 
-  .helpers {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-1);
-  }
 
   .text {
     margin: 0;

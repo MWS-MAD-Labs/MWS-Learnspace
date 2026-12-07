@@ -119,12 +119,13 @@ describe("/iep/students/[id]/monthly", () => {
     await screen.findByRole("heading", { name: /Quantitative Progress Monitoring/ });
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent?.trim())).toEqual(["1Quantitative Progress Monitoring", "2Notes of the Month", "3Descriptive Observation", "4Recommendations for Parents", "5Weeks", "6Monthly Report"]);
     expect(screen.getByRole("heading", { level: 1, name: "IEP Monthly" })).toBeInTheDocument();
-    // The goals are read as rows of a label and its words: the score of each week, where it stands, and what was done and how it went.
-    const goal = within(screen.getByRole("article", { name: "Goal 1" }));
-    expect(goal.getByText("Greets a classmate by name")).toBeInTheDocument();
-    expect(goal.getByText("Scores by Week").nextElementSibling?.textContent?.replace(/\s+/g, " ").trim()).toBe("W2 4 Consistent");
-    expect(goal.getByText("Month Score").nextElementSibling?.textContent?.trim()).toBe("4/5 Consistent");
-    expect(goal.getAllByText("Greeted two classmates with a prompt")).toHaveLength(2);
+    // The goals are read as the week is: a column for each goal and a row for each thing written about it.
+    const goals = within(screen.getByRole("table", { name: "Goal" }));
+    expect(goals.getByText("Greets a classmate by name")).toBeInTheDocument();
+    const row = (label: string) => goals.getByText(label).closest("tr")!.textContent?.replace(/\s+/g, " ").trim();
+    expect(row("Score W2")).toBe("Score W24/5 Consistent");
+    expect(row("Month Score")).toBe("Month Score4/5 Consistent");
+    expect(goals.getAllByText("Greeted two classmates with a prompt")).toHaveLength(2);
     expect(screen.getByText("Warm and eager")).toBeInTheDocument();
     const weeks = within(screen.getByRole("table", { name: "Weeks of the month" }));
     expect(weeks.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()))[0]).toEqual(["Week 1", "2 Nov to 8 Nov 2026", "Approved"]);
