@@ -195,6 +195,10 @@ export class IepWeekPlanService {
     );
   }
 
+  static statusIn(db: Db, planId: string, week: string) {
+    return statusOf(db, planId, week);
+  }
+
   static isOpenWeek(db: Db, planId: string, week: string) {
     return isOpenWeek(db, planId, week);
   }

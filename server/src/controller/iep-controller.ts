@@ -40,7 +40,8 @@ export class IepController {
 
   static async get(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    return c.json({ data: await IepService.get(params.id, c.get("principal")) });
+    const query = Validation.validate(IepValidation.WEEK_QUERY, c.req.query());
+    return c.json({ data: await IepService.get(params.id, c.get("principal"), query.week) });
   }
 
   static async uploadAttachment(c: Ctx) {
@@ -91,7 +92,8 @@ export class IepController {
 
   static async getPlan(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    return c.json({ data: await IepService.getPlan(params.id, c.get("principal")) });
+    const query = Validation.validate(IepValidation.WEEK_QUERY, c.req.query());
+    return c.json({ data: await IepService.getPlan(params.id, c.get("principal"), query.week) });
   }
 
   static async reportPeriods(c: Ctx) {

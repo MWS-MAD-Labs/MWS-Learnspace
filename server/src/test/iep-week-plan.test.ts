@@ -281,3 +281,22 @@ describe("all the plans of a week at once", () => {
     expect((await all("approve", manager)).body.data).toEqual({ done: [], skipped: [] });
   });
 });
+
+describe("what can be written in the week looked at", () => {
+  it("keeps the second week open to write when the first is approved, and shows the status of each", async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }));
+    const sent = statusOf((await submit(planId, WEEK_ONE, teacher)).body.data!, WEEK_ONE);
+    const view = (week: string) => call<{ can_write: boolean; week: { starting: string; status: string } | null; goals: unknown[] }>("GET", `/api/iep/plans/${planId}?week=${week}`, teacher);
+
+    expect((await view(WEEK_ONE)).body.data).toMatchObject({ can_write: false, week: { starting: WEEK_ONE, status: "IN_REVIEW" } });
+    await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, sent.version);
+    expect((await view(WEEK_ONE)).body.data).toMatchObject({ can_write: false, week: { status: "APPROVED" } });
+    const second = (await view(WEEK_TWO)).body.data!;
+    expect(second).toMatchObject({ can_write: true, week: { starting: WEEK_TWO, status: "DRAFT" } });
+    expect(second.goals).toHaveLength(1);
+    expect((await call("GET", `/api/iep/plans/${planId}?week=soon`, teacher)).status).toBe(400);
+  });
+});

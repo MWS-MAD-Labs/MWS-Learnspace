@@ -176,7 +176,9 @@ export class IepDesignState {
   }
 
   #fetchDesign() {
-    return this.planId ? fetchIepPlan(this.planId) : fetchIepDesign(this.studentId);
+    // The plan is read for the week looked at, so what can be written follows the plan of that week.
+    const week = this.week && !this.isThisWeek ? this.week : undefined;
+    return this.planId ? fetchIepPlan(this.planId, week) : fetchIepDesign(this.studentId, week);
   }
 
   // The month of the weeks shown; null until one is picked, which shows the month of the week looked at.

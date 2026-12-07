@@ -45,9 +45,9 @@ export const fetchStudentProgress = (studentId: string): Promise<ApiResult<IepSt
 export const fetchIepProgress = (planId: string): Promise<ApiResult<IepProgress>> => read(iepProgressPath(planId), iepProgressResponseSchema);
 
 // The plan of today of a student, or the next or last one; with a plan id, that plan.
-export const fetchIepDesign = (studentId: string): Promise<ApiResult<IepDesign>> => read(iepStudentPath(studentId), iepDesignResponseSchema);
+export const fetchIepDesign = (studentId: string, week?: string): Promise<ApiResult<IepDesign>> => read(week ? `${iepStudentPath(studentId)}?week=${encodeURIComponent(week)}` : iepStudentPath(studentId), iepDesignResponseSchema);
 
-export const fetchIepPlan = (planId: string): Promise<ApiResult<IepDesign>> => read(iepPlanReadPath(planId), iepDesignResponseSchema);
+export const fetchIepPlan = (planId: string, week?: string): Promise<ApiResult<IepDesign>> => read(week ? `${iepPlanReadPath(planId)}?week=${encodeURIComponent(week)}` : iepPlanReadPath(planId), iepDesignResponseSchema);
 
 export async function fetchIepPlans(studentId: string): Promise<ApiResult<IepPlanItem[]>> {
   const result = await read(iepStudentPlansPath(studentId), iepPlanListResponseSchema);

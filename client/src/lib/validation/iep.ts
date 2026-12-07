@@ -179,6 +179,8 @@ export type IepGoalBody = {
   goal_points: string[];
   strategy_points: string[];
   short_goal_id: string | null;
+  // The week of the plan the goal is written for; the current week when left out.
+  week_starting?: string;
 };
 
 // Shapes from docs/server/api-iep.md, "Progres siswa".

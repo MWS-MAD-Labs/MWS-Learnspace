@@ -125,6 +125,10 @@ export function bulkSummary(done: number, label: string, skipped: readonly { stu
   return [`${label} ${done}`, ...(passed.length > 0 ? [`${IepPlanBoardText.PASSED_OVER} ${passed.join("; ")}`] : [])].join(". ");
 }
 
+// Goals are edited, from the page of the student, while the plan of the week is a draft or was sent back.
+export const canEditRow = (row: Pick<IepPlanBoardRow, "week_status">, permissions: readonly string[]) =>
+  canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED);
+
 export const canDecideRow = (row: Pick<IepPlanBoardRow, "week_status">, permissions: readonly string[]) => canDecidePlans(permissions) && row.week_status === IepWeekPlanStatus.IN_REVIEW;
 
 export const NOTE_FIELD_LABEL: Record<IepNoteField, IepPlanBoardText> = {

@@ -1,4 +1,4 @@
-import type { IepNoteField, Prisma, SpecialNeedType } from "../generated/prisma/client";
+import type { IepNoteField, IepWeekPlanStatus, Prisma, SpecialNeedType } from "../generated/prisma/client";
 import { IepEvidenceState, IepOutstanding, IepPlanStatus } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
 import { closingOf, daysInWeek, weekOfDay, type CalendarSemester, type CalendarWeek, type IepClosing } from "../utils/iep-calendar";
@@ -57,6 +57,8 @@ export type IepDesignResponse = {
     class: { id: string; name: string } | null;
   };
   plan_status: IepPlanStatus;
+  // The week the goals are shown and written for, and where its plan stands; null while there is no plan.
+  week: { starting: string; status: IepWeekPlanStatus } | null;
   // 0 while the student has no plan.
   version: number;
   goals: IepGoalResponse[];

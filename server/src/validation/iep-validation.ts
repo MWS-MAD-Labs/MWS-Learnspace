@@ -40,6 +40,7 @@ const withinColumns = (value: { goal_points: string[]; strategy_points: string[]
 
 export class IepValidation {
   static readonly PARAMS = z.object({ id: id() }).strict();
+  static readonly WEEK_QUERY = z.object({ week: isoDate(IepErrorMessage.INVALID_WEEK).optional() }).strict();
   static readonly WEEK_PARAMS = z.object({ id: id(), week: isoDate(IepErrorMessage.INVALID_WEEK) }).strict();
   // A plan sent back names each goal to revise, the part of it, and why.
   static readonly WEEK_DECISION = z

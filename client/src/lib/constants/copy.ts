@@ -3371,6 +3371,7 @@ export enum IepPlanBoardText {
   GOALS = "Goals",
   SUBMIT = "Submit For Review",
   SUBMIT_ALL = "Submit All",
+  EDIT_GOALS = "Edit Goals",
   APPROVE_ALL = "Approve All",
   SUBMIT_ALL_TITLE = "Submit All Plans",
   SUBMIT_ALL_MESSAGE = "The plans of this week that are ready go to the coordinator for review. Plans without a goal are passed over.",

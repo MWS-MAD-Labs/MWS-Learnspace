@@ -83,7 +83,8 @@ export function mockApi(routes: Record<string, FakeReply[]>) {
   const queues = new Map(Object.entries(routes).map(([path, replies]) => [path, [...replies]]));
   const fn = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
-    const queue = [...queues.entries()].find(([path]) => url.endsWith(path))?.[1];
+    // A path with no query also answers the same path asked with one, such as the week of a design.
+    const queue = ([...queues.entries()].find(([path]) => url.endsWith(path)) ?? [...queues.entries()].find(([path]) => url.split("?")[0]!.endsWith(path)))?.[1];
     if (!queue) return new Promise<Response>(() => {});
     const reply = queue.length > 1 ? queue.shift()! : queue[0]!;
     return Promise.resolve(new Response(JSON.stringify(reply.body ?? {}), { status: reply.status }));

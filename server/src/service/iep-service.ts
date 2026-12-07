@@ -28,7 +28,7 @@ import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { evidenceStateOf } from "../model/iep-evidence-model";
 import { IepWeekService } from "./iep-week-service";
-import { IepWeekPlanService, assertWeekOpen, currentWeekOf, goalIsIn, setAllWeeks } from "./iep-week-plan-service";
+import { IepWeekPlanService, assertWeekOpen, currentWeekOf, goalIsIn, isOpenWeek, setAllWeeks, weekIn } from "./iep-week-plan-service";
 import { weekOfDay } from "../utils/iep-calendar";
 import { joinPoints, splitPoints } from "../utils/iep-points";
 import { planUnits } from "../utils/iep-plan-period";
@@ -228,17 +228,17 @@ export class IepService {
   }
 
   // The design of the plan of today of a student, or the empty design of one who has none.
-  static async get(studentId: string, principal: AuthPrincipal): Promise<IepDesignResponse> {
+  static async get(studentId: string, principal: AuthPrincipal, week?: string): Promise<IepDesignResponse> {
     await IepAccessService.assertCanRead(studentId, principal);
     const plans = await prismaClient.iepPlan.findMany({ where: { student_id: studentId }, select: { id: true, period_start: true, period_end: true } });
     const plan = currentPlanOf(plans, todayIn(SCHOOL_TIME_ZONE));
-    return IepService.design(prismaClient, studentId, plan?.id ?? null, principal);
+    return IepService.design(prismaClient, studentId, plan?.id ?? null, principal, week);
   }
 
-  static async getPlan(planId: string, principal: AuthPrincipal): Promise<IepDesignResponse> {
+  static async getPlan(planId: string, principal: AuthPrincipal, week?: string): Promise<IepDesignResponse> {
     const plan = await IepService.plan(planId);
     await IepAccessService.assertCanRead(plan.student_id, principal);
-    return IepService.design(prismaClient, plan.student_id, plan.id, principal);
+    return IepService.design(prismaClient, plan.student_id, plan.id, principal, week);
   }
 
   // A plan the system prepared is a draft with no goal. The goals still active in the plan before it carry over once the SE
@@ -298,7 +298,7 @@ export class IepService {
       await assertWeekOpen(tx, planId, week);
       await IepService.writeGoals(tx, planId, plan.student_id, requests, student.supports, principal, week);
     });
-    return IepService.design(prismaClient, plan.student_id, planId, principal);
+    return IepService.design(prismaClient, plan.student_id, planId, principal, requests[0]?.week_starting);
   }
 
   // The goals are made in the plan one after the other, and the plan moves on one version. The student has one SE teacher, and the goal is theirs
@@ -333,7 +333,7 @@ export class IepService {
       await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
       await log(tx, goal.plan_id, goalId, IepAction.GOAL_REVISED, principal);
     });
-    return IepService.design(prismaClient, found.student_id, found.plan_id, principal);
+    return IepService.design(prismaClient, found.student_id, found.plan_id, principal, request.week_starting);
   }
 
   // Only a coordinator reopens a goal that was achieved, with a reason that stays in the log. A plan that is closed stays as it is.
@@ -467,7 +467,7 @@ export class IepService {
   }
 
   // The design of one plan of a student, or the empty design of a student with none.
-  private static async design(db: typeof prismaClient, studentId: string, planId: string | null, principal: AuthPrincipal): Promise<IepDesignResponse> {
+  private static async design(db: typeof prismaClient, studentId: string, planId: string | null, principal: AuthPrincipal, named?: string): Promise<IepDesignResponse> {
     const [student, plan, notes] = await Promise.all([
       db.student.findUniqueOrThrow({ where: { id: studentId }, select: studentSelect }),
       planId ? db.iepPlan.findUnique({ where: { id: planId }, include: planInclude }) : Promise.resolve(null),
@@ -477,7 +477,10 @@ export class IepService {
     ]);
     const canManage = has(principal, Permission.IEP_MANAGE) && student.supports.length > 0 && (await IepAccessService.inReach(studentId, principal));
     const canWrite = await IepAccessService.canWrite(studentId, principal);
-    const open = plan !== null && plan.closed_at === null && plan.readiness === IepReadiness.DRAFT;
+    // The goals are written and changed in a week whose plan is still a draft or sent back, so what is open depends on the week looked at.
+    const week = plan ? weekIn(plan, named) : null;
+    const weekStatus = plan && week ? await IepWeekPlanService.statusIn(db, plan.id, week) : null;
+    const open = plan !== null && plan.closed_at === null && week !== null && (await isOpenWeek(db, plan.id, week));
     return {
       plan: plan ? toPlanInfo(plan, await IepWeekService.calendar(db)) : null,
       student: {
@@ -491,7 +494,8 @@ export class IepService {
       },
       plan_status: planStatusOf(plan),
       version: plan?.version ?? 0,
-      goals: plan ? await IepService.goalsOf(db, plan, open && canWrite) : [],
+      goals: plan ? await IepService.goalsOf(db, { ...plan, goals: plan.goals.filter((goal) => goalIsIn(goal, plan, week!)) }, open && canWrite) : [],
+      week: week && weekStatus ? { starting: week, status: weekStatus } : null,
       supports: student.supports.map(toPerson),
       // Writing the goals of a plan is for the SE teacher while it is a draft.
       can_write: canWrite && plan !== null && open,

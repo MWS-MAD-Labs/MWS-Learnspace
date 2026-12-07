@@ -116,7 +116,9 @@ export class IepGoalDraftsState {
     this.pressed = true;
     if (!this.canSave) return false;
     this.saving = true;
-    const bodies = this.drafts.map((draft) => toGoalBody(draft.form));
+    // This week is the one the server writes for when none is named.
+    const week = this.student.addressWeek;
+    const bodies = this.drafts.map((draft) => ({ ...toGoalBody(draft.form), ...(week ? { week_starting: week } : {}) }));
     const goal = this.revising;
     const result = goal
       ? await reviseIepGoal(goal.id, { ...bodies[0]!, expected_lifecycle_version: goal.lifecycle_version })
