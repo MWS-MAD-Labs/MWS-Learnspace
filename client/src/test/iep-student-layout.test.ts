@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRawSnippet, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepWeeksPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepPlanText, IepProgramTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepEvidenceRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, IEP_STUDENTS_TAB, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
@@ -25,7 +25,7 @@ const { IepDesignState } = await import("#lib/stores/iep-design.svelte.ts");
 const DESIGN = iepStudentPath(IEP_STUDENT_ID);
 const PLANS = iepStudentPlansPath(IEP_STUDENT_ID);
 const children = createRawSnippet(() => ({ render: () => "<p>Tab content</p>" }));
-const tabs = () => screen.queryByRole("navigation", { name: IepTabLabel.NAVIGATION });
+const tabs = () => screen.queryByRole("navigation", { name: IepProgramTabLabel.NAVIGATION });
 
 const open = async (status: IepPlanStatus, path = iepWeeklyRoute(IEP_STUDENT_ID)) => {
   pageState.params = { id: IEP_STUDENT_ID };
@@ -87,37 +87,32 @@ describe("the layout of a student", () => {
     });
   });
 
-  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED, IepPlanStatus.READY])("always offers the weeks and the months between the plan and the semester, for a plan that is %s", async (status) => {
+  it.each([IepPlanStatus.DRAFT, IepPlanStatus.NOT_STARTED, IepPlanStatus.READY])("shows the one row of tabs of the IEP, for a plan that is %s", async (status) => {
     await open(status);
 
     expect(within(tabs()!).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      [IepTabLabel.OVERVIEW, iepStudentRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.PLAN, iepPlanRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.WEEKLY, iepWeeklyRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.MONTHLY, iepMonthlyRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.MID_SEMESTER, `${iepStudentRoute(IEP_STUDENT_ID)}/mid-semester`],
-      [IepTabLabel.PROGRAM, iepProgramRoute(IEP_STUDENT_ID)],
+      [IepProgramTabLabel.OVERVIEW, "/iep"],
+      [IepProgramTabLabel.STUDENTS, "/iep/students"],
+      [IepProgramTabLabel.NARRATIVE, "/iep/narrative"],
+      [IepProgramTabLabel.WEEKLY, "/iep/weekly"],
+      [IepProgramTabLabel.MONTHLY, "/iep/monthly"],
+      [IepProgramTabLabel.MID_SEMESTER, "/iep/mid-semester"],
+      [IepProgramTabLabel.SEMESTER, "/iep/semester"],
     ]);
   });
 
   it.each([
-    [iepStudentRoute(IEP_STUDENT_ID), IepTabLabel.OVERVIEW],
-    [iepWeeklyRoute(IEP_STUDENT_ID), IepTabLabel.WEEKLY],
-    [iepPlanRoute(IEP_STUDENT_ID), IepTabLabel.PLAN],
-    [iepEvidenceRoute(IEP_STUDENT_ID), IepTabLabel.WEEKLY],
-    [iepMonthlyRoute(IEP_STUDENT_ID), IepTabLabel.MONTHLY],
-    [`${iepMonthlyRoute(IEP_STUDENT_ID)}/2026-11`, IepTabLabel.MONTHLY],
-  ])("keeps the tab of %s lit", async (path, label) => {
+    [iepStudentRoute(IEP_STUDENT_ID), IepProgramTabLabel.STUDENTS],
+    [iepWeeklyRoute(IEP_STUDENT_ID), IepProgramTabLabel.WEEKLY],
+    [iepEvidenceRoute(IEP_STUDENT_ID), IepProgramTabLabel.WEEKLY],
+    [iepMonthlyRoute(IEP_STUDENT_ID), IepProgramTabLabel.MONTHLY],
+    [`${iepMonthlyRoute(IEP_STUDENT_ID)}/2026-11`, IepProgramTabLabel.MONTHLY],
+    [iepProgramRoute(IEP_STUDENT_ID), IepProgramTabLabel.SEMESTER],
+  ])("keeps the tab the page is under lit for %s", async (path, label) => {
     await open(IepPlanStatus.READY, path);
 
     const current = within(tabs()!).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
     expect(current.map((link) => link.textContent)).toEqual([label]);
-  });
-
-  it("holds no tab for a report until its type is read, so the overview is not lit for it", async () => {
-    await open(IepPlanStatus.READY, `${iepStudentReportsRoute(IEP_STUDENT_ID)}/c4d10000-0000-4000-8000-000000000001`);
-
-    expect(within(tabs()!).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toEqual([]);
   });
 
   it("tells what the page waits for while the plan is not ready, with where the plan stands and the way to it, instead of its content", async () => {
@@ -235,7 +230,7 @@ describe("the week in the address of a student", () => {
 
     expect(await screen.findByTitle("26 Oct to 1 Nov")).toHaveTextContent("October 2026");
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith(DESIGN))).toBe(false);
-    expect(screen.getByRole("link", { name: IepTabLabel.WEEKLY })).toHaveAttribute("href", `${iepWeeklyRoute(IEP_STUDENT_ID)}?week=2026-10-26`);
+    expect(within(tabs()!).getByRole("link", { name: IepProgramTabLabel.WEEKLY })).toHaveAttribute("href", "/iep/weekly");
   });
 
   it("puts the week picked in the address, and takes it out again for this week", async () => {

@@ -10,9 +10,10 @@
   import IepMidPanel from "#lib/components/iep/IepMidPanel.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
-  import { IepTabLabel, IepText } from "#lib/constants/copy.ts";
+  import { IepProgramTabLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
+  import { prettyAddress } from "#lib/utils/iep-address.ts";
   import { iepMidSemesterRoute, iepMonthlyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
@@ -21,7 +22,8 @@
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, iepStudentTabs, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planMonthName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
+  import { visibleIepTabs } from "#lib/utils/iep-tabs.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, iepBackTarget, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planMonthName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -44,6 +46,12 @@
     if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
   });
 
+  // An old address of a page of the student (/iep/students/{id}/weekly) goes to the one under its tab.
+  $effect(() => {
+    const pretty = prettyAddress(page.url.pathname);
+    if (pretty) void goto(`${pretty}${page.url.search}${page.url.hash}`, { replaceState: true });
+  });
+
   onMount(() => {
     if (allowed) student.load();
   });
@@ -53,9 +61,8 @@
   const ready = $derived(planHasWeeks(status));
   // The week looked at stays in the address, so a reload and a shared link come back to it. This week needs no mark.
   const week = $derived(student.addressWeek);
-  const plainTabs = $derived(iepStudentTabs(studentId));
-  const tabs = $derived(plainTabs.map((tab) => ({ ...tab, href: withWeek(tab.href, week) })));
-  const currentTab = $derived(withWeek(activeTabHref(page.url.pathname, plainTabs, studentId, student.reportType) ?? "", week));
+  // One row of tabs for the whole IEP: a student is opened under the tab it is read from, so the tab of that page stays lit.
+  const tabs = $derived(visibleIepTabs(session.user?.permissions ?? []));
 
   // The semester and the months are not a week, so they have no weeks beside them; the weeks, and the pages of a week, have.
   // A report has the weeks beside it when it is a weekly one and the months when it is a monthly one; its sheet for print has neither, and
@@ -101,6 +108,8 @@
 {#if allowed}
   <section class="page">
     {#if student.status === LoadStatus.OK && design}
+      <PageHeader title={IepText.TITLE} />
+      <TabRow label={IepProgramTabLabel.NAVIGATION} {tabs} current={page.url.pathname} actions={barItems} />
       <PageHeader title={design.student.full_name} action={back} />
       <p class="state">
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}
@@ -108,7 +117,6 @@
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planMonthName(design.plan)}</span>{/if}
       </p>
-      <TabRow label={IepTabLabel.NAVIGATION} {tabs} current={currentTab} actions={barItems} />
       <div class="body" class:with-panel={showSide}>
         <div class="content">
           {#if waiting && !student.switching}

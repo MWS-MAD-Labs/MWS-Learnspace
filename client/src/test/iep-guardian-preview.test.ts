@@ -45,7 +45,7 @@ describe("/iep/students/[id]/reports/[reportId]/view?as=guardian", () => {
     expect(await screen.findByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     expect(screen.getByText("Math was heavy this week")).toBeInTheDocument();
     expect(screen.getByText(IepDeliveryText.PREVIEW_NOTE)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: IepDeliveryText.BACK }).getAttribute("href")).toBe(`/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-09-14`);
+    expect(screen.getByRole("link", { name: IepDeliveryText.BACK }).getAttribute("href")).toBe(`/iep/weekly/5d2c0000-0000-4000-8000-000000000001?week=2026-09-14`);
     expect(screen.queryByRole("button", { name: /Mark as Read/i })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: GuardianPrintText.DOWNLOAD_PDF }));
     expect((click.mock.contexts[0] as HTMLAnchorElement).getAttribute("href")).toBe(iepReportGuardianPreviewPdfPath(REPORT_ID));

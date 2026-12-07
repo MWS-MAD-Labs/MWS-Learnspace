@@ -103,7 +103,7 @@ describe("the Narrative list of the IEP page", () => {
     mockApi({ ...periods([{ period_start: "2026-11-01", period_end: "2026-11-30" }]), ...queue([row(REPORT, "Alya Putri", { status: null, done: 0, total: 3 })]) });
     render(List, { type: "MONTHLY" as never });
 
-    expect((await screen.findByRole("link", { name: "Alya Putri" })).getAttribute("href")).toContain("/iep/students/7a000000-0000-4000-8000-0000000000b1/monthly");
+    expect((await screen.findByRole("link", { name: "Alya Putri" })).getAttribute("href")).toContain("/iep/monthly/7a000000-0000-4000-8000-0000000000b1");
   });
 
   it("says there are no reports yet when no period has one", async () => {

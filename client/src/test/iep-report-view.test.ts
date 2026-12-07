@@ -48,7 +48,7 @@ afterEach(() => {
 describe("where a report is looked at", () => {
   it("names the page of view, one for everyone", () => {
     expect(iepReportViewRoute(IEP_STUDENT_ID, REPORT_ID)).toBe(`/iep/students/${IEP_STUDENT_ID}/reports/${REPORT_ID}/view`);
-    expect(iepProgramViewRoute(IEP_STUDENT_ID)).toBe(`/iep/students/${IEP_STUDENT_ID}/program/view`);
+    expect(iepProgramViewRoute(IEP_STUDENT_ID)).toBe(`/iep/semester/${IEP_STUDENT_ID}/view`);
   });
 
   it("shows what the guardians read, with no toggle between two looks", async () => {

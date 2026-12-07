@@ -18,7 +18,7 @@ import {
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepMidSemesterRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB } from "#lib/constants/routes.ts";
+import { iepEvidenceRoute, iepMidSemesterRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB, IEP_PLAN_TAB } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -237,7 +237,7 @@ export function goalFormAddress(studentId: string, week: string | null, goalId: 
 
 export type IepStudentTab = { label: IepTabLabel; href: string };
 
-export const iepPlanRoute = (studentId: string) => `${iepStudentRoute(studentId)}/plan`;
+export const iepPlanRoute = (studentId: string) => `${IEP_PLAN_TAB}/${encodeURIComponent(studentId)}`;
 
 // Reviewing the plans that wait to be marked ready, one after the other: a page of its own, on the week that waits, apart from the tabs
 // of the IEP of the student.

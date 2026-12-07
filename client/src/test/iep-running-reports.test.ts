@@ -181,8 +181,8 @@ describe("/iep/students/[id]/monthly/[month]", () => {
         ["Week 3", "16 Nov to 22 Nov 2026", "No report yet The week has not started", ""],
         ["Week 4", "23 Nov to 30 Nov 2026", "No report yet The week has not started", ""],
       ]);
-      expect(within(rows[0]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-11-02");
-      expect(within(rows[1]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/students/5d2c0000-0000-4000-8000-000000000001/weekly?week=2026-11-09");
+      expect(within(rows[0]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/weekly/5d2c0000-0000-4000-8000-000000000001?week=2026-11-02");
+      expect(within(rows[1]!).getByRole("link", { name: "Open Week" })).toHaveAttribute("href", "/iep/weekly/5d2c0000-0000-4000-8000-000000000001?week=2026-11-09");
     } finally {
       delete (page.params as Record<string, string>).month;
     }
