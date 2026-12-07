@@ -184,6 +184,7 @@ export type IepPath =
   | `/api/iep/week-submit${string}`
   | `/api/iep/week-review${string}`
   | `/api/iep/week-narrative${string}`
+  | `/api/iep/week-photos${string}`
   | `/api/iep/weeks?${string}`
   | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`
@@ -263,6 +264,9 @@ export const iepPlanBoardPath = (month: string, week?: string): IepPlanBoardPath
 export const iepWeekScoresPath = (week?: string): IepPath => `/api/iep/week-scores${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekNarrativePath = (week?: string): IepPath => `/api/iep/week-narrative${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekSendPath = (week?: string): IepPath => `/api/iep/week-submit${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
+export const iepWeekPhotosPath = (week?: string): IepPath => `/api/iep/week-photos${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
+export const iepWeekPhotoStudentsPath = (): IepPath => "/api/iep/week-photos/students";
+export const iepWeekPhotoRemovePath = (week: string, key: string): IepPath => `/api/iep/week-photos?week_starting=${encodeURIComponent(week)}&key=${encodeURIComponent(key)}`;
 export const iepWeekReviewPath = (week?: string): IepPath => `/api/iep/week-review${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekReviewDecisionPath = (): IepPath => "/api/iep/week-review/decision";
 export const iepWeekPlansAllPath = (action: "submit" | "approve"): IepPath => `/api/iep/week-plans/${action}`;

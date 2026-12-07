@@ -334,6 +334,26 @@ export const iepWeekNarrativeResponseSchema = z.object({
     groups: z.array(weekNarrativeGroupSchema).max(LIMITS.IEP_PLAN_BOARD_GROUPS_MAX),
   }),
 });
+export const iepWeekPhotosResponseSchema = z.object({
+  data: z.object({
+    week_starting: z.string(),
+    photos: z
+      .array(
+        z.object({
+          key: z.string().length(64),
+          name: z.string().min(1).max(LIMITS.IEP_ATTACHMENT_NAME_MAX),
+          content_type: z.string(),
+          size_bytes: z.number().int().min(0),
+          created_at: z.string(),
+          uploaded_by: z.string(),
+          students: z.array(z.object({ student_id: z.uuid(), attachment_id: z.uuid() })).min(1).max(LIMITS.IEP_WEEK_PHOTO_STUDENTS_MAX),
+        }),
+      )
+      .max(LIMITS.IEP_ATTACHMENTS_MAX * LIMITS.IEP_WEEK_PHOTO_STUDENTS_MAX),
+  }),
+});
+export type IepWeekPhotos = z.infer<typeof iepWeekPhotosResponseSchema>["data"];
+export type IepWeekPhoto = IepWeekPhotos["photos"][number];
 export type IepWeekNarrative = z.infer<typeof iepWeekNarrativeResponseSchema>["data"];
 export type IepWeekNarrativeGroup = IepWeekNarrative["groups"][number];
 

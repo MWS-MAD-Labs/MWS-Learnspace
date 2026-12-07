@@ -1,12 +1,12 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalPath, iepWeekPlansAllPath, iepWeekSendPath, iepWeekReviewPath, iepWeekReviewDecisionPath, iepWeekNarrativePath, iepWeekScoresPath, iepWeekDecisionPath, iepGoalReopenPath, iepGoalsBatchPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalPath, iepWeekPlansAllPath, iepWeekSendPath, iepWeekReviewPath, iepWeekReviewDecisionPath, iepWeekNarrativePath, iepWeekPhotosPath, iepWeekPhotoStudentsPath, iepWeekPhotoRemovePath, iepWeekScoresPath, iepWeekDecisionPath, iepGoalReopenPath, iepGoalsBatchPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepNoteField, IepReadiness, IepWeekDecision } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { iepDesignResponseSchema, iepWeekBulkResponseSchema, type IepWeekBulk, iepWeekSendResponseSchema, iepWeekReviewDecisionResponseSchema, type IepWeekReviewDecision, type IepWeekSend, iepWeekNarrativeResponseSchema, type IepWeekNarrative, type IepWeekNarrativeGroup, iepScoreBoardResponseSchema, type IepScoreBoard, iepWeekPlanListResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, iepPlanBoardResponseSchema, iepPlanBoardResultSchema, type IepOverview, type IepPlanBoard, type IepPlanBoardBody, type IepPlanBoardGroupBody, type IepPlanBoardResult, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
+import { iepDesignResponseSchema, iepWeekBulkResponseSchema, type IepWeekBulk, iepWeekSendResponseSchema, iepWeekReviewDecisionResponseSchema, type IepWeekReviewDecision, type IepWeekSend, iepWeekNarrativeResponseSchema, iepWeekPhotosResponseSchema, type IepWeekPhotos, type IepWeekNarrative, type IepWeekNarrativeGroup, iepScoreBoardResponseSchema, type IepScoreBoard, iepWeekPlanListResponseSchema, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, iepPlanBoardResponseSchema, iepPlanBoardResultSchema, type IepOverview, type IepPlanBoard, type IepPlanBoardBody, type IepPlanBoardGroupBody, type IepPlanBoardResult, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 async function read<T extends z.ZodType<{ data: unknown }>>(path: ApiUrl, schema: T): Promise<ApiResult<z.infer<T>["data"]>> {
   const response = await getJsonWithRefresh(path);
@@ -106,6 +106,26 @@ export const fetchIepWeekNarrative = (week: string): Promise<ApiResult<IepWeekNa
 
 export async function saveIepWeekNarrative(week: string, expectedVersion: number, groups: IepWeekNarrativeGroup[]): Promise<ChangeResult<IepWeekNarrative>> {
   return change(await putJsonWithRefresh(iepWeekNarrativePath(), { week_starting: week, expected_version: expectedVersion, groups }), [HttpStatus.OK], (json) => iepWeekNarrativeResponseSchema.safeParse(json).data?.data ?? null);
+}
+
+export const fetchIepWeekPhotos = (week: string): Promise<ApiResult<IepWeekPhotos>> => read(iepWeekPhotosPath(week), iepWeekPhotosResponseSchema);
+
+const parsePhotos = (json: unknown) => iepWeekPhotosResponseSchema.safeParse(json).data?.data ?? null;
+
+export async function uploadIepWeekPhoto(week: string, studentIds: string[], file: File): Promise<ChangeResult<IepWeekPhotos>> {
+  const form = new FormData();
+  form.set("week_starting", week);
+  for (const id of studentIds) form.append("student_ids", id);
+  form.set("file", file);
+  return change(await postFormWithRefresh(iepWeekPhotosPath(), form), [HttpStatus.CREATED], parsePhotos);
+}
+
+export async function retagIepWeekPhoto(week: string, key: string, studentIds: string[]): Promise<ChangeResult<IepWeekPhotos>> {
+  return change(await putJsonWithRefresh(iepWeekPhotoStudentsPath(), { week_starting: week, key, student_ids: studentIds }), [HttpStatus.OK], parsePhotos);
+}
+
+export async function removeIepWeekPhoto(week: string, key: string): Promise<ChangeResult<IepWeekPhotos>> {
+  return change(await deleteJsonWithRefresh(iepWeekPhotoRemovePath(week, key)), [HttpStatus.OK], parsePhotos);
 }
 
 export const fetchIepWeekSend = (week: string): Promise<ApiResult<IepWeekSend>> => read(iepWeekSendPath(week), iepWeekSendResponseSchema);

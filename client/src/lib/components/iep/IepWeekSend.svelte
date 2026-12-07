@@ -14,7 +14,7 @@
   import IepWeekReviewDialog from "./IepWeekReviewDialog.svelte";
 
   // Where each student stands for the week, and the button that sends the ready ones to the coordinator.
-  let { week, review = false }: { week: string; review?: boolean } = $props();
+  let { week, review = false, refresh = 0 }: { week: string; review?: boolean; refresh?: number } = $props();
   const send = new IepWeekSendState(untrack(() => review));
   let photoRow = $state<IepWeekSendRow | null>(null);
   function closePhotos() {
@@ -36,6 +36,7 @@
   ]);
   $effect(() => {
     const current = week;
+    void refresh;
     untrack(() => void send.load(current));
   });
 </script>

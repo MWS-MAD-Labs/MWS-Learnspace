@@ -29,6 +29,7 @@
   // Only the form of the side chosen is shown; what is written on the other side is kept.
   const shown = $derived(board.groups.filter((group) => group.is_rest === (board.mode === IepBoardMode.EVERYONE)));
   onMount(() => void board.load());
+  let photosVersion = $state(0);
 </script>
 
 <section class="board">
@@ -90,7 +91,7 @@
       {/if}
       {/if}
     </div>
-    {#if writes && board.week}<IepWeekScoring week={board.week} /><IepWeekNarrative week={board.week} /><IepWeekSend week={board.week} />{:else if decides && board.week}<IepWeekSend week={board.week} review />{/if}
+    {#if writes && board.week}<IepWeekScoring week={board.week} /><IepWeekNarrative week={board.week} onphotos={() => (photosVersion += 1)} /><IepWeekSend week={board.week} refresh={photosVersion} />{:else if decides && board.week}<IepWeekSend week={board.week} review />{/if}
   {/if}
   {#if decides}<IepRevisionDialog {board} />{/if}
 </section>

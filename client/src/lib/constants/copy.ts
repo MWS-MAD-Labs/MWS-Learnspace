@@ -3455,6 +3455,26 @@ export enum IepScoringText {
   SAVED = "Scores saved.",
 }
 
+export enum IepWeekPhotosText {
+  TITLE = "Documentation",
+  LOADING = "Loading the photos",
+  FAILED = "The photos could not be loaded.",
+  NONE = "No photo yet. Every student needs at least one photo before the week is sent.",
+  LIST = "Photos of the week",
+  FOR = "Add For",
+  FOR_ALL = "All Students",
+  STUDENTS = "Students",
+  PICK = "Pick students",
+  MISSING = "Needs a photo",
+  ADDED = "Photo added.",
+  REMOVED = "Photo removed.",
+  UPDATED = "Photo updated.",
+  REMOVE = "Remove Photo",
+  REMOVE_TITLE = "Remove Photo?",
+  REMOVE_MESSAGE = "The photo is deleted for every student it was added for. This cannot be undone.",
+  FULL = "A student has 6 photos already. Remove one to add another.",
+}
+
 export enum IepWeekNarrativeText {
   TITLE = "Outcome of the Week",
   LOADING = "Loading students",

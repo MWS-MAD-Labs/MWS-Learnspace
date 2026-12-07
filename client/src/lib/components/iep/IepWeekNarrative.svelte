@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Pencil, Plus, RotateCcw } from "@lucide/svelte";
   import { untrack } from "svelte";
+  import IepWeekPhotos from "./IepWeekPhotos.svelte";
   import IepWeekNarrativeSaved from "./IepWeekNarrativeSaved.svelte";
   import NarrativeWords from "#lib/components/class-narrative/NarrativeWords.svelte";
   import { Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
@@ -13,7 +14,7 @@
   import { canAddNarrativeGroup, fieldOfId, insertAt, type NarrativeField } from "#lib/utils/iep-week-narrative.ts";
 
   // The response, strengths, challenges, note and home-school points of the week, written once for a group of students; #N is each nickname.
-  let { week }: { week: string } = $props();
+  let { week, onphotos }: { week: string; onphotos?: () => void } = $props();
   const narrative = new IepWeekNarrativeState();
   // The text box written in last, for the words about the student to go into.
   let last = $state<{ key: string; field: NarrativeField } | null>(null);
@@ -97,6 +98,9 @@
     </div>
   {/if}
 </section>
+{#if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
+  <IepWeekPhotos {week} students={narrative.data.students} onchange={onphotos} />
+{/if}
 
 <style lang="scss">
   .narrative {
