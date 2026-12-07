@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { Plus } from "@lucide/svelte";
   import { untrack } from "svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, MultiSelect, PointsInput, Textarea } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepWeekNarrativeState } from "#lib/stores/iep-week-narrative.svelte.ts";
   import { canAddNarrativeGroup } from "#lib/utils/iep-week-narrative.ts";
 
@@ -21,6 +22,9 @@
   <div class="intro">
     <div class="head">
       <h2>{IepWeekNarrativeText.TITLE}</h2>
+      {#if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0 && canAddNarrativeGroup(narrative.groups)}
+        <IconButton label={IepWeekNarrativeText.ADD_GROUP} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => narrative.addGroup()} />
+      {/if}
     </div>
     <p>{IepWeekNarrativeText.HINT}</p>
   </div>
@@ -50,9 +54,6 @@
         <PointsInput id="week-narrative-{group.key}-home" label={IepWeekNarrativeText.HOME_POINTS} points={group.home_school_points} pointMax={LIMITS.IEP_HOME_POINT_MAX} onchange={(points) => narrative.setPoints(group.key, points)} />
       </article>
     {/each}
-    {#if canAddNarrativeGroup(narrative.groups)}
-      <div class="add"><Button label={IepWeekNarrativeText.ADD_GROUP} onclick={() => narrative.addGroup()} /></div>
-    {/if}
     {#each narrative.problems as problem (problem)}<p class="problem" role="alert">{problem}</p>{/each}
     {#if narrative.refusal}<p class="problem" role="alert">{narrative.refusal}</p>{/if}
     {#if narrative.saved}<p class="saved" role="status">{IepWeekNarrativeText.SAVED}</p>{/if}
@@ -67,11 +68,6 @@
     gap: var(--space-4);
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
-  }
-
-  .add {
-    display: flex;
-    justify-content: flex-end;
   }
 
   .head,

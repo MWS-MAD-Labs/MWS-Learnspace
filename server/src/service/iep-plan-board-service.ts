@@ -89,16 +89,21 @@ export class IepPlanBoardService {
       if (!mine.has(row.plan_id)) continue;
       const plan = plans.find((item) => item.id === row.plan_id)!;
       const own = goalRows.filter((goal) => goal.plan_id === row.plan_id && goalIsIn(goal, plan as never, week) && (goal.introduced_week === null ? formatIsoDate(plan.period_start) : formatIsoDate(goal.introduced_week)) === week);
-      if (own.length === 0) continue;
-      const keyOf = (goal: (typeof own)[number]) => goal.group_id ?? `legacy:${own.map((item) => `${item.versions[0]?.goal_text}\n${item.versions[0]?.strategy_support}`).join("\n--\n")}`;
-      const key = keyOf(own[0]!);
       const editable = row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED;
-      const found = groups.get(key);
-      if (found) {
-        found.students.push(row.student);
-        found.editable = found.editable && editable;
-      } else {
-        groups.set(key, { id: own[0]!.group_id, is_rest: own[0]!.group?.is_rest ?? false, students: [row.student], goals: own.map((goal) => ({ goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "" })), editable });
+      // A student can follow goals of several groups in the week, so each goal goes to its own group.
+      const byGroup = new Map<string, typeof own>();
+      for (const goal of own) {
+        const key = goal.group_id ?? `legacy:${goal.versions[0]?.goal_text}\n${goal.versions[0]?.strategy_support}`;
+        byGroup.set(key, [...(byGroup.get(key) ?? []), goal]);
+      }
+      for (const [key, goals] of byGroup) {
+        const found = groups.get(key);
+        if (found) {
+          found.students.push(row.student);
+          found.editable = found.editable && editable;
+        } else {
+          groups.set(key, { id: goals[0]!.group_id, is_rest: goals[0]!.group?.is_rest ?? false, students: [row.student], goals: goals.map((goal) => ({ goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "" })), editable });
+        }
       }
     }
     return [...groups.values()];
