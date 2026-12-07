@@ -15,6 +15,8 @@
     manyLabel?: string;
     max?: number;
     disabled?: boolean;
+    // Keeps the label for screen readers only, for a select inside a table row.
+    hideLabel?: boolean;
     // Marks the label with a star.
     required?: boolean;
     error?: string;
@@ -24,6 +26,7 @@
   let {
     id,
     label,
+    hideLabel = false,
     options,
     values = [],
     placeholder = MultiSelectText.PLACEHOLDER,
@@ -51,7 +54,7 @@
 <svelte:window onclick={(event) => select.onWindowClick(event, root)} />
 
 <div class="field" bind:this={root}>
-  <span class="label" class:required id="{id}-label">{label}</span>
+  <span class="label" class:hidden={hideLabel} class:required id="{id}-label">{label}</span>
   <button
     bind:this={trigger}
     {id}
@@ -110,6 +113,10 @@
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
+
+    &.hidden {
+      @include visually-hidden;
+    }
 
     &.required::after {
       color: var(--color-danger);

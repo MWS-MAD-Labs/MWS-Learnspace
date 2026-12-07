@@ -3434,8 +3434,14 @@ export enum IepPlanBoardText {
 
 export enum IepScoringText {
   TITLE = "Scores of the Week",
-  HINT = "For each goal, put the students in the box of the score they earned. Scores are written once the coordinator approves the plan of the week.",
   LOADING = "Loading goals",
+  MODE_LEGEND = "Scores For",
+  MODE_EVERYONE = "Everyone",
+  MODE_GROUPS = "Per Group",
+  COL_NO = "No.",
+  COL_GOAL = "Goal",
+  NO_SCORE = "No Score",
+  MIXED = "Mixed",
   FAILED = "The goals could not be loaded.",
   NONE = "No goal of this week is ready to score.",
   STUDENTS = "Students",

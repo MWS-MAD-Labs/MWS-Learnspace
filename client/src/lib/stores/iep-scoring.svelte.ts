@@ -1,7 +1,8 @@
 import { fetchIepScoreBoard, saveIepScores } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepScoringText } from "#lib/constants/copy.ts";
-import { changedScores, draftOf, withBucket, type ScoreDraft } from "#lib/utils/iep-scoring.ts";
+import { IepBoardMode } from "#lib/constants/iep.ts";
+import { changedScores, draftOf, withBucket, withEveryone, type ScoreDraft } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -10,6 +11,8 @@ export class IepScoringState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   groups = $state<IepScoreGroup[]>([]);
   draft = $state<ScoreDraft>({});
+  // Which boxes are shown: one score for everyone of a goal, or the students put in the box of each score. The draft is the same for both.
+  mode = $state<IepBoardMode>(IepBoardMode.EVERYONE);
   saving = $state(false);
   refusal = $state<string | null>(null);
   saved = $state(false);
@@ -33,6 +36,11 @@ export class IepScoringState {
     this.groups = result.data.groups;
     this.draft = draftOf(result.data.groups);
     this.status = LoadStatus.OK;
+  }
+
+  setEveryone(group: IepScoreGroup, score: number | null) {
+    this.saved = false;
+    this.draft = withEveryone(group, this.draft, score);
   }
 
   setBucket(group: IepScoreGroup, score: number, picked: readonly string[]) {

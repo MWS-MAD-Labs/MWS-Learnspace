@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekScoresPath } from "#lib/constants/api.ts";
-import { changedScores, draftOf, offeredIn, studentsIn, withBucket } from "#lib/utils/iep-scoring.ts";
+import { changedScores, draftOf, everyoneScore, offeredIn, studentsIn, withBucket, withEveryone } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -58,6 +58,7 @@ describe("the scoring of a week", () => {
 
     const save = await screen.findByRole("button", { name: "Save Scores" });
     expect(save).toBeDisabled();
+    await userEvent.click(screen.getByRole("radio", { name: "Per Group" }));
     await userEvent.click(screen.getByRole("button", { name: /Score 4/ }));
     await userEvent.click(await screen.findByRole("option", { name: /Budi Santoso/ }));
     await waitFor(() => expect(save).toBeEnabled());
@@ -67,6 +68,42 @@ describe("the scoring of a week", () => {
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const put = calls.find(([, init]) => init?.method === "PUT");
     expect(JSON.parse(String(put![1].body))).toEqual({ week_starting: week, scores: [{ goal_id: G2, score: 4 }] });
+  });
+
+  it("gives one score to everyone of a goal who can still be scored, and shows Mixed while they differ", async () => {
+    const fetchMock = mockApi({
+      [iepWeekScoresPath(week)]: [ok({ week_starting: week, groups: [GROUP] }), ok({ week_starting: week, groups: [GROUP] })],
+      [iepWeekScoresPath()]: [ok({ scored: 2 })],
+    });
+    render(Scoring, { week });
+
+    expect(await screen.findByRole("button", { name: /Score 1/ })).toHaveTextContent("Mixed");
+    await userEvent.click(screen.getByRole("button", { name: /Score 1/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "4" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Scores" }));
+
+    expect(await screen.findByText("Scores saved.")).toBeInTheDocument();
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    const put = calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put![1].body))).toEqual({ week_starting: week, scores: [{ goal_id: G1, score: 4 }, { goal_id: G2, score: 4 }] });
+  });
+
+  it("reads the score of a whole goal, and sets it for the students not locked", () => {
+    const draft = draftOf([GROUP]);
+
+    expect(everyoneScore(GROUP, draft)).toBe("MIXED");
+    expect(everyoneScore(GROUP, withEveryone(GROUP, draft, 3))).toBe("3");
+    expect(withEveryone(GROUP, draft, 3)[G3]).toBe(5);
+    expect(everyoneScore(GROUP, withEveryone(GROUP, draft, null))).toBe("");
+  });
+
+  it("has no subtitle for the goals, only the title and the table", async () => {
+    mockApi({ [iepWeekScoresPath(week)]: [ok({ week_starting: week, groups: [GROUP] })] });
+    render(Scoring, { week });
+
+    await screen.findByRole("table");
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+    expect(screen.queryByText(/put the students in the box/)).toBeNull();
   });
 
   it("says when no goal of the week is ready to score", async () => {

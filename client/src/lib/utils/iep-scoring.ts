@@ -1,4 +1,7 @@
 import { LIMITS } from "#lib/constants/limits.ts";
+import { IepScoringText } from "#lib/constants/copy.ts";
+import { IepBoardMode } from "#lib/constants/iep.ts";
+import type { TableColumn } from "#lib/constants/ui.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 
 // The scores a person can give, from the lowest to the highest: one box for each.
@@ -28,3 +31,38 @@ export function withBucket(group: IepScoreGroup, draft: ScoreDraft, score: numbe
 export function changedScores(groups: readonly IepScoreGroup[], draft: ScoreDraft): { goal_id: string; score: number }[] {
   return groups.flatMap((group) => group.items.filter((item) => !item.locked && draft[item.goal_id] !== null && draft[item.goal_id] !== item.score).map((item) => ({ goal_id: item.goal_id, score: draft[item.goal_id]! })));
 }
+
+// The score of a whole goal, for the one box of everyone: the score all its students share, none when nobody has one, or mixed when they differ.
+export const MIXED = "MIXED";
+export const NO_SCORE = "";
+export function everyoneScore(group: IepScoreGroup, draft: ScoreDraft): string {
+  const open = group.items.filter((item) => !item.locked).map((item) => draft[item.goal_id]);
+  const first = open[0];
+  if (open.length === 0 || first === undefined) return NO_SCORE;
+  if (!open.every((score) => score === first)) return MIXED;
+  return first === null ? NO_SCORE : String(first);
+}
+
+// The same score for every student of the goal who can still be scored; none clears them.
+export function withEveryone(group: IepScoreGroup, draft: ScoreDraft, score: number | null): ScoreDraft {
+  const next = { ...draft };
+  for (const item of group.items) if (!item.locked) next[item.goal_id] = score;
+  return next;
+}
+
+export const everyoneOptions = (mixed: boolean) => [
+  { value: NO_SCORE, label: IepScoringText.NO_SCORE },
+  ...(mixed ? [{ value: MIXED, label: IepScoringText.MIXED }] : []),
+  ...SCORE_BUCKETS.map((score) => ({ value: String(score), label: String(score) })),
+];
+
+export const hasOpenScores = (group: IepScoreGroup) => group.items.some((item) => !item.locked);
+
+export const SCORE_COLUMNS: TableColumn[] = [
+  { key: "number", label: IepScoringText.COL_NO },
+  { key: "goal", label: IepScoringText.COL_GOAL },
+];
+export const scoreColumns = (mode: IepBoardMode): TableColumn[] => [
+  ...SCORE_COLUMNS,
+  ...(mode === IepBoardMode.EVERYONE ? [{ key: "score", label: IepScoringText.SCORE }] : SCORE_BUCKETS.map((score) => ({ key: `score-${score}`, label: `${IepScoringText.SCORE} ${score}` }))),
+];
