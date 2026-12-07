@@ -108,6 +108,8 @@ describe("the outcome of the week", () => {
     render(Narrative, { week });
 
     expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Everyone" })).toBeInTheDocument();
+    expect(screen.getByText("Strengths")).toBeInTheDocument();
     expect(screen.getByText("Greeted a classmate")).toBeInTheDocument();
     expect(screen.getAllByText("-").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Save Outcome" })).toBeNull();

@@ -3459,7 +3459,7 @@ export enum IepWeekNarrativeText {
   NONE = "No student has an approved plan this week.",
   REST_NAME = "Everyone",
   GROUP_NAME = "Group",
-  COL_GROUP = "Group",
+  COL_FIELD = "Written",
   COL_STUDENTS = "Students",
   COL_OUTCOME = "Response / Outcome",
   COL_STRENGTHS = "Strengths",
