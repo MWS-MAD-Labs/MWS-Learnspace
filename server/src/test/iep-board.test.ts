@@ -162,6 +162,65 @@ describe("the plan of a month for all the students of an SE teacher", () => {
   });
 });
 
+describe("the edit of a group of goals", () => {
+  const edit = async (id: string, body: Record<string, unknown>, who = teacherTwo) => call<IepPlanBoardResponse>("PUT", `/api/iep/plan-board/groups/${id}`, await signIn(who, WRITER), { month: MONTH, ...body });
+  const setup = async () => {
+    const cookie = await signIn(teacherTwo, WRITER);
+    await api.createPlan("dee", cookie, { period_start: START });
+    await api.createPlan("bo", cookie, { period_start: START });
+    await apply({ month: MONTH, groups: [group({ is_rest: false, student_ids: [world.id("bo")], goals: [goal({ goal_points: ["Own goal for Bo"] })] }), group()] }, teacherTwo);
+    const groups = (await board(teacherTwo)).body.data!.groups;
+    return { bo: groups.find((item) => !item.is_rest)!, rest: groups.find((item) => item.is_rest)! };
+  };
+
+  it("changes the words and adds a goal for every student of the group at once", async () => {
+    const { rest } = await setup();
+
+    const res = await edit(rest.id!, { goals: [goal({ goal_points: ["New words"] }), goal({ goal_points: ["A second goal"] })] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data!.groups.find((item) => item.is_rest)!.goals.map((item) => item.goal_text)).toEqual(["New words", "A second goal"]);
+    expect(res.body.data!.groups.find((item) => !item.is_rest)!.goals).toHaveLength(1);
+  });
+
+  it("lets a student go and takes them in again, and refuses one who is in another group", async () => {
+    const cookie = await signIn(teacherTwo, WRITER);
+    await api.createPlan("dee", cookie, { period_start: START });
+    await api.createPlan("bo", cookie, { period_start: START });
+    await apply({ month: MONTH, groups: [group({ is_rest: false, student_ids: [world.id("dee"), world.id("bo")] })] }, teacherTwo);
+    const both = (await board(teacherTwo)).body.data!.groups[0]!;
+    const count = async () => (await board(teacherTwo)).body.data!.items.map((item) => item.active_goal_count);
+
+    expect((await edit(both.id!, { student_ids: [world.id("bo")], goals: [goal()] })).status).toBe(200);
+    expect(await count()).toEqual([1, 0]);
+    expect((await edit(both.id!, { student_ids: [world.id("bo"), world.id("dee")], goals: [goal()] })).status).toBe(200);
+    expect(await count()).toEqual([1, 1]);
+  });
+
+  it("refuses to take in a student who already has goals from another group of the week", async () => {
+    const { bo } = await setup();
+
+    const res = await edit(bo.id!, { student_ids: [world.id("bo"), world.id("dee")], goals: [goal({ goal_points: ["Own goal for Bo"] })] });
+
+    expect(res.status).toBe(409);
+  });
+
+  it("refuses the whole edit while a plan of the group is in review, and for another teacher or an unknown group", async () => {
+    const { rest } = await setup();
+    const plan = (await board(teacherTwo)).body.data!.items.find((item) => item.student.full_name === "Dee")!;
+    await prismaClient.iepWeekPlan.create({ data: { plan_id: plan.plan_id, week_starting: new Date(`${START}T00:00:00Z`), status: "IN_REVIEW" } });
+
+    const locked = await edit(rest.id!, { goals: [goal({ goal_points: ["Changed"] })] });
+    const other = await edit(rest.id!, { goals: [goal()] }, teacherOne);
+    const unknown = await edit("00000000-0000-4000-8000-000000000000", { goals: [goal()] });
+
+    expect(locked.status).toBe(409);
+    expect((await board(teacherTwo)).body.data!.groups.find((item) => item.is_rest)!.goals[0]!.goal_text).not.toBe("Changed");
+    expect(other.status).toBe(403);
+    expect(unknown.status).toBe(404);
+  });
+});
+
 describe("the overview of all the students", () => {
   const overview = async (query = "", who = teacherTwo, permissions = WRITER) => call<IepOverviewResponse>("GET", `/api/iep/overview${query}`, await signIn(who, permissions));
 

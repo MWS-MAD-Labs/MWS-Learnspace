@@ -1,4 +1,5 @@
-import { IepPlanBoardSkip } from "../constants/iep";
+import { IepBoardErrorMessage, IepPlanBoardSkip } from "../constants/iep";
+import { ResponseError } from "../error/response-error";
 import { IepGoalStatus, IepWeekPlanStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -7,7 +8,7 @@ import { planStatusOf } from "../model/iep-model";
 import { formatIsoDate, parseIsoDate } from "../utils/date";
 import { joinPoints } from "../utils/iep-points";
 import { serializable } from "../utils/iep-transaction";
-import type { IepBoardGoalsRequest, IepBoardQuery } from "../validation/iep-validation";
+import type { IepBoardGoalsRequest, IepBoardGroupRequest, IepBoardQuery } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepService } from "./iep-service";
 import { goalIsIn, weekIn, weekUnitsOf, isOpenWeek } from "./iep-week-plan-service";
@@ -150,6 +151,64 @@ export class IepPlanBoardService {
       }
     });
     return { applied, skipped };
+  }
+
+  // The goals of a group changed together, by position: each student keeps their goal and gets the new words as a new version, goals added go
+  // to everyone, goals dropped leave everyone. A group that is not everyone not named can also take in students and let some go. Nothing is
+  // changed unless the plan of the week of every student it touches is still open. All in one transaction.
+  static async editGroup(groupId: string, request: IepBoardGroupRequest, principal: AuthPrincipal): Promise<IepPlanBoardResponse> {
+    const group = await prismaClient.iepGoalGroup.findUnique({ where: { id: groupId }, select: { week_starting: true, is_rest: true } });
+    if (!group) throw new ResponseError(404, IepBoardErrorMessage.GROUP_NOT_FOUND);
+    const week = formatIsoDate(group.week_starting);
+    const reach = await prismaClient.student.findMany({ where: await IepAccessService.reach(principal), select: { id: true, full_name: true, supports: { select: { member_person_id: true, member_name: true, member_email: true } } } });
+    const reachable = new Map(reach.map((student) => [student.id, student]));
+    const isOwn = (id: string) => reachable.get(id)?.supports.some((support) => support.member_person_id === principal.claims.sub) ?? false;
+    const held = await prismaClient.iepGoal.findMany({
+      where: { group_id: groupId, status: IepGoalStatus.ACTIVE },
+      orderBy: { created_at: "asc" },
+      select: { id: true, plan_id: true, lifecycle_version: true, plan: { select: { student_id: true } }, versions: { orderBy: { version: "desc" }, take: 1, select: { version: true, goal_text: true, strategy_support: true } } },
+    });
+    const inGroup = [...new Set(held.map((goal) => goal.plan.student_id))];
+    if (inGroup.length === 0) throw new ResponseError(404, IepBoardErrorMessage.GROUP_NOT_FOUND);
+    const wanted = group.is_rest || !request.student_ids ? inGroup : request.student_ids;
+    if ([...inGroup, ...wanted].some((id) => !reachable.has(id) || !isOwn(id))) throw new ResponseError(403, IepBoardErrorMessage.GROUP_NOT_YOURS);
+    const added = wanted.filter((id) => !inGroup.includes(id));
+    const removed = inGroup.filter((id) => !wanted.includes(id));
+    // A student who already has goals of another group this week cannot be taken in.
+    for (const id of added) {
+      const other = await prismaClient.iepGoal.count({ where: { plan: { student_id: id }, group_id: { not: groupId }, introduced_week: group.week_starting } });
+      if (other > 0) throw new ResponseError(409, IepBoardErrorMessage.GROUP_STUDENT_TAKEN);
+    }
+    const { start, end } = monthDays(request.month);
+    await serializable(async (tx) => {
+      const planOf = async (studentId: string) => {
+        const plan = await tx.iepPlan.findFirst({ where: { student_id: studentId, period_start: { gte: start, lte: end } }, orderBy: { period_start: "asc" }, select: { id: true, closed_at: true } });
+        if (!plan) throw new ResponseError(409, IepBoardErrorMessage.GROUP_NO_PLAN);
+        if (plan.closed_at !== null || !(await isOpenWeek(tx, plan.id, week))) throw new ResponseError(409, `${IepBoardErrorMessage.GROUP_LOCKED}: ${reachable.get(studentId)!.full_name}`);
+        return plan.id;
+      };
+      for (const studentId of [...inGroup, ...added]) {
+        const planId = await planOf(studentId);
+        const owners = reachable.get(studentId)!.supports;
+        const own = held.filter((goal) => goal.plan.student_id === studentId);
+        for (const [index, goal] of request.goals.entries()) {
+          const existing = own[index];
+          if (!existing) {
+            await IepService.writeGoals(tx, planId, studentId, [{ ...goal, short_goal_id: null }], owners, principal, week, groupId);
+            continue;
+          }
+          const latest = existing.versions[0]!;
+          if (latest.goal_text === joinPoints(goal.goal_points) && latest.strategy_support === joinPoints(goal.strategy_points)) continue;
+          await IepService.reviseWords(tx, existing.id, latest.version, { ...goal, short_goal_id: null }, owners, principal, week, planId);
+        }
+        for (const goal of own.slice(request.goals.length)) await IepService.removeGoal(tx, goal.id, planId, goal.versions[0]!.goal_text, principal);
+      }
+      for (const studentId of removed) {
+        const planId = await planOf(studentId);
+        for (const goal of held.filter((item) => item.plan.student_id === studentId)) await IepService.removeGoal(tx, goal.id, planId, goal.versions[0]!.goal_text, principal);
+      }
+    });
+    return IepPlanBoardService.get({ month: request.month, week }, principal);
   }
 }
 

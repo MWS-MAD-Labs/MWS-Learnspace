@@ -116,6 +116,12 @@ export class IepController {
     return c.json({ data: await IepPlanBoardService.apply(request, c.get("principal")) }, 201);
   }
 
+  static async editPlanBoardGroup(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepBoardValidation.BOARD_GROUP, await body(c));
+    return c.json({ data: await IepPlanBoardService.editGroup(params.id, request, c.get("principal")) });
+  }
+
   static async addGoals(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.GOALS_BATCH, await body(c));

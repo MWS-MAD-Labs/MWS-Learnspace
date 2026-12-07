@@ -88,6 +88,7 @@ iepRouter.post(
 iepRouter.get("/overview", readLimiterMiddleware, ...canRead, (c) => IepController.overview(c));
 iepRouter.get("/plan-board", readLimiterMiddleware, ...canRead, (c) => IepController.planBoard(c));
 iepRouter.post("/plan-board/goals", writeLimiterMiddleware, ...canWrite, (c) => IepController.applyPlanBoard(c));
+iepRouter.put("/plan-board/groups/:id", writeLimiterMiddleware, ...canWrite, (c) => IepController.editPlanBoardGroup(c));
 iepRouter.get("/work", readLimiterMiddleware, ...canWrite, (c) =>
   IepController.work(c),
 );

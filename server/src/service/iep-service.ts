@@ -313,6 +313,22 @@ export class IepService {
     await tx.iepPlan.update({ where: { id: planId }, data: { version: { increment: 1 } } });
   }
 
+  // The new words of a goal, for the edit of a group: a new version, as when one goal is revised.
+  static async reviseWords(tx: Tx, goalId: string, version: number, request: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id">, owners: Owner[], principal: Actor, week: string, planId: string) {
+    await IepService.createVersion(tx, goalId, version + 1, request, owners, principal, parseIsoDate(week));
+    await tx.iepGoal.update({ where: { id: goalId }, data: { lifecycle_version: { increment: 1 } } });
+    await tx.iepPlan.update({ where: { id: planId }, data: { version: { increment: 1 } } });
+    await log(tx, planId, goalId, IepAction.GOAL_REVISED, principal);
+  }
+
+  // A goal taken out of a plan for the edit of a group; one with weekly evidence stays.
+  static async removeGoal(tx: Tx, goalId: string, planId: string, goalText: string, principal: Actor) {
+    if ((await tx.iepEvidenceEntry.count({ where: { goal_id: goalId } })) > 0) throw new ResponseError(409, IepErrorMessage.GOAL_HAS_EVIDENCE);
+    await tx.iepGoal.delete({ where: { id: goalId } });
+    await tx.iepPlan.update({ where: { id: planId }, data: { version: { increment: 1 } } });
+    await log(tx, planId, null, IepAction.GOAL_DELETED, principal, `Deleted: ${splitPoints(goalText)[0] ?? ""}`.slice(0, LIMITS.IEP_REASON_MAX));
+  }
+
   static async reviseGoal(goalId: string, request: IepGoalVersionRequest, principal: AuthPrincipal): Promise<IepDesignResponse> {
     const found = await IepService.planOfGoal(goalId);
     await IepAccessService.assertCanWrite(found.student_id, principal);

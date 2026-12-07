@@ -142,8 +142,19 @@ export class IepBoardValidation {
       if (value.groups.filter((group) => group.is_rest).length > 1) context.addIssue({ code: "custom", path: ["groups"], message: IepBoardErrorMessage.ONE_REST });
       if (value.groups.some((group) => !group.is_rest && group.student_ids.length === 0)) context.addIssue({ code: "custom", path: ["groups"], message: IepBoardErrorMessage.GROUP_NEEDS_STUDENTS });
     });
+
+  // The edit of a group: its goals, and for a group that is not everyone not named, its students. The week is the one the group was written in.
+  static readonly BOARD_GROUP = z
+    .object({
+      month: month(),
+      student_ids: z.array(id()).min(1).max(LIMITS.IEP_PAGE_SIZE_MAX * 10).optional(),
+      goals: z.array(z.object({ goal_points: points(), strategy_points: points() }).strict().superRefine(withinColumns)).min(1).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX),
+    })
+    .strict()
+    .refine((value) => new Set(value.student_ids ?? []).size === (value.student_ids ?? []).length, { error: IepBoardErrorMessage.STUDENT_TWICE });
 }
 
+export type IepBoardGroupRequest = z.infer<typeof IepBoardValidation.BOARD_GROUP>;
 export type IepOverviewQuery = z.infer<typeof IepBoardValidation.OVERVIEW_QUERY>;
 export type IepBoardQuery = z.infer<typeof IepBoardValidation.BOARD_QUERY>;
 export type IepBoardGoalsRequest = z.infer<typeof IepBoardValidation.BOARD_GOALS>;
