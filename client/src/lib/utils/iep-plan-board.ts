@@ -220,11 +220,56 @@ export const SAVED_COLUMNS: TableColumn[] = [
   { key: "number", label: IepPlanBoardText.COL_NO },
   { key: "goal", label: IepPlanBoardText.COL_GOAL },
   { key: "strategy", label: IepPlanBoardText.COL_STRATEGY },
+  { key: "status", label: IepPlanBoardText.COL_STATUS },
   { key: "students", label: IepPlanBoardText.COL_STUDENTS },
   { key: "actions", label: "" },
 ];
 
-export const savedStudentsList = (info: IepPlanBoardGroupInfo) => [{ items: info.students.map((student) => ({ label: student.full_name })) }];
+// The status that most needs attention among the students of a group: sent back first, then still a draft, then in review, then approved.
+const STATUS_ATTENTION = [IepWeekPlanStatus.REVISION_REQUESTED, IepWeekPlanStatus.DRAFT, IepWeekPlanStatus.IN_REVIEW, IepWeekPlanStatus.APPROVED];
+
+export const groupRows = (info: IepPlanBoardGroupInfo, rows: readonly IepPlanBoardRow[]) => rows.filter((row) => info.students.some((student) => student.id === row.student.id));
+
+export const groupStatus = (info: IepPlanBoardGroupInfo, rows: readonly IepPlanBoardRow[]): IepWeekPlanStatus => {
+  const held = groupRows(info, rows);
+  return STATUS_ATTENTION.find((status) => held.some((row) => row.week_status === status)) ?? IepWeekPlanStatus.DRAFT;
+};
+
+// The students of a group as the rows of a list popover: each with the status of the plan and, when sent back, what was asked.
+export const savedStudentsList = (info: IepPlanBoardGroupInfo, rows: readonly IepPlanBoardRow[]) => [
+  {
+    items: info.students.map((student) => {
+      const row = rows.find((item) => item.student.id === student.id);
+      const asked = row?.revision_notes.map((note) => note.text).join("; ");
+      return { label: student.full_name, hint: row ? `${WEEK_STATUS_LABEL[row.week_status]}${asked ? `: ${asked}` : ""}` : undefined };
+    }),
+  },
+];
+
+// Students with nothing for the week, and those who only follow goals written in earlier weeks: neither is in a group written this week.
+export const withoutGoals = (rows: readonly IepPlanBoardRow[]) => rows.filter((row) => row.week_goals.length === 0);
+export const earlierGoalsOnly = (rows: readonly IepPlanBoardRow[], groups: readonly IepPlanBoardGroupInfo[]) =>
+  rows.filter((row) => row.week_goals.length > 0 && !groups.some((group) => group.students.some((student) => student.id === row.student.id)));
+export const namesList = (rows: readonly IepPlanBoardRow[]) => [{ items: rows.map((row) => ({ label: row.student.full_name })) }];
+
+// What a coordinator decides on for a group: the plans of its students that wait for it.
+export const groupDecidable = (info: IepPlanBoardGroupInfo, rows: readonly IepPlanBoardRow[], permissions: readonly string[]) => groupRows(info, rows).filter((row) => canDecideRow(row, permissions));
+
+// A group sent back: its goals are asked about once, and the notes go to the plan of each student in it.
+export type GroupRevision = { title: string; goals: { id: string; goal_text: string; strategy_support: string }[]; rows: IepPlanBoardRow[] };
+export const groupRevisionOf = (title: string, info: IepPlanBoardGroupInfo, rows: IepPlanBoardRow[]): GroupRevision => ({
+  title,
+  goals: info.goals.map((goal, index) => ({ id: `goal-${index}`, ...goal })),
+  rows,
+});
+
+// The notes of a group for one student: each goal is the student's goal with the same words; a student who has none of them is left out.
+export const itemsForRow = (items: ReturnType<typeof revisionItems>, group: GroupRevision, row: IepPlanBoardRow) =>
+  items.flatMap((item) => {
+    const goal = group.goals.find((candidate) => candidate.id === item.goal_id);
+    const mine = goal && row.week_goals.find((own) => own.goal_text === goal.goal_text && own.strategy_support === goal.strategy_support);
+    return mine ? [{ ...item, goal_id: mine.id }] : [];
+  });
 
 // The students an edited group may hold: any whose plan of the week can be filled; a student may follow goals of several groups.
 export const availableForEdit = (rows: readonly IepPlanBoardRow[]): IepPlanBoardRow[] => rows.filter((row) => row.fillable);

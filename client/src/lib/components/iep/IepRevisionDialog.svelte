@@ -10,14 +10,14 @@
 
   // What a coordinator asks to revise when sending a plan back: each goal with its strategy, the part to change, and what to change.
   let { board }: { board: IepPlanBoardState } = $props();
-  const row = $derived(board.revising);
+  const group = $derived(board.revising);
 </script>
 
-<Dialog id="iep-revision" title={IepPlanBoardText.REVISION_TITLE} open={row !== null} onclose={() => board.closeRevision()}>
-  {#if row}
-    <p class="hint">{row.student.full_name}. {IepPlanBoardText.REVISION_HINT}</p>
-    {#if row.week_goals.length === 0}<p class="hint">{IepPlanBoardText.REVISION_NO_GOALS}</p>{/if}
-    {#each row.week_goals as goal, index (goal.id)}
+<Dialog id="iep-revision" title={IepPlanBoardText.REVISION_TITLE} open={group !== null} onclose={() => board.closeRevision()}>
+  {#if group}
+    <p class="hint">{group.title} ({group.rows.length}). {IepPlanBoardText.REVISION_HINT}</p>
+    {#if group.goals.length === 0}<p class="hint">{IepPlanBoardText.REVISION_NO_GOALS}</p>{/if}
+    {#each group.goals as goal, index (goal.id)}
       {@const item = board.revision[goal.id]}
       {#if item}
         <article class="goal" aria-label="{IepPlanBoardText.GOAL_NUMBER} {index + 1}">

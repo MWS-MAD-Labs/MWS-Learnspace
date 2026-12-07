@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, savedRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, earlierGoalsOnly, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -163,9 +163,10 @@ describe("the Plan tab", () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const rows = [row(A, "Alya Putri", { active_goal_count: 2 }), row(B, "Budi Santoso", { active_goal_count: 0 })];
+    const groups = [info({ students: [{ id: A, full_name: "Alya Putri" }] })];
     const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows })],
-      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "IN_REVIEW" }, rows[1]!] })],
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows, groups })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "IN_REVIEW" }, rows[1]!], groups })],
       [iepWeekPlansAllPath("submit")]: [ok({ done: [A], skipped: [{ student_id: B, message: "Write at least one goal" }] })],
     });
     render(Board);
@@ -181,16 +182,6 @@ describe("the Plan tab", () => {
     expect(JSON.parse(String(calls.find(([url]) => String(url).endsWith("/week-plans/submit"))![1].body))).toEqual({ week_starting: week });
   });
 
-  it("has no Edit Goals in the table: the goals are changed by group", async () => {
-    const month = monthOptions()[3]!.value;
-    const week = `${month}-07`;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { active_goal_count: 1 })] })] });
-    render(Board);
-
-    await screen.findByText("Alya Putri");
-    expect(screen.queryByRole("link", { name: "Edit Goals" })).not.toBeInTheDocument();
-  });
-
   it("keeps Submit All off when no plan with a goal is a draft", async () => {
     const month = monthOptions()[3]!.value;
     mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: [row(A, "Alya Putri", { active_goal_count: 0 })] })] });
@@ -204,8 +195,8 @@ describe("the Plan tab", () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "IN_REVIEW" as never, week_version: 2 })] })],
-      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "APPROVED" as never })] })],
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "IN_REVIEW" as never, week_version: 2 })], groups: [info({ students: [{ id: A, full_name: "Alya Putri" }] })] })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "APPROVED" as never })], groups: [info({ students: [{ id: A, full_name: "Alya Putri" }] })] })],
       [iepWeekPlansAllPath("approve")]: [ok({ done: [A], skipped: [] })],
     });
     render(Board);
@@ -218,23 +209,25 @@ describe("the Plan tab", () => {
     expect(await screen.findByText("Approved")).toBeInTheDocument();
   });
 
-  it("shows the coordinator the plans to decide on and no group editor, and sends one back with what to revise", async () => {
+  it("shows the coordinator the goals by group with a menu to decide, no group editor, and sends one back with what to revise", async () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE] });
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const goalId = "7a000000-0000-4000-8000-0000000000c1";
     const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate", strategy_support: "Picture cards" }] })];
+    const groups = [info({ students: [{ id: A, full_name: "Alya Putri" }] })];
     const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows })],
-      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "REVISION_REQUESTED" }] })],
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows, groups })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "REVISION_REQUESTED" }], groups })],
       [iepWeekDecisionPath(rows[0]!.plan_id, week)]: [ok({ plan_id: rows[0]!.plan_id, weeks: [] })],
     });
     render(Board);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Request Revision" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Group Actions: Everyone" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Request Revision" }));
     const sendBack = await screen.findByRole("button", { name: "Send Back" });
     expect(sendBack).toBeDisabled();
-    expect(screen.getByText("Picture cards")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByText("Picture cards")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Part to Revise/ }));
     await userEvent.click(await screen.findByRole("option", { name: "Both" }));
     await userEvent.type(await screen.findByLabelText("What to change"), "Make the strategy concrete");
@@ -242,7 +235,7 @@ describe("the Plan tab", () => {
     await userEvent.click(sendBack);
 
     expect(await screen.findByText("Revision Requested")).toBeInTheDocument();
-    expect(screen.queryByText("Everyone")).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Per Group" })).toBeNull();
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const post = calls.find(([url]) => String(url).endsWith("/decision"));
     expect(JSON.parse(String(post![1].body))).toEqual({ decision: "REQUEST_REVISION", expected_version: 3, items: [{ goal_id: goalId, field: "BOTH", text: "Make the strategy concrete" }] });
@@ -342,7 +335,7 @@ describe("the goals already written for the week", () => {
     });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
     render(Board);
-    await screen.findByText("Goals Written");
+    await screen.findByRole("table", { name: "Goals written for the week" });
 
     expect(within(screen.getByRole("table", { name: "Goals written for the week" })).getAllByRole("row")).toHaveLength(3);
     expect(screen.getByText("Locked")).toBeInTheDocument();
@@ -415,6 +408,38 @@ describe("the form of new goals: for everyone or per group", () => {
 
     await waitFor(() => expect(screen.queryByDisplayValue("Something")).toBeNull());
     expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+});
+
+describe("where the plans of a group stand", () => {
+  const rows = [
+    row(A, "Alya Putri", { week_status: "APPROVED" as never }),
+    row(B, "Budi Santoso", { week_status: "REVISION_REQUESTED" as never, revision_notes: [{ id: "7a000000-0000-4000-8000-0000000000d1", goal_text: "Greets", field: "GOAL" as never, text: "Be specific" }] }),
+  ];
+  const both = info({ students: [{ id: A, full_name: "Alya Putri" }, { id: B, full_name: "Budi Santoso" }] });
+
+  it("shows the status that most needs attention, and says in the list what each student's plan asks", () => {
+    expect(groupStatus(both, rows)).toBe("REVISION_REQUESTED");
+    expect(groupStatus(info({ students: [{ id: A, full_name: "Alya Putri" }] }), rows)).toBe("APPROVED");
+    expect(savedStudentsList(both, rows)[0]!.items).toEqual([{ label: "Alya Putri", hint: "Approved" }, { label: "Budi Santoso", hint: "Revision Requested: Be specific" }]);
+  });
+
+  it("names the students with no goal this week and those who only follow goals of earlier weeks", () => {
+    const mixed = [row(A, "Alya Putri"), row(B, "Budi Santoso", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000d2", goal_text: "x", strategy_support: "y" }] }), row(C, "Citra Dewi", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000d3", goal_text: "x", strategy_support: "y" }] })];
+    const groups = [info({ students: [{ id: C, full_name: "Citra Dewi" }] })];
+
+    expect(withoutGoals(mixed).map((item) => item.student.id)).toEqual([A]);
+    expect(earlierGoalsOnly(mixed, groups).map((item) => item.student.id)).toEqual([B]);
+  });
+
+  it("sends a group's notes to each student's goal with the same words, and leaves out one who has none", () => {
+    const mine = row(A, "Alya Putri", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e1", goal_text: "Greets a classmate", strategy_support: "Picture cards" }] });
+    const other = row(B, "Budi Santoso", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e2", goal_text: "Another goal", strategy_support: "Other" }] });
+    const group = groupRevisionOf("Everyone", info(), [mine, other]);
+    const items = [{ goal_id: "goal-0", field: "GOAL" as never, text: "Be specific" }];
+
+    expect(itemsForRow(items, group, mine)).toEqual([{ goal_id: "7a000000-0000-4000-8000-0000000000e1", field: "GOAL", text: "Be specific" }]);
+    expect(itemsForRow(items, group, other)).toEqual([]);
   });
 });
 

@@ -4,7 +4,7 @@ import { IepPlanBoardText } from "#lib/constants/copy.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepBoardMode, IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { hasEntries, availableForEdit, bulkSummary, canSaveGroup, canSendBack, EDIT_GROUP_KEY, groupFormOf, groupRequestOf, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
+import { groupDecidable, groupRevisionOf, itemsForRow, hasEntries, availableForEdit, bulkSummary, canSaveGroup, canSendBack, EDIT_GROUP_KEY, groupFormOf, groupRequestOf, emptyRevision, revisionItems, type GroupRevision, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
 import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, canRemoveGroup, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
@@ -22,7 +22,7 @@ export class IepPlanBoardState {
   rows = $state<IepPlanBoardRow[]>([]);
   acting = $state<string | null>(null);
   // The plan a coordinator is sending back, and what is to be revised in it.
-  revising = $state<IepPlanBoardRow | null>(null);
+  revising = $state<GroupRevision | null>(null);
   revision = $state<RevisionForm>({});
   groups = $state<BoardGroup[]>([newGroup("group-0", true, "goal-0")]);
   // The goals already written for the week, by group, and the one being edited.
@@ -102,16 +102,32 @@ export class IepPlanBoardState {
     await this.load();
   }
 
-  // The coordinator approves the plan of the week.
-  async approve(row: IepPlanBoardRow) {
-    if (!this.week || this.acting) return;
-    await this.#act(row, () => decideIepWeekPlan(row.plan_id, this.week!, IepWeekDecision.APPROVE, row.week_version), IepPlanBoardText.DECIDE_FAILED, IepPlanBoardText.APPROVED);
+  // The coordinator approves the plans of the week of the students of a group that wait for it, one by one; asks first when there are several.
+  async approveGroup(info: IepPlanBoardGroupInfo, permissions: readonly string[]) {
+    const targets = groupDecidable(info, this.rows, permissions);
+    if (!this.week || this.acting || targets.length === 0) return;
+    if (targets.length > 1) {
+      const sure = await confirm.ask({ title: IepPlanBoardText.APPROVE_GROUP_TITLE, message: `${IepPlanBoardText.APPROVE_GROUP_MESSAGE} (${targets.length})`, confirmLabel: IepPlanBoardText.APPROVE });
+      if (!sure) return;
+    }
+    this.acting = "group";
+    this.refusal = null;
+    const passed: string[] = [];
+    for (const row of targets) {
+      const result = await decideIepWeekPlan(row.plan_id, this.week, IepWeekDecision.APPROVE, row.week_version);
+      if (result.status !== LoadStatus.OK) passed.push(row.student.full_name);
+    }
+    this.acting = null;
+    this.#report(targets.length - passed.length, IepPlanBoardText.APPROVED_COUNT, passed);
+    await this.load();
   }
 
-  // Sending a plan back says what to revise, so it opens the form before anything is sent.
-  openRevision(row: IepPlanBoardRow) {
-    this.revising = row;
-    this.revision = emptyRevision(row.week_goals);
+  // Sending a group back says what to revise, so it opens the form before anything is sent.
+  openRevision(title: string, info: IepPlanBoardGroupInfo, permissions: readonly string[]) {
+    const rows = groupDecidable(info, this.rows, permissions);
+    if (rows.length === 0) return;
+    this.revising = groupRevisionOf(title, info, rows);
+    this.revision = emptyRevision(this.revising.goals);
     this.refusal = null;
   }
 
@@ -124,25 +140,32 @@ export class IepPlanBoardState {
     if (held) this.revision = { ...this.revision, [goalId]: { ...held, ...patch } };
   }
 
+  // The same notes go to the plan of each student of the group that has those goals; the ones passed over are said.
   async sendBack() {
-    const row = this.revising;
-    if (!row || !this.week || !this.canSendBack) return;
-    await this.#act(row, () => decideIepWeekPlan(row.plan_id, this.week!, IepWeekDecision.REQUEST_REVISION, row.week_version, revisionItems(this.revision)), IepPlanBoardText.DECIDE_FAILED, IepPlanBoardText.REVISION_SENT);
-    if (this.refusal === null) this.revising = null;
+    const group = this.revising;
+    if (!group || !this.week || !this.canSendBack) return;
+    const items = revisionItems(this.revision);
+    this.acting = "group";
+    this.refusal = null;
+    let done = 0;
+    const passed: string[] = [];
+    for (const row of group.rows) {
+      const mine = itemsForRow(items, group, row);
+      const result = mine.length === 0 ? null : await decideIepWeekPlan(row.plan_id, this.week, IepWeekDecision.REQUEST_REVISION, row.week_version, mine);
+      if (result?.status === LoadStatus.OK) done += 1;
+      else passed.push(row.student.full_name);
+    }
+    this.acting = null;
+    this.revising = null;
+    this.#report(done, IepPlanBoardText.REVISION_SENT_COUNT, passed);
+    await this.load();
   }
 
-  async #act(row: IepPlanBoardRow, run: () => Promise<{ status: LoadStatus } & ({ message: string } | object)>, failed: string, done: string) {
-    this.acting = row.plan_id;
-    this.refusal = null;
-    const result = await run();
-    this.acting = null;
-    if (result.status !== LoadStatus.OK) {
-      this.refusal = "message" in result ? String(result.message) : failed;
-      toast.error(this.refusal);
-      return;
-    }
-    toast.success(done);
-    await this.load();
+  // One toast for what was done and, when some were passed over, who.
+  #report(done: number, label: string, passed: readonly string[]) {
+    const line = `${label} ${done}`;
+    if (done === 0) toast.error(passed.length > 0 ? `${line}. ${IepPlanBoardText.PASSED_OVER} ${passed.join(", ")}` : IepPlanBoardText.NOTHING_DONE);
+    else toast.success(passed.length > 0 ? `${line}. ${IepPlanBoardText.PASSED_OVER} ${passed.join(", ")}` : line);
   }
 
   available(key: string) {
