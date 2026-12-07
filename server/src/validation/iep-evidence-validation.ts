@@ -81,6 +81,19 @@ export class IepEvidenceValidation {
       if (value.groups.filter((group) => group.is_rest).length > 1) context.addIssue({ code: "custom", path: ["groups"], message: IepErrorMessage.NARRATIVE_ONE_REST });
     });
 
+  // The coordinator approves the weeks of some students, or sends them back with the reason.
+  static readonly REVIEW_DECISION = z
+    .object({
+      week_starting: week(),
+      student_ids: z.array(z.uuid()).min(1).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+      decision: z.enum(["APPROVE", "REVISE"]),
+      note: z.string().trim().max(LIMITS.IEP_REASON_MAX).optional(),
+    })
+    .strict()
+    .superRefine((value, context) => {
+      if (value.decision === "REVISE" && !value.note) context.addIssue({ code: "custom", path: ["note"], message: IepErrorMessage.NOTE_TEXT_REQUIRED });
+    });
+
   static readonly SCORES_QUERY = z.object({ week_starting: week() }).strict();
 
   static readonly SCORES = z
@@ -122,6 +135,7 @@ export class IepEvidenceValidation {
 export type IepEvidenceEntryRequest = z.infer<typeof entry>;
 export type IepEvidenceWeekQuery = z.infer<typeof IepEvidenceValidation.WEEK_QUERY>;
 export type IepEvidenceSaveRequest = z.infer<typeof IepEvidenceValidation.SAVE>;
+export type IepWeekReviewDecisionRequest = z.infer<typeof IepEvidenceValidation.REVIEW_DECISION>;
 export type IepEvidenceSubmitRequest = z.infer<typeof IepEvidenceValidation.SUBMIT>;
 export type IepEvidenceDiscardQuery = z.infer<typeof IepEvidenceValidation.DISCARD_QUERY>;
 export type IepEvidenceRestoreRequest = z.infer<typeof IepEvidenceValidation.RESTORE>;

@@ -1,5 +1,5 @@
 import { IepErrorMessage, IepReportQueue } from "../constants/iep";
-import { IepAction, IepEvidenceStatus, IepGoalStatus, IepNarrativeStatus, IepReportStatus, type IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepEvidenceReview, IepEvidenceStatus, IepGoalStatus, IepNarrativeStatus, IepReportStatus, type IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { formatIsoDate, parseIsoDate } from "../utils/date";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -40,13 +40,14 @@ export async function awaitingReportIds(principal: AuthPrincipal): Promise<strin
 export class IepReportReviewService {
   // The week of the report goes back to a draft with the words of the coordinator as the reason, unless a goal was achieved by it: an
   // achievement is final, so that week stays as it was and the comment alone says what to change.
-  static async reopenWeek(tx: Prisma.TransactionClient, planId: string, week: Date, comment: string, principal: AuthPrincipal) {
+  static async reopenWeek(tx: Prisma.TransactionClient, planId: string, week: Date, comment: string, principal: AuthPrincipal): Promise<boolean> {
     const evidence = await tx.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: week } }, select: { id: true, status: true } });
-    if (!evidence || evidence.status !== IepEvidenceStatus.SUBMITTED) return;
+    if (!evidence || evidence.status !== IepEvidenceStatus.SUBMITTED) return false;
     const confirmed = (await tx.iepEvidenceEntry.findMany({ where: { evidence_id: evidence.id, achievement_confirmed: true }, select: { goal_id: true } })).map((entry) => entry.goal_id);
-    if (confirmed.length > 0 && (await tx.iepGoal.count({ where: { id: { in: confirmed }, status: IepGoalStatus.ACHIEVED } })) > 0) return;
-    await tx.iepWeeklyEvidence.update({ where: { id: evidence.id }, data: { status: IepEvidenceStatus.DRAFT, submitted_at: null, version: { increment: 1 } } });
+    if (confirmed.length > 0 && (await tx.iepGoal.count({ where: { id: { in: confirmed }, status: IepGoalStatus.ACHIEVED } })) > 0) return false;
+    await tx.iepWeeklyEvidence.update({ where: { id: evidence.id }, data: { status: IepEvidenceStatus.DRAFT, submitted_at: null, review_status: IepEvidenceReview.REVISION_REQUESTED, review_note: comment.slice(0, 1000), version: { increment: 1 } } });
     await log(tx, planId, evidence.id, null, IepAction.EVIDENCE_REOPENED, principal, `${IepErrorMessage.REVISION_REASON_PREFIX} ${comment}`.slice(0, LIMITS.IEP_REASON_MAX));
+    return true;
   }
 
   // The periods of one kind of report that the students of the person have a report for, newest first.

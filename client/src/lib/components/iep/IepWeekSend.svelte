@@ -1,17 +1,20 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import ActionsMenu from "#lib/components/ui/ActionsMenu.svelte";
   import { Badge, Button, EmptyState, ErrorState, InlineLoader, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekSendText } from "#lib/constants/copy.ts";
   import { iepEvidenceRoute } from "#lib/constants/routes.ts";
-  import type { TableColumn } from "#lib/constants/ui.ts";
+  import { ButtonSize, type TableColumn } from "#lib/constants/ui.ts";
   import { IepWeekSendState } from "#lib/stores/iep-week-send.svelte.ts";
-  import { countOf, sendStatus } from "#lib/utils/iep-week-send.ts";
+  import { countOf, hasRevisionNotes, sendStatus } from "#lib/utils/iep-week-send.ts";
+  import ClampedText from "./ClampedText.svelte";
+  import IepWeekReviewDialog from "./IepWeekReviewDialog.svelte";
 
   // Where each student stands for the week, and the button that sends the ready ones to the coordinator.
-  let { week }: { week: string } = $props();
-  const send = new IepWeekSendState();
-  const columns: readonly TableColumn[] = [
+  let { week, review = false }: { week: string; review?: boolean } = $props();
+  const send = new IepWeekSendState(untrack(() => review));
+  const base: readonly TableColumn[] = [
     { key: "student", label: IepWeekSendText.STUDENT },
     { key: "scored", label: IepWeekSendText.SCORED },
     { key: "written", label: IepWeekSendText.WRITTEN },
@@ -19,6 +22,11 @@
     { key: "documents", label: IepWeekSendText.DOCUMENTS },
     { key: "status", label: IepWeekSendText.STATUS },
   ];
+  const columns = $derived<readonly TableColumn[]>([
+    ...base,
+    ...(hasRevisionNotes(send.rows) ? [{ key: "revision", label: IepWeekSendText.REVISION }] : []),
+    ...(review ? [{ key: "actions", label: "" }] : []),
+  ]);
   $effect(() => {
     const current = week;
     untrack(() => void send.load(current));
@@ -26,7 +34,10 @@
 </script>
 
 <section class="send" aria-label={IepWeekSendText.TITLE}>
-  <h2>{IepWeekSendText.TITLE}</h2>
+  <div class="head">
+    <h2>{IepWeekSendText.TITLE}</h2>
+    {#if review}<Button label={IepWeekSendText.APPROVE_ALL} size={ButtonSize.COMPACT} disabled={!send.canApproveAll} loading={send.deciding} onclick={() => void send.approve(send.waiting)} />{/if}
+  </div>
   {#if send.status === LoadStatus.LOADING}
     <InlineLoader label={IepWeekSendText.LOADING} />
   {:else if send.status !== LoadStatus.OK}
@@ -46,6 +57,17 @@
           {row.notes_ready ? IepWeekSendText.YES : IepWeekSendText.NO}
         {:else if column.key === "documents"}
           {row.documents}
+        {:else if column.key === "revision"}
+          {#if row.review_note}<ClampedText text={row.review_note} lines={2} />{/if}
+        {:else if column.key === "actions"}
+          <ActionsMenu
+            id="week-review-{row.plan_id}"
+            label="{IepWeekSendText.ACTIONS}: {row.student.full_name}"
+            items={[
+              { label: IepWeekSendText.APPROVE, disabled: row.review_status !== "IN_REVIEW" || send.deciding, action: () => void send.approve([row]) },
+              { label: IepWeekSendText.REQUEST_REVISION, disabled: row.review_status !== "IN_REVIEW" || send.deciding, action: () => send.openRevise(row) },
+            ]}
+          />
         {:else}
           {@const status = sendStatus(row)}
           <Badge label={status.label} tone={status.tone} />
@@ -53,9 +75,10 @@
       {/snippet}
     </Table>
     {#if send.refusal}<p class="problem" role="alert">{send.refusal}</p>{/if}
-    <div class="actions"><Button label={IepWeekSendText.SEND} disabled={!send.canSend} loading={send.sending} onclick={() => void send.send()} /></div>
+    {#if !review}<div class="actions"><Button label={IepWeekSendText.SEND} disabled={!send.canSend} loading={send.sending} onclick={() => void send.send()} /></div>{/if}
   {/if}
 </section>
+{#if review}<IepWeekReviewDialog {send} />{/if}
 
 <style lang="scss">
   .send {
@@ -64,6 +87,13 @@
     gap: var(--space-4);
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
 
   h2 {

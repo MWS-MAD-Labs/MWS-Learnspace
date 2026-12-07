@@ -5,6 +5,7 @@ import { IepReportPublicationService } from "../service/iep-report-publication-s
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
 import { IepReportService } from "../service/iep-report-service";
 import { IepService } from "../service/iep-service";
+import { IepWeekReviewService } from "../service/iep-week-review-service";
 import { IepWeekSubmitService } from "../service/iep-week-submit-service";
 import { IepWeekNarrativeService } from "../service/iep-week-narrative-service";
 import { IepScoreService } from "../service/iep-score-service";
@@ -206,6 +207,16 @@ export class IepController {
   static async weekSubmitStatus(c: Ctx) {
     const query = Validation.validate(IepEvidenceValidation.SCORES_QUERY, c.req.query());
     return c.json({ data: await IepWeekSubmitService.get(query.week_starting, c.get("principal")) });
+  }
+
+  static async weekReviewStatus(c: Ctx) {
+    const query = Validation.validate(IepEvidenceValidation.SCORES_QUERY, c.req.query());
+    return c.json({ data: await IepWeekSubmitService.review(query.week_starting, c.get("principal")) });
+  }
+
+  static async decideWeekReview(c: Ctx) {
+    const request = Validation.validate(IepEvidenceValidation.REVIEW_DECISION, await body(c));
+    return c.json({ data: await IepWeekReviewService.decide(request, c.get("principal")) });
   }
 
   static async submitWeek(c: Ctx) {

@@ -3515,6 +3515,20 @@ export enum IepWeekSendText {
   CONFIRM = "Send",
   SEND_FAILED = "The week could not be sent.",
   SENT = "The week was sent for review.",
+  REVISION = "Revision",
+  ACTIONS = "Actions",
+  APPROVE = "Approve",
+  APPROVE_ALL = "Approve All Weeks",
+  REQUEST_REVISION = "Request Revision",
+  APPROVE_TITLE = "Approve the Week",
+  APPROVE_MESSAGE = "The weeks in review are approved and go to the IEP Weekly of each student.",
+  REVISE_TITLE = "Request Revision",
+  REVISE_NOTE = "What to change",
+  REVISE_SEND = "Send Back",
+  DECIDE_FAILED = "The week could not be decided.",
+  APPROVED_DONE = "Approved.",
+  REVISED_DONE = "Sent back.",
+  PASSED_OVER = "passed over",
 }
 
 export enum IepWeekPlanStatusLabel {

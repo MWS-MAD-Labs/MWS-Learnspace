@@ -1,5 +1,5 @@
 import { IepWeekSubmitSkip } from "../constants/iep";
-import { IepEvidenceStatus, IepGoalStatus, IepWeekPlanStatus } from "../generated/prisma/client";
+import { IepEvidenceReview, IepEvidenceStatus, IepGoalStatus, IepWeekPlanStatus } from "../generated/prisma/client";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -9,15 +9,16 @@ import { IepAccessService } from "./iep-access-service";
 import { IepEvidenceService } from "./iep-evidence-service";
 import { goalIsIn } from "./iep-week-plan-service";
 
-export type IepWeekSubmitRow = { student: { id: string; full_name: string }; plan_id: string; goals: number; scored: number; written: number; notes_ready: boolean; documents: number; submitted: boolean; ready: boolean };
+export type IepWeekSubmitRow = { student: { id: string; full_name: string }; plan_id: string; goals: number; scored: number; written: number; notes_ready: boolean; documents: number; submitted: boolean; ready: boolean; review_status: IepEvidenceReview | null; review_note: string | null };
 export type IepWeekSubmitResponse = { week_starting: string; items: IepWeekSubmitRow[] };
 
 type Draft = { row: IepWeekSubmitRow; request: IepEvidenceSubmitRequest | null };
 
 // Where each student of the person stands for the week: scored, written about, documents, and so ready to be sent for review or not.
-async function draftsOf(week: string, principal: AuthPrincipal): Promise<Draft[]> {
+// With `all`, the students and goals of everyone the person reaches, for the coordinator who reviews the week.
+async function draftsOf(week: string, principal: AuthPrincipal, all = false): Promise<Draft[]> {
   const students = await prismaClient.student.findMany({
-    where: { AND: [await IepAccessService.reach(principal), { supports: { some: { member_person_id: principal.claims.sub } } }] },
+    where: { AND: [await IepAccessService.reach(principal), all ? {} : { supports: { some: { member_person_id: principal.claims.sub } } }] },
     select: { id: true, full_name: true },
     orderBy: [{ full_name: "asc" }, { id: "asc" }],
   });
@@ -29,13 +30,13 @@ async function draftsOf(week: string, principal: AuthPrincipal): Promise<Draft[]
     const student = students.find((s) => s.id === plan.student_id)!;
     const goals = (
       await prismaClient.iepGoal.findMany({
-        where: { plan_id: plan.id, status: IepGoalStatus.ACTIVE, versions: { some: { owners: { some: { member_person_id: principal.claims.sub } } } } },
+        where: { plan_id: plan.id, status: IepGoalStatus.ACTIVE, ...(all ? {} : { versions: { some: { owners: { some: { member_person_id: principal.claims.sub } } } } }) },
         select: { id: true, lifecycle_version: true, introduced_week: true },
       })
     ).filter((goal) => goalIsIn(goal, plan, week));
     const evidence = await prismaClient.iepWeeklyEvidence.findUnique({
       where: { plan_id_week_starting: { plan_id: plan.id, week_starting: parseIsoDate(week) } },
-      select: { version: true, status: true, strengths: true, challenges: true, special_note: true, home_school_points: true, entries: { select: { goal_id: true, score: true, achievement_confirmed: true, strategy_support: true, response_outcome: true } }, _count: { select: { attachments: true } } },
+      select: { version: true, status: true, review_status: true, review_note: true, strengths: true, challenges: true, special_note: true, home_school_points: true, entries: { select: { goal_id: true, score: true, achievement_confirmed: true, strategy_support: true, response_outcome: true } }, _count: { select: { attachments: true } } },
     });
     const entries = (evidence?.entries ?? []).filter((entry) => goals.some((goal) => goal.id === entry.goal_id));
     const written = entries.filter((entry) => entry.response_outcome !== "" && entry.strategy_support !== "").length;
@@ -54,7 +55,7 @@ async function draftsOf(week: string, principal: AuthPrincipal): Promise<Draft[]
             entries: entries.map((entry) => ({ goal_id: entry.goal_id, expected_goal_lifecycle_version: goals.find((goal) => goal.id === entry.goal_id)!.lifecycle_version, score: entry.score, achievement_confirmed: entry.achievement_confirmed, strategy_support: entry.strategy_support, response_outcome: entry.response_outcome })),
           }
         : null;
-    drafts.push({ row: { student, plan_id: plan.id, goals: goals.length, scored: entries.length, written, notes_ready: notesReady, documents: evidence?._count.attachments ?? 0, submitted, ready }, request });
+    drafts.push({ row: { student, plan_id: plan.id, goals: goals.length, scored: entries.length, written, notes_ready: notesReady, documents: evidence?._count.attachments ?? 0, submitted, ready, review_status: evidence?.review_status ?? (submitted ? IepEvidenceReview.APPROVED : null), review_note: evidence?.review_note ?? null }, request });
   }
   return drafts;
 }
@@ -63,6 +64,11 @@ async function draftsOf(week: string, principal: AuthPrincipal): Promise<Draft[]
 export class IepWeekSubmitService {
   static async get(week: string, principal: AuthPrincipal): Promise<IepWeekSubmitResponse> {
     return { week_starting: week, items: (await draftsOf(week, principal)).map((draft) => draft.row) };
+  }
+
+  // The week of every student the coordinator reaches, with where the review stands.
+  static async review(week: string, principal: AuthPrincipal): Promise<IepWeekSubmitResponse> {
+    return { week_starting: week, items: (await draftsOf(week, principal, true)).map((draft) => draft.row).filter((row) => row.goals > 0) };
   }
 
   static async submit(week: string, principal: AuthPrincipal): Promise<{ submitted: string[]; skipped: { student_id: string; reason: IepWeekSubmitSkip }[] }> {

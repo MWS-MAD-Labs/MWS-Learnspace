@@ -182,6 +182,7 @@ export type IepPath =
   | `/api/iep/week-scores${string}`
   | `/api/iep/week-plans/${string}`
   | `/api/iep/week-submit${string}`
+  | `/api/iep/week-review${string}`
   | `/api/iep/week-narrative${string}`
   | `/api/iep/weeks?${string}`
   | `/api/iep/notes/${string}`
@@ -262,6 +263,8 @@ export const iepPlanBoardPath = (month: string, week?: string): IepPlanBoardPath
 export const iepWeekScoresPath = (week?: string): IepPath => `/api/iep/week-scores${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekNarrativePath = (week?: string): IepPath => `/api/iep/week-narrative${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekSendPath = (week?: string): IepPath => `/api/iep/week-submit${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
+export const iepWeekReviewPath = (week?: string): IepPath => `/api/iep/week-review${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
+export const iepWeekReviewDecisionPath = (): IepPath => "/api/iep/week-review/decision";
 export const iepWeekPlansAllPath = (action: "submit" | "approve"): IepPath => `/api/iep/week-plans/${action}`;
 export const iepWeekSubmitPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/week-plans/${encodeURIComponent(week)}/submit`;
 export const iepWeekDecisionPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/week-plans/${encodeURIComponent(week)}/decision`;

@@ -3,7 +3,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { IepAction, IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepEvidenceReview, IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, type Prisma } from "../generated/prisma/client";
 import { mediaStorage } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -309,7 +309,7 @@ export class IepEvidenceService {
       if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       await writeEntries(tx, existing.id, request.entries, goals, principal);
-      await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), status: IepEvidenceStatus.SUBMITTED, submitted_at: now, version: { increment: 1 } } });
+      await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), status: IepEvidenceStatus.SUBMITTED, submitted_at: now, review_status: IepEvidenceReview.IN_REVIEW, review_note: null, reviewed_by: null, reviewed_at: null, version: { increment: 1 } } });
       await recordVersion(tx, existing.id, IepEvidenceVersionAction.SUBMITTED, principal);
       await log(tx, plan.id, existing.id, null, IepAction.EVIDENCE_SUBMITTED, principal);
       // Every confirmed achievement of the week counts, also the ones another teacher saved in the draft.

@@ -353,10 +353,15 @@ export const iepWeekSendResponseSchema = z.object({
           documents: z.number().int().min(0),
           submitted: z.boolean(),
           ready: z.boolean(),
+          review_status: z.enum(["IN_REVIEW", "REVISION_REQUESTED", "APPROVED"]).nullable(),
+          review_note: z.string().max(LIMITS.IEP_REASON_MAX).nullable(),
         }),
       )
       .max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
   }),
 });
+// What the coordinator decided about the weeks sent: who was done, and who was passed over and why.
+export const iepWeekReviewDecisionResponseSchema = z.object({ data: z.object({ done: z.array(z.uuid()), skipped: z.array(z.object({ student_id: z.uuid(), reason: z.string().max(64) })) }) });
+export type IepWeekReviewDecision = z.infer<typeof iepWeekReviewDecisionResponseSchema>["data"];
 export type IepWeekSend = z.infer<typeof iepWeekSendResponseSchema>["data"];
 export type IepWeekSendRow = IepWeekSend["items"][number];

@@ -15,6 +15,12 @@ export enum IepWeekSubmitSkip {
   REFUSED = "REFUSED",
 }
 
+// Why a week was passed over when the coordinator decides on it: it is not in review, or an achievement of it is final so it cannot be reopened.
+export enum IepWeekReviewSkip {
+  NOT_IN_REVIEW = "NOT_IN_REVIEW",
+  FINAL = "FINAL",
+}
+
 // What the coordinator decides about the plan of a week.
 export enum IepWeekDecision {
   APPROVE = "APPROVE",

@@ -271,6 +271,54 @@ describe("sending the week for review", () => {
   });
 });
 
+describe("the review of the week by the coordinator", () => {
+  type Review = { items: { student: { id: string }; review_status: string | null; submitted: boolean }[] };
+  const sentWeek = async () => {
+    const planId = await twoWeekPlan();
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+    const added = (await api.addGoal(planId, teacher, goal({ week_starting: WEEK_ONE }))).body.data!;
+    const sent = statusOf((await submit(planId, WEEK_ONE, teacher)).body.data!, WEEK_ONE);
+    await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, sent.version);
+    await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: added.goals[0]!.id, score: 3 }] });
+    await call("PUT", "/api/iep/week-narrative", teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted a classmate", strengths: "Calm", challenges: "Noise", special_note: null, home_school_points: ["Practice"] }] });
+    await call("POST", "/api/iep/week-submit", teacher, { week_starting: WEEK_ONE });
+    const review = () => call<Review>("GET", `/api/iep/week-review?week_starting=${WEEK_ONE}`, manager);
+    const decideReview = (body: Record<string, unknown>, cookie = manager) => call<{ done: string[]; skipped: { reason: string }[] }>("POST", "/api/iep/week-review/decision", cookie, { week_starting: WEEK_ONE, ...body });
+    return { planId, teacher, manager, review, decideReview, student: world.id("ana") };
+  };
+
+  it("puts the week sent in review, which the coordinator sees and approves", async () => {
+    const { review, decideReview, student } = await sentWeek();
+
+    expect((await review()).body.data!.items.find((row) => row.student.id === student)).toMatchObject({ review_status: "IN_REVIEW", submitted: true });
+    const res = await decideReview({ student_ids: [student], decision: "APPROVE" });
+
+    expect(res.body.data).toMatchObject({ done: [student], skipped: [] });
+    expect((await review()).body.data!.items.find((row) => row.student.id === student)!.review_status).toBe("APPROVED");
+    expect((await decideReview({ student_ids: [student], decision: "APPROVE" })).body.data!.skipped).toEqual([{ student_id: student, reason: "NOT_IN_REVIEW" }]);
+  });
+
+  it("sends the week back with the reason, so the teacher can write it again", async () => {
+    const { review, decideReview, student, teacher } = await sentWeek();
+
+    expect((await decideReview({ student_ids: [student], decision: "REVISE" })).status).toBe(400);
+    const res = await decideReview({ student_ids: [student], decision: "REVISE", note: "Add the photo" });
+
+    expect(res.body.data!.done).toEqual([student]);
+    const row = (await review()).body.data!.items.find((item) => item.student.id === student)!;
+    expect(row).toMatchObject({ review_status: "REVISION_REQUESTED", submitted: false });
+    expect((await call<{ items: { review_note: string | null }[] }>("GET", `/api/iep/week-submit?week_starting=${WEEK_ONE}`, teacher)).body.data!.items[0]!.review_note).toBe("Add the photo");
+  });
+
+  it("is for the coordinator only", async () => {
+    const { teacher, decideReview, student } = await sentWeek();
+
+    expect((await call("GET", `/api/iep/week-review?week_starting=${WEEK_ONE}`, teacher)).status).toBe(403);
+    expect((await decideReview({ student_ids: [student], decision: "APPROVE" }, teacher)).status).toBe(403);
+  });
+});
+
 describe("all the plans of a week at once", () => {
   const all = (path: "submit" | "approve", cookie: string) => call<{ done: string[]; skipped: { message: string }[] }>("POST", `/api/iep/week-plans/${path}`, cookie, { week_starting: WEEK_ONE });
 

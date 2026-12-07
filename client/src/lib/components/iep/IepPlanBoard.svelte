@@ -90,7 +90,7 @@
       {/if}
       {/if}
     </div>
-    {#if writes && board.week}<IepWeekScoring week={board.week} /><IepWeekNarrative week={board.week} /><IepWeekSend week={board.week} />{/if}
+    {#if writes && board.week}<IepWeekScoring week={board.week} /><IepWeekNarrative week={board.week} /><IepWeekSend week={board.week} />{:else if decides && board.week}<IepWeekSend week={board.week} review />{/if}
   {/if}
   {#if decides}<IepRevisionDialog {board} />{/if}
 </section>

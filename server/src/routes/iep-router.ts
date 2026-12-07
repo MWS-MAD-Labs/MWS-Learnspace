@@ -116,6 +116,8 @@ iepRouter.delete("/notes/:id", writeLimiterMiddleware, ...canManage, (c) =>
 );
 iepRouter.get("/week-submit", readLimiterMiddleware, ...canRead, (c) => IepController.weekSubmitStatus(c));
 iepRouter.post("/week-submit", writeLimiterMiddleware, ...canWrite, (c) => IepController.submitWeek(c));
+iepRouter.get("/week-review", readLimiterMiddleware, ...canManage, (c) => IepController.weekReviewStatus(c));
+iepRouter.post("/week-review/decision", writeLimiterMiddleware, ...canManage, (c) => IepController.decideWeekReview(c));
 iepRouter.get("/week-narrative", readLimiterMiddleware, ...canRead, (c) => IepController.weekNarrative(c));
 iepRouter.put("/week-narrative", writeLimiterMiddleware, ...canWrite, (c) => IepController.saveWeekNarrative(c));
 iepRouter.get("/week-scores", readLimiterMiddleware, ...canRead, (c) => IepController.scoreBoard(c));

@@ -977,6 +977,13 @@ enum IepEvidenceStatus {
   SUBMITTED
 }
 
+// Where the week sent for review stands with the coordinator.
+enum IepEvidenceReview {
+  IN_REVIEW
+  REVISION_REQUESTED
+  APPROVED
+}
+
 // What a report is made of: the evidence of one weekly plan, or the weekly reports of a month or a semester.
 enum IepReportType {
   WEEKLY
@@ -1213,6 +1220,11 @@ model IepWeeklyEvidence {
   author_id          String               @db.Uuid
   author             User                 @relation(fields: [author_id], references: [id], onDelete: Restrict)
   submitted_at       DateTime?
+  // The review of the coordinator once the week is sent; a week submitted before there was a review is read as approved.
+  review_status      IepEvidenceReview?
+  review_note        String?              @db.VarChar(1000)
+  reviewed_by        String?              @db.Uuid
+  reviewed_at        DateTime?
   // What was seen of the whole week, written once for it and not for each goal: the strengths, the challenges with an optional special
   // note, and the points to share with the home. They may be empty in a draft and are all asked for when the week is submitted.
   strengths          String               @default("") @db.VarChar(2000)
