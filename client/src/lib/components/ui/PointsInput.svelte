@@ -34,7 +34,10 @@
 >
   <legend>
     <span class="title">{label} <span class="limit">{points.length}/{max}</span></span>
+    <span class="tools">
+    <IconButton label="{PointsText.REMOVE} {label}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canRemovePoint(points)} onclick={() => onchange(withPointRemoved(points, points.length - 1))} />
     <IconButton label="{PointsText.ADD} {label}" icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canAddPoint(points, max)} onclick={add} />
+    </span>
   </legend>
   {#each points as point, index (index)}
     <div class="row">
@@ -49,9 +52,6 @@
           error={index === 0 ? error : undefined}
           oninput={(value) => onchange(withPointChanged(points, index, value, pointMax))}
         />
-      </div>
-      <div class="tools">
-        <IconButton label="{PointsText.REMOVE} {label} {index + 1}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canRemovePoint(points)} onclick={() => onchange(withPointRemoved(points, index))} />
       </div>
     </div>
   {/each}
@@ -81,6 +81,7 @@
   .title {
     font-size: var(--text-sm);
     font-weight: 500;
+    line-height: 1;
   }
 
   .row {
