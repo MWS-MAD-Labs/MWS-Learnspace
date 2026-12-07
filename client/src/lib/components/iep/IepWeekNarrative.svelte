@@ -10,11 +10,28 @@
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepWeekNarrativeState } from "#lib/stores/iep-week-narrative.svelte.ts";
-  import { canAddNarrativeGroup } from "#lib/utils/iep-week-narrative.ts";
+  import { canAddNarrativeGroup, fieldOfId, insertAt, type NarrativeField } from "#lib/utils/iep-week-narrative.ts";
 
   // The response, strengths, challenges, note and home-school points of the week, written once for a group of students; #N is each nickname.
   let { week }: { week: string } = $props();
   const narrative = new IepWeekNarrativeState();
+  // The text box written in last, for the words about the student to go into.
+  let last = $state<{ key: string; field: NarrativeField } | null>(null);
+  function remember(event: FocusEvent) {
+    if (event.target instanceof HTMLTextAreaElement) last = fieldOfId(event.target.id) ?? last;
+  }
+  function insert(token: string) {
+    const target = last ?? { key: narrative.shown[0]?.key ?? "", field: "response_outcome" as NarrativeField };
+    const id = `week-narrative-${target.key}-${target.field === "response_outcome" ? "outcome" : target.field === "special_note" ? "note" : target.field}`;
+    const box = document.getElementById(id);
+    if (!(box instanceof HTMLTextAreaElement)) return;
+    const next = insertAt(box.value, box.selectionStart, box.selectionEnd, token);
+    narrative.set(target.key, target.field, next.text);
+    queueMicrotask(() => {
+      box.focus();
+      box.setSelectionRange(next.caret, next.caret);
+    });
+  }
   const modes = [
     { value: IepBoardMode.EVERYONE, label: IepWeekNarrativeText.MODE_EVERYONE },
     { value: IepBoardMode.GROUPS, label: IepWeekNarrativeText.MODE_GROUPS },
@@ -25,7 +42,7 @@
   });
 </script>
 
-<section class="narrative" aria-label={IepWeekNarrativeText.TITLE}>
+<section class="narrative" aria-label={IepWeekNarrativeText.TITLE} onfocusin={remember}>
   <div class="head">
     <h2>{IepWeekNarrativeText.TITLE}</h2>
     {#if narrative.status === LoadStatus.OK && narrative.viewing}
@@ -51,7 +68,7 @@
   {:else if narrative.viewing}
     <IepWeekNarrativeSaved rows={narrative.savedRows} />
   {:else}
-    <NarrativeWords />
+    <NarrativeWords oninsert={insert} />
     {#each narrative.shown as group, index (group.key)}
       {@const title = group.is_rest ? IepWeekNarrativeText.REST_NAME : `${IepWeekNarrativeText.GROUP_NAME} ${index + 1}`}
       <article class="group" aria-label={title}>

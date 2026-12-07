@@ -6,8 +6,18 @@
   import { SUBJECT_TEACHER_EXAMPLE } from "#lib/utils/iep-narrative-tokens.ts";
 
   // The words about the student a text may use, written between braces: for the teachers to see what they may write. Closed until it is needed.
+  // With `oninsert`, a word is a button that puts it in the text being written.
+  let { oninsert }: { oninsert?: (token: string) => void } = $props();
   let open = $state(false);
 </script>
+
+{#snippet word(token: string)}
+  {#if oninsert}
+    <button type="button" class="token" onclick={() => oninsert(token)}><code>{token}</code></button>
+  {:else}
+    <code>{token}</code>
+  {/if}
+{/snippet}
 
 <Card>
   <section class="words" aria-labelledby="narrative-words">
@@ -25,10 +35,10 @@
           {#each CLASS_TOKEN_GROUPS as group (group.title)}
             <tr class="group"><th scope="rowgroup" colspan="2">{group.title}</th></tr>
             {#each group.tokens as item (item.token)}
-              <tr><td><code>{item.token}</code></td><td>{item.label}</td></tr>
+              <tr><td>{@render word(item.token)}</td><td>{item.label}</td></tr>
             {/each}
           {/each}
-          <tr><td><code>{SUBJECT_TEACHER_EXAMPLE}</code></td><td>{ClassNarrativeText.SUBJECT_TEACHER}</td></tr>
+          <tr><td>{@render word(SUBJECT_TEACHER_EXAMPLE)}</td><td>{ClassNarrativeText.SUBJECT_TEACHER}</td></tr>
         </tbody>
       </table>
     {/if}
@@ -58,6 +68,12 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+  }
+
+  .token {
+    padding: 0;
+    color: var(--color-primary);
+    text-decoration: underline;
   }
 
   .muted {

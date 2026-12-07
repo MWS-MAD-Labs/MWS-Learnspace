@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekNarrativePath } from "#lib/constants/api.ts";
-import { narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withRest } from "#lib/utils/iep-week-narrative.ts";
+import { fieldOfId, insertAt, narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withRest } from "#lib/utils/iep-week-narrative.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -20,6 +20,14 @@ describe("the groups of the week narrative", () => {
     expect(groups.map((group) => group.key)).toEqual(["rest", "one"]);
     const moved = withNarrativeStudents(withNarrativeStudents(groups, "one", [A, B]), "rest", [B]);
     expect(moved.find((group) => group.key === "one")!.student_ids).toEqual([A]);
+  });
+
+  it("puts a word where the cursor is, and knows the group and field of a text box", () => {
+    expect(insertAt("Hello world", 6, 11, "{nick_name}")).toEqual({ text: "Hello {nick_name}", caret: 17 });
+    expect(insertAt("ab", 1, 1, "X")).toEqual({ text: "aXb", caret: 2 });
+    expect(fieldOfId("week-narrative-group-2-strengths")).toEqual({ key: "group-2", field: "strengths" });
+    expect(fieldOfId("week-narrative-rest-note")).toEqual({ key: "rest", field: "special_note" });
+    expect(fieldOfId("other")).toBeNull();
   });
 
   it("asks for students in a named group, and sends cleaned texts", () => {
@@ -110,6 +118,17 @@ describe("the outcome of the week", () => {
 
     expect(await screen.findByRole("table")).toBeInTheDocument();
     expect(screen.queryByText("Greeted a classmate more")).toBeNull();
+  });
+
+  it("puts a word of the card into the text box written in last", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
+    render(Narrative, { week });
+
+    await userEvent.type(await screen.findByLabelText("Strengths Observed This Week"), "Calm and ");
+    await userEvent.click(screen.getByRole("button", { name: "Words About the Student" }));
+    await userEvent.click(screen.getByRole("button", { name: "{nick_name}" }));
+
+    expect(screen.getByLabelText("Strengths Observed This Week")).toHaveValue("Calm and {nick_name}");
   });
 
   it("shows Reset only when something is written, and clears it after asking", async () => {

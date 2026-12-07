@@ -81,3 +81,14 @@ export function narrativeSavedRows(data: IepWeekNarrative | null): NarrativeSave
       group,
     }));
 }
+
+// The text with the word put where the cursor is (or in place of what is selected).
+export const insertAt = (text: string, start: number, end: number, token: string) => ({ text: `${text.slice(0, start)}${token}${text.slice(end)}`, caret: start + token.length });
+
+export type NarrativeField = "response_outcome" | "strengths" | "challenges" | "special_note";
+const FIELD_OF_ID: Record<string, NarrativeField> = { outcome: "response_outcome", strengths: "strengths", challenges: "challenges", note: "special_note" };
+// The group and the field a text box is for, from its id ("week-narrative-<group>-<field>").
+export function fieldOfId(id: string): { key: string; field: NarrativeField } | null {
+  const match = /^week-narrative-(.+)-(outcome|strengths|challenges|note)$/.exec(id);
+  return match ? { key: match[1]!, field: FIELD_OF_ID[match[2]!]! } : null;
+}
