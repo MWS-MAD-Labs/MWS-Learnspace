@@ -276,10 +276,10 @@ export const availableForEdit = (rows: readonly IepPlanBoardRow[]): IepPlanBoard
 
 // Save Goals waits for a change, and for goals with their words and a group with students.
 export const canSaveGroup = (group: BoardGroup | null, changed: boolean, working: boolean) =>
-  group !== null && changed && !working && !groupHasErrors(group) && (group.is_rest || group.student_ids.length > 0);
+  group !== null && changed && !working && !groupHasErrors(group) && group.student_ids.length > 0;
 
 export const groupRequestOf = (month: string, group: BoardGroup): IepPlanBoardGroupBody => ({
   month,
-  ...(group.is_rest ? {} : { student_ids: group.student_ids }),
+  student_ids: group.student_ids,
   goals: group.goals.map((goal) => ({ goal_points: cleanPoints(goal.form.goal_points), strategy_points: cleanPoints(goal.form.strategy_points) })),
 });

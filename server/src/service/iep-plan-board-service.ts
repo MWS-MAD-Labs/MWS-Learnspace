@@ -159,7 +159,7 @@ export class IepPlanBoardService {
   }
 
   // The goals of a group changed together, by position: each student keeps their goal and gets the new words as a new version, goals added go
-  // to everyone, goals dropped leave everyone. A group that is not everyone not named can also take in students and let some go. Nothing is
+  // to everyone, goals dropped leave everyone. A group can also take in students and let some go, the group of everyone too, so a student can keep only the goals of a named group. Nothing is
   // changed unless the plan of the week of every student it touches is still open. All in one transaction.
   static async editGroup(groupId: string, request: IepBoardGroupRequest, principal: AuthPrincipal): Promise<IepPlanBoardResponse> {
     const group = await prismaClient.iepGoalGroup.findUnique({ where: { id: groupId }, select: { week_starting: true, is_rest: true } });
@@ -175,7 +175,7 @@ export class IepPlanBoardService {
     });
     const inGroup = [...new Set(held.map((goal) => goal.plan.student_id))];
     if (inGroup.length === 0) throw new ResponseError(404, IepBoardErrorMessage.GROUP_NOT_FOUND);
-    const wanted = group.is_rest || !request.student_ids ? inGroup : request.student_ids;
+    const wanted = request.student_ids ?? inGroup;
     if ([...inGroup, ...wanted].some((id) => !reachable.has(id) || !isOwn(id))) throw new ResponseError(403, IepBoardErrorMessage.GROUP_NOT_YOURS);
     const added = wanted.filter((id) => !inGroup.includes(id));
     const removed = inGroup.filter((id) => !wanted.includes(id));

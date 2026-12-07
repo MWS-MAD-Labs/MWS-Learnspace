@@ -197,6 +197,24 @@ describe("the edit of a group of goals", () => {
     expect(res.body.data!.groups.find((item) => !item.is_rest)!.goals).toHaveLength(1);
   });
 
+  it("lets a student go from the group of everyone, who then keeps only the goals of a named group", async () => {
+    const cookie = await signIn(teacherTwo, WRITER);
+    await api.createPlan("dee", cookie, { period_start: START });
+    await api.createPlan("bo", cookie, { period_start: START });
+    await apply({ month: MONTH, groups: [group()] }, teacherTwo);
+    const rest = (await board(teacherTwo)).body.data!.groups.find((item) => item.is_rest)!;
+    expect(rest.students).toHaveLength(2);
+
+    const res = await edit(rest.id!, { student_ids: [world.id("dee")], goals: [goal()] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data!.groups.find((item) => item.is_rest)!.students.map((student) => student.full_name)).toEqual(["Dee"]);
+    await apply({ month: MONTH, groups: [group({ is_rest: false, student_ids: [world.id("bo")], goals: [goal({ goal_points: ["Own goal for Bo"] })] })] }, teacherTwo);
+    const groups = (await board(teacherTwo)).body.data!.groups;
+    expect(groups.find((item) => !item.is_rest)!.students.map((student) => student.full_name)).toEqual(["Bo"]);
+    expect(groups.find((item) => item.is_rest)!.students).toHaveLength(1);
+  });
+
   it("lets a student go and takes them in again", async () => {
     const cookie = await signIn(teacherTwo, WRITER);
     await api.createPlan("dee", cookie, { period_start: START });

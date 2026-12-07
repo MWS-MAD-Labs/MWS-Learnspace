@@ -22,7 +22,7 @@
       {#if !group.is_rest && !editing && board.canRemoveGroup}<IconButton label={IepPlanBoardText.REMOVE_GROUP} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => board.removeGroup(group.key)} />{/if}
     </div>
   </header>
-  {#if group.is_rest}
+  {#if group.is_rest && !editing}
     <p class="note">{board.restCount(group.key)} {IepPlanBoardText.REST_NOTE}</p>
   {:else}
     <MultiSelect

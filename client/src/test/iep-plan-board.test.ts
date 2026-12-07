@@ -290,12 +290,12 @@ const info = (over: Partial<IepPlanBoardGroupInfo> = {}): IepPlanBoardGroupInfo 
 });
 
 describe("the goals already written for the week", () => {
-  it("makes the form of an edit from a group, and sends only its goals and, for a named group, its students", () => {
+  it("makes the form of an edit from a group, and sends its goals and its students, the group of everyone too", () => {
     const form = groupFormOf(info({ is_rest: false }));
 
     expect(form.goals[0]!.form.goal_points).toEqual(["Greets a classmate"]);
     expect(groupRequestOf("2026-12", form)).toEqual({ month: "2026-12", student_ids: [A, B], goals: [{ goal_points: ["Greets a classmate"], strategy_points: ["Picture cards"] }] });
-    expect(groupRequestOf("2026-12", groupFormOf(info()))).not.toHaveProperty("student_ids");
+    expect(groupRequestOf("2026-12", groupFormOf(info()))).toHaveProperty("student_ids", [A, B]);
   });
 
   it("keeps Save Goals off without a change, without the words, and without students in a named group", () => {
@@ -341,6 +341,7 @@ describe("the goals already written for the week", () => {
     expect(screen.queryByText("Locked")).toBeNull();
     expect(screen.getAllByRole("button", { name: /^Edit Group/ })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Edit Group Everyone" }));
+    expect(screen.getByRole("button", { name: /Students/ })).toBeInTheDocument();
     const save = screen.getByRole("button", { name: "Save Goals" });
     expect(save).toBeDisabled();
     await userEvent.type(screen.getAllByRole("textbox")[0]!, " by name");
@@ -351,7 +352,7 @@ describe("the goals already written for the week", () => {
 
     await waitFor(() => {
       const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url, init]) => String(url).includes("/plan-board/groups/") && init?.method === "PUT");
-      expect(JSON.parse(String(put![1].body))).toMatchObject({ month, goals: [{ goal_points: ["Greets a classmate by name"] }] });
+      expect(JSON.parse(String(put![1].body))).toMatchObject({ month, student_ids: expect.any(Array), goals: [{ goal_points: ["Greets a classmate by name"] }] });
     });
   });
 });
