@@ -3,7 +3,7 @@ import { prismaClient } from "../lib/prisma";
 import type { IepWorkResponse } from "../service/iep-work-service";
 import { addDays } from "../utils/date";
 import { iepWorld, MANAGER, monday, READER, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
-import { TEST_RUN_ID } from "./test-utils";
+import { TEST_RUN_ID, seedPhoto } from "./test-utils";
 
 const world = iepWorld("wk2");
 const { api, signIn, call } = world;
@@ -48,6 +48,7 @@ describe("the weekly work of an SE teacher", () => {
     expect((await work()).body.data!.items[0]).toMatchObject({ state: "DRAFT" });
 
     await signIn(world.teacherOne, WRITER);
+    await seedPhoto(ready.planId, body.week_starting);
     expect((await call("POST", `/api/iep/plans/${ready.planId}/evidence/submit`, cookie, { ...body, expected_version: 1 })).status).toBe(200);
     expect((await work()).body.data).toEqual({ items: [], total: 0, attention: false });
   });

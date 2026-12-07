@@ -13,6 +13,8 @@ import { IepWeekService } from "../service/iep-week-service";
 import { IepWeekPlanService } from "../service/iep-week-plan-service";
 import { IepWorkService } from "../service/iep-work-service";
 import { IepAttachmentService } from "../service/iep-attachment-service";
+import { IepWeekPhotoService } from "../service/iep-week-photo-service";
+import { IepWeekPhotoValidation } from "../validation/iep-week-photo-validation";
 import { IepAttachmentValidation } from "../validation/iep-attachment-validation";
 import { IepErrorMessage } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
@@ -51,6 +53,29 @@ export class IepController {
     const request = Validation.validate(IepAttachmentValidation.UPLOAD, fields);
     if (!(file instanceof File)) throw new ResponseError(400, IepErrorMessage.ATTACHMENT_NO_FILE);
     return c.json({ data: await IepAttachmentService.upload(params.id, request, file, c.get("principal")) }, 201);
+  }
+
+  static async weekPhotos(c: Ctx) {
+    const query = Validation.validate(IepWeekPhotoValidation.QUERY, c.req.query());
+    return c.json({ data: await IepWeekPhotoService.list(query.week_starting, c.get("principal")) });
+  }
+
+  static async uploadWeekPhoto(c: Ctx) {
+    const body = await c.req.parseBody({ all: true }).catch(() => ({}) as Record<string, string | string[] | File>);
+    const { file, student_ids, ...fields } = body;
+    const request = Validation.validate(IepWeekPhotoValidation.UPLOAD, { ...fields, student_ids: student_ids === undefined ? [] : Array.isArray(student_ids) ? student_ids : [student_ids] });
+    if (!(file instanceof File)) throw new ResponseError(400, IepErrorMessage.ATTACHMENT_NO_FILE);
+    return c.json({ data: await IepWeekPhotoService.upload(request, file, c.get("principal")) }, 201);
+  }
+
+  static async retagWeekPhoto(c: Ctx) {
+    const request = Validation.validate(IepWeekPhotoValidation.STUDENTS, await c.req.json().catch(() => ({})));
+    return c.json({ data: await IepWeekPhotoService.retag(request, c.get("principal")) });
+  }
+
+  static async removeWeekPhoto(c: Ctx) {
+    const query = Validation.validate(IepWeekPhotoValidation.REMOVE, c.req.query());
+    return c.json({ data: await IepWeekPhotoService.remove(query, c.get("principal")) });
   }
 
   // The file goes out as a download only, never to be shown in a page, and is not kept by any cache.

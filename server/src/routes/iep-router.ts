@@ -100,6 +100,16 @@ iepRouter.post(
   ...canWrite,
   (c) => IepController.uploadAttachment(c),
 );
+iepRouter.get("/week-photos", readLimiterMiddleware, ...canRead, (c) => IepController.weekPhotos(c));
+iepRouter.post(
+  "/week-photos",
+  writeLimiterMiddleware,
+  bodyLimit({ maxSize: LIMITS.IEP_ATTACHMENT_BYTES_MAX + ATTACHMENT_FORM_OVERHEAD, onError: (c) => c.json({ errors: IepErrorMessage.ATTACHMENT_TOO_BIG }, 413) }),
+  ...canWrite,
+  (c) => IepController.uploadWeekPhoto(c),
+);
+iepRouter.put("/week-photos/students", writeLimiterMiddleware, ...canWrite, (c) => IepController.retagWeekPhoto(c));
+iepRouter.delete("/week-photos", writeLimiterMiddleware, ...canWrite, (c) => IepController.removeWeekPhoto(c));
 iepRouter.get("/attachments/:id", readLimiterMiddleware, ...canRead, (c) => IepController.downloadAttachment(c));
 iepRouter.delete("/attachments/:id", writeLimiterMiddleware, ...canWrite, (c) => IepController.removeAttachment(c));
 iepRouter.get("/queue-counts", readLimiterMiddleware, ...canReview, (c) =>

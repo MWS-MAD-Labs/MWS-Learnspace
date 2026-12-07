@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { CacheKey, cacheKey } from "../constants/cache";
+import sharp from "sharp";
+import { mediaStorage } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 
@@ -32,4 +34,16 @@ export function createPersonTracker() {
       await Promise.all(subs.map((sub) => redis.del(cacheKey(CacheKey.AUTH_PRINCIPAL, sub))));
     },
   };
+}
+
+// A week can only be submitted with a photo: this puts one on the evidence of the week the way an upload would, without a file kept.
+export async function seedPhoto(planId: string, week: string): Promise<void> {
+  const evidence = await prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: new Date(`${week}T00:00:00.000Z`) } }, select: { id: true, student_id: true, author_id: true } });
+  if (!evidence || (await prismaClient.iepAttachment.count({ where: { evidence_id: evidence.id } })) > 0) return;
+  const bytes = new Uint8Array(await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: 180, g: 40, b: 50 } } }).webp().toBuffer());
+  const storage_key = `${evidence.student_id}/${randomUUID()}`;
+  await mediaStorage.put(storage_key, bytes);
+  await prismaClient.iepAttachment.create({
+    data: { evidence_id: evidence.id, student_id: evidence.student_id, uploaded_by_id: evidence.author_id, original_name: "work.webp", content_type: "WEBP", size_bytes: bytes.length, checksum_sha256: randomUUID().replaceAll("-", "").repeat(2), storage_key },
+  });
 }

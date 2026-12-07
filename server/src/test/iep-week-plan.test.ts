@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { seedPhoto } from "./test-utils";
 import { IepErrorMessage, IepPlanStatus, IepWeekDecision } from "../constants/iep";
 import { IepEvidenceStatus, IepWeekPlanStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -263,7 +264,9 @@ describe("sending the week for review", () => {
 
     await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: added.goals[0]!.id, score: 3 }] });
     await call("PUT", "/api/iep/week-narrative", teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted a classmate", strengths: "Calm", challenges: "Noise", special_note: null, home_school_points: ["Practice"] }] });
-    expect((await status()).body.data!.items[0]).toMatchObject({ ready: true, scored: 1 });
+    expect((await status()).body.data!.items[0]).toMatchObject({ ready: false, scored: 1, documents: 0 });
+    await seedPhoto(planId, WEEK_ONE);
+    expect((await status()).body.data!.items[0]).toMatchObject({ ready: true, scored: 1, documents: 1 });
 
     expect((await send()).body.data!.submitted).toHaveLength(1);
     expect((await status()).body.data!.items[0]).toMatchObject({ submitted: true, ready: false });
@@ -282,9 +285,10 @@ describe("the review of the week by the coordinator", () => {
     await decide(planId, WEEK_ONE, manager, IepWeekDecision.APPROVE, sent.version);
     await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: added.goals[0]!.id, score: 3 }] });
     await call("PUT", "/api/iep/week-narrative", teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted a classmate", strengths: "Calm", challenges: "Noise", special_note: null, home_school_points: ["Practice"] }] });
+    await seedPhoto(planId, WEEK_ONE);
     await call("POST", "/api/iep/week-submit", teacher, { week_starting: WEEK_ONE });
     const review = () => call<Review>("GET", `/api/iep/week-review?week_starting=${WEEK_ONE}`, manager);
-    const decideReview = (body: Record<string, unknown>, cookie = manager) => call<{ done: string[]; skipped: { reason: string }[] }>("POST", "/api/iep/week-review/decision", cookie, { week_starting: WEEK_ONE, ...body });
+    const decideReview = (body: Record<string, unknown>, cookie = manager) => call<{ done: string[]; skipped: { student_id: string; reason: string }[] }>("POST", "/api/iep/week-review/decision", cookie, { week_starting: WEEK_ONE, ...body });
     return { planId, teacher, manager, review, decideReview, student: world.id("ana") };
   };
 

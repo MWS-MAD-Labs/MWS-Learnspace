@@ -143,6 +143,8 @@ export const LIMITS = {
   // A private file added to the evidence of a week: how big, how many, and how long its name may be.
   IEP_ATTACHMENT_BYTES_MAX: 10 * 1024 * 1024,
   IEP_ATTACHMENTS_MAX: 6,
+  IEP_ATTACHMENTS_MIN: 1,
+  IEP_WEEK_PHOTO_STUDENTS_MAX: 200,
   // Every photo is kept the same size (4:3): the picture is cut to fit it. Under the smallest size it is refused.
   IEP_PHOTO_WIDTH: 1600,
   IEP_PHOTO_HEIGHT: 1200,

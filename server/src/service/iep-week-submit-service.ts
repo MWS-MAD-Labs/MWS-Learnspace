@@ -1,3 +1,4 @@
+import { LIMITS } from "../constants/limits";
 import { IepWeekSubmitSkip } from "../constants/iep";
 import { IepEvidenceReview, IepEvidenceStatus, IepGoalStatus, IepWeekPlanStatus } from "../generated/prisma/client";
 import { ResponseError } from "../error/response-error";
@@ -42,7 +43,8 @@ async function draftsOf(week: string, principal: AuthPrincipal, all = false): Pr
     const written = entries.filter((entry) => entry.response_outcome !== "" && entry.strategy_support !== "").length;
     const notesReady = !!evidence && evidence.strengths !== "" && evidence.challenges !== "" && evidence.home_school_points.length > 0;
     const submitted = evidence?.status === IepEvidenceStatus.SUBMITTED;
-    const ready = !!evidence && !submitted && goals.length > 0 && entries.length === goals.length && written === goals.length && notesReady;
+    const photosReady = (evidence?._count.attachments ?? 0) >= LIMITS.IEP_ATTACHMENTS_MIN;
+    const ready = !!evidence && !submitted && goals.length > 0 && entries.length === goals.length && written === goals.length && notesReady && photosReady;
     const request: IepEvidenceSubmitRequest | null =
       ready && evidence
         ? {

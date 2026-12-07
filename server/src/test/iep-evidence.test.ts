@@ -9,7 +9,7 @@ import { addDays, parseIsoDate } from "../utils/date";
 import { weekEndOf } from "../utils/iep-plan-period";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { goal as goalBody, iepWorld, MANAGER, monday, READER, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
-import { TEST_RUN_ID, type TestPerson } from "./test-utils";
+import { TEST_RUN_ID, type TestPerson, seedPhoto } from "./test-utils";
 
 const world = iepWorld("ev");
 const { api, signIn, call, teacherOne, teacherTwo, coordinator } = world;
@@ -25,7 +25,10 @@ const planOf: Record<string, string> = {};
 const evidencePath = (student: string) => `/api/iep/plans/${planOf[student]}/evidence`;
 const getWeek = (student: string, cookie: string, week = LAST_MONDAY) => call<IepEvidenceResponse>("GET", `${evidencePath(student)}?week_starting=${week}`, cookie);
 const saveWeek = (student: string, cookie: string, body: Record<string, unknown>) => call<IepEvidenceResponse>("PUT", evidencePath(student), cookie, body);
-const submitWeek = (student: string, cookie: string, body: Record<string, unknown>) => call<IepEvidenceResponse>("POST", `${evidencePath(student)}/submit`, cookie, body);
+const submitWeek = async (student: string, cookie: string, body: Record<string, unknown>, photo = true) => {
+  if (photo) await seedPhoto(planOf[student]!, String(body.week_starting));
+  return call<IepEvidenceResponse>("POST", `${evidencePath(student)}/submit`, cookie, body);
+};
 const reopenWeek = (student: string, cookie: string, body: Record<string, unknown>) => call<IepEvidenceResponse>("POST", `${evidencePath(student)}/reopen`, cookie, body);
 const weeks = (student: string, cookie: string) => call<IepEvidenceWeeksResponse>("GET", `${evidencePath(student)}/weeks`, cookie);
 
@@ -292,6 +295,18 @@ describe("IEP weekly evidence", () => {
   });
 
   describe("submitting", () => {
+    it("needs at least one photo of the week", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+
+      const without = await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }), false);
+      expect(without.status).toBe(409);
+      expect(without.body.errors).toBe(IepErrorMessage.EVIDENCE_PHOTO_REQUIRED);
+
+      expect((await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }))).status).toBe(200);
+    });
+
     it("locks the week and records it", async () => {
       const [goalId] = await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, WRITER);

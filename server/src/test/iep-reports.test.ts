@@ -19,7 +19,7 @@ import { IepReportAutomationService } from "../service/iep-report-automation-ser
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
 import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WEEK_NOTES, WRITER } from "./iep-world";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
-import { TEST_RUN_ID, type TestPerson } from "./test-utils";
+import { TEST_RUN_ID, type TestPerson, seedPhoto } from "./test-utils";
 
 const world = iepWorld("rp");
 const { api, signIn, call, teacherOne: teacher, teacherTwo: other, coordinator, director } = world;
@@ -64,6 +64,7 @@ async function submitEvidence(planId: string, who: TestPerson, goalId: string, s
   const cookie = await signIn(who, WRITER);
   const body = { week_starting: start, expected_version: 0, entries: [entry(goalId, score)], ...WEEK_NOTES };
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
+  await seedPhoto(planId, body.week_starting);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 })).status).toBe(200);
 }
 
@@ -168,6 +169,7 @@ const rewrite = async (planId: string, goalId: string, start: string, score: num
   const current = await call<{ version: number }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${start}`, cookie);
   const body = { week_starting: start, expected_version: current.body.data!.version, entries: [entry(goalId, score)], ...WEEK_NOTES };
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
+  await seedPhoto(planId, body.week_starting);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: body.expected_version + 1 })).status).toBe(200);
 };
 // The week is a draft already (a revision opened it): the teacher writes it again and sends it.
@@ -176,6 +178,7 @@ const rewriteDraft = async (planId: string, goalId: string, start: string, score
   const current = await call<{ version: number }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${start}`, cookie);
   const body = { week_starting: start, expected_version: current.body.data!.version, entries: [entry(goalId, score)], ...WEEK_NOTES };
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
+  await seedPhoto(planId, body.week_starting);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: body.expected_version + 1 })).status).toBe(200);
 };
 const evidenceOf = (planId: string, start: string) => prismaClient.iepWeeklyEvidence.findUniqueOrThrow({ where: { plan_id_week_starting: { plan_id: planId, week_starting: new Date(`${start}T00:00:00Z`) } }, select: { status: true, submitted_at: true, version: true } });
@@ -225,6 +228,7 @@ describe("the weekly report of a plan", () => {
     const body = { week_starting: W1, expected_version: week.body.data!.version, entries: [entry(goalId, 4)], ...WEEK_NOTES };
     expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
     const saved = await call<{ version: number }>("GET", `/api/iep/plans/${planId}/evidence?week_starting=${W1}`, cookie);
+    await seedPhoto(planId, body.week_starting);
     expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: saved.body.data!.version })).status).toBe(200);
 
     const reopened = (await generate(planId, cookie)).body.data!;
@@ -408,6 +412,7 @@ describe("the week a plan asks for, in the calendar", () => {
     expect(await statusOf(planId)).toEqual([IepCoverageStatus.DRAFT]);
     expect((await generate(planId, cookie)).status).toBe(404);
     await signIn(teacher, WRITER);
+    await seedPhoto(planId, body.week_starting);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 });
     expect((await generate(planId, cookie)).status).toBe(200);
     expect((await coverage(planId, cookie)).body.data).toMatchObject({ complete: true, period_ended: true });
@@ -665,6 +670,7 @@ describe("the monthly, mid semester and semester reports", () => {
     const cookie = await signIn(teacher, WRITER);
     const body = { week_starting: W1, expected_version: 0, entries: [{ ...entry(goalId, 5), achievement_confirmed: true }], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body);
+    await seedPhoto(planId, body.week_starting);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 });
     const sent = (await submit(cookie, (await generate(planId, cookie)).body.data!)).body.data!;
     await decide(await signIn(coordinator, MANAGER), "coordinator", sent);

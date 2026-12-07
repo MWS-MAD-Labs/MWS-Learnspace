@@ -21,10 +21,10 @@ export type IepWeekNarrativeResponse = {
   groups: IepWeekNarrativeGroup[];
 };
 
-type Target = { student_id: string; full_name: string; nick_name: string; plan_id: string; locked: boolean };
+export type Target = { student_id: string; full_name: string; nick_name: string; plan_id: string; locked: boolean };
 
 // The students the person writes for this week: their own, with a plan whose week the coordinator approved.
-async function targetsOf(week: string, principal: AuthPrincipal): Promise<Target[]> {
+export async function targetsOf(week: string, principal: AuthPrincipal): Promise<Target[]> {
   const students = await prismaClient.student.findMany({
     where: { AND: [await IepAccessService.reach(principal), { supports: { some: { member_person_id: principal.claims.sub } } }] },
     select: { id: true, full_name: true, nick_name: true },

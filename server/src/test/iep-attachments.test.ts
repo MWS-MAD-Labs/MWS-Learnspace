@@ -16,6 +16,8 @@ import { sniffAttachmentType } from "../utils/file-type";
 import { toGuardianCopy, type IepReportSnapshot } from "../model/iep-report-model";
 import { DIRECTOR, iepWorld, MANAGER, READER, SECONDARY, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
 
+import { seedPhoto } from "./test-utils";
+
 const world = iepWorld("at");
 const { api, signIn, call } = world;
 
@@ -177,6 +179,7 @@ describe("adding a file to the evidence of a week", () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     const body = { week_starting: THIS_MONDAY, expected_version: 0, entries: [entry(design.goals[0]!.id)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body);
+    await seedPhoto(planId, body.week_starting);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 });
     const locked = await upload(planId, cookie, { bytes: PHOTO, name: "late.png" });
     expect(locked.status).toBe(409);
@@ -234,6 +237,7 @@ describe("reading a file", () => {
     const body = { week_starting: THIS_MONDAY, expected_version: 1, entries: [entry(design.goals[0]!.id)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body);
     await signIn(world.teacherOne, WRITER);
+    await seedPhoto(planId, body.week_starting);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 2 });
     await IepReportAutomationService.syncWeekly(planId, (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherOne.sub } })).id);
 
@@ -289,6 +293,7 @@ describe("taking a file away", () => {
     const writer = await signIn(world.teacherOne, WRITER);
     const body = { week_starting: THIS_MONDAY, expected_version: 1, entries: [entry(design.goals[0]!.id)], ...WEEK_NOTES };
     await call("PUT", `/api/iep/plans/${planId}/evidence`, writer, body);
+    await seedPhoto(planId, body.week_starting);
     await call("POST", `/api/iep/plans/${planId}/evidence/submit`, writer, { ...body, expected_version: 2 });
     const res = await call("DELETE", `/api/iep/attachments/${id}`, writer);
 

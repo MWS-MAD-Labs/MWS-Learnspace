@@ -37,33 +37,34 @@ export class IepAttachmentService {
     }
   }
 
-  static async upload(planId: string, request: IepAttachmentUploadRequest, file: File, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
-    const found = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true } });
-    if (!found) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
-    await IepAccessService.assertCanWrite(found.student_id, principal);
-    assertPlanWeek(found, request.week_starting);
-    assertWeekStarted(request.week_starting);
-    await assertSchoolWeek(found, request.week_starting);
+  // The bytes of a photo kept as every other: checked from the bytes, and made one size.
+  static async prepare(file: File): Promise<Uint8Array> {
     if (file.size === 0) throw new ResponseError(400, IepErrorMessage.ATTACHMENT_NO_FILE);
     if (file.size > LIMITS.IEP_ATTACHMENT_BYTES_MAX) throw new ResponseError(413, IepErrorMessage.ATTACHMENT_TOO_BIG);
     const original = new Uint8Array(await file.arrayBuffer());
     if (!sniffAttachmentType(original)) throw new ResponseError(400, IepErrorMessage.ATTACHMENT_TYPE);
-    // Kept as a photo of the same size as every other, whatever came in.
-    const bytes = await IepAttachmentService.normalize(original);
+    return IepAttachmentService.normalize(original);
+  }
+
+  // One copy of a prepared photo on the evidence of a plan's week, kept in its own place so taking one away leaves the others.
+  static async store(planId: string, week: string, name: string, bytes: Uint8Array, principal: AuthPrincipal): Promise<string> {
+    const found = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
+    if (!found) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
     const type = IepAttachmentType.WEBP;
     const key = newMediaKey(found.student_id);
     await mediaStorage.put(key, bytes);
+    let created = "";
     try {
       await serializable(async (tx) => {
         const plan = await planForWriteIn(tx, planId);
-        await assertWeekApproved(tx, planId, request.week_starting);
-        const existing = await evidenceForWrite(tx, planId, request.week_starting);
+        await assertWeekApproved(tx, planId, week);
+        const existing = await evidenceForWrite(tx, planId, week);
         if (plan.closed_at !== null && !existing) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);
         if (existing?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
-        const evidence = existing ?? (await tx.iepWeeklyEvidence.create({ data: { student_id: plan.student_id, plan_id: planId, week_starting: parseIsoDate(request.week_starting), author_id: principal.user.id } }));
+        const evidence = existing ?? (await tx.iepWeeklyEvidence.create({ data: { student_id: plan.student_id, plan_id: planId, week_starting: parseIsoDate(week), author_id: principal.user.id } }));
         if ((await tx.iepAttachment.count({ where: { evidence_id: evidence.id } })) >= LIMITS.IEP_ATTACHMENTS_MAX) throw new ResponseError(409, IepErrorMessage.ATTACHMENT_TOO_MANY);
-        const name = cleanFileName(file.name);
-        await tx.iepAttachment.create({
+        const row = await tx.iepAttachment.create({
+          select: { id: true },
           data: {
             evidence_id: evidence.id,
             student_id: plan.student_id,
@@ -78,11 +79,24 @@ export class IepAttachmentService {
         // A photo is part of the report of the week: the entries are touched so a report built before it is stale.
         await tx.iepEvidenceEntry.updateMany({ where: { evidence_id: evidence.id }, data: { updated_at: new Date() } });
         await log(tx, plan.id, evidence.id, null, IepAction.ATTACHMENT_ADDED, principal, name);
+        created = row.id;
       });
     } catch (error) {
       await mediaStorage.delete(key);
       throw error;
     }
+    return created;
+  }
+
+  static async upload(planId: string, request: IepAttachmentUploadRequest, file: File, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
+    const found = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true } });
+    if (!found) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
+    await IepAccessService.assertCanWrite(found.student_id, principal);
+    assertPlanWeek(found, request.week_starting);
+    assertWeekStarted(request.week_starting);
+    await assertSchoolWeek(found, request.week_starting);
+    const bytes = await IepAttachmentService.prepare(file);
+    await IepAttachmentService.store(planId, request.week_starting, cleanFileName(file.name), bytes, principal);
     return respond(planId, request.week_starting, principal);
   }
 

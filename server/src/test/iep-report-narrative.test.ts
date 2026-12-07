@@ -3,7 +3,7 @@ import { prismaClient } from "../lib/prisma";
 import type { IepReportNarrativeResponse } from "../model/iep-report-narrative-model";
 import { Permission } from "../permissions";
 import { iepWorld, MANAGER, DIRECTOR, WEEK_NOTES, WRITER } from "./iep-world";
-import type { TestPerson } from "./test-utils";
+import { type TestPerson, seedPhoto } from "./test-utils";
 
 const world = iepWorld("rn");
 const { api, signIn, call, teacherOne: teacher, coordinator, coordinatorTwo, director } = world;
@@ -26,6 +26,7 @@ async function week(start: string) {
   const cookie = await signIn(teacher, WRITER);
   const body = { week_starting: start, expected_version: 0, entries: [entry(design.goals[0]!.id)], ...WEEK_NOTES };
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
+  await seedPhoto(planId, body.week_starting);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 })).status).toBe(200);
   const report = await prismaClient.iepReport.findFirstOrThrow({ where: { plan_id: planId }, select: { id: true } });
   return { planId, reportId: report.id };
@@ -132,6 +133,7 @@ describe("the narrative of an IEP report: cards, phases of the unit, and approva
     const current = await call<{ version: number }>("GET", `/api/iep/plans/${second.planId}/evidence?week_starting=${W2}`, cookie);
     const body = { week_starting: W2, expected_version: current.body.data!.version, entries: [entry((await prismaClient.iepGoal.findFirstOrThrow({ where: { plan_id: second.planId }, select: { id: true } })).id)], ...WEEK_NOTES, strengths: "Second week, more" };
     expect((await call("PUT", `/api/iep/plans/${second.planId}/evidence`, cookie, body)).status).toBe(200);
+    await seedPhoto(second.planId, body.week_starting);
     expect((await call("POST", `/api/iep/plans/${second.planId}/evidence/submit`, cookie, { ...body, expected_version: body.expected_version + 1 })).status).toBe(200);
     expect((await doneAll(second.reportId)).status).toBe(200);
     expect(await read(second.reportId, coordinator, COORD)).toMatchObject({ status: "EDITOR_REVIEW", review: { phase: 0 }, can_decide: true });
