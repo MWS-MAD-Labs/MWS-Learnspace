@@ -84,6 +84,15 @@ describe("the outcome of the week", () => {
     expect(JSON.parse(String(put![1].body)).groups[0].home_school_points).toEqual([]);
   });
 
+  it("offers the words about the student, closed until it is needed", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
+    render(Narrative, { week });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Words About the Student" }));
+    expect(screen.getByText("{student_name}")).toBeInTheDocument();
+    expect(screen.getByText("{parents}")).toBeInTheDocument();
+  });
+
   it("shows Reset only when something is written, and clears it after asking", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
     render(Narrative, { week });

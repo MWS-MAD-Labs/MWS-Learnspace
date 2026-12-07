@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Plus, RotateCcw } from "@lucide/svelte";
   import { untrack } from "svelte";
+  import NarrativeWords from "#lib/components/class-narrative/NarrativeWords.svelte";
   import { Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
@@ -45,6 +46,7 @@
   {:else if !narrative.data || narrative.data.students.length === 0}
     <EmptyState title={IepWeekNarrativeText.NONE} />
   {:else}
+    <NarrativeWords />
     {#each narrative.shown as group, index (group.key)}
       {@const title = group.is_rest ? IepWeekNarrativeText.REST_NAME : `${IepWeekNarrativeText.GROUP_NAME} ${index + 1}`}
       <article class="group" aria-label={title}>

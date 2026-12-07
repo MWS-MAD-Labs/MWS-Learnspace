@@ -5,9 +5,11 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { Permission } from "../permissions";
 import { parseIsoDate } from "../utils/date";
+import { fillTokens, type TokenValues } from "../utils/narrative-tokens";
 import { serializable } from "../utils/iep-transaction";
 import type { IepWeekNarrativeGroup, IepWeekNarrativeRequest } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
+import { ClassNarrativeService } from "./class-narrative-service";
 import { assertWeekStarted, recordVersion } from "./iep-evidence-service";
 
 const NICK = "#N";
@@ -40,7 +42,11 @@ async function targetsOf(week: string, principal: AuthPrincipal): Promise<Target
   return targets;
 }
 
-const fill = (text: string, nick: string) => text.replaceAll(NICK, nick);
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const periodOf = (week: string) => `${MONTH_NAMES[Number(week.slice(5, 7)) - 1]} ${week.slice(0, 4)}`;
+
+// #N is the nickname, and the words about the student between braces ({student_name}, {parents} and the rest) are put in as the narratives do.
+const fill = (text: string, values: TokenValues, nick: string) => fillTokens(text.replaceAll(NICK, nick), values);
 
 // The outcome, strengths and the rest of the week written once for groups of students, with #N put in as each student's nickname.
 export class IepWeekNarrativeService {
@@ -63,6 +69,8 @@ export class IepWeekNarrativeService {
       for (const id of ids) writes.push({ target: byId.get(id)!, group });
     }
     const week = parseIsoDate(request.week_starting);
+    const values = new Map<string, TokenValues>();
+    for (const { target } of writes) if (!values.has(target.student_id)) values.set(target.student_id, await ClassNarrativeService.valuesOf(target.student_id, periodOf(request.week_starting)));
     await serializable(async (tx) => {
       const key = { author_id_week_starting: { author_id: principal.user.id, week_starting: week } };
       const held = await tx.iepWeekNarrative.findUnique({ where: key, select: { id: true, version: true } });
@@ -72,14 +80,14 @@ export class IepWeekNarrativeService {
       for (const { target, group } of writes) {
         if (target.locked) continue;
         const evKey = { plan_id_week_starting: { plan_id: target.plan_id, week_starting: week } };
-        const notes = { strengths: fill(group.strengths, target.nick_name), challenges: fill(group.challenges, target.nick_name), special_note: group.special_note ? fill(group.special_note, target.nick_name) : null, home_school_points: group.home_school_points.map((p) => fill(p, target.nick_name)) };
+        const notes = { strengths: fill(group.strengths, values.get(target.student_id)!, target.nick_name), challenges: fill(group.challenges, values.get(target.student_id)!, target.nick_name), special_note: group.special_note ? fill(group.special_note, values.get(target.student_id)!, target.nick_name) : null, home_school_points: group.home_school_points.map((p) => fill(p, values.get(target.student_id)!, target.nick_name)) };
         const found = await tx.iepWeeklyEvidence.findUnique({ where: evKey, select: { id: true } });
         const evidence = found
           ? await tx.iepWeeklyEvidence.update({ where: evKey, data: { ...notes, version: { increment: 1 } }, select: { id: true } })
           : await tx.iepWeeklyEvidence.create({ data: { student_id: target.student_id, plan_id: target.plan_id, week_starting: week, author_id: principal.user.id, ...notes }, select: { id: true } });
         if (group.response_outcome !== "") {
           const goals = await tx.iepGoal.findMany({ where: { plan_id: target.plan_id, status: IepGoalStatus.ACTIVE, versions: { some: { owners: { some: { member_person_id: principal.claims.sub } } } } }, select: { id: true } });
-          await tx.iepEvidenceEntry.updateMany({ where: { evidence_id: evidence.id, goal_id: { in: goals.map((g) => g.id) } }, data: { response_outcome: fill(group.response_outcome, target.nick_name) } });
+          await tx.iepEvidenceEntry.updateMany({ where: { evidence_id: evidence.id, goal_id: { in: goals.map((g) => g.id) } }, data: { response_outcome: fill(group.response_outcome, values.get(target.student_id)!, target.nick_name) } });
         }
         await recordVersion(tx, evidence.id, IepEvidenceVersionAction.SAVED, principal);
       }

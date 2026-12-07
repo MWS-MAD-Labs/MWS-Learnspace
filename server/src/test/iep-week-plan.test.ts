@@ -225,6 +225,17 @@ describe("the words about the week for a group", () => {
     expect((await prismaClient.iepEvidenceEntry.findFirstOrThrow({ where: { goal_id: goalId } })).response_outcome).toBe("Ani greeted two classmates");
   });
 
+  it("puts the words about the student into the texts, and leaves a word with nothing to say", async () => {
+    const { planId, teacher } = await scoredWeek();
+    const full = (await prismaClient.student.findUniqueOrThrow({ where: { id: world.id("ana") }, select: { full_name: true } })).full_name;
+
+    await putNarrative(teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [group({ strengths: "{student_name} and #N stayed calm in {period}", challenges: "{nonsense} stays" })] });
+
+    const evidence = await prismaClient.iepWeeklyEvidence.findFirstOrThrow({ where: { plan_id: planId } });
+    expect(evidence.strengths).toMatch(new RegExp(`^${full} and .+ stayed calm in [A-Z][a-z]+ \\d{4}$`));
+    expect(evidence.challenges).toBe("{nonsense} stays");
+  });
+
   it("refuses a stale version, a student twice, and a student with no approved plan", async () => {
     const { teacher } = await scoredWeek();
     await putNarrative(teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [group()] });
