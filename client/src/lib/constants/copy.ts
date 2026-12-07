@@ -3395,8 +3395,6 @@ export enum IepPlanBoardText {
   EDIT_GROUP = "Edit Group",
   SAVE_GROUP = "Save Goals",
   CANCEL_EDIT = "Cancel",
-  LOCKED = "Locked",
-  LOCKED_HINT = "The plan of this week is in review or approved. Ask the coordinator to send it back to edit.",
   STUDENTS_OF_GROUP = "Students of",
   GROUP_SAVED = "The goals of the group were saved.",
   GROUP_NOT_SAVED = "The goals could not be saved.",

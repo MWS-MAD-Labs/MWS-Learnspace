@@ -13,7 +13,7 @@
   const group = $derived(board.revising);
 </script>
 
-<Dialog id="iep-revision" title={IepPlanBoardText.REVISION_TITLE} open={group !== null} onclose={() => board.closeRevision()}>
+<Dialog id="iep-revision" title={IepPlanBoardText.REVISION_TITLE} wide open={group !== null} onclose={() => board.closeRevision()}>
   {#if group}
     <p class="hint">{group.title} ({group.rows.length}). {IepPlanBoardText.REVISION_HINT}</p>
     {#if group.goals.length === 0}<p class="hint">{IepPlanBoardText.REVISION_NO_GOALS}</p>{/if}
@@ -76,6 +76,8 @@
 
     .text {
       margin: 0;
+      font-size: var(--text-sm);
+      line-height: 1.5;
       white-space: pre-line;
     }
   }

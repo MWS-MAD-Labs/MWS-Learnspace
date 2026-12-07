@@ -325,7 +325,7 @@ describe("the goals already written for the week", () => {
     expect(new Set(rows.map((row) => row.key)).size).toBe(3);
   });
 
-  it("shows a table of the goals written, locks a group that is in review, and changes a group for all its students with Save Goals", async () => {
+  it("shows a table of the goals written, gives no edit to a group that is in review, and changes a group for all its students with Save Goals", async () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const board = (groups: IepPlanBoardGroupInfo[]) => ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups });
@@ -338,7 +338,8 @@ describe("the goals already written for the week", () => {
     await screen.findByRole("table", { name: "Goals written for the week" });
 
     expect(within(screen.getByRole("table", { name: "Goals written for the week" })).getAllByRole("row")).toHaveLength(3);
-    expect(screen.getByText("Locked")).toBeInTheDocument();
+    expect(screen.queryByText("Locked")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Edit Group/ })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Edit Group Everyone" }));
     const save = screen.getByRole("button", { name: "Save Goals" });
     expect(save).toBeDisabled();

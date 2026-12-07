@@ -3,7 +3,7 @@
   import { Badge, Button, EmptyState, IconButton, ListPopover, Table } from "#lib/components/ui/index.ts";
   import ActionsMenu from "#lib/components/ui/ActionsMenu.svelte";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-  import { BadgeTone, ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
   import { SAVED_COLUMNS, WEEK_STATUS_LABEL, WEEK_STATUS_TONE, earlierGoalsOnly, groupDecidable, groupStatus, namesList, savedGroupTitle, savedRows, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
   import ClampedText from "./ClampedText.svelte";
@@ -52,9 +52,7 @@
         {/if}
       {:else if row.first}
         {#if writes}
-          {#if !row.group.editable}
-            <span title={IepPlanBoardText.LOCKED_HINT}><Badge label={IepPlanBoardText.LOCKED} tone={BadgeTone.NEUTRAL} /></span>
-          {:else if row.group.id}
+          {#if row.group.editable && row.group.id}
             <IconButton label="{IepPlanBoardText.EDIT_GROUP} {row.title}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={board.editing !== null} onclick={() => board.openEdit(row.group)} />
           {/if}
         {/if}
