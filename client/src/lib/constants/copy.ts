@@ -3454,12 +3454,17 @@ export enum IepScoringText {
 
 export enum IepWeekNarrativeText {
   TITLE = "Outcome of the Week",
-  HINT = "Write what you saw once for a group of students. Type #N where the nickname of each student goes. Scores come first; the words are put in the entry of each scored goal.",
   LOADING = "Loading students",
   FAILED = "The students could not be loaded.",
   NONE = "No student has an approved plan this week.",
   REST_NAME = "Everyone",
   GROUP_NAME = "Group",
+  MODE_LEGEND = "Outcome For",
+  MODE_EVERYONE = "Everyone",
+  MODE_GROUPS = "Per Group",
+  RESET = "Reset",
+  RESET_TITLE = "Reset Outcome",
+  RESET_MESSAGE = "Everything you wrote and every student you chose is cleared. What is already saved stays until you save.",
   ADD_GROUP = "Add Group",
   REMOVE_GROUP = "Remove Group",
   STUDENTS = "Students",

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekNarrativePath } from "#lib/constants/api.ts";
 import { narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withRest } from "#lib/utils/iep-week-narrative.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -22,7 +23,9 @@ describe("the groups of the week narrative", () => {
   });
 
   it("asks for students in a named group, and sends cleaned texts", () => {
-    expect(narrativeProblems([newNarrativeGroup("one", false)])).toEqual(["A group needs students."]);
+    expect(narrativeProblems([newNarrativeGroup("one", false)])).toEqual([]);
+    expect(narrativeProblems([{ ...newNarrativeGroup("one", false), strengths: "calm" }])).toEqual(["A group needs students."]);
+    expect(narrativeRequest([newNarrativeGroup("rest", true), newNarrativeGroup("one", false)]).map((group) => group.key)).toEqual(["rest"]);
     const group = { ...newNarrativeGroup("rest", true), student_ids: [A], strengths: " calm ", special_note: "  ", home_school_points: [" read ", ""] };
     expect(narrativeRequest([group])[0]).toMatchObject({ student_ids: [], strengths: "calm", special_note: null, home_school_points: ["read"] });
   });
@@ -55,12 +58,42 @@ describe("the outcome of the week", () => {
     expect(screen.queryByRole("button", { name: "Add Group" })).toBeNull();
   });
 
-  it("puts Add Group under the groups, and the group it adds is there to see", async () => {
+  it("shows the group of everyone, or the named groups with at least one, by the toggle", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
     render(Narrative, { week });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Add Group" }));
-
+    expect(await screen.findByRole("article", { name: "Everyone" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Group" })).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "Per Group" }));
     expect(screen.getByRole("article", { name: "Group 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Group" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add Group" }));
+    expect(screen.getByRole("article", { name: "Group 2" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Remove Group" })).toHaveLength(2);
+  });
+
+  it("has a button to add a home-school point in every group, and sends no empty point", async () => {
+    const fetchMock = mockApi({ [iepWeekNarrativePath(week)]: [ok(data())], [iepWeekNarrativePath()]: [ok(data([], 1))] });
+    render(Narrative, { week });
+
+    expect(await screen.findByRole("button", { name: /^Add Point Home-School/ })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Response / Outcome"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Save Outcome" }));
+    await screen.findByText("Outcome saved.");
+    const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put![1].body)).groups[0].home_school_points).toEqual([]);
+  });
+
+  it("shows Reset only when something is written, and clears it after asking", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
+    render(Narrative, { week });
+
+    await screen.findByRole("article", { name: "Everyone" });
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Response / Outcome"), "calm");
+    await userEvent.click(screen.getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+    await waitFor(() => expect(screen.getByLabelText("Response / Outcome")).toHaveValue(""));
   });
 });

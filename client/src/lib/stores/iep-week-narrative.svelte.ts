@@ -1,8 +1,10 @@
 import { fetchIepWeekNarrative, saveIepWeekNarrative } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
-import { canAddNarrativeGroup, narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withRest } from "#lib/utils/iep-week-narrative.ts";
+import { IepBoardMode } from "#lib/constants/iep.ts";
+import { canAddNarrativeGroup, canRemoveNarrativeGroup, hasNarrativeEntries, namedGroups, narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withPointRow, withRest } from "#lib/utils/iep-week-narrative.ts";
 import type { IepWeekNarrative, IepWeekNarrativeGroup } from "#lib/validation/iep.ts";
+import { confirm } from "./confirm.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -11,14 +13,19 @@ export class IepWeekNarrativeState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   data = $state<IepWeekNarrative | null>(null);
   groups = $state<IepWeekNarrativeGroup[]>([]);
+  // Which groups are shown: the one of everyone, or the named ones. What is written in the other stays and is sent.
+  mode = $state<IepBoardMode>(IepBoardMode.EVERYONE);
   saving = $state(false);
   refusal = $state<string | null>(null);
   saved = $state(false);
   #week = "";
   #request = 0;
   #next = 1;
-  readonly #baseline = new Baseline(() => this.groups);
+  readonly #baseline = new Baseline(() => narrativeRequest(this.groups));
 
+  readonly shown = $derived(this.mode === IepBoardMode.EVERYONE ? this.groups.filter((group) => group.is_rest) : namedGroups(this.groups));
+  readonly canRemoveGroup = $derived(canRemoveNarrativeGroup(this.groups));
+  readonly hasEntries = $derived(hasNarrativeEntries(this.groups));
   readonly problems = $derived(narrativeProblems(this.groups));
   readonly canSave = $derived(!this.saving && this.#baseline.dirty && this.problems.length === 0);
 
@@ -34,9 +41,27 @@ export class IepWeekNarrativeState {
       return;
     }
     this.data = result.data;
-    this.groups = withRest(result.data.groups);
+    this.groups = this.#withNamed(withPointRow(withRest(result.data.groups)));
     this.#baseline.reset();
     this.status = LoadStatus.OK;
+  }
+
+  // The named groups are at least one, so there is a place to write for the first group.
+  #withNamed(groups: IepWeekNarrativeGroup[]) {
+    return namedGroups(groups).length > 0 ? groups : [...groups, newNarrativeGroup(`group-${this.#next++}`, false)];
+  }
+
+  setMode(mode: IepBoardMode) {
+    this.mode = mode;
+  }
+
+  async reset() {
+    if (!this.hasEntries) return;
+    const sure = await confirm.ask({ title: IepWeekNarrativeText.RESET_TITLE, message: IepWeekNarrativeText.RESET_MESSAGE, confirmLabel: IepWeekNarrativeText.RESET });
+    if (!sure) return;
+    this.saved = false;
+    this.groups = [newNarrativeGroup("rest", true), newNarrativeGroup(`group-${this.#next++}`, false)];
+    this.mode = IepBoardMode.EVERYONE;
   }
 
   options(key: string) {
@@ -54,7 +79,7 @@ export class IepWeekNarrativeState {
   }
 
   removeGroup(key: string) {
-    this.groups = this.groups.filter((group) => group.key !== key || group.is_rest);
+    if (this.canRemoveGroup) this.groups = this.groups.filter((group) => group.key !== key || group.is_rest);
   }
 
   setStudents(key: string, ids: readonly string[]) {
@@ -83,7 +108,7 @@ export class IepWeekNarrativeState {
       return;
     }
     this.data = result.data;
-    this.groups = withRest(result.data.groups);
+    this.groups = this.#withNamed(withPointRow(withRest(result.data.groups)));
     this.#baseline.reset();
     this.saved = true;
     toast.success(IepWeekNarrativeText.SAVED);

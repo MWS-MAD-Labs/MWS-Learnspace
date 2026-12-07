@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Plus } from "@lucide/svelte";
+  import { Plus, RotateCcw } from "@lucide/svelte";
   import { untrack } from "svelte";
-  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, Textarea } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
+  import { IepBoardMode } from "#lib/constants/iep.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepWeekNarrativeState } from "#lib/stores/iep-week-narrative.svelte.ts";
@@ -12,6 +13,10 @@
   // The response, strengths, challenges, note and home-school points of the week, written once for a group of students; #N is each nickname.
   let { week }: { week: string } = $props();
   const narrative = new IepWeekNarrativeState();
+  const modes = [
+    { value: IepBoardMode.EVERYONE, label: IepWeekNarrativeText.MODE_EVERYONE },
+    { value: IepBoardMode.GROUPS, label: IepWeekNarrativeText.MODE_GROUPS },
+  ];
   $effect(() => {
     const current = week;
     untrack(() => void narrative.load(current));
@@ -19,14 +24,19 @@
 </script>
 
 <section class="narrative" aria-label={IepWeekNarrativeText.TITLE}>
-  <div class="intro">
-    <div class="head">
-      <h2>{IepWeekNarrativeText.TITLE}</h2>
-      {#if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0 && canAddNarrativeGroup(narrative.groups)}
-        <IconButton label={IepWeekNarrativeText.ADD_GROUP} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => narrative.addGroup()} />
-      {/if}
-    </div>
-    <p>{IepWeekNarrativeText.HINT}</p>
+  <div class="head">
+    <h2>{IepWeekNarrativeText.TITLE}</h2>
+    {#if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
+      <div class="controls">
+        <SegmentedControl id="iep-narrative-mode" legend={IepWeekNarrativeText.MODE_LEGEND} options={modes} value={narrative.mode} onchange={(value) => narrative.setMode(value)} />
+        {#if narrative.mode === IepBoardMode.GROUPS && canAddNarrativeGroup(narrative.groups)}
+          <IconButton label={IepWeekNarrativeText.ADD_GROUP} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => narrative.addGroup()} />
+        {/if}
+        {#if narrative.hasEntries}
+          <IconButton label={IepWeekNarrativeText.RESET} icon={RotateCcw} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void narrative.reset()} />
+        {/if}
+      </div>
+    {/if}
   </div>
   {#if narrative.status === LoadStatus.LOADING}
     <InlineLoader label={IepWeekNarrativeText.LOADING} />
@@ -35,12 +45,12 @@
   {:else if !narrative.data || narrative.data.students.length === 0}
     <EmptyState title={IepWeekNarrativeText.NONE} />
   {:else}
-    {#each narrative.groups as group, index (group.key)}
-      {@const title = group.is_rest ? IepWeekNarrativeText.REST_NAME : `${IepWeekNarrativeText.GROUP_NAME} ${index}`}
+    {#each narrative.shown as group, index (group.key)}
+      {@const title = group.is_rest ? IepWeekNarrativeText.REST_NAME : `${IepWeekNarrativeText.GROUP_NAME} ${index + 1}`}
       <article class="group" aria-label={title}>
         <header class="gh">
           <h3>{title}</h3>
-          {#if !group.is_rest}<Button label={IepWeekNarrativeText.REMOVE_GROUP} size={ButtonSize.COMPACT} onclick={() => narrative.removeGroup(group.key)} />{/if}
+          {#if !group.is_rest && narrative.canRemoveGroup}<Button label={IepWeekNarrativeText.REMOVE_GROUP} size={ButtonSize.COMPACT} onclick={() => narrative.removeGroup(group.key)} />{/if}
         </header>
         {#if group.is_rest}
           <p class="note">{narrative.restCount()} {IepWeekNarrativeText.STUDENTS}</p>
@@ -70,6 +80,12 @@
     border-top: 1px solid var(--color-border-subtle);
   }
 
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
   .head,
   .gh {
     display: flex;
@@ -89,7 +105,6 @@
     font-size: var(--text-base);
   }
 
-  .intro p,
   .note,
   .saved {
     margin: 0;
