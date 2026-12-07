@@ -303,10 +303,10 @@ export class IepService {
 
   // The goals are made in the plan one after the other, and the plan moves on one version. The student has one SE teacher, and the goal is theirs
   // whoever writes it. Used for one student and for the plan written for many.
-  static async writeGoals(tx: Tx, planId: string, studentId: string, requests: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id">[], owners: Owner[], principal: Actor, week: string) {
+  static async writeGoals(tx: Tx, planId: string, studentId: string, requests: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id">[], owners: Owner[], principal: Actor, week: string, groupId: string | null = null) {
     for (const request of requests) {
       await assertShortGoalOf(tx, studentId, request.short_goal_id);
-      const goal = await tx.iepGoal.create({ data: { plan_id: planId, introduced_week: parseIsoDate(week) } });
+      const goal = await tx.iepGoal.create({ data: { plan_id: planId, introduced_week: parseIsoDate(week), group_id: groupId } });
       await IepService.createVersion(tx, goal.id, 1, request, owners, principal, parseIsoDate(week));
       await log(tx, planId, goal.id, IepAction.GOAL_ADDED, principal);
     }

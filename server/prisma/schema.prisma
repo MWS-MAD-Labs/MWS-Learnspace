@@ -1068,6 +1068,9 @@ model IepGoal {
   // The week the goal was first written in. Null is the first week of its plan.
   introduced_week   DateTime?          @db.Date
   // The first goal of the chain this goal carries on: a goal carried into the next week is the same goal. Null for the first one.
+  // The group of students whose goals were written together; null for a goal written alone or carried on.
+  group_id          String?            @db.Uuid
+  group             IepGoalGroup?      @relation(fields: [group_id], references: [id], onDelete: SetNull)
   origin_goal_id    String?            @db.Uuid
   origin            IepGoal?           @relation("IepGoalChain", fields: [origin_goal_id], references: [id], onDelete: SetNull)
   carried           IepGoal[]          @relation("IepGoalChain")
@@ -1080,7 +1083,20 @@ model IepGoal {
 
   @@index([plan_id, status])
   @@index([origin_goal_id])
+  @@index([group_id])
   @@map("iep_goals")
+}
+
+// The goals of a week written once for a group of students; the group is edited as one.
+model IepGoalGroup {
+  id            String    @id @default(uuid()) @db.Uuid
+  week_starting DateTime  @db.Date
+  is_rest       Boolean   @default(false)
+  created_at    DateTime  @default(now())
+  goals         IepGoal[]
+
+  @@index([week_starting])
+  @@map("iep_goal_groups")
 }
 
 model IepGoalVersion {

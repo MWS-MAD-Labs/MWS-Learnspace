@@ -75,6 +75,21 @@ describe("the plan of a month for all the students of an SE teacher", () => {
     expect(design.body.data!.goals[0]!.current.owners.map((owner) => owner.person_id)).toEqual([teacherTwo.sub]);
   });
 
+  it("keeps each group written together and lists it with its students and goals", async () => {
+    const cookie = await signIn(teacherTwo, WRITER);
+    await api.createPlan("dee", cookie, { period_start: START });
+    await api.createPlan("bo", cookie, { period_start: START });
+    await apply({ month: MONTH, groups: [group({ is_rest: false, student_ids: [world.id("bo")], goals: [goal({ goal_points: ["Own goal for Bo"] })] }), group()] }, teacherTwo);
+
+    const groups = (await board(teacherTwo)).body.data!.groups;
+
+    expect(groups).toHaveLength(2);
+    const bo = groups.find((item) => !item.is_rest)!;
+    expect(bo).toMatchObject({ editable: true, students: [{ full_name: "Bo" }], goals: [{ goal_text: "Own goal for Bo" }] });
+    expect(bo.id).toEqual(expect.any(String));
+    expect(groups.find((item) => item.is_rest)).toMatchObject({ students: [{ full_name: "Dee" }], goals: [{ goal_text: "Greets a classmate by name" }] });
+  });
+
   it("gives a named student goals of their own and the rest the common ones", async () => {
     const cookie = await signIn(teacherTwo, WRITER);
     await api.createPlan("dee", cookie, { period_start: START });

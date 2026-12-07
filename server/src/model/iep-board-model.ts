@@ -27,7 +27,17 @@ export type IepPlanBoardRow = {
   revision_notes: { id: string; goal_text: string | null; field: IepNoteField | null; text: string }[];
 };
 
-export type IepPlanBoardResponse = { month: string; week: string | null; weeks: string[]; items: IepPlanBoardRow[] };
+// Goals of the week written together for a group of students; `id` is null for goals written before groups were kept.
+export type IepPlanBoardGroup = {
+  id: string | null;
+  is_rest: boolean;
+  students: { id: string; full_name: string }[];
+  goals: { goal_text: string; strategy_support: string }[];
+  // True while the plan of the week of every student of the group is still a draft or sent back.
+  editable: boolean;
+};
+
+export type IepPlanBoardResponse = { month: string; week: string | null; weeks: string[]; items: IepPlanBoardRow[]; groups: IepPlanBoardGroup[] };
 
 export type IepPlanBoardApplied = {
   applied: { student_id: string; plan_id: string; goal_count: number }[];
