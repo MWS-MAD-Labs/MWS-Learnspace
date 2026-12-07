@@ -1,11 +1,10 @@
-import { SAVED_COLUMNS } from "#lib/utils/iep-plan-board.ts";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, earlierGoalsOnly, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, earlierGoalsOnly, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -224,8 +223,7 @@ describe("the Plan tab", () => {
     });
     render(Board);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Group Actions: Everyone" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Request Revision" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Request Revision" }));
     const sendBack = await screen.findByRole("button", { name: "Send Back" });
     expect(sendBack).toBeDisabled();
     expect(within(screen.getByRole("dialog")).getByText("Picture cards")).toBeInTheDocument();
@@ -318,18 +316,20 @@ describe("the goals already written for the week", () => {
     expect(availableForEdit(rows).map((item) => item.student.id)).toEqual([A, B, C]);
   });
 
-  it("gives the short columns a fixed width, so the goal and the strategy share the rest", () => {
-    const wide = SAVED_COLUMNS.filter((column) => !column.width).map((column) => column.key);
+  it("turns the groups sideways: a column for each group, and a goal and a strategy row as far as the longest group reaches", () => {
+    const groups = [info({ goals: [{ goal_text: "One", strategy_support: "A" }, { goal_text: "Two", strategy_support: "B" }] }), info({ id: G2, is_rest: false })];
 
-    expect(wide).toEqual(["goal", "strategy"]);
+    expect(savedColumns(groups).map((column) => column.label)).toEqual(["Written", "Everyone", "Group 1"]);
+    expect(savedFieldRows(groups, true, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal 1", "Strategy and Support 1", "Goal 2", "Strategy and Support 2", "Actions"]);
   });
 
-  it("makes a row for each goal, with the group, its students and its action on the first row only", () => {
-    const groups = [info({ goals: [{ goal_text: "One", strategy_support: "A" }, { goal_text: "Two", strategy_support: "B" }] }), info({ id: G2, is_rest: false })];
-    const rows = savedRows(groups);
+  it("has the row of actions only when a group has an action", () => {
+    const locked = [info({ editable: false })];
 
-    expect(rows.map((row) => [row.title, row.number, row.first])).toEqual([["Everyone", 1, true], ["Everyone", 2, false], ["Group 1", 1, true]]);
-    expect(new Set(rows.map((row) => row.key)).size).toBe(3);
+    expect(savedFieldRows(locked, true, false).map((field) => field.key)).not.toContain("actions");
+    expect(savedFieldRows(locked, false, true).map((field) => field.key)).toContain("actions");
+    expect(savedFieldRows([info()], true, false).map((field) => field.key)).toContain("actions");
+    expect(savedFieldRows([info()], false, false).map((field) => field.key)).not.toContain("actions");
   });
 
   it("shows a table of the goals written, gives no edit to a group that is in review, and changes a group for all its students with Save Goals", async () => {
@@ -344,7 +344,7 @@ describe("the goals already written for the week", () => {
     render(Board);
     await screen.findByRole("table", { name: "Goals written for the week" });
 
-    expect(within(screen.getByRole("table", { name: "Goals written for the week" })).getAllByRole("row")).toHaveLength(3);
+    expect(within(screen.getByRole("table", { name: "Goals written for the week" })).getAllByRole("row")).toHaveLength(6);
     expect(screen.queryByText("Locked")).toBeNull();
     expect(screen.getAllByRole("button", { name: /^Edit Group/ })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Edit Group Everyone" }));

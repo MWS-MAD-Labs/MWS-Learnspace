@@ -1,11 +1,10 @@
 <script lang="ts">
   import { Pencil } from "@lucide/svelte";
   import { Badge, Button, EmptyState, IconButton, ListPopover, Table } from "#lib/components/ui/index.ts";
-  import ActionsMenu from "#lib/components/ui/ActionsMenu.svelte";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { SAVED_COLUMNS, WEEK_STATUS_LABEL, WEEK_STATUS_TONE, earlierGoalsOnly, groupDecidable, groupStatus, namesList, savedGroupTitle, savedRows, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, earlierGoalsOnly, groupDecidable, groupStatus, namesList, savedColumns, savedFieldRows, savedGroupKey, savedGroupTitle, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
 
@@ -13,7 +12,8 @@
   // The SE teacher edits a group here, for all its students at once; the coordinator approves a group or sends it back.
   let { board, writes, decides, permissions }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[] } = $props();
 
-  const rows = $derived(savedRows(board.saved));
+  const columns = $derived(savedColumns(board.saved));
+  const fields = $derived(savedFieldRows(board.saved, writes, decides));
   const editingIndex = $derived(board.saved.findIndex((info) => board.editing !== null && info.id === board.editing.id));
   const missing = $derived(writes || decides ? withoutGoals(board.rows) : []);
   const earlier = $derived(earlierGoalsOnly(board.rows, board.saved));
@@ -31,41 +31,36 @@
 {#if board.saved.length === 0}
   <EmptyState title={IepPlanBoardText.NO_GOALS_WRITTEN} />
 {:else}
-  <Table columns={SAVED_COLUMNS} {rows} rowKey={(row) => row.key} caption={IepPlanBoardText.SAVED_CAPTION} rowClass={(row) => (board.editing && row.group.id === board.editing.id ? "editing" : undefined)}>
-    {#snippet cell(row, column)}
-      {#if column.key === "group"}
-        {#if row.first}{row.title}{/if}
-      {:else if column.key === "number"}
-        {row.number}
-      {:else if column.key === "goal"}
-        <ClampedText text={row.goal.goal_text} lines={3} wide />
-      {:else if column.key === "strategy"}
-        <ClampedText text={row.goal.strategy_support} lines={3} wide />
-      {:else if column.key === "status"}
-        {#if row.first}
-          {@const status = groupStatus(row.group, board.rows)}
-          <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
-        {/if}
-      {:else if column.key === "students"}
-        {#if row.first}
-          <ListPopover id="saved-{row.key}" label={String(row.group.students.length)} dialogLabel="{IepPlanBoardText.STUDENTS_OF_GROUP} {row.title}" groups={savedStudentsList(row.group, board.rows)} />
-        {/if}
-      {:else if row.first}
-        {#if writes}
-          {#if row.group.editable && row.group.id}
-            <IconButton label="{IepPlanBoardText.EDIT_GROUP} {row.title}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={board.editing !== null} onclick={() => board.openEdit(row.group)} />
-          {/if}
+  <Table columns={columns} rows={fields} rowKey={(field) => field.key} caption={IepPlanBoardText.SAVED_CAPTION} stackOnMobile={false} stickyFirst>
+    {#snippet cell(field, column)}
+      {@const index = board.saved.findIndex((info, at) => savedGroupKey(info, at) === column.key)}
+      {@const group = board.saved[index]}
+      {#if column.key === "field"}
+        <strong>{field.label}</strong>
+      {:else if !group}
+        {IepPlanBoardText.NOTHING}
+      {:else if field.kind === "students"}
+        <ListPopover id="saved-{column.key}" label={String(group.students.length)} dialogLabel="{IepPlanBoardText.STUDENTS_OF_GROUP} {column.label}" groups={savedStudentsList(group, board.rows)} />
+      {:else if field.kind === "status"}
+        {@const status = groupStatus(group, board.rows)}
+        <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
+      {:else if field.kind === "actions"}
+        {#if writes && group.editable && group.id}
+          <IconButton label="{IepPlanBoardText.EDIT_GROUP} {column.label}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={board.editing !== null} onclick={() => board.openEdit(group)} />
         {/if}
         {#if decides}
-          {@const waiting = groupDecidable(row.group, board.rows, permissions).length}
-          <ActionsMenu
-            id="group-actions-{row.key}"
-            label="{IepPlanBoardText.GROUP_ACTIONS}: {row.title}"
-            items={[
-              { label: IepPlanBoardText.APPROVE, disabled: waiting === 0 || board.acting !== null, action: () => void board.approveGroup(row.group, permissions) },
-              { label: IepPlanBoardText.REQUEST_REVISION, disabled: waiting === 0 || board.acting !== null, action: () => board.openRevision(row.title, row.group, permissions) },
-            ]}
-          />
+          {@const waiting = groupDecidable(group, board.rows, permissions).length}
+          <div class="decide">
+            <Button label={IepPlanBoardText.APPROVE} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(group, permissions)} />
+            <Button label={IepPlanBoardText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(column.label, group, permissions)} />
+          </div>
+        {/if}
+      {:else}
+        {@const goal = group.goals[field.number - 1]}
+        {#if goal}
+          <ClampedText text={field.kind === "goal" ? goal.goal_text : goal.strategy_support} lines={5} wide />
+        {:else}
+          {IepPlanBoardText.NOTHING}
         {/if}
       {/if}
     {/snippet}
@@ -88,6 +83,12 @@
   .actions {
     display: flex;
     justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .decide {
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
 

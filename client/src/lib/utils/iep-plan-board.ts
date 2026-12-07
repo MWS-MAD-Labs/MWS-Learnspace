@@ -209,21 +209,31 @@ export const groupFormOf = (info: IepPlanBoardGroupInfo): BoardGroup => ({
 export const savedGroupTitle = (groups: readonly IepPlanBoardGroupInfo[], index: number) =>
   groups[index]!.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${groups.slice(0, index + 1).filter((group) => !group.is_rest).length}`;
 
-export type SavedRow = { key: string; group: IepPlanBoardGroupInfo; title: string; number: number; goal: IepPlanBoardGroupInfo["goals"][number]; first: boolean };
+// The written groups turned sideways, as in the outcome of the week: a row for each thing written and a column for each group.
+export const savedGroupKey = (group: IepPlanBoardGroupInfo, index: number) => group.id ?? `legacy-${index}`;
 
-// The written groups as the rows of a table: one row for each goal; the name, the students and the action of a group are on its first row.
-export const savedRows = (groups: readonly IepPlanBoardGroupInfo[]): SavedRow[] =>
-  groups.flatMap((group, index) => group.goals.map((goal, goalIndex) => ({ key: `${group.id ?? `legacy-${index}`}-${goalIndex}`, group, title: savedGroupTitle(groups, index), number: goalIndex + 1, goal, first: goalIndex === 0 })));
-
-export const SAVED_COLUMNS: TableColumn[] = [
-  { key: "group", label: IepPlanBoardText.COL_GROUP, width: "7rem" },
-  { key: "number", label: IepPlanBoardText.COL_NO, width: "3rem" },
-  { key: "goal", label: IepPlanBoardText.COL_GOAL },
-  { key: "strategy", label: IepPlanBoardText.COL_STRATEGY },
-  { key: "status", label: IepPlanBoardText.COL_STATUS, width: "8rem" },
-  { key: "students", label: IepPlanBoardText.COL_STUDENTS, width: "6rem" },
-  { key: "actions", label: "", width: "3rem" },
+export const savedColumns = (groups: readonly IepPlanBoardGroupInfo[]): TableColumn[] => [
+  { key: "field", label: IepPlanBoardText.COL_FIELD, width: "9rem" },
+  ...groups.map((group, index) => ({ key: savedGroupKey(group, index), label: savedGroupTitle(groups, index) })),
 ];
+
+export type SavedField = { key: string; kind: "students" | "status" | "goal" | "strategy" | "actions"; number: number; label: string };
+
+// Students and status first, then each goal with its strategy as far as the group with the most goals reaches, then what can be done to a group.
+export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[], writes: boolean, decides: boolean): SavedField[] => {
+  // The row of actions is there only when some group has one: an edit for the teacher, the menu of the coordinator.
+  const withActions = decides || (writes && groups.some((group) => group.editable && group.id));
+  const most = Math.max(0, ...groups.map((group) => group.goals.length));
+  return [
+    { key: "students", kind: "students", number: 0, label: IepPlanBoardText.COL_STUDENTS },
+    { key: "status", kind: "status", number: 0, label: IepPlanBoardText.COL_STATUS },
+    ...Array.from({ length: most }, (_, index) => [
+      { key: `goal-${index}`, kind: "goal" as const, number: index + 1, label: `${IepPlanBoardText.COL_GOAL} ${index + 1}` },
+      { key: `strategy-${index}`, kind: "strategy" as const, number: index + 1, label: `${IepPlanBoardText.COL_STRATEGY} ${index + 1}` },
+    ]).flat(),
+    ...(withActions ? [{ key: "actions", kind: "actions" as const, number: 0, label: IepPlanBoardText.COL_ACTIONS }] : []),
+  ];
+};
 
 // The status that most needs attention among the students of a group: sent back first, then still a draft, then in review, then approved.
 const STATUS_ATTENTION = [IepWeekPlanStatus.REVISION_REQUESTED, IepWeekPlanStatus.DRAFT, IepWeekPlanStatus.IN_REVIEW, IepWeekPlanStatus.APPROVED];

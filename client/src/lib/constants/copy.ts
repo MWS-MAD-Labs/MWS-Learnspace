@@ -3336,6 +3336,7 @@ export enum IepOverviewReasonLabel {
 }
 
 export enum IepPlanBoardText {
+  NOTHING = "-",
   MONTH = "Month",
   LOADING = "Loading plans",
   FAILED = "The plans could not be loaded.",
@@ -3387,6 +3388,8 @@ export enum IepPlanBoardText {
   SUBMIT = "Submit For Review",
   SUBMIT_ALL = "Submit All",
   SAVED_CAPTION = "Goals written for the week",
+  COL_FIELD = "Written",
+  COL_ACTIONS = "Actions",
   COL_GROUP = "Group",
   COL_NO = "No.",
   COL_GOAL = "Goal",
