@@ -1,11 +1,11 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, MultiSelect, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepScoringText } from "#lib/constants/copy.ts";
   import { IepBoardMode } from "#lib/constants/iep.ts";
   import { IepScoringState } from "#lib/stores/iep-scoring.svelte.ts";
-  import { MIXED, NO_SCORE, everyoneOptions, everyoneScore, hasOpenScores, offeredIn, scoreColumns, studentsIn } from "#lib/utils/iep-scoring.ts";
+  import { MIXED, NO_SCORE, SCORE_COLUMNS, everyoneOptions, everyoneScore, hasOpenScores, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
   import ClampedText from "./ClampedText.svelte";
 
   // The goals of the week: one score for everyone who follows a goal, or the students put in the box of the score they earned.
@@ -35,34 +35,37 @@
   {:else if scoring.groups.length === 0}
     <EmptyState title={IepScoringText.NONE} />
   {:else}
-    <Table columns={scoreColumns(scoring.mode)} rows={scoring.groups} rowKey={(group) => group.key} caption={IepScoringText.TITLE}>
-      {#snippet cell(group, column, index)}
+    <Table columns={SCORE_COLUMNS} rows={scoreRows(scoring.groups, scoring.mode)} rowKey={(row) => row.key} caption={IepScoringText.TITLE} rowClass={(row) => (row.item ? "student" : undefined)}>
+      {#snippet cell(row, column)}
         {#if column.key === "number"}
-          {index + 1}
+          {row.item ? "" : row.number}
         {:else if column.key === "goal"}
-          <ClampedText text={group.goal_text} lines={2} />
-        {:else if column.key === "score"}
-          {@const current = everyoneScore(group, scoring.draft)}
+          {#if row.item}
+            <span class="student-name">{row.item.student.full_name}</span>
+          {:else}
+            <ClampedText text={row.group.goal_text} lines={2} />
+          {/if}
+        {:else if row.item}
+          {@const item = row.item}
           <Select
-            id="score-{group.items[0]!.goal_id}-everyone"
-            label="{IepScoringText.SCORE} {index + 1}"
+            id="score-{item.goal_id}"
+            label="{IepScoringText.SCORE} {item.student.full_name}"
+            hideLabel
+            options={scoreOptions()}
+            value={scoring.draft[item.goal_id] === null || scoring.draft[item.goal_id] === undefined ? NO_SCORE : String(scoring.draft[item.goal_id])}
+            disabled={item.locked}
+            onchange={(value) => scoring.setStudent(item.goal_id, value === NO_SCORE ? null : Number(value))}
+          />
+        {:else if scoring.mode === IepBoardMode.EVERYONE}
+          {@const current = everyoneScore(row.group, scoring.draft)}
+          <Select
+            id="score-{row.group.items[0]!.goal_id}-everyone"
+            label="{IepScoringText.SCORE} {row.number}"
             hideLabel
             options={everyoneOptions(current === MIXED)}
             value={current}
-            disabled={!hasOpenScores(group)}
-            onchange={(value) => value !== MIXED && scoring.setEveryone(group, value === NO_SCORE ? null : Number(value))}
-          />
-        {:else}
-          {@const score = Number(column.key.replace("score-", ""))}
-          <MultiSelect
-            id="score-{group.items[0]!.goal_id}-{score}"
-            label="{IepScoringText.SCORE} {score}"
-            hideLabel
-            placeholder={IepScoringText.PICK}
-            manyLabel={IepScoringText.STUDENTS}
-            options={offeredIn(group)}
-            values={studentsIn(group, scoring.draft, score)}
-            onchange={(values) => scoring.setBucket(group, score, values)}
+            disabled={!hasOpenScores(row.group)}
+            onchange={(value) => value !== MIXED && scoring.setEveryone(row.group, value === NO_SCORE ? null : Number(value))}
           />
         {/if}
       {/snippet}
@@ -94,6 +97,11 @@
       font-family: var(--font-heading);
       font-size: var(--text-lg);
     }
+  }
+
+  .student-name {
+    padding-left: var(--space-4);
+    color: var(--color-text-muted);
   }
 
   .problem {

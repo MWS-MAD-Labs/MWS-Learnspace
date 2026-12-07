@@ -2,7 +2,7 @@ import { fetchIepScoreBoard, saveIepScores } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepScoringText } from "#lib/constants/copy.ts";
 import { IepBoardMode } from "#lib/constants/iep.ts";
-import { changedScores, draftOf, withBucket, withEveryone, type ScoreDraft } from "#lib/utils/iep-scoring.ts";
+import { changedScores, draftOf, withEveryone, withStudentScore, type ScoreDraft } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -43,9 +43,9 @@ export class IepScoringState {
     this.draft = withEveryone(group, this.draft, score);
   }
 
-  setBucket(group: IepScoreGroup, score: number, picked: readonly string[]) {
+  setStudent(goalId: string, score: number | null) {
     this.saved = false;
-    this.draft = withBucket(group, this.draft, score, picked);
+    this.draft = withStudentScore(this.draft, goalId, score);
   }
 
   async save() {

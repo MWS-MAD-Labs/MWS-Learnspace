@@ -59,8 +59,8 @@ describe("the scoring of a week", () => {
     const save = await screen.findByRole("button", { name: "Save Scores" });
     expect(save).toBeDisabled();
     await userEvent.click(screen.getByRole("radio", { name: "Per Group" }));
-    await userEvent.click(screen.getByRole("button", { name: /Score 4/ }));
-    await userEvent.click(await screen.findByRole("option", { name: /Budi Santoso/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Score Budi Santoso/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "4" }));
     await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
 

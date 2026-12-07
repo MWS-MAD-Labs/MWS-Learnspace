@@ -61,8 +61,17 @@ export const hasOpenScores = (group: IepScoreGroup) => group.items.some((item) =
 export const SCORE_COLUMNS: TableColumn[] = [
   { key: "number", label: IepScoringText.COL_NO },
   { key: "goal", label: IepScoringText.COL_GOAL },
+  { key: "score", label: IepScoringText.SCORE },
 ];
-export const scoreColumns = (mode: IepBoardMode): TableColumn[] => [
-  ...SCORE_COLUMNS,
-  ...(mode === IepBoardMode.EVERYONE ? [{ key: "score", label: IepScoringText.SCORE }] : SCORE_BUCKETS.map((score) => ({ key: `score-${score}`, label: `${IepScoringText.SCORE} ${score}` }))),
-];
+
+// A row of the table: a goal, or in the mode per group one student of it right below.
+export type ScoreRow = { key: string; group: IepScoreGroup; number: number; item: IepScoreGroup["items"][number] | null };
+export const scoreRows = (groups: readonly IepScoreGroup[], mode: IepBoardMode): ScoreRow[] =>
+  groups.flatMap((group, index) => [
+    { key: group.key, group, number: index + 1, item: null },
+    ...(mode === IepBoardMode.GROUPS ? group.items.map((item) => ({ key: `${group.key}:${item.goal_id}`, group, number: index + 1, item })) : []),
+  ]);
+
+// The score of one student, or none.
+export const withStudentScore = (draft: ScoreDraft, goalId: string, score: number | null): ScoreDraft => ({ ...draft, [goalId]: score });
+export const scoreOptions = () => [{ value: NO_SCORE, label: IepScoringText.NO_SCORE }, ...SCORE_BUCKETS.map((score) => ({ value: String(score), label: String(score) }))];
