@@ -3,7 +3,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { IepAction, IepEvidenceReview, IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepEvidenceReview, IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, type Prisma } from "../generated/prisma/client";
 import { mediaStorage } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -36,7 +36,6 @@ import type {
 import { logger } from "../lib/logger";
 import { IepAccessService } from "./iep-access-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
-import { IepReportNarrativeService } from "./iep-report-narrative-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
 import { assertWeekApproved, goalIsIn, isWeekApproved } from "./iep-week-plan-service";
@@ -431,17 +430,14 @@ export class IepEvidenceService {
     return respond(planId, request.week_starting, principal);
   }
 
-  // The weekly report follows the week as soon as it is submitted, and waits for its narrative. The week stays submitted even if the report cannot be built now:
+  // The weekly report follows the week as soon as it is submitted, and is approved with the plan of the week when that was approved. The week stays submitted even if the report cannot be built now:
   // the next submit or the hourly job builds it.
   private static async reportOf(planId: string, week: string, principal: AuthPrincipal): Promise<void> {
     try {
       await IepReportAutomationService.syncWeekly(planId, principal.user.id, week);
       const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
-      if (plan) {
-        const report = await prismaClient.iepReport.findFirst({ where: { plan_id: planId, report_type: IepReportType.WEEKLY, period_start: parseIsoDate(week), status: { in: [IepReportStatus.GENERATED, IepReportStatus.REVISION_REQUESTED] } }, select: { id: true } });
-        if (report) await IepReportNarrativeService.sendWeekly(report.id, principal);
-        await IepReportAutomationService.syncStudent(plan.student_id);
-      }
+      await IepReportAutomationService.settleWeekly(planId, week);
+      if (plan) await IepReportAutomationService.syncStudent(plan.student_id);
     } catch (error) {
       logger.error("Weekly report failed", { plan_id: planId, error: String(error) });
     }

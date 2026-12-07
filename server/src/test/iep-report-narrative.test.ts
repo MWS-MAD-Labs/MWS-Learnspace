@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { prismaClient } from "../lib/prisma";
 import type { IepReportNarrativeResponse } from "../model/iep-report-narrative-model";
 import { Permission } from "../permissions";
+import { IepReportAutomationService } from "../service/iep-report-automation-service";
 import { iepWorld, MANAGER, DIRECTOR, WEEK_NOTES, WRITER } from "./iep-world";
 import { type TestPerson, seedPhoto } from "./test-utils";
 
@@ -14,7 +15,11 @@ const ADMIN = [Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE,
 const NOTES = { STRENGTHS: "Warm and eager", CHALLENGES: "A reminder at the door", SPECIAL_NOTE: "", HOME_SCHOOL_POINTS: ["Practise at home"] };
 const PARTS = Object.keys(NOTES) as (keyof typeof NOTES)[];
 
-beforeAll(() => world.setup());
+// These tests send the weekly report through its narrative, which the system no longer does for them: a weekly report is approved with its plan.
+beforeAll(() => {
+  IepReportAutomationService.settling = false;
+  return world.setup();
+});
 afterAll(() => world.teardown());
 
 const userId = async (who: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: who.sub } })).id;
@@ -47,11 +52,6 @@ const doneAll = async (reportId: string) => {
   let last = { status: 0 } as { status: number };
   for (const part of PARTS) last = await done(reportId, part);
   return last;
-};
-// A week that is submitted goes to review at once when the unit has reviewers; the writer pulls it back to write its cards.
-const pullBack = async (reportId: string) => {
-  if ((await asTeacher(reportId)).status !== "EDITOR_REVIEW") return;
-  expect((await call("POST", path(reportId, "/sections/STRENGTHS/reopen"), await signIn(teacher, WRITER))).status).toBe(200);
 };
 const decide = async (reportId: string, who: TestPerson, permissions: Permission[], command: string, comment = "") => {
   const narrative = await read(reportId, who, permissions);
@@ -121,10 +121,8 @@ describe("the narrative of an IEP report: cards, phases of the unit, and approva
 
   it("goes back to the writer on a revision from any reviewer: cards open, approvals gone, the week of the evidence open again", async () => {
     const second = await week(W2);
-    await pullBack(second.reportId);
     await write(second.reportId, "STRENGTHS", "Second week");
-    // The other cards stay done when one is pulled back, so marking that one sends it again.
-    expect((await done(second.reportId, "STRENGTHS")).status).toBe(200);
+    expect((await doneAll(second.reportId)).status).toBe(200);
     expect((await read(second.reportId, coordinator, COORD)).review.phase).toBe(0);
     expect((await decide(second.reportId, coordinator, COORD, "APPROVE")).status).toBe(200);
     // A reason is needed to send it back.

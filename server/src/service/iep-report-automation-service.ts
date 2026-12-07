@@ -1,4 +1,4 @@
-import { IepNarrativeStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
+import { IepNarrativeStatus, IepReportStatus, IepReportType, IepWeekPlanStatus, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { shortGoalLinksOf } from "./iep-short-goal";
 import { buildSnapshot, buildSummarySnapshot, coverageHash, summaryHash, type IepReportSnapshot } from "../model/iep-report-model";
@@ -9,7 +9,9 @@ import { serializable } from "../utils/iep-transaction";
 import { IepCoverageService } from "./iep-coverage-service";
 import { approvedPlanVersionIds, IN_REVIEW, loadCoverage, reportCoreSelect, staleIds, type ReportCore } from "./iep-report-query";
 import { goalNumbersOf } from "./iep-goal-number";
+import { IepReportDeliveryService } from "./iep-report-delivery-service";
 import { IepWeekService } from "./iep-week-service";
+import { isDeliveredBySchedule } from "../constants/iep";
 
 type Version = { snapshot: Prisma.InputJsonValue; coverage_hash: string; generated_by_id: string; generated_at: Date };
 
@@ -38,6 +40,9 @@ async function store(tx: Prisma.TransactionClient, existing: ReportCore | null, 
 // Reports are made by the system as the work is done: the weekly one when the week is submitted, the monthly, mid semester and
 // semester ones from the weekly reports the coordinator approved. Nobody asks for them, and the SE teacher only sends them for review.
 export class IepReportAutomationService {
+  // Whether a weekly report is approved with its plan. The tests of the review that the API still holds for a weekly report turn it off.
+  static settling = true;
+
   // Builds or builds again the weekly report of a plan from its submitted evidence. Returns whether it wrote one. A report in
   // review, or one whose evidence did not change, is left as it is.
   // A plan holds the weeks of a month and each week has its report: `week` is the first day of the one to build, the first week of the plan
@@ -67,6 +72,25 @@ export class IepReportAutomationService {
     });
   }
 
+  // The weekly report is approved with the plan of its week: once the evidence of the week was submitted (the report exists) and the coordinator approved
+  // the plan of the week, in either order. Its narrative is the notes written in the week, so no review of its own is held. Returns whether it was approved.
+  static async settleWeekly(planId: string, week: string): Promise<boolean> {
+    if (!IepReportAutomationService.settling) return false;
+    const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
+    if (!plan) return false;
+    const from = parseIsoDate(week);
+    const report = await prismaClient.iepReport.findUnique({ where: { student_id_report_type_period_start: { student_id: plan.student_id, report_type: IepReportType.WEEKLY, period_start: from } }, select: { id: true, status: true, period_end: true } });
+    const row = await prismaClient.iepWeekPlan.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: from } }, select: { status: true } });
+    if (!report || row?.status !== IepWeekPlanStatus.APPROVED) return false;
+    if (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED) return false;
+    await serializable(async (tx) => {
+      const delivery = isDeliveredBySchedule(IepReportType.WEEKLY) ? IepReportDeliveryService.scheduled(report.period_end) : {};
+      await tx.iepReport.update({ where: { id: report.id }, data: { status: IepReportStatus.APPROVED, version: { increment: 1 }, ...delivery } });
+      await tx.iepNarrative.updateMany({ where: { report_id: report.id }, data: { status: IepNarrativeStatus.APPROVED } });
+    });
+    return true;
+  }
+
   // Builds or builds again the running monthly, mid semester and semester reports of a student that the days of their approved
   // weekly reports count toward. Returns how many it wrote.
   static async syncStudent(studentId: string): Promise<number> {
@@ -87,6 +111,9 @@ export class IepReportAutomationService {
 
   // The job: every student with an approved weekly report in the school year. Safe to run again, a summary that is current is left.
   static async run(): Promise<number> {
+    // Weekly reports built before their week plan was approved are approved now.
+    const waiting = await prismaClient.iepReport.findMany({ where: { report_type: IepReportType.WEEKLY, status: { in: [IepReportStatus.GENERATED, IepReportStatus.REVISION_REQUESTED] }, plan_id: { not: null } }, select: { plan_id: true, period_start: true } });
+    for (const report of waiting) await IepReportAutomationService.settleWeekly(report.plan_id!, formatIsoDate(report.period_start));
     const year = await prismaClient.academicYear.findFirst({ where: { is_active: true }, select: { start_date: true } });
     const rows = await prismaClient.iepReport.findMany({
       where: { report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED, ...(year ? { period_start: { gte: year.start_date } } : {}) },

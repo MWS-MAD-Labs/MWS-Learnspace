@@ -187,20 +187,6 @@ export class IepReportNarrativeService {
     return IepReportNarrativeService.get(reportId, principal);
   }
 
-  // The weekly report goes to review as soon as its week is sent: its cards are the notes already written in the week, so each is marked done for the
-  // writer. It stays as it is when it cannot be sent (no reviewers set, the week changed, the person may not write reports).
-  static async sendWeekly(reportId: string, principal: AuthPrincipal): Promise<boolean> {
-    try {
-      // Nothing is marked while nobody could review it, so the cards are not left half done.
-      if ((await IepReportNarrativeService.context(reportId, principal)).chain.fallback) return false;
-      for (const part of IEP_NARRATIVE_PARTS[IepReportType.WEEKLY]) await IepReportNarrativeService.done(reportId, part, 1, principal);
-      return true;
-    } catch (error) {
-      if (!(error instanceof ResponseError)) throw error;
-      return false;
-    }
-  }
-
   // Once every card is done the narrative goes to the first phase. It does not when the report is not ready, and not when the unit has no reviewers for it.
   private static async submitWhenDone(reportId: string, context: Context) {
     const type = context.report.report_type;

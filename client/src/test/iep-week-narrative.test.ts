@@ -135,6 +135,19 @@ describe("the outcome of the week", () => {
     expect(screen.getByLabelText("Strengths Observed This Week")).toHaveValue("Calm and {nick_name}");
   });
 
+  it("puts a word into the Response / Outcome, both when it was written in last and when nothing was written yet", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
+    render(Narrative, { week });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Words About the Student" }));
+    await userEvent.click(screen.getByRole("button", { name: "{student_name}" }));
+    expect(screen.getByLabelText("Response / Outcome")).toHaveValue("{student_name}");
+
+    await userEvent.type(screen.getByLabelText("Response / Outcome"), " greeted ");
+    await userEvent.click(screen.getByRole("button", { name: "{nick_name}" }));
+    expect(screen.getByLabelText("Response / Outcome")).toHaveValue("{student_name} greeted {nick_name}");
+  });
+
   it("shows Reset only when something is written, and clears it after asking", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
     render(Narrative, { week });

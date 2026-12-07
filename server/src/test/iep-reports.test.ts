@@ -74,16 +74,6 @@ const reportOfPlan = async (planId: string, cookie: string) => {
   return found ? call<IepReportResponse>("GET", `/api/iep/reports/${found.id}`, cookie) : { status: 404, body: {} as { data?: IepReportResponse; errors?: string } };
 };
 const generate = (planId: string, cookie: string) => reportOfPlan(planId, cookie);
-// Submitting a week sends its weekly report to review at once. Some tests start from the report before it was sent, as when nobody could review it.
-const unsend = async (planId: string) => {
-  const report = await prismaClient.iepReport.findFirstOrThrow({ where: { plan_id: planId }, select: { id: true } });
-  await prismaClient.iepNarrativeApproval.deleteMany({ where: { narrative: { report_id: report.id } } });
-  await prismaClient.iepNarrativeReview.deleteMany({ where: { narrative: { report_id: report.id } } });
-  await prismaClient.iepNarrativeSection.updateMany({ where: { narrative: { report_id: report.id } }, data: { done_at: null } });
-  await prismaClient.iepNarrative.updateMany({ where: { report_id: report.id }, data: { status: "DRAFT", review_phase: 0 } });
-  await prismaClient.iepReport.update({ where: { id: report.id }, data: { status: IepReportStatus.GENERATED } });
-  await prismaClient.iepPlan.update({ where: { id: planId }, data: { closed_at: null } });
-};
 const summaryOf = async (cookie: string, student: string, over: Record<string, unknown> = {}) => {
   const want = { ...MONTH, ...over };
   const found = await prismaClient.iepReport.findFirst({ where: { student_id: world.id(student), report_type: want.report_type as IepReportType, period_start: new Date(`${want.period_start}T00:00:00Z`) }, select: { id: true } });
@@ -113,9 +103,6 @@ const WORDS: Record<string, unknown> = { NARRATIVE: "A good period", RECOMMENDAT
 // Sends the report to review: every card of its narrative is written and marked as done. Returns the last answer, with the report read again when it went.
 const submit = async (cookie: string, report: IepReportResponse): Promise<{ status: number; body: { data?: IepReportResponse; errors?: string } }> => {
   await ensurePhases();
-  // A weekly report goes to review when its week is sent, so there is nothing left to send.
-  const current = await getReportAs(cookie, report.id);
-  if (current.body.data?.status === IepReportStatus.EDITOR_REVIEW) return current;
   const sections = (await narrativeOf(cookie, report.id)).sections;
   for (const section of sections) {
     const current = (await narrativeOf(cookie, report.id)).sections.find((row) => row.part === section.part)!;
@@ -199,7 +186,11 @@ const addGuardian = (name: string, over: Record<string, unknown> = {}) =>
   prismaClient.guardian.create({ data: { central_id: centralId(`pub-${name}`), student_id: world.id("ana"), full_name: name, email: `${name.toLowerCase().replace(" ", ".")}@parents.example.com`, relationship: "MOTHER", is_primary: false, synced_at: new Date(), ...over } });
 const farDirector = () => signIn(world.noIep, DIRECTOR, SECONDARY);
 
-beforeAll(() => world.setup());
+// The tests of the review of a weekly report, which the API still holds, start from the report as it is built: the system approving it with its plan is on in its own tests.
+beforeAll(() => {
+  IepReportAutomationService.settling = false;
+  return world.setup();
+});
 afterAll(async () => {
   await world.reset();
   await clearExtras();
@@ -245,7 +236,7 @@ describe("the weekly report of a plan", () => {
     expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: saved.body.data!.version })).status).toBe(200);
 
     const reopened = (await generate(planId, cookie)).body.data!;
-    expect(reopened.status).toBe(IepReportStatus.EDITOR_REVIEW);
+    expect(["GENERATED", "REVISION_REQUESTED"]).toContain(reopened.status as string);
     const again = (await submit(cookie, reopened)).body.data!;
     expect(again.status).toBe(IepReportStatus.EDITOR_REVIEW);
     expect(await trailOf(manager, again.id)).toEqual(["SUBMITTED", "REVISION_REQUESTED", "SUBMITTED"]);
@@ -264,7 +255,6 @@ describe("the weekly report of a plan", () => {
 
   it("keeps where a goal sits in the IEP of the semester: the short term goal it follows and the long term goal over it", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2);
-    await unsend(planId);
     const cookie = await signIn(teacher, WRITER);
     const semester = await prismaClient.semester.findFirstOrThrow({ orderBy: { position: "asc" } });
     const program = await call<IepProgramResponse>("POST", `/api/iep/students/${world.id("ana")}/programs`, cookie, { semester_id: semester.id });
@@ -319,7 +309,6 @@ describe("the weekly report of a plan", () => {
 
   it("is built when the week is submitted, and the plan closes once the report is sent", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2);
-    await unsend(planId);
 
     const res = await generate(planId, await signIn(teacher, WRITER));
 
@@ -336,26 +325,35 @@ describe("the weekly report of a plan", () => {
     expect((await api.plan(planId, await signIn(teacher, WRITER))).body.data).toMatchObject({ plan_status: "CLOSED", can_write: false });
   });
 
-  it("goes to review as soon as its week is submitted, with one review of its own, and stays a draft while the unit has no reviewers", async () => {
-    await ensurePhases();
-    const { planId } = await weekPlan("ana", teacher, W2);
-    const sent = (await generate(planId, await signIn(teacher, WRITER))).body.data!;
+  describe("approved with the plan of its week", () => {
+    beforeAll(() => {
+      IepReportAutomationService.settling = true;
+    });
+    afterAll(() => {
+      IepReportAutomationService.settling = false;
+    });
 
-    expect(sent.status).toBe(IepReportStatus.EDITOR_REVIEW);
-    expect(await trailOf(await signIn(coordinator, MANAGER), sent.id)).toEqual(["SUBMITTED"]);
+    it("is approved as soon as the week is submitted when the plan of the week is approved, with its delivery scheduled and no review of its own", async () => {
+      const { planId } = await weekPlan("ana", teacher, W2);
+      const report = (await generate(planId, await signIn(teacher, WRITER))).body.data!;
 
-    const ana = await prismaClient.student.findUniqueOrThrow({ where: { id: world.id("ana") }, select: { class: { select: { grade: { select: { unit_id: true } } } } } });
-    const where = { unit_id: ana.class!.grade.unit_id!, kind: "IEP_WEEKLY" as const };
-    const phases = await prismaClient.unitReviewPhase.findMany({ where, include: { reviewers: true } });
-    await prismaClient.unitReviewPhase.deleteMany({ where });
-    try {
-      const later = await weekPlan("ana", teacher, W1);
-      const waiting = (await generate(later.planId, await signIn(teacher, WRITER))).body.data!;
-      expect(waiting.status).toBe(IepReportStatus.GENERATED);
-      expect((await evidenceOf(later.planId, W1)).status).toBe("SUBMITTED");
-    } finally {
-      for (const phase of phases) await prismaClient.unitReviewPhase.create({ data: { unit_id: phase.unit_id, kind: phase.kind, position: phase.position, updated_by_id: phase.updated_by_id, reviewers: { create: phase.reviewers.map((row) => ({ user_id: row.user_id })) } } });
-    }
+      expect(report.status).toBe(IepReportStatus.APPROVED);
+      expect(await trailOf(await signIn(coordinator, MANAGER), report.id)).toEqual([]);
+      expect(await prismaClient.iepReport.findUniqueOrThrow({ where: { id: report.id }, select: { delivery_state: true } })).toEqual({ delivery_state: "SCHEDULED" });
+    });
+
+    it("is approved by the job for a week submitted before this rule, and only once", async () => {
+      IepReportAutomationService.settling = false;
+      const { planId } = await weekPlan("ana", teacher, W1);
+      IepReportAutomationService.settling = true;
+      const cookie = await signIn(teacher, WRITER);
+      const built = (await generate(planId, cookie)).body.data!;
+      expect(built.status).toBe(IepReportStatus.GENERATED);
+
+      await IepReportAutomationService.run();
+      expect((await getReport(cookie, built.id)).body.data!.status).toBe(IepReportStatus.APPROVED);
+      expect(await IepReportAutomationService.settleWeekly(planId, W1)).toBe(false);
+    });
   });
 
   it("cannot be asked for: the routes to make reports are gone", async () => {
@@ -368,7 +366,6 @@ describe("the weekly report of a plan", () => {
 
   it("is built again only when the evidence changed, and builds nothing for a week with no submitted evidence", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2);
-    await unsend(planId);
     const id = await userId(teacher);
 
     expect(await IepReportAutomationService.syncWeekly(planId, id)).toBe(false);
@@ -382,7 +379,6 @@ describe("the weekly report of a plan", () => {
 
   it("changes where it stands while nobody has sent it, and keeps one version", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2);
-    await unsend(planId);
     const cookie = await signIn(teacher, WRITER);
     const first = (await generate(planId, cookie)).body.data!;
 
@@ -590,7 +586,6 @@ describe("review of the weekly report", () => {
 
   it("marks the report stale when its week is reopened, and refuses to send it", async () => {
     const { planId } = await weekPlan("ana", teacher, W2);
-    await unsend(planId);
     const cookie = await signIn(teacher, WRITER);
     const report = (await generate(planId, cookie)).body.data!;
     await reopenWeek(planId, W2);
@@ -601,7 +596,6 @@ describe("review of the weekly report", () => {
 
   it("refuses a decision that is not waiting, with an old version, or from the wrong stage or unit", async () => {
     const { planId } = await weekPlan("ana", teacher, W2);
-    await unsend(planId);
     const cookie = await signIn(teacher, WRITER);
     const report = (await generate(planId, cookie)).body.data!;
     const manager = await signIn(coordinator, MANAGER);
@@ -627,7 +621,7 @@ describe("review of the weekly report", () => {
     await reopenWeek(planId, W2);
     await rewrite(planId, goalId, W2, 5);
     const again = await generate(planId, cookie);
-    expect(again.body.data).toMatchObject({ id: report.id, status: IepReportStatus.EDITOR_REVIEW, is_stale: false });
+    expect(again.body.data).toMatchObject({ id: report.id, status: IepReportStatus.GENERATED, is_stale: false });
     expect(again.body.data!.current.version_number).toBe(report.current.version_number + 1);
     const sent = (await submit(cookie, again.body.data!)).body.data!;
     // In review, a week opened and written again leaves the report as it is and shows it as stale.
@@ -931,7 +925,6 @@ describe("delivery of the reports of the semester and of the month to the guardi
 describe("reading reports", () => {
   it("lists the reports of a student with their state, and filters by type and status", async () => {
     const { planId } = await weekPlan("ana", teacher, W2);
-    await unsend(planId);
     const cookie = await signIn(teacher, WRITER);
     await generate(planId, cookie);
 
@@ -960,7 +953,6 @@ describe("deleting a report", () => {
 
   it("keeps a note in the plan, and lets it be built from nothing again", async () => {
     const { planId } = await weekPlan("ana", teacher, W2);
-    await unsend(planId);
     const cookie = await signIn(teacher, WRITER);
     const first = (await generate(planId, cookie)).body.data!;
 
