@@ -242,7 +242,7 @@ describe("the Plan tab", () => {
     await userEvent.click(sendBack);
 
     expect(await screen.findByText("Revision Requested")).toBeInTheDocument();
-    expect(screen.queryByText("Everyone Not Named")).toBeNull();
+    expect(screen.queryByText("Everyone")).toBeNull();
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const post = calls.find(([url]) => String(url).endsWith("/decision"));
     expect(JSON.parse(String(post![1].body))).toEqual({ decision: "REQUEST_REVISION", expected_version: 3, items: [{ goal_id: goalId, field: "BOTH", text: "Make the strategy concrete" }] });
@@ -253,8 +253,8 @@ describe("the Plan tab", () => {
     mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: null, weeks: [], items: ROWS })] });
     render(Board);
 
-    expect(await screen.findByText("Everyone Not Named")).toBeInTheDocument();
-    expect(screen.getByText("Everyone Not Named")).toBeInTheDocument();
+    expect(await screen.findByText("Everyone")).toBeInTheDocument();
+    expect(screen.getByText("Everyone")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply Goals" })).toBeDisabled();
   });
 
@@ -265,7 +265,7 @@ describe("the Plan tab", () => {
       [iepPlanBoardGoalsPath()]: [{ status: 201, body: { data: { applied: [{ student_id: A, plan_id: A, goal_count: 1 }, { student_id: B, plan_id: B, goal_count: 1 }], skipped: [{ student_id: C, reason: "PLAN_NOT_FILLABLE" }] } } }],
     });
     render(Board);
-    await screen.findByText("Everyone Not Named");
+    await screen.findByText("Everyone");
 
     await userEvent.type(screen.getAllByRole("textbox")[0]!, "Greets a classmate");
     await userEvent.type(screen.getAllByRole("textbox")[1]!, "Picture cards");
@@ -316,7 +316,7 @@ describe("the goals already written for the week", () => {
   it("names the groups in order and offers an edited group its own students and those in no other group", () => {
     const groups = [info(), info({ id: G2, is_rest: false, students: [{ id: C, full_name: "Citra Dewi" }] })];
 
-    expect(savedGroupTitle(groups, 0)).toBe("Everyone Not Named");
+    expect(savedGroupTitle(groups, 0)).toBe("Everyone");
     expect(savedGroupTitle(groups, 1)).toBe("Group 1");
     const rows = [row(A, "Alya Putri"), row(B, "Budi Santoso"), row(C, "Citra Dewi")];
     expect(availableForEdit(groups, G1, rows).map((item) => item.student.id)).toEqual([A, B]);
@@ -326,7 +326,7 @@ describe("the goals already written for the week", () => {
     const groups = [info({ goals: [{ goal_text: "One", strategy_support: "A" }, { goal_text: "Two", strategy_support: "B" }] }), info({ id: G2, is_rest: false })];
     const rows = savedRows(groups);
 
-    expect(rows.map((row) => [row.title, row.number, row.first])).toEqual([["Everyone Not Named", 1, true], ["Everyone Not Named", 2, false], ["Group 1", 1, true]]);
+    expect(rows.map((row) => [row.title, row.number, row.first])).toEqual([["Everyone", 1, true], ["Everyone", 2, false], ["Group 1", 1, true]]);
     expect(new Set(rows.map((row) => row.key)).size).toBe(3);
   });
 
@@ -344,7 +344,7 @@ describe("the goals already written for the week", () => {
 
     expect(within(screen.getByRole("table", { name: "Goals written for the week" })).getAllByRole("row")).toHaveLength(3);
     expect(screen.getByText("Locked")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Edit Group Everyone Not Named" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit Group Everyone" }));
     const save = screen.getByRole("button", { name: "Save Goals" });
     expect(save).toBeDisabled();
     await userEvent.type(screen.getAllByRole("textbox")[0]!, " by name");
