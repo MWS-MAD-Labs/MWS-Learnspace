@@ -223,7 +223,8 @@ describe("the Plan tab", () => {
     });
     render(Board);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Request Revision" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Group Actions: Everyone" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Request Revision" }));
     const sendBack = await screen.findByRole("button", { name: "Send Back" });
     expect(sendBack).toBeDisabled();
     expect(within(screen.getByRole("dialog")).getByText("Picture cards")).toBeInTheDocument();

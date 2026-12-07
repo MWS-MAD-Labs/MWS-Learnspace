@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Pencil } from "@lucide/svelte";
+  import ActionsMenu from "#lib/components/ui/ActionsMenu.svelte";
   import { Badge, Button, EmptyState, IconButton, ListPopover, Table } from "#lib/components/ui/index.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
@@ -46,13 +47,19 @@
         <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
       {:else if field.kind === "actions"}
         {#if writes && group.editable && group.id}
-          <IconButton label="{IepPlanBoardText.EDIT_GROUP} {column.label}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={board.editing !== null} onclick={() => board.openEdit(group)} />
+          <div class="end"><IconButton label="{IepPlanBoardText.EDIT_GROUP} {column.label}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={board.editing !== null} onclick={() => board.openEdit(group)} /></div>
         {/if}
         {#if decides}
           {@const waiting = groupDecidable(group, board.rows, permissions).length}
-          <div class="decide">
-            <Button label={IepPlanBoardText.APPROVE} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(group, permissions)} />
-            <Button label={IepPlanBoardText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(column.label, group, permissions)} />
+          <div class="end">
+            <ActionsMenu
+              id="group-actions-{column.key}"
+              label="{IepPlanBoardText.GROUP_ACTIONS}: {column.label}"
+              items={[
+                { label: IepPlanBoardText.APPROVE, disabled: waiting === 0 || board.acting !== null, action: () => void board.approveGroup(group, permissions) },
+                { label: IepPlanBoardText.REQUEST_REVISION, disabled: waiting === 0 || board.acting !== null, action: () => board.openRevision(column.label, group, permissions) },
+              ]}
+            />
           </div>
         {/if}
       {:else}
@@ -86,10 +93,9 @@
     gap: var(--space-2);
   }
 
-  .decide {
+  .end {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    justify-content: flex-end;
   }
 
   .note {
