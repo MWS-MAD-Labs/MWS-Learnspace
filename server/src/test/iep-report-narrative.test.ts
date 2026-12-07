@@ -48,6 +48,11 @@ const doneAll = async (reportId: string) => {
   for (const part of PARTS) last = await done(reportId, part);
   return last;
 };
+// A week that is submitted goes to review at once when the unit has reviewers; the writer pulls it back to write its cards.
+const pullBack = async (reportId: string) => {
+  if ((await asTeacher(reportId)).status !== "EDITOR_REVIEW") return;
+  expect((await call("POST", path(reportId, "/sections/STRENGTHS/reopen"), await signIn(teacher, WRITER))).status).toBe(200);
+};
 const decide = async (reportId: string, who: TestPerson, permissions: Permission[], command: string, comment = "") => {
   const narrative = await read(reportId, who, permissions);
   return call<IepReportNarrativeResponse>("POST", path(reportId, "/decision"), await signIn(who, permissions), { command, comment, expected_version: narrative.version });
@@ -116,8 +121,10 @@ describe("the narrative of an IEP report: cards, phases of the unit, and approva
 
   it("goes back to the writer on a revision from any reviewer: cards open, approvals gone, the week of the evidence open again", async () => {
     const second = await week(W2);
+    await pullBack(second.reportId);
     await write(second.reportId, "STRENGTHS", "Second week");
-    expect((await doneAll(second.reportId)).status).toBe(200);
+    // The other cards stay done when one is pulled back, so marking that one sends it again.
+    expect((await done(second.reportId, "STRENGTHS")).status).toBe(200);
     expect((await read(second.reportId, coordinator, COORD)).review.phase).toBe(0);
     expect((await decide(second.reportId, coordinator, COORD, "APPROVE")).status).toBe(200);
     // A reason is needed to send it back.
