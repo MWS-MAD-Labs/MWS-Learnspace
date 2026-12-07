@@ -238,6 +238,5 @@ export enum IepBoardErrorMessage {
   GROUP_NOT_FOUND = "Group of goals not found",
   GROUP_NOT_YOURS = "Only the SE teacher of the students of a group can change it",
   GROUP_LOCKED = "The plan of the week of a student of this group is in review or approved",
-  GROUP_STUDENT_TAKEN = "A student is already in another group of the week",
   GROUP_NO_PLAN = "A student of the group has no plan for the week",
 }

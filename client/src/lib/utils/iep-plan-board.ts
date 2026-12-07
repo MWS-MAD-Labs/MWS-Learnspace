@@ -226,9 +226,8 @@ export const SAVED_COLUMNS: TableColumn[] = [
 
 export const savedStudentsList = (info: IepPlanBoardGroupInfo) => [{ items: info.students.map((student) => ({ label: student.full_name })) }];
 
-// The students an edited group may hold: its own and those in no other group of the week.
-export const availableForEdit = (infos: readonly IepPlanBoardGroupInfo[], editingId: string | null, rows: readonly IepPlanBoardRow[]): IepPlanBoardRow[] =>
-  rows.filter((row) => row.fillable && !infos.some((info) => info.id !== editingId && info.students.some((student) => student.id === row.student.id)));
+// The students an edited group may hold: any whose plan of the week can be filled; a student may follow goals of several groups.
+export const availableForEdit = (rows: readonly IepPlanBoardRow[]): IepPlanBoardRow[] => rows.filter((row) => row.fillable);
 
 // Save Goals waits for a change, and for goals with their words and a group with students.
 export const canSaveGroup = (group: BoardGroup | null, changed: boolean, working: boolean) =>

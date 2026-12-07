@@ -315,13 +315,13 @@ describe("the goals already written for the week", () => {
     expect(canSaveGroup({ ...form, goals: [{ key: "x", form: { ...emptyGoalForm() } }] }, true, false)).toBe(false);
   });
 
-  it("names the groups in order and offers an edited group its own students and those in no other group", () => {
+  it("names the groups in order and offers an edited group every student who can be filled", () => {
     const groups = [info(), info({ id: G2, is_rest: false, students: [{ id: C, full_name: "Citra Dewi" }] })];
 
     expect(savedGroupTitle(groups, 0)).toBe("Everyone");
     expect(savedGroupTitle(groups, 1)).toBe("Group 1");
     const rows = [row(A, "Alya Putri"), row(B, "Budi Santoso"), row(C, "Citra Dewi")];
-    expect(availableForEdit(groups, G1, rows).map((item) => item.student.id)).toEqual([A, B]);
+    expect(availableForEdit(rows).map((item) => item.student.id)).toEqual([A, B, C]);
   });
 
   it("makes a row for each goal, with the group, its students and its action on the first row only", () => {

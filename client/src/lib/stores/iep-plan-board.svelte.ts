@@ -146,7 +146,7 @@ export class IepPlanBoardState {
   }
 
   available(key: string) {
-    return key === EDIT_GROUP_KEY ? availableForEdit(this.saved, this.editing?.id ?? null, this.rows) : availableFor(this.groups, key, this.rows);
+    return key === EDIT_GROUP_KEY ? availableForEdit(this.rows) : availableFor(this.groups, key, this.rows);
   }
 
   restCount(key: string = "") {

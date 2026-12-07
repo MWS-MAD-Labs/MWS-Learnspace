@@ -179,11 +179,6 @@ export class IepPlanBoardService {
     if ([...inGroup, ...wanted].some((id) => !reachable.has(id) || !isOwn(id))) throw new ResponseError(403, IepBoardErrorMessage.GROUP_NOT_YOURS);
     const added = wanted.filter((id) => !inGroup.includes(id));
     const removed = inGroup.filter((id) => !wanted.includes(id));
-    // A student who already has goals of another group this week cannot be taken in.
-    for (const id of added) {
-      const other = await prismaClient.iepGoal.count({ where: { plan: { student_id: id }, group_id: { not: groupId }, introduced_week: group.week_starting } });
-      if (other > 0) throw new ResponseError(409, IepBoardErrorMessage.GROUP_STUDENT_TAKEN);
-    }
     const { start, end } = monthDays(request.month);
     await serializable(async (tx) => {
       const planOf = async (studentId: string) => {

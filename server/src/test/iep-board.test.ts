@@ -197,7 +197,7 @@ describe("the edit of a group of goals", () => {
     expect(res.body.data!.groups.find((item) => !item.is_rest)!.goals).toHaveLength(1);
   });
 
-  it("lets a student go and takes them in again, and refuses one who is in another group", async () => {
+  it("lets a student go and takes them in again", async () => {
     const cookie = await signIn(teacherTwo, WRITER);
     await api.createPlan("dee", cookie, { period_start: START });
     await api.createPlan("bo", cookie, { period_start: START });
@@ -211,12 +211,14 @@ describe("the edit of a group of goals", () => {
     expect(await count()).toEqual([1, 1]);
   });
 
-  it("refuses to take in a student who already has goals from another group of the week", async () => {
+  it("takes in a student who already follows the goals of another group of the week", async () => {
     const { bo } = await setup();
 
     const res = await edit(bo.id!, { student_ids: [world.id("bo"), world.id("dee")], goals: [goal({ goal_points: ["Own goal for Bo"] })] });
 
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(200);
+    expect(res.body.data!.items.map((item) => item.active_goal_count)).toEqual([1, 2]);
+    expect(res.body.data!.groups.find((item) => !item.is_rest)!.students).toHaveLength(2);
   });
 
   it("refuses the whole edit while a plan of the group is in review, and for another teacher or an unknown group", async () => {
