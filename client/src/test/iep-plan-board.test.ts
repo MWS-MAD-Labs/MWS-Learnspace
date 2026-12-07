@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { availableForEdit, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { availableForEdit, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, savedRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -322,7 +322,15 @@ describe("the goals already written for the week", () => {
     expect(availableForEdit(groups, G1, rows).map((item) => item.student.id)).toEqual([A, B]);
   });
 
-  it("shows a card for each group, locks one that is in review, and changes a group for all its students with Save Goals", async () => {
+  it("makes a row for each goal, with the group, its students and its action on the first row only", () => {
+    const groups = [info({ goals: [{ goal_text: "One", strategy_support: "A" }, { goal_text: "Two", strategy_support: "B" }] }), info({ id: G2, is_rest: false })];
+    const rows = savedRows(groups);
+
+    expect(rows.map((row) => [row.title, row.number, row.first])).toEqual([["Everyone Not Named", 1, true], ["Everyone Not Named", 2, false], ["Group 1", 1, true]]);
+    expect(new Set(rows.map((row) => row.key)).size).toBe(3);
+  });
+
+  it("shows a table of the goals written, locks a group that is in review, and changes a group for all its students with Save Goals", async () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const board = (groups: IepPlanBoardGroupInfo[]) => ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups });
@@ -334,6 +342,7 @@ describe("the goals already written for the week", () => {
     render(Board);
     await screen.findByText("Goals Written");
 
+    expect(within(screen.getByRole("table", { name: "Goals written for the week" })).getAllByRole("row")).toHaveLength(3);
     expect(screen.getByText("Locked")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Edit Group Everyone Not Named" }));
     const save = screen.getByRole("button", { name: "Save Goals" });

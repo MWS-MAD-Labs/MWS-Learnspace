@@ -196,6 +196,21 @@ export const groupFormOf = (info: IepPlanBoardGroupInfo): BoardGroup => ({
 export const savedGroupTitle = (groups: readonly IepPlanBoardGroupInfo[], index: number) =>
   groups[index]!.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${groups.slice(0, index + 1).filter((group) => !group.is_rest).length}`;
 
+export type SavedRow = { key: string; group: IepPlanBoardGroupInfo; title: string; number: number; goal: IepPlanBoardGroupInfo["goals"][number]; first: boolean };
+
+// The written groups as the rows of a table: one row for each goal; the name, the students and the action of a group are on its first row.
+export const savedRows = (groups: readonly IepPlanBoardGroupInfo[]): SavedRow[] =>
+  groups.flatMap((group, index) => group.goals.map((goal, goalIndex) => ({ key: `${group.id ?? `legacy-${index}`}-${goalIndex}`, group, title: savedGroupTitle(groups, index), number: goalIndex + 1, goal, first: goalIndex === 0 })));
+
+export const SAVED_COLUMNS: TableColumn[] = [
+  { key: "group", label: IepPlanBoardText.COL_GROUP },
+  { key: "number", label: IepPlanBoardText.COL_NO },
+  { key: "goal", label: IepPlanBoardText.COL_GOAL },
+  { key: "strategy", label: IepPlanBoardText.COL_STRATEGY },
+  { key: "students", label: IepPlanBoardText.COL_STUDENTS },
+  { key: "actions", label: "" },
+];
+
 export const savedStudentsList = (info: IepPlanBoardGroupInfo) => [{ items: info.students.map((student) => ({ label: student.full_name })) }];
 
 // The students an edited group may hold: its own and those in no other group of the week.
