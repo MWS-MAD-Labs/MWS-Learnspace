@@ -1,16 +1,18 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import IepGoalCard from "#lib/components/iep/IepGoalCard.svelte";
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
+  import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
+  import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
+  import ClampedText from "#lib/components/iep/ClampedText.svelte";
+  import GoalStatus from "#lib/components/iep/GoalStatus.svelte";
+  import GoalTag from "#lib/components/iep/GoalTag.svelte";
   import IepPlanSummaries from "#lib/components/iep/IepPlanSummaries.svelte";
   import IepLearningContext from "#lib/components/iep/IepLearningContext.svelte";
   import IepNextStep from "#lib/components/iep/IepNextStep.svelte";
-  import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
   import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
-  import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
-  import { Button, EmptyState, Pagination, SegmentedControl } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ActionsMenu, ListPopover, Pagination, SegmentedControl, Table } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
   import { IepClosingText, IepGoalListText, IepNoteText, IepPlanText, IepReviewText, IepText } from "#lib/constants/copy.ts";
   import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
@@ -20,7 +22,8 @@
   import { IepRunningReportsState } from "#lib/stores/iep-running-reports.svelte.ts";
   import { PLAN_SECTION, planSectionItems } from "#lib/utils/iep-sections.ts";
   import { CLOSING_TYPE } from "#lib/utils/iep-running.ts";
-  import { hasBothGoalStatuses, iepNextStep, notesOf, readyBlock, reviewHref } from "#lib/utils/iep.ts";
+  import { GOAL_STATUS_LABEL, hasBothGoalStatuses, iepNextStep, readyBlock, reviewHref } from "#lib/utils/iep.ts";
+  import { GOAL_TABLE_COLUMNS, goalMenuItems, ownersList } from "#lib/utils/iep-plan-board.ts";
 
   // The student comes from the layout; this tab is the plan, with its goals.
   const state = useIepStudent();
@@ -47,7 +50,7 @@
   });
 
   // The sections of the plan, for the card beside the page: which hold something.
-  const planNotes = $derived(design ? notesOf(design.notes, null) : []);
+  const planNotes = $derived(design ? design.notes : []);
   $effect(() => {
     state.sections = design ? planSectionItems({ summary: design.plan ? running.items.length > 0 : undefined, context: design.student.special_need_types.length > 0 && design.supports.length > 0, notes: planNotes.length, goals: design.goals.length }) : [];
   });
@@ -86,11 +89,6 @@
     </IepDocSection>
   {/if}
   <IepDocSection plain id={PLAN_SECTION.GOALS} number={(design.plan ? 1 : 0) + (planNotes.length > 0 ? 3 : 2)} title={IepPlanText.GOALS_TITLE}>
-    {#if design.can_write}
-      <div class="actions">
-        <Button label={IepText.ADD_GOAL} onclick={() => goto(state.goalAddress(null))} />
-      </div>
-    {/if}
     {#if design.plan === null}
       <EmptyState title={IepPlanText.EMPTY_TITLE} message={IepPlanText.EMPTY_MESSAGE} />
     {:else if design.goals.length === 0}
@@ -100,11 +98,33 @@
       {#if hasBothGoalStatuses(design.goals)}
         <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
       {/if}
-      <div class="goals" aria-label={IepGoalListText.CAPTION}>
-        {#each state.goalRows.rows as goal (goal.id)}
-          <IepGoalCard {goal} {state} canWrite={design.can_write} canManage={design.can_manage} notes={notesOf(design.notes, goal.id)} />
-        {/each}
-      </div>
+      <!-- The goals are written and changed for a whole group in the Plan tab; here they are only read. -->
+      <Table columns={GOAL_TABLE_COLUMNS} rows={state.goalRows.rows} rowKey={(goal) => goal.id} caption={IepGoalListText.CAPTION}>
+        {#snippet cell(goal, column)}
+          {#if column.key === "number"}
+            <GoalTag number={goal.number} />
+          {:else if column.key === "goal"}
+            <ClampedText text={goal.current.goal_points.join(" ")} lines={3} />
+          {:else if column.key === "status"}
+            <GoalStatus label={GOAL_STATUS_LABEL[goal.status]} achieved={goal.status !== IepGoalStatus.ACTIVE} />
+          {:else if column.key === "version"}
+            {goal.current.version}
+          {:else if column.key === "owners"}
+            {#if goal.current.owners.length === 0}
+              <span class="muted">{IepText.NO_OWNER}</span>
+            {:else}
+              <ListPopover id="owners-{goal.id}" label={String(goal.current.owners.length)} dialogLabel={IepText.OWNERS} groups={ownersList(goal.current.owners)} />
+            {/if}
+          {:else if column.key === "actions"}
+            {@const items = goalMenuItems(goal, design.can_manage, state)}
+            {#if items.length > 0}
+              <ActionsMenu id="iep-goal-actions-{goal.id}" label="{IepGoalListText.ROW_ACTIONS}: {goal.current.goal_points[0]}" {items} />
+            {/if}
+          {:else}
+            <ClampedText text={goal.current.strategy_points.join(" ")} lines={3} />
+          {/if}
+        {/snippet}
+      </Table>
       {#if state.goalRows.total > 0}
         <Pagination id="iep-goals" slice={state.goalRows} pageSize={state.goalPageSize} onpage={(page) => state.setGoalPage(page)} onpagesize={(size) => state.setGoalPageSize(size)} />
       {/if}
@@ -121,21 +141,7 @@
     justify-content: flex-end;
   }
 
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
-  }
-
-  .goals {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5, var(--space-4));
-  }
-
-  .goals > :global(.goal + .goal) {
-    padding-top: var(--space-5, var(--space-4));
-    border-top: 1px solid var(--color-border-subtle);
+  .muted {
+    color: var(--color-text-muted);
   }
 </style>

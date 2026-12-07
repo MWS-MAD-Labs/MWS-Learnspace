@@ -1,13 +1,15 @@
-import { IepPlanBoardSkipLabel, IepPlanBoardText, IepWeekPlanStatusLabel } from "#lib/constants/copy.ts";
-import { IepNoteField, IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
+import { IepGoalListText, IepNoteText, IepText, IepPlanBoardSkipLabel, IepPlanBoardText, IepWeekPlanStatusLabel } from "#lib/constants/copy.ts";
+import { IepGoalStatus, IepNoteField, IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { BadgeTone } from "#lib/constants/ui.ts";
+import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { emptyGoalForm, goalFormErrors, hasGoalFormErrors, type GoalForm } from "#lib/utils/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "#lib/utils/points.ts";
 import { addCalendarMonthsClamped, monthYearLabel, todayIn } from "#lib/utils/school-date.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import type { IepPlanBoardBody, IepPlanBoardGroupBody, IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
+import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
+import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
+import type { IepGoal, IepPlanBoardBody, IepPlanBoardGroupBody, IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
 
 // A group of the plan of a month: the goals its students follow. The first group is the one of everyone not named; the others name the students
 // whose plan is different.
@@ -108,6 +110,26 @@ export const WEEK_STATUS_TONE: Record<IepWeekPlanStatus, BadgeTone> = {
 
 export const weekOptions = (weeks: readonly string[]): { value: string; label: string }[] => weeks.map((week, index) => ({ value: week, label: `Week ${index + 1}` }));
 
+// The goals of a student, read in a table; they are written in the Plan tab.
+export const GOAL_TABLE_COLUMNS: TableColumn[] = [
+  { key: "number", label: IepGoalListText.COLUMN_NUMBER },
+  { key: "goal", label: IepGoalListText.COLUMN_GOAL },
+  { key: "status", label: IepGoalListText.COLUMN_STATUS },
+  { key: "version", label: IepGoalListText.COLUMN_VERSION },
+  { key: "owners", label: IepGoalListText.COLUMN_OWNERS },
+  { key: "strategy", label: IepGoalListText.COLUMN_STRATEGY },
+  { key: "actions", label: "" },
+];
+
+// What can still be done to a goal from the table: a note, reopening an achieved goal, and its history. Changing the words is for the group.
+export const goalMenuItems = (goal: IepGoal, canManage: boolean, plan: IepDesignState): ActionMenuItem[] => [
+  ...(canManage ? [{ label: IepNoteText.ADD, action: () => plan.openNote(goal.id) }] : []),
+  ...(canManage && goal.status !== IepGoalStatus.ACTIVE ? [{ label: IepText.REOPEN, action: () => plan.openReopen(goal) }] : []),
+  ...(goal.history.length > 0 ? [{ label: IepText.HISTORY, action: () => plan.openHistory(goal) }] : []),
+];
+
+export const ownersList = (owners: readonly { person_id: string; name: string }[]) => [{ items: owners.map((owner) => ({ label: owner.name })) }];
+
 // Who sees what of the plans of a week: the SE teacher writes the goals and sends the plan, the coordinator decides on it.
 export const canWritePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE);
 export const canDecidePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_MANAGE);
@@ -123,10 +145,6 @@ export function bulkSummary(done: number, label: string, skipped: readonly { stu
   const passed = skipped.map((item) => `${name(item.student_id)}: ${item.message}`);
   return [`${label} ${done}`, ...(passed.length > 0 ? [`${IepPlanBoardText.PASSED_OVER} ${passed.join("; ")}`] : [])].join(". ");
 }
-
-// Goals are edited, from the page of the student, while the plan of the week is a draft or was sent back.
-export const canEditRow = (row: Pick<IepPlanBoardRow, "week_status">, permissions: readonly string[]) =>
-  canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED);
 
 export const canDecideRow = (row: Pick<IepPlanBoardRow, "week_status">, permissions: readonly string[]) => canDecidePlans(permissions) && row.week_status === IepWeekPlanStatus.IN_REVIEW;
 

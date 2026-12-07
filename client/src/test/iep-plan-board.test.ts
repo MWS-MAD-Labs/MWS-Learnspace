@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { availableForEdit, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, canEditRow, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { availableForEdit, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -121,17 +121,6 @@ describe("what to revise in a plan sent back", () => {
   });
 });
 
-describe("editing the goals of a week", () => {
-  it("is offered to the SE teacher while the plan of the week is a draft or sent back", () => {
-    const WRITE = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
-    expect(canEditRow({ week_status: "DRAFT" as never }, WRITE)).toBe(true);
-    expect(canEditRow({ week_status: "REVISION_REQUESTED" as never }, WRITE)).toBe(true);
-    expect(canEditRow({ week_status: "IN_REVIEW" as never }, WRITE)).toBe(false);
-    expect(canEditRow({ week_status: "APPROVED" as never }, WRITE)).toBe(false);
-    expect(canEditRow({ week_status: "DRAFT" as never }, [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE])).toBe(false);
-  });
-});
-
 describe("the plans of a week", () => {
   const WRITE = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
   const MANAGE = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
@@ -192,13 +181,14 @@ describe("the Plan tab", () => {
     expect(JSON.parse(String(calls.find(([url]) => String(url).endsWith("/week-plans/submit"))![1].body))).toEqual({ week_starting: week });
   });
 
-  it("links Edit Goals to the plan of the student for the week", async () => {
+  it("has no Edit Goals in the table: the goals are changed by group", async () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { active_goal_count: 1 })] })] });
     render(Board);
 
-    expect(await screen.findByRole("link", { name: "Edit Goals" })).toHaveAttribute("href", expect.stringContaining(`/plan?week=${week}`));
+    await screen.findByText("Alya Putri");
+    expect(screen.queryByRole("link", { name: "Edit Goals" })).not.toBeInTheDocument();
   });
 
   it("keeps Submit All off when no plan with a goal is a draft", async () => {

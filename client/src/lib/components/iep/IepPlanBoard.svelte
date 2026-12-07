@@ -4,11 +4,10 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
-  import { iepPlanRoute, withWeek } from "#lib/utils/iep.ts";
   import { BadgeTone, ButtonSize, type TableColumn } from "#lib/constants/ui.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canEditRow, canSubmitAll, canApproveAll, canWritePlans, monthOptions, revisionListGroups, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, monthOptions, revisionListGroups, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
   import IepPlanBoardSaved from "./IepPlanBoardSaved.svelte";
@@ -70,7 +69,6 @@
             {/if}
           {:else}
             <span class="row-actions">
-              {#if board.week && canEditRow(row, permissions)}<a class="name" href={withWeek(iepPlanRoute(row.student.id), board.week)}>{IepPlanBoardText.EDIT_GOALS}</a>{/if}
               {#if canDecideRow(row, permissions)}
                 <Button label={IepPlanBoardText.APPROVE} size={ButtonSize.COMPACT} loading={board.acting === row.plan_id} onclick={() => void board.approve(row)} />
                 <Button label={IepPlanBoardText.REQUEST_REVISION} size={ButtonSize.COMPACT} disabled={board.acting === row.plan_id} onclick={() => board.openRevision(row)} />

@@ -103,7 +103,7 @@ describe("the Plan tab in a week that closes a period", () => {
     as(WRITER);
     render(Harness, { component: PlanPage, design: design(), today: "2026-11-12" });
 
-    await screen.findByRole("heading", { name: "Greets a classmate by name" });
+    await screen.findByText("Greets a classmate by name");
   });
 });
 
