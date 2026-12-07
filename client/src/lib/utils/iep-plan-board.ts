@@ -2,7 +2,6 @@ import { IepPlanBoardSkipLabel, IepPlanBoardText, IepWeekPlanStatusLabel } from 
 import { IepNoteField, IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
-import { weekLabel } from "#lib/utils/iep-evidence.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { emptyGoalForm, goalFormErrors, hasGoalFormErrors, type GoalForm } from "#lib/utils/iep.ts";
 import { cleanPoints } from "#lib/utils/points.ts";
@@ -107,7 +106,7 @@ export const WEEK_STATUS_TONE: Record<IepWeekPlanStatus, BadgeTone> = {
   [IepWeekPlanStatus.APPROVED]: BadgeTone.SUCCESS,
 };
 
-export const weekOptions = (weeks: readonly string[]): { value: string; label: string }[] => weeks.map((week) => ({ value: week, label: weekLabel(week) }));
+export const weekOptions = (weeks: readonly string[]): { value: string; label: string }[] => weeks.map((week, index) => ({ value: week, label: `Week ${index + 1}` }));
 
 // Who sees what of the plans of a week: the SE teacher writes the goals and sends the plan, the coordinator decides on it.
 export const canWritePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE);

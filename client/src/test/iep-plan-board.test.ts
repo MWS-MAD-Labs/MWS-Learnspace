@@ -152,7 +152,7 @@ describe("the plans of a week", () => {
   });
 
   it("offers each week of the month", () => {
-    expect(weekOptions(["2026-12-07", "2026-12-14"]).map((option) => option.value)).toEqual(["2026-12-07", "2026-12-14"]);
+    expect(weekOptions(["2026-12-07", "2026-12-14"])).toEqual([{ value: "2026-12-07", label: "Week 1" }, { value: "2026-12-14", label: "Week 2" }]);
   });
 });
 
