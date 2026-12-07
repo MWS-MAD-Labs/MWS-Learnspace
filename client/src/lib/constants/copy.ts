@@ -3493,7 +3493,7 @@ export enum IepWeekNarrativeText {
 }
 
 export enum IepWeekSendText {
-  TITLE = "Send the Week for Review",
+  TITLE = "Results of the Week",
   CAPTION = "Students of the week",
   LOADING = "Loading the week",
   FAILED = "The week could not be loaded.",
