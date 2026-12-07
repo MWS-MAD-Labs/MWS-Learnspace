@@ -2,7 +2,7 @@ import { fetchIepWeekNarrative, saveIepWeekNarrative } from "#lib/api/iep-api.ts
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
 import { IepBoardMode } from "#lib/constants/iep.ts";
-import { canAddNarrativeGroup, canRemoveNarrativeGroup, hasNarrativeEntries, namedGroups, narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withPointRow, withRest } from "#lib/utils/iep-week-narrative.ts";
+import { canAddNarrativeGroup, narrativeSavedRows, canRemoveNarrativeGroup, hasNarrativeEntries, isNarrativeFilled, namedGroups, narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withPointRow, withRest } from "#lib/utils/iep-week-narrative.ts";
 import type { IepWeekNarrative, IepWeekNarrativeGroup } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
@@ -15,6 +15,8 @@ export class IepWeekNarrativeState {
   groups = $state<IepWeekNarrativeGroup[]>([]);
   // Which groups are shown: the one of everyone, or the named ones. What is written in the other stays and is sent.
   mode = $state<IepBoardMode>(IepBoardMode.EVERYONE);
+  // The saved words are read as a table; the form is open to write for the first time or to change them.
+  editing = $state(false);
   saving = $state(false);
   refusal = $state<string | null>(null);
   saved = $state(false);
@@ -26,6 +28,8 @@ export class IepWeekNarrativeState {
   readonly shown = $derived(this.mode === IepBoardMode.EVERYONE ? this.groups.filter((group) => group.is_rest) : namedGroups(this.groups));
   readonly canRemoveGroup = $derived(canRemoveNarrativeGroup(this.groups));
   readonly hasEntries = $derived(hasNarrativeEntries(this.groups));
+  readonly savedRows = $derived(narrativeSavedRows(this.data));
+  readonly viewing = $derived(this.savedRows.length > 0 && !this.editing);
   readonly problems = $derived(narrativeProblems(this.groups));
   readonly canSave = $derived(!this.saving && this.#baseline.dirty && this.problems.length === 0);
 
@@ -49,6 +53,19 @@ export class IepWeekNarrativeState {
   // The named groups are at least one, so there is a place to write for the first group.
   #withNamed(groups: IepWeekNarrativeGroup[]) {
     return namedGroups(groups).length > 0 ? groups : [...groups, newNarrativeGroup(`group-${this.#next++}`, false)];
+  }
+
+  edit() {
+    this.editing = true;
+    this.mode = this.groups.find((group) => group.is_rest && isNarrativeFilled(group)) || namedGroups(this.groups).every((group) => !isNarrativeFilled(group)) ? IepBoardMode.EVERYONE : IepBoardMode.GROUPS;
+  }
+
+  // Puts back what is saved.
+  cancel() {
+    this.groups = this.#withNamed(withPointRow(withRest(this.data?.groups ?? [])));
+    this.#baseline.reset();
+    this.refusal = null;
+    this.editing = false;
   }
 
   setMode(mode: IepBoardMode) {
@@ -111,6 +128,7 @@ export class IepWeekNarrativeState {
     this.groups = this.#withNamed(withPointRow(withRest(result.data.groups)));
     this.#baseline.reset();
     this.saved = true;
+    this.editing = false;
     toast.success(IepWeekNarrativeText.SAVED);
   }
 }

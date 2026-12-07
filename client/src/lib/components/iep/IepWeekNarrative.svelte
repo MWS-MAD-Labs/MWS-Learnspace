@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Plus, RotateCcw } from "@lucide/svelte";
+  import { Pencil, Plus, RotateCcw } from "@lucide/svelte";
   import { untrack } from "svelte";
+  import IepWeekNarrativeSaved from "./IepWeekNarrativeSaved.svelte";
   import NarrativeWords from "#lib/components/class-narrative/NarrativeWords.svelte";
   import { Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -27,7 +28,9 @@
 <section class="narrative" aria-label={IepWeekNarrativeText.TITLE}>
   <div class="head">
     <h2>{IepWeekNarrativeText.TITLE}</h2>
-    {#if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
+    {#if narrative.status === LoadStatus.OK && narrative.viewing}
+      <IconButton label={IepWeekNarrativeText.EDIT} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => narrative.edit()} />
+    {:else if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
       <div class="controls">
         <SegmentedControl id="iep-narrative-mode" legend={IepWeekNarrativeText.MODE_LEGEND} options={modes} value={narrative.mode} onchange={(value) => narrative.setMode(value)} />
         {#if narrative.mode === IepBoardMode.GROUPS && canAddNarrativeGroup(narrative.groups)}
@@ -45,6 +48,8 @@
     <ErrorState title={IepWeekNarrativeText.FAILED} onretry={() => void narrative.load(week)} />
   {:else if !narrative.data || narrative.data.students.length === 0}
     <EmptyState title={IepWeekNarrativeText.NONE} />
+  {:else if narrative.viewing}
+    <IepWeekNarrativeSaved rows={narrative.savedRows} />
   {:else}
     <NarrativeWords />
     {#each narrative.shown as group, index (group.key)}
@@ -69,7 +74,10 @@
     {#each narrative.problems as problem (problem)}<p class="problem" role="alert">{problem}</p>{/each}
     {#if narrative.refusal}<p class="problem" role="alert">{narrative.refusal}</p>{/if}
     {#if narrative.saved}<p class="saved" role="status">{IepWeekNarrativeText.SAVED}</p>{/if}
-    <div class="save"><Button label={IepWeekNarrativeText.SAVE} disabled={!narrative.canSave} loading={narrative.saving} onclick={() => void narrative.save()} /></div>
+    <div class="save">
+      {#if narrative.savedRows.length > 0}<Button label={IepWeekNarrativeText.CANCEL} variant={ButtonVariant.OUTLINE} onclick={() => narrative.cancel()} />{/if}
+      <Button label={IepWeekNarrativeText.SAVE} disabled={!narrative.canSave} loading={narrative.saving} onclick={() => void narrative.save()} />
+    </div>
   {/if}
 </section>
 
@@ -132,6 +140,7 @@
 
   .save {
     display: flex;
+    gap: var(--space-2);
     justify-content: flex-end;
   }
 </style>

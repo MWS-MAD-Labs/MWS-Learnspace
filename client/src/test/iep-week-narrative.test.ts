@@ -93,6 +93,25 @@ describe("the outcome of the week", () => {
     expect(screen.getByText("{parents}")).toBeInTheDocument();
   });
 
+  const saved = [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "Greeted a classmate", strengths: "", challenges: "", special_note: null, home_school_points: ["Practice"] }];
+
+  it("reads what is saved as a table, with a dash for what is empty, and Edit opens the form and Cancel puts it back", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data(saved, 1))] });
+    render(Narrative, { week });
+
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("Greeted a classmate")).toBeInTheDocument();
+    expect(screen.getAllByText("-").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Save Outcome" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Outcome" }));
+    await userEvent.type(screen.getByLabelText("Response / Outcome"), " more");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.queryByText("Greeted a classmate more")).toBeNull();
+  });
+
   it("shows Reset only when something is written, and clears it after asking", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
     render(Narrative, { week });
