@@ -257,7 +257,7 @@ export enum IepReportQuery {
 const reportQuery = (params: Partial<Record<IepReportQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 export const iepStudentReportsPath = (studentId: string, params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `${iepStudentPath(studentId)}/reports?${reportQuery(params)}`;
 export const iepReportQueuePath = (params: Partial<Record<IepReportQuery, string>> = {}): IepPath => `/api/iep/report-queue?${reportQuery(params)}`;
-type IepPlanBoardPath = `/api/iep/plan-board?${string}` | "/api/iep/plan-board/goals";
+type IepPlanBoardPath = `/api/iep/plan-board?${string}` | "/api/iep/plan-board/goals" | `/api/iep/plan-board/groups/${string}`;
 export const iepPlanBoardPath = (month: string, week?: string): IepPlanBoardPath => `/api/iep/plan-board?month=${encodeURIComponent(month)}${week ? `&week=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekScoresPath = (week?: string): IepPath => `/api/iep/week-scores${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
 export const iepWeekNarrativePath = (week?: string): IepPath => `/api/iep/week-narrative${week ? `?week_starting=${encodeURIComponent(week)}` : ""}`;
@@ -265,6 +265,7 @@ export const iepWeekSendPath = (week?: string): IepPath => `/api/iep/week-submit
 export const iepWeekPlansAllPath = (action: "submit" | "approve"): IepPath => `/api/iep/week-plans/${action}`;
 export const iepWeekSubmitPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/week-plans/${encodeURIComponent(week)}/submit`;
 export const iepWeekDecisionPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/week-plans/${encodeURIComponent(week)}/decision`;
+export const iepPlanBoardGroupPath = (id: string): IepPlanBoardPath => `/api/iep/plan-board/groups/${encodeURIComponent(id)}`;
 export const iepPlanBoardGoalsPath = (): IepPlanBoardPath => "/api/iep/plan-board/goals";
 export const iepOverviewPath = (): IepOverviewPath => "/api/iep/overview";
 export const iepReportPeriodsPath = (type: string): IepPath => `/api/iep/report-queue/periods?${reportQuery({ [IepReportQuery.REPORT_TYPE]: type })}`;

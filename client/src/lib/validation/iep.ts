@@ -262,6 +262,19 @@ export const iepPlanBoardSchema = z.object({
       revision_notes: z.array(z.object({ id: z.uuid(), goal_text: z.string().max(LIMITS.IEP_TEXT_MAX).nullable(), field: z.enum(IepNoteField).nullable(), text: z.string().max(LIMITS.IEP_NOTE_MAX) })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10),
     }),
   ),
+  // The goals of the week written together; the id is null for goals written before groups were kept.
+  groups: z
+    .array(
+      z.object({
+        id: z.uuid().nullable(),
+        is_rest: z.boolean(),
+        students: z.array(z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) })).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+        goals: z.array(z.object({ goal_text: z.string().max(LIMITS.IEP_TEXT_MAX), strategy_support: z.string().max(LIMITS.IEP_TEXT_MAX) })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX),
+        editable: z.boolean(),
+      }),
+    )
+    .max(LIMITS.IEP_PLAN_BOARD_GROUPS_MAX * 10)
+    .default([]),
 });
 // The plan of each week of a plan, as it is after a week is sent or decided.
 export const iepWeekPlanListResponseSchema = z.object({ data: z.object({ plan_id: z.uuid(), weeks: z.array(z.object({ week_starting: z.string(), status: z.enum(IepWeekPlanStatus), version: z.number().int().min(0), goal_count: z.number().int().min(0) })).max(LIMITS.IEP_CALENDAR_WEEKS_MAX) }) });
@@ -274,7 +287,9 @@ export const iepPlanBoardResultSchema = z.object({
 });
 export type IepPlanBoard = z.infer<typeof iepPlanBoardSchema>;
 export type IepPlanBoardRow = IepPlanBoard["items"][number];
+export type IepPlanBoardGroupInfo = IepPlanBoard["groups"][number];
 export type IepPlanBoardResult = z.infer<typeof iepPlanBoardResultSchema>["data"];
+export type IepPlanBoardGroupBody = { month: string; student_ids?: string[]; goals: { goal_points: string[]; strategy_points: string[] }[] };
 export type IepPlanBoardBody = { month: string; week: string | null; groups: { student_ids: string[]; is_rest: boolean; goals: { goal_points: string[]; strategy_points: string[] }[] }[] };
 
 // What sending or approving the plans of a week for all students came to.

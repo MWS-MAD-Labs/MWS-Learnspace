@@ -4,10 +4,10 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { emptyGoalForm, goalFormErrors, hasGoalFormErrors, type GoalForm } from "#lib/utils/iep.ts";
-import { cleanPoints } from "#lib/utils/points.ts";
+import { cleanPoints, emptyPoints, splitPoints } from "#lib/utils/points.ts";
 import { addCalendarMonthsClamped, monthYearLabel, todayIn } from "#lib/utils/school-date.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import type { IepPlanBoardBody, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
+import type { IepPlanBoardBody, IepPlanBoardGroupBody, IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
 
 // A group of the plan of a month: the goals its students follow. The first group is the one of everyone not named; the others name the students
 // whose plan is different.
@@ -158,3 +158,38 @@ export const REVISION_PART_OPTIONS: { value: IepNoteField | typeof NO_CHANGE; la
 export const revisionListGroups = (notes: IepPlanBoardRow["revision_notes"]) => [
   { items: notes.map((note) => ({ label: `${note.goal_text ?? IepPlanBoardText.REVISION_UNKNOWN_GOAL}${note.field ? ` (${NOTE_FIELD_LABEL[note.field]})` : ""}`, hint: note.text })) },
 ];
+
+// The group being edited is kept as a group of its own under this key, so the form of a new group is the form of an edit.
+export const EDIT_GROUP_KEY = "edit";
+
+const pointsOrBlank = (text: string) => {
+  const points = splitPoints(text);
+  return points.length > 0 ? points : emptyPoints();
+};
+
+export const groupFormOf = (info: IepPlanBoardGroupInfo): BoardGroup => ({
+  key: EDIT_GROUP_KEY,
+  is_rest: info.is_rest,
+  student_ids: info.students.map((student) => student.id),
+  goals: info.goals.map((goal, index) => ({ key: `edit-goal-${index}`, form: { goal_points: pointsOrBlank(goal.goal_text), strategy_points: pointsOrBlank(goal.strategy_support), short_goal_id: null } })),
+});
+
+// The name of a written group: the rest, or a numbered group in the order they come.
+export const savedGroupTitle = (groups: readonly IepPlanBoardGroupInfo[], index: number) =>
+  groups[index]!.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${groups.slice(0, index + 1).filter((group) => !group.is_rest).length}`;
+
+export const savedStudentsList = (info: IepPlanBoardGroupInfo) => [{ items: info.students.map((student) => ({ label: student.full_name })) }];
+
+// The students an edited group may hold: its own and those in no other group of the week.
+export const availableForEdit = (infos: readonly IepPlanBoardGroupInfo[], editingId: string | null, rows: readonly IepPlanBoardRow[]): IepPlanBoardRow[] =>
+  rows.filter((row) => row.fillable && !infos.some((info) => info.id !== editingId && info.students.some((student) => student.id === row.student.id)));
+
+// Save Goals waits for a change, and for goals with their words and a group with students.
+export const canSaveGroup = (group: BoardGroup | null, changed: boolean, working: boolean) =>
+  group !== null && changed && !working && !groupHasErrors(group) && (group.is_rest || group.student_ids.length > 0);
+
+export const groupRequestOf = (month: string, group: BoardGroup): IepPlanBoardGroupBody => ({
+  month,
+  ...(group.is_rest ? {} : { student_ids: group.student_ids }),
+  goals: group.goals.map((goal) => ({ goal_points: cleanPoints(goal.form.goal_points), strategy_points: cleanPoints(goal.form.strategy_points) })),
+});

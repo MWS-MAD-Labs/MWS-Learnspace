@@ -1,11 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepPlanBoardGoalsPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
+import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { canEditRow, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
-import type { IepPlanBoardRow } from "#lib/validation/iep.ts";
+import { availableForEdit, canSaveGroup, groupFormOf, groupRequestOf, savedGroupTitle, canEditRow, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -292,3 +292,72 @@ describe("the Plan tab", () => {
     expect(JSON.parse(String(post![1].body))).toMatchObject({ month, groups: [{ is_rest: true, student_ids: [] }] });
   });
 });
+
+const G1 = "7a000000-0000-4000-8000-0000000000c1";
+const G2 = "7a000000-0000-4000-8000-0000000000c2";
+const info = (over: Partial<IepPlanBoardGroupInfo> = {}): IepPlanBoardGroupInfo => ({
+  id: G1,
+  is_rest: true,
+  students: [{ id: A, full_name: "Alya Putri" }, { id: B, full_name: "Budi Santoso" }],
+  goals: [{ goal_text: "Greets a classmate", strategy_support: "Picture cards" }],
+  editable: true,
+  ...over,
+});
+
+describe("the goals already written for the week", () => {
+  it("makes the form of an edit from a group, and sends only its goals and, for a named group, its students", () => {
+    const form = groupFormOf(info({ is_rest: false }));
+
+    expect(form.goals[0]!.form.goal_points).toEqual(["Greets a classmate"]);
+    expect(groupRequestOf("2026-12", form)).toEqual({ month: "2026-12", student_ids: [A, B], goals: [{ goal_points: ["Greets a classmate"], strategy_points: ["Picture cards"] }] });
+    expect(groupRequestOf("2026-12", groupFormOf(info()))).not.toHaveProperty("student_ids");
+  });
+
+  it("keeps Save Goals off without a change, without the words, and without students in a named group", () => {
+    const form = groupFormOf(info({ is_rest: false }));
+
+    expect(canSaveGroup(form, false, false)).toBe(false);
+    expect(canSaveGroup(form, true, true)).toBe(false);
+    expect(canSaveGroup(form, true, false)).toBe(true);
+    expect(canSaveGroup({ ...form, student_ids: [] }, true, false)).toBe(false);
+    expect(canSaveGroup({ ...form, goals: [{ key: "x", form: { ...emptyGoalForm() } }] }, true, false)).toBe(false);
+  });
+
+  it("names the groups in order and offers an edited group its own students and those in no other group", () => {
+    const groups = [info(), info({ id: G2, is_rest: false, students: [{ id: C, full_name: "Citra Dewi" }] })];
+
+    expect(savedGroupTitle(groups, 0)).toBe("Everyone Not Named");
+    expect(savedGroupTitle(groups, 1)).toBe("Group 1");
+    const rows = [row(A, "Alya Putri"), row(B, "Budi Santoso"), row(C, "Citra Dewi")];
+    expect(availableForEdit(groups, G1, rows).map((item) => item.student.id)).toEqual([A, B]);
+  });
+
+  it("shows a card for each group, locks one that is in review, and changes a group for all its students with Save Goals", async () => {
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-07`;
+    const board = (groups: IepPlanBoardGroupInfo[]) => ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups });
+    const fetchMock = mockApi({
+      [iepPlanBoardPath(month)]: [board([info(), info({ id: G2, is_rest: false, editable: false, students: [{ id: C, full_name: "Citra Dewi" }] })])],
+      [iepPlanBoardGroupPath(G1)]: [ok({ month, week, weeks: [week], items: [], groups: [info({ goals: [{ goal_text: "Greets a classmate by name", strategy_support: "Picture cards" }] })] })],
+    });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
+    render(Board);
+    await screen.findByText("Goals Written");
+
+    expect(screen.getByText("Locked")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit Group Everyone Not Named" }));
+    const save = screen.getByRole("button", { name: "Save Goals" });
+    expect(save).toBeDisabled();
+    await userEvent.type(screen.getAllByRole("textbox")[0]!, " by name");
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+
+    await waitFor(() => {
+      const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url, init]) => String(url).includes("/plan-board/groups/") && init?.method === "PUT");
+      expect(JSON.parse(String(put![1].body))).toMatchObject({ month, goals: [{ goal_points: ["Greets a classmate by name"] }] });
+    });
+  });
+});
+

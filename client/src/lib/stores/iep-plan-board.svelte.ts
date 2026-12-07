@@ -1,13 +1,14 @@
-import { applyIepPlanBoard, bulkIepWeekPlans, decideIepWeekPlan, fetchIepPlanBoard } from "#lib/api/iep-api.ts";
+import { applyIepPlanBoard, bulkIepWeekPlans, decideIepWeekPlan, editIepPlanBoardGroup, fetchIepPlanBoard } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepPlanBoardText } from "#lib/constants/copy.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { bulkSummary, canSendBack, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
+import { availableForEdit, bulkSummary, canSaveGroup, canSendBack, EDIT_GROUP_KEY, groupFormOf, groupRequestOf, emptyRevision, revisionItems, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
 import { applyBlockers, availableFor, boardProblems, canAddBoardGoal, canAddGroup, canApply, newGroup, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
-import type { IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
+import type { IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
+import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -24,6 +25,10 @@ export class IepPlanBoardState {
   revising = $state<IepPlanBoardRow | null>(null);
   revision = $state<RevisionForm>({});
   groups = $state<BoardGroup[]>([newGroup("group-0", true, "goal-0")]);
+  // The goals already written for the week, by group, and the one being edited.
+  saved = $state<IepPlanBoardGroupInfo[]>([]);
+  editing = $state<{ id: string; group: BoardGroup } | null>(null);
+  #baseline = new Baseline<BoardGroup | undefined>(() => this.editing?.group);
   working = $state(false);
   refusal = $state<string | null>(null);
   result = $state<IepPlanBoardResult | null>(null);
@@ -31,6 +36,7 @@ export class IepPlanBoardState {
   #request = 0;
 
   readonly canSendBack = $derived(canSendBack(this.revision, this.acting !== null));
+  readonly canSaveEdit = $derived(canSaveGroup(this.editing?.group ?? null, this.#baseline.dirty, this.working));
   readonly canApply = $derived(canApply(this.groups, this.rows, this.working));
   readonly problems = $derived(boardProblems(this.groups, this.rows));
   // Why Apply Goals is off, so a click that does nothing is never a mystery.
@@ -50,6 +56,8 @@ export class IepPlanBoardState {
     this.rows = result.data.items;
     this.week = result.data.week;
     this.weeks = result.data.weeks;
+    this.saved = result.data.groups;
+    this.editing = null;
     this.status = LoadStatus.OK;
   }
 
@@ -136,11 +144,11 @@ export class IepPlanBoardState {
   }
 
   available(key: string) {
-    return availableFor(this.groups, key, this.rows);
+    return key === EDIT_GROUP_KEY ? availableForEdit(this.saved, this.editing?.id ?? null, this.rows) : availableFor(this.groups, key, this.rows);
   }
 
-  restCount() {
-    return restRows(this.groups, this.rows).length;
+  restCount(key: string = "") {
+    return key === EDIT_GROUP_KEY ? (this.editing?.group.student_ids.length ?? 0) : restRows(this.groups, this.rows).length;
   }
 
   addGroup() {
@@ -152,20 +160,58 @@ export class IepPlanBoardState {
     this.groups = this.groups.filter((group) => group.key !== key || group.is_rest);
   }
 
+  // A change to one group, whether it is a group still to be written or the one being edited.
+  #change(key: string, change: (group: BoardGroup) => BoardGroup) {
+    if (key === EDIT_GROUP_KEY) {
+      if (this.editing) this.editing = { ...this.editing, group: change(this.editing.group) };
+      return;
+    }
+    this.groups = this.groups.map((group) => (group.key === key ? change(group) : group));
+  }
+
   setStudents(key: string, ids: readonly string[]) {
-    this.groups = withStudents(this.groups, key, ids);
+    if (key === EDIT_GROUP_KEY) this.#change(key, (group) => ({ ...group, student_ids: [...ids] }));
+    else this.groups = withStudents(this.groups, key, ids);
   }
 
   addGoal(key: string) {
-    this.groups = this.groups.map((group) => (group.key === key && canAddBoardGoal(group) ? { ...group, goals: [...group.goals, { key: `goal-${this.#next++}`, form: emptyGoalForm() }] } : group));
+    this.#change(key, (group) => (canAddBoardGoal(group) ? { ...group, goals: [...group.goals, { key: `goal-${this.#next++}`, form: emptyGoalForm() }] } : group));
   }
 
   removeGoal(key: string, goalKey: string) {
-    this.groups = this.groups.map((group) => (group.key === key && group.goals.length > 1 ? { ...group, goals: group.goals.filter((goal) => goal.key !== goalKey) } : group));
+    this.#change(key, (group) => (group.goals.length > 1 ? { ...group, goals: group.goals.filter((goal) => goal.key !== goalKey) } : group));
   }
 
   setPoints(key: string, goalKey: string, field: "goal_points" | "strategy_points", points: string[]) {
-    this.groups = this.groups.map((group) => (group.key === key ? { ...group, goals: group.goals.map((goal) => (goal.key === goalKey ? { ...goal, form: { ...goal.form, [field]: points } } : goal)) } : group));
+    this.#change(key, (group) => ({ ...group, goals: group.goals.map((goal) => (goal.key === goalKey ? { ...goal, form: { ...goal.form, [field]: points } } : goal)) }));
+  }
+
+  openEdit(info: IepPlanBoardGroupInfo) {
+    if (!info.id || !info.editable) return;
+    this.editing = { id: info.id, group: groupFormOf(info) };
+    this.#baseline.reset();
+    this.refusal = null;
+  }
+
+  cancelEdit() {
+    this.editing = null;
+  }
+
+  // Asks first, since the goals of many students change at once; then the board of the week is read again.
+  async saveEdit() {
+    const editing = this.editing;
+    if (!editing || !this.canSaveEdit) return;
+    const sure = await confirm.ask({ title: IepPlanBoardText.SAVE_GROUP, message: `${IepPlanBoardText.SAVE_GROUP_MESSAGE} (${editing.group.student_ids.length})`, confirmLabel: IepPlanBoardText.SAVE_GROUP });
+    if (!sure) return;
+    this.working = true;
+    const result = await editIepPlanBoardGroup(editing.id, groupRequestOf(this.month, editing.group));
+    this.working = false;
+    if (result.status !== LoadStatus.OK) {
+      toast.error("message" in result ? result.message : IepPlanBoardText.GROUP_NOT_SAVED);
+      return;
+    }
+    toast.success(IepPlanBoardText.GROUP_SAVED);
+    await this.load();
   }
 
   // Asks before the plans are written, since many plans change at once; then applies and reads the month again.

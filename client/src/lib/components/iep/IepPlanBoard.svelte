@@ -11,6 +11,7 @@
   import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, canAddGroup, canDecideRow, canDecidePlans, canEditRow, canSubmitAll, canApproveAll, canWritePlans, monthOptions, revisionListGroups, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
+  import IepPlanBoardSaved from "./IepPlanBoardSaved.svelte";
   import IepWeekNarrative from "./IepWeekNarrative.svelte";
   import IepWeekSend from "./IepWeekSend.svelte";
   import IepWeekScoring from "./IepWeekScoring.svelte";
@@ -89,6 +90,7 @@
         </div>
         <p>{IepPlanBoardText.GROUPS_HINT}</p>
       </div>
+      <IepPlanBoardSaved {board} />
       {#each board.groups as group, index (group.key)}
         <IepPlanBoardGroup {board} {group} title={group.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${index}`} />
       {/each}
