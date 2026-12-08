@@ -10,25 +10,22 @@
   let { evidence }: { evidence: Evidence } = $props();
 
   const T = IepWeeklySectionText;
-  type GoalField = { key: "goal" | "strategy" | "score" | "outcome" | "achieved"; label: string };
-  const goalFields: readonly GoalField[] = [
-    { key: "goal", label: T.COL_GOAL },
-    { key: "strategy", label: T.COL_STRATEGY },
-    { key: "score", label: T.COL_SCORE },
-    { key: "outcome", label: T.COL_OUTCOME },
-    { key: "achieved", label: T.COL_ACHIEVED },
-  ];
   const LABEL_WIDTH = "9rem";
   const noteColumns: readonly TableColumn[] = [
     { key: "field", label: T.COL_FIELD, width: LABEL_WIDTH },
     { key: "value", label: T.COL_VALUE },
   ];
   const rows = $derived(weeklyGoalRows(evidence));
-  // A column for each goal and a row for each thing written about it, as the outcome of the week is read.
-  const goalColumns = $derived<readonly TableColumn[]>([
-    { key: "field", label: T.COL_FIELD, width: LABEL_WIDTH },
-    ...rows.map((row, index) => ({ key: row.key, label: `${T.GOAL_NAME} ${row.number ?? index + 1}` })),
-  ]);
+  // A row for each goal and a column for each thing written about it; many goals only make the table longer.
+  const SMALL = "6rem";
+  const goalColumns: readonly TableColumn[] = [
+    { key: "number", label: T.GOAL_NAME, width: LABEL_WIDTH },
+    { key: "goal", label: T.COL_GOAL },
+    { key: "strategy", label: T.COL_STRATEGY },
+    { key: "score", label: T.COL_SCORE, width: SMALL },
+    { key: "outcome", label: T.COL_OUTCOME },
+    { key: "achieved", label: T.COL_ACHIEVED, width: SMALL },
+  ];
   const text = (value: string | null | undefined) => (value && value.trim() !== "" ? value : T.NOTHING);
   const notes = $derived([
     { key: "strengths", label: T.STRENGTHS, value: evidence.strengths },
@@ -39,19 +36,16 @@
 </script>
 
 <div class="tables">
-  <Table columns={goalColumns} rows={goalFields} rowKey={(field) => field.key} caption={T.COL_GOAL} stackOnMobile={false} stickyFirst>
-    {#snippet cell(field, column)}
-      {@const row = rows.find((item) => item.key === column.key)}
-      {#if column.key === "field"}
-        <strong>{field.label}</strong>
-      {:else if !row}
-        {T.NOTHING}
-      {:else if field.key === "score"}
+  <Table columns={goalColumns} {rows} rowKey={(row) => row.key} caption={T.COL_GOAL} stackOnMobile={false} stickyFirst>
+    {#snippet cell(row, column)}
+      {#if column.key === "number"}
+        <strong>{T.GOAL_NAME} {row.number ?? rows.indexOf(row) + 1}</strong>
+      {:else if column.key === "score"}
         {row.score ?? T.NOTHING}
-      {:else if field.key === "achieved"}
+      {:else if column.key === "achieved"}
         {row.achieved ? T.YES : T.NO}
       {:else}
-        <ClampedText text={text(field.key === "goal" ? row.goal : field.key === "strategy" ? row.strategy : row.outcome)} lines={5} wide />
+        <ClampedText text={text(column.key === "goal" ? row.goal : column.key === "strategy" ? row.strategy : row.outcome)} lines={5} wide />
       {/if}
     {/snippet}
   </Table>
