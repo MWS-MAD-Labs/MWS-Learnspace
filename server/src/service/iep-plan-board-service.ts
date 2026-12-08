@@ -10,7 +10,6 @@ import { joinPoints } from "../utils/iep-points";
 import { serializable } from "../utils/iep-transaction";
 import type { IepBoardGoalsRequest, IepBoardGroupRequest, IepBoardQuery } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
-import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 import { IepService } from "./iep-service";
 import { goalIsIn, weekIn, weekUnitsOf, isOpenWeek } from "./iep-week-plan-service";
 
@@ -36,17 +35,13 @@ export class IepPlanBoardService {
     const goalRows = await prismaClient.iepGoal.findMany({
       where: { plan_id: { in: plans.map((plan) => plan.id) }, status: IepGoalStatus.ACTIVE },
       orderBy: { created_at: "asc" },
-      select: { id: true, plan_id: true, origin_goal_id: true, introduced_week: true, group_id: true, group: { select: { is_rest: true } }, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true } } },
+      select: { id: true, plan_id: true, introduced_week: true, group_id: true, group: { select: { is_rest: true } }, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true } } },
     });
     const noteRows = await prismaClient.iepPlanNote.findMany({ where: { plan_id: { in: plans.map((plan) => plan.id) }, resolved_at: null, week_starting: { not: null } }, orderBy: { created_at: "asc" }, select: { id: true, plan_id: true, goal_id: true, field: true, text: true, week_starting: true } });
     const rows: IepPlanBoardRow[] = [];
-    // The number of a goal is the same in every week and page: the one of the first goal of its chain.
-    const numberOf = new Map<string, number>();
     for (const student of students) {
       const plan = plans.find((item) => item.student_id === student.id);
       if (!plan) continue;
-      const numbers = await goalNumbersOf(prismaClient, student.id);
-      for (const goal of goalRows) if (goal.plan_id === plan.id) numberOf.set(goal.id, goalNumberOf(numbers, goal));
       // What would be carried in: the active goals of the last plan before it that had goals of its own.
       const before = await prismaClient.iepPlan.findFirst({ where: { student_id: student.id, period_start: { lt: plan.period_start }, goals: { some: {} } }, orderBy: { period_start: "desc" }, select: { id: true } });
       const previous = before ? await prismaClient.iepGoal.count({ where: { plan_id: before.id, status: IepGoalStatus.ACTIVE } }) : 0;
@@ -62,7 +57,7 @@ export class IepPlanBoardService {
         previous_goal_count: previous,
         week_status: weekRow?.status ?? IepWeekPlanStatus.DRAFT,
         week_version: weekRow?.version ?? 0,
-        week_goals: goalRows.filter((goal) => goal.plan_id === plan.id && goalIsIn(goal, plan, week)).map((goal) => ({ id: goal.id, goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "", introduced_week: formatIsoDate(goal.introduced_week ?? plan.period_start), number: numberOf.get(goal.id) ?? 1 })),
+        week_goals: goalRows.filter((goal) => goal.plan_id === plan.id && goalIsIn(goal, plan, week)).map((goal) => ({ id: goal.id, goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "", introduced_week: formatIsoDate(goal.introduced_week ?? plan.period_start) })),
         revision_notes: noteRows
           .filter((note) => note.plan_id === plan.id && formatIsoDate(note.week_starting!) === week)
           .map((note) => ({ id: note.id, goal_text: goalRows.find((goal) => goal.id === note.goal_id)?.versions[0]?.goal_text ?? null, field: note.field, text: note.text })),
@@ -76,7 +71,7 @@ export class IepPlanBoardService {
       week,
       weeks: first ? weekUnitsOf(first).map((unit) => unit.start) : [],
       items: rows,
-      groups: week ? IepPlanBoardService.groupsOf(rows, plans, goalRows, week, mine, numberOf) : [],
+      groups: week ? IepPlanBoardService.groupsOf(rows, plans, goalRows, week, mine) : [],
     };
   }
 
@@ -88,7 +83,6 @@ export class IepPlanBoardService {
     goalRows: { id: string; plan_id: string; introduced_week: Date | null; group_id: string | null; group: { is_rest: boolean } | null; versions: { goal_text: string; strategy_support: string }[] }[],
     week: string,
     mine: Set<string>,
-    numberOf: ReadonlyMap<string, number>,
   ): IepPlanBoardGroup[] {
     const groups = new Map<string, IepPlanBoardGroup>();
     for (const row of rows) {
@@ -108,7 +102,7 @@ export class IepPlanBoardService {
           found.students.push(row.student);
           found.editable = found.editable && editable;
         } else {
-          groups.set(key, { id: goals[0]!.group_id, is_rest: goals[0]!.group?.is_rest ?? false, students: [row.student], goals: goals.map((goal) => ({ goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "", number: numberOf.get(goal.id) ?? 1 })), editable });
+          groups.set(key, { id: goals[0]!.group_id, is_rest: goals[0]!.group?.is_rest ?? false, students: [row.student], goals: goals.map((goal) => ({ goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "" })), editable });
         }
       }
     }

@@ -229,14 +229,10 @@ export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[], writes:
   return [
     { key: "students", kind: "students", number: 0, label: IepPlanBoardText.COL_STUDENTS },
     { key: "status", kind: "status", number: 0, label: IepPlanBoardText.COL_STATUS },
-    ...Array.from({ length: most }, (_, index) => {
-      // A goal keeps the number it has for the student in every week, so the row is told by it, and by its place only when none is known.
-      const number = groups.find((group) => group.goals[index]?.number !== undefined)?.goals[index]?.number ?? index + 1;
-      return [
-        { key: `goal-${index}`, kind: "goal" as const, number, label: `${IepPlanBoardText.COL_GOAL} ${number}` },
-        { key: `strategy-${index}`, kind: "strategy" as const, number, label: `${IepPlanBoardText.COL_STRATEGY} ${number}` },
-      ];
-    }).flat(),
+    ...Array.from({ length: most }, (_, index) => [
+      { key: `goal-${index}`, kind: "goal" as const, number: index + 1, label: `${IepPlanBoardText.COL_GOAL} ${index + 1}` },
+      { key: `strategy-${index}`, kind: "strategy" as const, number: index + 1, label: `${IepPlanBoardText.COL_STRATEGY} ${index + 1}` },
+    ]).flat(),
     ...(withActions ? [{ key: "actions", kind: "actions" as const, number: 0, label: IepPlanBoardText.COL_ACTIONS }] : []),
   ];
 };
@@ -265,7 +261,7 @@ export const savedStudentsList = (info: IepPlanBoardGroupInfo, rows: readonly Ie
 // Students with nothing for the week, and those who only follow goals written in earlier weeks: neither is in a group written this week.
 export const withoutGoals = (rows: readonly IepPlanBoardRow[]) => rows.filter((row) => row.week_goals.length === 0);
 // The goals of earlier weeks that still go on this week, each told once with the week it began in and the students who follow it.
-export type CarriedGoal = { key: string; number: number; goal_text: string; strategy_support: string; since: string; students: IepPlanBoardRow["student"][] };
+export type CarriedGoal = { key: string; goal_text: string; strategy_support: string; since: string; students: IepPlanBoardRow["student"][] };
 export function carriedGoals(rows: readonly IepPlanBoardRow[], week: string | null): CarriedGoal[] {
   if (!week) return [];
   const found = new Map<string, CarriedGoal>();
@@ -274,13 +270,11 @@ export function carriedGoals(rows: readonly IepPlanBoardRow[], week: string | nu
       if (goal.introduced_week >= week) continue;
       const key = `${goal.introduced_week}\n${goal.goal_text}\n${goal.strategy_support}`;
       const known = found.get(key);
-      if (known) {
-        known.students.push(row.student);
-        known.number = Math.min(known.number, goal.number);
-      } else found.set(key, { key, number: goal.number, goal_text: goal.goal_text, strategy_support: goal.strategy_support, since: goal.introduced_week, students: [row.student] });
+      if (known) known.students.push(row.student);
+      else found.set(key, { key, goal_text: goal.goal_text, strategy_support: goal.strategy_support, since: goal.introduced_week, students: [row.student] });
     }
   }
-  return [...found.values()].sort((a, b) => a.number - b.number || a.since.localeCompare(b.since));
+  return [...found.values()].sort((a, b) => a.since.localeCompare(b.since));
 }
 export const namesList = (rows: readonly IepPlanBoardRow[]) => [{ items: rows.map((row) => ({ label: row.student.full_name })) }];
 

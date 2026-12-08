@@ -227,7 +227,7 @@ describe("the Plan tab", () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const goalId = "7a000000-0000-4000-8000-0000000000c1";
-    const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: "2026-12-07", number: 1 }] })];
+    const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: "2026-12-07" }] })];
     const groups = [info({ students: [{ id: A, full_name: "Alya Putri" }] })];
     const fetchMock = mockApi({
       [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows, groups })],
@@ -335,9 +335,6 @@ describe("the goals already written for the week", () => {
 
     expect(savedColumns(groups).map((column) => column.label)).toEqual(["Written", "Everyone", "Group 1"]);
     expect(savedFieldRows(groups, true, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal 1", "Strategy and Support 1", "Goal 2", "Strategy and Support 2", "Actions"]);
-    // A goal keeps its number for the student: a new goal after a carried one is Goal 2, not Goal 1.
-    const numbered = [info({ goals: [{ goal_text: "New", strategy_support: "S", number: 2 }] })];
-    expect(savedFieldRows(numbered, false, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal 2", "Strategy and Support 2"]);
   });
 
   it("has the row of actions only when a group has an action", () => {
@@ -451,7 +448,7 @@ describe("where the plans of a group stand", () => {
   });
 
   it("names the students with no goal this week, and tells the goals of earlier weeks once with who follows them", () => {
-    const goal = (id: string, introduced_week: string, number = 1) => ({ id, goal_text: "x", strategy_support: "y", introduced_week, number });
+    const goal = (id: string, introduced_week: string) => ({ id, goal_text: "x", strategy_support: "y", introduced_week });
     const mixed = [
       row(A, "Alya Putri"),
       row(B, "Budi Santoso", { week_goals: [goal("7a000000-0000-4000-8000-0000000000d2", "2026-12-07")] }),
@@ -461,15 +458,15 @@ describe("where the plans of a group stand", () => {
     expect(withoutGoals(mixed).map((item) => item.student.id)).toEqual([A]);
     const carried = carriedGoals(mixed, "2026-12-14");
     expect(carried).toHaveLength(1);
-    expect(carried[0]).toMatchObject({ since: "2026-12-07", number: 1 });
+    expect(carried[0]).toMatchObject({ since: "2026-12-07" });
     expect(carried[0]!.students.map((student) => student.id)).toEqual([B, C]);
     expect(carriedGoals(mixed, "2026-12-07")).toEqual([]);
     expect(carriedGoals(mixed, null)).toEqual([]);
   });
 
   it("sends a group's notes to each student's goal with the same words, and leaves out one who has none", () => {
-    const mine = row(A, "Alya Putri", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e1", goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: "2026-12-07", number: 1 }] });
-    const other = row(B, "Budi Santoso", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e2", goal_text: "Another goal", strategy_support: "Other", introduced_week: "2026-12-07", number: 1 }] });
+    const mine = row(A, "Alya Putri", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e1", goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: "2026-12-07" }] });
+    const other = row(B, "Budi Santoso", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e2", goal_text: "Another goal", strategy_support: "Other", introduced_week: "2026-12-07" }] });
     const group = groupRevisionOf("Everyone", info(), [mine, other]);
     const items = [{ goal_id: "goal-0", field: "GOAL" as never, text: "Be specific" }];
 
