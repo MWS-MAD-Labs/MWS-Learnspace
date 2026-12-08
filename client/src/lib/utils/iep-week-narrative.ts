@@ -93,8 +93,13 @@ export const insertAt = (text: string, start: number, end: number, token: string
 
 export type NarrativeField = "response_outcome" | "strengths" | "challenges" | "special_note";
 const FIELD_OF_ID: Record<string, NarrativeField> = { outcome: "response_outcome", strengths: "strengths", challenges: "challenges", note: "special_note" };
-// The group and the field a text box is for, from its id ("week-narrative-<group>-<field>").
-export function fieldOfId(id: string): { key: string; field: NarrativeField } | null {
+// The box a word goes into: a text of a group, or one point of its home-school points.
+export type NarrativeTarget = { key: string; field: NarrativeField } | { key: string; field: "home"; index: number };
+
+// The group and the field a box is for, from its id ("week-narrative-<group>-<field>", or "...-home-<point>" for a home-school point).
+export function fieldOfId(id: string): NarrativeTarget | null {
+  const home = /^week-narrative-(.+)-home-(\d+)$/.exec(id);
+  if (home) return { key: home[1]!, field: "home", index: Number(home[2]) };
   const match = /^week-narrative-(.+)-(outcome|strengths|challenges|note)$/.exec(id);
   return match ? { key: match[1]!, field: FIELD_OF_ID[match[2]!]! } : null;
 }

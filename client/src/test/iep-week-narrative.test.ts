@@ -27,6 +27,7 @@ describe("the groups of the week narrative", () => {
     expect(insertAt("ab", 1, 1, "X")).toEqual({ text: "aXb", caret: 2 });
     expect(fieldOfId("week-narrative-group-2-strengths")).toEqual({ key: "group-2", field: "strengths" });
     expect(fieldOfId("week-narrative-rest-note")).toEqual({ key: "rest", field: "special_note" });
+    expect(fieldOfId("week-narrative-rest-home-1")).toEqual({ key: "rest", field: "home", index: 1 });
     expect(fieldOfId("other")).toBeNull();
   });
 
@@ -172,6 +173,18 @@ describe("the outcome of the week", () => {
     await userEvent.click(screen.getByRole("button", { name: "{nick_name}" }));
 
     expect(screen.getByLabelText("Strengths Observed This Week")).toHaveValue("Calm and {nick_name}");
+  });
+
+  it("puts a word in the home-school point that was written in last, and not in the response", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data([], 1))] });
+    render(Narrative, { week });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Words About the Student" }));
+    await userEvent.click(screen.getByLabelText(/Home-School Connection Point 1/));
+    await userEvent.click(screen.getByRole("button", { name: "{nick_name}" }));
+
+    expect(screen.getByLabelText(/Home-School Connection Point 1/)).toHaveValue("{nick_name}");
+    expect(screen.getByLabelText("Response / Outcome")).toHaveValue("");
   });
 
   it("puts the teacher of a subject of the class in the words, and keeps Insert off until one is chosen", async () => {

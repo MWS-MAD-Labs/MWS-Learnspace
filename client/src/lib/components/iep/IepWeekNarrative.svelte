@@ -12,7 +12,8 @@
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepWeekNarrativeState } from "#lib/stores/iep-week-narrative.svelte.ts";
-  import { canAddNarrativeGroup, fieldOfId, insertAt, type NarrativeField } from "#lib/utils/iep-week-narrative.ts";
+  import { withPointChanged } from "#lib/utils/points.ts";
+  import { canAddNarrativeGroup, fieldOfId, insertAt, type NarrativeTarget } from "#lib/utils/iep-week-narrative.ts";
 
   // The response, strengths, challenges, note and home-school points of the week, written once for a group of students; #N is each nickname.
   // Read on the Plan tab, where an icon opens the page that writes it (href).
@@ -21,18 +22,24 @@
   let showPrevious = $state(false);
   const narrative = new IepWeekNarrativeState();
   narrative.onsaved = () => onsaved?.();
-  // The text box written in last, for the words about the student to go into.
-  let last = $state<{ key: string; field: NarrativeField } | null>(null);
+  // The box written in last, for the words about the student to go into: a text or a home-school point.
+  let last = $state<NarrativeTarget | null>(null);
   function remember(event: FocusEvent) {
-    if (event.target instanceof HTMLTextAreaElement) last = fieldOfId(event.target.id) ?? last;
+    if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) last = fieldOfId(event.target.id) ?? last;
   }
   function insert(token: string) {
-    const target = last ?? { key: narrative.shown[0]?.key ?? "", field: "response_outcome" as NarrativeField };
-    const id = `week-narrative-${target.key}-${target.field === "response_outcome" ? "outcome" : target.field === "special_note" ? "note" : target.field}`;
+    const target: NarrativeTarget = last ?? { key: narrative.shown[0]?.key ?? "", field: "response_outcome" };
+    const id =
+      target.field === "home"
+        ? `week-narrative-${target.key}-home-${target.index}`
+        : `week-narrative-${target.key}-${target.field === "response_outcome" ? "outcome" : target.field === "special_note" ? "note" : target.field}`;
     const box = document.getElementById(id);
-    if (!(box instanceof HTMLTextAreaElement)) return;
-    const next = insertAt(box.value, box.selectionStart, box.selectionEnd, token);
-    narrative.set(target.key, target.field, next.text);
+    if (!(box instanceof HTMLTextAreaElement || box instanceof HTMLInputElement)) return;
+    const next = insertAt(box.value, box.selectionStart ?? box.value.length, box.selectionEnd ?? box.value.length, token);
+    if (target.field === "home") {
+      const points = narrative.groups.find((group) => group.key === target.key)?.home_school_points ?? [];
+      narrative.setPoints(target.key, withPointChanged(points, target.index, next.text, LIMITS.IEP_HOME_POINT_MAX));
+    } else narrative.set(target.key, target.field, next.text);
     queueMicrotask(() => {
       box.focus();
       box.setSelectionRange(next.caret, next.caret);
