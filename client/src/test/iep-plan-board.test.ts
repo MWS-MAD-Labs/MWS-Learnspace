@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { groupsForReader, noNewGoals, weekStateOf, weekSegments } from "#lib/utils/iep-plan-board.ts";
+import { savedStackedRows, groupsForReader, noNewGoals, weekStateOf, weekSegments } from "#lib/utils/iep-plan-board.ts";
 import { schoolYearMonths } from "#lib/utils/school-date.ts";
 import { hasEntries, isFilled, canRemoveGroup, boardFromSaved, changedGroups, saveBlockers, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
@@ -134,6 +134,17 @@ describe("the progress of the weeks and the goals carried", () => {
 
   it("warns only when nothing new is written while goals are carried in", () => {
     expect([noNewGoals([], [{ active_goal_count: 1 }]), noNewGoals([], [{ active_goal_count: 0 }]), noNewGoals([{}], [{ active_goal_count: 1 }])]).toEqual([true, false, false]);
+  });
+});
+
+describe("the written groups one under the other", () => {
+  it("gives each group a title row, its students and goals, numbers a goal only in a group with more, and sets a group apart from the one before", () => {
+    const one = info({ id: "7a000000-0000-4000-8000-0000000000a1", is_rest: false, goals: [{ goal_text: "First goal", strategy_support: "Cards" }, { goal_text: "Second goal", strategy_support: "Songs" }] as never });
+    const two = info({ id: "7a000000-0000-4000-8000-0000000000a2", is_rest: false, goals: [{ goal_text: "Another", strategy_support: "Games" }] as never });
+    const rows = savedStackedRows([one, two]);
+
+    expect(rows.map((row) => row.label)).toEqual(["Group 1", "Students", "Goal 1", "Strategy and Support", "Goal 2", "Strategy and Support", "Group 2", "Students", "Goal", "Strategy and Support"]);
+    expect(rows.filter((row) => row.start).map((row) => row.label)).toEqual(["Group 2"]);
   });
 });
 

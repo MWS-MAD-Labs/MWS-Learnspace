@@ -3420,6 +3420,7 @@ export enum IepPlanBoardText {
   SUBMIT = "Submit For Review",
   SUBMIT_ALL = "Submit All",
   SAVED_CAPTION = "Goals written for the week",
+  COL_GOALS = "Goals",
   COL_FIELD = "Written",
   COL_ACTIONS = "Actions",
   COL_GROUP = "Group",

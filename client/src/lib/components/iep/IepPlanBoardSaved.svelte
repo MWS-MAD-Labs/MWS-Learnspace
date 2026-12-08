@@ -3,7 +3,7 @@
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, groupsForReader, namesList, savedColumns, savedFieldRows, savedGroupKey, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, groupsForReader, namesList, SAVED_STACKED_COLUMNS, savedStackedRows, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepPlanBoardCarried from "./IepPlanBoardCarried.svelte";
 
@@ -13,49 +13,34 @@
 
   // The coordinator sees the plans that were sent; the notes of students without goals are the teacher's.
   const shown = $derived(groupsForReader(board.saved, board.rows, writes));
-  const columns = $derived(savedColumns(shown));
-  const fields = $derived(savedFieldRows(shown));
+  const rows = $derived(savedStackedRows(shown));
   const missing = $derived(writes ? withoutGoals(board.rows) : []);
 </script>
 
 {#if shown.length === 0}
   <EmptyState title={writes ? IepPlanBoardText.NO_GOALS_WRITTEN : IepPlanBoardText.NONE_SENT} />
 {:else}
-  <Table columns={columns} rows={fields} rowKey={(field) => field.key} caption={IepPlanBoardText.SAVED_CAPTION} stackOnMobile={false} stickyFirst>
-    {#snippet header(column)}
-      {@const group = shown.find((info, at) => savedGroupKey(info, at) === column.key)}
-      {#if group && decides}
-        {@const waiting = groupDecidable(group, board.rows, permissions).length}
-        <div class="head">
-          <span>{column.label}</span>
-          <span class="acts">
-            <Button label={IepPlanBoardText.APPROVE} ariaLabel="{IepPlanBoardText.APPROVE}: {column.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(group, permissions)} />
-            <Button label={IepPlanBoardText.REQUEST_REVISION} ariaLabel="{IepPlanBoardText.REQUEST_REVISION}: {column.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(column.label, group, permissions)} />
-          </span>
-        </div>
-      {:else}
-        {column.label}
-      {/if}
-    {/snippet}
-    {#snippet cell(field, column)}
-      {@const index = shown.findIndex((info, at) => savedGroupKey(info, at) === column.key)}
-      {@const group = shown[index]}
+  <Table columns={SAVED_STACKED_COLUMNS} {rows} rowKey={(row) => row.key} rowClass={(row) => (row.start ? "start" : undefined)} caption={IepPlanBoardText.SAVED_CAPTION} stackOnMobile={false} stickyFirst>
+    {#snippet cell(row, column)}
       {#if column.key === "field"}
-        <strong>{field.label}</strong>
-      {:else if !group}
-        {IepPlanBoardText.NOTHING}
-      {:else if field.kind === "students"}
-        <ListPopover id="saved-{column.key}" label={String(group.students.length)} dialogLabel="{IepPlanBoardText.STUDENTS_OF_GROUP} {column.label}" groups={savedStudentsList(group, board.rows)} />
-      {:else if field.kind === "status"}
-        {@const status = groupStatus(group, board.rows)}
-        <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
+        <strong>{row.label}</strong>
+      {:else if row.kind === "title"}
+        {@const status = groupStatus(row.group, board.rows)}
+        <div class="head">
+          <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
+          {#if decides}
+            {@const waiting = groupDecidable(row.group, board.rows, permissions).length}
+            <span class="acts">
+              <Button label={IepPlanBoardText.APPROVE} ariaLabel="{IepPlanBoardText.APPROVE}: {row.title}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(row.group, permissions)} />
+              <Button label={IepPlanBoardText.REQUEST_REVISION} ariaLabel="{IepPlanBoardText.REQUEST_REVISION}: {row.title}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(row.title, row.group, permissions)} />
+            </span>
+          {/if}
+        </div>
+      {:else if row.kind === "students"}
+        <ListPopover id="saved-{row.key}" label={String(row.group.students.length)} dialogLabel="{IepPlanBoardText.STUDENTS_OF_GROUP} {row.title}" groups={savedStudentsList(row.group, board.rows)} />
       {:else}
-        {@const goal = group.goals[field.number - 1]}
-        {#if goal}
-          <ClampedText text={field.kind === "goal" ? goal.goal_text : goal.strategy_support} lines={5} wide />
-        {:else}
-          {IepPlanBoardText.NOTHING}
-        {/if}
+        {@const goal = row.group.goals[row.goal]}
+        <ClampedText text={goal ? (row.kind === "goal" ? goal.goal_text : goal.strategy_support) : IepPlanBoardText.NOTHING} lines={5} wide />
       {/if}
     {/snippet}
   </Table>
@@ -66,6 +51,11 @@
 <IepPlanBoardCarried rows={board.rows} week={board.week} />
 
 <style lang="scss">
+  // Each group begins under a heavier line, so one group is not read as part of another.
+  :global(tr.start > td),
+  :global(tr.start > th) {
+    border-top: 2px solid var(--color-border);
+  }
 
 
   .head {

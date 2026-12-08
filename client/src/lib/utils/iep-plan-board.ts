@@ -376,3 +376,25 @@ export const carriedFieldRows = (goals: readonly CarriedGoal[]): CarriedField[] 
       { key: `students-${goal.key}`, label: IepPlanBoardText.CARRIED_STUDENTS, kind: "students" as const, text: "", start: false, goal },
     ];
   });
+
+// The written groups one under the other in one column, as the goals carried in are read: a row with the group and where its plans stand, then its students and each
+// of its goals with the strategy. Only the goal is numbered, and only when the group has more than one; `start` marks where a group begins, after the first.
+export type SavedRow = { key: string; kind: "title" | "students" | "goal" | "strategy"; label: string; group: IepPlanBoardGroupInfo; title: string; goal: number; start: boolean };
+export const savedStackedRows = (groups: readonly IepPlanBoardGroupInfo[]): SavedRow[] =>
+  groups.flatMap((group, index) => {
+    const key = savedGroupKey(group, index);
+    const title = savedGroupTitle(groups, index);
+    const base = { group, title, goal: 0, start: false };
+    return [
+      { ...base, key: `${key}:title`, kind: "title" as const, label: title, start: index > 0 },
+      { ...base, key: `${key}:students`, kind: "students" as const, label: IepPlanBoardText.COL_STUDENTS },
+      ...group.goals.flatMap((_goal, at) => [
+        { ...base, key: `${key}:goal-${at}`, kind: "goal" as const, label: group.goals.length > 1 ? `${IepPlanBoardText.COL_GOAL} ${at + 1}` : IepPlanBoardText.COL_GOAL, goal: at },
+        { ...base, key: `${key}:strategy-${at}`, kind: "strategy" as const, label: IepPlanBoardText.COL_STRATEGY, goal: at },
+      ]),
+    ];
+  });
+export const SAVED_STACKED_COLUMNS: TableColumn[] = [
+  { key: "field", label: IepPlanBoardText.COL_FIELD, width: "9rem" },
+  { key: "value", label: IepPlanBoardText.COL_GOALS },
+];
