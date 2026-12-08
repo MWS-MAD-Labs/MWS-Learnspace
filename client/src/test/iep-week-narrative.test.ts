@@ -105,6 +105,17 @@ describe("the outcome of the week", () => {
 
   const saved = [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "Greeted a classmate", strengths: "", challenges: "", special_note: null, home_school_points: ["Practice"] }];
 
+  it("is only read once every student was sent: the saved table stays, with no Edit, no form and no Save", async () => {
+    const sent = { ...data(saved, 1), students: data().students.map((student) => ({ ...student, locked: true })) };
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(sent)] });
+    render(Narrative, { week });
+
+    expect(await screen.findByText("Greeted a classmate")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save Outcome" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
   it("reads what is saved as a table with a column for each group, with a dash for what is empty, and Edit opens the form and Cancel puts it back", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data(saved, 1))] });
     render(Narrative, { week });

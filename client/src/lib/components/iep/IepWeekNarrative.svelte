@@ -38,20 +38,20 @@
     { value: IepBoardMode.EVERYONE, label: IepWeekNarrativeText.MODE_EVERYONE },
     { value: IepBoardMode.GROUPS, label: IepWeekNarrativeText.MODE_GROUPS },
   ];
+  // Once every student of the week was sent nothing is written here any more: the outcome is only read.
+  const allLocked = $derived(!!narrative.data && narrative.data.students.length > 0 && narrative.data.students.every((student) => student.locked));
   $effect(() => {
     const current = week;
     untrack(() => void narrative.load(current));
   });
 </script>
 
-<!-- Once every student of the week was sent, nothing is written here any more: the card goes away and the week is read in the Weekly tab. -->
-{#if !(narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0 && narrative.data.students.every((student) => student.locked))}
 <section class="narrative" aria-label={IepWeekNarrativeText.TITLE} onfocusin={remember}>
   <div class="head">
     <h2>{IepWeekNarrativeText.TITLE}</h2>
-    {#if narrative.status === LoadStatus.OK && narrative.viewing}
+    {#if narrative.status === LoadStatus.OK && narrative.viewing && !allLocked}
       <IconButton label={IepWeekNarrativeText.EDIT} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => narrative.edit()} />
-    {:else if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
+    {:else if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0 && !allLocked}
       <div class="controls">
         <SegmentedControl id="iep-narrative-mode" legend={IepWeekNarrativeText.MODE_LEGEND} options={modes} value={narrative.mode} onchange={(value) => narrative.setMode(value)} />
         {#if narrative.mode === IepBoardMode.GROUPS && canAddNarrativeGroup(narrative.groups)}
@@ -69,8 +69,8 @@
     <ErrorState title={IepWeekNarrativeText.FAILED} onretry={() => void narrative.load(week)} />
   {:else if !narrative.data || narrative.data.students.length === 0}
     <EmptyState title={IepWeekNarrativeText.NONE} />
-  {:else if narrative.viewing}
-    <IepWeekNarrativeSaved rows={narrative.savedRows} />
+  {:else if narrative.viewing || allLocked}
+    {#if narrative.savedRows.length > 0}<IepWeekNarrativeSaved rows={narrative.savedRows} />{:else}<EmptyState title={IepWeekNarrativeText.NONE} />{/if}
   {:else}
     <NarrativeWords oninsert={insert} />
     {#each narrative.shown as group, index (group.key)}
@@ -101,7 +101,6 @@
     </div>
   {/if}
 </section>
-{/if}
 {#if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
   <IepWeekPhotos {week} students={narrative.data.students} onchange={onphotos} />
 {/if}
