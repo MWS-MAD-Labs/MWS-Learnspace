@@ -51,11 +51,11 @@ describe("where the week stands", () => {
 });
 
 describe("/iep/students/[id]/evidence, to read", () => {
-  it("shows the goals as a table with a column for each goal, and the notes with the points for the home", async () => {
+  it("shows the goals as a table with each goal under the one before, and the notes with the points for the home", async () => {
     await open(evidenceWeek({ entries: [evidenceEntry()], strengths: "Warm and eager", challenges: "A reminder at the door", home_school_points: ["Practise names at dinner", "Read together"], review_status: "APPROVED", state: IepEvidenceState.SUBMITTED }));
 
     expect(screen.getByText("Approved")).toBeInTheDocument();
-    expect(screen.getByText("Goal 1")).toBeInTheDocument();
+    expect(screen.getByText("Goal")).toBeInTheDocument();
     expect(screen.getByText("Greets a classmate by name")).toBeInTheDocument();
     expect(screen.getByText("Greeted two classmates with a prompt")).toBeInTheDocument();
     expect(screen.getByText("Warm and eager")).toBeInTheDocument();

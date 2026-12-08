@@ -4,22 +4,27 @@ import IepWeeklyTables from "#lib/components/iep/IepWeeklyTables.svelte";
 import { evidenceEntry, evidenceGoal, evidenceWeek } from "./iep-evidence-fixtures.ts";
 
 const SECOND = "7a000000-0000-4000-8000-0000000000c2";
+const labels = () => within(screen.getByRole("table")).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0]?.textContent?.trim());
 
-describe("the goals of the week as a table", () => {
-  it("has a row for each goal and the things written side by side", () => {
+describe("the week as one table like the Plan", () => {
+  it("puts each goal under the one before in a table of what is written and its words, then the notes", () => {
     const week = evidenceWeek({
       goals: [evidenceGoal({ number: 1 }), evidenceGoal({ id: SECOND, number: 2, goal_text: "Second goal" })],
       entries: [evidenceEntry({ score: 4 }), evidenceEntry({ goal_id: SECOND, score: 3, achievement_confirmed: true })],
     });
     render(IepWeeklyTables, { evidence: week });
 
-    const table = screen.getAllByRole("table")[0]!;
-    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent?.trim())).toEqual(["Goal", "Goal", "Strategy and Support", "Score", "Response / Outcome", "Achieved"]);
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getByText("Goal 1")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("Goal 2")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("3")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("Yes")).toBeInTheDocument();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(within(screen.getByRole("table")).getAllByRole("columnheader").map((cell) => cell.textContent?.trim())).toEqual(["Written", "Week"]);
+    expect(labels().slice(0, 6)).toEqual(["Goal 1", "Strategy and Support 1", "Score 1", "Response / Outcome 1", "Achieved 1", "Goal 2"]);
+    expect(labels().slice(-4)).toEqual(["Strengths", "Challenges", "Special Note", "Home-School"]);
+    expect(screen.getByText("Second goal")).toBeInTheDocument();
+    expect(screen.getByText("Yes")).toBeInTheDocument();
+  });
+
+  it("does not number a single goal", () => {
+    render(IepWeeklyTables, { evidence: evidenceWeek() });
+
+    expect(labels()[0]).toBe("Goal");
   });
 });

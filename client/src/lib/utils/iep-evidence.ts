@@ -313,3 +313,31 @@ export function weeklyGoalRows(evidence: Pick<Evidence, "goals" | "entries">): W
   }
   return rows;
 }
+
+export type WeeklyFieldKind = "text" | "score" | "achieved" | "points";
+export type WeeklyField = { key: string; label: string; kind: WeeklyFieldKind; text: string; score: number | null; achieved: boolean; points: readonly string[] };
+
+// The week as rows to read, as the Plan reads its goals: each goal with its strategy, score, outcome and whether it was achieved, one under the other, then the notes of the week.
+// A goal is numbered only when there is more than one.
+export function weeklyFieldRows(evidence: Pick<Evidence, "goals" | "entries" | "strengths" | "challenges" | "special_note" | "home_school_points">): WeeklyField[] {
+  const goals = weeklyGoalRows(evidence);
+  const base = { text: "", score: null, achieved: false, points: [] as readonly string[] };
+  const fields: WeeklyField[] = [];
+  goals.forEach((row, index) => {
+    const n = goals.length > 1 ? ` ${row.number ?? index + 1}` : "";
+    fields.push(
+      { ...base, key: `goal-${row.key}`, label: `${IepWeeklySectionText.COL_GOAL}${n}`, kind: "text", text: row.goal },
+      { ...base, key: `strategy-${row.key}`, label: `${IepWeeklySectionText.COL_STRATEGY}${n}`, kind: "text", text: row.strategy },
+      { ...base, key: `score-${row.key}`, label: `${IepWeeklySectionText.COL_SCORE}${n}`, kind: "score", score: row.score },
+      { ...base, key: `outcome-${row.key}`, label: `${IepWeeklySectionText.COL_OUTCOME}${n}`, kind: "text", text: row.outcome },
+      { ...base, key: `achieved-${row.key}`, label: `${IepWeeklySectionText.COL_ACHIEVED}${n}`, kind: "achieved", achieved: row.achieved },
+    );
+  });
+  fields.push(
+    { ...base, key: "strengths", label: IepWeeklySectionText.STRENGTHS, kind: "text", text: evidence.strengths ?? "" },
+    { ...base, key: "challenges", label: IepWeeklySectionText.CHALLENGES, kind: "text", text: evidence.challenges ?? "" },
+    { ...base, key: "special", label: IepWeeklySectionText.SPECIAL_NOTE, kind: "text", text: evidence.special_note ?? "" },
+    { ...base, key: "home", label: IepWeeklySectionText.HOME_SCHOOL, kind: "points", points: evidence.home_school_points },
+  );
+  return fields;
+}

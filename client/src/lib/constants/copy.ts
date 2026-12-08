@@ -2006,6 +2006,7 @@ export enum IepWeeklySectionText {
   COL_ACHIEVED = "Achieved",
   COL_FIELD = "Written",
   COL_VALUE = "Notes",
+  COL_WEEK = "Week",
   YES = "Yes",
   NO = "No",
   NOTHING = "-",
