@@ -249,8 +249,7 @@ describe("the Plan tab", () => {
     });
     render(Board);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Group Actions: Everyone" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Request Revision" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Request Revision: Everyone" }));
     const sendBack = await screen.findByRole("button", { name: "Send Back" });
     expect(sendBack).toBeDisabled();
     expect(within(screen.getByRole("dialog")).getByText("Picture cards")).toBeInTheDocument();
@@ -358,16 +357,7 @@ describe("the goals already written for the week", () => {
     const groups = [info({ goals: [{ goal_text: "One", strategy_support: "A" }, { goal_text: "Two", strategy_support: "B" }] }), info({ id: G2, is_rest: false })];
 
     expect(savedColumns(groups).map((column) => column.label)).toEqual(["Written", "Everyone", "Group 1"]);
-    expect(savedFieldRows(groups, true, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal", "Strategy and Support", "Goal", "Strategy and Support", "Actions"]);
-  });
-
-  it("has the row of actions only when a group has an action", () => {
-    const locked = [info({ editable: false })];
-
-    expect(savedFieldRows(locked, true, false).map((field) => field.key)).not.toContain("actions");
-    expect(savedFieldRows(locked, false, true).map((field) => field.key)).toContain("actions");
-    expect(savedFieldRows([info()], true, false).map((field) => field.key)).toContain("actions");
-    expect(savedFieldRows([info()], false, false).map((field) => field.key)).not.toContain("actions");
+    expect(savedFieldRows(groups).map((field) => field.label)).toEqual(["Students", "Status", "Goal", "Strategy and Support", "Goal", "Strategy and Support"]);
   });
 
   it("shows a table of the goals written for the week to read, with no Edit Group for the SE teacher", async () => {

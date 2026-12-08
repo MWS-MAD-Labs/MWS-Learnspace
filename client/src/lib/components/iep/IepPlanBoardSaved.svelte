@@ -1,8 +1,9 @@
 <script lang="ts">
-  import ActionsMenu from "#lib/components/ui/ActionsMenu.svelte";
-  import { Badge, EmptyState, ListPopover, Table } from "#lib/components/ui/index.ts";
+  import { Check, MessageSquareWarning } from "@lucide/svelte";
+  import { Badge, EmptyState, IconButton, ListPopover, Table } from "#lib/components/ui/index.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-    import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
   import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, namesList, savedColumns, savedFieldRows, savedGroupKey, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepPlanBoardCarried from "./IepPlanBoardCarried.svelte";
@@ -12,7 +13,7 @@
   let { board, writes, decides, permissions }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[] } = $props();
 
   const columns = $derived(savedColumns(board.saved));
-  const fields = $derived(savedFieldRows(board.saved, false, decides));
+  const fields = $derived(savedFieldRows(board.saved));
   const missing = $derived(writes || decides ? withoutGoals(board.rows) : []);
 </script>
 
@@ -20,6 +21,19 @@
   <EmptyState title={IepPlanBoardText.NO_GOALS_WRITTEN} />
 {:else}
   <Table columns={columns} rows={fields} rowKey={(field) => field.key} caption={IepPlanBoardText.SAVED_CAPTION} stackOnMobile={false} stickyFirst>
+    {#snippet header(column)}
+      {@const group = board.saved.find((info, at) => savedGroupKey(info, at) === column.key)}
+      {#if group && decides}
+        {@const waiting = groupDecidable(group, board.rows, permissions).length}
+        <div class="head">
+          <span>{column.label}</span>
+          <IconButton label="{IepPlanBoardText.APPROVE}: {column.label}" icon={Check} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(group, permissions)} />
+          <IconButton label="{IepPlanBoardText.REQUEST_REVISION}: {column.label}" icon={MessageSquareWarning} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(column.label, group, permissions)} />
+        </div>
+      {:else}
+        {column.label}
+      {/if}
+    {/snippet}
     {#snippet cell(field, column)}
       {@const index = board.saved.findIndex((info, at) => savedGroupKey(info, at) === column.key)}
       {@const group = board.saved[index]}
@@ -32,20 +46,6 @@
       {:else if field.kind === "status"}
         {@const status = groupStatus(group, board.rows)}
         <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
-      {:else if field.kind === "actions"}
-        {#if decides}
-          {@const waiting = groupDecidable(group, board.rows, permissions).length}
-          <div class="end">
-            <ActionsMenu
-              id="group-actions-{column.key}"
-              label="{IepPlanBoardText.GROUP_ACTIONS}: {column.label}"
-              items={[
-                { label: IepPlanBoardText.APPROVE, disabled: waiting === 0 || board.acting !== null, action: () => void board.approveGroup(group, permissions) },
-                { label: IepPlanBoardText.REQUEST_REVISION, disabled: waiting === 0 || board.acting !== null, action: () => board.openRevision(column.label, group, permissions) },
-              ]}
-            />
-          </div>
-        {/if}
       {:else}
         {@const goal = group.goals[field.number - 1]}
         {#if goal}
@@ -65,9 +65,10 @@
 <style lang="scss">
 
 
-  .end {
+  .head {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   .note {
