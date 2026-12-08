@@ -93,7 +93,6 @@ describe("the layout of a student", () => {
     expect(within(tabs()!).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       [IepProgramTabLabel.OVERVIEW, "/iep"],
       [IepProgramTabLabel.STUDENTS, "/iep/students"],
-      [IepProgramTabLabel.NARRATIVE, "/iep/narrative"],
       [IepProgramTabLabel.WEEKLY, "/iep/weekly"],
       [IepProgramTabLabel.MONTHLY, "/iep/monthly"],
       [IepProgramTabLabel.MID_SEMESTER, "/iep/mid-semester"],

@@ -18,8 +18,8 @@ describe("the tabs of the IEP page", () => {
   it.each([
     ["a reader", [Permission.USE, Permission.IEP_READ]],
   ])("shows the overview, the students, the narrative and a list of each kind of report to %s", (_who, permissions) => {
-    expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.NARRATIVE, IepProgramTabLabel.WEEKLY, IepProgramTabLabel.MONTHLY, IepProgramTabLabel.MID_SEMESTER, IepProgramTabLabel.SEMESTER]);
-    expect(visibleIepTabs(permissions).map((tab) => tab.href)).toEqual(["/iep", "/iep/students", "/iep/narrative", "/iep/weekly", "/iep/monthly", "/iep/mid-semester", "/iep/semester"]);
+    expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.WEEKLY, IepProgramTabLabel.MONTHLY, IepProgramTabLabel.MID_SEMESTER, IepProgramTabLabel.SEMESTER]);
+    expect(visibleIepTabs(permissions).map((tab) => tab.href)).toEqual(["/iep", "/iep/students", "/iep/weekly", "/iep/monthly", "/iep/mid-semester", "/iep/semester"]);
   });
 
   it("shows the Plan tab, after the students, to the coordinator, who decides on the plans of the week", () => {
@@ -30,7 +30,7 @@ describe("the tabs of the IEP page", () => {
 
   it("shows the Plan tab, after the students, to the SE teacher", () => {
     const writer = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
-    expect(labels(writer)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.PLAN, IepProgramTabLabel.NARRATIVE, IepProgramTabLabel.WEEKLY, IepProgramTabLabel.MONTHLY, IepProgramTabLabel.MID_SEMESTER, IepProgramTabLabel.SEMESTER]);
+    expect(labels(writer)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.PLAN, IepProgramTabLabel.WEEKLY, IepProgramTabLabel.MONTHLY, IepProgramTabLabel.MID_SEMESTER, IepProgramTabLabel.SEMESTER]);
     expect(visibleIepTabs(writer)[2]!.href).toBe("/iep/plan");
     expect(labels([Permission.USE, Permission.IEP_READ])).not.toContain(IepProgramTabLabel.PLAN);
   });
