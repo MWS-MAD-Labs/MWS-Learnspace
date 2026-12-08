@@ -1,34 +1,21 @@
 <script lang="ts">
-  import { Pencil } from "@lucide/svelte";
   import ActionsMenu from "#lib/components/ui/ActionsMenu.svelte";
-  import { Badge, Button, EmptyState, IconButton, ListPopover, Table } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ListPopover, Table } from "#lib/components/ui/index.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
-  import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, namesList, savedColumns, savedFieldRows, savedGroupKey, savedGroupTitle, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
+    import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, namesList, savedColumns, savedFieldRows, savedGroupKey, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepPlanBoardCarried from "./IepPlanBoardCarried.svelte";
-  import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
 
   // The goals written for the week, a row for each goal: who follows them, where their plans stand, and what can be done to a group.
-  // The SE teacher edits a group on the page of the goals, for all its students at once, and only reads it on the Plan tab; the coordinator approves a group or sends it back.
-  let { board, writes, decides, permissions, canEdit = false }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[]; canEdit?: boolean } = $props();
+  // The SE teacher only reads it here: a group is changed on the page of the goals; the coordinator approves a group or sends it back.
+  let { board, writes, decides, permissions }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[] } = $props();
 
   const columns = $derived(savedColumns(board.saved));
-  const fields = $derived(savedFieldRows(board.saved, canEdit, decides));
-  const editingIndex = $derived(board.saved.findIndex((info) => board.editing !== null && info.id === board.editing.id));
+  const fields = $derived(savedFieldRows(board.saved, false, decides));
   const missing = $derived(writes || decides ? withoutGoals(board.rows) : []);
 </script>
 
-{#if board.editing && editingIndex >= 0}
-  <div class="edit">
-    <IepPlanBoardGroup {board} group={board.editing.group} title={savedGroupTitle(board.saved, editingIndex)} editing />
-    <div class="actions">
-      <Button label={IepPlanBoardText.CANCEL_EDIT} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={board.working} onclick={() => board.cancelEdit()} />
-      <Button label={IepPlanBoardText.SAVE_GROUP} size={ButtonSize.COMPACT} disabled={!board.canSaveEdit} loading={board.working} onclick={() => void board.saveEdit()} />
-    </div>
-  </div>
-{/if}
 {#if board.saved.length === 0}
   <EmptyState title={IepPlanBoardText.NO_GOALS_WRITTEN} />
 {:else}
@@ -46,9 +33,6 @@
         {@const status = groupStatus(group, board.rows)}
         <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
       {:else if field.kind === "actions"}
-        {#if canEdit && group.editable && group.id}
-          <div class="end"><IconButton label="{IepPlanBoardText.EDIT_GROUP} {column.label}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={board.editing !== null} onclick={() => board.openEdit(group)} /></div>
-        {/if}
         {#if decides}
           {@const waiting = groupDecidable(group, board.rows, permissions).length}
           <div class="end">
@@ -79,17 +63,7 @@
 <IepPlanBoardCarried rows={board.rows} week={board.week} />
 
 <style lang="scss">
-  .edit {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-  }
 
   .end {
     display: flex;
@@ -105,7 +79,4 @@
     font-size: var(--text-sm);
   }
 
-  :global(tr.editing) {
-    opacity: 0.6;
-  }
 </style>

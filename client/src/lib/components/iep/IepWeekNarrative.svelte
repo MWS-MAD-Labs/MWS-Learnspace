@@ -50,7 +50,7 @@
 <section class="narrative" aria-label={IepWeekNarrativeText.TITLE} onfocusin={remember}>
   <div class="head">
     <h2>{IepWeekNarrativeText.TITLE}</h2>
-    {#if narrative.status === LoadStatus.OK && narrative.viewing && !allLocked}
+    {#if narrative.status === LoadStatus.OK && narrative.viewing && !allLocked && !!narrative.data && narrative.data.students.length > 0}
       <IconButton label={IepWeekNarrativeText.EDIT} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => narrative.edit()} />
     {:else if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0 && !allLocked}
       <div class="controls">

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepPlanBoardGoalsPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
+import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
 import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
@@ -371,6 +371,34 @@ describe("the goals already written for the week", () => {
     expect(screen.queryByRole("button", { name: /^Edit Group/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Apply Goals" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add Goals" })).toBeInTheDocument();
+  });
+});
+
+describe("the goals already written, changed on the page of the goals", () => {
+  it("picks a written group in the same form, and sends its goals and its students with Save Goals", async () => {
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-07`;
+    const fetchMock = mockApi({
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info()] })],
+      [iepPlanBoardGroupPath(G1)]: [ok({ month, week, weeks: [week], items: [], groups: [info({ goals: [{ goal_text: "Greets a classmate by name", strategy_support: "Picture cards" }] })] })],
+    });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
+    render(Goals);
+
+    await userEvent.click(await screen.findByRole("button", { name: /Goals For/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Everyone" }));
+    const save = await screen.findByRole("button", { name: "Save Goals" });
+    expect(save).toBeDisabled();
+    await userEvent.type(screen.getAllByRole("textbox")[0]!, " by name");
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await waitFor(() => expect(confirm.request).not.toBeNull());
+    confirm.answer(true);
+
+    await waitFor(() => {
+      const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url, init]) => String(url).includes("/plan-board/groups/") && init?.method === "PUT");
+      expect(JSON.parse(String(put![1].body))).toMatchObject({ month, goals: [{ goal_points: ["Greets a classmate by name"] }] });
+    });
   });
 });
 

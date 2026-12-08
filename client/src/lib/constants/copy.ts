@@ -3365,6 +3365,8 @@ export enum IepPlanBoardText {
   LAST_MONTH = "Last Month",
   GROUPS_TITLE = "Goals for the Week",
   ADD_GOALS = "Add Goals",
+  WRITE_FOR = "Goals For",
+  NEW_GOALS = "New Goals",
   BACK_TO_PLAN = "Back to Plan",
   REST_NAME = "Everyone",
   GROUP_NAME = "Group",
