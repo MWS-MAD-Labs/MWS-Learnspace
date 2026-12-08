@@ -9,7 +9,7 @@
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, hasEditableRow, monthOptions, planGoalsRoute, planQuery, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import { canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, hasEditableRow, monthOptions, planGoalsRoute, planQuery, planStepRoute, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardSaved from "./IepPlanBoardSaved.svelte";
   import IepWeekNarrative from "./IepWeekNarrative.svelte";
@@ -24,7 +24,6 @@
   const writes = $derived(canWritePlans(permissions));
   const decides = $derived(canDecidePlans(permissions));
   // The scores, the words and the results of the week are done below the goals, once the plans are approved.
-  let photosVersion = $state(0);
   onMount(() => {
     const { month, week } = planQuery(page.url.searchParams);
     board.start(month, week);
@@ -61,7 +60,7 @@
       <IepPlanBoardSaved {board} {writes} {decides} {permissions} />
       {#if board.refusal}<p class="problem" role="alert">{board.refusal}</p>{/if}
     </div>
-    {#if writes && board.week}<IepWeekScoring week={board.week} onsaved={() => (photosVersion += 1)} /><IepWeekNarrative week={board.week} previous={board.weeks[board.weeks.indexOf(board.week) - 1] ?? null} onphotos={() => (photosVersion += 1)} onsaved={() => (photosVersion += 1)} /><IepWeekSend week={board.week} refresh={photosVersion} />{:else if decides && board.week}<IepWeekSend week={board.week} review />{/if}
+    {#if writes && board.week}<IepWeekScoring week={board.week} href={planStepRoute("scores", board.month, board.week)} /><IepWeekNarrative week={board.week} href={planStepRoute("outcome", board.month, board.week)} /><IepWeekSend week={board.week} />{:else if decides && board.week}<IepWeekSend week={board.week} review />{/if}
   {/if}
   {#if decides}<IepRevisionDialog {board} />{/if}
 </section>

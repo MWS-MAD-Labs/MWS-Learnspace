@@ -1,15 +1,20 @@
 <script lang="ts">
+  import { Pencil } from "@lucide/svelte";
+  import { goto } from "$app/navigation";
   import { untrack } from "svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepScoringText } from "#lib/constants/copy.ts";
   import { IepBoardMode } from "#lib/constants/iep.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepScoringState } from "#lib/stores/iep-scoring.svelte.ts";
   import { MIXED, NO_SCORE, SCORE_COLUMNS, everyoneOptions, everyoneScore, hasOpenScores, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
   import ClampedText from "./ClampedText.svelte";
 
   // The goals of the week: one score for everyone who follows a goal, or the students put in the box of the score they earned.
-  let { week, onsaved }: { week: string; onsaved?: () => void } = $props();
+  // Read on the Plan tab, where an icon opens the page that writes them (href).
+  let { week, onsaved, href = null }: { week: string; onsaved?: () => void; href?: string | null } = $props();
+  const reading = $derived(href !== null);
   const scoring = new IepScoringState();
   scoring.onsaved = () => onsaved?.();
   const modes = [
@@ -25,7 +30,11 @@
 <section class="scoring" aria-label={IepScoringText.TITLE}>
   <div class="head">
     <h2>{IepScoringText.TITLE}</h2>
-    {#if scoring.status === LoadStatus.OK && scoring.groups.length > 0}
+    {#if reading}
+      {#if scoring.status === LoadStatus.OK && scoring.groups.some(hasOpenScores)}
+        <IconButton label={IepScoringText.EDIT} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void goto(href!)} />
+      {/if}
+    {:else if scoring.status === LoadStatus.OK && scoring.groups.length > 0}
       <SegmentedControl id="iep-scoring-mode" legend={IepScoringText.MODE_LEGEND} options={modes} value={scoring.mode} onchange={(value) => (scoring.mode = value)} />
     {/if}
   </div>
@@ -36,7 +45,7 @@
   {:else if scoring.groups.length === 0}
     <EmptyState title={IepScoringText.NONE} />
   {:else}
-    <Table columns={SCORE_COLUMNS} rows={scoreRows(scoring.groups, scoring.mode)} rowKey={(row) => row.key} caption={IepScoringText.TITLE} rowClass={(row) => (row.item ? "student" : undefined)}>
+    <Table columns={SCORE_COLUMNS} rows={scoreRows(scoring.groups, reading ? IepBoardMode.GROUPS : scoring.mode)} rowKey={(row) => row.key} caption={IepScoringText.TITLE} rowClass={(row) => (row.item ? "student" : undefined)}>
       {#snippet cell(row, column)}
         {#if column.key === "number"}
           {row.item ? "" : row.number}
@@ -48,6 +57,9 @@
           {/if}
         {:else if row.item}
           {@const item = row.item}
+          {#if reading}
+            {scoring.draft[item.goal_id] ?? IepScoringText.NO_SCORE}
+          {:else}
           <Select
             id="score-{item.goal_id}"
             label="{IepScoringText.SCORE} {item.student.full_name}"
@@ -57,7 +69,8 @@
             disabled={item.locked}
             onchange={(value) => scoring.setStudent(item.goal_id, value === NO_SCORE ? null : Number(value))}
           />
-        {:else if scoring.mode === IepBoardMode.EVERYONE}
+          {/if}
+        {:else if !reading && scoring.mode === IepBoardMode.EVERYONE}
           {@const current = everyoneScore(row.group, scoring.draft)}
           <Select
             id="score-{row.group.items[0]!.goal_id}-everyone"
@@ -71,9 +84,11 @@
         {/if}
       {/snippet}
     </Table>
+    {#if !reading}
     {#if scoring.refusal}<p class="problem" role="alert">{scoring.refusal}</p>{/if}
     {#if scoring.saved}<p class="saved" role="status">{IepScoringText.SAVED}</p>{/if}
     <div class="save"><Button label={IepScoringText.SAVE} disabled={!scoring.canSave} loading={scoring.saving} onclick={() => void scoring.save()} /></div>
+    {/if}
   {/if}
 </section>
 

@@ -3456,6 +3456,7 @@ export enum IepPlanBoardText {
 
 export enum IepScoringText {
   TITLE = "Scores of the Week",
+  EDIT = "Edit Scores",
   LOADING = "Loading goals",
   MODE_LEGEND = "Scores For",
   MODE_EVERYONE = "Everyone",

@@ -135,6 +135,15 @@ describe("the outcome of the week", () => {
     expect((screen.getByLabelText("Response / Outcome") as HTMLTextAreaElement).value).toBe("");
   });
 
+  it("is only read on the Plan tab, with an icon to open the page that writes it and no form", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data([], 1))] });
+    render(Narrative, { week, href: "/iep/plan/outcome?month=2026-12" });
+
+    expect(await screen.findByRole("button", { name: "Edit Outcome" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Response / Outcome")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save Outcome" })).toBeNull();
+  });
+
   it("reads what is saved as a table with a column for each group, with a dash for what is empty, and Edit opens the form and Cancel puts it back", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data(saved, 1))] });
     render(Narrative, { week });

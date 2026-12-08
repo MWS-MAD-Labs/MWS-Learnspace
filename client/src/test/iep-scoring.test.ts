@@ -49,6 +49,15 @@ describe("the scoring of a week", () => {
   afterEach(() => vi.unstubAllGlobals());
   const week = "2026-12-07";
 
+  it("is only read on the Plan tab: the score of each student as text, an icon to open the page, and nothing to save", async () => {
+    mockApi({ [iepWeekScoresPath(week)]: [ok({ week_starting: week, groups: [GROUP] })] });
+    render(Scoring, { week, href: "/iep/plan/scores?month=2026-12" });
+
+    expect(await screen.findByRole("button", { name: "Edit Scores" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save Scores" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Per Group" })).toBeNull();
+  });
+
   it("keeps Save Scores off until a score changes, then saves the changes", async () => {
     const fetchMock = mockApi({
       [iepWeekScoresPath(week)]: [ok({ week_starting: week, groups: [GROUP] }), ok({ week_starting: week, groups: [GROUP] })],

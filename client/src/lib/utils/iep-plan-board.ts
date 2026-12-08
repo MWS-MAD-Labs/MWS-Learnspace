@@ -323,7 +323,8 @@ export const groupRequestOf = (month: string, group: BoardGroup): IepPlanBoardGr
 });
 
 // The goals of a week are written on a page of their own under the Plan tab; it carries the month and the week looked at.
-export const planGoalsRoute = (month: string, week: string | null) => `${IEP_PLAN_TAB}/goals?month=${encodeURIComponent(month)}${week ? `&week=${encodeURIComponent(week)}` : ""}`;
+export const planStepRoute = (step: "goals" | "scores" | "outcome", month: string, week: string | null) => `${IEP_PLAN_TAB}/${step}?month=${encodeURIComponent(month)}${week ? `&week=${encodeURIComponent(week)}` : ""}`;
+export const planGoalsRoute = (month: string, week: string | null) => planStepRoute("goals", month, week);
 export const planRoute = (month: string, week: string | null) => `${IEP_PLAN_TAB}?month=${encodeURIComponent(month)}${week ? `&week=${encodeURIComponent(week)}` : ""}`;
 
 // The month and the week an address asks for; what is not a month or a day is left out.
