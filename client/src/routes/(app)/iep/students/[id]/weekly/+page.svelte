@@ -3,7 +3,7 @@
   import { page } from "$app/state";
   import IepReportPanel from "#lib/components/iep/IepReportPanel.svelte";
   import IepWeekReviewBar from "#lib/components/iep/IepWeekReviewBar.svelte";
-  import EvidencePage from "../evidence/+page.svelte";
+  import IepWeekDocument from "#lib/components/iep/IepWeekDocument.svelte";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
 
@@ -32,9 +32,9 @@
 {/snippet}
 
 {#snippet review()}
-  <IepWeekReviewBar state={reportState} {studentId} />
+  <IepWeekReviewBar state={reportState} {studentId} narrative={false} />
 {/snippet}
 
 {#if design}
-  <EvidencePage {report} {review} />
+  <IepWeekDocument {report} {review} />
 {/if}

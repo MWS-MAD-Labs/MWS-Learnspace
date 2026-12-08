@@ -6,7 +6,7 @@ import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath,
 import { ButtonLabel, IepPlanText, IepProgramTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, IEP_STUDENTS_TAB, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
+import { iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, IEP_STUDENTS_TAB, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
 import { iepPlanRoute } from "#lib/utils/iep.ts";
 import { addDays } from "#lib/utils/school-date.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -104,7 +104,7 @@ describe("the layout of a student", () => {
   it.each([
     [iepStudentRoute(IEP_STUDENT_ID), IepProgramTabLabel.STUDENTS],
     [iepWeeklyRoute(IEP_STUDENT_ID), IepProgramTabLabel.WEEKLY],
-    [iepEvidenceRoute(IEP_STUDENT_ID), IepProgramTabLabel.WEEKLY],
+    [iepWeeklyRoute(IEP_STUDENT_ID), IepProgramTabLabel.WEEKLY],
     [iepMonthlyRoute(IEP_STUDENT_ID), IepProgramTabLabel.MONTHLY],
     [`${iepMonthlyRoute(IEP_STUDENT_ID)}/2026-11`, IepProgramTabLabel.MONTHLY],
     [iepProgramRoute(IEP_STUDENT_ID), IepProgramTabLabel.SEMESTER],
@@ -508,7 +508,7 @@ describe("the rail of weeks beside a student", () => {
     expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
     cleanup();
 
-    await open(iepEvidenceRoute(IEP_STUDENT_ID));
+    await open(iepWeeklyRoute(IEP_STUDENT_ID));
     expect(screen.getByRole("complementary", { name: IepPlanText.SWITCH })).toBeInTheDocument();
   });
 

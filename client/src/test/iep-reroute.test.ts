@@ -7,7 +7,6 @@ const ID = "5d2c0000-0000-4000-8000-000000000001";
 describe("a student under the tab it is read from", () => {
   it.each([
     [`/iep/weekly/${ID}`, `/iep/students/${ID}/weekly`],
-    [`/iep/weekly/${ID}/evidence`, `/iep/students/${ID}/evidence`],
     [`/iep/plan/${ID}`, `/iep/students/${ID}/plan`],
     [`/iep/plan/${ID}/goal`, `/iep/students/${ID}/plan/goal`],
     [`/iep/monthly/${ID}/2026-11`, `/iep/students/${ID}/monthly/2026-11`],
@@ -24,7 +23,6 @@ describe("a student under the tab it is read from", () => {
   it("sends an old address of a page of the student to the one under its tab", () => {
     expect(prettyAddress(`/iep/students/${ID}/weekly`)).toBe(`/iep/weekly/${ID}`);
     expect(prettyAddress(`/iep/students/${ID}/program/view`)).toBe(`/iep/semester/${ID}/view`);
-    expect(prettyAddress(`/iep/students/${ID}/evidence`)).toBe(`/iep/weekly/${ID}/evidence`);
     expect(prettyAddress(`/iep/students/${ID}`)).toBeNull();
     expect(prettyAddress(`/iep/students/${ID}/reports/r1`)).toBeNull();
   });

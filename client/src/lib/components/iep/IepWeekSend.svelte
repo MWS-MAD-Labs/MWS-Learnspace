@@ -4,7 +4,7 @@
   import { Badge, Button, EmptyState, ErrorState, InlineLoader, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekSendText } from "#lib/constants/copy.ts";
-  import { iepEvidenceRoute } from "#lib/constants/routes.ts";
+  import { iepWeeklyWeekRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonSize, ButtonVariant, type TableColumn } from "#lib/constants/ui.ts";
   import { IepWeekSendState } from "#lib/stores/iep-week-send.svelte.ts";
   import { countOf, hasRevisionNotes, sendStatus } from "#lib/utils/iep-week-send.ts";
@@ -53,7 +53,7 @@
     <Table {columns} rows={send.rows} rowKey={(row) => row.plan_id} caption={IepWeekSendText.CAPTION}>
       {#snippet cell(row, column)}
         {#if column.key === "student"}
-          <a class="name" href={iepEvidenceRoute(row.student.id)}>{row.student.full_name}</a>
+          <a class="name" href={iepWeeklyWeekRoute(row.student.id, week)}>{row.student.full_name}</a>
         {:else if column.key === "scored"}
           {countOf(row.scored, row.goals)}
         {:else if column.key === "written"}

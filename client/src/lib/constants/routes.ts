@@ -45,11 +45,11 @@ export const IEP_MONTHLY_TAB = `${Route.IEP}/monthly`;
 export const IEP_MID_SEMESTER_TAB = `${Route.IEP}/mid-semester`;
 export const IEP_SEMESTER_TAB = `${Route.IEP}/semester`;
 // A student under each tab of the IEP: /iep/weekly/{id}, /iep/plan/{id} and the rest. The pages are the ones under /iep/students/{id}; `reroute` (hooks.ts) maps one to the other.
-export const iepEvidenceRoute = (studentId: string) => `${IEP_WEEKLY_TAB}/${encodeURIComponent(studentId)}/evidence`;
 export const iepProgramRoute = (studentId: string) => `${IEP_SEMESTER_TAB}/${encodeURIComponent(studentId)}`;
 export const iepMidSemesterRoute = (studentId: string) => `${IEP_MID_SEMESTER_TAB}/${encodeURIComponent(studentId)}`;
 export const iepProgramViewRoute = (studentId: string) => `${iepProgramRoute(studentId)}/view`;
 export const iepWeeklyRoute = (studentId: string) => `${IEP_WEEKLY_TAB}/${encodeURIComponent(studentId)}`;
+export const iepWeeklyWeekRoute = (studentId: string, week: string) => `${iepWeeklyRoute(studentId)}?week=${encodeURIComponent(week)}`;
 export const iepMonthlyRoute = (studentId: string) => `${IEP_MONTHLY_TAB}/${encodeURIComponent(studentId)}`;
 export const iepMonthRoute = (studentId: string, month: string) => `${iepMonthlyRoute(studentId)}/${encodeURIComponent(month)}`;
 export const iepReviewRoute = (studentId: string) => `${Route.IEP}/review/${encodeURIComponent(studentId)}`;

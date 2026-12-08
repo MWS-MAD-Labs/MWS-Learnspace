@@ -2,7 +2,7 @@
   import { Badge, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWorkText } from "#lib/constants/copy.ts";
-  import { iepEvidenceRoute } from "#lib/constants/routes.ts";
+  import { iepWeeklyRoute } from "#lib/constants/routes.ts";
   import type { IepWorkState } from "#lib/stores/iep-work.svelte.ts";
   import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE } from "#lib/utils/iep-evidence.ts";
   import { planMonthName } from "#lib/utils/iep.ts";
@@ -24,11 +24,11 @@
         {#each work.data.items as item (item.plan.id)}
           <li class="row">
             <div class="who">
-              <a class="name" href={iepEvidenceRoute(item.student.id)}>{item.student.full_name}</a>
+              <a class="name" href={iepWeeklyRoute(item.student.id)}>{item.student.full_name}</a>
               <span class="muted">{planMonthName(item.plan)}, {item.goal_count} {item.goal_count === 1 ? IepWorkText.GOALS_ONE : IepWorkText.GOALS_MANY}</span>
             </div>
             <Badge label={EVIDENCE_STATE_LABEL[item.state]} tone={EVIDENCE_STATE_TONE[item.state]} />
-            <a class="write" href={iepEvidenceRoute(item.student.id)}>{IepWorkText.WRITE}</a>
+            <a class="write" href={iepWeeklyRoute(item.student.id)}>{IepWorkText.WRITE}</a>
           </li>
         {/each}
       </ul>

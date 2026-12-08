@@ -18,7 +18,7 @@ import {
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepEvidenceRoute, iepMidSemesterRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB, IEP_PLAN_TAB } from "#lib/constants/routes.ts";
+import { iepMidSemesterRoute, iepMonthlyRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB, IEP_PLAN_TAB } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
@@ -265,7 +265,6 @@ const reportTab = (type: IepReportType | null, studentId: string): string | unde
 const tabOf = (pathname: string, studentId: string, reportType: IepReportType | null): string | undefined => {
   const under = (route: string) => pathname === route || pathname.startsWith(`${route}/`);
   if (under(iepStudentReportsRoute(studentId))) return reportTab(reportType, studentId);
-  if (under(iepEvidenceRoute(studentId))) return iepWeeklyRoute(studentId);
   return undefined;
 };
 
@@ -304,7 +303,7 @@ export function reportHomeRoute(studentId: string, report: { id: string; report_
 // where goals are written, the semester, or the months, which move by their own stretch.
 export const onWeekPage = (pathname: string, studentId: string) => {
   const under = (route: string) => pathname === route || pathname.startsWith(`${route}/`);
-  return pathname === iepStudentRoute(studentId) || (!pathname.startsWith(`${iepPlanRoute(studentId)}/goal`) && [iepWeeklyRoute(studentId), iepPlanRoute(studentId), iepEvidenceRoute(studentId), iepStudentReportsRoute(studentId)].some(under));
+  return pathname === iepStudentRoute(studentId) || (!pathname.startsWith(`${iepPlanRoute(studentId)}/goal`) && [iepWeeklyRoute(studentId), iepPlanRoute(studentId), iepStudentReportsRoute(studentId)].some(under));
 };
 
 // The pages of a month: the months of the school year are beside them, in place of the weeks.
@@ -312,7 +311,7 @@ export const onMonthPage = (pathname: string, studentId: string) => pathname ===
 
 // The pages that wait for a ready plan: the weeks, the evidence, the months and the reports. Until then the address goes to the plan.
 export const leavesForPlan = (pathname: string, studentId: string) =>
-  [iepWeeklyRoute(studentId), iepEvidenceRoute(studentId), iepMonthlyRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  [iepWeeklyRoute(studentId), iepMonthlyRoute(studentId), iepStudentReportsRoute(studentId)].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 // ---- What to do next on the plan
 

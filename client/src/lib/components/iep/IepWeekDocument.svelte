@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
-  import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
-  import IepEvidenceAttachments from "#lib/components/iep/IepEvidenceAttachments.svelte";
-  import IepWeeklyTables from "#lib/components/iep/IepWeeklyTables.svelte";
+  import IepDocSection from "./IepDocSection.svelte";
+  import IepEvidenceAttachments from "./IepEvidenceAttachments.svelte";
+  import IepWeeklyTables from "./IepWeeklyTables.svelte";
   import { Badge, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText, IepPeriodText, IepWeeklySectionText } from "#lib/constants/copy.ts";

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { IepGoalListText } from "#lib/constants/copy.ts";
-  import { iepEvidenceRoute } from "#lib/constants/routes.ts";
+  import { iepWeeklyRoute } from "#lib/constants/routes.ts";
 
   let { studentId }: { studentId: string } = $props();
 </script>
 
 <p class="hint" role="status">
   <span>{IepGoalListText.WRITE_EVIDENCE_HINT}</span>
-  <a href={iepEvidenceRoute(studentId)}>{IepGoalListText.WRITE_EVIDENCE}</a>
+  <a href={iepWeeklyRoute(studentId)}>{IepGoalListText.WRITE_EVIDENCE}</a>
 </p>
 
 <style lang="scss">

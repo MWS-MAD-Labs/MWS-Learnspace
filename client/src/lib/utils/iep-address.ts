@@ -7,7 +7,6 @@ const TAB_OF_PAGE: Record<string, string> = { weekly: IEP_WEEKLY_TAB, plan: IEP_
 export function prettyAddress(pathname: string): string | null {
   const [, root, students, id, page, ...rest] = pathname.split("/");
   if (`/${root}` !== Route.IEP || students !== "students" || !id || !page) return null;
-  if (page === "evidence") return `${IEP_WEEKLY_TAB}/${id}/evidence${rest.length ? `/${rest.join("/")}` : ""}`;
   const tab = TAB_OF_PAGE[page];
   return tab ? `${tab}/${id}${rest.length ? `/${rest.join("/")}` : ""}` : null;
 }

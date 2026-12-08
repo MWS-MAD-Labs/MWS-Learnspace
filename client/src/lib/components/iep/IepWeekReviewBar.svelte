@@ -11,10 +11,11 @@
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
 
   // What is done with the report of a period, at the top of its page: where it stands, the way to look at it, and the way to its narrative, which is
-  // where it is written, sent for review, decided on and sent to the guardians. `sheet` is given by the report of a semester, which has the IEP of the
+  // where it is written, sent for review, decided on and sent to the guardians. A week has no narrative of its own (`narrative` false): its report
+  // is approved with its plan. `sheet` is given by the report of a semester, which has the IEP of the
   // semester beside its progress report: View then asks which of the two.
   // The bar itself is the one every reviewed report uses (components/review/ReviewBar.svelte); this puts the IEP's words and state in it.
-  let { state, studentId, sheet }: { state: IepReportState | null; studentId: string; sheet?: { href: string } } = $props();
+  let { state, studentId, sheet, narrative = true }: { state: IepReportState | null; studentId: string; sheet?: { href: string }; narrative?: boolean } = $props();
 
   const shown = $derived(state?.report ?? null);
   // The teacher writes it, the reviewers read it where it waits, and anyone sees it once it is approved.
@@ -46,7 +47,7 @@
     onview={() => goto(iepReportViewRoute(studentId, shown.id))}
     view={sheet ? viewMenu : undefined}
     canReview={false}
-    canSubmit={!toWrite}
+    canSubmit={narrative && !toWrite}
     saving={false}
     onapprove={() => undefined}
     onrevise={() => undefined}
