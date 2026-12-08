@@ -210,7 +210,7 @@ export class IepReportNarrativeService {
       const narrative = await IepReportNarrativeService.ensure(tx, found.id);
       if (!WRITABLE.includes(narrative.status)) return false;
       const core = await reportCore(tx, found.id);
-      const snapshot = IepReportNarrativeService.latest(core as unknown as Context["report"]);
+      const snapshot = IepReportNarrativeService.latest(report);
       const values: [IepNarrativePart, unknown][] = [
         [IepNarrativePart.NARRATIVE, observation],
         [IepNarrativePart.RECOMMENDATIONS, evidence.month_recommendations],
