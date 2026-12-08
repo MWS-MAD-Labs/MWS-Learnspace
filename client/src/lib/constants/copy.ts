@@ -3396,7 +3396,7 @@ export enum IepPlanBoardText {
   COL_STATUS = "Status",
   WITHOUT_GOALS = "Students without goals",
   CARRIED_TITLE = "Goals Carried from Earlier Weeks",
-  CARRIED_NOTE = "These goals are not achieved yet, so they go on this week.",
+  CARRIED_HEADING = "Previous Goal",
   CARRIED_SINCE = "Since",
   CARRIED_WEEK = "Week",
   CARRIED_STUDENTS = "Students",

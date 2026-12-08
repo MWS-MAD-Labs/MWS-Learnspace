@@ -195,6 +195,18 @@ describe("the Plan tab", () => {
     expect(screen.queryByRole("radio", { name: "Per Group" })).toBeNull();
   });
 
+  it("titles the goals of earlier weeks Previous Goal, with no note under them", async () => {
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-14`;
+    const carried = { id: "7a000000-0000-4000-8000-0000000000f1", goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: `${month}-07` };
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [`${month}-07`, week], items: [row(A, "Alya Putri", { week_goals: [carried] })], groups: [] })] });
+    render(Board);
+
+    expect(await screen.findByRole("heading", { name: "Previous Goal" })).toBeInTheDocument();
+    expect(screen.getByText("Greets a classmate")).toBeInTheDocument();
+    expect(screen.queryByText(/not achieved yet/)).toBeNull();
+  });
+
   it("keeps Submit All off when no plan with a goal is a draft", async () => {
     const month = monthOptions()[3]!.value;
     mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: [row(A, "Alya Putri", { active_goal_count: 0 })] })] });

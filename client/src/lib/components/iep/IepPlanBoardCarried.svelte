@@ -27,6 +27,7 @@
 
 {#if goals.length > 0}
   <div class="carried">
+    <h2>{IepPlanBoardText.CARRIED_HEADING}</h2>
     <Table {columns} rows={fields} rowKey={(field) => field.key} caption={IepPlanBoardText.CARRIED_TITLE} stackOnMobile={false} stickyFirst>
       {#snippet cell(field, column)}
         {@const goal = goals.find((item) => item.key === column.key)}
@@ -45,7 +46,6 @@
         {/if}
       {/snippet}
     </Table>
-    <p class="note">{IepPlanBoardText.CARRIED_NOTE}</p>
   </div>
 {/if}
 
@@ -56,9 +56,9 @@
     gap: var(--space-2);
   }
 
-  .note {
+  h2 {
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
   }
 </style>
