@@ -3479,7 +3479,6 @@ export enum IepScoringText {
   PICK = "Choose students",
   SCORE = "Score",
   LAST_SCORE = "Last week",
-  DOWN_FROM = "Down from",
   COL_ACHIEVED = "Achieved",
   MARK_ACHIEVED = "Mark Achieved",
   YES = "Yes",

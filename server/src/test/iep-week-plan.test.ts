@@ -179,16 +179,26 @@ describe("scores for many goals at once", () => {
     expect((await prismaClient.iepEvidenceEntry.findFirstOrThrow({ where: { goal_id: goalId } })).achievement_confirmed).toBe(false);
   });
 
-  it("gives the score a goal had the week before to compare with, and none for a goal not yet scored", async () => {
+  // An earlier week of the goal with a score, sent or still a draft.
+  async function earlierScore(goalId: string, score: number, status: IepEvidenceStatus) {
+    const goalRow = await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan_id: true, lifecycle_version: true, plan: { select: { student_id: true } }, versions: { orderBy: { version: "desc" }, take: 1, select: { id: true } } } });
+    const author = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+    const evidence = await prismaClient.iepWeeklyEvidence.create({ data: { student_id: goalRow.plan.student_id, plan_id: goalRow.plan_id, week_starting: new Date("2000-01-03T00:00:00Z"), author_id: author.id, status }, select: { id: true } });
+    await prismaClient.iepEvidenceEntry.create({ data: { evidence_id: evidence.id, goal_id: goalId, goal_version_id: goalRow.versions[0]!.id, goal_lifecycle_version: goalRow.lifecycle_version, score, strategy_support: "x", response_outcome: "", author_id: author.id } });
+  }
+
+  it("does not let a score fall below the one of the last week sent, and does not count a week still a draft", async () => {
     const { teacher, goalId } = await approvedWeek();
     const board = async () => (await call<{ groups: { items: { previous_score: number | null }[] }[] }>("GET", `/api/iep/week-scores?week_starting=${WEEK_ONE}`, teacher)).body.data!.groups[0]!.items[0]!;
+    await earlierScore(goalId, 4, IepEvidenceStatus.DRAFT);
     expect((await board()).previous_score).toBeNull();
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 1 }] })).status).toBe(200);
 
-    const evidence = await prismaClient.iepWeeklyEvidence.create({ data: { student_id: (await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan: { select: { student_id: true } } } })).plan.student_id, plan_id: (await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId } })).plan_id, week_starting: new Date("2000-01-03T00:00:00Z"), author_id: (await prismaClient.user.findFirstOrThrow()).id }, select: { id: true } });
-    const goalRow = await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { versions: { orderBy: { version: "desc" }, take: 1, select: { id: true } }, lifecycle_version: true } });
-    await prismaClient.iepEvidenceEntry.create({ data: { evidence_id: evidence.id, goal_id: goalId, goal_version_id: goalRow.versions[0]!.id, goal_lifecycle_version: goalRow.lifecycle_version, score: 2, strategy_support: "x", response_outcome: "", author_id: evidence.id.length > 0 ? (await prismaClient.user.findFirstOrThrow()).id : "" } });
-
-    expect((await board()).previous_score).toBe(2);
+    await prismaClient.iepWeeklyEvidence.updateMany({ where: { week_starting: new Date("2000-01-03T00:00:00Z") }, data: { status: IepEvidenceStatus.SUBMITTED } });
+    expect((await board()).previous_score).toBe(4);
+    expect(await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 3 }] })).toMatchObject({ status: 400, body: { errors: IepErrorMessage.SCORE_BELOW_PREVIOUS } });
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 4 }] })).status).toBe(200);
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 5 }] })).status).toBe(200);
   });
 
   it("refuses a week that is not approved, a goal that is not the teacher's, and a score out of range", async () => {

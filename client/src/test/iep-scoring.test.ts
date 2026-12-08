@@ -2,8 +2,7 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekScoresPath } from "#lib/constants/api.ts";
-import { scoreTrend } from "#lib/utils/iep-plan-board.ts";
-import { canMark, changedScores, draftOf, isMarked, marksOf, withEveryoneMark, withMark, everyoneScore, offeredIn, studentsIn, withBucket, withEveryone } from "#lib/utils/iep-scoring.ts";
+import { everyoneFloor, everyoneOptions, floorOf, scoreOptions, canMark, changedScores, draftOf, isMarked, marksOf, withEveryoneMark, withMark, everyoneScore, offeredIn, studentsIn, withBucket, withEveryone } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -25,9 +24,18 @@ const GROUP: IepScoreGroup = {
   ],
 };
 
-describe("how a score compares with the week before", () => {
-  it("is none without both, the same, up or down, and never blocks", () => {
-    expect([scoreTrend(null, 3), scoreTrend(3, null), scoreTrend(3, 3), scoreTrend(3, 5), scoreTrend(4, 2)]).toEqual(["NONE", "NONE", "SAME", "UP", "DOWN"]);
+describe("the lowest score a goal can be given", () => {
+  it("is the score of the last week sent, from there up to 5, and keeps a score already written below it", () => {
+    expect(scoreOptions(3).map((option) => option.value)).toEqual(["", "3", "4", "5"]);
+    expect(scoreOptions(3, 2).map((option) => option.value)).toEqual(["", "2", "3", "4", "5"]);
+    expect(scoreOptions().map((option) => option.value)).toEqual(["", "1", "2", "3", "4", "5"]);
+  });
+
+  it("is, for everyone of a goal, the highest of those who can still be scored", () => {
+    const group = { ...GROUP, items: GROUP.items.map((item, index) => ({ ...item, previous_score: [2, 4, 5][index]! })) };
+    expect(floorOf(group.items[0]!)).toBe(2);
+    expect(everyoneFloor(group)).toBe(4);
+    expect(everyoneOptions(false, everyoneFloor(group)).map((option) => option.value)).toEqual(["", "4", "5"]);
   });
 });
 

@@ -7,9 +7,8 @@
   import { IepScoringText } from "#lib/constants/copy.ts";
   import { IepBoardMode } from "#lib/constants/iep.ts";
   import { ButtonVariant, IconButtonSize, SwitchSize } from "#lib/constants/ui.ts";
-  import { scoreTrend } from "#lib/utils/iep-plan-board.ts";
   import { IepScoringState } from "#lib/stores/iep-scoring.svelte.ts";
-  import { MIXED, NO_SCORE, SCORE_COLUMNS, canMark, canMarkEveryone, everyoneMarked, everyoneOptions, everyoneScore, hasOpenScores, isMarked, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
+  import { MIXED, NO_SCORE, SCORE_COLUMNS, canMark, canMarkEveryone, everyoneMarked, everyoneFloor, everyoneOptions, everyoneScore, floorOf, hasOpenScores, isMarked, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
   import ClampedText from "./ClampedText.svelte";
 
   // The goals of the week: one score for everyone who follows a goal, or the students put in the box of the score they earned.
@@ -76,15 +75,14 @@
             id="score-{item.goal_id}"
             label="{IepScoringText.SCORE} {item.student.full_name}"
             hideLabel
-            options={scoreOptions()}
+            options={scoreOptions(floorOf(item), scoring.draft[item.goal_id] ?? null)}
             value={scoring.draft[item.goal_id] === null || scoring.draft[item.goal_id] === undefined ? NO_SCORE : String(scoring.draft[item.goal_id])}
             disabled={item.locked}
             onchange={(value) => scoring.setStudent(item.goal_id, value === NO_SCORE ? null : Number(value))}
           />
           {/if}
           {#if item.previous_score !== null}
-            {@const trend = scoreTrend(item.previous_score, scoring.draft[item.goal_id] ?? null)}
-            <span class="trend" class:down={trend === "DOWN"}>{trend === "DOWN" ? IepScoringText.DOWN_FROM : IepScoringText.LAST_SCORE} {item.previous_score}</span>
+            <span class="trend">{IepScoringText.LAST_SCORE} {item.previous_score}</span>
           {/if}
         {:else if !reading && scoring.mode === IepBoardMode.EVERYONE}
           {@const current = everyoneScore(row.group, scoring.draft)}
@@ -92,7 +90,7 @@
             id="score-{row.group.items[0]!.goal_id}-everyone"
             label="{IepScoringText.SCORE} {row.number}"
             hideLabel
-            options={everyoneOptions(current === MIXED)}
+            options={everyoneOptions(current === MIXED, everyoneFloor(row.group))}
             value={current}
             disabled={!hasOpenScores(row.group)}
             onchange={(value) => value !== MIXED && scoring.setEveryone(row.group, value === NO_SCORE ? null : Number(value))}
@@ -141,11 +139,6 @@
     margin-top: var(--space-1);
     color: var(--color-text-muted);
     font-size: var(--text-xs);
-
-    &.down {
-      color: var(--color-warning);
-      font-weight: 600;
-    }
   }
 
   .student-name {

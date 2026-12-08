@@ -376,8 +376,3 @@ export const carriedFieldRows = (goals: readonly CarriedGoal[]): CarriedField[] 
       { key: `students-${goal.key}`, label: IepPlanBoardText.CARRIED_STUDENTS, kind: "students" as const, text: "", start: false, goal },
     ];
   });
-
-// How a score compares with the one of the week before: nothing to compare, the same, up or down. Equal and lower are allowed; the person only sees it.
-export type ScoreTrend = "NONE" | "SAME" | "UP" | "DOWN";
-export const scoreTrend = (previous: number | null, current: number | null): ScoreTrend =>
-  previous === null || current === null ? "NONE" : current === previous ? "SAME" : current > previous ? "UP" : "DOWN";

@@ -45,7 +45,7 @@ export class IepScoreService {
     });
     const entries = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: parseIsoDate(week) } }, select: { goal_id: true, score: true, achievement_confirmed: true, evidence: { select: { status: true } } } });
     // The score each goal had in the last week before this one, for the person to compare with.
-    const before = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: { lt: parseIsoDate(week) } } }, orderBy: { evidence: { week_starting: "desc" } }, select: { goal_id: true, score: true } });
+    const before = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: { lt: parseIsoDate(week) }, status: IepEvidenceStatus.SUBMITTED } }, orderBy: { evidence: { week_starting: "desc" } }, select: { goal_id: true, score: true } });
     const groups = new Map<string, IepScoreBoard["groups"][number]>();
     for (const goal of goals) {
       const plan = plans.find((p) => p.id === goal.plan_id)!;
@@ -72,6 +72,12 @@ export class IepScoreService {
       goals.push({ goal, score: item.score, achieved: item.achieved });
     }
     assertWeekStarted(request.week_starting);
+    // A score does not fall below the one of the last week sent.
+    const before = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((item) => item.goal.id) }, evidence: { week_starting: { lt: parseIsoDate(request.week_starting) }, status: IepEvidenceStatus.SUBMITTED } }, orderBy: { evidence: { week_starting: "desc" } }, select: { goal_id: true, score: true } });
+    for (const { goal, score } of goals) {
+      const last = before.find((item) => item.goal_id === goal.id);
+      if (last && score < last.score) throw new ResponseError(400, IepErrorMessage.SCORE_BELOW_PREVIOUS);
+    }
     await serializable(async (tx) => {
       const touched = new Set<string>();
       for (const { goal, score, achieved } of goals) {

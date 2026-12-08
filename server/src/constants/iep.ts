@@ -121,6 +121,7 @@ export enum IepErrorMessage {
   INVALID_WEEK = "Week starting must be a date, written as YYYY-MM-DD",
   WEEK_IN_FUTURE = "Evidence cannot be written for a week that has not started",
   INVALID_SCORE = "Score must be a whole number from 1 to 5",
+  SCORE_BELOW_PREVIOUS = "A score cannot be lower than the week before",
   ACHIEVEMENT_SCORE = "Only a score of 4 or 5 can confirm that a goal is achieved",
   DUPLICATE_GOAL_ENTRY = "A goal can appear only once in a week",
   EVIDENCE_NEEDS_READY_PLAN = "Evidence can be written once the IEP is ready",

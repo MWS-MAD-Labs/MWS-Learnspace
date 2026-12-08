@@ -75,10 +75,15 @@ export function withEveryone(group: IepScoreGroup, draft: ScoreDraft, score: num
   return next;
 }
 
-export const everyoneOptions = (mixed: boolean) => [
+// A score does not fall below the one of the last week sent: the lowest a student can be given, and for a whole goal the highest of those who can still be scored.
+export const floorOf = (item: { previous_score: number | null }) => item.previous_score ?? LIMITS.IEP_SCORE_MIN;
+export const everyoneFloor = (group: IepScoreGroup) => Math.max(LIMITS.IEP_SCORE_MIN, ...group.items.filter((item) => !item.locked).map(floorOf));
+const scoresFrom = (floor: number, held: number | null | undefined) => SCORE_BUCKETS.filter((score) => score >= floor || score === held).map((score) => ({ value: String(score), label: String(score) }));
+
+export const everyoneOptions = (mixed: boolean, floor: number = LIMITS.IEP_SCORE_MIN) => [
   { value: NO_SCORE, label: IepScoringText.NO_SCORE },
   ...(mixed ? [{ value: MIXED, label: IepScoringText.MIXED }] : []),
-  ...SCORE_BUCKETS.map((score) => ({ value: String(score), label: String(score) })),
+  ...scoresFrom(floor, null),
 ];
 
 export const hasOpenScores = (group: IepScoreGroup) => group.items.some((item) => !item.locked);
@@ -100,4 +105,5 @@ export const scoreRows = (groups: readonly IepScoreGroup[], mode: IepBoardMode):
 
 // The score of one student, or none.
 export const withStudentScore = (draft: ScoreDraft, goalId: string, score: number | null): ScoreDraft => ({ ...draft, [goalId]: score });
-export const scoreOptions = () => [{ value: NO_SCORE, label: IepScoringText.NO_SCORE }, ...SCORE_BUCKETS.map((score) => ({ value: String(score), label: String(score) }))];
+// The scores offered to one student: from the lowest allowed up, and the score already written when it is below that.
+export const scoreOptions = (floor: number = LIMITS.IEP_SCORE_MIN, held: number | null = null) => [{ value: NO_SCORE, label: IepScoringText.NO_SCORE }, ...scoresFrom(floor, held)];
