@@ -2,7 +2,6 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage, IepWeekDecision } from "../constants/iep";
 import { IepAction, IepEvidenceStatus, IepGoalStatus, IepReadiness, IepWeekPlanStatus, type Prisma } from "../generated/prisma/client";
 import { ResponseError } from "../error/response-error";
-import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepWeekBulkResponse, IepWeekPlanListResponse, IepWeekPlanResponse } from "../model/iep-week-plan-model";
@@ -12,7 +11,6 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepWeekDecisionRequest } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
-import { IepReportAutomationService } from "./iep-report-automation-service";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prismaClient;
@@ -148,14 +146,6 @@ export class IepWeekPlanService {
       await mirrorReadiness(tx, planId);
       await log(tx, planId, approve ? IepAction.WEEK_APPROVED : IepAction.WEEK_REVISION_REQUESTED, principal);
     });
-    // The weekly report of a week already sent is approved with its plan.
-    if (request.decision === IepWeekDecision.APPROVE) {
-      try {
-        if (await IepReportAutomationService.settleWeekly(planId, week)) await IepReportAutomationService.syncStudent(plan.student_id);
-      } catch (error) {
-        logger.error("Weekly report settle failed", { plan_id: planId, error: String(error) });
-      }
-    }
     return IepWeekPlanService.list(planId, principal);
   }
 

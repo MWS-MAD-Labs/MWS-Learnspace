@@ -1,11 +1,13 @@
 import { IepWeekReviewSkip } from "../constants/iep";
 import { IepEvidenceReview, IepEvidenceStatus } from "../generated/prisma/client";
 import { ResponseError } from "../error/response-error";
+import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { parseIsoDate } from "../utils/date";
 import type { IepWeekReviewDecisionRequest } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
+import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepReportReviewService } from "./iep-report-review-service";
 import { serializable } from "../utils/iep-transaction";
 
@@ -35,6 +37,14 @@ export class IepWeekReviewService {
         if (reopened) await tx.iepWeeklyEvidence.update({ where: { id: evidence.id }, data: { reviewed_by: principal.user.id, reviewed_at: now } });
         return reopened;
       });
+      // The weekly report is approved with the results of its week.
+      if (approved && request.decision === "APPROVE") {
+        try {
+          if (await IepReportAutomationService.settleWeekly(evidence.plan_id, request.week_starting)) await IepReportAutomationService.syncStudent(studentId);
+        } catch (error) {
+          logger.error("Weekly report settle failed", { plan_id: evidence.plan_id, error: String(error) });
+        }
+      }
       if (approved) result.done.push(studentId);
       else result.skipped.push({ student_id: studentId, reason: IepWeekReviewSkip.FINAL });
     }

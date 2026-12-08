@@ -430,13 +430,12 @@ export class IepEvidenceService {
     return respond(planId, request.week_starting, principal);
   }
 
-  // The weekly report follows the week as soon as it is submitted, and is approved with the plan of the week when that was approved. The week stays submitted even if the report cannot be built now:
+  // The weekly report follows the week as soon as it is submitted; it is approved when the coordinator approves the results of the week. The week stays submitted even if the report cannot be built now:
   // the next submit or the hourly job builds it.
   private static async reportOf(planId: string, week: string, principal: AuthPrincipal): Promise<void> {
     try {
       await IepReportAutomationService.syncWeekly(planId, principal.user.id, week);
       const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
-      await IepReportAutomationService.settleWeekly(planId, week);
       if (plan) await IepReportAutomationService.syncStudent(plan.student_id);
     } catch (error) {
       logger.error("Weekly report failed", { plan_id: planId, error: String(error) });

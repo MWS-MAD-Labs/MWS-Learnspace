@@ -73,7 +73,20 @@ const reportOfPlan = async (planId: string, cookie: string) => {
   const found = await prismaClient.iepReport.findFirst({ where: { plan_id: planId }, select: { id: true } });
   return found ? call<IepReportResponse>("GET", `/api/iep/reports/${found.id}`, cookie) : { status: 404, body: {} as { data?: IepReportResponse; errors?: string } };
 };
-const generate = (planId: string, cookie: string) => reportOfPlan(planId, cookie);
+// The coordinator approves the results the SE teacher sent for the weeks of a plan; the weekly report is approved with them.
+const approveResults = async (planId: string) => {
+  const sent = await prismaClient.iepWeeklyEvidence.findMany({ where: { plan_id: planId, review_status: "IN_REVIEW" }, select: { week_starting: true, student_id: true } });
+  const cookie = await signIn(coordinator, MANAGER);
+  for (const row of sent) {
+    const decided = await call("POST", "/api/iep/week-review/decision", cookie, { week_starting: row.week_starting.toISOString().slice(0, 10), student_ids: [row.student_id], decision: "APPROVE" });
+    expect(decided.status).toBe(200);
+  }
+};
+// The report of the plan once its results were approved, as the tests below read it; `reportOfPlan` reads it as it stands.
+const generate = async (planId: string, cookie: string) => {
+  await approveResults(planId);
+  return reportOfPlan(planId, cookie);
+};
 const summaryOf = async (cookie: string, student: string, over: Record<string, unknown> = {}) => {
   const want = { ...MONTH, ...over };
   const found = await prismaClient.iepReport.findFirst({ where: { student_id: world.id(student), report_type: want.report_type as IepReportType, period_start: new Date(`${want.period_start}T00:00:00Z`) }, select: { id: true } });
@@ -143,7 +156,7 @@ const publications = (cookie: string, reportId: string) =>
 async function approvedWeek(student: string, who: TestPerson, start: string) {
   const { planId, goalId } = await weekPlan(student, who, start);
   const cookie = await signIn(who, WRITER);
-  // A weekly report is approved with the plan of its week, as soon as the week is submitted.
+  // A weekly report is approved once the coordinator approves the results of its week.
   const report = (await generate(planId, cookie)).body.data!;
   expect(report.status).toBe(IepReportStatus.APPROVED);
   return { planId, goalId, report };
@@ -256,7 +269,7 @@ describe("the weekly report of a plan", () => {
     expect(report.current.snapshot.goals[0]).not.toHaveProperty("long_goal");
   });
 
-  it("is built when the week is submitted, and is approved with the plan of its week", async () => {
+  it("is built when the week is submitted, and is approved with the results of its week", async () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2);
 
     const res = await generate(planId, await signIn(teacher, WRITER));
@@ -272,11 +285,16 @@ describe("the weekly report of a plan", () => {
     expect((await prismaClient.iepPlan.findUniqueOrThrow({ where: { id: planId } })).closed_at).toBeNull();
   });
 
-  describe("approved with the plan of its week", () => {
-    it("is approved as soon as the week is submitted when the plan of the week is approved, with its delivery scheduled and no review of its own", async () => {
+  describe("approved with the results of its week", () => {
+    it("waits for the results of the week to be approved, then is approved with its delivery scheduled and no review of its own", async () => {
       const { planId } = await weekPlan("ana", teacher, W2);
-      const report = (await generate(planId, await signIn(teacher, WRITER))).body.data!;
+      const cookie = await signIn(teacher, WRITER);
 
+      const waiting = (await reportOfPlan(planId, cookie)).body.data!;
+      expect(waiting.status).toBe(IepReportStatus.GENERATED);
+      expect(await IepReportAutomationService.settleWeekly(planId, W2)).toBe(false);
+
+      const report = (await generate(planId, cookie)).body.data!;
       expect(report.status).toBe(IepReportStatus.APPROVED);
       expect((await call("GET", `/api/iep/reports/${report.id}/narrative`, await signIn(coordinator, MANAGER))).status).toBe(409);
       expect(await prismaClient.iepReport.findUniqueOrThrow({ where: { id: report.id }, select: { delivery_state: true } })).toEqual({ delivery_state: "SCHEDULED" });
