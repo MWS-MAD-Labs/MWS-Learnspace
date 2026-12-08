@@ -11,11 +11,11 @@
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
 
   // The goals written for the week, a row for each goal: who follows them, where their plans stand, and what can be done to a group.
-  // The SE teacher edits a group here, for all its students at once; the coordinator approves a group or sends it back.
-  let { board, writes, decides, permissions }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[] } = $props();
+  // The SE teacher edits a group on the page of the goals, for all its students at once, and only reads it on the Plan tab; the coordinator approves a group or sends it back.
+  let { board, writes, decides, permissions, canEdit = false }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[]; canEdit?: boolean } = $props();
 
   const columns = $derived(savedColumns(board.saved));
-  const fields = $derived(savedFieldRows(board.saved, writes, decides));
+  const fields = $derived(savedFieldRows(board.saved, canEdit, decides));
   const editingIndex = $derived(board.saved.findIndex((info) => board.editing !== null && info.id === board.editing.id));
   const missing = $derived(writes || decides ? withoutGoals(board.rows) : []);
 </script>
@@ -46,7 +46,7 @@
         {@const status = groupStatus(group, board.rows)}
         <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
       {:else if field.kind === "actions"}
-        {#if writes && group.editable && group.id}
+        {#if canEdit && group.editable && group.id}
           <div class="end"><IconButton label="{IepPlanBoardText.EDIT_GROUP} {column.label}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={board.editing !== null} onclick={() => board.openEdit(group)} /></div>
         {/if}
         {#if decides}

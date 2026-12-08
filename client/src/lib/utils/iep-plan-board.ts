@@ -6,6 +6,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { emptyGoalForm, goalFormErrors, hasGoalFormErrors, type GoalForm } from "#lib/utils/iep.ts";
 import { cleanPoints, emptyPoints, splitPoints } from "#lib/utils/points.ts";
 import { addCalendarMonthsClamped, monthYearLabel, todayIn } from "#lib/utils/school-date.ts";
+import { IEP_PLAN_TAB } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
 import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
@@ -309,3 +310,14 @@ export const groupRequestOf = (month: string, group: BoardGroup): IepPlanBoardGr
   student_ids: group.student_ids,
   goals: group.goals.map((goal) => ({ goal_points: cleanPoints(goal.form.goal_points), strategy_points: cleanPoints(goal.form.strategy_points) })),
 });
+
+// The goals of a week are written on a page of their own under the Plan tab; it carries the month and the week looked at.
+export const planGoalsRoute = (month: string, week: string | null) => `${IEP_PLAN_TAB}/goals?month=${encodeURIComponent(month)}${week ? `&week=${encodeURIComponent(week)}` : ""}`;
+export const planRoute = (month: string, week: string | null) => `${IEP_PLAN_TAB}?month=${encodeURIComponent(month)}${week ? `&week=${encodeURIComponent(week)}` : ""}`;
+
+// The month and the week an address asks for; what is not a month or a day is left out.
+export function planQuery(params: { get(name: string): string | null }): { month: string | null; week: string | null } {
+  const month = params.get("month");
+  const week = params.get("week");
+  return { month: month && /^\d{4}-\d{2}$/.test(month) ? month : null, week: week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : null };
+}

@@ -1,35 +1,35 @@
 <script lang="ts">
-  import { Plus, RotateCcw } from "@lucide/svelte";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { CheckCheck, Plus, Send } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, SegmentedControl, Select } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, IconButton, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-  import { IepBoardMode } from "#lib/constants/iep.ts";
-  import { BadgeTone, ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { canAddGroup, canDecidePlans, hasEditableRow, canSubmitAll, canApproveAll, canWritePlans, monthOptions, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import { canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, hasEditableRow, monthOptions, planGoalsRoute, planQuery, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
-  import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
   import IepPlanBoardSaved from "./IepPlanBoardSaved.svelte";
   import IepWeekNarrative from "./IepWeekNarrative.svelte";
-  import IepWeekSend from "./IepWeekSend.svelte";
   import IepWeekScoring from "./IepWeekScoring.svelte";
+  import IepWeekSend from "./IepWeekSend.svelte";
 
-  // The plan of a month for all the students of the SE teacher: the goals written once for groups of them.
+  // The plan of a month for all the students of the SE teacher, to read: the goals written for the week and where each plan stands. The goals are written,
+  // and the scores, the words and the results of the week are done, on a page of their own for each step.
   const board = new IepPlanBoardState();
   const months = monthOptions();
   const permissions = $derived(session.user?.permissions ?? []);
   const writes = $derived(canWritePlans(permissions));
   const decides = $derived(canDecidePlans(permissions));
-  const modes = [
-    { value: IepBoardMode.EVERYONE, label: IepPlanBoardText.MODE_EVERYONE },
-    { value: IepBoardMode.GROUPS, label: IepPlanBoardText.MODE_GROUPS },
-  ];
-  // Only the form of the side chosen is shown; what is written on the other side is kept.
-  const shown = $derived(board.groups.filter((group) => group.is_rest === (board.mode === IepBoardMode.EVERYONE)));
-  onMount(() => void board.load());
+  // The scores, the words and the results of the week are done below the goals, once the plans are approved.
   let photosVersion = $state(0);
+  onMount(() => {
+    const { month, week } = planQuery(page.url.searchParams);
+    board.start(month, week);
+    void board.load();
+  });
 </script>
 
 <section class="board">
@@ -52,44 +52,14 @@
         <div class="intro-head">
           <h2>{IepPlanBoardText.GROUPS_TITLE}</h2>
           <div class="bulk">
-            {#if writes}<Button label={IepPlanBoardText.SUBMIT_ALL} size={ButtonSize.COMPACT} disabled={!canSubmitAll(board.rows, permissions) || board.acting !== null} loading={board.acting === "submit"} onclick={() => void board.bulk("submit")} />{/if}
-            {#if decides}<Button label={IepPlanBoardText.APPROVE_ALL} size={ButtonSize.COMPACT} disabled={!canApproveAll(board.rows, permissions) || board.acting !== null} loading={board.acting === "approve"} onclick={() => void board.bulk("approve")} />{/if}
+            {#if writes && hasEditableRow(board.rows)}<IconButton label={IepPlanBoardText.ADD_GOALS} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void goto(planGoalsRoute(board.month, board.week))} />{/if}
+            {#if writes}<IconButton label={IepPlanBoardText.SUBMIT_ALL} icon={Send} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canSubmitAll(board.rows, permissions) || board.acting !== null} onclick={() => void board.bulk("submit")} />{/if}
+            {#if decides}<IconButton label={IepPlanBoardText.APPROVE_ALL} icon={CheckCheck} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canApproveAll(board.rows, permissions) || board.acting !== null} onclick={() => void board.bulk("approve")} />{/if}
           </div>
         </div>
       </div>
       <IepPlanBoardSaved {board} {writes} {decides} {permissions} />
-      {#if board.refusal && !writes}<p class="problem" role="alert">{board.refusal}</p>{/if}
-      {#if writes && hasEditableRow(board.rows)}
-      <div class="controls">
-        <SegmentedControl id="iep-board-mode" legend={IepPlanBoardText.MODE_LEGEND} options={modes} value={board.mode} onchange={(value) => board.setMode(value)} />
-        <div class="tools">
-          {#if board.hasEntries}<IconButton label={IepPlanBoardText.RESET} icon={RotateCcw} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={board.working} onclick={() => void board.reset()} />{/if}
-          {#if board.mode === IepBoardMode.GROUPS && canAddGroup(board.groups)}
-            <IconButton label={IepPlanBoardText.ADD_GROUP} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => board.addGroup()} />
-          {/if}
-        </div>
-      </div>
-      {#each shown as group, index (group.key)}
-        <IepPlanBoardGroup {board} {group} title={group.is_rest ? IepPlanBoardText.REST_NAME : `${IepPlanBoardText.GROUP_NAME} ${index + 1}`} />
-      {/each}
-      <div class="apply">
-        <Button label={IepPlanBoardText.APPLY} disabled={!board.canApply} loading={board.working} onclick={() => void board.apply()} />
-      </div>
       {#if board.refusal}<p class="problem" role="alert">{board.refusal}</p>{/if}
-      {#if !board.canApply && !board.working}
-        <!-- One reason at a time, the first that stands in the way. -->
-        {#if board.blockers[0]}<p class="blocker" role="status">{board.blockers[0]}</p>{/if}
-      {/if}
-      {#if board.outcome}
-        <div class="outcome" role="status">
-          <p>{board.outcome.applied}</p>
-          {#if board.outcome.skipped.length > 0}
-            <h3>{IepPlanBoardText.SKIPPED_TITLE} <Badge label={String(board.outcome.skipped.length)} tone={BadgeTone.WARNING} /></h3>
-            <ul>{#each board.outcome.skipped as line (line)}<li>{line}</li>{/each}</ul>
-          {/if}
-        </div>
-      {/if}
-      {/if}
     </div>
     {#if writes && board.week}<IepWeekScoring week={board.week} onsaved={() => (photosVersion += 1)} /><IepWeekNarrative week={board.week} previous={board.weeks[board.weeks.indexOf(board.week) - 1] ?? null} onphotos={() => (photosVersion += 1)} onsaved={() => (photosVersion += 1)} /><IepWeekSend week={board.week} refresh={photosVersion} />{:else if decides && board.week}<IepWeekSend week={board.week} review />{/if}
   {/if}
@@ -116,6 +86,7 @@
 
   .bulk {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
     gap: var(--space-2);
   }
@@ -123,73 +94,24 @@
   .intro {
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
-
-    .intro-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-    }
-
-    h2 {
-      margin: 0;
-      font-family: var(--font-heading);
-      font-size: var(--text-lg);
-    }
   }
 
-  .blocker {
+  .intro-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  h2 {
     margin: 0;
-    text-align: right;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
   }
 
   .problem {
     margin: 0;
     color: var(--color-danger);
     font-size: var(--text-sm);
-  }
-
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .tools {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .apply {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-  }
-
-  .outcome {
-    padding: var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-card);
-
-    p,
-    h3 {
-      margin: 0 0 var(--space-2);
-    }
-
-    h3 {
-      font-size: var(--text-sm);
-    }
-
-    ul {
-      margin: 0;
-      padding-left: var(--space-5);
-      font-size: var(--text-sm);
-    }
   }
 </style>

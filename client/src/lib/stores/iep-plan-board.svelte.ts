@@ -46,6 +46,12 @@ export class IepPlanBoardState {
   readonly reached = $derived(reachedRows(this.groups, this.rows));
   readonly outcome = $derived(this.result ? resultLines(this.result, this.rows) : null);
 
+  // The month and the week an address asks for, before the first load.
+  start(month: string | null, week: string | null) {
+    if (month) this.month = month;
+    this.week = week;
+  }
+
   async load() {
     const request = ++this.#request;
     this.status = LoadStatus.LOADING;

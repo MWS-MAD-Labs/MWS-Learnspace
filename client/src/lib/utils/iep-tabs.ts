@@ -20,3 +20,6 @@ export function visibleIepTabs(permissions: readonly string[]) {
 
 // The Narrative Texts are written by the people who write the IEP only.
 export const canOpenNarrativeTexts = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE);
+
+// The Plan tab and its pages of the week are for the people who write the plan and the coordinator who decides on it.
+export const canOpenPlan = (permissions: readonly string[]) => visibleIepTabs(permissions).some((tab) => tab.label === IepProgramTabLabel.PLAN);

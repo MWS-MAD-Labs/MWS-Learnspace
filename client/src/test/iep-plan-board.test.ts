@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
+import { iepPlanBoardGoalsPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
 import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
@@ -10,6 +10,7 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { default: Board } = await import("#lib/components/iep/IepPlanBoard.svelte");
+const { default: Goals } = await import("#lib/components/iep/IepPlanGoals.svelte");
 const { confirm } = await import("#lib/stores/confirm.svelte.ts");
 const { session } = await import("#lib/stores/session.svelte.ts");
 import { validMe } from "./auth-fixtures.ts";
@@ -153,8 +154,8 @@ describe("the Plan tab", () => {
 
   it("tells why Apply Goals is off, next to the button", async () => {
     const month = monthOptions()[3]!.value;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: null, weeks: [], items: ROWS })] });
-    render(Board);
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })] });
+    render(Goals);
 
     expect(await screen.findByText("Write the goal and the strategy of every goal to apply them.")).toBeInTheDocument();
   });
@@ -268,8 +269,8 @@ describe("the Plan tab", () => {
 
   it("lists the plans of the month and keeps Apply Goals off until the goals are written", async () => {
     const month = monthOptions()[3]!.value;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: null, weeks: [], items: ROWS })] });
-    render(Board);
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })] });
+    render(Goals);
 
     expect(await screen.findByRole("heading", { name: "Everyone" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Everyone" })).toBeChecked();
@@ -281,10 +282,10 @@ describe("the Plan tab", () => {
   it("writes the goals once, asks first, applies them and says who was passed over", async () => {
     const month = monthOptions()[3]!.value;
     const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week: null, weeks: [], items: ROWS }), ok({ month, week: null, weeks: [], items: ROWS })],
+      [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS }), ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })],
       [iepPlanBoardGoalsPath()]: [{ status: 201, body: { data: { applied: [{ student_id: A, plan_id: A, goal_count: 1 }, { student_id: B, plan_id: B, goal_count: 1 }], skipped: [{ student_id: C, reason: "PLAN_NOT_FILLABLE" }] } } }],
     });
-    render(Board);
+    render(Goals);
     await screen.findByRole("heading", { name: "Everyone" });
 
     await userEvent.type(screen.getAllByRole("textbox")[0]!, "Greets a classmate");
@@ -358,44 +359,27 @@ describe("the goals already written for the week", () => {
     expect(savedFieldRows([info()], false, false).map((field) => field.key)).not.toContain("actions");
   });
 
-  it("shows a table of the goals written, gives no edit to a group that is in review, and changes a group for all its students with Save Goals", async () => {
+  it("shows a table of the goals written for the week to read, with no Edit Group for the SE teacher", async () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
-    const board = (groups: IepPlanBoardGroupInfo[]) => ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups });
-    const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [board([info(), info({ id: G2, is_rest: false, editable: false, students: [{ id: C, full_name: "Citra Dewi" }] })])],
-      [iepPlanBoardGroupPath(G1)]: [ok({ month, week, weeks: [week], items: [], groups: [info({ goals: [{ goal_text: "Greets a classmate by name", strategy_support: "Picture cards" }] })] })],
-    });
+    const board = ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info(), info({ id: G2, is_rest: false, editable: false, students: [{ id: C, full_name: "Citra Dewi" }] })] });
+    mockApi({ [iepPlanBoardPath(month)]: [board] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
     render(Board);
     await screen.findByRole("table", { name: "Goals written for the week" });
 
-    expect(within(screen.getByRole("table", { name: "Goals written for the week" })).getAllByRole("row")).toHaveLength(6);
-    expect(screen.queryByText("Locked")).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^Edit Group/ })).toHaveLength(1);
-    await userEvent.click(screen.getByRole("button", { name: "Edit Group Everyone" }));
-    expect(screen.getByRole("button", { name: /Students/ })).toBeInTheDocument();
-    const save = screen.getByRole("button", { name: "Save Goals" });
-    expect(save).toBeDisabled();
-    await userEvent.type(screen.getAllByRole("textbox")[0]!, " by name");
-    await waitFor(() => expect(save).toBeEnabled());
-    await userEvent.click(save);
-    await waitFor(() => expect(confirm.request).not.toBeNull());
-    confirm.answer(true);
-
-    await waitFor(() => {
-      const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url, init]) => String(url).includes("/plan-board/groups/") && init?.method === "PUT");
-      expect(JSON.parse(String(put![1].body))).toMatchObject({ month, student_ids: expect.any(Array), goals: [{ goal_points: ["Greets a classmate by name"] }] });
-    });
+    expect(screen.queryByRole("button", { name: /^Edit Group/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Apply Goals" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add Goals" })).toBeInTheDocument();
   });
 });
 
 describe("the form of new goals: for everyone or per group", () => {
   const open = async () => {
     const month = monthOptions()[3]!.value;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: null, weeks: [], items: ROWS })] });
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
-    render(Board);
+    render(Goals);
     await screen.findByRole("heading", { name: "Everyone" });
   };
 
