@@ -158,6 +158,11 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+
+    // Without the heading, what is left stays at the right.
+    > :global(:only-child) {
+      margin-inline-start: auto;
+    }
   }
 
   h2 {
