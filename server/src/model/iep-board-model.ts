@@ -23,7 +23,7 @@ export type IepPlanBoardRow = {
   week_status: IepWeekPlanStatus;
   week_version: number;
   // The active goals of the week, for the coordinator to choose from, and the notes still open from a plan sent back.
-  week_goals: { id: string; goal_text: string; strategy_support: string }[];
+  week_goals: { id: string; goal_text: string; strategy_support: string; introduced_week: string }[];
   revision_notes: { id: string; goal_text: string | null; field: IepNoteField | null; text: string }[];
 };
 

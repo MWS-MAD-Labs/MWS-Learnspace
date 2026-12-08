@@ -21,7 +21,7 @@
       {@const item = board.revision[goal.id]}
       {#if item}
         <article class="goal" aria-label="{IepPlanBoardText.GOAL_NUMBER} {index + 1}">
-          <h3>{IepPlanBoardText.GOAL_NUMBER}</h3>
+          <h3>{IepPlanBoardText.GOAL_NUMBER} {index + 1}</h3>
           <p class="text"><ClampedText text={goal.goal_text} /></p>
           <h4>{IepPlanBoardText.STRATEGY_TITLE}</h4>
           <p class="text"><ClampedText text={goal.strategy_support} /></p>
