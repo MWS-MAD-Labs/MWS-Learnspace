@@ -1,12 +1,11 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { CheckCheck, Plus, Send } from "@lucide/svelte";
-  import { onMount } from "svelte";
-  import { EmptyState, ErrorState, IconButton, InlineLoader, Select } from "#lib/components/ui/index.ts";
+    import { onMount } from "svelte";
+  import { Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
@@ -53,9 +52,9 @@
         <div class="intro-head">
           <h2>{IepPlanBoardText.GROUPS_TITLE}</h2>
           <div class="bulk">
-            {#if writes && hasEditableRow(board.rows)}<IconButton label={IepPlanBoardText.ADD_GOALS} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void goto(planGoalsRoute(board.month, board.week))} />{/if}
-            {#if writes}<IconButton label={IepPlanBoardText.SUBMIT_ALL} icon={Send} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canSubmitAll(board.rows, permissions) || board.acting !== null} onclick={() => void board.bulk("submit")} />{/if}
-            {#if decides}<IconButton label={IepPlanBoardText.APPROVE_ALL} icon={CheckCheck} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canApproveAll(board.rows, permissions) || board.acting !== null} onclick={() => void board.bulk("approve")} />{/if}
+            {#if writes && hasEditableRow(board.rows)}<Button label={IepPlanBoardText.ADD_GOALS} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => void goto(planGoalsRoute(board.month, board.week))} />{/if}
+            {#if writes}<Button label={IepPlanBoardText.SUBMIT_ALL} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={!canSubmitAll(board.rows, permissions) || board.acting !== null} onclick={() => void board.bulk("submit")} />{/if}
+            {#if decides}<Button label={IepPlanBoardText.APPROVE_ALL} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={!canApproveAll(board.rows, permissions) || board.acting !== null} onclick={() => void board.bulk("approve")} />{/if}
           </div>
         </div>
       </div>

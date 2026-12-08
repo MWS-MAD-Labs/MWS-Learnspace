@@ -3,7 +3,7 @@
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, namesList, savedColumns, savedFieldRows, savedGroupKey, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, groupsForReader, namesList, savedColumns, savedFieldRows, savedGroupKey, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
   import ClampedText from "./ClampedText.svelte";
   import IepPlanBoardCarried from "./IepPlanBoardCarried.svelte";
 
@@ -11,17 +11,19 @@
   // The SE teacher only reads it here: a group is changed on the page of the goals; the coordinator approves a group or sends it back.
   let { board, writes, decides, permissions }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[] } = $props();
 
-  const columns = $derived(savedColumns(board.saved));
-  const fields = $derived(savedFieldRows(board.saved));
-  const missing = $derived(writes || decides ? withoutGoals(board.rows) : []);
+  // The coordinator sees the plans that were sent; the notes of students without goals are the teacher's.
+  const shown = $derived(groupsForReader(board.saved, board.rows, writes));
+  const columns = $derived(savedColumns(shown));
+  const fields = $derived(savedFieldRows(shown));
+  const missing = $derived(writes ? withoutGoals(board.rows) : []);
 </script>
 
-{#if board.saved.length === 0}
-  <EmptyState title={IepPlanBoardText.NO_GOALS_WRITTEN} />
+{#if shown.length === 0}
+  <EmptyState title={writes ? IepPlanBoardText.NO_GOALS_WRITTEN : IepPlanBoardText.NONE_SENT} />
 {:else}
   <Table columns={columns} rows={fields} rowKey={(field) => field.key} caption={IepPlanBoardText.SAVED_CAPTION} stackOnMobile={false} stickyFirst>
     {#snippet header(column)}
-      {@const group = board.saved.find((info, at) => savedGroupKey(info, at) === column.key)}
+      {@const group = shown.find((info, at) => savedGroupKey(info, at) === column.key)}
       {#if group && decides}
         {@const waiting = groupDecidable(group, board.rows, permissions).length}
         <div class="head">
@@ -36,8 +38,8 @@
       {/if}
     {/snippet}
     {#snippet cell(field, column)}
-      {@const index = board.saved.findIndex((info, at) => savedGroupKey(info, at) === column.key)}
-      {@const group = board.saved[index]}
+      {@const index = shown.findIndex((info, at) => savedGroupKey(info, at) === column.key)}
+      {@const group = shown[index]}
       {#if column.key === "field"}
         <strong>{field.label}</strong>
       {:else if !group}

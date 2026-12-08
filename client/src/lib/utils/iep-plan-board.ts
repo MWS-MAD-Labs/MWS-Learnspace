@@ -243,6 +243,10 @@ const STATUS_ATTENTION = [IepWeekPlanStatus.REVISION_REQUESTED, IepWeekPlanStatu
 
 export const groupRows = (info: IepPlanBoardGroupInfo, rows: readonly IepPlanBoardRow[]) => rows.filter((row) => info.students.some((student) => student.id === row.student.id));
 
+// The groups a reader sees: the SE teacher sees every group written; the coordinator only those with a plan that was sent, so a draft is not theirs yet.
+export const groupsForReader = (groups: readonly IepPlanBoardGroupInfo[], rows: readonly IepPlanBoardRow[], writes: boolean): IepPlanBoardGroupInfo[] =>
+  writes ? [...groups] : groups.filter((group) => groupRows(group, rows).some((row) => row.week_status !== IepWeekPlanStatus.DRAFT));
+
 export const groupStatus = (info: IepPlanBoardGroupInfo, rows: readonly IepPlanBoardRow[]): IepWeekPlanStatus => {
   const held = groupRows(info, rows);
   return STATUS_ATTENTION.find((status) => held.some((row) => row.week_status === status)) ?? IepWeekPlanStatus.DRAFT;

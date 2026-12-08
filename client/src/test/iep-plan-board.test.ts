@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
+import { groupsForReader } from "#lib/utils/iep-plan-board.ts";
 import { schoolYearMonths } from "#lib/utils/school-date.ts";
 import { hasEntries, isFilled, canRemoveGroup, boardFromSaved, changedGroups, saveBlockers, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
@@ -120,6 +121,18 @@ describe("what to revise in a plan sent back", () => {
   it("lists the open notes with the part to revise", () => {
     const groups = revisionListGroups([{ id: "n1", goal_text: "Greets", field: "STRATEGY" as never, text: "Be concrete" }]);
     expect(groups[0]!.items).toEqual([{ label: "Greets (Strategy and Support)", hint: "Be concrete" }]);
+  });
+});
+
+describe("the groups a reader sees", () => {
+  it("shows the SE teacher every group and the coordinator only a group with a plan that was sent", () => {
+    const draft = row(A, "Alya Putri");
+    const sent = { ...row(B, "Budi Santoso"), week_status: "IN_REVIEW" as never };
+    const groups = [info({ students: [{ id: A, full_name: "Alya Putri" }] }), info({ id: G2, is_rest: false, students: [{ id: B, full_name: "Budi Santoso" }] })];
+
+    expect(groupsForReader(groups, [draft, sent], true)).toHaveLength(2);
+    expect(groupsForReader(groups, [draft, sent], false).map((group) => group.id)).toEqual([G2]);
+    expect(groupsForReader(groups, [draft], false)).toEqual([]);
   });
 });
 
@@ -247,6 +260,18 @@ describe("the Plan tab", () => {
     confirm.answer(true);
 
     expect(await screen.findByText("Approved")).toBeInTheDocument();
+  });
+
+  it("keeps a draft from the coordinator: no group and no note of students without goals until the plan is sent", async () => {
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE] });
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-07`;
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info()] })] });
+    render(Board);
+
+    expect(await screen.findByText("No plan has been sent for this week yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Approve:/ })).toBeNull();
+    expect(screen.queryByText(/Students without goals/)).toBeNull();
   });
 
   it("shows the coordinator the goals by group with a menu to decide, no group editor, and sends one back with what to revise", async () => {

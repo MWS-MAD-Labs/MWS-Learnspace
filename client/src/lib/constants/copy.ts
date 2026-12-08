@@ -3403,6 +3403,7 @@ export enum IepPlanBoardText {
   CARRIED_WEEK = "Week",
   CARRIED_STUDENTS = "Students",
   NO_GOALS_WRITTEN = "No goals are written for this week yet.",
+  NONE_SENT = "No plan has been sent for this week yet.",
   APPROVE_GROUP_TITLE = "Approve Plans",
   APPROVE_GROUP_MESSAGE = "The plan of the week of every student in this group that waits for a decision is approved.",
   GROUP_ACTIONS = "Group Actions",
