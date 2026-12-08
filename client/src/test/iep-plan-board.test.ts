@@ -338,6 +338,7 @@ describe("the goals already written for the week", () => {
     // A goal keeps its number for the student: a new goal after a carried one is Goal 2, not Goal 1.
     const numbered = [info({ goals: [{ goal_text: "New", strategy_support: "S", number: 2 }] })];
     expect(savedFieldRows(numbered, false, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal 2", "Strategy and Support 2"]);
+    expect(savedFieldRows(numbered, false, false).filter((field) => field.kind === "goal").map((field) => field.index)).toEqual([0]);
   });
 
   it("has the row of actions only when a group has an action", () => {
