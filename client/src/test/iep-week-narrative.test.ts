@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekNarrativePath } from "#lib/constants/api.ts";
-import { fieldOfId, insertAt, narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withRest } from "#lib/utils/iep-week-narrative.ts";
+import { fieldOfId, insertAt, monthNotesDone, narrativeFieldsOf, narrativeSavedRows, narrativeProblems, narrativeRequest, newNarrativeGroup, withNarrativeStudents, withRest } from "#lib/utils/iep-week-narrative.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -239,5 +239,24 @@ describe("the outcome of the week", () => {
     await waitFor(() => expect(confirm.request).not.toBeNull());
     confirm.answer(true);
     await waitFor(() => expect(screen.getByLabelText("Response / Outcome")).toHaveValue(""));
+  });
+});
+
+describe("the notes of the month", () => {
+  it("knows a box of the month by its id, and when both notes are written", () => {
+    expect(fieldOfId("week-narrative-rest-observation")).toEqual({ key: "rest", field: "observation" });
+    expect(fieldOfId("week-narrative-group-1-recommendations-2")).toEqual({ key: "group-1", field: "recommendations", index: 2 });
+
+    const group = newNarrativeGroup("rest", true);
+    expect(monthNotesDone([group])).toBe(false);
+    expect(monthNotesDone([{ ...group, observation: "Steady", recommendations: ["Read"] }])).toBe(true);
+    expect(monthNotesDone([{ ...group, observation: "Steady", recommendations: [""] }])).toBe(false);
+  });
+
+  it("adds their rows to what is read only where something was written", () => {
+    const plain = { week_starting: "2026-07-20", version: 1, is_last_week: false, students: [], subjects: [], groups: [{ ...newNarrativeGroup("rest", true), strengths: "Calm" }] };
+    expect(narrativeFieldsOf(narrativeSavedRows(plain)).map((field) => field.label)).not.toContain("Descriptive Observation");
+    const month = { ...plain, groups: [{ ...plain.groups[0]!, observation: "Steady", recommendations: ["Read"] }] };
+    expect(narrativeFieldsOf(narrativeSavedRows(month)).map((field) => field.label)).toEqual(expect.arrayContaining(["Descriptive Observation", "Recommendations for Parents"]));
   });
 });

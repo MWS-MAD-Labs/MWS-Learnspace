@@ -113,7 +113,7 @@ export class IepWeekNarrativeState {
     this.groups = withNarrativeStudents(this.groups, key, ids);
   }
 
-  set(key: string, field: "response_outcome" | "strengths" | "challenges" | "special_note", value: string) {
+  set(key: string, field: "response_outcome" | "strengths" | "challenges" | "special_note" | "observation", value: string) {
     this.saved = false;
     this.groups = this.groups.map((group) => (group.key === key ? { ...group, [field]: field === "special_note" && value === "" ? null : value } : group));
   }
@@ -121,6 +121,11 @@ export class IepWeekNarrativeState {
   setPoints(key: string, points: string[]) {
     this.saved = false;
     this.groups = this.groups.map((group) => (group.key === key ? { ...group, home_school_points: points } : group));
+  }
+
+  setRecommendations(key: string, points: string[]) {
+    this.saved = false;
+    this.groups = this.groups.map((group) => (group.key === key ? { ...group, recommendations: points } : group));
   }
 
   async save() {

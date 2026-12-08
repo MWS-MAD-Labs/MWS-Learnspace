@@ -12,13 +12,15 @@ export const newNarrativeGroup = (key: string, isRest: boolean): IepWeekNarrativ
   challenges: "",
   special_note: null,
   home_school_points: [""],
+  observation: "",
+  recommendations: [""],
 });
 
 // The group of everyone not named is always there, first.
 export const withRest = (groups: readonly IepWeekNarrativeGroup[]): IepWeekNarrativeGroup[] => (groups.some((group) => group.is_rest) ? [...groups] : [newNarrativeGroup("rest", true), ...groups]);
 
 // Every group has a row to write a home-school point in, so the button to add another is there.
-export const withPointRow = (groups: readonly IepWeekNarrativeGroup[]): IepWeekNarrativeGroup[] => groups.map((group) => (group.home_school_points.length === 0 ? { ...group, home_school_points: [""] } : group));
+export const withPointRow = (groups: readonly IepWeekNarrativeGroup[]): IepWeekNarrativeGroup[] => groups.map((group) => (group.home_school_points.length === 0 || group.recommendations.length === 0 ? { ...group, home_school_points: group.home_school_points.length === 0 ? [""] : group.home_school_points, recommendations: group.recommendations.length === 0 ? [""] : group.recommendations } : group));
 
 // A student named in a group leaves the group they were in.
 export const withNarrativeStudents = (groups: readonly IepWeekNarrativeGroup[], key: string, ids: readonly string[]): IepWeekNarrativeGroup[] =>
@@ -29,8 +31,9 @@ export const canAddNarrativeGroup = (groups: readonly IepWeekNarrativeGroup[]) =
 // Something is written in the group, or students are chosen for it.
 export const isNarrativeFilled = (group: IepWeekNarrativeGroup) =>
   group.student_ids.length > 0 ||
-  [group.response_outcome, group.strengths, group.challenges, group.special_note ?? ""].some((text) => text.trim() !== "") ||
-  group.home_school_points.some((point) => point.trim() !== "");
+  [group.response_outcome, group.strengths, group.challenges, group.special_note ?? "", group.observation].some((text) => text.trim() !== "") ||
+  group.home_school_points.some((point) => point.trim() !== "") ||
+  group.recommendations.some((point) => point.trim() !== "");
 export const hasNarrativeEntries = (groups: readonly IepWeekNarrativeGroup[]) => groups.some(isNarrativeFilled);
 
 export const namedGroups = (groups: readonly IepWeekNarrativeGroup[]) => groups.filter((group) => !group.is_rest);
@@ -52,10 +55,12 @@ export const narrativeRequest = (groups: readonly IepWeekNarrativeGroup[]): IepW
       challenges: group.challenges.trim(),
       special_note: group.special_note?.trim() ? group.special_note.trim() : null,
       home_school_points: group.home_school_points.map((point) => point.trim()).filter((point) => point !== ""),
+      observation: group.observation.trim(),
+      recommendations: group.recommendations.map((point) => point.trim()).filter((point) => point !== ""),
     }));
 
 // The saved words turned sideways: a row for each thing written, a column for each group.
-export type NarrativeFieldKey = "students" | "outcome" | "strengths" | "challenges" | "note" | "home";
+export type NarrativeFieldKey = "students" | "outcome" | "strengths" | "challenges" | "note" | "home" | "observation" | "recommendations";
 export const NARRATIVE_FIELDS: { key: NarrativeFieldKey; label: string }[] = [
   { key: "students", label: IepWeekNarrativeText.COL_STUDENTS },
   { key: "outcome", label: IepWeekNarrativeText.COL_OUTCOME },
@@ -64,6 +69,16 @@ export const NARRATIVE_FIELDS: { key: NarrativeFieldKey; label: string }[] = [
   { key: "note", label: IepWeekNarrativeText.COL_NOTE },
   { key: "home", label: IepWeekNarrativeText.COL_HOME },
 ];
+
+// The observation and the recommendations of the month are rows only where something of them was written.
+export const narrativeFieldsOf = (rows: readonly NarrativeSavedRow[]) => [
+  ...NARRATIVE_FIELDS,
+  ...(rows.some((row) => row.group.observation.trim() !== "") ? [{ key: "observation" as const, label: IepWeekNarrativeText.COL_OBSERVATION }] : []),
+  ...(rows.some((row) => row.group.recommendations.length > 0) ? [{ key: "recommendations" as const, label: IepWeekNarrativeText.COL_RECOMMENDATIONS }] : []),
+];
+
+// Both are written for the month in its last week, and the month report cannot be sent without them.
+export const monthNotesDone = (groups: readonly IepWeekNarrativeGroup[]) => groups.some((group) => group.observation.trim() !== "" && group.recommendations.some((point) => point.trim() !== ""));
 
 export const narrativeColumns = (rows: readonly NarrativeSavedRow[]): TableColumn[] => [
   { key: "field", label: IepWeekNarrativeText.COL_FIELD, width: "9rem" },
@@ -91,15 +106,15 @@ export function narrativeSavedRows(data: IepWeekNarrative | null): NarrativeSave
 // The text with the word put where the cursor is (or in place of what is selected).
 export const insertAt = (text: string, start: number, end: number, token: string) => ({ text: `${text.slice(0, start)}${token}${text.slice(end)}`, caret: start + token.length });
 
-export type NarrativeField = "response_outcome" | "strengths" | "challenges" | "special_note";
-const FIELD_OF_ID: Record<string, NarrativeField> = { outcome: "response_outcome", strengths: "strengths", challenges: "challenges", note: "special_note" };
+export type NarrativeField = "response_outcome" | "strengths" | "challenges" | "special_note" | "observation";
+const FIELD_OF_ID: Record<string, NarrativeField> = { outcome: "response_outcome", strengths: "strengths", challenges: "challenges", note: "special_note", observation: "observation" };
 // The box a word goes into: a text of a group, or one point of its home-school points.
-export type NarrativeTarget = { key: string; field: NarrativeField } | { key: string; field: "home"; index: number };
+export type NarrativeTarget = { key: string; field: NarrativeField } | { key: string; field: "home" | "recommendations"; index: number };
 
 // The group and the field a box is for, from its id ("week-narrative-<group>-<field>", or "...-home-<point>" for a home-school point).
 export function fieldOfId(id: string): NarrativeTarget | null {
-  const home = /^week-narrative-(.+)-home-(\d+)$/.exec(id);
-  if (home) return { key: home[1]!, field: "home", index: Number(home[2]) };
-  const match = /^week-narrative-(.+)-(outcome|strengths|challenges|note)$/.exec(id);
+  const point = /^week-narrative-(.+)-(home|recommendations)-(\d+)$/.exec(id);
+  if (point) return { key: point[1]!, field: point[2] as "home" | "recommendations", index: Number(point[3]) };
+  const match = /^week-narrative-(.+)-(outcome|strengths|challenges|note|observation)$/.exec(id);
   return match ? { key: match[1]!, field: FIELD_OF_ID[match[2]!]! } : null;
 }

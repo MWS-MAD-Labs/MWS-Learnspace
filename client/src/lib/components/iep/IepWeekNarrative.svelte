@@ -41,8 +41,8 @@
   function insert(token: string) {
     const target: NarrativeTarget = last ?? { key: narrative.shown[0]?.key ?? "", field: "response_outcome" };
     const id =
-      target.field === "home"
-        ? `week-narrative-${target.key}-home-${target.index}`
+      target.field === "home" || target.field === "recommendations"
+        ? `week-narrative-${target.key}-${target.field}-${target.index}`
         : `week-narrative-${target.key}-${target.field === "response_outcome" ? "outcome" : target.field === "special_note" ? "note" : target.field}`;
     const box = document.getElementById(id);
     if (!(box instanceof HTMLTextAreaElement || box instanceof HTMLInputElement)) return;
@@ -50,6 +50,9 @@
     if (target.field === "home") {
       const points = narrative.groups.find((group) => group.key === target.key)?.home_school_points ?? [];
       narrative.setPoints(target.key, withPointChanged(points, target.index, next.text, LIMITS.IEP_HOME_POINT_MAX));
+    } else if (target.field === "recommendations") {
+      const points = narrative.groups.find((group) => group.key === target.key)?.recommendations ?? [];
+      narrative.setRecommendations(target.key, withPointChanged(points, target.index, next.text, LIMITS.IEP_RECOMMENDATION_MAX));
     } else narrative.set(target.key, target.field, next.text);
     queueMicrotask(() => {
       box.focus();
@@ -131,6 +134,10 @@
         {#snippet below_home()}{#if previous && isLast(group.key, "home")}<IepWeekLastField rows={narrative.previous?.rows ?? []} status={narrative.previous?.status ?? LoadStatus.LOADING} field="home" label={IepWeekNarrativeText.HOME_POINTS} groupKey={group.key} />{/if}{/snippet}
         <PointsInput id="week-narrative-{group.key}-home" label={IepWeekNarrativeText.HOME_POINTS} points={group.home_school_points} pointMax={LIMITS.IEP_HOME_POINT_MAX} onchange={(points) => narrative.setPoints(group.key, points)} action={last_home} />
         {@render below_home()}
+        {#if narrative.data?.is_last_week}
+          <Textarea id="week-narrative-{group.key}-observation" label={IepWeekNarrativeText.OBSERVATION} value={group.observation} maxlength={LIMITS.IEP_NARRATIVE_MAX} oninput={(value) => narrative.set(group.key, "observation", value)} />
+          <PointsInput id="week-narrative-{group.key}-recommendations" label={IepWeekNarrativeText.RECOMMENDATIONS} points={group.recommendations} pointMax={LIMITS.IEP_RECOMMENDATION_MAX} max={LIMITS.IEP_RECOMMENDATIONS_MAX} onchange={(points) => narrative.setRecommendations(group.key, points)} />
+        {/if}
       </article>
     {/each}
     {#each narrative.problems as problem (problem)}<p class="problem" role="alert">{problem}</p>{/each}

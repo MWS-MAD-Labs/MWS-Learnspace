@@ -327,11 +327,15 @@ const weekNarrativeGroupSchema = z.object({
   challenges: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX),
   special_note: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable(),
   home_school_points: z.array(z.string().max(LIMITS.IEP_HOME_POINT_MAX)).max(LIMITS.IEP_POINTS_MAX),
+  // Written in the last week of the month only.
+  observation: z.string().max(LIMITS.IEP_NARRATIVE_MAX).default(""),
+  recommendations: z.array(z.string().max(LIMITS.IEP_RECOMMENDATION_MAX)).max(LIMITS.IEP_RECOMMENDATIONS_MAX).default([]),
 });
 export const iepWeekNarrativeResponseSchema = z.object({
   data: z.object({
     week_starting: z.string(),
     version: z.number().int().min(0),
+    is_last_week: z.boolean().default(false),
     students: z.array(z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX), locked: z.boolean() })).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
     subjects: z.array(z.string().min(1).max(LIMITS.SUBJECT_NAME_MAX)).max(LIMITS.IEP_PAGE_SIZE_MAX),
     groups: z.array(weekNarrativeGroupSchema).max(LIMITS.IEP_PLAN_BOARD_GROUPS_MAX),
@@ -373,6 +377,7 @@ export const iepWeekSendResponseSchema = z.object({
           scored: z.number().int().min(0),
           written: z.number().int().min(0),
           notes_ready: z.boolean(),
+          last_week: z.boolean().default(false),
           documents: z.number().int().min(0),
           submitted: z.boolean(),
           ready: z.boolean(),
