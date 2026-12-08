@@ -37,7 +37,9 @@ export function createPersonTracker() {
 }
 
 // A week can only be submitted with a photo: this puts one on the evidence of the week the way an upload would, without a file kept.
-export async function seedPhoto(planId: string, week: string): Promise<void> {
+// The last week of a month also needs its observation and recommendations, so they are put there too unless `month` is false.
+export async function seedPhoto(planId: string, week: string, month = true): Promise<void> {
+  if (month) await prismaClient.iepWeeklyEvidence.updateMany({ where: { plan_id: planId, week_starting: new Date(`${week}T00:00:00.000Z`), month_observation: null }, data: { month_observation: "A month of steady work", month_recommendations: ["Keep reading together"] } });
   const evidence = await prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: new Date(`${week}T00:00:00.000Z`) } }, select: { id: true, student_id: true, author_id: true } });
   if (!evidence || (await prismaClient.iepAttachment.count({ where: { evidence_id: evidence.id } })) > 0) return;
   const bytes = new Uint8Array(await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: 180, g: 40, b: 50 } } }).webp().toBuffer());

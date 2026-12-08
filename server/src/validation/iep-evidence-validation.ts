@@ -64,6 +64,9 @@ const narrativeGroup = z
     challenges: weekText(),
     special_note: specialNote(),
     home_school_points: homePoints(),
+    // Written in the last week of the month only: for the monthly report.
+    observation: z.string().trim().max(LIMITS.IEP_NARRATIVE_MAX).default(""),
+    recommendations: z.array(text(LIMITS.IEP_RECOMMENDATION_MAX).refine((point) => !/[\r\n]/.test(point), IepErrorMessage.POINT_ONE_LINE)).max(LIMITS.IEP_RECOMMENDATIONS_MAX).default([]),
   })
   .strict();
 

@@ -1231,6 +1231,9 @@ model IepWeeklyEvidence {
   challenges         String               @default("") @db.VarChar(2000)
   special_note       String?              @db.VarChar(2000)
   home_school_points String[]
+  // Written in the last week of the month only: the descriptive observation of the month and the recommendations for the parents, for its monthly report.
+  month_observation     String?  @db.VarChar(4000)
+  month_recommendations String[]
   entries            IepEvidenceEntry[]
   versions           IepEvidenceVersion[]
   attachments        IepAttachment[]

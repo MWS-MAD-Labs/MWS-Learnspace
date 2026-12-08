@@ -8,6 +8,7 @@ import { parseIsoDate } from "../utils/date";
 import type { IepWeekReviewDecisionRequest } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
+import { IepReportNarrativeService } from "./iep-report-narrative-service";
 import { IepReportReviewService } from "./iep-report-review-service";
 import { serializable } from "../utils/iep-transaction";
 
@@ -40,7 +41,10 @@ export class IepWeekReviewService {
       // The weekly report is approved with the results of its week.
       if (approved && request.decision === "APPROVE") {
         try {
-          if (await IepReportAutomationService.settleWeekly(evidence.plan_id, request.week_starting)) await IepReportAutomationService.syncStudent(studentId);
+          if (await IepReportAutomationService.settleWeekly(evidence.plan_id, request.week_starting)) {
+            await IepReportAutomationService.syncStudent(studentId);
+            await IepReportNarrativeService.prefillMonth(evidence.plan_id, request.week_starting);
+          }
         } catch (error) {
           logger.error("Weekly report settle failed", { plan_id: evidence.plan_id, error: String(error) });
         }

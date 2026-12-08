@@ -307,6 +307,19 @@ describe("IEP weekly evidence", () => {
       expect((await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }))).status).toBe(200);
     });
 
+    it("needs the observation and the recommendations of the month in the last week of it", async () => {
+      const [goalId] = await readyPlan("ana", [teacherOne]);
+      const cookie = await signIn(teacherOne, WRITER);
+      await saveWeek("ana", cookie, week([entry(goalId!)]));
+      await seedPhoto(planOf.ana!, LAST_MONDAY, false);
+
+      const without = await call<IepEvidenceResponse>("POST", `${evidencePath("ana")}/submit`, cookie, week([entry(goalId!)], { expected_version: 1 }));
+      expect(without.status).toBe(409);
+      expect(without.body.errors).toBe(IepErrorMessage.MONTH_NOTES_REQUIRED);
+
+      expect((await submitWeek("ana", cookie, week([entry(goalId!)], { expected_version: 1 }))).status).toBe(200);
+    });
+
     it("locks the week and records it", async () => {
       const [goalId] = await readyPlan("ana", [teacherOne]);
       const cookie = await signIn(teacherOne, WRITER);

@@ -135,7 +135,7 @@ describe("the photos of the week for many students", () => {
     const { teacher, dee } = await approvedWeek();
     const goalId = (await prismaClient.iepGoal.findFirstOrThrow({ where: { plan: { student_id: dee } }, select: { id: true } })).id;
     await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK, scores: [{ goal_id: goalId, score: 3 }] });
-    await call("PUT", "/api/iep/week-narrative", teacher, { week_starting: WEEK, expected_version: 0, groups: [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted a classmate", strengths: "Calm", challenges: "Noise", special_note: null, home_school_points: ["Practice"] }] });
+    await call("PUT", "/api/iep/week-narrative", teacher, { week_starting: WEEK, expected_version: 0, groups: [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted a classmate", strengths: "Calm", challenges: "Noise", special_note: null, observation: "A steady month", recommendations: ["Read together"], home_school_points: ["Practice"] }] });
     const status = () => call<{ items: { student: { id: string }; ready: boolean; documents: number }[] }>("GET", `/api/iep/week-submit?week_starting=${WEEK}`, teacher);
     const row = async () => (await status()).body.data!.items.find((i) => i.student.id === dee)!;
 

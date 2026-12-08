@@ -311,6 +311,11 @@ export class IepEvidenceService {
       if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       if ((await tx.iepAttachment.count({ where: { evidence_id: existing.id } })) < LIMITS.IEP_ATTACHMENTS_MIN) throw new ResponseError(409, IepErrorMessage.EVIDENCE_PHOTO_REQUIRED);
+      // The last week of the month also asks for the observation and the recommendations of the month.
+      if (unitsOf(found).at(-1)?.start === request.week_starting) {
+        const month = await tx.iepWeeklyEvidence.findUniqueOrThrow({ where: { id: existing.id }, select: { month_observation: true, month_recommendations: true } });
+        if ((month.month_observation ?? "") === "" || month.month_recommendations.length === 0) throw new ResponseError(409, IepErrorMessage.MONTH_NOTES_REQUIRED);
+      }
       await writeEntries(tx, existing.id, request.entries, goals, principal);
       await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), status: IepEvidenceStatus.SUBMITTED, submitted_at: now, review_status: IepEvidenceReview.IN_REVIEW, review_note: null, reviewed_by: null, reviewed_at: null, version: { increment: 1 } } });
       await recordVersion(tx, existing.id, IepEvidenceVersionAction.SUBMITTED, principal);

@@ -14,6 +14,7 @@ import { IepReportNarrativeValidation } from "../validation/iep-report-narrative
 import { IepAccessService } from "./iep-access-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepReportDeliveryService } from "./iep-report-delivery-service";
+import { parseIsoDate } from "../utils/date";
 import { loadReport, reportCore, staleIds } from "./iep-report-query";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 
@@ -189,6 +190,50 @@ export class IepReportNarrativeService {
       // Sending the report of the last week of a plan closes it: its goals are not changed any more.
       if (report.plan_id && report.plan && report.period_end.getTime() >= report.plan.period_end.getTime()) await tx.iepPlan.updateMany({ where: { id: report.plan_id, closed_at: null }, data: { closed_at: new Date(), version: { increment: 1 } } });
     });
+  }
+
+  // The last week of a month holds its observation and its recommendations. Once the results of that week are approved and the monthly report is built, they fill the
+  // cards of its narrative, and the narrative goes to the reviewers of the unit as when the cards were written there. A card already done is left as it is, and a narrative
+  // that cannot be sent yet (no reviewers) stays a draft with its cards done.
+  static async prefillMonth(planId: string, week: string): Promise<boolean> {
+    const evidence = await prismaClient.iepWeeklyEvidence.findFirst({ where: { plan_id: planId, week_starting: parseIsoDate(week) }, select: { student_id: true, author_id: true, month_observation: true, month_recommendations: true } });
+    const observation = evidence?.month_observation ?? "";
+    if (!evidence || observation === "" || evidence.month_recommendations.length === 0) return false;
+    const found = await prismaClient.iepReport.findFirst({ where: { student_id: evidence.student_id, report_type: IepReportType.MONTHLY, period_start: { lte: parseIsoDate(week) }, period_end: { gte: parseIsoDate(week) } }, select: { id: true } });
+    if (!found) return false;
+    const report = await loadReport(prismaClient, found.id);
+    const student = await prismaClient.student.findUnique({ where: { id: report.student_id }, select: { class: { select: { grade: { select: { unit_id: true } } } } } });
+    const chain = await ReviewChainService.forUnit(student?.class?.grade.unit_id ?? null, IEP_REVIEW_KIND[IepReportType.MONTHLY]);
+    const context: Context = { report, type: IepReportType.MONTHLY, chain, canWrite: true, userId: evidence.author_id };
+    const now = new Date();
+    const wrote = await serializable(async (tx) => {
+      const narrative = await IepReportNarrativeService.ensure(tx, found.id);
+      if (!WRITABLE.includes(narrative.status)) return false;
+      const core = await reportCore(tx, found.id);
+      const snapshot = IepReportNarrativeService.latest(core as unknown as Context["report"]);
+      const values: [IepNarrativePart, unknown][] = [
+        [IepNarrativePart.NARRATIVE, observation],
+        [IepNarrativePart.RECOMMENDATIONS, evidence.month_recommendations],
+        [IepNarrativePart.GOAL_NOTES, snapshot.goal_notes ?? []],
+      ];
+      for (const [part, value] of values) {
+        const section = await tx.iepNarrativeSection.findUnique({ where: { narrative_id_part: { narrative_id: narrative.id, part } }, select: { id: true, done_at: true } });
+        if (section?.done_at) continue;
+        if (part !== IepNarrativePart.GOAL_NOTES) await IepReportNarrativeService.write(tx, core, part, value);
+        const stored = value as Prisma.InputJsonValue;
+        if (section) await tx.iepNarrativeSection.update({ where: { id: section.id }, data: { value: stored, done_at: now, version: { increment: 1 } } });
+        else await tx.iepNarrativeSection.create({ data: { narrative_id: narrative.id, part, value: stored, version: 2, done_at: now } });
+      }
+      await tx.iepNarrative.update({ where: { id: narrative.id }, data: { version: { increment: 1 } } });
+      return true;
+    });
+    if (!wrote) return false;
+    try {
+      await IepReportNarrativeService.submitWhenDone(found.id, context);
+    } catch (error) {
+      if (!(error instanceof ResponseError)) throw error;
+    }
+    return true;
   }
 
   // Opens a card again. While the narrative is with the reviewers the writer pulls it back: it is a draft again with no approvals.
