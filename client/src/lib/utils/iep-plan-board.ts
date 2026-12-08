@@ -219,8 +219,7 @@ export const savedColumns = (groups: readonly IepPlanBoardGroupInfo[]): TableCol
   ...groups.map((group, index) => ({ key: savedGroupKey(group, index), label: savedGroupTitle(groups, index) })),
 ];
 
-// `index` is the place of the goal in its group; `number` is only what it is called, the one it has for the student in every week.
-export type SavedField = { key: string; kind: "students" | "status" | "goal" | "strategy" | "actions"; number: number; index: number; label: string };
+export type SavedField = { key: string; kind: "students" | "status" | "goal" | "strategy" | "actions"; number: number; label: string };
 
 // Students and status first, then each goal with its strategy as far as the group with the most goals reaches, then what can be done to a group.
 export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[], writes: boolean, decides: boolean): SavedField[] => {
@@ -228,17 +227,17 @@ export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[], writes:
   const withActions = decides || (writes && groups.some((group) => group.editable && group.id));
   const most = Math.max(0, ...groups.map((group) => group.goals.length));
   return [
-    { key: "students", kind: "students", number: 0, index: 0, label: IepPlanBoardText.COL_STUDENTS },
-    { key: "status", kind: "status", number: 0, index: 0, label: IepPlanBoardText.COL_STATUS },
+    { key: "students", kind: "students", number: 0, label: IepPlanBoardText.COL_STUDENTS },
+    { key: "status", kind: "status", number: 0, label: IepPlanBoardText.COL_STATUS },
     ...Array.from({ length: most }, (_, index) => {
       // A goal keeps the number it has for the student in every week, so the row is told by it, and by its place only when none is known.
       const number = groups.find((group) => group.goals[index]?.number !== undefined)?.goals[index]?.number ?? index + 1;
       return [
-        { key: `goal-${index}`, kind: "goal" as const, number, index, label: `${IepPlanBoardText.COL_GOAL} ${number}` },
-        { key: `strategy-${index}`, kind: "strategy" as const, number, index, label: `${IepPlanBoardText.COL_STRATEGY} ${number}` },
+        { key: `goal-${index}`, kind: "goal" as const, number, label: `${IepPlanBoardText.COL_GOAL} ${number}` },
+        { key: `strategy-${index}`, kind: "strategy" as const, number, label: `${IepPlanBoardText.COL_STRATEGY} ${number}` },
       ];
     }).flat(),
-    ...(withActions ? [{ key: "actions", kind: "actions" as const, number: 0, index: 0, label: IepPlanBoardText.COL_ACTIONS }] : []),
+    ...(withActions ? [{ key: "actions", kind: "actions" as const, number: 0, label: IepPlanBoardText.COL_ACTIONS }] : []),
   ];
 };
 

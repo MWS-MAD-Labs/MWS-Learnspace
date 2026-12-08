@@ -63,7 +63,7 @@
           </div>
         {/if}
       {:else}
-        {@const goal = group.goals[field.index]}
+        {@const goal = group.goals[field.number - 1]}
         {#if goal}
           <ClampedText text={field.kind === "goal" ? goal.goal_text : goal.strategy_support} lines={5} wide />
         {:else}
