@@ -42,13 +42,11 @@ export class IepPlanBoardService {
     const rows: IepPlanBoardRow[] = [];
     // The number of a goal is the same in every week and page: the one of the first goal of its chain.
     const numberOf = new Map<string, number>();
-    const nextNumber = new Map<string, number>();
     for (const student of students) {
       const plan = plans.find((item) => item.student_id === student.id);
       if (!plan) continue;
       const numbers = await goalNumbersOf(prismaClient, student.id);
       for (const goal of goalRows) if (goal.plan_id === plan.id) numberOf.set(goal.id, goalNumberOf(numbers, goal));
-      nextNumber.set(student.id, numbers.size + 1);
       // What would be carried in: the active goals of the last plan before it that had goals of its own.
       const before = await prismaClient.iepPlan.findFirst({ where: { student_id: student.id, period_start: { lt: plan.period_start }, goals: { some: {} } }, orderBy: { period_start: "desc" }, select: { id: true } });
       const previous = before ? await prismaClient.iepGoal.count({ where: { plan_id: before.id, status: IepGoalStatus.ACTIVE } }) : 0;
@@ -62,7 +60,6 @@ export class IepPlanBoardService {
         // Goals are written by the SE teacher of the student, so a student of someone else is never fillable here.
         fillable: student.supports.some((support) => support.member_person_id === principal.claims.sub) && plan.closed_at === null && (await isOpenWeek(prismaClient, plan.id, week)),
         previous_goal_count: previous,
-        next_goal_number: nextNumber.get(student.id) ?? 1,
         week_status: weekRow?.status ?? IepWeekPlanStatus.DRAFT,
         week_version: weekRow?.version ?? 0,
         week_goals: goalRows.filter((goal) => goal.plan_id === plan.id && goalIsIn(goal, plan, week)).map((goal) => ({ id: goal.id, goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "", introduced_week: formatIsoDate(goal.introduced_week ?? plan.period_start), number: numberOf.get(goal.id) ?? 1 })),
@@ -110,11 +107,6 @@ export class IepPlanBoardService {
         if (found) {
           found.students.push(row.student);
           found.editable = found.editable && editable;
-          // One label for the goals of the group: the smallest number any of its students has for it.
-          goals.forEach((goal, index) => {
-            const shared = found.goals[index];
-            if (shared) shared.number = Math.min(shared.number, numberOf.get(goal.id) ?? shared.number);
-          });
         } else {
           groups.set(key, { id: goals[0]!.group_id, is_rest: goals[0]!.group?.is_rest ?? false, students: [row.student], goals: goals.map((goal) => ({ goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "", number: numberOf.get(goal.id) ?? 1 })), editable });
         }

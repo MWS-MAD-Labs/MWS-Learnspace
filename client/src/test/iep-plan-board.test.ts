@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, groupNumbering, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -24,7 +24,6 @@ const row = (id: string, name: string, over: Partial<IepPlanBoardRow> = {}): Iep
   active_goal_count: 0,
   fillable: true,
   previous_goal_count: 0,
-  next_goal_number: 1,
   week_status: "DRAFT" as never,
   week_version: 0,
   week_goals: [],
@@ -194,17 +193,6 @@ describe("the Plan tab", () => {
     expect(await screen.findByRole("button", { name: "Submit All" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Apply Goals" })).toBeNull();
     expect(screen.queryByRole("radio", { name: "Per Group" })).toBeNull();
-  });
-
-  it("calls the first goal of a group by the next number of its students, the smallest when they differ, and keeps the number of a saved group", () => {
-    const rows = [row(A, "Alya Putri", { next_goal_number: 3 }), row(B, "Budi Santoso", { next_goal_number: 2 })];
-    const everyone = newGroup("g0", true, "k0");
-
-    expect(groupNumbering(everyone, rows, [everyone], null)).toEqual({ start: 2, differs: true });
-    const named = { ...newGroup("g1", false, "k1"), student_ids: [A] };
-    expect(groupNumbering(named, rows, [everyone, named], null)).toEqual({ start: 3, differs: false });
-    expect(groupNumbering(named, rows, [everyone, named], info({ goals: [{ goal_text: "x", strategy_support: "y", number: 2 }] }))).toEqual({ start: 2, differs: false });
-    expect(groupNumbering(everyone, [], [everyone], null)).toEqual({ start: 1, differs: false });
   });
 
   it("keeps Submit All off when no plan with a goal is a draft", async () => {
